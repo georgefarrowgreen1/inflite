@@ -1,6 +1,6 @@
 import {mountApp} from '/organise/app.js';
 export const CONTRACT=1;
-export const BUILD='4.34.1';
+export const BUILD='4.34.2';
 export const NEWS="Fitness route links open the route planner. Linked Calendar events can open an active Hive ride plan.";
 export const SECTIONS=[["all", "All notes"]];
 export const mount=(root,F)=>mountApp(root,F,'notes');

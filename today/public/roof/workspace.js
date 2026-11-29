@@ -38,7 +38,7 @@ export async function createWorkspace(F, options = {}) {
   const organiseStore = kind => {
     if (!['notes','people','calendar'].includes(kind) || !live()) return Promise.reject(new Error('This account was released'));
     if (!organiseStores.has(kind)) {
-      const load = import('/organise/releases/4.34.1/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+      const load = import('/organise/releases/4.34.2/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
         if (store && live()) F.systemTasks?.register?.(store,{signal:F.signal});
         return store;
       }).catch(error => { organiseStores.delete(kind); throw error; });

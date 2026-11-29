@@ -4,7 +4,7 @@ import {localDay,addDays,eventDay,overlaps,localInput,parseLocal,zone} from './m
 const NAMES={calendar:'Calendar',notes:'Notes',people:'People'},SECTIONS={calendar:[['week','Week'],['agenda','Month']],notes:[['all','All notes']],people:[['contacts','Contacts']]};
 // The handoff is consumed before opening this review. Its delivery lease ends
 // when the app opens; the review belongs to this account and native app episode.
-export function openHiveDraft(F,kind,value,{current,create}){
+export function openAtlasDraft(F,kind,value,{current,create}){
  if(!['notes','calendar'].includes(kind)||value?.kind!==(kind==='notes'?'note-draft':'event-draft')||!current())return null;
  const {el,btn}=F.ui,owner=F.session.view?.user?.id||F.session.user?.id;
  if(!owner||F.signal.aborted)return null;
@@ -49,8 +49,8 @@ export function openHiveDraft(F,kind,value,{current,create}){
   finally{saving=false;confirm.disabled=cancel.disabled=false;if(active())sheet?.setBusy(false)}
  }
  form.addEventListener('submit',event=>{event.preventDefault();submit()});
- const body=el('section',{class:'org'},el('p',{class:'org-muted',text:kind==='notes'?'Review the Hive draft. Creating it adds it to your Notes.':'Review the Hive draft. Creating it adds an event to your Calendar.'}),form,message,el('div',{class:'org-toolbar'},cancel,confirm));
- sheet=F.sheet.open({sheet:'hive-'+kind+'-draft',title:kind==='notes'?'Create a note from Hive':'Create an event from Hive',body,focus:title,onClose:()=>{closed=true}});
+ const body=el('section',{class:'org'},el('p',{class:'org-muted',text:kind==='notes'?'Review the Atlas draft. Creating it adds it to your Notes.':'Review the Atlas draft. Creating it adds an event to your Calendar.'}),form,message,el('div',{class:'org-toolbar'},cancel,confirm));
+ sheet=F.sheet.open({sheet:'atlas-'+kind+'-draft',title:kind==='notes'?'Create a note from Atlas':'Create an event from Atlas',body,focus:title,onClose:()=>{closed=true}});
  return sheet;
 }
 export async function mountApp(root,F,kind){
@@ -252,7 +252,7 @@ export async function mountApp(root,F,kind){
     await editorModule();
     if(!permitted())return{ok:false,cancelled:true};
     const targetRoute=route,current=()=>live()&&shown&&route===targetRoute&&F.workspace.active();
-    const review=openHiveDraft(F,kind,value,{current,create:async(initial,approved)=>{await editor?.flush();if(!approved())return false;return create(initial,{persist:true,current:approved})}});
+    const review=openAtlasDraft(F,kind,value,{current,create:async(initial,approved)=>{await editor?.flush();if(!approved())return false;return create(initial,{persist:true,current:approved})}});
     return{ok:!!review,pending:!!review};
    }
    if(intent==='new'){fresh();return{ok:true}}

@@ -40,8 +40,8 @@ function Pe(o, n, s, { current: i, create: m }) {
   D.addEventListener("submit", (u) => {
     u.preventDefault(), b();
   });
-  const p = f("section", { class: "org" }, f("p", { class: "org-muted", text: n === "notes" ? "Review the Hive draft. Creating it adds it to your Notes." : "Review the Hive draft. Creating it adds an event to your Calendar." }), D, d, f("div", { class: "org-toolbar" }, y, v));
-  return h = o.sheet.open({ sheet: "hive-" + n + "-draft", title: n === "notes" ? "Create a note from Hive" : "Create an event from Hive", body: p, focus: T, onClose: () => {
+  const p = f("section", { class: "org" }, f("p", { class: "org-muted", text: n === "notes" ? "Review the Atlas draft. Creating it adds it to your Notes." : "Review the Atlas draft. Creating it adds an event to your Calendar." }), D, d, f("div", { class: "org-toolbar" }, y, v));
+  return h = o.sheet.open({ sheet: "atlas-" + n + "-draft", title: n === "notes" ? "Create a note from Atlas" : "Create an event from Atlas", body: p, focus: T, onClose: () => {
     g = !0;
   } }), h;
 }
@@ -364,7 +364,7 @@ function Ie({ F: o, kind: n, id: s, value: i, store: m, detail: f, home: L, onSa
 }
 export {
   Ie as createEditor,
-  Pe as openHiveDraft,
+  Pe as openAtlasDraft,
   Ue as openFriendProfile,
   Te as renderPersonProfile
 };
