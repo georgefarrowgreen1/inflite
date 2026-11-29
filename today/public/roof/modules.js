@@ -94,7 +94,10 @@ export async function loadModule(app, F) {
     instance = await until(mounting, 0, "the mount", fw.signal);
     check(fw.signal);
     if (!instance || typeof instance.show !== "function") throw new Error(`${app}: mount gave no instance`);
-    if (!built[app]) { built[app] = 1; try { globalThis.IFL?.built?.(R.id || app, m.BUILD, m.NEWS); } catch (_) {} }
+    if (!built[app]) {
+      built[app] = 1;
+      try { globalThis.IFL?.built?.(R.id || app, m.BUILD, m.NEWS, { name: R.name, icon: R.icon }); } catch (_) {}
+    }
     tries[app] = 0;
     watchVersion(app, m.BUILD, F, { signal: fw.signal });
     loadConnector(app).then((c) => {

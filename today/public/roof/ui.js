@@ -32,6 +32,8 @@
 //   empty({ title, body, acts }) → .ifl-empty;  error({ title, body, acts: [{ label, act, run, primary }] }) → .ifl-error
 //   skeleton(kind: "hero"|"card"|"rows"|"tile", n?) → .ifl-skeleton (aria-hidden)
 
+import { REGISTRY } from "./router.js";
+
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 const D = () => globalThis.document;
@@ -62,7 +64,10 @@ export function icon(name, { app, size = 24 } = {}) {
   if (app) {
     const i = el("img", { class: `ifl-appic s${size}`, alt: "", width: size, height: size, data: { app } });
     // (one the menu hasn't: no picture at all, never a broken one)
-    try { i.src = app === "atlas" ? "/atlas.svg" : IFL()?.iconUrl(app) || ""; } catch (_) {}
+    try {
+      const src = REGISTRY[app]?.icon || IFL()?.iconUrl(app);
+      if (src) i.src = src;
+    } catch (_) {}
     i.hidden = !i.getAttribute("src");
     return i;
   }
