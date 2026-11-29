@@ -314,3 +314,18 @@ test('concurrent publication requests claim a patch once',async t=>{
   const results=await Promise.allSettled([repository.publishPatch(env,'alice',patch.id,{send:api.send}),repository.publishPatch(env,'alice',patch.id,{send:api.send})]);
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(results.filter(r=>r.status==='rejected'&&r.reason.code==='patch_publish_pending').length,1);assert.equal(api.pulls.length,1);
 });
+
+
+test('repository catalogs paginate bounded metadata and retain a completeness fence',async t=>{
+  const {env}=await fixture(t),calls=[];
+  const largePage=Array.from({length:100},(_,index)=>({full_name:'owner/repository-'+index,private:true,description:'metadata '.repeat(750)}));
+  assert.ok(JSON.stringify(largePage).length>500000,'realistic repository metadata exceeds small preview byte caps');
+  const send=async(input,init)=>{const url=new URL(input);assert.equal(url.origin,'https://api.github.com');assert.equal(url.pathname,'/user/repos');assert.equal(url.searchParams.get('per_page'),'100');assert.equal(new Headers(init.headers).get('Authorization'),'Bearer '+TOKEN);assert.equal(init.redirect,'manual');const page=Number(url.searchParams.get('page'));calls.push(page);return json(page===1?largePage:[{full_name:'owner/later-repository'}]);};
+  const result=await repository.listRepositories(env,'alice',{send,discoverAll:true});assert.equal(result.complete,true);assert.equal(result.repositories.length,101);assert.equal(result.repositories.at(-1).full_name,'owner/later-repository');assert.deepEqual(calls,[1,2]);
+  calls.length=0;
+  const eager=await repository.listRepositories(env,'alice',{send});assert.equal(eager.complete,false);assert.equal(eager.repositories.length,100);assert.deepEqual(calls,[1],'ordinary picker/bootstrap stays on one metadata page');
+  calls.length=0;
+  const capped=await repository.listRepositories(env,'alice',{discoverAll:true,send:async(input)=>{calls.push(Number(new URL(input).searchParams.get('page')));return json(largePage);}});
+  assert.equal(capped.complete,false);assert.equal(capped.repositories.length,100);assert.deepEqual(calls,[1,2,3]);
+  assert.equal((await repository.listRepositories(env,'bob',{send:()=>assert.fail('unconnected owners must not use another token')})).complete,true);
+});

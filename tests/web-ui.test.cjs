@@ -702,6 +702,60 @@ test('mobile release banner stays quiet for seen builds and survives a missing a
   } finally { await ctx.close(); }
 });
 
+test('Atlas opens saved conversations from the mobile InFlite dock with one header and one composer', async () => {
+  const owner = 'fixture-atlas-owner';
+  const repository = 'inflite/route-planner', writes = [];
+  const conversation = { id: 'friday', title: 'Friday ride', mode: 'research', created_at: day.at };
+  const messages = [
+    { id: 'ride', mode: 'fitness', prompt: 'What would an easy Friday ride look like?', answer: 'Try a flat, 30-minute loop at a pace where you can hold a conversation. Leave the last five minutes for an easy spin home.', status: 'completed', created_at: day.at },
+  ];
+  const apps = { atlas: true, mail: true, fitness: true, weather: true, markets: true };
+  const { page, ctx, errors } = await open({ initialPath: '/?os=1', scheme: 'dark', viewApps: apps, hubApps: apps,
+    beforeNavigate: async page => {
+      await page.route('**/atlas/api/**', route => {
+        const path = new URL(route.request().url()).pathname.slice('/atlas/api/'.length);
+        if (route.request().method() !== 'GET') writes.push(path);
+        const responses = {
+          health: { owner, storage: { ready: true, schemaVersion: 14 }, provider: { keySaved: true, decryptable: true }, github: {}, coding: { ready: true, storageReady: true }, environments: { ready: true }, workspaceContext: { ready: true } },
+          session: { owner, signedIn: true, available: true }, settings: {}, repositories: { connected: true, repositories: [{ full_name: repository }] }, environments: { ready: true, environments: [] },
+          'context/resolve': { resolution: { status: 'found', repository, evidence: 'short-name', candidates: [], requested: ['route-planner'] } },
+          conversations: { conversations: [conversation] }, 'conversations/friday': { conversation, messages, hasMore: false },
+          'conversations/friday/workspace-context': { context: [] }, 'coding/inbox': { runs: [] }, runs: { runs: [] }, alerts: { alerts: [] },
+        };
+        return route.fulfill({ headers: { 'X-Atlas-Owner': owner }, json: responses[path] || {} });
+      });
+    },
+  });
+  try {
+    await page.locator('.ws-dock-launcher').click();
+    await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Atlas', exact: true }).click();
+    await page.locator('#hd').getByRole('button', { name: 'Find a conversation' }).click();
+    await page.getByRole('dialog', { name: 'Conversations' }).getByRole('button', { name: /Friday ride/ }).click();
+    await page.getByText(messages[0].answer, { exact: true }).waitFor();
+    assert.equal(await page.locator('#hd [role=tablist]:visible').count(), 0);
+    assert.equal(await page.locator('#hd h1:visible').count(), 1);
+    assert.equal(await page.locator('#composer:visible').count(), 1);
+    assert.equal(await page.locator('.turn:visible').count(), 1);
+    await page.locator('#hd').getByRole('button', { name: 'Atlas tools' }).waitFor();
+    await page.locator('#prompt').fill('How did my heart rate compare on my last ride?');
+    await page.locator('#prompt').blur();
+    if (process.env.ATLAS_CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_CONVERSATION_SCREENSHOT, caret: 'initial' });
+    await page.getByRole('button', { name: 'Conversation context' }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.locator('#fitness-consent').waitFor();
+    assert.equal(await review.locator('#fitness-consent').isChecked(), false);
+    if (process.env.ATLAS_CONTEXT_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_CONTEXT_SCREENSHOT, caret: 'initial' });
+    await review.getByRole('button', { name: 'Close conversation context' }).click();
+    await page.locator('#prompt').fill('Fix the elevation calculation in the route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery').getByText(new RegExp(repository)).waitFor();
+    assert.ok(writes.includes('context/resolve'));
+    assert.equal(writes.includes('coding/runs'), false);
+    if (process.env.ATLAS_DISCOVERY_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_DISCOVERY_SCREENSHOT, caret: 'initial' });
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
 async function settleLayout(page) {
   await page.locator('#today.today-packed').waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));

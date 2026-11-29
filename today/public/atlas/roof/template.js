@@ -26,8 +26,7 @@ export function atlasMarkup() {
   <a class="atlas-brand" href="/atlas">Atlas</a>
   <div class="atlas-header-actions">
     <button id="connection-status" class="connection-status" data-open="settings"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Checking connection</span></button>
-    <button id="header-environments" class="chrome-button environment-nav" aria-label="Cloud environments" data-open="environments" aria-haspopup="dialog">${glyph("cloud")}<span>Environments</span></button>
-    <button id="open-workspace" class="chrome-button" data-open="workspace" aria-haspopup="dialog" aria-label="Workspace tools"><span>Workspace</span>${glyph("settings")}</button>
+    <button id="open-workspace" class="chrome-button" data-open="workspace" aria-haspopup="dialog" aria-label="Workspace tools">${glyph("more")}</button>
     <a class="inflite-link chrome-button" href="/" aria-label="Open InFlite Today"><span>InFlite</span>${glyph("external")}</a>
   </div>
 </header>
@@ -35,55 +34,32 @@ export function atlasMarkup() {
 <div id="atlas-private" class="atlas-layout">
 <aside id="sidebar-slot" class="atlas-sidebar" aria-label="Workspace navigation">
   <div id="atlas-sidebar" class="conversation-navigation">
-    <button id="new-chat" class="primary-button">${glyph("plus")} New conversation</button><nav class="sidebar-tools" aria-label="Coding workspace"><button type="button" data-open="inbox" aria-haspopup="dialog">${glyph("code")}Tasks</button><button type="button" data-open="environments">${glyph("cloud")}Cloud environments</button></nav>
+    <button id="new-chat" class="primary-button">${glyph("plus")} New conversation</button>
     <label class="sr-only" for="conversation-search">Find a conversation</label>
     <div class="atlas-search ifl-field">${glyph("search")}<input id="conversation-search" class="sidebar-search" type="search" placeholder="Search conversations" autocomplete="off"><button id="clear-conversation-search" class="icon-button ifl-icon-btn" type="button" aria-label="Clear search" hidden>${glyph("x")}</button></div>
     <div class="sidebar-heading"><h2>Conversations</h2><label class="small-toggle"><input id="show-archived" type="checkbox"> Archived</label></div>
     <nav id="conversation-list" class="conversation-list ifl-list" aria-label="Saved conversations"><p class="muted empty-small">Your conversations will appear here.</p></nav>
   </div>
 </aside>
-<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Atlas</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div><p id="workspace-label" class="eyebrow">Research</p><h1 id="conversation-title">New conversation</h1></div><details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="atlas-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
+<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Atlas</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div><h1 id="conversation-title">New conversation</h1></div><details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="atlas-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
 <form id="composer" class="composer atlas-glass--control">
   <div id="attached-context" class="context-chips" aria-label="Attached context"></div>
   <div id="coding-continue-note" class="coding-continue-note" hidden><span id="coding-continue-label"></span><button id="clear-coding-continuation" type="button" class="text-button">Cancel</button></div>
   <label class="sr-only" for="prompt">Message Atlas</label><textarea id="prompt" rows="2" maxlength="12000" placeholder="What should we work on?" autocomplete="off"></textarea>
-  <div id="repository-control" class="repository-control composer-context" hidden>
-    <div class="composer-context-field repository-context">
-      ${glyph("code")}<span id="repository-display" class="composer-context-label" aria-hidden="true"></span>
-      <label class="sr-only" for="repository">Repository</label><select id="repository" aria-describedby="repository-note"><option value="">Select repository</option></select>
-    </div>
-    <div class="composer-context-field environment-context">
-      ${glyph("cloud")}<span id="environment-display" class="composer-context-label" aria-hidden="true"></span>
-      <label class="sr-only" for="coding-environment">Cloud environment</label><select id="coding-environment"><option value="">Default environment</option></select>
-    </div>
-    <button id="manage-environments" type="button" class="icon-button" data-open="environments" aria-label="Manage cloud environments" title="Manage cloud environments">${glyph("settings")}</button>
-  </div>
-  <div class="composer-bottom"><div class="composer-controls"><div id="composer-intent" class="intent-switch" role="group" aria-label="Task mode" hidden><button id="intent-code" type="button" aria-pressed="true">Code</button><button id="intent-ask" type="button" aria-pressed="false">Ask</button></div><button id="composer-options" type="button" class="quiet-button composer-options" data-open="task-options" aria-haspopup="dialog" aria-label="Task options">${glyph("more")}<span id="composer-mode-label">Research</span></button></div><div class="composer-actions"><button id="start-coding" type="button" class="primary-button" aria-describedby="coding-feedback" hidden>Work on task</button><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
+  <div class="composer-bottom"><div class="composer-controls">
+    <button id="composer-options" type="button" class="quiet-button composer-options" data-open="task-options" aria-haspopup="dialog" aria-label="Conversation context">${glyph("plus")}<span>Context</span></button>
+  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p><button id="background-answer" class="text-button" type="button" hidden>${glyph("clock")}Run in background</button><button id="parallel-research" class="text-button" type="button" hidden>Research in parallel</button><button id="connect-provider" class="text-button" type="button" data-open="settings" hidden>Connect provider</button><p id="coding-feedback" class="field-feedback" role="status"></p></div>
 </form></main>
-<section id="atlas-destination" class="atlas-destination" aria-labelledby="atlas-destination-title" hidden>
-  <div id="atlas-destination-scroll" class="atlas-destination-scroll">
-    <div class="atlas-destination-column">
-      <header class="atlas-destination-header">
-        <h1 id="atlas-destination-title" class="atlas-destination-title" tabindex="-1"></h1>
-        <div id="atlas-destination-actions" class="atlas-destination-actions">
-          <button id="run-back-to-list" type="button" class="quiet-button" data-open="inbox" hidden>All tasks</button>
-        </div>
-      </header>
-      <div id="atlas-destination-body"></div>
-    </div>
-  </div>
-</section>
 </div>
 <template id="welcome-template">
   <div class="welcome">
     <div class="welcome-heading"><div class="welcome-mark" aria-hidden="true"><img src="/atlas.svg" width="36" height="36" alt=""></div><h2>What shall we work on?</h2></div>
     <div class="starter-grid ifl-list">
-      <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources." data-mode="research">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>
-      <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository." data-mode="developer">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
-      <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan." data-mode="personal">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources.">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository.">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan.">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
     </div>
-    <button class="ifl-row ride-starter" data-ride-starter type="button" aria-haspopup="dialog">${glyph("clock")}<span class="ifl-tx">Plan and watch my ride</span>${glyph("chevron")}</button>
     <div class="welcome-actions">
       <button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>
       <button type="button" class="quiet-button" data-open="runs">${glyph("clock")}Recent runs</button>
@@ -108,19 +84,22 @@ export function atlasMarkup() {
 </dialog>
 <dialog id="workspace-dialog" class="atlas-dialog ifl-sheet" aria-labelledby="workspace-title">
   <div class="ifs-grab" aria-hidden="true"></div>
-  <header class="ifs-head"><h2 id="workspace-title" tabindex="-1">Workspace</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close workspace">${glyph("x")}</button></header>
+  <header class="ifs-head"><h2 id="workspace-title" tabindex="-1">Atlas tools</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close Atlas tools">${glyph("x")}</button></header>
   <div class="ifs-body">
-    <nav class="workspace-tools ifl-list" aria-label="Workspace tools">
-      <button class="ifl-row" data-open="ride-watch" aria-haspopup="dialog">${glyph("clock")}Plan and watch my ride</button>
-      <button class="ifl-row" data-open="runs" aria-haspopup="dialog">${glyph("activity")}Recent runs</button>
-      <button class="ifl-row" data-open="inbox" aria-haspopup="dialog">${glyph("code")}Tasks</button>
-      <button class="ifl-row" data-open="environments">${glyph("cloud")}Cloud environments</button>
+    <nav class="workspace-tools ifl-list" aria-label="Conversation tools">
+      <button class="ifl-row" data-open="history" aria-haspopup="dialog">${glyph("menu")}Conversation history</button>
+      <button class="ifl-row" data-open="briefs" aria-haspopup="dialog">${glyph("doc")}Saved briefs</button>
       <button class="ifl-row" data-open="follow-through" aria-haspopup="dialog">${glyph("activity")}Follow-through</button>
-      <button class="ifl-row" data-open="briefs">${glyph("doc")}Saved briefs</button>
-      <button class="ifl-row" data-open="schedules">${glyph("clock")}Scheduled work</button>
-      <button class="ifl-row" data-open="patches"><span aria-hidden="true">⌘</span>Draft changes</button>
-      <button class="ifl-row" data-open="usage">${glyph("activity")}Usage</button>
-      <button class="ifl-row" data-open="settings">${glyph("settings")}Settings</button>
+      <button class="ifl-row" data-open="runs" aria-haspopup="dialog">${glyph("clock")}Recent runs</button>
+      <button class="ifl-row" data-open="inbox" aria-haspopup="dialog">${glyph("code")}Tasks</button>
+      <button class="ifl-row" data-open="ride-watch" aria-haspopup="dialog">${glyph("clock")}Plan and watch my ride</button>
+    </nav>
+    <nav class="workspace-tools ifl-list" aria-label="Workspace settings and tools">
+      <button class="ifl-row" data-open="patches" aria-haspopup="dialog">${glyph("doc")}Draft changes</button>
+      <button class="ifl-row" data-open="environments" aria-haspopup="dialog">${glyph("cloud")}Cloud environments</button>
+      <button class="ifl-row" data-open="schedules" aria-haspopup="dialog">${glyph("clock")}Scheduled work</button>
+      <button class="ifl-row" data-open="usage" aria-haspopup="dialog">${glyph("activity")}Usage</button>
+      <button class="ifl-row" data-open="settings" aria-haspopup="dialog">${glyph("settings")}Settings</button>
     </nav>
   </div>
 </dialog>
@@ -196,7 +175,36 @@ export function atlasMarkup() {
     <button id="more-inbox" class="quiet-button" type="button" hidden>Load more tasks</button>
   </div>
 </dialog>
-<dialog id="task-options-dialog" class="atlas-dialog ifl-sheet" aria-labelledby="task-options-title"><div class="ifs-grab" aria-hidden="true"></div><header class="ifs-head"><h2 id="task-options-title" tabindex="-1">Task options</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close task options">${glyph("x")}</button></header><div class="ifs-body dialog-content"><label class="mode-select-label">Workspace<select id="mode"><option value="research">Research</option><option value="developer">Developer</option><option value="personal">Personal</option><option value="fitness">Cycling &amp; fitness</option><option value="tasks">Task planning</option></select></label><div id="mode-choices" class="mode-choices ifl-list" role="group" aria-label="Workspace" hidden></div><label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary</label><div id="coding-options" class="coding-options" hidden><p id="repository-note" class="field-help" hidden>Atlas finds and reads relevant files automatically.</p><button id="attach-context" type="button" class="quiet-button" aria-label="Add specific sources (optional)">Add specific sources</button><button id="task-options-environments" class="quiet-button with-glyph" type="button" data-open="environments" hidden>${glyph("cloud")}Cloud environments</button><details class="coding-permissions"><summary>Permissions &amp; costs</summary><p class="field-help">Atlas can explore this repository, edit files and run commands in an isolated workspace. Review the result before publishing a draft pull request.</p><p id="coding-allowance" class="field-help">$2 task allowance (best effort); additional or delayed charges may apply. Sandbox compute is billed separately.</p></details><p id="coding-health" class="field-help" role="status" hidden></p></div></div></dialog>
+<dialog id="task-options-dialog" class="atlas-dialog ifl-sheet" aria-labelledby="task-options-title">
+  <div class="ifs-grab" aria-hidden="true"></div>
+  <header class="ifs-head"><h2 id="task-options-title" tabindex="-1">Conversation context</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close conversation context">${glyph("x")}</button></header>
+  <div class="ifs-body dialog-content"><div class="conversation-context">
+    <label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary</label>
+    <div id="repository-discovery" class="repository-discovery" hidden>
+      <p id="repository-discovery-status" class="field-help" role="status"></p>
+      <div id="repository-candidates" class="button-row"></div>
+    </div>
+    <div id="repository-control" class="context-fields" hidden>
+      <label>Repository<select id="repository" aria-describedby="repository-note"><option value="">Select repository</option></select></label>
+      <label>Cloud environment<select id="coding-environment"><option value="">Default environment</option></select></label>
+    </div>
+    <div id="coding-options" class="context-settings" hidden>
+      <p id="code-review-prompt" class="field-help" hidden></p>
+      <p id="repository-note" class="field-help">Name a repository in your message, or choose one here.</p>
+      <div class="button-row">
+        <button id="attach-context" type="button" class="quiet-button" aria-haspopup="dialog">Add specific sources</button>
+        <button id="manage-environments" type="button" class="quiet-button" data-open="environments" aria-haspopup="dialog">Manage environments</button>
+      </div>
+      <details class="coding-permissions"><summary>Permissions and costs</summary><p class="field-help">During a code task, Atlas can inspect this repository, edit files and run checks in an isolated workspace. You review any changes before publishing a draft pull request.</p><p id="coding-allowance" class="field-help">$2 task allowance (best effort). Additional or delayed charges may apply. Sandbox compute is billed separately.</p></details>
+      <p id="coding-health" class="field-help" role="status" hidden></p>
+      <div class="button-row context-approval">
+        <button id="answer-in-chat" type="button" class="quiet-button" hidden>Discuss in chat</button>
+        <button id="start-coding" type="button" class="primary-button" aria-describedby="coding-allowance start-coding-feedback" hidden>Start code task</button>
+      </div>
+      <p id="start-coding-feedback" class="field-feedback" role="status" aria-live="polite"></p>
+    </div>
+  </div></div>
+</dialog>
 <dialog id="environments-dialog" class="atlas-dialog ifl-sheet wide-dialog environments-dialog" aria-labelledby="environments-title"><div class="ifs-grab" aria-hidden="true"></div><header class="ifs-head"><h2 id="environments-title" tabindex="-1">Cloud environments</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close cloud environments">${glyph("x")}</button></header><div class="ifs-body dialog-content"><div id="environments-upgrade" class="notice-inline" hidden><p>Enable cloud environment settings to save repository setup and verification commands.</p><button id="upgrade-environments" type="button" class="primary-button">Enable cloud environments</button></div><div class="environments-layout"><section id="environment-directory" class="environment-directory" aria-label="Saved cloud environments" hidden><div id="environment-toolbar" class="section-toolbar"><h3>Your environments</h3><button id="new-environment" type="button" class="quiet-button with-glyph" aria-label="New environment">${glyph("plus")}New</button></div><div id="environments-list" class="environment-list ifl-list"></div></section><section id="environment-detail" class="environment-detail" hidden><div id="environment-empty" class="environment-empty ifl-empty" hidden><div class="environment-illustration">${glyph("cloud")}</div><h3>No environments yet</h3><p>Save a repository, branch and setup commands for future tasks.</p><button id="create-first-environment" type="button" class="primary-button">Create environment</button></div><form id="environment-form" class="form-grid" hidden><div class="section-toolbar"><h3 id="environment-form-title" tabindex="-1">New environment</h3><button id="cancel-environment-edit" type="button" class="text-button">Cancel</button></div><input id="environment-id" type="hidden"><label>Name<input id="environment-name" maxlength="80" required placeholder="InFlite development" autocomplete="off"></label><div class="two-fields"><label>Repository<select id="environment-repository" required><option value="">Select repository</option></select></label><label>Branch<input id="environment-branch" maxlength="200" placeholder="Default branch" autocomplete="off" spellcheck="false"></label></div><label><span>Setup command <span class="optional">optional</span></span><textarea id="environment-setup" rows="3" maxlength="8000" spellcheck="false" placeholder="npm ci --ignore-scripts"></textarea><span class="field-help">Runs before Atlas starts the task.</span></label><label><span>Verification command <span class="optional">optional</span></span><textarea id="environment-test" rows="2" maxlength="8000" spellcheck="false" placeholder="npm run test:atlas"></textarea><span class="field-help">Atlas runs this to check its work.</span></label><details class="environment-advanced"><summary>Compute &amp; network</summary><div class="two-fields"><label>Cloud machine<select id="environment-machine"><option value="small">Small · 1 CPU / 1 GB</option><option value="medium" selected>Medium · 2 CPU / 4 GB</option><option value="large">Large · 4 CPU / 16 GB</option></select></label><label>Network access<select id="environment-network"><option value="dependencies">Package downloads</option><option value="off">Off</option></select></label></div><p class="field-help">Package downloads allow supported registries and browser runtimes. Saved GitHub and OpenAI credentials stay outside the workspace.</p></details><div class="button-row environment-save-actions"><button id="save-environment" type="submit" class="primary-button">Save environment</button><button id="use-environment" type="button" class="quiet-button" hidden>Use for next task</button></div><p id="environment-feedback" class="field-feedback" role="status"></p><div id="environment-editor-actions" class="button-row environment-editor-actions" hidden><button id="duplicate-environment" type="button" class="text-button">Duplicate</button><button id="archive-environment" type="button" class="text-button danger-text">Archive</button></div></form></section></div><p id="environments-feedback" class="field-feedback" role="status"></p></div></dialog>
 <dialog id="settings-dialog" class="atlas-dialog ifl-sheet wide-dialog" aria-labelledby="settings-title"><div class="ifs-grab" aria-hidden="true"></div><header class="ifs-head"><h2 id="settings-title" tabindex="-1">Atlas settings</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close settings">${glyph("x")}</button></header><div class="ifs-body dialog-content"><section class="settings-section"><h3>OpenAI connection</h3><div id="provider-health" class="health-summary"></div><form id="provider-form" class="form-grid"><label>API key<input id="provider-key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter a key to connect or replace it"></label><label>Model<select id="provider-model"><option value="gpt-6.2-sol">GPT-6.2 Sol</option><option value="custom">Enter a model ID…</option></select></label><label id="custom-model-label" hidden>Model ID<input id="provider-custom-model" autocomplete="off" spellcheck="false" placeholder="Model ID"></label><p id="model-help" class="field-help">Available models are checked against your OpenAI project.</p><div class="button-row"><button class="primary-button" type="submit" id="save-provider">Save connection</button><button id="load-models" type="button">Refresh models</button></div></form><div class="button-row"><button id="test-provider">Test with a short response</button><label class="small-toggle"><input id="test-research" type="checkbox"> Include web search</label></div><p id="provider-feedback" class="field-feedback" role="status"></p><button id="remove-provider" class="text-button danger-text">Remove saved key</button></section><section class="settings-section"><h3>GitHub connection <span class="optional">optional</span></h3><p>Connect to inspect private repositories or publish a reviewed draft pull request.</p><p id="github-health" class="field-feedback"></p><form id="github-form" class="form-grid"><label>GitHub token<input id="github-token" type="password" autocomplete="off" spellcheck="false" placeholder="Fine-grained token for your repositories"></label><div class="button-row"><button type="submit" class="primary-button">Save GitHub connection</button><button id="remove-github" type="button" class="danger-text">Remove</button></div></form><p id="github-feedback" class="field-feedback" role="status"></p></section><section class="settings-section"><form id="preferences-form" class="form-grid"><div class="settings-group"><h3>Memory</h3><p class="field-help">Atlas uses the personal context you save when memory is enabled.</p><label class="check-label"><input id="memory-enabled" type="checkbox"> Use my saved personal context</label><label>Personal context<textarea id="memory-text" rows="4" maxlength="8000" placeholder="Preferences or background you want Atlas to remember"></textarea></label><div class="button-row"><button id="clear-memory" type="button">Clear saved memory</button></div></div><div class="settings-group"><h3>Limits &amp; scheduling</h3><div class="two-fields"><label>Daily request allowance<input id="daily-request-limit" type="number" min="1" max="100" value="20" required></label><label>Daily estimated budget (USD)<input id="daily-budget" type="number" min="0.01" step="0.01" placeholder="No budget threshold"></label></div><p class="field-help">Cost estimates guide new requests. Requests already in progress and unreported usage may add to the final bill.</p><label>Default timezone<input id="default-timezone" list="timezones" autocomplete="off" value="Europe/London" required></label></div><div class="button-row"><button type="submit" class="primary-button">Save preferences</button></div><p id="preferences-feedback" class="field-feedback" role="status"></p></form></section></div></dialog>
 <dialog id="usage-dialog" class="atlas-dialog ifl-sheet wide-dialog" aria-labelledby="usage-title"><div class="ifs-grab" aria-hidden="true"></div><header class="ifs-head"><h2 id="usage-title" tabindex="-1">Your activity</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close usage">${glyph("x")}</button></header><div class="ifs-body dialog-content"><p id="usage-period" class="muted"></p><div id="usage-totals" class="metric-grid"></div><p id="usage-note" class="field-help"></p><h3>Recent requests</h3><div id="usage-requests" class="record-list"></div></div></dialog>

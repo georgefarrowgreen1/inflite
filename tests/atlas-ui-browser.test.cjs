@@ -33,35 +33,42 @@ function defaultFixture() {
     environments: [], environmentsReady: true, tasks: [], briefs: [], patches: [], coding: { ready: true, storageReady: true, message: '' }, codingRuns: [], codingFiles: {}, codingDiffs: {}, requests: [], overrides: new Map(), next: 1, older: null
   };
 }
-function nativeAtlasPage(withWallpaper, shellLayout, toolsAction, withHandoffs) {
+function nativeAtlasPage(withWallpaper, shellLayout, withHandoffs) {
   const optics = withWallpaper ? readFileSync(join(PUBLIC, 'index.html'), 'utf8').match(/<svg class="ifl-optics"[\s\S]*?<\/svg>/)?.[0] : '';
   if (withWallpaper) assert.ok(optics, 'the shell supplies the refractor SVG');
-  const tabs = '<nav id="fixture-nav" class="ifl-segs" aria-label="Atlas sections"></nav>';
+  const actions = '<div id="fixture-atlas-actions" class="ifh-acts"></div>';
   const mount = '<div id="fixture-atlas"></div>';
   const shell = shellLayout
-    ? `<div id="in" class="today-in" hidden><div id="hd"><header class="ifl-hd ifh has-secs"><h1>Atlas</h1><div class="ifl-row2">${tabs}</div></header></div><div id="views"><main id="m-atlas" class="view ifl-screen" data-app="atlas">${mount}</main></div><div class="ifl-workspace ws-dock-host"><nav class="ws-dock" aria-label="Dock"><button class="ws-dock-button">Apps</button></nav></div></div>`
-    : `<div id="in" hidden></div>${toolsAction ? '<button id="fixture-atlas-tools">Atlas tools</button>' : ''}${tabs}${mount}`;
+    ? `<div id="in" class="today-in" hidden><div id="hd"><header class="ifl-hd ifh"><h1>Atlas</h1>${actions}</header></div><div id="views"><main id="m-atlas" class="view ifl-screen" data-app="atlas">${mount}</main></div><div class="ifl-workspace ws-dock-host"><nav class="ws-dock" aria-label="Dock"><button class="ws-dock-button">Apps</button></nav></div></div>`
+    : `<div id="in" hidden></div>${actions}${mount}`;
   const head = atlasPage('fixture').split('<body')[0];
   return (shellLayout ? head.replace('</head>', '<link rel="stylesheet" href="/roof/workspace.css"></head>') : head) + `<body>
     <style nonce="fixture">
       ${shellLayout ? '' : 'body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }'}
-      #fixture-nav { margin: 12px 16px; flex: none; }
-      #fixture-nav .ifl-sec[aria-current="page"] { background: var(--ifl-raised); color: var(--ifl-text); }
+      #fixture-atlas-actions { align-self: flex-end; display: flex; gap: 6px; }
+      #fixture-atlas-actions button { min-width: 32px; min-height: 32px; }
       #fixture-atlas { overflow: hidden; }
     </style>
     ${optics}${withWallpaper ? '<div class="sky" aria-hidden="true"><canvas></canvas></div>' : ''}
     ${shell}
     <script type="module" nonce="fixture">
-      import { mount, SECTIONS } from '/atlas/roof/module.js';
+      import { mount } from '/atlas/roof/module.js';
+      import { parse } from '/roof/router.js';
       import { createSheets } from '/roof/sheet.js';
       const root = document.querySelector('#fixture-atlas');
-      const tabs = document.querySelector('#fixture-nav');
+      const actions = document.querySelector('#fixture-atlas-actions');
       const html = document.documentElement;
       const screenEl = document.querySelector('#m-atlas');
       if (screenEl) { html.classList.add('ifl-os'); html.dataset.app = 'atlas'; }
       const fw = { screenEl, signal: new AbortController().signal, visible: () => true, fill(on) { if (screenEl) html.classList.toggle('ifl-fill', on); }, header: { set(value) {
-        const tools = document.querySelector('#fixture-atlas-tools');
-        if (tools) tools.onclick = value.acts.find(action => action.label === 'Atlas tools').run;
+        actions.replaceChildren(...value.acts.map(action => {
+          const button = document.createElement('button');
+          button.setAttribute('aria-label', action.label);
+          button.textContent = ({ search: '⌕', plus: '+', more: '…' })[action.icon] || action.label;
+          if (action.label === 'Atlas tools') button.id = 'fixture-atlas-tools';
+          button.onclick = action.run;
+          return button;
+        }));
       } },
         tabs: { away(hide) { html.toggleAttribute('data-os-dock-away', hide); document.querySelector('.ws-dock').hidden = hide; } },
         nav: { section: key => show(key), href: (key, arg) => '#' + key + (arg ? '=' + encodeURIComponent(arg) : ''),
@@ -73,20 +80,11 @@ function nativeAtlasPage(withWallpaper, shellLayout, toolsAction, withHandoffs) 
       const atlas = mount(root, fw);
       async function show(key, arg) {
         fw.sheet.closeAll();
-        for (const tab of tabs.children) tab.setAttribute('aria-current', tab.dataset.key === key ? 'page' : 'false');
-        fw.route = { key, arg };
+        fw.route = parse('/atlas/#' + key + (arg ? '=' + encodeURIComponent(arg) : ''), { roof: true, origin: location.origin });
         await atlas.show(fw.route);
       }
-      for (const [key, title] of SECTIONS) {
-        const tab = document.createElement('button');
-        tab.className = 'ifl-sec';
-        tab.dataset.key = key;
-        tab.textContent = title;
-        tab.addEventListener('click', () => show(key));
-        tabs.append(tab);
-      }
-      const run = /^#(tasks|runs)=([abcs]_[A-Za-z0-9_-]+)$/.exec(location.hash);
-      await show(run?.[1] || 'conversations', run?.[2] || new URL(location.href).searchParams.get('conversation'));
+      const [key, arg] = location.hash.slice(1).split('=');
+      await show(key || 'conversations', arg || new URL(location.href).searchParams.get('conversation'));
       document.querySelector('#in').hidden = false;
       root.dataset.atlasReady = 'true';
     </script></body></html>`;
@@ -118,7 +116,7 @@ async function open(options = {}) {
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== ORIGIN) return route.abort();
-    if (url.pathname === '/atlas') return route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'nonce-fixture'; style-src 'self' 'nonce-fixture'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }, body: options.native ? nativeAtlasPage(options.wallpaper, options.shellLayout, options.toolsAction, options.handoffs) : atlasPage('fixture') });
+    if (url.pathname === '/atlas') return route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'nonce-fixture'; style-src 'self' 'nonce-fixture'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }, body: options.native ? nativeAtlasPage(options.wallpaper, options.shellLayout, options.handoffs) : atlasPage('fixture') });
     if (url.pathname === '/account/api/account/appearance') return route.fulfill({ json: { signedIn: true, id: fixture.owner, palette: 'inflite', appearance: options.theme || 'dark', glass: options.glass ?? true } });
     if (!url.pathname.startsWith('/atlas/api/')) {
       if (!['/theme.js', '/app.css', '/atlas.svg'].includes(url.pathname) && !url.pathname.startsWith('/roof/') && !url.pathname.startsWith('/atlas/assets/') && !url.pathname.startsWith('/atlas/roof/')) return route.fulfill({ status: 404, body: '' });
@@ -139,6 +137,11 @@ async function open(options = {}) {
     if (path === 'provider/test') { fixture.tested = true; return reply({ ok: true, model: fixture.model, checkedAt: now, usage: {} }); }
     if (path === 'github') return reply({ connected: method !== 'DELETE' });
     if (path === 'repositories') return reply({ connected: true, repositories: [{ full_name: 'fixture/atlas', private: true }] });
+    if (path === 'context/resolve' && method === 'POST') {
+      const binding = fixture.conversations.find(c => c.id === body.conversationId)?.repository;
+      return reply({ resolution: { status: 'found', repository: body.repository || binding || 'fixture/atlas',
+        evidence: body.repository ? 'selection' : binding ? 'binding' : 'only-connected', candidates: [], requested: [] } });
+    }
     if (path === 'repositories/tree') return reply({ repository: 'fixture/atlas', ref: 'a'.repeat(40), files: [{ path: 'src/app.js', sha: 'b'.repeat(40), size: 120 }, { path: 'README.md', sha: 'c'.repeat(40), size: 40 }] });
     if (path === 'repositories/pulls') return reply({ pulls: [{ number: 12, title: 'Improve Atlas', head_sha: 'a'.repeat(40), base_sha: 'b'.repeat(40), url: 'https://github.com/fixture/atlas/pull/12' }] });
     if (path === 'repositories/jobs') return reply({ jobs: [{ id: 44, name: 'Build', status: 'completed', conclusion: 'failure', head_sha: 'a'.repeat(40) }] });
@@ -233,7 +236,29 @@ async function open(options = {}) {
 }
 async function openThread(t, title) { if (await t.page.locator('#navigation-toggle').isVisible()) await t.page.locator('#navigation-toggle').click(); await t.page.locator('#conversation-list').getByRole('button', { name: new RegExp(title) }).click(); await t.page.waitForFunction(title => document.getElementById('conversation-title').textContent === title, title); }
 async function openPanel(t, name) { await t.page.locator('#open-workspace').click(); await t.page.locator('.workspace-tools [data-open="' + name + '"]').click(); await t.page.locator('#' + name + '-dialog').waitFor({ state: 'visible' }); }
-async function chooseMode(t, mode) { await t.page.locator('#composer-options').click(); await t.page.locator('#mode').selectOption(mode); await t.page.getByRole('button', { name: 'Close task options', exact: true }).click(); }
+async function openNativeTool(t, tool) {
+  await t.page.locator('#fixture-atlas-tools').click();
+  const menu = t.page.getByRole('dialog', { name: 'Atlas tools' });
+  await menu.locator('[data-open="' + tool + '"]').click();
+  const sheet = t.page.locator('#' + tool + '-dialog[open]');
+  await sheet.waitFor();
+  return sheet;
+}
+async function closeTool(sheet) {
+  await sheet.locator('.ifs-head [data-close]').first().click();
+  await sheet.waitFor({ state: 'hidden' });
+}
+async function selectRepository(t, repository) {
+  await t.page.locator('#composer-options').click();
+  const context = t.page.getByRole('dialog', { name: 'Conversation context', exact: true });
+  await context.locator('#repository').selectOption(repository);
+  await context.locator('[data-close]').click();
+}
+async function confirmCodingTask(t) {
+  const context = t.page.getByRole('dialog', { name: 'Conversation context', exact: true });
+  if (!await context.isVisible()) await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
+  await context.locator('#start-coding').click();
+}
 async function eventually(check) { let last; for (let i = 0; i < 60; i++) { try { check(); return; } catch (error) { last = error; await new Promise(resolve => setTimeout(resolve, 20)); } } throw last; }
 async function emit(page, event, data) { await page.evaluate(({ event, data }) => window.__atlasEmit(event, data), { event, data }); }
 
@@ -313,14 +338,14 @@ test('native Atlas Liquid Glass uses the shared refractor and removes optics whe
     if (mode === 'artwork') await page.waitForFunction(() => document.querySelectorAll('.sky > .ifl-orb-lens').length === 1);
 
     await page.locator('#composer-options').click();
-    const options = page.getByRole('dialog', { name: 'Task options', exact: true });
+    const options = page.getByRole('dialog', { name: 'Conversation context', exact: true });
     await options.waitFor();
     await expectLens(page, options, 'sheet');
     await page.emulateMedia({ contrast: 'more' });
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-refractor'));
     assert.equal(await backdrop(options), 'none');
     assert.equal(await lensLayers.count(), 0);
-    await options.getByRole('button', { name: 'Close task options' }).click();
+    await options.getByRole('button', { name: 'Close conversation context' }).click();
     await options.waitFor({ state: 'hidden' });
 
     await page.emulateMedia({ contrast: 'no-preference' });
@@ -344,108 +369,63 @@ test('native Atlas Liquid Glass uses the shared refractor and removes optics whe
   assert.deepEqual(t.security, []);
 });
 
-test('native Atlas sections keep their shared matte material and painted edges without nested blur', async () => {
+test('native Atlas tools keep the conversation visible and group content without nested blur', async () => {
   const run = codingRun({ status: 'completed', reviewReady: true });
   const fixture = developerFixture({ codingRuns: [run], environments: [cloudEnvironment()], briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] });
   const t = await open({ native: true, theme: 'light', fixture });
   try {
     const { page } = t;
-    const tabs = page.getByRole('navigation', { name: 'Atlas sections' });
-    const pageCard = async locator => {
-      await locator.waitFor();
-      const on = await material(locator);
-      assert.ok(on.radius >= 20, JSON.stringify(on));
-      assert.notEqual(on.shadow, 'none');
-      assert.equal(on.alpha, 255);
-      assert.equal(await backdrop(locator), 'none');
-      await page.evaluate(() => InFliteAppearance.setGlass({ glass: false }, { preview: true }));
-      const off = await material(locator);
-      assert.equal(off.radius, on.radius);
-      assert.equal(off.alpha, 255);
-      assert.notEqual(off.shadow, on.shadow);
-      await page.evaluate(() => InFliteAppearance.cancelGlassPreview());
-    };
+    const starter = page.locator('.starter-grid');
+    const glass = await material(starter);
+    assert.ok(glass.radius >= 20 && glass.alpha === 255);
+    assert.notEqual(glass.shadow, 'none');
+    await page.evaluate(() => InFliteAppearance.setGlass({ glass: false }, { preview: true }));
+    assert.equal((await material(starter)).radius, glass.radius);
+    await page.evaluate(() => InFliteAppearance.cancelGlassPreview());
 
-    await pageCard(page.locator('.starter-grid'));
-    await tabs.getByRole('button', { name: 'Tasks', exact: true }).click();
-    const taskList = page.locator('#inbox-list').filter({ hasText: run.prompt });
-    await pageCard(taskList);
-    await tabs.getByRole('button', { name: 'Environments', exact: true }).click();
-    const environmentList = page.locator('#environments-list[aria-busy="false"]');
-    await pageCard(environmentList);
-    assert.equal((await material(environmentList.locator('.environment-card'))).shadow, 'none');
-    await tabs.getByRole('button', { name: 'Briefs', exact: true }).click();
-    await page.getByRole('button', { name: /Research notes/ }).click();
-    await pageCard(page.locator('.brief-card'));
-    await tabs.getByRole('button', { name: 'Settings', exact: true }).click();
-    const settings = page.locator('dialog[open] .settings-section').first();
-    await settings.waitFor();
-    assert.match(await backdrop(page.locator('dialog[open]')), /blur\(/);
-    assert.equal(await backdrop(settings), 'none');
-    assert.ok((await material(settings)).radius >= 20);
+    for (const [name, content] of [['inbox', '#inbox-list'], ['environments', '.environment-card'], ['briefs', '.record-open'], ['settings', '.settings-section']]) {
+      const sheet = await openNativeTool(t, name);
+      const group = sheet.locator(content).first();
+      await group.waitFor();
+      assert.equal(await backdrop(group), 'none');
+      assert.equal(await page.locator('#conversation-main').isVisible(), true);
+      await closeTool(sheet);
+    }
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
 });
 
-test('mobile Atlas keeps the draft and makes history, runs and environment actions reachable', async () => {
-  const environments = [cloudEnvironment({ repository: 'owner-with-a-long-name/atlas', name: 'Atlas development' })];
-  const run = codingRun({ status: 'completed', reviewReady: true });
-  const overrides = new Map([['GET repositories', ({ reply }) => reply({ connected: true, repositories: [{ full_name: environments[0].repository }] })]]);
-  const fixture = developerFixture({ codingRuns: [run], environments, overrides });
-  const t = await open({ native: true, shellLayout: true, wallpaper: true, width: 390, height: 844, mobile: true, fixture });
+test('mobile Atlas keeps the draft and exposes history, tasks and environment actions through tools', async () => {
+  const environments = [cloudEnvironment()], run = codingRun({ status: 'completed', reviewReady: true });
+  const t = await open({ native: true, shellLayout: true, wallpaper: true, width: 390, height: 844,
+    mobile: true, fixture: developerFixture({ codingRuns: [run], environments }) });
   try {
     const { page } = t;
-    const tabs = page.getByRole('navigation', { name: 'Atlas sections' });
-    const destination = page.locator('#atlas-destination');
-    await page.getByRole('button', { name: 'Conversation history' }).click();
+    await page.locator('#prompt').fill('Keep my draft while I look at tasks');
+    await page.getByRole('button', { name: 'Find a conversation', exact: true }).click();
     const history = page.getByRole('dialog', { name: 'Conversations', exact: true });
     await history.getByRole('button', { name: /Repository task/ }).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'navigation-title');
     await history.getByRole('button', { name: 'Close conversations' }).click();
     await history.waitFor({ state: 'hidden' });
-
-    await page.locator('#prompt').fill('Keep my draft for the Atlas repository');
-    await page.getByRole('button', { name: 'Investigate a code issue' }).click();
-    await page.getByLabel('Repository', { exact: true }).selectOption(environments[0].repository);
-    await page.getByLabel('Cloud environment', { exact: true }).selectOption(environments[0].id);
-    assert.equal(await page.locator('#repository-display').textContent(), 'atlas');
-    assert.equal(await page.locator('#environment-display').textContent(), 'Atlas development');
-    await page.locator('#prompt').blur();
-
-    await tabs.getByRole('button', { name: 'Tasks', exact: true }).click();
-    await destination.getByRole('heading', { name: run.prompt }).waitFor();
-    await destination.getByRole('button', { name: 'Timeline' }).click();
-    await destination.getByRole('heading', { name: 'Run timeline' }).waitFor();
-    await destination.getByRole('button', { name: 'All tasks' }).click();
-    await destination.getByRole('heading', { name: 'Tasks', exact: true }).waitFor();
-
-    await tabs.getByRole('button', { name: 'Environments' }).click();
-    const list = destination.locator('#environments-list[aria-busy="false"]');
-    const edit = list.getByRole('button', { name: 'Edit Atlas development' });
-    await edit.waitFor();
-    assert.equal(await list.getByRole('button', { name: 'Archive' }).count(), 0);
-    await edit.click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'environment-form-title');
-    await destination.getByRole('button', { name: 'Archive', exact: true }).click();
+    const tasks = await openNativeTool(t, 'inbox');
+    await tasks.getByText(run.prompt, { exact: true }).waitFor();
+    await tasks.getByLabel('Status').selectOption('active');
+    await eventually(() => assert.ok(t.fixture.requests.some(call => call.path === 'runs' && new URLSearchParams(call.search).get('filter') === 'active')));
+    await closeTool(tasks);
+    const cloud = await openNativeTool(t, 'environments');
+    await cloud.getByRole('button', { name: 'Edit Atlas development' }).click();
+    await cloud.getByRole('button', { name: 'Archive', exact: true }).click();
     const confirm = page.getByRole('dialog', { name: 'Confirm action' });
     await confirm.getByRole('button', { name: 'Cancel' }).click();
-    await confirm.waitFor({ state: 'hidden' });
-    assert.equal(t.fixture.environments.length, 1);
     assert.equal(t.fixture.requests.some(request => request.method === 'DELETE' && request.path.startsWith('environments/')), false);
-    await destination.getByRole('button', { name: 'Duplicate', exact: true }).click();
-    assert.equal(await destination.locator('#environment-name').inputValue(), 'Atlas development copy');
-
-    await tabs.getByRole('button', { name: 'Briefs', exact: true }).click();
-    const conversations = destination.getByRole('button', { name: 'Open conversations' });
-    await conversations.waitFor();
-    await conversations.click();
-    assert.equal(await page.locator('#prompt').inputValue(), 'Keep my draft for the Atlas repository');
+    await cloud.getByRole('button', { name: 'Duplicate', exact: true }).click();
+    assert.equal(await cloud.locator('#environment-name').inputValue(), 'Atlas development copy');
+    await closeTool(cloud);
+    assert.equal(await page.locator('#prompt').inputValue(), 'Keep my draft while I look at tasks');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
-  assert.deepEqual(t.security, []);
 });
-
 test('the mobile native shell keeps Atlas scrollable above the dock during a coding task', async () => {
   const run = codingRun({ status: 'preparing', stage: 'preparing_workspace', activity: [],
     summary: Array.from({ length: 22 }, (_, i) => `Workspace preparation update ${i + 1}.`).join('\n\n') });
@@ -498,69 +478,48 @@ test('the mobile native shell keeps Atlas scrollable above the dock during a cod
     await page.locator('#prompt').blur();
     await page.evaluate(() => resizeAtlasViewport(innerHeight));
     await dock.waitFor();
-    await page.getByRole('button', { name: 'Briefs', exact: true }).click();
-    const destination = page.locator('#atlas-destination-scroll');
-    await destination.getByRole('button', { name: /Saved brief 24/ }).waitFor();
-    await destination.evaluate(el => { el.scrollTop = el.scrollHeight; });
-    const last = await destination.getByRole('button', { name: /Saved brief 24/ }).boundingBox();
-    assert.ok(last.y + last.height < dockTop, 'the last row should be reachable above the dock');
+    const briefsSheet = await openNativeTool(t, 'briefs');
+    const lastBrief = briefsSheet.getByRole('button', { name: /Saved brief 24/ });
+    await lastBrief.scrollIntoViewIfNeeded();
+    assert.ok(await lastBrief.evaluate(row => {
+      const box = row.getBoundingClientRect(), sheet = row.closest('dialog').getBoundingClientRect();
+      return box.bottom <= sheet.bottom && box.top >= sheet.top;
+    }), 'the last saved brief is reachable');
+    await closeTool(briefsSheet);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
 
-for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Atlas uses inline sections and shared sheets at ' + width + 'px', async () => {
+for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Atlas keeps one conversation surface and restores legacy tool links at ' + width + 'px', async () => {
   const run = codingRun({ status: 'completed', reviewReady: true });
   const fixture = developerFixture({ codingRuns: [run], environments: [cloudEnvironment()], briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] });
   const t = await open({ native: true, width, theme, mobile: width < 721, fixture });
   try {
-    const tabs = t.page.getByRole('navigation', { name: 'Atlas sections' });
-    const destination = t.page.locator('#atlas-destination');
-    await t.page.getByRole('heading', { name: 'What shall we work on?' }).waitFor();
-    await t.page.locator('#prompt').fill('Keep this draft');
+    const { page } = t;
+    await page.getByRole('heading', { name: 'What shall we work on?' }).waitFor();
+    const sections = await page.evaluate(async () => (await import('/roof/router.js')).REGISTRY.atlas.sections);
+    assert.deepEqual(sections.map(([key]) => key), ['conversations']);
+    assert.equal(await page.locator('[role=tablist]:visible, #fixture-nav:visible, #mode:visible, #intent-code:visible, #intent-ask:visible').count(), 0);
+    await page.locator('#prompt').fill('Keep this draft');
     await t.screenshot('atlas-native-conversation-' + width);
-    await tabs.getByRole('button', { name: 'Tasks', exact: true }).click();
-    await destination.getByRole('heading', { name: run.prompt }).waitFor();
-    assert.equal(await t.page.locator('dialog[open]').count(), 0);
-    assert.equal(await t.page.locator('#conversation-main').isVisible(), false);
-    assert.equal(await destination.locator('.inbox-filter-segments').evaluate(filter => [...filter.children].every(button => {
-      const range = document.createRange();
-      range.selectNodeContents(button);
-      const text = range.getBoundingClientRect(), item = button.getBoundingClientRect(), rail = filter.getBoundingClientRect();
-      return text.left >= item.left && text.right <= item.right && item.right <= rail.right;
-    })), true, 'task filter labels fit inside their segments');
-    await t.screenshot('atlas-native-tasks-' + width);
-    await destination.getByRole('button', { name: 'In progress' }).click();
-    await destination.getByText('No tasks match this status').waitFor();
-    await destination.getByRole('button', { name: 'Attention', exact: true }).click();
-    await destination.getByRole('button', { name: 'Review changes' }).click();
-    const review = t.page.getByRole('dialog', { name: 'Review changes' });
-    await review.getByText('0 changed files').waitFor();
-    await review.getByRole('button', { name: 'Back to tasks' }).click();
-    await review.waitFor({ state: 'hidden' });
-    assert.equal(await destination.getByRole('button', { name: 'Attention', exact: true }).getAttribute('aria-pressed'), 'true');
-    await tabs.getByRole('button', { name: 'Environments' }).click();
-    await destination.getByRole('button', { name: 'Edit Atlas development' }).click();
-    assert.equal(await destination.getByText('No environments yet').isVisible(), false);
-    await destination.locator('#environment-name').fill('Keep this environment draft');
-    await t.screenshot('atlas-native-environments-' + width);
-    await tabs.getByRole('button', { name: 'Briefs' }).click();
-    await destination.getByRole('button', { name: /Research notes/ }).click();
-    await destination.getByText('A saved research answer.').waitFor();
-    await t.screenshot('atlas-native-brief-' + width);
-    await destination.getByRole('button', { name: 'All briefs' }).click();
-    await destination.getByRole('button', { name: /Research notes/ }).waitFor();
-    await tabs.getByRole('button', { name: 'Environments' }).click();
-    assert.equal(await destination.locator('#environment-name').inputValue(), 'Keep this environment draft');
-    const overflow = await destination.evaluate(el => el.scrollWidth > el.clientWidth || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth);
-    assert.equal(overflow, false);
-    await tabs.getByRole('button', { name: 'Conversations' }).click();
-    assert.equal(await t.page.locator('#prompt').inputValue(), 'Keep this draft');
-    await t.page.locator('#composer-options').click();
-    const options = t.page.getByRole('dialog', { name: 'Task options' });
-    await options.getByRole('button', { name: /^Personal/ }).click();
-    assert.match(await t.page.locator('#workspace-label').textContent(), /Personal/);
-    await options.getByRole('button', { name: 'Close task options' }).click();
-    await options.waitFor({ state: 'hidden' });
+    for (const [route, panel] of [['tasks', 'inbox'], ['environments', 'environments'], ['briefs', 'briefs'], ['settings', 'settings']]) {
+      await page.evaluate(route => window.fixtureAtlasNav.go('/atlas/#' + route), route);
+      const sheet = page.locator('#' + panel + '-dialog[open]');
+      await sheet.waitFor();
+      assert.equal(await page.locator('#conversation-main').isVisible(), true);
+      assert.equal(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true, panel + ' fits the viewport');
+      if (route === 'briefs') {
+        await sheet.getByRole('button', { name: /Research notes/ }).click();
+        await sheet.getByText('A saved research answer.').waitFor();
+      }
+      await t.screenshot('atlas-native-' + route + '-' + width);
+      await closeTool(sheet);
+      assert.equal(await page.locator('#prompt').inputValue(), 'Keep this draft');
+    }
+    await page.locator('#composer-options').click();
+    const context = page.getByRole('dialog', { name: 'Conversation context' });
+    assert.equal(await context.locator('#mode:visible, #mode-choices:visible, #intent-ask:visible, #intent-code:visible').count(), 0);
+    await closeTool(context);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -712,6 +671,256 @@ test('Stop preserves partial text and sends cancellation; Retry never silently d
   } finally { await t.close(); }
 });
 
+test('one Atlas conversation routes each message independently and shares private context only for its selected turn', async () => {
+  const t = await open({ native: true, width: 390, mobile: true, conversation: 'alpha' });
+  try {
+    const { page } = t;
+    await page.getByRole('heading', { name: 'Alpha research' }).waitFor();
+    const turns = [
+      ['Research the evidence on ocean temperatures with sources.', 'research'],
+      ['Can you explain how the parser in this repository works?', 'developer'],
+      ['How was my heart rate on my last ride?', 'fitness'],
+      ['How was my cadence on my last ride?', 'fitness'],
+      ['Plan my calendar for Wednesday.', 'tasks'],
+      ['What music would suit a picnic?', 'personal'],
+    ];
+    for (const [i, [prompt, mode]] of turns.entries()) {
+      await page.locator('#prompt').fill(prompt);
+      if (i === 1) await selectRepository(t, 'fixture/atlas');
+      if (i === 2) {
+        await page.locator('#composer-options').click();
+        const context = page.getByRole('dialog', { name: 'Conversation context' });
+        await context.locator('#fitness-consent').check();
+        await closeTool(context);
+      }
+      await page.locator('#send').click();
+      await page.waitForFunction(n => window.__atlasStream.requests.length === n, i + 1);
+      const body = await page.evaluate(() => window.__atlasStream.request);
+      assert.equal(body.conversationId, 'alpha');
+      assert.equal(body.mode, mode);
+      assert.equal(body.prompt, prompt);
+      assert.equal(body.repository || null, i === 1 ? 'fixture/atlas' : null);
+      assert.equal(!!body.includeFitness, i === 2);
+      assert.equal(!!body.webSearch, i === 0);
+      await emit(page, 'meta', { conversationId: 'alpha', messageId: 'turn-' + i, requestId: body.requestId });
+      await emit(page, 'done', { message: { id: 'turn-' + i, mode, answer: 'Sample answer ' + i, status: 'completed' } });
+      await page.locator('#stop-response').waitFor({ state: 'hidden' });
+    }
+    assert.equal(t.fixture.requests.filter(r => r.method === 'POST' && r.path === 'conversations').length, 0);
+    assert.equal(t.fixture.requests.filter(r => r.method === 'POST' && /^(coding|tasks|actions|project-briefs\/confirm)/.test(r.path)).length, 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+const routeRepo = 'fixture/route-planner', otherRouteRepo = 'club/route-planner';
+const repoResolution = (repository, evidence = 'full-name') => ({
+  status: 'found', repository, evidence, candidates: [], requested: [],
+});
+function discoveryFixture(resolveScope) {
+  return { overrides: new Map([
+    ['GET repositories', ({ reply }) => reply({ connected: true, repositories: [routeRepo, otherRouteRepo].map(full_name => ({ full_name, private: true })) })],
+    ['POST context/resolve', resolveScope],
+  ]) };
+}
+
+test('Atlas discovers a named repository in the current conversation and waits for explicit task approval', async () => {
+  const t = await open({ native: true, width: 390, height: 844, mobile: true, conversation: 'alpha',
+    fixture: discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) })) });
+  try {
+    const { page, fixture } = t, prompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
+    await page.locator('#prompt').fill(prompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.locator('#repository-discovery').getByText(new RegExp(routeRepo)).waitFor();
+    const lookups = fixture.requests.filter(r => r.path === 'context/resolve');
+    assert.ok(lookups.length > 0);
+    for (const lookup of lookups) {
+      assert.equal(lookup.method, 'POST');
+      assert.equal(lookup.headers['x-atlas-owner'], fixture.owner);
+      assert.equal(lookup.headers['x-inflite'], '1');
+      assert.equal(lookup.body.prompt, prompt);
+      assert.equal(lookup.body.conversationId, 'alpha');
+    }
+    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
+    assert.equal(runs().length, 0);
+    assert.equal(await page.evaluate(() => window.__atlasStream.requests.length), 0);
+    await t.screenshot('atlas-discovered-repository');
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(runs().length, 1));
+    assert.equal(runs()[0].body.repository, routeRepo);
+    assert.equal(runs()[0].body.prompt, prompt);
+    assert.equal(runs()[0].body.conversationId, 'alpha');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Atlas asks which repository to use when two names match and choosing a candidate starts no work', async () => {
+  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply, body }) =>
+    reply({ resolution: body.repository ? repoResolution(body.repository, 'selection') :
+      { status: 'ambiguous', repository: null, evidence: null, candidates: [routeRepo, otherRouteRepo], requested: ['route-planner'] } })) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Update the README in the route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' }), discovery = review.locator('#repository-discovery');
+    const choice = discovery.getByRole('button', { name: new RegExp(otherRouteRepo) });
+    await choice.waitFor();
+    assert.equal(await discovery.getByRole('button').count(), 2);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    await choice.click();
+    await page.waitForFunction(() => !document.querySelector('#start-coding').disabled);
+    assert.equal(fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST')?.body.repository, otherRouteRepo));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('a late repository lookup cannot replace a newer review or authorize a coding run', async () => {
+  let release, finish, waiting = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const oldRequestFinished = new Promise(resolve => { finish = resolve; });
+  const oldPrompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
+  const newPrompt = 'Fix the elevation calculation in the club/route-planner repository.';
+  const t = await open({ native: true, mobile: true, width: 390, fixture: discoveryFixture(async ({ reply, body }) => {
+    if (body.prompt === oldPrompt) {
+      waiting = true;
+      await gate;
+      try { return await reply({ resolution: repoResolution(routeRepo) }); } finally { finish(); }
+    }
+    return reply({ resolution: repoResolution(otherRouteRepo) });
+  }) });
+  try {
+    const { page, fixture } = t;
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await page.locator('#prompt').fill(oldPrompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await eventually(() => assert.equal(waiting, true));
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await closeTool(review);
+    await page.locator('#prompt').fill(newPrompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery').getByText(new RegExp(otherRouteRepo)).waitFor();
+    release();
+    await oldRequestFinished;
+    assert.match(await review.locator('#repository-discovery-status').textContent(), new RegExp(otherRouteRepo));
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    await review.locator('#start-coding').click();
+    await eventually(() => {
+      const runs = fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
+      assert.equal(runs.length, 1);
+      assert.equal(runs[0].body.repository, otherRouteRepo);
+      assert.equal(runs[0].body.prompt, newPrompt);
+    });
+    assert.deepEqual(t.errors, []);
+  } finally { release(); await t.close(); }
+});
+
+test('a conversation linked to a repository rejects a conflicting discovery and can review a corrected prompt', async () => {
+  const conflicting = 'Fix the elevation calculation in the club/route-planner repository.';
+  const corrected = 'Fix the elevation calculation in the fixture/route-planner repository.';
+  const fixtureData = discoveryFixture(({ reply, body }) => reply({ resolution: body.prompt === conflicting
+    ? { status: 'ambiguous', repository: null, evidence: 'binding-conflict', candidates: [routeRepo, otherRouteRepo], requested: [otherRouteRepo] }
+    : repoResolution(routeRepo, 'binding') }));
+  fixtureData.conversations = [{ id: 'bound', title: 'Pinned work', mode: 'developer', repository: routeRepo, created_at: now }];
+  fixtureData.messages = { bound: [] };
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'bound', fixture: fixtureData });
+  try {
+    const { page, fixture } = t, review = page.getByRole('dialog', { name: 'Conversation context' });
+    await page.locator('#prompt').fill(conflicting);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
+    assert.equal(await review.locator('#repository-discovery button').count(), 0);
+    assert.equal(await review.locator('#repository').isDisabled(), true);
+    assert.equal(await review.locator('#repository').inputValue(), routeRepo);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await closeTool(review);
+    await page.locator('#prompt').fill(corrected);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery-status').getByText(/Found repository/).waitFor();
+    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
+    assert.equal(runs().length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(runs().length, 1));
+    assert.equal(runs()[0].body.conversationId, 'bound');
+    assert.equal(runs()[0].body.repository, routeRepo);
+    assert.equal(runs()[0].body.prompt, corrected);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('a prompt naming multiple repositories must be narrowed before a task can start', async () => {
+  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply }) =>
+    reply({ resolution: { status: 'ambiguous', repository: null, evidence: 'full-name', candidates: [routeRepo, otherRouteRepo], requested: [routeRepo, otherRouteRepo] } })) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Fix the README in fixture/route-planner and club/route-planner.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.locator('#repository-discovery-status').getByText(/name one repository/i).waitFor();
+    assert.equal(await review.locator('#repository-discovery button').count(), 0);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('repository lookup failure and an unverified repository keep the task waiting for review', async () => {
+  let attempts = 0;
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture: discoveryFixture(({ reply }) => {
+    if (++attempts === 1) return reply({ code: 'github_access_or_rate_limit', error: 'Repository access needs attention.' }, 403);
+    return reply({ resolution: { status: 'missing', repository: null, evidence: 'full-name', candidates: [], requested: [routeRepo] } });
+  }) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.getByRole('button', { name: 'Try again' }).waitFor();
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await review.getByRole('button', { name: 'Try again' }).click();
+    await review.locator('#repository-discovery-status').getByText(/verify the repository/i).waitFor();
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(attempts, 2);
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    assert.equal(await page.evaluate(() => window.__atlasStream.requests.length), 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Atlas identifies which repository and named private source were used in distinct conversation turns', async () => {
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha' });
+  try {
+    const { page, fixture } = t;
+    const noteUrl = 'https://inflite.ai/notes/#item=' + 'a'.repeat(32);
+    const turns = [
+      { prompt: 'Why is the elevation gain rounded in the route-planner repository?', mode: 'developer', label: 'Repository · ' + routeRepo, message: { repository: routeRepo } },
+      { prompt: 'Summarize my note titled Launch plan.', label: 'Notes · Launch plan', message: { context: [{ kind: 'app_source', app: 'notes', title: 'Launch plan' }], sources: [{ title: 'Launch plan', url: noteUrl }] } },
+    ];
+    for (const [i, turn] of turns.entries()) {
+      await page.locator('#prompt').fill(turn.prompt);
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+      await page.waitForFunction(n => window.__atlasStream.requests.length === n, i + 1);
+      const body = await page.evaluate(() => window.__atlasStream.request);
+      assert.equal(body.conversationId, 'alpha');
+      assert.equal(body.prompt, turn.prompt);
+      if (turn.mode) assert.equal(body.mode, turn.mode);
+      assert.equal(!!body.repository, false);
+      assert.deepEqual(body.context, []);
+      assert.equal(!!body.includeFitness, false);
+      await emit(page, 'meta', { conversationId: 'alpha', messageId: 'scoped-' + i, requestId: body.requestId });
+      await emit(page, 'done', { message: { id: 'scoped-' + i, status: 'completed', answer: 'Here is the answer.', ...turn.message } });
+      const answer = page.locator('#messages .turn').last();
+      await answer.locator('[aria-label="Context used for this response"]').getByText(turn.label, { exact: true }).waitFor();
+      assert.equal(await answer.locator('.context-chip').count(), 1);
+      if (i === 1) assert.equal(await answer.getByRole('link', { name: /Launch plan/ }).getAttribute('href'), noteUrl);
+    }
+    assert.equal(fixture.requests.some(r => r.method === 'POST' && /^(coding|tasks|actions)\//.test(r.path)), false);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
 test('saved history retains safe formatting, sources, pagination and explicit briefs', async () => {
   const t = await open({ fixture: { older: [{ id: 'older-first', prompt: 'Older question', answer: 'Older answer', status: 'completed', sources: [], context: [] }] } }); try {
     t.fixture.messages.alpha[0].answer += '\n\n<script>window.__injected=true</script>\n\n[unsafe](javascript:alert(1))'; await openThread(t, 'Alpha research');
@@ -782,20 +991,20 @@ test('account switching drops late private responses and starts the new account 
 
 test('Send explores a repository without manual sources and Work on task starts independently', async () => {
   const t = await open({ width: 320, height: 844, mobile: true }); try {
-    await chooseMode(t, 'developer'); await t.page.locator('#repository').selectOption('fixture/atlas');
+    await selectRepository(t, 'fixture/atlas');
     await t.page.locator('#composer-options').click();
-    assert.equal(await t.page.locator('#repository-note').textContent(), 'Atlas finds and reads relevant files automatically.');
-    assert.equal(await t.page.locator('#repository-note').isVisible(), true);
-    assert.equal(await t.page.getByRole('button', { name: 'Add specific sources (optional)' }).isVisible(), true);
-    await t.page.getByRole('button', { name: 'Close task options', exact: true }).click();
+    assert.equal(await t.page.locator('#repository').isVisible(), true);
+    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/atlas');
+    assert.equal(await t.page.locator('#repository-note').isVisible(), false);
+    assert.equal(await t.page.getByRole('button', { name: /Add specific sources/ }).isVisible(), true);
+    await t.page.locator('#task-options-dialog [data-close]').click();
     const geometry = await t.page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, composer: document.getElementById('composer').getBoundingClientRect().toJSON(), height: innerHeight }));
     assert.ok(geometry.scrollWidth <= geometry.width + 1 && geometry.composer.bottom <= geometry.height + 1, JSON.stringify(geometry));
     assert.ok(geometry.composer.height <= 190, JSON.stringify(geometry));
-    await t.page.locator('#intent-ask').click();
-    await t.page.locator('#prompt').fill('import repo'); await t.page.locator('#send').click();
+    await t.page.locator('#prompt').fill('Explain the source code in this repository'); await t.page.locator('#send').click();
     await t.page.waitForFunction(() => !!window.__atlasStream.request);
     const request = await t.page.evaluate(() => window.__atlasStream.request), created = t.fixture.requests.find(r => r.path === 'conversations' && r.method === 'POST');
-    assert.equal(request.prompt, 'import repo'); assert.deepEqual(request.context, []);
+    assert.equal(request.prompt, 'Explain the source code in this repository'); assert.equal(request.mode, 'developer'); assert.equal(request.repository, 'fixture/atlas'); assert.deepEqual(request.context, []);
     assert.equal(created.body.mode, 'developer'); assert.equal(created.body.repository, 'fixture/atlas');
     assert.equal(t.fixture.requests.some(r => ['repositories/tree', 'repositories/context'].includes(r.path)), false);
     assert.equal(await t.page.locator('#context-dialog').isVisible(), false);
@@ -808,11 +1017,24 @@ test('Send explores a repository without manual sources and Work on task starts 
     assert.match(await t.page.locator('[aria-label="Context used for this response"]').textContent(), /README\.md.*aaaaaaaaaaaa.*src\/app\.js/s);
     assert.equal(await t.page.locator('.source-list a[href="' + files[1].url + '"]').count(), 1);
     assert.equal(await t.page.locator('#attached-context').textContent(), '');
-    await t.page.locator('#intent-code').click(); await t.page.locator('#prompt').fill('Correct the application entry point'); await t.page.locator('#start-coding').click();
+    const fix = 'Fix the application entry point in this repository';
+    await t.page.locator('#prompt').fill(fix);
+    await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
+    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
+    await t.page.getByRole('button', { name: 'Discuss in chat', exact: true }).click();
+    await t.page.waitForFunction(() => window.__atlasStream.requests.length === 2);
+    const discussion = await t.page.evaluate(() => window.__atlasStream.request);
+    assert.deepEqual([discussion.conversationId, discussion.mode, discussion.prompt], [request.conversationId, 'developer', fix]);
+    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
+    await emit(t.page, 'done', { message: { status: 'completed', answer: 'The repository entry point needs an import change.', context: [], sources: [] } });
+    await t.page.locator('#stop-response').waitFor({ state: 'hidden' });
+    await t.page.locator('#prompt').fill(fix);
+    await confirmCodingTask(t);
     await t.page.locator('.coding-run').waitFor();
     const started = t.fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST');
-    assert.equal(started.body.prompt, 'Correct the application entry point'); assert.equal(started.body.conversationId, request.conversationId);
-    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'requestId']);
+    assert.equal(started.body.prompt, 'Fix the application entry point in this repository'); assert.equal(started.body.conversationId, request.conversationId);
+    assert.equal(started.body.repository, 'fixture/atlas');
+    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'repository', 'requestId']);
     assert.equal(t.fixture.requests.filter(r => /\/publish$/.test(r.path)).length, 0);
     assert.equal(t.fixture.requests.some(r => r.path === 'patches/prepare'), false); assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
@@ -838,18 +1060,19 @@ for (const includeExplicit of [false, true]) test('Retry refreshes automatic rep
 
 test('coding tasks start directly with a repository and prompt at 320px without file selection', async () => {
   const t = await open({ width: 320, height: 844, mobile: true }); try {
-    await chooseMode(t, 'developer'); await t.page.locator('#repository').selectOption('fixture/atlas');
+    await selectRepository(t, 'fixture/atlas');
     await t.page.locator('#prompt').fill('Implement the feature across the repository and run the focused checks.');
     assert.equal(await t.page.locator('#start-coding').isEnabled(), true);
-    assert.match(await t.page.locator('#coding-allowance').textContent(), /\$2 task allowance.*best effort.*additional or delayed.*compute.*separately/);
-    await t.page.locator('#composer-options').click(); await t.page.locator('.coding-permissions summary').click(); assert.match(await t.page.locator('.coding-permissions').textContent(), /edit files and run commands in an isolated workspace/); await t.page.getByRole('button', { name: 'Close task options', exact: true }).click();
+    assert.match(await t.page.locator('#coding-allowance').textContent(), /\$2 task allowance.*best effort.*additional or delayed.*compute.*separately/i);
+    await t.page.locator('#composer-options').click(); await t.page.locator('.coding-permissions summary').click(); assert.match(await t.page.locator('.coding-permissions').textContent(), /edit files and run checks in an isolated workspace/); await t.page.locator('#task-options-dialog [data-close]').click();
     const geometry = await t.page.evaluate(() => ({ width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, composer: document.getElementById('composer').getBoundingClientRect().toJSON() }));
     assert.ok(geometry.scrollWidth <= geometry.width + 1 && geometry.composer.left >= 0 && geometry.composer.right <= geometry.width + 1 && geometry.composer.bottom <= geometry.height + 1, JSON.stringify(geometry));
-    await t.page.locator('#start-coding').click(); await t.page.locator('.coding-run').waitFor();
+    await confirmCodingTask(t); await t.page.locator('.coding-run').waitFor();
     const created = t.fixture.requests.find(call => call.path === 'conversations' && call.method === 'POST'), started = t.fixture.requests.find(call => call.path === 'coding/runs' && call.method === 'POST');
     assert.equal(created.body.mode, 'developer'); assert.equal(created.body.repository, 'fixture/atlas');
     assert.equal(started.body.prompt, 'Implement the feature across the repository and run the focused checks.');
-    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'requestId']); assert.match(started.body.requestId, /^[a-f0-9-]{36}$/);
+    assert.equal(started.body.repository, 'fixture/atlas');
+    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'repository', 'requestId']); assert.match(started.body.requestId, /^[a-f0-9-]{36}$/);
     assert.equal(t.fixture.requests.some(call => ['repositories/tree', 'repositories/context', 'patches/prepare'].includes(call.path)), false);
     assert.equal(await t.page.evaluate(() => window.__atlasStream.requests.length), 0);
     assert.match(await t.page.locator('.coding-run').textContent(), /Leaving does not cancel this task/);
@@ -860,14 +1083,14 @@ test('coding tasks start directly with a repository and prompt at 320px without 
 
 test('coding storage upgrade leaves chat available and enables tasks through existing setup', async () => {
   const t = await open({ fixture: { coding: { ready: false, storageReady: false, message: 'Prepare coding task storage.' } } }); try {
-    await chooseMode(t, 'developer'); await t.page.locator('#repository').selectOption('fixture/atlas'); await t.page.locator('#prompt').fill('Inspect this repository');
+    await selectRepository(t, 'fixture/atlas'); await t.page.locator('#prompt').fill('Fix the failing tests in this repository');
     assert.equal(await t.page.locator('#send').isEnabled(), true); assert.equal(await t.page.locator('#start-coding').isDisabled(), true);
     assert.equal(await t.page.locator('#upgrade-storage').isVisible(), true); assert.match(await t.page.locator('#setup-message').textContent(), /conversations are ready/);
     await t.page.locator('#upgrade-storage').click();
     // The session privacy mask hides the banner before refreshed health and
     // repository data are ready. Wait for the usable composer, not that mask.
     await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('setup-banner').hidden && !document.getElementById('start-coding').disabled);
-    assert.equal(await t.page.locator('#mode').inputValue(), 'developer'); assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/atlas'); assert.equal(await t.page.locator('#prompt').inputValue(), 'Inspect this repository');
+    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/atlas'); assert.equal(await t.page.locator('#prompt').inputValue(), 'Fix the failing tests in this repository');
     assert.equal(await t.page.locator('#start-coding').isEnabled(), true); assert.deepEqual(t.fixture.requests.find(call => call.path === 'setup').body, { confirm: true }); assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -889,17 +1112,14 @@ test('coding tasks restore after reload and navigation, poll remote progress and
   } finally { await t.close(); }
 });
 
-test('native Tasks brings answers, coding and scheduled runs into one mobile list', async () => {
+test('Recent runs opens answers, coding and scheduled timelines from the conversation tools', async () => {
   const run = codingRun({ status: 'completed', reviewReady: true });
   const t = await open({ native: true, toolsAction: true, width: 320, height: 844, mobile: true, fixture: {
     codingRuns: [run],
     tasks: [{ id: 'scheduled-1', title: 'Weekly review', schedule_kind: 'interval', interval_minutes: 360 }],
   } });
-  const openRuns = async () => {
-    await t.page.getByRole('button', { name: 'Atlas tools', exact: true }).click();
-    await t.page.getByRole('dialog', { name: 'Workspace', exact: true }).getByRole('button', { name: 'Recent runs', exact: true }).click();
-    return t.page.locator('#atlas-destination');
-  };
+  const openRuns = () => openNativeTool(t, 'runs');
+  const timeline = t.page.getByRole('dialog', { name: 'Run timeline' });
   try {
     const rows = [
       { kind: 'answer', id: 'beta-first', title: 'Beta planning', conversationId: 'beta', status: 'completed', updatedAt: now },
@@ -912,19 +1132,20 @@ test('native Tasks brings answers, coding and scheduled runs into one mobile lis
     t.fixture.overrides.set('GET runs', ({ reply }) => reply({ items: rows }));
     for (const entry of rows) t.fixture.overrides.set('GET runs/' + entry.kind + '/' + entry.id, ({ reply }) =>
       reply({ run: { ...entry, revision: 1, active: false, ...(entry.kind === 'answer' ? { messageId: entry.id } : {}) }, events: [], nextAfter: 0, hasMore: false }));
-    await dialog.getByRole('button', { name: 'Refresh tasks' }).click();
-    await dialog.locator('article').filter({ hasText: 'Beta planning' }).getByRole('button', { name: 'Timeline' }).click();
-    await dialog.getByRole('button', { name: 'Open conversation' }).click();
+    await dialog.getByRole('button', { name: 'Refresh runs' }).click();
+    await dialog.getByRole('button', { name: /Beta planning/ }).click();
+    await timeline.getByRole('button', { name: 'Open conversation' }).click();
     await t.page.getByText('Only beta content belongs here.').waitFor();
-    await (await openRuns()).locator('article').filter({ hasText: 'Repository repair' }).getByRole('button', { name: 'Timeline' }).click();
-    await dialog.getByRole('button', { name: 'Review changes' }).click();
+    await (await openRuns()).getByRole('button', { name: /Repository repair/ }).click();
+    await timeline.getByRole('button', { name: 'Review changes' }).click();
     const review = t.page.getByRole('dialog', { name: 'Review changes', exact: true });
     await review.waitFor();
     await review.getByRole('button', { name: 'Close review' }).click();
-    await (await openRuns()).locator('article').filter({ hasText: 'Weekly review' }).getByRole('button', { name: 'Timeline' }).click();
-    await dialog.getByRole('button', { name: 'Open scheduled work' }).click();
+    await closeTool(t.page.getByRole('dialog', { name: 'Tasks', exact: true }));
+    await (await openRuns()).getByRole('button', { name: /Weekly review/ }).click();
+    await timeline.getByRole('button', { name: 'Open scheduled work' }).click();
     await t.page.getByRole('dialog', { name: 'Scheduled tasks' }).getByText('A scheduled result with evidence.').waitFor();
-    assert.ok(t.fixture.requests.filter(call => call.path === 'runs').every(call => new URLSearchParams(call.search).has('filter')));
+    assert.ok(t.fixture.requests.some(call => call.path === 'runs' && !new URLSearchParams(call.search).has('filter')), 'Recent runs includes every kind of run');
     assert.equal(t.fixture.requests.some(call => call.method !== 'GET'), false);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
@@ -945,9 +1166,10 @@ test('Atlas alerts open the exact run at 320px and preserve the layout while the
     }, t.fixture.owner);
     const alert = t.page.locator('.ifl-toast');
     await alert.getByRole('button', { name: 'Open run' }).click();
-    await t.page.getByRole('heading', { name: run.prompt }).waitFor();
+    const timeline = t.page.getByRole('dialog', { name: 'Run timeline' });
+    await timeline.getByRole('heading', { name: run.prompt }).waitFor();
     assert.ok(t.fixture.requests.some(entry => entry.method === 'GET' && entry.path === 'runs/coding/' + run.id));
-    const action = t.page.getByRole('button', { name: 'Open conversation' });
+    const action = timeline.getByRole('button', { name: 'Open conversation' });
     await action.scrollIntoViewIfNeeded();
     assert.ok((await action.boundingBox()).y + (await action.boundingBox()).height <= 440);
     await t.page.evaluate(() => window.resizeAtlasViewport(750));
@@ -965,13 +1187,12 @@ test('a background answer reopens its mobile timeline and resumes the selected r
   const t = await open({ native: true, toolsAction: true, width: 320, height: 844, mobile: true, conversation: 'alpha',
     fixture: { runsHealth: { ready: true, backgroundAvailable: true } },
   });
-  const dialog = t.page.locator('#atlas-destination');
+  const dialog = t.page.getByRole('dialog', { name: 'Run timeline' });
   const event = (seq, checkpoint, status, revision = 1) => ({ seq, checkpoint, status, revision, at: now + seq * 1000 });
   let run, events, runPath;
   const openRuns = async () => {
-    await t.page.getByRole('button', { name: 'Atlas tools', exact: true }).click();
-    await t.page.getByRole('dialog', { name: 'Workspace', exact: true }).getByRole('button', { name: 'Recent runs', exact: true }).click();
-    await dialog.locator('article').filter({ hasText: 'Alpha research' }).getByRole('button', { name: 'Timeline' }).click();
+    const runs = await openNativeTool(t, 'runs');
+    await runs.getByRole('button', { name: /Alpha research/ }).click();
   };
   try {
     t.fixture.overrides.set('POST runs', ({ body, reply }) => {
@@ -994,7 +1215,7 @@ test('a background answer reopens its mobile timeline and resumes the selected r
     await t.page.getByRole('button', { name: 'Run in background' }).click();
     await dialog.getByText('Atlas will start this run in the background.').waitFor();
     assert.equal(await t.page.locator('#prompt').inputValue(), '');
-    await dialog.getByRole('button', { name: 'All tasks' }).click();
+    await closeTool(dialog);
     await t.page.reload();
     await t.page.locator('[data-atlas-ready="true"]').waitFor();
     Object.assign(run, { status: 'uncertain', active: false, canStop: false, canResume: true, hasDraft: true });
@@ -1115,8 +1336,7 @@ test('the mobile Tasks inbox opens other conversations and reviews saved changes
   fixture.conversations.push({ id: active.conversationId, title: 'Other repository task', mode: 'developer', repository: 'fixture/atlas' });
   const t = await open({ width: 320, height: 844, mobile: true, fixture });
   try {
-    await t.page.locator('#navigation-toggle').click();
-    await t.page.locator('#navigation-dialog').getByRole('button', { name: 'Tasks', exact: true }).click();
+    await openPanel(t, 'inbox');
     const inbox = t.page.getByRole('dialog', { name: 'Tasks', exact: true });
     await inbox.getByRole('button', { name: 'Load more tasks' }).click();
     await inbox.getByRole('heading', { name: active.prompt }).waitFor();
@@ -1204,7 +1424,7 @@ test('Stop task is explicit and Continue task submits a new instruction without 
     await t.page.waitForFunction(() => document.querySelector('.coding-run .message-status')?.textContent === 'Stopped');
     assert.equal(t.fixture.requests.filter(call => /\/cancel$/.test(call.path)).length, 1);
     await t.page.locator('.coding-run').getByRole('button', { name: 'Continue task', exact: true }).click();
-    await t.page.locator('#prompt').fill('Fix the remaining failing check and continue.'); assert.equal(await t.page.locator('#start-coding').textContent(), 'Continue task'); await t.page.locator('#start-coding').click();
+    await t.page.locator('#prompt').fill('Fix the remaining failing check and continue.'); assert.equal(await t.page.locator('#start-coding').textContent(), 'Continue task'); await confirmCodingTask(t);
     await eventually(() => assert.equal(t.fixture.requests.filter(call => /\/continue$/.test(call.path)).length, 1));
     const request = t.fixture.requests.find(call => /\/continue$/.test(call.path)); assert.deepEqual(Object.keys(request.body).sort(), ['prompt', 'requestId']); assert.equal(request.body.prompt, 'Fix the remaining failing check and continue.'); assert.notEqual(request.body.requestId, 'request-1');
     assert.equal(t.fixture.requests.some(call => call.path === 'coding/runs' && call.method === 'POST'), false); assert.equal(t.fixture.requests.some(call => call.path === 'repositories/context'), false);
@@ -1219,7 +1439,7 @@ test('coding project permission failures stay actionable without clearing the co
       const run = t.fixture.codingRuns[0]; Object.assign(run, { status: 'failed', stage: 'Task could not start', canContinue: false, error: { code: 'agent_access_unavailable', message: 'This OpenAI key or project does not have access to hosted coding sessions. Enable Agents read and write access and Responses write access for the saved key.' } });
       return reply({ run });
     });
-    await t.page.locator('#prompt').fill('Implement a change'); await t.page.locator('#start-coding').click();
+    await t.page.locator('#prompt').fill('Fix the failing function in my repository'); await confirmCodingTask(t);
     await t.page.waitForFunction(() => document.querySelector('.coding-run .message-error')?.textContent.includes('Enable Agents read and write'), undefined, { timeout: 10000 });
     assert.equal(await t.page.locator('#conversation-title').textContent(), 'Repository task'); assert.equal(await t.page.locator('.coding-run .message-status').textContent(), 'Failed');
     assert.equal(await t.page.locator('.coding-run').getByRole('button', { name: 'Continue task', exact: true }).count(), 0);
@@ -1299,11 +1519,12 @@ test('a rejected task start keeps the goal and shows the request reference besid
     t.fixture.overrides.set('POST coding/runs', ({ reply }) => reply({
       code: 'agent_access_unavailable', error: 'Enable Agents access for the saved connection.', requestId: 'fixture-start-error'
     }, 403));
-    const goal = 'Rebuild the Atlas composer';
+    const goal = 'Fix the Atlas composer in my repository';
     await t.page.locator('#prompt').fill(goal);
-    await t.page.locator('#start-coding').click();
-    await t.page.waitForFunction(() => document.getElementById('coding-feedback').textContent.includes('fixture-start-error'));
-    assert.match(await t.page.locator('#coding-feedback').textContent(), /Enable Agents access/);
+    await confirmCodingTask(t);
+    const error = t.page.locator('#start-coding-feedback');
+    await error.getByText(/fixture-start-error/).waitFor();
+    assert.match(await error.innerText(), /Enable Agents access/);
     assert.equal(await t.page.locator('#prompt').inputValue(), goal);
     assert.equal(t.fixture.requests.filter(call => call.path === 'coding/runs' && call.method === 'POST').length, 1);
     assert.deepEqual(t.errors, []);
@@ -1314,7 +1535,7 @@ test('the mobile composer fits the keyboard viewport and recovers a failed send 
   const t = await open({ width: 390, mobile: true, fixture: developerFixture() });
   try {
     await openThread(t, 'Repository task');
-    await t.page.locator('#intent-ask').click(); await t.page.locator('#composer-options').click(); await t.page.locator('#attach-context').click();
+    await t.page.locator('#composer-options').click(); await t.page.locator('#attach-context').click();
     const file = t.page.locator('#context-list label').filter({ hasText: 'README.md' });
     await file.locator('input').check();
     await t.page.locator('#context-attach').click();
@@ -1393,8 +1614,8 @@ for (const width of [320, 390, 1440]) test('coding workspace keeps a compact com
   const t = await open({ width, height: 844, mobile: width < 721, fixture: developerFixture({ codingRuns: [run], environments: [cloudEnvironment()] }) });
   try {
     await openThread(t, 'Repository task');
-    assert.equal(await t.page.locator('#start-coding').isVisible(), true);
-    assert.equal(await t.page.locator('#send').isVisible(), false);
+    assert.equal(await t.page.locator('#start-coding').isVisible(), false);
+    assert.equal(await t.page.locator('#send').isVisible(), true);
     assert.equal(await t.page.locator('.coding-run').getByRole('button', { name: 'Start again', exact: true }).isVisible(), true);
     assert.equal(await t.page.locator('#coding-options').isVisible(), false);
     assert.equal(await t.page.getByRole('tab', { name: 'Overview', exact: true }).evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap');
@@ -1404,12 +1625,10 @@ for (const width of [320, 390, 1440]) test('coding workspace keeps a compact com
     assert.ok(geometry.composer.bottom <= geometry.height + 1 && geometry.messages.bottom <= geometry.composer.top + 1, JSON.stringify(geometry));
     assert.ok(geometry.toolbar.top >= geometry.header.bottom - 1 && geometry.messages.height >= 300, JSON.stringify(geometry));
     await t.screenshot('atlas-cloud-workspace-' + width);
-    await t.page.locator('#intent-ask').click();
-    assert.equal(await t.page.locator('#send').isVisible(), true);
-    assert.equal(await t.page.locator('#start-coding').isVisible(), false);
     assert.equal(await t.page.locator('#coding-environment').isVisible(), false);
-    await t.page.locator('#intent-code').click();
+    await t.page.locator('#composer-options').click();
     assert.equal(await t.page.locator('#coding-environment').isVisible(), true);
+    assert.equal(t.fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -1417,7 +1636,7 @@ for (const width of [320, 390, 1440]) test('coding workspace keeps a compact com
 test('cloud profiles create, edit with revision, duplicate, select and archive without starting a task', async () => {
   const t = await open({ width: 390, height: 844, mobile: true, fixture: developerFixture() });
   try {
-    await openThread(t, 'Repository task'); await t.page.locator('#manage-environments').click(); await t.page.locator('#create-first-environment').click();
+    await openThread(t, 'Repository task'); await t.page.locator('#composer-options').click(); await t.page.locator('#manage-environments').click(); await t.page.locator('#create-first-environment').click();
     await t.page.locator('#environment-name').fill('Atlas focused checks');
     await t.page.locator('#environment-repository').selectOption('fixture/atlas');
     await t.page.locator('#environment-branch').fill('feature/atlas');
@@ -1441,11 +1660,12 @@ test('cloud profiles create, edit with revision, duplicate, select and archive w
     await t.page.locator('#save-environment').click(); await eventually(() => assert.equal(t.fixture.environments.length, 2));
     await t.page.waitForFunction(() => document.getElementById('use-environment').hidden === false);
     await t.page.locator('#use-environment').click(); await t.page.locator('#environments-dialog').waitFor({ state: 'hidden' });
+    await t.page.locator('#task-options-dialog [data-close]').click();
     const selected = await t.page.locator('#coding-environment').inputValue(); assert.equal(selected, t.fixture.environments[1].id);
-    await t.page.locator('#prompt').fill('Implement a focused improvement'); await t.page.locator('#start-coding').click();
+    await t.page.locator('#prompt').fill('Implement a focused improvement to the codebase'); await confirmCodingTask(t);
     await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 1));
     assert.equal(t.fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST').body.environmentId, selected);
-    await t.page.locator('#header-environments').click();
+    await openPanel(t, 'environments');
     await t.page.locator('.environment-card[data-environment-id="' + selected + '"]').getByRole('button', { name: 'Archive', exact: true }).click();
     await eventually(() => assert.equal(t.fixture.environments.length, 1));
     assert.equal(t.fixture.codingRuns[0].environment.name, 'Atlas verified setup copy');
@@ -1455,10 +1675,36 @@ test('cloud profiles create, edit with revision, duplicate, select and archive w
   } finally { await t.close(); }
 });
 
+test('reviewing an inferred repository again keeps the explicitly chosen cloud profile for approval', async () => {
+  const environment = cloudEnvironment({ repository: routeRepo });
+  const fixture = discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) }));
+  fixture.environments = [environment];
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture });
+  try {
+    const review = t.page.getByRole('dialog', { name: 'Conversation context' });
+    const showReview = async () => {
+      await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
+      await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
+    };
+    const starts = () => t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
+    await t.page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
+    await showReview();
+    await review.locator('#coding-environment').selectOption(environment.id);
+    await closeTool(review);
+    await showReview();
+    assert.equal(await review.locator('#coding-environment').inputValue(), environment.id);
+    assert.equal(starts().length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(starts().length, 1));
+    assert.deepEqual([starts()[0].body.repository, starts()[0].body.environmentId], [routeRepo, environment.id]);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
 test('a stale cloud profile edit preserves the draft and displays the conflict', async () => {
   const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } });
   try {
-    await t.page.locator('#header-environments').click(); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).click();
+    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).click();
     await t.page.locator('#environment-test').fill('npm run test:atlas:browser'); environment.revision = 2;
     await t.page.locator('#save-environment').click();
     await t.page.waitForFunction(() => document.getElementById('environment-feedback').textContent.includes('changed'));
@@ -1479,8 +1725,6 @@ test('completed expired work can restore a saved revision and preserves retry id
     assert.match(await t.page.locator('#coding-environment').textContent(), /release\/atlas/);
     assert.match(await t.page.locator('#coding-continue-label').textContent(), /original environment settings/);
     assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await t.page.locator('#intent-ask').click(); await t.page.locator('#intent-code').click();
-    assert.equal(await t.page.locator('#start-coding').textContent(), 'Work on task');
     await t.page.locator('.coding-run').getByRole('button', { name: 'Restore saved changes' }).click();
     assert.equal(await t.page.locator('#start-coding').textContent(), 'Restore and continue');
     assert.match(await t.page.locator('#coding-continue-label').textContent(), /saved revision 1 at its original commit/);
@@ -1489,9 +1733,9 @@ test('completed expired work can restore a saved revision and preserves retry id
       t.fixture.overrides.delete('POST coding/runs');
       return reply({ error: 'The connection could not confirm the request.' }, 502);
     });
-    await t.page.locator('#prompt').fill('Retry the original task and verify it'); await t.page.locator('#start-coding').click();
+    await t.page.locator('#prompt').fill('Retry the original task and verify it'); await confirmCodingTask(t);
     await t.page.getByText('The connection could not confirm the request.', { exact: true }).waitFor();
-    await t.page.locator('#start-coding').click();
+    await confirmCodingTask(t);
     await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 2));
     const [failed, call] = t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
     assert.equal(call.body.requestId, failed.body.requestId);
@@ -1522,10 +1766,11 @@ test('published coding review shows exact GitHub checks and prepares a follow-up
     await review.getByText('Passed', { exact: true }).waitFor();
     const failure = review.getByRole('listitem').filter({ hasText: 'Unit tests' });
     await failure.getByRole('button', { name: 'Investigate failed check' }).click();
-    await t.page.getByRole('button', { name: 'Work on follow-up' }).waitFor();
+    await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await t.page.getByRole('button', { name: 'Work on follow-up', exact: true }).waitFor();
     assert.equal(t.fixture.requests.filter(entry => entry.path === 'coding/runs' && entry.method === 'POST').length, 0);
     assert.match(await t.page.locator('#prompt').inputValue(), /fix the failed GitHub check/);
-    await t.page.getByRole('button', { name: 'Work on follow-up' }).click();
+    await confirmCodingTask(t);
     await eventually(() => assert.equal(t.fixture.requests.filter(entry => entry.path === 'coding/runs' && entry.method === 'POST').length, 1));
     const { body } = t.fixture.requests.find(entry => entry.path === 'coding/runs' && entry.method === 'POST');
     assert.equal(body.retryFromRunId, run.id);
@@ -1580,10 +1825,10 @@ test('refreshing one task keeps a different task’s open diff and avoids fetchi
 test('cloud storage upgrade keeps default coding available and gives an identity confirmation action', async () => {
   const t = await open({ fixture: developerFixture({ environmentsReady: false }) });
   try {
-    await openThread(t, 'Repository task'); await t.page.locator('#prompt').fill('Use the default workspace');
+    await openThread(t, 'Repository task'); await t.page.locator('#prompt').fill('Fix the repository bug in the default workspace');
     assert.equal(await t.page.locator('#start-coding').isEnabled(), true);
     t.fixture.overrides.set('POST setup', ({ reply }) => reply({ code: 'identity_confirmation_required', error: 'Confirm your identity to prepare cloud environment settings.' }, 403));
-    await t.page.locator('#manage-environments').click(); await t.page.locator('#upgrade-environments').click();
+    await t.page.locator('#composer-options').click(); await t.page.locator('#manage-environments').click(); await t.page.locator('#upgrade-environments').click();
     const link = t.page.locator('#environments-feedback').getByRole('link', { name: 'Confirm identity in InFlite' }); await link.waitFor();
     assert.equal(await link.getAttribute('href'), '/#settings=account-confirm');
     assert.equal(await t.page.locator('#new-environment').isDisabled(), true);
@@ -1597,11 +1842,11 @@ test('owner changes clear environment scripts, selected profiles and late enviro
   const environment = cloudEnvironment({ name: 'OWNER A PRIVATE PROFILE', setupCommand: 'echo OWNER_A_PRIVATE_SETUP' });
   const t = await open({ fixture: developerFixture({ environments: [environment] }) }); let release;
   try {
-    await openThread(t, 'Repository task'); await t.page.locator('#coding-environment').selectOption(environment.id);
+    await openThread(t, 'Repository task'); await t.page.locator('#composer-options').click(); await t.page.locator('#coding-environment').selectOption(environment.id);
     await t.page.locator('#manage-environments').click(); await t.page.getByRole('button', { name: 'Edit OWNER A PRIVATE PROFILE', exact: true }).click();
     const delayed = new Promise(resolve => { release = resolve; }); let held = false;
     t.fixture.overrides.set('GET environments', async ({ reply, owner }) => { held = true; t.fixture.overrides.delete('GET environments'); await delayed; try { return await reply({ environments: [environment], ready: true }, 200, owner); } catch {} });
-    await t.page.locator('#environments-dialog [data-close]').click(); await t.page.locator('#header-environments').click(); await eventually(() => assert.equal(held, true));
+    await t.page.locator('#environments-dialog [data-close]').click(); await t.page.locator('#task-options-dialog [data-close]').click(); await openPanel(t, 'environments'); await eventually(() => assert.equal(held, true));
     t.fixture.owner = 'owner-b'; t.fixture.environments = []; t.fixture.conversations = []; t.fixture.messages = {}; t.fixture.codingRuns = [];
     await t.page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('conversation-title').textContent === 'New conversation'); release();
@@ -1626,11 +1871,11 @@ test('an unavailable conversation has a working new-conversation recovery action
 for (const switchEditor of [false, true]) test('a delayed cloud profile save preserves ' + (switchEditor ? 'a different editor draft' : 'newer input in the same editor'), async () => {
   const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } }); let release;
   try {
-    await t.page.locator('#header-environments').click(); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).click();
+    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).click();
     const delayed = new Promise(resolve => { release = resolve; }); let held = false;
     t.fixture.overrides.set('PATCH environments/environment-atlas', async ({ reply, body }) => { held = true; t.fixture.overrides.delete('PATCH environments/environment-atlas'); await delayed; Object.assign(environment, body, { revision: 2 }); return reply({ environment }); });
     await t.page.locator('#environment-setup').fill('npm ci --ignore-scripts'); await t.page.locator('#save-environment').click(); await eventually(() => assert.equal(held, true));
-    if (switchEditor) { await t.page.locator('#new-environment').click(); await t.page.locator('#environment-name').fill('A separate unsaved environment'); }
+    if (switchEditor) { await t.page.locator('#cancel-environment-edit').click(); await t.page.locator('#new-environment').click(); await t.page.locator('#environment-name').fill('A separate unsaved environment'); }
     await t.page.locator('#environment-setup').fill('npm ci --ignore-scripts && npm run build');
     release(); await t.page.waitForFunction(() => !document.getElementById('save-environment').disabled);
     assert.equal(await t.page.locator('#environment-setup').inputValue(), 'npm ci --ignore-scripts && npm run build');
@@ -1648,11 +1893,11 @@ for (const switchEditor of [false, true]) test('a delayed cloud profile save pre
 test('an older environment list cannot resurrect an archived profile after a newer refresh', async () => {
   const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } }); let release;
   try {
-    await t.page.locator('#header-environments').click(); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).waitFor();
+    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Atlas development', exact: true }).waitFor();
     await t.page.locator('#environments-dialog [data-close]').click(); await t.page.locator('#environments-dialog').waitFor({ state: 'hidden' });
     const delayed = new Promise(resolve => { release = resolve; }); let held = false;
     t.fixture.overrides.set('GET environments', async ({ reply }) => { held = true; t.fixture.overrides.delete('GET environments'); await delayed; return reply({ environments: [environment], ready: true }); });
-    await t.page.locator('#header-environments').click(); await eventually(() => assert.equal(held, true));
+    await openPanel(t, 'environments'); await eventually(() => assert.equal(held, true));
     await t.page.locator('#environments-list').getByRole('button', { name: 'Archive', exact: true }).click();
     await t.page.waitForFunction(() => document.querySelectorAll('#environments-list .environment-card').length === 0);
     release(); await t.page.waitForTimeout(60);
@@ -1664,12 +1909,13 @@ test('an older environment list cannot resurrect an archived profile after a new
 test('new task dispatch locks repository and environment selection while its conversation is being created', async () => {
   const t = await open({ fixture: { environments: [cloudEnvironment({ repository: 'fixture/other' })] } }); let release;
   try {
-    await chooseMode(t, 'developer'); await t.page.locator('#repository').selectOption('fixture/atlas');
+    await selectRepository(t, 'fixture/atlas');
     const delayed = new Promise(resolve => { release = resolve; }); let held = false;
     t.fixture.overrides.set('POST conversations', async ({ reply, body }) => { held = true; await delayed; const conversation = { ...body, id: 'pending-conversation', created_at: now }; t.fixture.conversations.push(conversation); t.fixture.messages[conversation.id] = []; return reply({ conversation }, 201); });
-    await t.page.locator('#prompt').fill('Start in fixture atlas'); await t.page.locator('#start-coding').click(); await eventually(() => assert.equal(held, true));
-    assert.equal(await t.page.locator('#repository').isDisabled(), true); assert.equal(await t.page.locator('#mode').isDisabled(), true); assert.equal(await t.page.locator('#coding-environment').isDisabled(), true);
-    await t.page.locator('#header-environments').click(); await t.page.locator('#environments-list .environment-use').waitFor();
+    await t.page.locator('#prompt').fill('Fix a code bug in the selected repository'); await confirmCodingTask(t); await eventually(() => assert.equal(held, true));
+    assert.equal(await t.page.locator('#repository').isDisabled(), true); assert.equal(await t.page.locator('#coding-environment').isDisabled(), true);
+    await t.page.locator('#task-options-dialog [data-close]').click();
+    await openPanel(t, 'environments'); await t.page.locator('#environments-list .environment-use').waitFor();
     assert.equal(await t.page.locator('#environments-list .environment-use').isEnabled(), false);
     release(); await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 1));
     assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/atlas');
@@ -1930,8 +2176,8 @@ test('follow-through project briefs show the available baseline and use the late
       calls.push(body);return reply({brief:{...brief,revision:2,week:{...week,baselineAt:week.since,changes:[]}}});
     });
     overrides.set('DELETE project-briefs/brief-1', ({reply,body}) => {calls.push(body);return reply({deleted:true});});
-    await page.getByRole('button',{name:'Briefs',exact:true}).click();
-    await page.getByRole('button',{name:'Open follow-through'}).click();
+    await page.getByRole('button',{name:'Atlas tools',exact:true}).click();
+    await page.locator('#workspace-dialog [data-open="follow-through"]').click();
     const sheet=page.locator('#follow-through-dialog[open]');
     const action = name => sheet.getByRole('button',{name,exact:true});
     await action('New project brief').click();

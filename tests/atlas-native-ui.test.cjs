@@ -115,6 +115,7 @@ test('native mount retains the shared shell, publishes metadata and tears down o
   const t = await fixture();
   try {
     assert.equal(t.root.classList.contains('atlas-native'), true);
+    assert.equal(t.root.getAttribute('aria-label'), 'Atlas conversations');
     assert.equal(t.root.querySelector('.atlas-sky'), null);
     assert.equal(t.root.querySelector('.atlas-header').hidden, true);
     assert.equal(t.provider.snapshot().status, 'ready');
@@ -145,27 +146,31 @@ test('native sheets restore their original live form nodes without losing unsave
   } finally { t.close(); }
 });
 
-test('shared header search brings conversation history into view from Tasks', async () => {
+test('a saved Tasks link opens a sheet above the existing conversation and its draft', async () => {
   const t = await fixture();
   try {
-    await t.instance.show({ key: 'tasks' });
-    assert.equal(t.$('atlas-destination').hidden, false);
+    t.$('prompt').value = 'Keep this thought';
+    t.$('prompt').dispatchEvent(new Event('input'));
+    await t.instance.show({ key: 'tasks', section: 'conversations' });
+    const taskSheet = t.sheets.at(-1).handle;
+    assert.equal(taskSheet.el.id, 'inbox-dialog');
+    assert.equal(t.$('conversation-main').hidden, false);
+    assert.equal(t.$('atlas-destination'), null);
+    assert.equal(t.header.sections, false);
+    taskSheet.now();
     const search = t.header.acts.find(action => action.icon === 'search');
     assert.equal(search.scope, 'app');
     search.run();
-    const history = t.sheets.at(-1).handle;
-    const field = t.$('conversation-search');
-    assert.equal(history.el.contains(field), true);
-    assert.equal(t.document.activeElement, field);
-    history.now();
-    assert.equal(t.$('sidebar-slot').contains(field), true);
-    assert.equal(t.$('atlas-destination').hidden, false);
+    assert.equal(t.document.activeElement, t.$('conversation-search'));
+    assert.equal(t.$('prompt').value, 'Keep this thought');
     t.root.classList.add('ifl-in-pane');
     await t.instance.show({ key: 'conversations' });
-    assert.equal(t.$('navigation-slot').contains(field), true);
-    t.root.classList.remove('ifl-in-pane');
-    await t.instance.show({ key: 'conversations' });
-    assert.equal(t.$('sidebar-slot').contains(field), true);
+    search.run();
+    const history = t.sheets.at(-1).handle;
+    assert.equal(history.el.id, 'navigation-dialog');
+    assert.equal(history.el.contains(t.$('conversation-search')), true);
+    history.now();
+    assert.equal(t.$('prompt').value, 'Keep this thought');
   } finally { t.close(); }
 });
 

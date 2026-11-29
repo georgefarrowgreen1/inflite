@@ -10,8 +10,12 @@ export function resumeTarget(value) {
   const y = Number.isFinite(value.y) ? Math.min(1000000, Math.max(0, Math.round(value.y))) : 0;
   const path = format(r);
   if (r.kind === "app") {
-    const R = REGISTRY[r.app], section = R.sections.some(([id]) => id === r.key) && !r.arg;
-    const object = R.stay?.includes(r.key) && (r.app === "atlas" && r.key === "conversations" ? atlasReference(r.arg) : /^[A-Za-z0-9_-]{1,40}$/.test(r.arg || ""));
+    const R = REGISTRY[r.app];
+    // Atlas kept its old destination URLs when its navigation moved into Conversations.
+    const atlasSheet = r.app === "atlas" && ["tasks", "briefs", "environments", "settings"].includes(r.key);
+    const section = (R.sections.some(([id]) => id === r.key) || atlasSheet) && !r.arg;
+    const objectAllowed = r.app === "atlas" ? ["conversations", "tasks", "briefs", "runs"].includes(r.key) : R.stay?.includes(r.key);
+    const object = objectAllowed && (r.app === "atlas" && r.key === "conversations" ? atlasReference(r.arg) : /^[A-Za-z0-9_-]{1,40}$/.test(r.arg || ""));
     if (!section && !object || r.hash) return null;
     if (path !== value.path && value.path !== R.path) return null;
     return { path, y };

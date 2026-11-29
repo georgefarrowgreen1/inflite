@@ -5,9 +5,10 @@ import { normalizeAgentItems } from './atlas-agent-observability.js';
 import { getProvider } from './atlas-provider.js';
 import { classifyOpenAIError } from './atlas-openai.js';
 import { requestIdentifier, safeFailure } from './atlas-chat.js';
+import { verifyCodingRepository } from './atlas-repository-context.js';
 import { prepareRepositoryWorkspace } from './atlas-workspace.js';
 import { validateCodingArtifact } from './atlas-coding-results.js';
-import { publishCodingChanges, recoverCodingPublication, repositoryDraftChecks } from './atlas-repository.js';
+import { publishCodingChanges, recoverCodingPublication, repositoryDraftChecks, safeRepository } from './atlas-repository.js';
 import { defaultEnvironment, environmentStorageStatus, resolveEnvironment } from './atlas-environments.js';
 import { assertRepairCandidate, assertRepairScope, repairProject } from './atlas-repair-policy.js';
 
@@ -74,26 +75,32 @@ export async function startCodingRun(env, owner, body, options = {}) {
   const checkId = body.checkId ?? null;
   if (restoreRevision !== null && (!body.retryFromRunId || !Number.isSafeInteger(restoreRevision) || restoreRevision < 1)) throw failure('coding_checkpoint_invalid', 'Choose a saved checkpoint from this task.', 400);
   if (checkId !== null && (restoreRevision === null || !Number.isSafeInteger(checkId) || checkId < 1)) throw failure('coding_check_invalid', 'Choose a failed check from the reviewed draft.', 400);
+  const selectedRepository = body.repository == null ? null : safeRepository(body.repository);
+  const conversation = await store.getConversation(env, owner, body.conversationId);
+  if (!conversation) missing();
+  let repository = conversation.repository || selectedRepository;
+  if (!repository && !body.retryFromRunId) throw failure('coding_repository_required', 'Choose a repository before starting a coding task.');
   const duplicate = await state.codingRunByRequest(env, owner, requestId);
   if (duplicate) {
     const selected = body.retryFromRunId && !Object.hasOwn(body, 'environmentId') ? duplicate.environment_profile_id || null : body.environmentId || null;
-    if (duplicate.conversation_id !== body.conversationId || duplicate.prompt !== prompt || (duplicate.environment_profile_id || null) !== selected || (duplicate.retry_from_run_id || null) !== (body.retryFromRunId || null) || (duplicate.environment.restoreCheckpoint?.revision ?? null) !== restoreRevision || (duplicate.environment.checkFailure?.id ?? null) !== checkId) throw failure('request_id_reused', 'This task identifier belongs to another request.');
+    if (duplicate.conversation_id !== body.conversationId || (selectedRepository && selectedRepository.toLowerCase() !== duplicate.repository.toLowerCase()) || duplicate.prompt !== prompt || (duplicate.environment_profile_id || null) !== selected || (duplicate.retry_from_run_id || null) !== (body.retryFromRunId || null) || (duplicate.environment.restoreCheckpoint?.revision ?? null) !== restoreRevision || (duplicate.environment.checkFailure?.id ?? null) !== checkId) throw failure('request_id_reused', 'This task identifier belongs to another request.');
     return publicRun(duplicate);
   }
-  const conversation = await store.getConversation(env, owner, body.conversationId);
-  if (!conversation) missing();
-  if (conversation.mode !== 'developer' || !conversation.repository) throw failure('coding_repository_required', 'Choose a repository in a Developer conversation before starting a task.');
-  const stopping = await env.ATLAS_DB.prepare(`SELECT id FROM atlas_coding_runs
-    WHERE owner=? AND conversation_id=? AND status='publishing' AND cancel_requested=1 AND (lease_until IS NULL OR lease_until<?)`)
-    .bind(owner, conversation.id, Date.now()).first();
-  if (stopping) await advanceCodingRun(env, owner, stopping.id, options);
+  if (conversation.archived) throw failure('conversation_archived', 'Restore this conversation before starting a task.');
+  if (conversation.repository && selectedRepository && conversation.repository.toLowerCase() !== selectedRepository.toLowerCase()) {
+    throw failure('coding_repository_mismatch', 'Choose the repository attached to this conversation.');
+  }
+  if (incident && (conversation.mode !== 'developer' || !conversation.repository)) {
+    throw failure('repair_scope_blocked', 'This repair requires its approved Developer conversation.');
+  }
   let environment;
   const retryFromRunId = body.retryFromRunId || null;
   if (retryFromRunId) {
     if (!(await environmentStorageStatus(env)).ready) throw failure('environments_storage_upgrade_required', 'Upgrade Atlas storage to retry tasks with their saved cloud environment.');
     const original = await state.requireCodingRun(env, owner, retryFromRunId);
     if (original.environment.incident) throw failure('repair_manual_required', 'Start a separate Developer task to continue investigating this incident.');
-    if (original.conversation_id !== conversation.id || original.repository !== conversation.repository) throw failure('coding_retry_mismatch', 'Start again from a task in this conversation and repository.');
+    if (original.conversation_id !== conversation.id || (repository && original.repository.toLowerCase() !== repository.toLowerCase())) throw failure('coding_retry_mismatch', 'Start again from a task in this conversation and repository.');
+    repository = original.repository;
     if (!TERMINAL.has(original.status) && original.status !== 'published') throw failure('coding_retry_active', 'Wait for the original task to finish or stop before starting again.');
     environment = { ...configurationFor(original), id: original.environment_profile_id || null, branch: original.environment?.branch || original.base_branch || '' };
     delete environment.restoreCheckpoint;
@@ -108,17 +115,26 @@ export async function startCodingRun(env, owner, body, options = {}) {
       environment.checkFailure = await draftChecks(env, owner, original, { ...options, checkId });
     }
     if (Object.hasOwn(body, 'environmentId') && (body.environmentId || null) !== environment.id) throw failure('coding_retry_environment_changed', 'Start again keeps the original cloud environment. Start a separate task to use another environment.');
-  } else environment = await resolveEnvironment(env, owner, { environmentId: body.environmentId, repository: conversation.repository });
+  } else environment = await resolveEnvironment(env, owner, { environmentId: body.environmentId, repository });
   if (incident) {
     const target = repairProject(incident.services);
     if (conversation.repository !== target?.repository || incident.branch !== target.branch) throw failure('repair_scope_blocked', 'The incident does not match the approved repository and branch.');
     environment = { ...defaultEnvironment(conversation.repository), name: 'Status incident', branch: target.branch, network: 'off', incident: incident.id, incidentServices: incident.services };
   }
+  if (!incident) {
+    // The preview is advisory. Verify the chosen repository with the current
+    // owner's connection again before starting a new paid coding workspace.
+    await verifyCodingRepository(env, owner, repository, prompt, options);
+  }
+  const stopping = await env.ATLAS_DB.prepare(`SELECT id FROM atlas_coding_runs
+    WHERE owner=? AND conversation_id=? AND status='publishing' AND cancel_requested=1 AND (lease_until IS NULL OR lease_until<?)`)
+    .bind(owner, conversation.id, Date.now()).first();
+  if (stopping) await advanceCodingRun(env, owner, stopping.id, options);
   const provider = await getProvider(env, owner);
   const reserved = await store.reserveRequest(env, owner, { id: requestId, operation: 'coding', model: provider.model, conversationId: conversation.id, estimatedCostUsd: budgetCents / 100 });
   if (reserved.duplicate && (!incident || reserved.request.status !== 'pending' || reserved.request.dispatched || reserved.request.reserved_cost_usd !== budgetCents / 100)) throw failure('coding_request_recovery_required', 'This request was already recorded. Open its coding task before trying again.');
   try {
-    return publicRun(await state.createCodingRun(env, owner, { id: crypto.randomUUID(), conversationId: conversation.id, requestId, prompt, model: provider.model, credentialUpdatedAt: provider.updatedAt, repository: conversation.repository, environment, retryFromRunId, budgetCents }));
+    return publicRun(await state.createCodingRun(env, owner, { id: crypto.randomUUID(), conversationId: conversation.id, requestId, prompt, model: provider.model, credentialUpdatedAt: provider.updatedAt, repository, environment, retryFromRunId, budgetCents }));
   } catch (error) {
     // A losing concurrent submit must not settle the winner's reservation.
     if (!await state.codingRunByRequest(env, owner, requestId)) await store.finishRequest(env, owner, requestId, { status: 'failed', errorCode: error.code, estimatedCostUsd: 0 });
@@ -584,6 +600,9 @@ export async function continueCodingRun(env, owner, id, body, { send = fetch } =
   await available(env);
   const requestId = requestIdentifier(body.requestId), prompt = promptText(body.prompt);
   let run = await state.requireCodingRun(env, owner, id);
+  if (body.repository != null && safeRepository(body.repository).toLowerCase() !== run.repository.toLowerCase()) {
+    throw failure('coding_repository_mismatch', 'Continue this task in its original repository.');
+  }
   if (run.environment.incident) throw failure('repair_manual_required', 'Start a separate Developer task to continue investigating this incident.');
   if (run.request_id === requestId) {
     if (run.prompt !== prompt) throw failure('request_id_reused', 'This task identifier belongs to another instruction.');

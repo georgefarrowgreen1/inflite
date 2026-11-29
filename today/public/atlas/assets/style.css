@@ -806,40 +806,14 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
   background: transparent;
   border-color: transparent;
 }
-.atlas-app .repository-control {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-}
-.atlas-app .repository-control select {
-  width: auto;
-  flex: 1;
-  max-width: 350px;
-  font-size: 11px;
-  min-height: 31px;
-  padding: 4px 8px;
-  background: transparent;
-}
-.atlas-app .repository-control button {
-  font-size: 11px;
-  min-height: 31px;
-  padding: 4px 8px;
-  white-space: nowrap;
-}
+
+
+
 .atlas-app .repository-note {
   margin: 6px 4px 0;
 }
-.atlas-app .coding-options {
-  margin: 6px 4px 0;
-  min-width: 0;
-}
-.atlas-app .coding-options .field-help {
-  margin: 4px 0;
-  font-size: 11px;
-  line-height: 1.45;
-}
+
+
 .atlas-app .coding-permissions summary {
   color: var(--atlas-muted);
   font-size: 11px;
@@ -1507,20 +1481,9 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
     font-size: 14px;
     min-height: 38px;
   }
-  .atlas-app .repository-control {
-    width: 100%;
-    flex-basis: 100%;
-    padding: 3px 0;
-  }
-  .atlas-app .repository-control select {
-    max-width: unset;
-    font-size: 14px;
-    min-height: 38px;
-  }
-  .atlas-app .repository-control button {
-    font-size: 13px;
-    min-height: 38px;
-  }
+
+
+
   .atlas-app .fitness-control {
     padding: 4px 0;
     font-size: 13px;
@@ -1709,9 +1672,6 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
 .atlas-app .atlas-brand { font-size: 24px; }
 .atlas-app .atlas-layout { grid-template-columns: 248px minmax(0, 1fr); }
 .atlas-app .atlas-sidebar { padding-top: 16px; }
-.atlas-app .sidebar-tools { display: grid; gap: 3px; padding-bottom: 12px; border-bottom: 1px solid var(--atlas-line); }
-.atlas-app .sidebar-tools button { display: flex; gap: 10px; align-items: center; background: transparent; border: 0; text-align: left; font-size: 14px; padding: 7px 10px; min-height: 40px; }
-.atlas-app .sidebar-tools .atlas-glyph { width: 18px; color: var(--atlas-muted); }
 .atlas-app .inbox-toolbar,
 .atlas-app .inbox-task-heading {
   display: flex;
@@ -1750,17 +1710,7 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
 .atlas-app .composer-controls { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; }
 .atlas-app .composer-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 .atlas-app .composer-actions button { font-size: 14px; min-height: 36px; padding: 6px 13px; border-radius: 10px; white-space: nowrap; }
-.atlas-app .composer .intent-switch { display: inline-flex; padding: 3px; border: 1px solid var(--atlas-line); border-radius: 10px; gap: 1px; }
-.atlas-app .intent-switch button { min-height: 28px; padding: 3px 9px; border: 0; border-radius: 7px; background: transparent; color: var(--atlas-muted); font-size: 13px; }
-.atlas-app .intent-switch button[aria-pressed=true] { background: var(--atlas-field); color: var(--atlas-text); box-shadow: 0 1px 3px #0002; }
 .atlas-app .composer .composer-options { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 7px; font-size: 13px; border: 0; }
-.atlas-app #composer-mode-label:empty { display: none; }
-.atlas-app .composer .composer-context { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 30px; gap: 5px; margin: 0 0 4px; padding: 0; }
-.atlas-app .composer-context-field { display: flex; align-items: center; min-width: 0; border: 1px solid var(--atlas-line); border-radius: 8px; background: transparent; }
-.atlas-app .environment-context { gap: 0; }
-.atlas-app .environment-context > .atlas-glyph { width: 16px; height: 16px; margin-left: 8px; color: var(--atlas-muted); }
-.atlas-app .composer .composer-context select { min-height: 32px; width: 100%; max-width: none; min-width: 0; font-size: 13px; padding: 4px 23px 4px 8px; border: 0; border-radius: 8px; appearance: none; -webkit-appearance: none; background-color: transparent; background-image: linear-gradient(45deg, transparent 50%, var(--atlas-muted) 50%), linear-gradient(135deg, var(--atlas-muted) 50%, transparent 50%); background-position: calc(100% - 12px) 14px, calc(100% - 8px) 14px; background-size: 4px 4px; background-repeat: no-repeat; text-overflow: ellipsis; }
-.atlas-app .composer #manage-environments { width: 30px; min-width: 30px; min-height: 32px; padding: 6px; }
 .atlas-app .composer .context-chips:empty, .atlas-app .composer-assistance:empty, .atlas-app .composer-assistance p:empty { display: none; }
 .atlas-app .composer .context-chips { margin: 0; max-height: 64px; overflow: auto; }
 .atlas-app .composer-assistance { margin: 0; padding: 0; }
@@ -1768,13 +1718,9 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
 .atlas-app .composer-assistance .field-help { margin: 4px 2px; }
 .atlas-app .coding-continue-note { justify-content: space-between; flex-wrap: nowrap; padding: 4px 7px; border-radius: 8px; background: var(--atlas-field); font-size: 12px; }
 .atlas-app .coding-continue-note .text-button { font-size: 12px; min-height: 28px; padding: 2px; }
-.atlas-app #task-options-dialog label { display: grid; gap: 8px; font-size: 14px; }
-.atlas-app #task-options-dialog .coding-options { margin: 18px 0 0; display: grid; gap: 14px; }
 .atlas-app #task-options-dialog .coding-permissions { padding-top: 14px; border-top: 1px solid var(--atlas-line); }
 .atlas-app #task-options-dialog .coding-permissions summary { font-size: 14px; }
-.atlas-app #task-options-dialog .coding-options .field-help { font-size: 13px; }
 .atlas-app #task-options-dialog .coding-permissions p { margin-top: 10px; }
-.atlas-app #task-options-dialog #attach-context { justify-self: start; font-size: 14px; }
 .atlas-app .task-away-note { margin-top: 8px; }
 .atlas-app .coding-runs { padding: 0; }
 .atlas-app .coding-run { margin: 0 0 14px; padding: 0; border-radius: 13px; background: var(--atlas-surface); }
@@ -1883,8 +1829,7 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
   .atlas-app .atlas-header { min-height: calc(52px + env(safe-area-inset-top)); padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); gap: 6px; }
   .atlas-app .atlas-brand { font-size: 22px; }
   .atlas-app .atlas-header-actions { gap: 4px; }
-  .atlas-app .atlas-header .environment-nav, .atlas-app .atlas-header #open-workspace { min-width: 36px; width: 36px; min-height: 36px; padding: 7px; border: 0; }
-  .atlas-app .environment-nav > span, .atlas-app #open-workspace > span { display: none; }
+  .atlas-app .atlas-header #open-workspace { min-width: 36px; width: 36px; min-height: 36px; padding: 7px; border: 0; }
   .atlas-app .atlas-header .inflite-link { display: none; }
   .atlas-app .atlas-layout { display: flex; }
   .atlas-app .conversation-main { padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
@@ -1893,9 +1838,6 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
   .atlas-app .messages { padding-top: 12px; padding-bottom: 14px; }
   .atlas-app .composer { padding: 7px 9px; border-radius: 14px; max-height: min(55%, 265px); }
   .atlas-app .composer #prompt { min-height: 48px; padding-block: 6px; max-height: 96px; }
-  .atlas-app .composer .composer-context select { font-size: 16px; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
-  .atlas-app .composer .composer-context { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) 28px; gap: 4px; }
-  .atlas-app .environment-context > .atlas-glyph { display: none; }
   .atlas-app .composer-actions button { min-height: 36px; padding-inline: 10px; font-size: 14px; }
   .atlas-app .composer .composer-options { padding-inline: 5px; }
   .atlas-app .task-switch { padding: 12px; }
@@ -1928,13 +1870,9 @@ html[data-midnight-lava] .atlas-app .atlas-sky canvas {
   .atlas-app .task-panel .coding-checks .field-help { font-size: 13px; }
 }
 @media (max-width: 360px) {
-  .atlas-app .intent-switch button { padding-inline: 8px; }
-  .atlas-app .composer .composer-context select { padding-left: 5px; }
-  .atlas-app .composer .composer-context { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) 28px; }
   .atlas-app .task-branch { flex-basis: 60px; }
 }
 
-.atlas-app .composer .composer-context[data-intent=ask] { grid-template-columns: minmax(0, 1fr); }
 
 /* Native InFlite mount: the roof owns the screen, header, wallpaper and sheets. */
 html.ifl-fill #in:not([hidden]):has(> #views > #m-atlas:not([hidden])) {
@@ -1954,8 +1892,7 @@ html.ifl-fill #in > #views > #m-atlas { box-sizing: border-box; height: 100%; pa
 }
 .atlas-app.atlas-native > .atlas-header { display: none; }
 .atlas-app.atlas-native .atlas-layout { flex: 1; min-height: 0; }
-.atlas-app.atlas-native .messages,
-.atlas-app .atlas-destination-scroll { touch-action: pan-y pinch-zoom; }
+.atlas-app.atlas-native .messages { touch-action: pan-y pinch-zoom; }
 .atlas-app.atlas-native .conversation-main { padding-top: 0; }
 .atlas-app.atlas-native .conversation-toolbar { min-height: 56px; }
 .atlas-app.atlas-native .composer { margin-bottom: 0; }
@@ -1963,6 +1900,13 @@ html.ifl-fill #in > #views > #m-atlas { box-sizing: border-box; height: 100%; pa
 .atlas-app.atlas-native.session-degraded .session-notice { display: block; flex: 0 0 auto; position: static; transform: none; width: auto; max-width: none; padding: 10px 16px; text-align: left; background: var(--atlas-surface); border-bottom: 1px solid var(--atlas-line); font-size: 13px; }
 /* The shared dialog owns its surface and geometry. Only its content is Atlas. */
 .atlas-app.atlas-native-content { display: block; width: 100%; min-width: 0; height: auto; min-height: 0; margin: 0; padding: 0; background: transparent; overflow: visible; }
+dialog.atlas-dialog.ifl-sheet[open] {
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: min(calc(100dvh - 16px - env(safe-area-inset-top, 0px)), calc(var(--vvh, 100dvh) - 16px));
+  overflow: hidden;
+}
+dialog.atlas-dialog.ifl-sheet > .ifs-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 dialog.ifl-sheet.atlas-native-sheet > .ifs-head > div:first-child { flex: 1; min-width: 0; }
 dialog.ifl-sheet.atlas-native-sheet > .ifs-head > [data-close] { margin-left: auto; }
 dialog.ifl-sheet.atlas-native-sheet > .ifs-head .eyebrow { margin: 0 0 3px; font-size: 11px; line-height: 1.3; letter-spacing: .1em; text-transform: uppercase; color: var(--ifl-muted); }
@@ -1989,39 +1933,11 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   --atlas-panel: var(--atlas-inset);
   --atlas-panel-shadow: var(--atlas-inset-shadow);
 }
-.atlas-app.atlas-native .sidebar-tools,
-.atlas-native-sheet .sidebar-tools { display: none; }
-.atlas-app .atlas-destination {
-  display: flex;
-  flex: 1;
-  grid-column: 1 / -1;
-  min-height: 0;
-  min-width: 0;
-  width: 100%;
-}
-.atlas-app .atlas-destination-scroll {
-  flex: 1;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block: 12px;
-  padding: 14px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
-}
-.atlas-app .atlas-destination-column { max-width: var(--atlas-column); margin-inline: auto; }
-.atlas-app .atlas-destination-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; min-height: 44px; }
-.atlas-app .atlas-destination-actions { display: flex; gap: 8px; align-items: center; }
-.atlas-app .atlas-destination-actions:has(> [hidden]:only-child) { display: none; }
-.atlas-app :is(.atlas-destination-actions, .welcome-actions) button,
+.atlas-app .welcome-actions button,
 .atlas-app .with-glyph { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; white-space: nowrap; }
-.atlas-app :is(.atlas-destination-actions, .welcome-actions, .with-glyph) .atlas-glyph { width: 17px; height: 17px; flex: none; }
-.atlas-app .atlas-destination-title {
-  font: 700 clamp(22px, 3vw, 30px)/1.2 var(--font-d, system-ui, sans-serif);
-  letter-spacing: -.025em;
-}
-.atlas-app .atlas-page-content { display: grid; min-width: 0; gap: 12px; }
-.atlas-app .atlas-page-content > .field-feedback:empty,
+.atlas-app :is(.welcome-actions, .with-glyph) .atlas-glyph { width: 17px; height: 17px; flex: none; }
 .atlas-app .atlas-record-group:empty { display: none; }
-.atlas-app :is(.atlas-page-content, .atlas-native-content) .atlas-record-group { margin: 0; }
+.atlas-app.atlas-native-content .atlas-record-group { margin: 0; }
 .atlas-app .atlas-run-state p:empty,
 .atlas-app .atlas-run-state .button-row:not(:has(button:not([hidden]))),
 .atlas-app .atlas-run-events:empty { display: none; }
@@ -2070,7 +1986,7 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   box-shadow: var(--atlas-panel-shadow);
 }
 .atlas-app .starter-grid { display: block; width: min(100%, 36rem); margin-top: 14px; }
-.atlas-app .ifl-row:is(.atlas-disclosure, [data-starter], .mode-choice) {
+.atlas-app .ifl-row:is(.atlas-disclosure, [data-starter]) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2082,7 +1998,7 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   color: var(--atlas-text);
   text-align: left;
 }
-.atlas-app .ifl-row:is(.atlas-disclosure, [data-starter], .mode-choice):hover,
+.atlas-app .ifl-row:is(.atlas-disclosure, [data-starter]):hover,
 .atlas-app .ifl-row:is([aria-current=true], [aria-pressed=true]) { background: var(--atlas-control); box-shadow: var(--atlas-inset-shadow); }
 .atlas-app .ifl-row:focus-visible { outline-offset: -3px; }
 .atlas-app .starter-grid .ifl-row { font-size: 15px; font-weight: 600; }
@@ -2120,8 +2036,6 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .atlas-search .icon-button { flex: 0 0 44px; margin-right: -8px; }
 .atlas-app .conversation-list .atlas-empty { padding: 18px 12px; }
 .atlas-app .conversation-list .atlas-empty b { font-size: 15px; }
-.atlas-app .mode-choice .mode-check { visibility: hidden; color: var(--atlas-accent); }
-.atlas-app .mode-choice[aria-pressed=true] .mode-check { visibility: visible; }
 
 .atlas-app .composer {
   padding: 8px 12px;
@@ -2132,8 +2046,6 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .composer #prompt { border-radius: var(--atlas-row-radius); padding-inline: 8px; }
 .atlas-app .composer-actions button,
 .atlas-app .composer .composer-options,
-.atlas-app .composer .intent-switch,
-.atlas-app .intent-switch button,
 .atlas-app .coding-actions :is(button, a),
 .atlas-app .workspace-context-chip,
 .atlas-app .message-status,
@@ -2143,19 +2055,6 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .composer-actions button,
 .atlas-app .composer .composer-options { min-height: 44px; }
 .atlas-app .composer .composer-options { background: var(--atlas-control); padding-inline: 12px; }
-.atlas-app .composer-context-field { border-radius: var(--atlas-row-radius); background: var(--atlas-control); }
-.atlas-app .composer-context-label,
-.atlas-app .repository-context > .atlas-glyph { display: none; }
-.atlas-app.atlas-native .composer .composer-context { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; }
-.atlas-app.atlas-native .composer .composer-context[data-intent=ask] { grid-template-columns: minmax(0, 1fr); }
-.atlas-app.atlas-native .composer-context-field { position: relative; min-height: 44px; padding: 0 10px; gap: 6px; border-radius: var(--atlas-pill-radius); }
-.atlas-app.atlas-native .composer-context-field > .atlas-glyph { display: block; flex: none; width: 16px; height: 16px; margin: 0; color: var(--atlas-muted); }
-.atlas-app.atlas-native .composer-context-label { display: block; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
-.atlas-app.atlas-native .composer-context-field select { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
-.atlas-app.atlas-native .composer-context-field:not(:has(select:disabled))::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 1px 0 0; border: solid var(--atlas-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.atlas-app.atlas-native .composer-context-field:has(select:focus-visible) { outline: 2px solid var(--atlas-accent); outline-offset: 2px; }
-.atlas-app.atlas-native .composer-context-field:has(select:disabled) select { cursor: default; }
-.atlas-app.atlas-native .composer .intent-switch button { min-height: 38px; padding-inline: 10px; }
 .atlas-app.atlas-native .composer .composer-options { min-width: 44px; justify-content: center; }
 .atlas-app .message.user .message-content { border-radius: var(--atlas-group-radius); background: var(--atlas-panel); box-shadow: var(--atlas-inset-shadow); }
 .atlas-app .message.assistant .message-content { line-height: 1.65; }
@@ -2193,18 +2092,13 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .atlas-empty p { max-width: 38ch; color: var(--atlas-muted); font-size: 14px; }
 .atlas-app .atlas-empty button { margin-top: 4px; }
 .atlas-app .atlas-record-group:has(> .atlas-empty:only-child) { background: transparent; border-color: transparent; box-shadow: none; }
-.atlas-app .atlas-page-content > .atlas-record-group > .atlas-empty p { color: var(--atlas-text); text-shadow: 0 0 12px var(--atlas-bg); }
-.atlas-app .atlas-page-content > .atlas-record-group > .atlas-empty button { background: var(--atlas-surface); }
 
 .atlas-app .inbox-filter-segments { display: none; }
-.atlas-app .atlas-page-content .inbox-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
-.atlas-app .atlas-page-content #inbox-filter { display: none; }
 .atlas-app .inbox-toolbar #refresh-inbox { width: 44px; min-width: 44px; background: var(--atlas-control); border-color: var(--atlas-border); }
 .atlas-app .inbox-toolbar #refresh-inbox[aria-busy=true] { color: var(--atlas-muted); }
 @media (prefers-reduced-motion: no-preference) {
   .atlas-app .inbox-toolbar #refresh-inbox[aria-busy=true] .atlas-glyph { animation: atlas-progress-spin .8s linear infinite; }
 }
-.atlas-app .atlas-page-content .inbox-filter-segments,
 .atlas-app .task-tabs {
   display: flex;
   gap: 2px;
@@ -2257,13 +2151,6 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .environment-detail { padding: 0; border: 0; }
 .atlas-app .environment-list { max-height: none; overflow: visible; }
 .atlas-app .environment-list:empty,
-.atlas-app .atlas-page-content #environment-toolbar { display: none; }
-.atlas-app .atlas-page-content .environment-list { display: block; overflow: hidden; }
-.atlas-app .atlas-page-content .environment-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.atlas-app .atlas-page-content .environment-card + .environment-card { border-top: 1px solid var(--atlas-border); }
-.atlas-app .atlas-page-content .environment-open { padding-block: 12px 6px; }
-.atlas-app .atlas-page-content .environment-card-actions { padding-block-end: 6px; }
-.atlas-app .atlas-page-content .environment-card-actions button { background: transparent; padding-inline: 4px; }
 .atlas-app .environment-editor-actions { border-top: 1px solid var(--atlas-border); padding-top: 8px; margin-top: 0; }
 .atlas-app .environment-empty { min-height: 0; align-items: center; text-align: center; padding: 26px 16px; }
 .atlas-app #environment-form,
@@ -2284,14 +2171,13 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 }
 @media (max-width: 720px) {
   .atlas-app.atlas-native .conversation-main { padding-inline: 16px; }
-  #m-atlas .atlas-app.atlas-native :is(.conversation-main, .atlas-destination-scroll) { padding-inline: 0; }
+  #m-atlas .atlas-app.atlas-native .conversation-main { padding-inline: 0; }
   .atlas-app .conversation-toolbar { padding-inline: 0; }
   .atlas-app .conversation-main .composer { padding-inline: 9px; }
   .atlas-app .inbox-task-heading h3 { flex-basis: 10rem; }
   .atlas-app .coding-run .message-status { max-width: none; white-space: normal; }
   .atlas-app .coding-run-heading { flex-wrap: wrap; }
   .atlas-app .coding-run-heading h3 { flex: 1 1 12rem; }
-  .atlas-app .atlas-page-content .environments-layout:has(#environment-form:not([hidden])) .environment-directory { display: none; }
 }
 .atlas-app.ifl-in-pane .atlas-layout { display: flex; }
 .atlas-app.ifl-in-pane #sidebar-slot { display: none; }
@@ -2335,7 +2221,7 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   border-color: var(--atlas-border);
   background-color: var(--atlas-control);
 }
-.atlas-app :is(.atlas-search, .composer-context-field, .intent-switch, .action-menu summary) {
+.atlas-app :is(.atlas-search, .action-menu summary) {
   background-color: var(--atlas-control);
   box-shadow: var(--atlas-inset-shadow);
 }
@@ -2353,11 +2239,11 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   .atlas-app .quiet-button:hover:not(:disabled) { background-color: var(--atlas-control); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-glass=on] .atlas-app :is(.composer-options, .quiet-button, .atlas-disclosure, .mode-choice) {
+  html[data-glass=on] .atlas-app :is(.composer-options, .quiet-button, .atlas-disclosure) {
     transition: transform var(--ifl-motion-release) var(--ifl-motion-spring), background-color var(--ifl-motion-fast, .16s) ease;
   }
   @media (hover: none) and (pointer: coarse) {
-    html[data-glass=on] .atlas-app :is(.composer-options, .quiet-button, .atlas-disclosure, .mode-choice):active:not(:disabled) {
+    html[data-glass=on] .atlas-app :is(.composer-options, .quiet-button, .atlas-disclosure):active:not(:disabled) {
       transform: scale(calc(1 - .025 * var(--ifl-glass-strength, .7)));
       transition-duration: var(--ifl-motion-press, .06s);
     }
@@ -2372,16 +2258,13 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   }
 }
 @media (forced-colors: active) {
-  .atlas-app :is(.ifl-row[aria-current=true], .mode-choice[aria-pressed=true], .task-tabs button[aria-selected=true], .inbox-filter-segments button[aria-pressed=true], .intent-switch button[aria-pressed=true]) {
+  .atlas-app :is(.ifl-row[aria-current=true], .task-tabs button[aria-selected=true], .inbox-filter-segments button[aria-pressed=true]) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
 }
 
 /* Keep a ride review on the same sheet surface as the other Atlas tools. */
-.atlas-app .ride-starter { display: none; }
-.atlas-app[data-atlas-mode="fitness"] .ride-starter { display: flex; width: 100%; }
-.atlas-app[data-atlas-mode="fitness"] .welcome .starter-grid { display: none; }
 .atlas-app .atlas-ride, .atlas-app .ride-watch-content, .atlas-app .ride-fields, .atlas-app .ride-auto-details {
   display: grid; gap: .85rem; min-width: 0;
 }
@@ -2423,13 +2306,6 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
 .atlas-app .ride-measures dd { margin: 0; }
 .atlas-app .ride-all-times { display: grid; gap: .3rem; margin-top: .6rem; }
 .atlas-app .ride-all-times select { min-width: 0; width: 100%; }
-dialog:is(#ride-watch-dialog, #follow-through-dialog).ifl-sheet[open] {
-  box-sizing: border-box;
-  min-height: 0;
-  max-height: min(calc(100dvh - 16px - env(safe-area-inset-top, 0px)), calc(var(--vvh, 100dvh) - 16px));
-  overflow: hidden;
-}
-dialog:is(#ride-watch-dialog, #follow-through-dialog).ifl-sheet > .ifs-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
 .atlas-app .ride-fields label.ride-weekend-choice { display: flex; align-items: center; gap: .6rem; min-height: 40px; }
 .atlas-app .ride-weekend-choice input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; }
 
@@ -2465,3 +2341,31 @@ dialog:is(#ride-watch-dialog, #follow-through-dialog).ifl-sheet > .ifs-body { fl
 .atlas-app .ft-source blockquote { padding-inline-start: .6rem; border-inline-start: 2px solid var(--atlas-border); color: var(--atlas-muted); }
 .atlas-app .ft-state { color: var(--atlas-accent); font-size: .85rem; font-weight: 600; }
 .atlas-app .ft-content a { color: var(--atlas-accent); text-underline-offset: .15em; }
+
+.atlas-app .workspace-tools + .workspace-tools { margin-block-start: 14px; }
+.atlas-app .conversation-context, .atlas-app .conversation-context :is(.context-fields,.context-settings) {
+  display: grid; gap: 14px; min-width: 0;
+}
+.atlas-app .conversation-context .context-fields label {
+  display: grid; min-width: 0; gap: 6px; font-size: 14px; font-weight: 600;
+}
+.atlas-app .conversation-context .context-fields select { width: 100%; min-width: 0; min-height: 44px; font-size: 16px; }
+.atlas-app .conversation-context .button-row { flex-wrap: wrap; }
+.atlas-app .conversation-context .context-settings :is(.field-help,details) { margin: 0; }
+.atlas-app .conversation-context .coding-permissions summary { min-height: 44px; align-content: center; cursor: pointer; }
+.atlas-app .conversation-context .coding-permissions p + p { margin-block-start: .5rem; }
+.atlas-app .conversation-context .fitness-control { display: flex; align-items: center; min-height: 44px; gap: 10px; }
+.atlas-app .conversation-context .context-approval { justify-content: flex-end; }
+.atlas-app .context-approval:not(:has(button:not([hidden]))),
+.atlas-app #start-coding-feedback:empty { display: none; }
+
+.atlas-app .conversation-context #code-review-prompt {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-block-size: 7rem;
+  overflow: auto;
+}
+
+.atlas-app .repository-discovery { display: grid; gap: .5rem; overflow-wrap: anywhere; }
+.atlas-app .repository-discovery p { margin: 0; }
+.atlas-app .repository-discovery .button-row:empty { display: none; }
