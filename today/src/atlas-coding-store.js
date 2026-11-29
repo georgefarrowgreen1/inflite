@@ -1,5 +1,6 @@
 import { REPAIR_VALIDATION_UNAVAILABLE } from './atlas-repair-policy.js';
 import { AtlasStoreError, getConversation } from './atlas-store.js';
+import { safeRepository } from './atlas-repository.js';
 import { environmentStorageStatus } from './atlas-environments.js';
 
 const ACTIVE = new Set(['preparing', 'running', 'waiting', 'uncertain', 'publishing']);
@@ -163,7 +164,9 @@ export async function createCodingRun(env, owner, { id, conversationId, requestI
   const conversation = await getConversation(env, owner, conversationId);
   if (!conversation) missing();
   if (conversation.archived) throw new AtlasStoreError('conversation_archived', 'Restore this conversation before starting a task.', 409);
-  if (conversation.mode !== 'developer' || conversation.repository !== repository) fail('Choose a repository in a Developer conversation.');
+  safeRepository(repository);
+  if (conversation.repository && conversation.repository.toLowerCase() !== repository.toLowerCase()) fail('Choose the repository attached to this conversation.');
+  if (environment.incident && (conversation.mode !== 'developer' || !conversation.repository)) fail('This repair requires its approved Developer conversation.');
   const now = Date.now();
   // A migration can have recorded its version before every additive column is
   // available. Default tasks still use the schema-seven insert in that case.
@@ -178,7 +181,7 @@ export async function createCodingRun(env, owner, { id, conversationId, requestI
   } catch (error) {
     const duplicate = await codingRunByRequest(env, owner, requestId);
     if (duplicate) {
-      if (duplicate.conversation_id !== conversationId || duplicate.prompt !== prompt || (duplicate.environment_profile_id || null) !== (environment.id || null) || (duplicate.retry_from_run_id || null) !== retryFromRunId || (duplicate.environment.restoreCheckpoint?.revision ?? null) !== (environment.restoreCheckpoint?.revision ?? null) || (duplicate.environment.checkFailure?.id ?? null) !== (environment.checkFailure?.id ?? null)) throw new AtlasStoreError('request_id_reused', 'This task identifier belongs to another request.', 409);
+      if (duplicate.conversation_id !== conversationId || duplicate.repository.toLowerCase() !== repository.toLowerCase() || duplicate.prompt !== prompt || (duplicate.environment_profile_id || null) !== (environment.id || null) || (duplicate.retry_from_run_id || null) !== retryFromRunId || (duplicate.environment.restoreCheckpoint?.revision ?? null) !== (environment.restoreCheckpoint?.revision ?? null) || (duplicate.environment.checkFailure?.id ?? null) !== (environment.checkFailure?.id ?? null)) throw new AtlasStoreError('request_id_reused', 'This task identifier belongs to another request.', 409);
       return duplicate;
     }
     const active = await query(env, "SELECT id FROM atlas_coding_runs WHERE owner=? AND conversation_id=? AND status IN ('preparing','running','waiting','uncertain','publishing')", owner, conversationId).first();

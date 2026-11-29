@@ -1,5 +1,6 @@
 import { AtlasStoreError, cancelRequest, finishMessage, finishRequest, getConversation, getMessage, getRequest } from './atlas-store.js';
 import { requestIdentifier, runAtlasPrompt } from './atlas-chat.js';
+import { answerWorkspace, requestsPublicResearch } from './atlas-turn.js';
 import { getProvider } from './atlas-provider.js';
 import { getWorkspaceContext } from './atlas-workspace-context.js';
 import { runTimelineStorage } from './atlas-run-timeline.js';
@@ -27,22 +28,23 @@ function readInput(body, conversation) {
   if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 12000) {
     fail('prompt_invalid', 'Enter a prompt of up to 12,000 characters.', 400);
   }
+  const turn = answerWorkspace(conversation, body);
   const includeFitness = body.includeFitness === true;
-  if (includeFitness && conversation.mode !== 'fitness') {
+  if (includeFitness && turn.mode !== 'fitness') {
     fail('fitness_mode_required', 'Choose the Fitness workspace before including a Fitness summary.', 400);
   }
   const context = body.context ?? [];
-  if (!Array.isArray(context) || context.length > 6 || (context.length && (conversation.mode !== 'developer' || !conversation.repository))) {
+  if (!Array.isArray(context) || context.length > 6 || (context.length && (turn.mode !== 'developer' || !turn.repository))) {
     fail('context_invalid', 'Choose up to six sources from the selected repository.', 400);
   }
   if (body.plan !== undefined) {
-    if (body.plan !== PARALLEL_RESEARCH || conversation.mode !== 'research' || includeFitness || context.length) {
+    if (body.plan !== PARALLEL_RESEARCH || turn.mode !== 'research' || includeFitness || context.length || (body.mode !== undefined && !requestsPublicResearch(body))) {
       fail('research_plan_invalid', 'Use a Research conversation for parallel public research.', 400);
     }
     if (body.confirm !== true) fail('confirmation_required', 'Confirm the Atlas allowance for parallel research.');
   }
   const selections = context.map(source => {
-    if (!source || !['file', 'pull', 'job'].includes(source.kind) || source.repository !== conversation.repository) {
+    if (!source || !['file', 'pull', 'job'].includes(source.kind) || source.repository !== turn.repository) {
       fail('context_invalid', 'The selected sources must belong to this repository.', 400);
     }
     const selection = { kind: source.kind, repository: source.repository };
@@ -56,7 +58,8 @@ function readInput(body, conversation) {
     }
     return selection;
   });
-  return JSON.stringify({ prompt: body.prompt.trim(), includeFitness, context: selections, ...(body.plan ? { plan: body.plan } : {}) });
+  return JSON.stringify({ prompt: body.prompt.trim(), includeFitness, context: selections, ...(body.plan ? { plan: body.plan } : {}),
+    ...(body.mode === undefined ? {} : { mode: turn.mode, repository: turn.repository, webSearch: body.webSearch === true }) });
 }
 
 async function checkConversation(env, owner, id) {
@@ -223,6 +226,9 @@ async function executeJob(env, candidate, { verifyAdmin, send, clock }) {
     const signal = AbortSignal.timeout(EXECUTION_MS);
     let researchEvidence;
     if (input.plan === PARALLEL_RESEARCH) {
+      if (input.mode !== undefined && !requestsPublicResearch(input)) {
+        fail('research_plan_invalid', 'Start a new research run with a standalone public question.');
+      }
       await checkConversation(env, job.owner, job.conversation_id);
       await verifyBackgroundContext(env, job.owner, job.conversation_id);
       researchEvidence = await executeParallelResearch(env, job, { prompt: input.prompt, beforeDispatch: () => beforeDispatch('researching'), signal, send, clock });

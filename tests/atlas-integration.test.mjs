@@ -519,3 +519,92 @@ test('shared verifier credential failures are unknown, while explicit owner deni
   const denial = await atlas(request('/atlas/api/tasks', { method: 'PATCH', body: { id: task.id, enabled: true, confirm: true } }), env, { account });
   assert.equal(denial.status, 403); assert.equal((await denial.json()).code, 'administrator_unavailable');
 });
+
+test('per-turn modes retain the conversation, isolate public searches and keep app permissions scoped', async t => {
+  const { env } = await runFixture(t);
+  const owner = 'alice';
+  const thread = await store.createConversation(env, owner, { title:'Mixed conversation', mode:'personal' });
+  const payloads = [];
+  const send = async (url, options) => {
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    payloads.push(JSON.parse(options.body));
+    return answer();
+  };
+  const chat = async body => {
+    const response = await atlas(request('/atlas/api/chat', { method:'POST', body:{ conversationId:thread.id, requestId:crypto.randomUUID(), ...body } }), env, { account, send });
+    return { status:response.status, data:await response.json() };
+  };
+  const first = await chat({ mode:'personal', prompt:'A private meeting reference 712402.' });
+  assert.equal(first.status,200);
+  assert.equal(first.data.message.mode,'personal');
+  assert.equal(first.data.message.repository,null);
+  const tech = await chat({ mode:'developer', prompt:'Explain a CSS flexbox.' });
+  assert.equal(tech.status,200);
+  assert.equal(tech.data.message.mode,'developer');
+  assert.match(payloads.at(-1).instructions,/Current workspace: developer/);
+  assert.match(JSON.stringify(payloads.at(-1).input), /712402/);
+  assert.deepEqual(payloads.at(-1).tools || [], []);
+  const publicPrompt = 'Search the web for public studies about ocean tides.';
+  const lookup = await chat({ mode:'research', webSearch:true, prompt:publicPrompt });
+  assert.equal(lookup.status,200);
+  assert.deepEqual(payloads.at(-1).tools.map(tool => tool.type), ['web_search']);
+  assert.deepEqual(payloads.at(-1).input,[{role:'user',content:publicPrompt}]);
+  const privateReply = await chat({ mode:'research', webSearch:true, prompt:'Look that up online.' });
+  assert.equal(privateReply.status,200);
+  assert.deepEqual(payloads.at(-1).tools || [], []);
+  assert.match(JSON.stringify(payloads.at(-1).input),/712402/);
+  const optOut = await chat({ mode:'research', prompt:publicPrompt });
+  assert.equal(optOut.status,200);
+  assert.deepEqual(payloads.at(-1).tools || [], []);
+  await store.saveSettings(env,owner,{memoryEnabled:true,memory:'Private saved preferences.'});
+  const withMemory = await chat({ mode:'research', webSearch:true, prompt:publicPrompt });
+  assert.equal(withMemory.status,200);
+  assert.deepEqual(payloads.at(-1).tools || [], []);
+  assert.match(payloads.at(-1).instructions,/Private saved preferences/);
+  const calls = payloads.length;
+  for (const invalid of [
+    {mode:'admin',prompt:'test'}, { mode:null, prompt:'test' },
+    {mode:'personal',includeFitness:true,prompt:'Read workouts'},
+    {mode:'personal',repository:'org/repo',prompt:'Read files'},
+    {mode:'developer',context:[{kind:'file',repository:'org/repo',path:'a.js'}],prompt:'Read files'},
+  ]) assert.equal((await chat(invalid)).status,400);
+  assert.equal(payloads.length,calls);
+  const persisted = await store.getMessage(env,owner,tech.data.message.id);
+  assert.equal(persisted.mode,'developer');
+  const original = await store.getConversation(env,owner,thread.id);
+  assert.equal(original.mode,'personal'); assert.equal(original.repository,null);
+  const bound = await store.createConversation(env, owner, {mode:'developer', repository:'example/repository'});
+  await assert.rejects(runAtlasPrompt(env,{owner,requestId:crypto.randomUUID(),conversationId:bound.id,mode:'developer',repository:'other/repository',prompt:'Read files',send}),{code:'turn_repository_invalid'});
+  assert.equal(payloads.length,calls);
+});
+
+test('background research records the explicit turn, validates web consent, and scopes retries to the same request', async t => {
+  const { env, call } = await runFixture(t);
+  const thread = await store.createConversation(env,'alice',{title:'Mixed thread',mode:'personal'});
+  const body = { conversationId:thread.id,requestId:crypto.randomUUID(),mode:'research',prompt:'Search the web for public studies about ocean tides.',plan:'parallel_research',confirm:true };
+  assert.equal((await call('',body)).data.code,'research_plan_invalid');
+  assert.equal((await call('',{...body,webSearch:true,prompt:'Research my private inbox.'})).data.code,'research_plan_invalid');
+  assert.equal((await call('',{...body,webSearch:true,includeFitness:true})).data.code,'fitness_mode_required');
+  assert.equal((await call('',{...body,webSearch:true,confirm:false})).data.code,'confirmation_required');
+  const approved = {...body,webSearch:true};
+  const queued = await call('',approved);
+  assert.equal(queued.status,202);
+  assert.equal((await call('',approved)).data.run.messageId,queued.data.run.messageId);
+  assert.equal((await call('',{...approved,plan:undefined,mode:'fitness'})).data.code,'request_id_reused');
+  const row = await env.ATLAS_DB.prepare('SELECT input_json FROM atlas_answer_runs WHERE owner=? AND id=?').bind('alice',body.requestId).first();
+  const retained = JSON.parse(row.input_json);
+  assert.equal(retained.mode,'research'); assert.equal(retained.webSearch,true);
+  const privateId = crypto.randomUUID();
+  await store.createMessage(env,'alice',thread.id,{id:privateId,prompt:'Private planning detail 903176.'});
+  await store.finishMessage(env,'alice',privateId,{answer:'Saved for this discussion.',status:'completed'});
+  const calls = [];
+  const send = async (_url, options) => { calls.push(JSON.parse(options.body)); return answer(); };
+  assert.equal((await runDueAtlasAnswers(env,{verifyAdmin:async candidate=>candidate==='alice',send})).ran,1);
+  const branches = calls.filter(payload=>payload.tools?.some(tool=>tool.type==='web_search'));
+  assert.equal(branches.length,2);
+  for (const branch of branches) assert.deepEqual(branch.input,[{role:'user',content:body.prompt}]);
+  const synthesis = calls.find(payload=>!payload.tools?.length);
+  assert.match(JSON.stringify(synthesis.input),/903176/);
+  assert.equal((await store.getMessage(env,'alice',queued.data.run.messageId)).mode,'research');
+  assert.equal((await store.getConversation(env,'alice',thread.id)).mode,'personal');
+});

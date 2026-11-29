@@ -124,3 +124,17 @@ test('explicit conversation deletion erases coding changes through owner-scoped 
   assert.ok(await coding.getCodingRun(env, 'bob', other.id));
   assert.equal((await env.ATLAS_DB.prepare('SELECT COUNT(*) AS n FROM atlas_coding_changes').first()).n, 0);
 });
+
+test('repository-scoped request IDs distinguish competing starts in an unbound thread', async t => {
+  const env = await fixture(t);
+  const conversation = await store.createConversation(env, 'alice', { mode: 'research' });
+  const input = { id: id(), conversationId: conversation.id, requestId: id(), prompt: 'Review this repository', model: 'gpt-6.2-sol', credentialUpdatedAt: 42, repository: 'owner/first' };
+  const attempt = repository => coding.createCodingRun(env, 'alice', { ...input, id: id(), repository });
+  const competing = await Promise.allSettled(['owner/first','owner/second'].map(attempt));
+  const winners = competing.filter(value => value.status === 'fulfilled');
+  assert.equal(winners.length, 1);
+  assert.equal(competing.find(value => value.status === 'rejected').reason.code, 'request_id_reused');
+  const winner = winners[0].value;
+  assert.equal((await attempt(winner.repository)).id, winner.id);
+  assert.equal((await coding.listCodingRuns(env, 'alice', conversation.id)).length, 1);
+});

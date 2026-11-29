@@ -65,9 +65,9 @@ test('the production tick installs the release schema on an existing database an
   assert.deepEqual(await parallel(), { build: '2.0.1', min: null, parallelReady: false });
   await worker.scheduled({}, env, {});
   assert.equal((await storageStatus(env)).schemaVersion, 9);
-  const release = { ...env, ATLAS_RELEASE_SCHEMA: '13' };
+  const release = { ...env, ATLAS_RELEASE_SCHEMA: '14' };
   await worker.scheduled({}, release, {});
-  assert.equal((await storageStatus(env)).schemaVersion, 13);
+  assert.equal((await storageStatus(env)).schemaVersion, 14);
   await worker.scheduled({}, release, {});
   assert.deepEqual(await health(), { build: '2.0.1', min: null, runsReady: true });
   assert.deepEqual(await parallel(), { build: '2.0.1', min: null, parallelReady: true });
@@ -76,14 +76,19 @@ test('the production tick installs the release schema on an existing database an
 });
 
 test('Atlas routes retain only curated opaque references and respect native module availability', () => {
+  assert.deepEqual(REGISTRY.atlas.sections, [['conversations','Conversations']]);
   for (const section of ['conversations','tasks','environments','briefs','settings']) {
     const route = '/atlas/#' + section;
     const canonical = section === 'conversations' ? '/atlas/' : route;
-    assert.equal(format(parse(route,{roof:{atlas:true}})),canonical);
+    const parsed = parse(route,{roof:{atlas:true}});
+    assert.equal(parsed.section,'conversations');
+    assert.equal(parsed.key,section);
+    assert.equal(format(parsed),canonical);
     assert.equal(safeWorkspaceRoute('atlas',route),route);
     assert.equal(parse(route,{roof:{atlas:false}}),null);
     assert.equal(resumeTarget({path:canonical}).path,canonical);
   }
+  for (const tool of ['settings', 'environments']) assert.equal(resumeTarget({path:'/atlas/#'+tool+'=private-name'}),null);
   for (const key of ['conversations','tasks','briefs']) {
     const route = '/atlas/#' + key + '=123e4567-e89b-12d3-a456-426614174000';
     assert.equal(resumeTarget({path:route}).path,route);

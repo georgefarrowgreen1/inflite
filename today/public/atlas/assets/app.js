@@ -3,6 +3,7 @@
 import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
+import { classifyTurnIntent } from "../roof/intent.js";
 
 export function safeUrl(value) {
   try { const u = new URL(String(value)); return u.protocol === "https:" && !u.username && !u.password ? u.href : null; } catch { return null; }
@@ -98,17 +99,11 @@ export function createAtlasClient(root, { fw = null } = {}) {
   const listen = (target, event, handler, options = {}) => target?.addEventListener(event, handler, { ...options, signal: lifetime.signal });
   const visible = () => !disposed && shown && document.visibilityState === "visible" && (!fw || fw.visible());
 const modeNames = { research: "Research", developer: "Developer", personal: "Personal", fitness: "Cycling & fitness", tasks: "Task planning" };
-const modeDetails = {
-  research: "Find and compare sources", developer: "Ask about code or work on a repository",
-  personal: "Think through ideas and decisions", fitness: "Plan training and review rides", tasks: "Break work into steps",
-};
-const state = { owner: null, epoch: 0, controllers: new Set(), health: null, settings: null, conversations: [], conversation: null, messages: [], messagePage: {}, activeId: null, context: [], repositories: [], models: [], stream: null, dispatching: false, navigation: 0, contextLoad: 0, contexts: [], tasks: [], scheduleContext: [], patches: [], selectedPatch: null, codingRuns: [], codingObserver: null, codingLoading: false, codingLoadError: "", codingContinuation: null, codingRestart: null, codingReview: null, codingDispatching: false, intent: "code", environments: [], environmentsReady: null, environmentsLoading: false, environmentId: "", environmentEditingRevision: null, environmentEditorSession: 0, environmentEditorVersion: 0, environmentsRequest: 0, taskTabs: new Map(), taskExpanded: new Map(), taskChanges: new Map(), drafts: new Map(), privateReady: false, checking: null, workspaceContext: [], contextPending: false, briefs: [] };
+const state = { owner: null, epoch: 0, controllers: new Set(), health: null, settings: null, conversations: [], conversation: null, messages: [], messagePage: {}, activeId: null, context: [], repositories: [], models: [], stream: null, dispatching: false, navigation: 0, contextLoad: 0, contexts: [], tasks: [], scheduleContext: [], patches: [], selectedPatch: null, codingRuns: [], codingObserver: null, codingLoading: false, codingLoadError: "", codingContinuation: null, codingRestart: null, codingReview: null, codingDispatching: false, environments: [], environmentsReady: null, environmentsLoading: false, environmentId: "", environmentEditingRevision: null, environmentEditorSession: 0, environmentEditorVersion: 0, environmentsRequest: 0, taskTabs: new Map(), taskExpanded: new Map(), taskChanges: new Map(), drafts: new Map(), privateReady: false, checking: null, workspaceContext: [], contextPending: false, briefs: [] };
 let sheets, navigationSheet, activeToast;
 let keyboardShell;
 let codingInbox;
-let inboxScroll = 0;
-const destinationRoutes = { inbox: "tasks", environments: "environments", briefs: "briefs" };
-let destination = null, briefRequest = null, briefListRequest = null;
+let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
 let runTimeline = null, answerSubmission = null;
 let runDraft = null;
@@ -119,8 +114,7 @@ const codingSnapshots = new WeakMap();
 let providerOff = null, routeSyncSuppressed = 0, nativeSettings = null, paintFrame = 0, queuedMessage = null;
 const identityHost = () => nativeSettings?.current() ? nativeSettings.fw : fw;
 function isRideRequest() {
-  const mode = state.conversation?.mode || $("mode").value;
-  if (mode === "developer" || state.conversation?.archived) return false;
+  if (state.conversation?.archived) return false;
   return /^(?:(?:please|can you|could you)\s+)*(?:plan(?:\s+and\s+watch)?|watch|schedule|fit)\s+(?:(?:me|in|a|an|my|this|the|next|solo|weekend|training|bike|bicycle|cycling|one|two|three|four|hours?|hrs?|minutes?|mins?|\d+(?:\.\d+)?)[\s-]+){0,9}(?:ride|cycle)\b/i.test($("prompt").value.trim());
 }
 async function openRideWatch(trigger, prompt = "") {
@@ -206,21 +200,20 @@ async function busy(control, action, feedbackId) {
   } finally { control.disabled = false; control.classList.remove("busy-label"); if (!disposed) updateComposer(); }
 }
 function clearPrivateState(message = "Your session changed. Checking access…") {
-  leaveDestination();
   briefListRequest?.abort(); briefListRequest = null; showBriefList();
   threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = "";
   cancelThreadSelection();
   answerSubmission = null;
   clearTimeout(state.codingReview?.publishTimer);
   detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingReview = null; state.codingLoading = false; state.codingLoadError = ""; state.codingDispatching = false;
-  state.environments = []; state.environmentsReady = null; state.environmentsLoading = false; state.environmentId = ""; state.environmentEditingRevision = null; state.environmentEditorSession++; state.environmentEditorVersion++; state.environmentsRequest++; state.intent = "code"; state.taskTabs.clear(); state.taskExpanded.clear(); state.taskChanges.clear();
+  state.environments = []; state.environmentsReady = null; state.environmentsLoading = false; state.environmentId = ""; state.environmentEditingRevision = null; state.environmentEditorSession++; state.environmentEditorVersion++; state.environmentsRequest++; state.taskTabs.clear(); state.taskExpanded.clear(); state.taskChanges.clear();
   state.epoch++; state.stream?.controller.abort(); state.stream = null; state.dispatching = false; state.owner = null; state.health = null; state.conversation = null; state.conversations = []; state.messages = []; state.activeId = null; state.context = []; state.contexts = []; state.repositories = []; state.models = []; state.tasks = []; state.scheduleContext = []; state.patches = []; state.selectedPatch = null; state.settings = null; state.privateReady = false; state.drafts.clear(); state.workspaceContext = []; state.contextPending = false; state.briefs = []; dirtyForms.clear(); state.navigation++; state.contextLoad++;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.messagePage = {};
   for (const id of ["messages", "conversation-list", "attached-context", "provider-health", "usage-totals", "usage-requests", "briefs-list", "brief-detail", "context-list", "patches-list", "patch-detail", "inbox-list", "schedules-list", "schedule-runs-list", "schedule-context", "thread-summary-text", "environments-list"]) $(id)?.replaceChildren();
   for (const id of ["prompt", "provider-key", "github-token", "memory-text", "schedule-prompt", "schedule-title", "conversation-search", "environment-id", "environment-name", "environment-branch", "environment-setup", "environment-test"]) if ($(id)) $(id).value = "";
   sheets.closeAll();
   activeToast?.close();
-  for (const id of ["provider-feedback", "github-feedback", "preferences-feedback", "patch-feedback", "inbox-feedback", "context-feedback", "schedule-feedback", "context-repository", "github-health", "conversation-status", "coding-feedback", "environment-feedback", "environments-feedback", "toast"]) if ($(id)) $(id).textContent = "";
+  for (const id of ["provider-feedback", "github-feedback", "preferences-feedback", "patch-feedback", "inbox-feedback", "context-feedback", "schedule-feedback", "context-repository", "github-health", "conversation-status", "coding-feedback", "environment-feedback", "environments-feedback", "start-coding-feedback", "toast"]) if ($(id)) $(id).textContent = "";
   $("inbox-filter").value = "all";
   for (const id of ["repository", "schedule-repository", "provider-model", "environment-repository", "coding-environment"]) if ($(id)) $(id).replaceChildren();
   $("environment-form").hidden = true; syncEnvironmentLayout();
@@ -274,7 +267,7 @@ function placeSidebar(narrow) {
 function navigation(open, { search = !!fw } = {}) {
   if (!open) return navigationSheet?.now();
   if (navigationSheet) return;
-  if (!drawerLayout() && !destination) { $("conversation-search").focus(); return; }
+  if (!drawerLayout()) { $("conversation-search").focus(); return; }
   const toggle = $("navigation-toggle");
   toggle.setAttribute("aria-expanded", "true");
   toggle.focus({ preventScroll: true });
@@ -295,52 +288,6 @@ function openDialog(name, trigger, options) {
   }
   trigger?.focus({ preventScroll: true });
   return sheets.openEl($(name + "-dialog"), options);
-}
-function leaveDestination() {
-  if (!destination) return;
-  const { name, source, content } = destination;
-  destination = null;
-  if (name === "inbox") closeCodingInbox(codingInbox);
-  if (name === "run-timeline") clearRunTimeline();
-  if (name === "briefs") {
-    briefListRequest?.abort(); briefListRequest = null; showBriefList();
-    $("briefs-list").removeAttribute("aria-busy");
-  }
-  if (name === "environments") {
-    $("environment-toolbar").append($("new-environment"));
-    $("new-environment").hidden = false;
-  }
-  $("run-back-to-list").hidden = true;
-  content.classList.remove("atlas-page-content");
-  content.classList.add("ifs-body");
-  source.append(content);
-  $("atlas-destination").hidden = true;
-  $("conversation-main").hidden = false;
-  $("sidebar-slot").hidden = false;
-}
-function enterDestination(name) {
-  if (destination?.name === name) return;
-  if (destination?.name === "inbox" && name === "run-timeline") inboxScroll = $("atlas-destination-scroll").scrollTop;
-  else if (name === "inbox" && destination?.name !== "run-timeline") inboxScroll = 0;
-  navigation(false); sheets.closeAll(); leaveDestination(); detachCodingObserver();
-  if (threadSelection) { cancelThreadSelection(); ++state.navigation; $("conversation-status").replaceChildren(); }
-  const source = $(name + "-dialog"), content = source.querySelector(".ifs-body");
-  const page = $("atlas-destination"), heading = $("atlas-destination-title");
-  destination = { name, source, content };
-  heading.textContent = source.querySelector("h2").textContent;
-  $("run-back-to-list").hidden = name !== "run-timeline";
-  if (name === "environments") {
-    $("atlas-destination-actions").append($("new-environment"));
-    syncEnvironmentLayout();
-  }
-  content.classList.remove("ifs-body");
-  content.classList.add("atlas-page-content");
-  $("atlas-destination-body").replaceChildren(content);
-  $("atlas-destination-scroll").scrollTop = 0;
-  $("conversation-main").hidden = true;
-  $("sidebar-slot").hidden = true;
-  page.hidden = false;
-  heading.focus({ preventScroll: true });
 }
 function clearNativeKeyboard() {
   if (!keyboardShell) return;
@@ -421,43 +368,53 @@ function renderHealth() {
   $("scheduling-status").textContent = scheduling?.available ? "Tasks are saved paused. Enabling a task allows recurring API usage." : scheduling?.reason || "Tasks can be drafted. Recurring execution needs deployment configuration.";
   updateComposer();
 }
+function turnIntent(prompt = $("prompt").value) {
+  const previous = state.messages.at(-1);
+  const latestRun = state.codingRuns.at(-1);
+  return classifyTurnIntent(prompt, {
+    previousMode: latestRun && latestRun.createdAt > (previous?.created_at || 0)
+      ? "developer" : previous?.mode || state.conversation?.mode,
+  });
+}
+function turnOptions(intent) {
+  const mode = intent.mode;
+  const repository = mode === "developer" ? $("repository").value : "";
+  return {
+    mode,
+    ...(repository ? { repository } : {}),
+    includeFitness: mode === "fitness" && $("fitness-consent").checked,
+    context: repository ? state.context.filter(item => item.repository === repository).map(contextDescriptor) : [],
+    webSearch: intent.needsResearch === true
+  };
+}
+function codeRequested(intent = turnIntent()) {
+  return intent.explicitCodeWork || !!state.codingContinuation || !!state.codingRestart;
+}
 function updateComposer() {
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
+  const intent = turnIntent();
+  const code = hasPrompt && codeRequested(intent);
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
   $("send").disabled = (!ready && !ride) || !!state.stream || state.dispatching || state.codingDispatching || !hasPrompt;
-  $("send").textContent = ride ? "Plan ride" : "Send";
+  $("send").textContent = ride ? "Plan ride" : code ? "Review task" : "Send";
   $("stop-response").hidden = !state.stream;
-  $("mode").disabled = !!state.activeId || state.dispatching || state.codingDispatching; $("repository").disabled = !!state.activeId || state.dispatching || state.codingDispatching;
-  if (fw) for (const button of $("mode-choices").children) {
-    const selected = button.dataset.mode === $("mode").value;
-    button.setAttribute("aria-pressed", String(selected)); button.disabled = $("mode").disabled;
-    button.hidden = !!state.activeId && !selected;
-  }
+  $("repository-control").hidden = false;
+  $("repository").disabled = !!state.conversation?.repository || state.dispatching || state.codingDispatching;
   for (const control of all(".environment-use, #use-environment")) control.disabled = state.dispatching || state.codingDispatching;
-  const mode = state.conversation?.mode || $("mode").value;
-  const code = mode === "developer" && state.intent === "code";
-  root.dataset.atlasMode = mode;
-  $("workspace-label").textContent = modeNames[mode] || mode;
-  $("composer-mode-label").textContent = mode === "developer" ? "" : modeNames[mode] || "Options";
-  $("composer-intent").hidden = mode !== "developer";
-  $("intent-code").setAttribute("aria-pressed", String(state.intent === "code")); $("intent-ask").setAttribute("aria-pressed", String(state.intent === "ask"));
-  $("repository-control").dataset.intent = code ? "code" : "ask"; $("coding-environment").closest(".environment-context").hidden = !code; $("manage-environments").hidden = !!fw || !code;
-  if (fw && mode === "developer") {
-    const repository = $("repository").value, environment = $("coding-environment").selectedOptions[0]?.textContent || "Default environment";
-    $("repository-display").textContent = repository.split("/").at(-1) || "Select repository";
-    $("repository-display").parentElement.title = repository;
-    $("environment-display").textContent = environment;
-    $("environment-display").parentElement.title = environment;
-  }
-  $("repository-control").hidden = mode !== "developer"; $("fitness-control").hidden = mode !== "fitness"; $("start-coding").hidden = !code;
-  $("send").hidden = code || !!state.stream;
-  $("background-answer").hidden = ride || code || (!!fw && !hasPrompt) || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
+  const repository = $("repository").value;
+  $("fitness-control").hidden = intent.mode !== "fitness";
+  $("start-coding").hidden = !code;
+  $("code-review-prompt").hidden = !code;
+  $("code-review-prompt").textContent = code ? $("prompt").value.trim() : "";
+  $("answer-in-chat").hidden = !code;
+  $("answer-in-chat").disabled = $("send").disabled;
+  $("send").hidden = !!state.stream;
+  $("background-answer").hidden = ride || code || !hasPrompt || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
   $("background-answer").disabled = $("send").disabled || state.contextPending;
-  $("parallel-research").hidden = mode !== "research" || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
+  $("parallel-research").hidden = !intent.needsResearch || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
   $("parallel-research").disabled = $("background-answer").disabled;
-  $("prompt").placeholder = mode === "developer" ? code ? "Describe the change you want to make…" : "Ask about your repository…" : "What should we work on?";
-  $("repository-note").hidden = mode !== "developer" || !$("repository").value;
+  $("repository-note").hidden = !repository;
   const continuation = state.codingRuns.find(run => run.id === state.codingContinuation && run.canContinue);
   if (!continuation) state.codingContinuation = null;
   const restart = state.codingRuns.find(run => run.id === state.codingRestart?.id && !codingActive(run));
@@ -468,9 +425,9 @@ function updateComposer() {
   $("start-coding").disabled = !ready || state.health?.coding?.ready !== true || state.health?.coding?.storageReady !== true || !$("repository").value || !!state.stream || state.dispatching || state.codingDispatching || state.codingLoading || !!state.codingLoadError || activeTask || !hasPrompt;
   $("coding-environment").disabled = !!recovery || activeTask || state.environmentsLoading || state.codingDispatching;
   $("coding-environment").title = recovery ? "This task keeps its original cloud environment." : "Choose reusable cloud setup for the next task.";
-  $("coding-options").hidden = mode !== "developer";
+  $("coding-options").hidden = false;
   $("coding-health").textContent = state.health?.coding?.ready ? "" : state.health?.coding?.message || "Coding tasks are unavailable. You can still ask Atlas about this repository with Send.";
-  $("coding-health").hidden = !$("coding-health").textContent;
+  $("coding-health").hidden = !code || !$("coding-health").textContent;
   $("coding-continue-note").hidden = !code || !recovery;
   $("coding-continue-label").textContent = continuation ? "Continuing this cloud workspace" : state.codingRestart?.checkId ? "Following up on a failed GitHub check" : state.codingRestart?.restoreRevision ? `Restoring saved revision ${state.codingRestart.restoreRevision} at its original commit` : restart ? "Fresh workspace · original environment settings" : "";
   const publish = $("publish-coding"), review = state.codingReview;
@@ -481,11 +438,11 @@ function updateComposer() {
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
   $("connect-provider").hidden = !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : "";
+  $("composer-hint").textContent = !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
   $("composer-hint").hidden = !$("composer-hint").textContent;
 }
-function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("prompt").value, context: [...state.context], fitness: $("fitness-consent").checked, environmentId: state.environmentId, intent: state.intent }); }
-function restoreDraft(id) { const draft = state.drafts.get(id || "new"); $("prompt").value = draft?.prompt || ""; state.context = draft?.context || []; state.environmentId = draft?.environmentId || ""; state.intent = draft?.intent || "code"; $("fitness-consent").checked = !!draft?.fitness; renderContextChips(); fillEnvironmentChoices(); resizePrompt(); }
+function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("prompt").value, context: [...state.context], fitness: $("fitness-consent").checked, environmentId: state.environmentId, repository: $("repository").value }); }
+function restoreDraft(id) { const draft = state.drafts.get(id || "new"); $("prompt").value = draft?.prompt || ""; state.context = draft?.context || []; state.environmentId = draft?.environmentId || ""; setRepository(state.conversation?.repository || draft?.repository || ""); $("fitness-consent").checked = !!draft?.fitness; renderContextChips(); fillEnvironmentChoices(); resizePrompt(); }
 function renderThreads() {
   const list = $("conversation-list"), archived = $("show-archived").checked;
   const words = $("conversation-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -498,7 +455,7 @@ function renderThreads() {
     const b = button("", () => selectConversation(c.id), "ifl-row atlas-disclosure");
     b.setAttribute("aria-current", String(c.id === state.activeId));
     const text = node("span", "ifl-tx");
-    text.append(node("b", "thread-name", c.title || "Untitled conversation"), node("small", "thread-date", [modeNames[c.mode] || c.mode, c.repository, shortDate(c.updated_at || c.created_at)].filter(Boolean).join(" · ")));
+    text.append(node("b", "thread-name", c.title || "Untitled conversation"), node("small", "thread-date", [c.repository, shortDate(c.updated_at || c.created_at)].filter(Boolean).join(" · ")));
     b.append(text);
     content.push(b);
   }
@@ -541,12 +498,11 @@ async function selectConversation(id, { preserveDraft = false } = {}) {
     if (!preserveDraft) saveDraft();
     threadSelection = null; $("messages").removeAttribute("aria-busy"); feedback("coding-feedback", "");
     state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = "";
-    state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || []; if (state.stream?.conversationId === id) { const at = state.messages.findIndex(m => m.id === state.stream.message.id); if (at < 0) state.messages.push(state.stream.message); else state.messages[at] = state.stream.message; } $("mode").value = state.conversation.mode; setRepository(state.conversation.repository || "");
+    state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || []; if (state.stream?.conversationId === id) { const at = state.messages.findIndex(m => m.id === state.stream.message.id); if (at < 0) state.messages.push(state.stream.message); else state.messages[at] = state.stream.message; } setRepository(state.conversation.repository || "");
     $("conversation-title").textContent = state.conversation.title || "Untitled conversation"; $("conversation-menu").hidden = false; $("conversation-menu").open = false;
     $("archive-conversation").textContent = state.conversation.archived ? "Restore conversation" : "Archive";
     $("thread-summary").hidden = !state.conversation.summary; $("thread-summary-text").textContent = state.conversation.summary || "";
     state.messagePage = { hasMore: !!result.hasMore, nextBeforeId: result.nextBeforeId }; $("older-history").hidden = !state.messagePage.hasMore;
-    if (!routing) leaveDestination();
     state.workspaceContext = []; restoreDraft(id); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(id); $("conversation-status").textContent = ""; await Promise.allSettled([observeCodingRuns(), loadWorkspaceContext(id, generation)]);
   } catch (error) { if (threadSelection === request && generation === state.navigation && !error.accountChanged) {
     threadSelection = null; $("messages").removeAttribute("aria-busy");
@@ -559,7 +515,7 @@ async function selectConversation(id, { preserveDraft = false } = {}) {
     if (state.activeId) await observeCodingRuns({ restore: false });
   } }
 }
-function newConversation(mode) { leaveDestination(); cancelThreadSelection(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; if (mode && modeNames[mode]) $("mode").value = mode; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
+function newConversation() { sheets.closeAll(); cancelThreadSelection(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
 async function loadOlderMessages(control) {
   await busy(control, async () => {
     const id = state.activeId, generation = state.navigation, before = state.messagePage.nextBeforeId;
@@ -582,7 +538,7 @@ async function ensureConversation(snapshot = {}, lease = {}) {
   const current = () => !lease.signal?.aborted && (!lease.current || lease.current());
   if (!current()) throw new DOMException("Action ended", "AbortError");
   if (state.activeId) return state.conversation;
-  const generation = state.navigation, mode = snapshot.mode || $("mode").value, repository = snapshot.repository ?? $("repository").value;
+  const generation = state.navigation, mode = snapshot.mode || "personal", repository = snapshot.repository ?? $("repository").value;
   const result = await api("conversations", "POST", { title: (snapshot.prompt ?? $("prompt").value).trim().slice(0, 80) || "New conversation", mode, repository: mode === "developer" ? repository || null : null }, { signal: lease.signal });
   if (!current()) throw new DOMException("Action ended", "AbortError");
   if (generation === state.navigation && !state.activeId) { state.conversation = result.conversation; state.activeId = result.conversation.id; $("conversation-title").textContent = result.conversation.title; $("conversation-menu").hidden = false; replaceConversationUrl(state.activeId); updateComposer(); }
@@ -615,15 +571,11 @@ function renderMessages() {
     }
     const welcome = $("welcome-template").content.cloneNode(true);
     const ride = welcome.querySelector("[data-ride-starter]");
-    ride.addEventListener("click", () => openRideWatch(ride));
-    welcome.querySelector("[data-history]").addEventListener("click", () => navigation(true, { search: false }));
+    ride?.addEventListener("click", () => openRideWatch(ride));
+    welcome.querySelector("[data-history]")?.addEventListener("click", () => navigation(true, { search: false }));
     const recent = welcome.querySelector('[data-open="runs"]');
-    recent.addEventListener("click", () => showPanel("runs", recent));
+    recent?.addEventListener("click", () => showPanel("runs", recent));
     for (const starter of welcome.querySelectorAll("[data-starter]")) starter.addEventListener("click", () => {
-      if (!state.activeId && $("mode").value !== starter.dataset.mode) {
-        $("mode").value = starter.dataset.mode;
-        $("mode").dispatchEvent(new Event("change"));
-      }
       if (!$("prompt").value.trim()) $("prompt").value = starter.dataset.starter;
       resizePrompt(); updateComposer(); saveDraft(); $("prompt").focus();
     });
@@ -664,7 +616,7 @@ function messageElement(message) {
     if (message.answer.length <= 64000) actions.append(button("Save to Notes", handoff("notes", "note-draft", { title, text: message.answer, ...(source ? { source } : {}) })));
     if (message.answer.length <= 4000) actions.append(button("Plan in Calendar", handoff("calendar", "event-draft", { title, description: message.answer, ...(source ? { source } : {}) })));
   }
-  if (["failed", "cancelled", "incomplete"].includes(message.status)) actions.append(button("Retry", () => { if (state.stream) return toast("Stop the current response first."); state.intent = "ask"; $("prompt").value = message.prompt; state.context = (message.context || []).filter(c => c.automatic !== true && ["file", "pull", "job"].includes(c.kind)).map(contextDescriptor); $("fitness-consent").checked = state.conversation?.mode === "fitness" && (!!message.includeFitness || (message.context || []).some(c => c.kind === "fitness")); renderContextChips(); resizePrompt(); updateComposer(); $("prompt").focus(); toast("Review the prompt, then Send to try again."); }));
+  if (["failed", "cancelled", "incomplete"].includes(message.status)) actions.append(button("Retry", () => { if (state.stream) return toast("Stop the current response first."); $("prompt").value = message.prompt; setRepository(state.conversation?.repository || message.repository || ""); state.context = (message.context || []).filter(c => c.automatic !== true && ["file", "pull", "job"].includes(c.kind)).map(contextDescriptor); $("fitness-consent").checked = false; renderContextChips(); resizePrompt(); updateComposer(); $("prompt").focus(); toast("Review the prompt, then Send to try again."); }));
   if (message.status === "uncertain") actions.append(button("Check saved result", () => selectConversation(state.activeId, { preserveDraft: true })));
   assistant.append(actions); group.append(assistant); return group;
 }
@@ -718,7 +670,7 @@ async function receiveHandoff(token, lease = {}) {
   // Delivery owns the shell's current route until it returns. A nested route
   // change here would invalidate that lease, so synchronize it afterwards.
   routeSyncSuppressed++;
-  newConversation("personal");
+  newConversation();
   const generation = state.navigation;
   state.contextPending = true; renderContextChips(); updateComposer();
   try {
@@ -736,20 +688,23 @@ async function receiveHandoff(token, lease = {}) {
   } catch (error) { if (current() && !error.accountChanged) toast("Mail context was not attached. " + errorText(error)); return { ok: false }; }
   finally { routeSyncSuppressed--; if (!disposed && generation === state.navigation) { state.contextPending = false; renderContextChips(); updateComposer(); } }
 }
-async function sendMessage(event) {
+async function sendMessage(event, { discuss = false } = {}) {
   event?.preventDefault(); if (state.stream || state.dispatching || !$("prompt").value.trim()) return;
   if (!$("send").disabled && isRideRequest()) { await openRideWatch($("send"), $("prompt").value); return; }
-  const control = $("send"); if (control.disabled) return; control.disabled = true;
-  const epoch = state.epoch, originId = state.activeId, generation = state.navigation, mode = state.conversation?.mode || $("mode").value;
+  const control = $("send"); if (control.disabled) return;
+  const draft = $("prompt").value, prompt = draft.trim(), intent = turnIntent(prompt);
+  if (codeRequested(intent) && !discuss) { feedback("start-coding-feedback", ""); await showPanel("task-options", control); return; }
+  const epoch = state.epoch, originId = state.activeId, generation = state.navigation;
+  const options = turnOptions(intent), { mode, repository, context, includeFitness } = options;
   const responseContext = state.workspaceContext.map(context => ({ ...context }));
-  const draft = $("prompt").value, prompt = draft.trim(), repository = $("repository").value, context = state.context.map(contextDescriptor), includeFitness = mode === "fitness" && $("fitness-consent").checked;
-  state.dispatching = true; $("prompt").value = ""; state.drafts.delete(originId || "new"); resizePrompt(); updateComposer();
+  state.dispatching = true; $("prompt").value = ""; $("fitness-consent").checked = false;
+  state.drafts.delete(originId || "new"); resizePrompt(); updateComposer();
   let active, restorePrompt = false;
   try {
     const conversation = await ensureConversation({ prompt, mode, repository }), requestId = uuid(), controller = new AbortController(); checkEpoch(epoch);
-    active = { epoch, conversationId: conversation.id, requestId, controller, stopped: false, message: { id: requestId, prompt, answer: "", status: "running", sources: [], context: [...context, ...responseContext], includeFitness, created_at: Date.now() } };
+    active = { epoch, conversationId: conversation.id, requestId, controller, stopped: false, message: { id: requestId, prompt, answer: "", status: "running", sources: [], context: [...context, ...responseContext], includeFitness, mode, repository, created_at: Date.now() } };
     state.stream = active; state.dispatching = false; updateMessage(active.message, active.conversationId); updateComposer();
-    const response = await fetch("/atlas/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Atlas-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, includeFitness, context, stream: true }), signal: controller.signal });
+    const response = await fetch("/atlas/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Atlas-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, ...options, stream: true }), signal: controller.signal });
     if (!response.ok || !response.headers.get("Content-Type")?.includes("text/event-stream")) {
       let data = {}; try { data = await response.json(); } catch {} checkEpoch(epoch); inspectOwner(response, data);
       const error = Error(data.error || "Atlas could not start this response."); error.code = data.code; error.requestId = data.requestId; throw error;
@@ -793,8 +748,7 @@ async function stopResponse() { const active = state.stream; if (!active) return
 async function queueBackgroundAnswer(button, plan) {
   if (button.disabled || button.hidden) return;
   const draft = $("prompt").value, prompt = draft.trim(), generation = state.navigation, epoch = state.epoch;
-  const mode = state.conversation?.mode || $("mode").value, repository = $("repository").value;
-  const context = state.context.map(contextDescriptor), includeFitness = mode === "fitness" && $("fitness-consent").checked;
+  const options = turnOptions(turnIntent(prompt)), { mode, repository } = options;
   state.dispatching = true; updateComposer();
   try {
     if (plan && !await confirmAction(fw, "Run independent research and verification, then combine the findings? This uses up to three requests from your Atlas allowance.")) return;
@@ -803,7 +757,7 @@ async function queueBackgroundAnswer(button, plan) {
     feedback("coding-feedback", "Saving run…");
     const conversation = await ensureConversation({ prompt, mode, repository });
     checkEpoch(epoch);
-    const payload = { conversationId: conversation.id, prompt, includeFitness, context, ...(plan ? { plan, confirm: true } : {}) };
+    const payload = { conversationId: conversation.id, prompt, ...options, ...(plan ? { plan, confirm: true } : {}) };
     const key = JSON.stringify(payload);
     // If the response is lost, retry the same submission instead of creating
     // another run. The server validates that the original payload still matches.
@@ -813,7 +767,7 @@ async function queueBackgroundAnswer(button, plan) {
     const saved = state.drafts.get(conversation.id);
     if (saved?.prompt === draft) state.drafts.set(conversation.id, { ...saved, prompt: "" });
     if (state.activeId === conversation.id && generation === state.navigation) {
-      if ($("prompt").value === draft) { $("prompt").value = ""; saveDraft(); resizePrompt(); }
+      if ($("prompt").value === draft) { $("prompt").value = ""; $("fitness-consent").checked = false; saveDraft(); resizePrompt(); }
       feedback("coding-feedback", "");
       if (visible()) openRunTimeline(run, button);
     } else toast("Atlas saved the run. Open Recent runs to follow it.");
@@ -884,9 +838,7 @@ function syncEnvironmentLayout() {
   $("environment-detail").hidden = !empty && !editing;
   $("environment-directory").hidden = empty && !editing;
   $("environments-list").setAttribute("aria-busy", String(state.environmentsLoading));
-  if (destination?.name === "environments") {
-    $("new-environment").hidden = editing || !state.environmentsReady || empty;
-  }
+  $("new-environment").hidden = editing || !state.environmentsReady || empty;
 }
 function duplicateEnvironment(environment) {
   editEnvironment({ ...environment, id: null, name: environment.name.slice(0, 70) + " copy" });
@@ -926,10 +878,8 @@ function closeEnvironmentEditor() {
   dirtyForms.delete("environment-form"); state.environmentEditorSession++; state.environmentEditorVersion++;
   $("environment-form").hidden = true; $("environment-id").value = ""; state.environmentEditingRevision = null;
   feedback("environment-feedback", ""); syncEnvironmentLayout();
-  if (destination?.name === "environments") {
-    const opened = $("environments-list").querySelector(`[data-environment-id="${CSS.escape(id)}"] .environment-open`);
-    (opened || $("atlas-destination-title")).focus();
-  }
+  const opened = $("environments-list").querySelector(`[data-environment-id="${CSS.escape(id)}"] .environment-open`);
+  (opened || $("new-environment")).focus();
 }
 function editEnvironment(environment, { focus = true } = {}) {
   state.environmentEditorSession++; state.environmentEditorVersion++;
@@ -944,18 +894,20 @@ function editEnvironment(environment, { focus = true } = {}) {
   $("environment-editor-actions").hidden = !fw || !environment?.id;
   syncEnvironmentLayout();
   if (focus) {
-    if (destination?.name === "environments") $("atlas-destination-scroll").scrollTop = 0;
-    else $("environment-form").scrollIntoView({ block: "nearest" });
+    $("environment-form").scrollIntoView({ block: "nearest" });
     $(fw ? "environment-form-title" : "environment-name").focus({ preventScroll: true });
   }
 }
 function useEnvironment(environment) {
   if (state.dispatching || state.codingDispatching) return;
-  if (state.activeId && (state.conversation?.mode !== "developer" || state.conversation.repository !== environment.repository)) newConversation("developer");
+  if (state.conversation?.repository && state.conversation.repository !== environment.repository) {
+    toast("This conversation is connected to " + state.conversation.repository + ". Choose an environment for that repository.");
+    return;
+  }
   state.codingContinuation = null; state.codingRestart = null;
-  $("mode").value = "developer"; setRepository(environment.repository); state.environmentId = environment.id; state.intent = "code";
+  if ($("repository").value !== environment.repository) { state.context = []; renderContextChips(); }
+  setRepository(environment.repository); state.environmentId = environment.id;
   fillEnvironmentChoices(); updateComposer(); saveDraft();
-  if (destination?.name === "environments") { leaveDestination(); replaceConversationUrl(state.activeId); }
   const sheet = sheets.top(); if (sheet?.el.id === "environments-dialog") sheet.now();
   $("prompt").focus(); toast(environment.name + " selected for the next task.");
 }
@@ -980,31 +932,24 @@ async function saveEnvironment(event) {
     }
   }, "environment-feedback");
 }
-async function showPanel(name, trigger, { page = false } = {}) {
+async function showPanel(name, trigger) {
   if (name === "follow-through") return openFollowThrough(trigger);
   if (name === "ride-watch") return openRideWatch(trigger);
-  if (fw && name === "runs") { sheets.closeAll(); fw.nav.section("tasks"); return; }
-  if (fw && destinationRoutes[name] && !page) {
-    navigation(false); sheets.closeAll(); fw.nav.section(destinationRoutes[name]); return;
-  }
-  const samePage = page && destination?.name === name;
-  if (page) enterDestination(name);
-  if (name === "inbox") return openCodingInbox(trigger, page);
+  if (name === "history") { sheets.closeAll(); navigation(true, { search: false }); return; }
+  if (name === "inbox") return openCodingInbox(trigger);
   if (name === "runs") {
     openDialog("runs", trigger, { onClose: clearRuns });
     return loadRecentRuns();
   }
-  if (!page) openDialog(name, trigger);
+  const closeBriefs = () => { briefListRequest?.abort(); briefListRequest = null; showBriefList(); };
+  openDialog(name, trigger, name === "briefs" ? { onClose: closeBriefs } : undefined);
   try {
     if (name === "settings") { await refreshHealth(); if (state.health.storage?.ready) { await loadSettings(); if (state.health.provider?.keySaved) { const result = await api("models"); fillModels(result.models, result.selected); } } }
     if (name === "usage") await loadUsage();
-    if (name === "briefs" && !samePage) { const loading = loadBriefs(); if (!page) await loading; }
+    if (name === "briefs") await loadBriefs();
     if (name === "schedules") await loadSchedules();
     if (name === "patches") await loadPatches({ reset: true });
-    if (name === "environments") {
-      const loading = loadEnvironments().catch(error => { if (!error.accountChanged) toast(errorText(error)); });
-      if (!page) await loading;
-    }
+    if (name === "environments") await loadEnvironments();
   } catch (error) { toast(errorText(error)); }
 }
 function clearRuns() {
@@ -1107,18 +1052,12 @@ function clearRunTimeline() {
   for (const id of ["run-open-result", "run-prepare-draft", "run-resume", "run-stop", "run-more", "run-copy-link"]) $(id).hidden = true;
   feedback("run-feedback", "");
 }
-function openRunTimeline(run, trigger, { page = false } = {}) {
+function openRunTimeline(run, trigger) {
   const reference = runPrefixes[run.kind] + "_" + run.id;
   const link = runFromReference(reference) ? reference : null;
-  if (fw && !page) {
-    if (link) fw.nav.go(fw.nav.href("tasks", link));
-    else return openRunResult(run, trigger);
-    return;
-  }
   if (runTimeline?.sheet) runTimeline.sheet.now();
   else if (runTimeline) clearRunTimeline();
-  if (page) enterDestination("run-timeline");
-  const sheet = page ? null : openDialog("run-timeline", trigger, { onClose: clearRunTimeline });
+  const sheet = openDialog("run-timeline", trigger, { onClose: clearRunTimeline });
   runTimeline = { sheet, ref: run, run: null, after: 0, request: null, timer: null, retry: 0 };
   $("run-heading").textContent = run.title || runKinds[run.kind];
   $("run-state").textContent = "Loading timeline…";
@@ -1361,17 +1300,13 @@ async function loadBriefs() {
     if (briefListRequest !== request) return;
     state.briefs = data.briefs || []; fw?.workspace?.changed();
     const rows = state.briefs.map(brief => {
-      const open = button("", () => {
-        if (destination?.name === "briefs") fw.nav.go(fw.nav.href("briefs", brief.id));
-        else showBrief(brief.id);
-      }, "record-open ifl-row atlas-disclosure");
+      const open = button("", () => showBrief(brief.id), "record-open ifl-row atlas-disclosure");
       const text = node("span", "ifl-tx");
       text.append(node("b", "", brief.title || "Research brief"), recordTime(brief.created_at));
       open.append(text);
       return open;
     });
-    const openConversations = destination?.name === "briefs" ? button("Open conversations", () => fw.nav.section("conversations"), "quiet-button") : null;
-    list.replaceChildren(...(rows.length ? rows : [emptyState("No saved briefs yet", "Choose Save as brief on an answer to keep it with its sources.", openConversations)]));
+    list.replaceChildren(...(rows.length ? rows : [emptyState("No saved briefs yet", "Choose Save as brief on an answer to keep it with its sources.")]));
   } catch (error) {
     if (briefListRequest === request && !error.accountChanged) list.replaceChildren(
       emptyState("Briefs are unavailable", errorText(error), button("Try again", loadBriefs, "quiet-button")));
@@ -1381,21 +1316,16 @@ async function loadBriefs() {
 }
 function showBriefList() {
   briefRequest?.abort(); briefRequest = null;
-  const wasDetail = $("briefs-list").hidden;
   $("briefs-list").hidden = false;
   $("brief-detail").hidden = true; $("brief-detail").replaceChildren();
-  if (wasDetail && destination?.name === "briefs") {
-    $("atlas-destination-scroll").scrollTop = destination.listScroll || 0;
-    $("atlas-destination-title").focus({ preventScroll: true });
-  }
+
 }
 async function showBrief(id) {
   briefRequest?.abort();
-  const request = new AbortController(), detail = $("brief-detail"), page = destination?.name === "briefs" ? destination : null;
+  const request = new AbortController(), detail = $("brief-detail");
   briefRequest = request;
-  if (page && !$("briefs-list").hidden) page.listScroll = $("atlas-destination-scroll").scrollTop;
-  detail.hidden = false; $("briefs-list").hidden = !!page;
-  const back = page ? button("All briefs", () => fw.nav.section("briefs"), "quiet-button brief-back") : null;
+  detail.hidden = false; $("briefs-list").hidden = true;
+  const back = button("All briefs", () => { showBriefList(); $("briefs-list").querySelector("button")?.focus(); }, "quiet-button brief-back");
   detail.replaceChildren(...[back, emptyState("Loading brief…")].filter(Boolean));
   const path = "briefs/" + encodeURIComponent(id);
   try {
@@ -1410,12 +1340,10 @@ async function showBrief(id) {
         if (!await confirmAction(fw, "Delete this saved brief?")) return;
         await api(path, "DELETE");
         showBriefList(); await loadBriefs();
-        if (page && destination?.name === "briefs") fw.nav.section("briefs");
       }), "danger-text"));
     card.append(title, recordTime(brief.created_at), content, sourceList(brief.sources), actions);
     detail.replaceChildren(...[back, card].filter(Boolean));
-    if (page) { title.tabIndex = -1; title.focus({ preventScroll: true }); $("atlas-destination-scroll").scrollTop = 0; }
-    else detail.scrollIntoView({ block: "start" });
+    title.tabIndex = -1; title.focus();
   } catch (error) {
     if (briefRequest === request && !error.accountChanged) detail.replaceChildren(...[back,
       emptyState("Brief unavailable", errorText(error), button("Try again", () => showBrief(id), "quiet-button"))].filter(Boolean));
@@ -1496,12 +1424,11 @@ function closeCodingInbox(inbox) {
   $("inbox-list").removeAttribute("aria-busy");
   $("refresh-inbox").removeAttribute("aria-busy");
 }
-function openCodingInbox(trigger, page) {
+function openCodingInbox(trigger) {
   if (codingInbox) return;
-  const inbox = { next: null, controller: null, filter: null, page, restoreScroll: page ? inboxScroll : 0 };
-  inboxScroll = 0;
+  const inbox = { next: null, controller: null, filter: null };
   codingInbox = inbox;
-  if (!page) inbox.sheet = openDialog("inbox", trigger, { onClose: () => closeCodingInbox(inbox) });
+  inbox.sheet = openDialog("inbox", trigger, { onClose: () => closeCodingInbox(inbox) });
   loadCodingInbox();
 }
 async function openTaskConversation(run) {
@@ -1550,9 +1477,9 @@ async function loadCodingInbox({ more = false } = {}) {
   loadMore.disabled = true;
   feedback("inbox-feedback", keepRows ? "" : "Loading tasks…");
   try {
-    const data = await api((inbox.page ? "runs?" : "coding/inbox?") + params, "GET", undefined, { signal: controller.signal, timeout: 30000 });
+    const data = await api((fw ? "runs?" : "coding/inbox?") + params, "GET", undefined, { signal: controller.signal, timeout: 30000 });
     if (!current()) return;
-    const runs = inbox.page ? data.items : data.runs;
+    const runs = fw ? data.items || [] : data.runs || [];
     const signature = JSON.stringify([filter, runs]);
     if (more || !keepRows || inbox.signature !== signature || inbox.extended) {
       const cards = runs.map(inboxTask);
@@ -1563,11 +1490,9 @@ async function loadCodingInbox({ more = false } = {}) {
     inbox.extended = more;
     inbox.next = data.next; inbox.filter = filter;
     if (!list.children.length) {
-      const start = filter === "all" && inbox.page ? button("New conversation", () => newConversation(), "quiet-button") : null;
-      list.append(emptyState(filter === "all" ? inbox.page ? "No tasks yet" : "No coding tasks yet" : "No tasks match this status", filter === "all" && !inbox.page ? "Start a task from a Developer conversation." : "", start));
+      list.append(emptyState(filter === "all" ? "No tasks yet" : "No tasks match this status"));
     }
     feedback("inbox-feedback", "");
-    if (inbox.restoreScroll) { $("atlas-destination-scroll").scrollTop = inbox.restoreScroll; inbox.restoreScroll = 0; }
   } catch (error) {
     if (current() && !error.accountChanged) feedback("inbox-feedback", errorText(error), true);
   } finally {
@@ -1577,7 +1502,7 @@ async function loadCodingInbox({ more = false } = {}) {
       $("refresh-inbox").removeAttribute("aria-busy");
       loadMore.hidden = !inbox.next;
       loadMore.disabled = false;
-      if (inbox.page && !inbox.extended && visible()) inbox.timer = setTimeout(() => { if (visible()) void loadCodingInbox(); }, 15000);
+      if (fw && !inbox.extended && visible()) inbox.timer = setTimeout(() => { if (visible()) void loadCodingInbox(); }, 15000);
     }
   }
 }
@@ -1603,7 +1528,7 @@ function acceptCodingRun(run) {
 }
 async function observeCodingRuns({ restore = true } = {}) {
   detachCodingObserver();
-  if (destination || !state.activeId || state.conversation?.mode !== "developer" || !state.privateReady || state.health?.coding?.storageReady !== true || !visible()) return;
+  if (!state.activeId || !state.privateReady || state.health?.coding?.storageReady !== true || !visible()) return;
   const observer = { epoch: state.epoch, navigation: state.navigation, conversationId: state.activeId, controller: new AbortController(), failures: 0, timer: null };
   state.codingObserver = observer;
   const poll = async (loadList = false) => {
@@ -1659,7 +1584,8 @@ function pullRequestLink(pullRequest) {
   const link = node("a", "", "Open draft pull request"); link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer"; return link;
 }
 function prepareTaskRecovery(run, continuing, restoreRevision = null, check = null) {
-  state.intent = "code"; state.codingContinuation = continuing ? run.id : null; state.codingRestart = continuing ? null : { id: run.id, restoreRevision, checkId: check?.id };
+  if ($("repository").value !== run.repository) { state.context = []; setRepository(run.repository); renderContextChips(); }
+  state.codingContinuation = continuing ? run.id : null; state.codingRestart = continuing ? null : { id: run.id, restoreRevision, checkId: check?.id };
   if (check) {
     const instruction = "Investigate and fix the failed GitHub check. Run the relevant checks and prepare the changes for review.";
     $("prompt").value = [instruction, $("prompt").value.trim()].filter(Boolean).join("\n\n");
@@ -1789,24 +1715,26 @@ function renderCodingRuns() {
   }
 }
 async function startCodingTask() {
-  const control = $("start-coding"); if (control.disabled || state.codingDispatching) return;
+  const control = $("start-coding");
+  if (control.disabled || control.hidden || state.codingDispatching || !codeRequested()) return;
   const epoch = state.epoch, navigation = state.navigation, originId = state.activeId, prompt = $("prompt").value.trim(), repository = $("repository").value, continuation = state.codingContinuation, restart = state.codingRestart, environmentId = state.environmentId;
-  state.codingDispatching = true; feedback("coding-feedback", "Starting task…"); updateComposer();
+  state.codingDispatching = true; feedback("start-coding-feedback", "Starting task…"); updateComposer();
   try {
     const conversation = await ensureConversation({ prompt, mode: "developer", repository }); checkEpoch(epoch);
     const path = continuation ? "coding/runs/" + encodeURIComponent(continuation) + "/continue" : "coding/runs";
     if (restart && restart.submission?.prompt !== prompt) restart.submission = { prompt, id: uuid() };
     const recovery = restart ? { retryFromRunId: restart.id, ...(restart.restoreRevision ? { restoreRevision: restart.restoreRevision } : {}), ...(restart.checkId ? { checkId: restart.checkId } : {}) } : environmentId ? { environmentId } : {};
-    const result = await api(path, "POST", { ...(continuation ? {} : { conversationId: conversation.id, ...recovery }), requestId: restart?.submission.id || uuid(), prompt }); checkEpoch(epoch);
+    const result = await api(path, "POST", { ...(continuation ? {} : { conversationId: conversation.id, repository, ...recovery }), requestId: restart?.submission.id || uuid(), prompt }); checkEpoch(epoch);
     if (navigation === state.navigation && state.activeId === conversation.id) {
-      feedback("coding-feedback", "");
+      feedback("start-coding-feedback", "");
+      if (sheets.top()?.el.id === "task-options-dialog") sheets.top().now();
       if ($("prompt").value.trim() === prompt) $("prompt").value = "";
       state.drafts.delete(originId || "new"); state.codingContinuation = null; state.codingRestart = null; fillEnvironmentChoices(); resizePrompt(); acceptCodingRun(result.run); await observeCodingRuns({ restore: false });
     }
     loadThreads().catch(() => {});
   } catch (error) {
     if (!error.accountChanged && epoch === state.epoch && navigation === state.navigation) {
-      feedback("coding-feedback", errorText(error), true);
+      feedback("start-coding-feedback", errorText(error), true);
       if (state.activeId) await observeCodingRuns();
     }
   } finally { if (epoch === state.epoch) { state.codingDispatching = false; updateComposer(); } }
@@ -1990,7 +1918,7 @@ async function loadSchedules() {
 function scheduleFields() { const kind = $("schedule-kind").value, mode = $("schedule-mode").value; $("schedule-time-label").hidden = kind === "interval"; $("schedule-interval-label").hidden = kind !== "interval"; $("schedule-weekdays").hidden = kind !== "weekly"; $("schedule-repository-label").hidden = mode !== "developer"; $("schedule-context-section").hidden = mode !== "developer"; $("schedule-fitness-control").hidden = mode !== "fitness"; if (mode !== "fitness") $("schedule-fitness-consent").checked = false; $("schedule-use-context").disabled = !state.context.some(c => c.repository === $("schedule-repository").value); renderScheduleContext(); }
 function renderScheduleContext() { const target = $("schedule-context"); target.replaceChildren(); for (const [i, item] of state.scheduleContext.entries()) { const chip = node("div", "context-chip"); const label = item.path || item.title || (item.kind === "pull" ? "PR #" + item.number : "Job " + item.id); chip.append(node("span", "", label), button("×", () => { state.scheduleContext.splice(i, 1); renderScheduleContext(); })); chip.lastChild.setAttribute("aria-label", "Remove " + label + " from schedule"); target.append(chip); } if (!state.scheduleContext.length) target.append(node("p", "field-help", "No repository context attached. You can reuse sources selected in your conversation.")); }
 function editSchedule(task) {
-  $("schedule-form").hidden = false; $("schedule-form-title").textContent = task ? "Edit scheduled task" : "New scheduled task"; $("schedule-id").value = task?.id || ""; $("schedule-title").value = task?.title || ""; $("schedule-prompt").value = task?.prompt || $("prompt").value || ""; $("schedule-mode").value = task?.mode || state.conversation?.mode || $("mode").value; $("schedule-kind").value = task?.schedule_kind || "daily"; $("schedule-time").value = task?.local_time || "08:00"; $("schedule-interval").value = (task?.interval_minutes || 1440) / 60; $("schedule-timezone").value = task?.timezone || state.settings?.timezone || "Europe/London";
+  $("schedule-form").hidden = false; $("schedule-form-title").textContent = task ? "Edit scheduled task" : "New scheduled task"; $("schedule-id").value = task?.id || ""; $("schedule-title").value = task?.title || ""; $("schedule-prompt").value = task?.prompt || $("prompt").value || ""; $("schedule-mode").value = task?.mode || turnIntent().mode; $("schedule-kind").value = task?.schedule_kind || "daily"; $("schedule-time").value = task?.local_time || "08:00"; $("schedule-interval").value = (task?.interval_minutes || 1440) / 60; $("schedule-timezone").value = task?.timezone || state.settings?.timezone || "Europe/London";
   const repository = task?.repository || $("repository").value || ""; if (repository && ![...$("schedule-repository").options].some(o => o.value === repository)) { const option = node("option", "", repository); option.value = repository; $("schedule-repository").append(option); } $("schedule-repository").value = repository;
   $("schedule-fitness-consent").checked = task?.mode === "fitness" && !!task?.includeFitness; state.scheduleContext = Array.isArray(task?.context) ? task.context.map(contextDescriptor) : [];
   $("schedule-mode").disabled = !!task; $("schedule-repository").disabled = !!task;
@@ -2058,22 +1986,7 @@ function init() {
   sheets = fw ? nativeSheets(fw) : createSheets();
   const mobile = matchMedia(mobileQuery);
   placeSidebar(mobile.matches);
-  if (fw) {
-    $("prompt").rows = 1;
-    $("task-options-environments").hidden = false;
-    const choices = $("mode-choices"), select = $("mode");
-    for (const [mode, title] of Object.entries(modeNames)) {
-      const choice = button("", () => {
-        if (select.value === mode) return;
-        select.value = mode; select.dispatchEvent(new Event("change"));
-      }, "ifl-row mode-choice");
-      choice.dataset.mode = mode;
-      const text = node("span", "ifl-tx"); text.append(node("b", "", title), node("small", "", modeDetails[mode]));
-      choice.append(text, node("span", "mode-check", "✓")); choice.lastChild.setAttribute("aria-hidden", "true");
-      choices.append(choice);
-    }
-    choices.hidden = false; select.closest("label").hidden = true;
-  }
+  if (fw) $("prompt").rows = 1;
   listen(mobile, "change", event => placeSidebar(event.matches));
   $("navigation-toggle").addEventListener("click", () => navigation(true));
   listen(window.visualViewport, "resize", fitComposerViewport);
@@ -2120,9 +2033,9 @@ function init() {
   listen($("messages"), "scroll", updateLatestControl, { passive: true });
   $("jump-to-latest").addEventListener("click", () => jumpToLatest({ focus: true }));
   $("load-older-messages").addEventListener("click", e => loadOlderMessages(e.currentTarget));
-  $("mode").addEventListener("change", () => { feedback("coding-feedback", ""); state.context = []; state.intent = "code"; state.codingContinuation = null; state.codingRestart = null; fillEnvironmentChoices(); renderContextChips(); updateComposer(); }); $("repository").addEventListener("change", () => { feedback("coding-feedback", ""); state.context = []; state.environmentId = ""; state.codingContinuation = null; state.codingRestart = null; renderContextChips(); fillEnvironmentChoices(); updateComposer(); });
-  $("prompt").addEventListener("input", () => { saveDraft(); resizePrompt(); updateComposer(); }); $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey && (event.ctrlKey || event.metaKey || !matchMedia("(pointer:coarse)").matches)) { event.preventDefault(); const submit = $("start-coding").hidden ? $("send") : $("start-coding"); if (!submit.disabled) $("composer").requestSubmit(); } });
-  $("composer").addEventListener("submit", event => { event.preventDefault(); if ((state.conversation?.mode || $("mode").value) === "developer" && state.intent === "code") startCodingTask(); else sendMessage(event); }); $("stop-response").addEventListener("click", stopResponse);
+  $("repository").addEventListener("change", () => { feedback("coding-feedback", ""); state.context = []; state.environmentId = ""; state.codingContinuation = null; state.codingRestart = null; renderContextChips(); fillEnvironmentChoices(); updateComposer(); saveDraft(); });
+  $("prompt").addEventListener("input", () => { $("fitness-consent").checked = false; saveDraft(); resizePrompt(); updateComposer(); }); $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey && (event.ctrlKey || event.metaKey || !matchMedia("(pointer:coarse)").matches)) { event.preventDefault(); if (!$("send").disabled) $("composer").requestSubmit(); } });
+  $("composer").addEventListener("submit", event => sendMessage(event)); $("stop-response").addEventListener("click", stopResponse);
   $("upgrade-storage").addEventListener("click", e => busy(e.currentTarget, async () => { await api("setup", "POST", { confirm: true }); await bootstrap(); toast("Workspace storage is ready."); }));
   $("provider-model").addEventListener("change", () => { $("custom-model-label").hidden = $("provider-model").value !== "custom"; updateModelHelp(); }); $("provider-custom-model").addEventListener("input", updateModelHelp);
   $("provider-form").addEventListener("submit", event => { event.preventDefault(); const key = $("provider-key").value.trim(), model = currentModel(); if (!key && !state.health?.provider?.keySaved) return feedback("provider-feedback", "Enter the OpenAI key to save this connection.", true); if (!model) return feedback("provider-feedback", "Choose a model or enter a model ID.", true); $("provider-key").value = ""; busy($("save-provider"), async () => { await api("provider", "POST", { ...(key ? { key } : {}), model }); feedback("provider-feedback", key ? "Key saved. Use the short test to verify an actual response." : "Model saved. Test a short response with this model."); await refreshHealth(); const result = await api("models"); fillModels(result.models, result.selected || model); }, "provider-feedback"); });
@@ -2139,8 +2052,13 @@ function init() {
   $("export-conversation").addEventListener("click", e => busy(e.currentTarget, () => download("conversations/" + encodeURIComponent(state.activeId) + "/export", titleFilename(state.conversation.title))));
   $("summarize-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; const result = await api("conversations/" + encodeURIComponent(id) + "/summary", "POST", { requestId: uuid() }); if (state.activeId === id) await selectConversation(id); const count = Number.isInteger(result.summarizedTurns) ? "Summarized " + result.summarizedTurns + " earlier turn" + (result.summarizedTurns === 1 ? "." : "s.") : "Earlier context summarized."; toast(count + (result.hasMore ? " More remains; summarize again when ready." : " The full conversation is retained.")); }));
   $("attach-context").addEventListener("click", event => { const top = sheets.top(); if (top?.el.id === "task-options-dialog") top.now(); openDialog("context", event.currentTarget); $("context-search").value = ""; loadContextSources(); }); $("context-refresh").addEventListener("click", loadContextSources); $("context-kind").addEventListener("change", () => { $("context-ref-label").hidden = $("context-kind").value !== "file"; loadContextSources(); }); $("context-search").addEventListener("input", renderContextSources); $("context-attach").addEventListener("click", e => attachSelectedContext(e.currentTarget));
-  $("intent-code").addEventListener("click", () => { state.intent = "code"; updateComposer(); saveDraft(); });
-  $("intent-ask").addEventListener("click", () => { state.intent = "ask"; state.codingContinuation = null; state.codingRestart = null; fillEnvironmentChoices(); updateComposer(); saveDraft(); });
+  $("answer-in-chat").addEventListener("click", () => {
+    state.codingContinuation = null;
+    state.codingRestart = null;
+    if (sheets.top()?.el.id === "task-options-dialog") sheets.top().now();
+    void sendMessage(null, { discuss: true });
+  });
+  $("fitness-consent").addEventListener("change", saveDraft);
   $("coding-environment").addEventListener("change", () => { state.codingContinuation = null; state.codingRestart = null; state.environmentId = $("coding-environment").value; saveDraft(); updateComposer(); });
   $("new-environment").addEventListener("click", () => editEnvironment()); $("create-first-environment").addEventListener("click", () => editEnvironment());
   $("cancel-environment-edit").addEventListener("click", closeEnvironmentEditor); $("environment-form").addEventListener("submit", saveEnvironment);
@@ -2166,9 +2084,9 @@ function init() {
 }
 function updateNativeHeader() {
   if (!fw || disposed || !shown) return;
-  fw.header.set({ title: "Atlas", compactTitle: "Atlas", line: "", crumb: { text: "InFlite", app: "atlas" },
+  fw.header.set({ title: "Atlas", compactTitle: "Atlas", line: "", sections: false, crumb: { text: "InFlite", app: "atlas" },
     acts: [
-      { icon: "search", scope: "app", label: "Find a conversation", run: () => navigation(true) },
+      { icon: "search", scope: "app", label: "Find a conversation", run: () => { sheets.closeAll(); navigation(true); } },
       { icon: "plus", label: "New conversation", run: () => newConversation() },
       { icon: "more", label: "Atlas tools", run: () => showPanel("workspace") },
     ],
@@ -2190,7 +2108,7 @@ async function workspaceRun(intent, object, lease = {}) {
   if (intent === "handoff") return receiveHandoff(object, lease);
   await ready; if (!current()) return { ok: false };
   if (intent === "new") { newConversation(); return { ok: true }; }
-  if (["tasks", "environments", "briefs", "settings"].includes(intent)) { fw.nav.section(intent); return { ok: true }; }
+  if (["tasks", "environments", "briefs", "settings"].includes(intent)) { await showPanel(intent === "tasks" ? "inbox" : intent); return { ok: true }; }
   if (!["open", "download"].includes(intent) || typeof object !== "string") return { ok: false };
   const match = /^(conversation|brief):(.+)$/.exec(object);
   if (!match) return { ok: false };
@@ -2218,7 +2136,7 @@ function unmount() {
   shown = false; ++routeEpoch; disposed = true; ++state.epoch; cancelAnimationFrame(paintFrame); paintFrame = 0; queuedMessage = null;
   lifetime.abort(); detachCodingObserver(); state.stream?.controller.abort(); state.stream = null;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear();
-  leaveDestination(); sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;
+  sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;
   answerSubmission = null;
   state.drafts.clear(); dirtyForms.clear(); state.messages = []; state.conversations = []; state.workspaceContext = []; state.briefs = []; state.owner = null;
   for (const input of all("input, textarea")) input.value = "";
@@ -2235,23 +2153,20 @@ return {
     routing = true;
     try {
       const key = nextRoute.key || nextRoute.section || "conversations", id = nextRoute.arg;
-      if (key === "follow-through") { leaveDestination(); await openFollowThrough(); return; }
+      if (key === "follow-through") { await openFollowThrough(); return; }
       if (key === "ride-watch") {
-        leaveDestination(); await openRideWatch(); return;
+        await openRideWatch(); return;
       } else if (key === "conversations") {
-        if (destination) { sheets.closeAll(); leaveDestination(); }
         if (id && id !== state.activeId) await selectConversation(id);
       } else if (key === "runs") {
-        leaveDestination();
         const run = runFromReference(id);
-        if (fw) fw.nav.go(fw.nav.href("tasks", run && state.health?.runs?.ready ? id : null), { replace: true });
-        else if (run && state.health?.runs?.ready) openRunTimeline(run);
+        if (run && state.health?.runs?.ready) openRunTimeline(run);
         else await showPanel("runs");
       }
       else if (key === "tasks") {
-        const run = fw && runFromReference(id);
-        if (run && state.health?.runs?.ready) { openRunTimeline(run, null, { page: true }); return; }
-        await showPanel("inbox", null, { page: !!fw });
+        const run = runFromReference(id);
+        if (run && state.health?.runs?.ready) { openRunTimeline(run); return; }
+        await showPanel("inbox");
         if (id && !run) {
           if (generation !== routeEpoch) return;
           const data = await api("coding/runs/" + encodeURIComponent(id));
@@ -2260,16 +2175,16 @@ return {
           if (generation === routeEpoch) await reviewCodingRun(id);
         }
       } else if (key === "briefs") {
-        await showPanel("briefs", null, { page: !!fw });
+        await showPanel("briefs");
         if (generation === routeEpoch) { if (id) await showBrief(id); else showBriefList(); }
       }
-      else if (key === "environments") await showPanel(key, null, { page: !!fw });
+      else if (key === "environments") await showPanel(key);
       else if (key === "settings") await showPanel(key);
-      if (generation === routeEpoch) { resizePrompt(); updateComposer(); if (state.privateReady && !destination && !state.codingObserver && !threadSelection) await observeCodingRuns(); }
+      if (generation === routeEpoch) { resizePrompt(); updateComposer(); if (state.privateReady && !state.codingObserver && !threadSelection) await observeCodingRuns(); }
     } catch (error) { if (!error.accountChanged) toast(errorText(error)); }
     finally { if (generation === routeEpoch) routing = false; }
   },
-  hide() { if (disposed) return; clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); sheets.closeAll(); leaveDestination(); $("provider-key").value = ""; $("github-token").value = ""; },
+  hide() { if (disposed) return; clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
   back() { const top = sheets.top(); if (top) { top.now(); return true; } return false; },
   async settingsPanel(host, current = () => true) {
     await ready; if (disposed || !current()) return;

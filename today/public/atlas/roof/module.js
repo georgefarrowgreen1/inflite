@@ -2,9 +2,9 @@ import { atlasMarkup } from "./template.js";
 import { createAtlasClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.8.1";
-export const NEWS = "Track commitments in selected conversations and notes, review replies, and prepare tasks or calendar holds for approval.";
-export const SECTIONS = [["conversations", "Conversations"], ["tasks", "Tasks"], ["environments", "Environments"], ["briefs", "Briefs"], ["settings", "Settings"]];
+export const BUILD = "2.9.1";
+export const NEWS = "Stay in one conversation while Atlas switches between research, code, fitness and planning.";
+export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {
   // This is trusted application markup. User/model text is rendered with DOM
@@ -13,6 +13,8 @@ export function mount(root, fw) {
   template.innerHTML = atlasMarkup();
   root.replaceChildren(template.content.cloneNode(true));
   root.classList.add("atlas-app", "atlas-native", "session-check");
+  root.setAttribute("role", "region");
+  root.setAttribute("aria-label", "Atlas conversations");
   root.querySelector(".atlas-sky")?.remove();
   const header = root.querySelector(".atlas-header");
   if (header) { header.hidden = true; header.setAttribute("aria-hidden", "true"); }

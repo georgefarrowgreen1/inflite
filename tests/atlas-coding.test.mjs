@@ -1161,3 +1161,44 @@ test('hosted coding orchestration uses persistent owner-scoped state and real pr
     assert.equal(state.publicCodingRun(noArtifact.run).recovery.action, 'restart');
   });
 });
+
+test('a coding turn in an ordinary conversation captures its explicitly chosen repository and keeps it on recovery', async t => {
+  const env = await fixture(t);
+  const conversation = await store.createConversation(env, OWNER, { mode: 'research' });
+  const body = { conversationId: conversation.id, requestId: uid(), prompt: 'Implement the approved change' };
+  const other = 'owner/another-project';
+  const wrongEnvironment = await createEnvironment(env, OWNER, { name: 'Different project', repository: other });
+  const reserved = () => env.ATLAS_DB.prepare("SELECT count(*) AS n FROM atlas_requests WHERE owner=? AND operation='coding'").bind(OWNER).first('n');
+  await assert.rejects(coding.startCodingRun(env, OWNER, body), { code: 'coding_repository_required' });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: '../private' }), { code: 'repository_invalid' });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY, environmentId: wrongEnvironment.id }), { code: 'environment_repository_mismatch' });
+  const bound = await store.createConversation(env, OWNER, { mode: 'developer', repository: REPOSITORY });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, conversationId: bound.id, repository: other }), { code: 'coding_repository_mismatch' });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY }, { incident: { budgetCents: 1 } }), { code: 'repair_scope_blocked' });
+  await assert.rejects(coding.startCodingRun(env, 'other-owner', { ...body, repository: REPOSITORY }), { code: 'not_found' });
+  assert.equal(await reserved(), 0);
+
+  const started = await route(env, '/coding/runs', { method: 'POST', body: { ...body, repository: REPOSITORY } });
+  assert.equal(started.status, 202);
+  const { run } = started.value;
+  assert.equal((await route(env, '/coding/runs?conversationId=' + conversation.id)).value.runs[0].id, run.id);
+  assert.equal(run.conversationId, conversation.id);
+  assert.equal(run.repository, REPOSITORY);
+  assert.equal(run.environment.repository, REPOSITORY);
+  assert.equal((await store.getConversation(env, OWNER, conversation.id)).repository, null);
+  assert.equal((await coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY })).id, run.id);
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: other }), { code: 'request_id_reused' });
+  assert.equal((await coding.continueCodingRun(env, OWNER, run.id, body)).id, run.id);
+  await assert.rejects(coding.continueCodingRun(env, OWNER, run.id, { ...body, repository: other }), { code: 'coding_repository_mismatch' });
+  assert.equal(await reserved(), 1);
+
+  await patchRun(env, run.id, { status: 'failed', phase: 'done', finished_at: Date.now() });
+  const restart = { ...body, requestId: uid(), retryFromRunId: run.id };
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...restart, repository: other }), { code: 'coding_retry_mismatch' });
+  const second = await coding.startCodingRun(env, OWNER, restart);
+  assert.equal(second.repository, REPOSITORY);
+  assert.equal(second.retryFromRunId, run.id);
+  assert.equal((await coding.startCodingRun(env, OWNER, restart)).id, second.id);
+  assert.equal(await reserved(), 2);
+  assert.equal((await store.getConversation(env, OWNER, conversation.id)).mode, 'research');
+});

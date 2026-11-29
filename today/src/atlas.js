@@ -242,6 +242,7 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
       if (!await runTimelineStorage(env, storage.schemaVersion)) fail('runs_storage_upgrade_required', 'Upgrade Atlas storage to use run timelines and background answers.', 409);
       if (!runRoute) {
         const body = await input(request);
+        if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Atlas conversation storage. Try again shortly.', 409);
         await requireBackgroundAccess();
         return json({ run: publicAnswerRun(await enqueueAtlasAnswer(env, owner, body)) }, 202);
       }
@@ -328,7 +329,8 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
     }
     if (path === '/chat' && method === 'POST') {
       const body = await input(request);
-      const operation = { ...options, owner, request, account, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, context: body.context || [] };
+      if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Atlas conversation storage. Try again shortly.', 409);
+      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, context: body.context || [] };
       return body.stream === true ? await streamAtlasPrompt(env, operation, { headers, ctx }) : json(await runAtlasPrompt(env, operation));
     }
     // The browser observes these sessions; its lifetime does not own them.
