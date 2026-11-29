@@ -159,6 +159,22 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
     if (!['GET', 'HEAD'].includes(method) && (request.headers.get('Origin') !== url.origin || request.headers.get('X-Inflite') !== '1' || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin'))) fail('invalid_origin', 'Open Atlas on InFlite to make this change.', 403);
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
     if (path === '/identity' && method === 'GET') { await fresh(); return json({ confirmed: true, owner: ownerMarker }); }
+    if (path === '/ride-watch' || path.startsWith('/ride-watch/')) {
+      const action = path.slice('/ride-watch'.length);
+      const writing = method === 'POST' && ['/preview', '/confirm', '/stop', '/keep', '/review'].includes(action);
+      if (!(method === 'GET' && !action) && !writing) return json({error: 'Ride watch action unavailable.'}, 404);
+      if (writing && request.headers.get('X-Atlas-Owner') !== ownerMarker) return json({error: 'Reopen the ride in Atlas to confirm your account.', code: 'session_changed'}, 409);
+      const body = writing ? JSON.stringify(await input(request, 4096)) : null;
+      // Fitness, native Calendar and the watch share the account database. The
+      // account service rechecks its session and the owner captured here.
+      const upstream = await account(env, request, {path: 'today/atlas-ride' + action, method, body,
+        headers: {'X-Inflite-Ride-Owner': owner}, timeout: 30000});
+      if (!upstream || upstream.status >= 500) return json({error: 'The ride planner is temporarily unavailable. Reopen the watch to check your saved plan.', code:'ride_unavailable'}, 503);
+      const result = await accountData(upstream, 256 * 1024);
+      if (!result || typeof result !== 'object' || Array.isArray(result)) return accountUnavailable();
+      rememberCookies(upstream);
+      return json(result, upstream.status);
+    }
     const storage = await store.storageStatus(env);
     if (path === '/health' && method === 'GET') {
       const [provider, timelineReady] = await Promise.all([providerStatus(env, owner), runTimelineStorage(env, storage.schemaVersion)]);

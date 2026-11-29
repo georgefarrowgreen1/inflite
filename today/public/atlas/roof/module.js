@@ -2,8 +2,8 @@ import { atlasMarkup } from "./template.js";
 import { createAtlasClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.6.4";
-export const NEWS = "Atlas shows run progress as it happens and catches up when you reconnect.";
+export const BUILD = "2.7.1";
+export const NEWS = "Plan a ride against route weather and Calendar, watch your departure and compare the recorded ride.";
 export const SECTIONS = [["conversations", "Conversations"], ["tasks", "Tasks"], ["environments", "Environments"], ["briefs", "Briefs"], ["settings", "Settings"]];
 
 export function mount(root, fw) {

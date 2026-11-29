@@ -27,6 +27,31 @@ test('missing cookie and account outage fail closed', async () => {
   }
 });
 
+test('ride watch proposals and writes cross the authenticated account boundary with the captured owner', async () => {
+  const calls = [];
+  const account = async (_env, _request, options) => {
+    if (options.path === 'today/me') return Response.json(admin);
+    calls.push(options);
+    return Response.json({watch:{revision:3}});
+  };
+  const response = await atlas(request('/atlas/api/ride-watch'), {}, {account});
+  const marker = response.headers.get('X-Atlas-Owner');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.equal(calls[0].headers['X-Inflite-Ride-Owner'], 'owner');
+  for (const options of [{}, {'X-Atlas-Owner':'other'}, {'X-Atlas-Owner':marker, Origin:'https://unrelated.test'}]) {
+    const denied = await atlas(request('/atlas/api/ride-watch/confirm', {method:'POST', headers:options, body:{}}), {}, {account});
+    assert.ok([403,409].includes(denied.status));
+  }
+  assert.equal(calls.length, 1);
+  const stop = await atlas(request('/atlas/api/ride-watch/stop', {method:'POST', headers:{'X-Atlas-Owner':marker}, body:{expectedRevision:2}}), {}, {account});
+  assert.deepEqual(await stop.json(), {watch:{revision:3}});
+  assert.equal(calls[1].path, 'today/atlas-ride/stop');
+  assert.deepEqual(JSON.parse(calls[1].body), {expectedRevision:2});
+  const standard = await atlas(request('/atlas/api/ride-watch'), {}, {account:async () => Response.json({...admin, apps:{mail:false}})});
+  assert.equal(standard.status,403);
+});
+
 test('session and confirmed identity are owner-bound without touching storage or a provider', async () => {
   const env = { ATLAS_DB: { prepare() { assert.fail('identity does not depend on storage'); } } };
   const send = async () => assert.fail('identity does not contact providers');

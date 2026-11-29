@@ -118,6 +118,28 @@ const dirtyForms = new Set();
 const codingSnapshots = new WeakMap();
 let providerOff = null, routeSyncSuppressed = 0, nativeSettings = null, paintFrame = 0, queuedMessage = null;
 const identityHost = () => nativeSettings?.current() ? nativeSettings.fw : fw;
+function isRideRequest() {
+  const mode = state.conversation?.mode || $("mode").value;
+  if (mode === "developer" || state.conversation?.archived) return false;
+  return /^(?:(?:please|can you|could you)\s+)*(?:plan(?:\s+and\s+watch)?|watch|schedule|fit)\s+(?:(?:me|in|a|an|my|this|the|next|solo|weekend|training|bike|bicycle|cycling|one|two|three|four|hours?|hrs?|minutes?|mins?|\d+(?:\.\d+)?)[\s-]+){0,9}(?:ride|cycle)\b/i.test($("prompt").value.trim());
+}
+async function openRideWatch(trigger, prompt = "") {
+  if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "ride-watch-dialog") return;
+  const ctrl = new AbortController(), body = $("ride-watch-body");
+  let cleanup;
+  const handle = openDialog("ride-watch", trigger, { onClose: () => { ctrl.abort(); cleanup?.(); body.replaceChildren(); } });
+  if (handle?.closed) return;
+  body.replaceChildren(node("p", "muted", "Loading ride planner…"));
+  try {
+    const { mountRideWatch } = await import("../roof/ride-watch.js");
+    if (ctrl.signal.aborted || disposed || handle.closed) return;
+    cleanup = mountRideWatch({ body, api, signal:ctrl.signal, prompt, go(path) {
+      handle.now(); if (fw) fw.nav.go(path); else window.location.assign(path);
+    } });
+  } catch (err) {
+    if (!ctrl.signal.aborted && !disposed) body.replaceChildren(node("p","error",errorText(err)));
+  }
+}
 function renderAnswer(target, value, sources) { return renderMarkdown(target, value, sources, toast); }
 function timestamp(value) { if (!value) return ""; const d = new Date(typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); }
 function shortDate(value) { if (!value) return ""; return new Date(Number(value) || value).toLocaleDateString([], { month: "short", day: "numeric" }); }
@@ -389,7 +411,9 @@ function renderHealth() {
 function updateComposer() {
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
-  $("send").disabled = !ready || !!state.stream || state.dispatching || state.codingDispatching || !hasPrompt;
+  const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
+  $("send").disabled = (!ready && !ride) || !!state.stream || state.dispatching || state.codingDispatching || !hasPrompt;
+  $("send").textContent = ride ? "Plan ride" : "Send";
   $("stop-response").hidden = !state.stream;
   $("mode").disabled = !!state.activeId || state.dispatching || state.codingDispatching; $("repository").disabled = !!state.activeId || state.dispatching || state.codingDispatching;
   if (fw) for (const button of $("mode-choices").children) {
@@ -415,7 +439,7 @@ function updateComposer() {
   }
   $("repository-control").hidden = mode !== "developer"; $("fitness-control").hidden = mode !== "fitness"; $("start-coding").hidden = !code;
   $("send").hidden = code || !!state.stream;
-  $("background-answer").hidden = code || (!!fw && !hasPrompt) || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
+  $("background-answer").hidden = ride || code || (!!fw && !hasPrompt) || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
   $("background-answer").disabled = $("send").disabled || state.contextPending;
   $("parallel-research").hidden = mode !== "research" || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
   $("parallel-research").disabled = $("background-answer").disabled;
@@ -442,7 +466,7 @@ function updateComposer() {
   if (state.contextPending) { $("send").disabled = true; $("start-coding").disabled = true; }
   if (fw) updateNativeHeader();
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
-  $("connect-provider").hidden = !needsProvider;
+  $("connect-provider").hidden = !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
   $("composer-hint").textContent = !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : "";
   $("composer-hint").hidden = !$("composer-hint").textContent;
@@ -577,6 +601,8 @@ function renderMessages() {
       return;
     }
     const welcome = $("welcome-template").content.cloneNode(true);
+    const ride = welcome.querySelector("[data-ride-starter]");
+    ride.addEventListener("click", () => openRideWatch(ride));
     welcome.querySelector("[data-history]").addEventListener("click", () => navigation(true, { search: false }));
     const recent = welcome.querySelector('[data-open="runs"]');
     recent.addEventListener("click", () => showPanel("runs", recent));
@@ -699,6 +725,7 @@ async function receiveHandoff(token, lease = {}) {
 }
 async function sendMessage(event) {
   event?.preventDefault(); if (state.stream || state.dispatching || !$("prompt").value.trim()) return;
+  if (!$("send").disabled && isRideRequest()) { await openRideWatch($("send"), $("prompt").value); return; }
   const control = $("send"); if (control.disabled) return; control.disabled = true;
   const epoch = state.epoch, originId = state.activeId, generation = state.navigation, mode = state.conversation?.mode || $("mode").value;
   const responseContext = state.workspaceContext.map(context => ({ ...context }));
@@ -941,6 +968,7 @@ async function saveEnvironment(event) {
   }, "environment-feedback");
 }
 async function showPanel(name, trigger, { page = false } = {}) {
+  if (name === "ride-watch") return openRideWatch(trigger);
   if (fw && name === "runs") { sheets.closeAll(); fw.nav.section("tasks"); return; }
   if (fw && destinationRoutes[name] && !page) {
     navigation(false); sheets.closeAll(); fw.nav.section(destinationRoutes[name]); return;
@@ -1971,7 +1999,7 @@ async function bootstrap() {
   const epoch = state.epoch;
   $("session-notice").textContent = "Checking your session…"; root.classList.add("session-check");
   try {
-    const health = await refreshHealth(); if (!health.storage?.ready) { state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer(); return; }
+    const health = await refreshHealth(); if (!health.storage?.ready) { state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer(); if (!fw && location.hash === "#ride-watch") await openRideWatch(); return; }
     const history = loadThreads();
     void Promise.allSettled([loadSettings(), loadRepositories(), loadEnvironments()]).then(results => {
       if (disposed || epoch !== state.epoch) return;
@@ -1982,6 +2010,7 @@ async function bootstrap() {
     const id = fw ? null : new URL(location.href).searchParams.get("conversation"); if (id) await selectConversation(id); else renderMessages();
     const run = !fw && health.runs?.ready && runFromReference(/^#runs=(.*)$/.exec(location.hash)?.[1]);
     if (run) openRunTimeline(run);
+    if (!fw && location.hash === "#ride-watch") await openRideWatch();
     await history;
   } catch (error) { if (!error.accountChanged) { $("session-notice").textContent = errorText(error); const retry = button("Try again", () => bootstrap()); $("session-notice").append(node("br"), retry); } }
 }
@@ -2185,7 +2214,9 @@ return {
     routing = true;
     try {
       const key = nextRoute.key || nextRoute.section || "conversations", id = nextRoute.arg;
-      if (key === "conversations") {
+      if (key === "ride-watch") {
+        leaveDestination(); await openRideWatch(); return;
+      } else if (key === "conversations") {
         if (destination) { sheets.closeAll(); leaveDestination(); }
         if (id && id !== state.activeId) await selectConversation(id);
       } else if (key === "runs") {

@@ -83,6 +83,7 @@ export function atlasMarkup() {
       <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository." data-mode="developer">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan." data-mode="personal">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
     </div>
+    <button class="ifl-row ride-starter" data-ride-starter type="button" aria-haspopup="dialog">${glyph("clock")}<span class="ifl-tx">Plan and watch my ride</span>${glyph("chevron")}</button>
     <div class="welcome-actions">
       <button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>
       <button type="button" class="quiet-button" data-open="runs">${glyph("clock")}Recent runs</button>
@@ -95,11 +96,17 @@ export function atlasMarkup() {
   <header class="ifs-head"><h2 id="navigation-title" tabindex="-1">Conversations</h2><button id="navigation-close" class="ifs-btn icon-button" type="button" data-close aria-label="Close conversations">${glyph("x")}</button></header>
   <div id="navigation-slot" class="ifs-body"></div>
 </dialog>
+<dialog id="ride-watch-dialog" class="atlas-dialog ifl-sheet" aria-labelledby="ride-watch-title">
+  <div class="ifs-grab" aria-hidden="true"></div>
+  <header class="ifs-head"><h2 id="ride-watch-title" tabindex="-1">Plan and watch my ride</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close ride planner">${glyph("x")}</button></header>
+  <div class="ifs-body dialog-content"><div id="ride-watch-body" class="atlas-ride"></div></div>
+</dialog>
 <dialog id="workspace-dialog" class="atlas-dialog ifl-sheet" aria-labelledby="workspace-title">
   <div class="ifs-grab" aria-hidden="true"></div>
   <header class="ifs-head"><h2 id="workspace-title" tabindex="-1">Workspace</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close workspace">${glyph("x")}</button></header>
   <div class="ifs-body">
     <nav class="workspace-tools ifl-list" aria-label="Workspace tools">
+      <button class="ifl-row" data-open="ride-watch" aria-haspopup="dialog">${glyph("clock")}Plan and watch my ride</button>
       <button class="ifl-row" data-open="runs" aria-haspopup="dialog">${glyph("activity")}Recent runs</button>
       <button class="ifl-row" data-open="inbox" aria-haspopup="dialog">${glyph("code")}Tasks</button>
       <button class="ifl-row" data-open="environments">${glyph("cloud")}Cloud environments</button>

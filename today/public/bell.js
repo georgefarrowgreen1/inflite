@@ -18,7 +18,7 @@ function fmt(options) {
 }
 const startOf = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const daysAgo = (at, now) => Math.round((startOf(now) - startOf(at)) / DAY);
-const NAME = { chat: "Chat", chats: "Chat", weather: "Weather", markets: "Markets", fitness: "Fitness", mail: "Mail", today: "Today", account: "Account" };
+const NAME = { atlas: "Atlas", chat: "Chat", chats: "Chat", weather: "Weather", markets: "Markets", fitness: "Fitness", mail: "Mail", today: "Today", account: "Account" };
 // (as it's shown, or as VoiceOver says it: "5 minutes ago", "Monday", "7 November")
 export function when(at, now = Date.now(), spoken = false) {
   const s = (now - at) / 1000, days = daysAgo(at, now);
