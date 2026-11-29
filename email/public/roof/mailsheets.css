@@ -259,3 +259,12 @@
 .m-mail .mail-card-identity small,.ifl-sheet[data-app=mail] .mail-card-identity small{display:block;opacity:.76}
 .m-mail .mail-card-actions,.ifl-sheet[data-app=mail] .mail-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .m-mail .mail-card-actions .mc-file::after,.ifl-sheet[data-app=mail] .mail-card-actions .mc-file::after{content:none}
+
+.ifl-sheet[data-app=mail] [data-act="review-reply"][hidden] { display: none; }
+.ifl-sheet[data-app=mail] .mc-atlas-review { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.ifl-sheet[data-app=mail] .mc-atlas-review p { margin: 0; }
+.ifl-sheet[data-app=mail] .mc-atlas-review .ifl-val { flex-shrink: 0; overflow-wrap: normal; }
+@media (max-width: 520px) {
+  .ifl-sheet[data-app=mail] .mc-atlas-review .ifl-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .ifl-sheet[data-app=mail] .mc-atlas-review .ifl-val { max-width: 100%; margin: 0; text-align: start; }
+}

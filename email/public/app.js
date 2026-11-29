@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.25.7";
+  const BUILD = "2.26.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail keeps saved files with their draft and protects uncertain sends against duplicates.";
+  const NEWS = "Check a reply with Atlas to see outstanding questions and new promises before sending.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

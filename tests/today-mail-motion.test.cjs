@@ -59,12 +59,12 @@ async function hostedCompose() {
     const u = new URL(route.request().url());
     if (u.origin !== mailOrigin) return route.abort();
     if (u.pathname === '/__compose-test') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' });
-    if (u.pathname === '/__compose-ui.js') return route.fulfill({ contentType: 'text/javascript', body: await readFile(resolve(today, 'roof/ui.js')) });
+    if (['/roof/ui.js', '/roof/router.js'].includes(u.pathname)) return route.fulfill({ contentType: 'text/javascript', body: await readFile(resolve(today, '.' + u.pathname)) });
     return route.continue();
   });
   await page.goto(mailOrigin + '/__compose-test');
   await page.evaluate(async () => {
-    const ui = await import('/__compose-ui.js'), { openCompose } = await import('/roof/compose.js'), { createStore } = await import('/roof/store.js');
+    const ui = await import('/roof/ui.js'), { openCompose } = await import('/roof/compose.js'), { createStore } = await import('/roof/store.js');
     let slot = null;
     const outbox = window.__composeOutbox = { sends: [], unsent: () => slot, keepUnsent: f => (slot = f, true), dropUnsent: () => { slot = null; }, track: () => () => {}, send: async (f, files) => { outbox.sends.push({ f, files }); return { ok: true }; } };
     const fw = { ui, session: { user: { id: "geometry-test-owner" } }, signal: new AbortController().signal, toast() {}, sheet: { open(spec) {

@@ -140,6 +140,19 @@ async function openRideWatch(trigger, prompt = "") {
     if (!ctrl.signal.aborted && !disposed) body.replaceChildren(node("p","error",errorText(err)));
   }
 }
+async function openFollowThrough(trigger) {
+  if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "follow-through-dialog") return;
+  const ctrl = new AbortController(), body = $("follow-through-body");
+  const handle = openDialog("follow-through", trigger, { onClose: () => { ctrl.abort(); body.replaceChildren(); } });
+  if (!handle || handle.closed) return;
+  body.replaceChildren(node("p", "field-help", "Opening follow-through…"));
+  try {
+    const { mountFollowThrough } = await import("../roof/follow-through.js");
+    if (!ctrl.signal.aborted && !disposed) mountFollowThrough({ body, api, signal:ctrl.signal });
+  } catch (error) {
+    if (!ctrl.signal.aborted && !disposed) body.replaceChildren(node("p", "error", errorText(error)));
+  }
+}
 function renderAnswer(target, value, sources) { return renderMarkdown(target, value, sources, toast); }
 function timestamp(value) { if (!value) return ""; const d = new Date(typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); }
 function shortDate(value) { if (!value) return ""; return new Date(Number(value) || value).toLocaleDateString([], { month: "short", day: "numeric" }); }
@@ -968,6 +981,7 @@ async function saveEnvironment(event) {
   }, "environment-feedback");
 }
 async function showPanel(name, trigger, { page = false } = {}) {
+  if (name === "follow-through") return openFollowThrough(trigger);
   if (name === "ride-watch") return openRideWatch(trigger);
   if (fw && name === "runs") { sheets.closeAll(); fw.nav.section("tasks"); return; }
   if (fw && destinationRoutes[name] && !page) {
@@ -1999,7 +2013,13 @@ async function bootstrap() {
   const epoch = state.epoch;
   $("session-notice").textContent = "Checking your session…"; root.classList.add("session-check");
   try {
-    const health = await refreshHealth(); if (!health.storage?.ready) { state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer(); if (!fw && location.hash === "#ride-watch") await openRideWatch(); return; }
+    const health = await refreshHealth();
+    if (!health.storage?.ready) {
+      state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
+      if (!fw && location.hash === "#ride-watch") await openRideWatch();
+      if (!fw && location.hash === "#follow-through") await openFollowThrough();
+      return;
+    }
     const history = loadThreads();
     void Promise.allSettled([loadSettings(), loadRepositories(), loadEnvironments()]).then(results => {
       if (disposed || epoch !== state.epoch) return;
@@ -2011,6 +2031,7 @@ async function bootstrap() {
     const run = !fw && health.runs?.ready && runFromReference(/^#runs=(.*)$/.exec(location.hash)?.[1]);
     if (run) openRunTimeline(run);
     if (!fw && location.hash === "#ride-watch") await openRideWatch();
+    if (!fw && location.hash === "#follow-through") await openFollowThrough();
     await history;
   } catch (error) { if (!error.accountChanged) { $("session-notice").textContent = errorText(error); const retry = button("Try again", () => bootstrap()); $("session-notice").append(node("br"), retry); } }
 }
@@ -2214,6 +2235,7 @@ return {
     routing = true;
     try {
       const key = nextRoute.key || nextRoute.section || "conversations", id = nextRoute.arg;
+      if (key === "follow-through") { leaveDestination(); await openFollowThrough(); return; }
       if (key === "ride-watch") {
         leaveDestination(); await openRideWatch(); return;
       } else if (key === "conversations") {

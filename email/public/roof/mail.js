@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.25.7";
-export const NEWS = "Mail keeps saved files with their draft and protects uncertain sends against duplicates.";
+export const BUILD = "2.26.1";
+export const NEWS = "Check a reply with Atlas to see outstanding questions and new promises before sending.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);
@@ -410,6 +410,17 @@ export async function mount(root, fw) {
       workspace ||= m.createWorkspace(root, ctx, { current: () => alive && !fw.signal?.aborted, ready: () => bootState.started ||= start(), resize: () => { if (onScreen && fw.visible()) syncLayout(); } });
       syncLayout(); workspace.observeLayout(); return workspace;
     }).catch((e) => { workspaceAsked = null; if (alive && !fw.signal?.aborted) { console.error(e); fw.toast("Mail workspace tools couldn’t open. Try again."); } return null; });
+  };
+  ctx.open.reviewReply = async (source, draft, stillEditing) => {
+    const mine = seen, current = () => here(mine) && canRead() && stillEditing();
+    if (!current()) return;
+    const integration = await workspaceReady();
+    try {
+      const tools = current() && await integration?.loadAtlas();
+      if (tools && current()) return await tools.reviewReply(ctx, source, draft, current);
+    } catch {
+      if (current()) fw.toast("Couldn’t open the reply check. Try again.");
+    }
   };
   ctx.open.atlas = async thread => {
     const mine = seen, current = () => here(mine) && canRead() && store.get().threadId === thread?.id;

@@ -19,6 +19,7 @@ const refs = (m) => !m || !ID.test(m.id || "") || ["trash", "drafts"].includes(m
 
 export function createWorkspace(root, ctx, { current = () => true, ready = async () => {}, resize = () => {} } = {}) {
   const { store, api, logic, fw } = ctx, sdk = fw.workspace, owner = fw.session.user.id;
+  const loadAtlas = () => fw.lazy((q) => import("./atlas.js" + q));
   let dead = false, cached = null, listing = null, generation = 0, lastAccess = store.get().access;
   const live = () => !dead && !fw.signal.aborted && current() && fw.session.user.id === owner;
   const active = () => live() && sdk.active() !== false;
@@ -139,7 +140,7 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
       atlas = { id: typeof object === "string" ? object : threadId, threadId };
     }
     if (atlas) {
-      const module = await fw.lazy((q) => import("./atlas.js" + q));
+      const module = await loadAtlas();
       // The loaded action rechecks this lease before reading or opening Mail.
       return module.runAtlas(ctx, intent, atlas, permitted);
     }
@@ -207,5 +208,5 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
   }
   fw.signal.addEventListener("abort", destroy, { once: true });
   if (fw.signal.aborted) destroy();
-  return { snapshot, files, run, observeLayout, pauseLayout, destroy };
+  return { snapshot, files, run, observeLayout, pauseLayout, destroy, loadAtlas };
 }

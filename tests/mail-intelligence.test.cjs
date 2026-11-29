@@ -70,6 +70,14 @@ test('attachment search returns files from the named sender, and inbox follow-up
       message.run(id,folder,'t'+id,Number(id),sender,'Club ride','Can we make it 09:30 instead?');
       file.run('a'+id,id,name,inline?'inline':'attachment',inline?'content-id':null);
     }
+    // Atlas' private metadata view spans inbox, archived, and sent threads.
+    // Searching subject cannot select by snippets, participants, or filenames.
+    const {searchParams: mailSearch} = await import('../email/src/connect.js');
+    const references = async q => listThreads(env, new URL('https://mail.test/?' + mailSearch({q,projection:'reference'})));
+    assert.deepEqual((await references('')).threads.map(t=>t.id),['t6','t5','t3','t2','t1']);
+    assert.deepEqual((await references('ride')).threads[0],{id:'t6',subject:'Club ride',date:6});
+    assert.deepEqual(await references('Reuben'),{projection:'reference',threads:[]});
+    assert.deepEqual(await references('09:30'),{projection:'reference',threads:[]});
     const search = q => listThreads(env,new URL('https://mail.test/?q='+encodeURIComponent(q)));
     assert.deepEqual((await search('the route Reuben sent')).threads.map(t=>[t.id,t.matchedFiles[0].filename]),[['t1','Coast.gpx']]);
     assert.equal((await search('pdf from Reuben')).threads[0].matchedFiles[0].filename,'Map.pdf');
