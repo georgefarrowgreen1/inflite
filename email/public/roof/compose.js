@@ -492,7 +492,17 @@ export function openCompose(ctx, init = {}) {
   const sender = el("label", { class: "mc-sender" }, ctx.icon("envelope"),
     el("span", { class: "mc-account" }, el("small", { text: "From" }), identity));
   const letter = el("div", { class: "mc-letter" }, to, ccRow, sugg, subject, text, footer, filesEl, quoteEl);
-  const body = el("div", { class: "mc" }, sender, letter, el("div", { class: "mc-accessories" }, followHint, formatting, follow, prog, tools), pick);
+  const review = ui.btn("Check reply with Atlas", { small: true, act: "review-reply", run: () => {
+    const draft = c.text, messageId = c.quote?.of;
+    const current = () => !ended && !sending && !h?.closed && c.text === draft && c.quote?.of === messageId;
+    ctx.open.reviewReply({ messageId }, draft, current).catch(() => {});
+  } });
+  function syncReview() {
+    review.hidden = !c.quote?.of || c.quote.mode === "forward" || !fw.workspace?.handoffs?.can("atlas", "mail-context");
+    review.disabled = !c.text.trim() || !online();
+  }
+  syncReview();
+  const body = el("div", { class: "mc" }, sender, letter, el("div", { class: "mc-accessories" }, review, followHint, formatting, follow, prog, tools), pick);
   const dismissRecipient = event => {
     if (activeRecipient && !activeRecipient.contains(event.target) && !recipientDetails.contains(event.target)) closeRecipient();
   };
@@ -534,6 +544,7 @@ export function openCompose(ctx, init = {}) {
   }
   function changed() {
     if (ended) return;
+    syncReview();
     suggestFollowUp();
     const t = h?.el.querySelector(".ifs-head h2");
     if (t) t.textContent = titleOf(c);

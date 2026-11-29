@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.25.7";
-export const NEWS = "Mail keeps saved files with their draft and protects uncertain sends against duplicates.";
+export const BUILD = "2.26.1";
+export const NEWS = "Check a reply with Atlas to see outstanding questions and new promises before sending.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);
@@ -110,6 +110,7 @@ export async function mount(root, fw) {
   Object.assign(ctx.open, {
     contactCard: opener(() => fw.lazy((q) => import("./contact-card.js" + q)), (m, options) => options.current() ? m.openContactCard(options) : null),
     compose: opener(() => fw.lazy((q) => import("./compose.js" + q)), (m, init, current = () => true) => current() ? m.openCompose(ctx, init || {}) : null, canCompose),
+    reviewReply: opener(() => fw.lazy((q) => import("./atlas.js" + q)), (m, source, draft, current) => current() ? m.reviewReply(ctx, source, draft, current) : null),
     later: (ids) => canRead() && openLater(ctx, ids), views: () => canRead() && openViews(ctx),
     rowMenu: (t) => canRead() && openRowMenu(ctx, t), readerMenu: (t, leadInBar) => canRead() && openReaderMenu(ctx, t, leadInBar),
     unsub: (t) => canRead() && openUnsub(ctx, t),

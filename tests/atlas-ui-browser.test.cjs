@@ -1803,3 +1803,156 @@ test('a two-day weekend checks Saturday and Sunday, honors an edited date and co
     assert.deepEqual(parse,[{day:'2027-01-10'},{day:'2027-01-09'},{day:'2027-01-17'}]); assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
+
+test('mobile follow-through cites selected sources and only creates a task or event after review', async () => {
+  const t = await open({ native:true, width:320, height:680, mobile:true });
+  try {
+    const { page, fixture } = t, overrides = fixture.overrides;
+    const source = { kind:'atlas', id:'alpha', title:'Launch notes', url:'/atlas/#conversations=alpha' };
+    const evidence = { sourceId:'alpha', app:'atlas', title:source.title, url:source.url, excerpt:'We need to check the launch list.' };
+    const previews = [], confirmations = [];
+    overrides.set('GET project-briefs', ({reply}) => reply({briefs:[]}));
+    overrides.set('GET project-briefs/sources', ({reply}) => reply({sources:[source,{...source,id:'beta',title:'Unrelated thread'}]}));
+    overrides.set('POST project-briefs/analyze', ({reply,body}) => {
+      assert.deepEqual(body,{sources:[{kind:'atlas',id:'alpha'}],confirm:true});
+      return reply({commitments:[{text:'Check the launch list.',evidence,itemToken:'item-a'}],decisions:[],asks:[],limitations:'Review against the original sources.',partial:false});
+    });
+    overrides.set('POST project-briefs/preview', ({reply,body}) => {
+      previews.push(body);
+      return reply({preview:body,previewToken:'signed-'+body.destination});
+    });
+    let failed = false;
+    overrides.set('POST project-briefs/confirm', ({reply,body}) => {
+      confirmations.push(body);
+      if (!failed) { failed = true; return reply({error:'Temporary connection failure.'},503); }
+      const task = body.previewToken === 'signed-task';
+      return reply({receipt:{id:'abc',title:'Launch checklist',destination:task?'task':'calendar',url:task?'/#you=action-abc':'/calendar/#item=abc'}});
+    });
+    await page.evaluate(() => window.fixtureAtlasNav.go('/atlas/#follow-through'));
+    const sheet = page.locator('#follow-through-dialog[open]');
+    const action = name => sheet.getByRole('button',{name,exact:true});
+    await action('Review commitments').click();
+    assert.ok(await action('Review selected sources').isDisabled());
+    await sheet.getByLabel('Launch notes').check();
+    await action('Review selected sources').click();
+    await sheet.getByText('Owner missing',{exact:false}).waitFor();
+    assert.equal(await sheet.getByRole('link',{name:'Launch notes'}).getAttribute('href'),source.url);
+    assert.equal(await sheet.locator('.ifs-body').evaluate(el => el.scrollWidth <= el.clientWidth+1),true);
+    await action('Prepare task').click();
+    await sheet.getByLabel('Title',{exact:true}).fill('Launch checklist');
+    await action('Review task').click();
+    await action('Cancel').click();
+    assert.equal(confirmations.length,0);
+    await action('Prepare task').click();
+    await sheet.getByLabel('Title',{exact:true}).fill('Launch checklist');
+    await action('Review task').click();
+    await action('Create task').click();
+    await sheet.getByText('Temporary connection failure.').waitFor();
+    await action('Create task').click();
+    assert.equal(await sheet.getByRole('link',{name:'Open task'}).getAttribute('href'),'/#you=action-abc');
+    assert.deepEqual(confirmations,[{previewToken:'signed-task',confirm:true},{previewToken:'signed-task',confirm:true}]);
+    await action('Back').click();
+    await action('Prepare event').click();
+    await sheet.getByLabel('Start',{exact:true}).fill('2027-03-03T13:00');
+    await sheet.getByLabel('End',{exact:true}).fill('2027-03-03T12:30');
+    await action('Review event').click();
+    await sheet.getByText('Choose an end later than the start.').waitFor();
+    assert.equal(previews.length,2);
+    await sheet.getByLabel('End',{exact:true}).fill('2027-03-03T13:30');
+    await action('Review event').click();
+    await action('Add to Calendar').click();
+    assert.equal(await sheet.getByRole('link',{name:'Open in Calendar'}).getAttribute('href'),'/calendar/#item=abc');
+    assert.equal(previews[2].end-previews[2].start,1800000);
+    assert.equal(previews[2].itemToken,'item-a');
+    assert.equal(confirmations[2].previewToken,'signed-calendar');
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+});
+
+test('follow-through reviews a reply only on request and forgets the draft on close', async () => {
+  const t = await open({native:true,width:390,height:780,mobile:true});
+  try {
+    const {page,fixture} = t, overrides = fixture.overrides, checks = [];
+    const source = {kind:'mail',id:'thread-1',title:'Design review',url:'/mail/#thread=thread-1'};
+    overrides.set('GET project-briefs', ({reply}) => reply({briefs:[]}));
+    overrides.set('GET project-briefs/sources', ({reply,url}) => {
+      assert.equal(url.searchParams.get('kind'),'mail');
+      return reply({sources:[]});
+    });
+    overrides.set('POST project-briefs/sources/search', ({reply,url,body}) => {
+      assert.equal(url.search,'');
+      assert.deepEqual(body,{kind:'mail',q:'Private design review'});
+      return reply({sources:[source]});
+    });
+    overrides.set('POST project-briefs/reply', ({reply,body}) => {
+      checks.push(body);
+      return reply({coverage:[{text:'Can we review the draft?',status:'uncertain',evidence:{title:source.title,url:source.url,excerpt:'Can we review the draft?'},draftExcerpt:'I can review it.'}],newPromises:[{text:'I will send a list.'}],limitations:'Check the original thread.',partial:true});
+    });
+    await page.evaluate(() => window.fixtureAtlasNav.go('/atlas/#follow-through'));
+    const sheet=page.locator('#follow-through-dialog[open]');
+    const action = name => sheet.getByRole('button',{name,exact:true});
+    await action('Check a reply').click();
+    await sheet.getByLabel('Find a source').fill('Private design review');
+    await action('Search').click();
+    await sheet.getByLabel('Design review').check();
+    await action('Write or paste reply').click();
+    const draft='I can review it. I will send a list.';
+    await sheet.getByLabel('Draft reply').fill(draft);
+    assert.equal(checks.length,0);
+    await action('Check reply against sources').click();
+    await sheet.getByText('Check the answer').waitFor();
+    await sheet.getByText('Possible new promises').waitFor();
+    assert.deepEqual(checks,[{sources:[{kind:'mail',id:'thread-1'}],draft,confirm:true}]);
+    await action('Edit reply').click();
+    assert.equal(await sheet.getByLabel('Draft reply').inputValue(),draft);
+    await action('Close follow-through').click();
+    await page.waitForFunction(() => !document.querySelector('#follow-through-body textarea'));
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+});
+
+test('follow-through project briefs show the available baseline and use the latest revision for changes', async () => {
+  const t = await open({native:true,width:390,height:744,mobile:true});
+  try {
+    const {page,fixture} = t, overrides = fixture.overrides;
+    const s = {kind:'atlas',id:'alpha',title:'Launch notes',url:'/atlas/#conversations=alpha',summary:'Ready for review.'};
+    const week = {since:now-7*86400000,baselineAt:null,changes:[{...s,type:'added'}]};
+    const brief = {id:'brief-1',title:'Launch',revision:1,updatedAt:now,sourceCount:2,sources:[s,{kind:'notes',id:'old',title:'Unavailable source',url:'',unavailable:true}],snapshots:[],week};
+    const calls=[];
+    overrides.set('GET project-briefs', ({reply}) => reply({briefs:[]}));
+    overrides.set('GET project-briefs/sources', ({reply}) => reply({sources:[s]}));
+    overrides.set('POST project-briefs', ({reply,body}) => {calls.push(body);return reply({brief});});
+    overrides.set('POST project-briefs/analyze', ({reply,body}) => {
+      assert.deepEqual(body,{sources:[{kind:'atlas',id:'alpha'}],confirm:true});
+      return reply({commitments:[],decisions:[],asks:[],partial:false});
+    });
+    overrides.set('POST project-briefs/brief-1/refresh', ({reply,body}) => {
+      calls.push(body);return reply({brief:{...brief,revision:2,week:{...week,baselineAt:week.since,changes:[]}}});
+    });
+    overrides.set('DELETE project-briefs/brief-1', ({reply,body}) => {calls.push(body);return reply({deleted:true});});
+    await page.getByRole('button',{name:'Briefs',exact:true}).click();
+    await page.getByRole('button',{name:'Open follow-through'}).click();
+    const sheet=page.locator('#follow-through-dialog[open]');
+    const action = name => sheet.getByRole('button',{name,exact:true});
+    await action('New project brief').click();
+    await sheet.getByLabel('Project name').fill('Launch');
+    await sheet.getByLabel('Launch notes').check();
+    await action('Save project brief').click();
+    await sheet.getByText('A full week is not available yet.',{exact:false}).waitFor();
+    assert.equal(await sheet.getByRole('link',{name:'Unavailable source'}).count(),0);
+    await action('Review commitments').click();
+    await sheet.getByRole('heading',{name:'Commitments and decisions'}).waitFor();
+    await action('Back').click();
+    await sheet.getByRole('heading',{name:'Launch',exact:true}).waitFor();
+    await action('Refresh project brief').click();
+    await sheet.getByText('No source changes recorded in this period.').waitFor();
+    await action('Delete brief').click();
+    await action('Keep brief').click();
+    assert.equal(calls.length,2);
+    await action('Delete brief').click();
+    await action('Delete brief').click();
+    await action('New project brief').waitFor();
+    assert.deepEqual(calls,[{title:'Launch',sources:[{kind:'atlas',id:'alpha'}],confirm:true},{expectedRevision:1},{expectedRevision:2}]);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+});

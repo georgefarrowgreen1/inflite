@@ -7,7 +7,7 @@ export const REGISTRY = fz({
     entry: "/atlas/roof/module.js", connector: "/atlas/roof/connector.js",
     css: fz(["/atlas/assets/style.css"]),
     sections: secs([["conversations", "Conversations"], ["tasks", "Tasks"], ["environments", "Environments"], ["briefs", "Briefs"], ["settings", "Settings"]]),
-    aliases: fz({new: "conversations", runs: "conversations", "ride-watch": "conversations"}), stay: fz(["conversations", "tasks", "briefs", "runs"]),
+    aliases: fz({new: "conversations", runs: "conversations", "ride-watch": "conversations", "follow-through":"briefs"}), stay: fz(["conversations", "tasks", "briefs", "runs"]),
   }),
   calendar: Object.freeze({app:"calendar", name: "Calendar", path: "/calendar/", entry: "/calendar/roof/releases/4.34.1/calendar.js", connector: "/calendar/roof/releases/4.34.1/connector.js", css: fz(["/organise/releases/4.34.1/organise.css"]), sections: secs([["week", "Week"], ["agenda", "Month"]]), aliases: fz({item:"week",new:"week",date:"week"}), stay:fz(["item","date"])}),
   notes: Object.freeze({app:"notes", name: "Notes", path: "/notes/", entry: "/notes/roof/releases/4.34.1/notes.js", connector: "/notes/roof/releases/4.34.1/connector.js", css: fz(["/organise/releases/4.34.1/organise.css"]), sections: secs([["all", "All notes"]]), aliases: fz({item:"all",new:"all"}), stay:fz(["item"])}),

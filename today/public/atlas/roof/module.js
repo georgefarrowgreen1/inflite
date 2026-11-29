@@ -2,8 +2,8 @@ import { atlasMarkup } from "./template.js";
 import { createAtlasClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.7.1";
-export const NEWS = "Plan a ride against route weather and Calendar, watch your departure and compare the recorded ride.";
+export const BUILD = "2.8.1";
+export const NEWS = "Track commitments in selected conversations and notes, review replies, and prepare tasks or calendar holds for approval.";
 export const SECTIONS = [["conversations", "Conversations"], ["tasks", "Tasks"], ["environments", "Environments"], ["briefs", "Briefs"], ["settings", "Settings"]];
 
 export function mount(root, fw) {

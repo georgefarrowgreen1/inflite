@@ -3,6 +3,7 @@ import { appFetch } from './apps.js';
 import { bodyUpTo } from './body.js';
 import { atlasPage } from './atlas-page.js';
 import * as store from './atlas-store.js';
+import { handleProjectBriefs } from './atlas-project-briefs.js';
 import { providerStatus, connectProvider, disconnectProvider, availableModels } from './atlas-provider.js';
 import { testProvider, summarizeConversation, preparePatch, runAtlasPrompt, streamAtlasPrompt, cancelAtlasRequest, cancelOwnerRequests, executeScheduledAtlas, safeFailure, requestIdentifier } from './atlas-chat.js';
 import * as repository from './atlas-repository.js';
@@ -17,6 +18,8 @@ import { enqueueAtlasAnswer, resumeAtlasAnswer, stopAtlasAnswer } from './atlas-
 import { publicAnswerRun, readAtlasRunTimeline, runTimelineStorage, streamRunTimeline } from './atlas-run-timeline.js';
 import { parallelResearchStorage } from './atlas-parallel-research.js';
 import { readAtlasRunDraft } from './atlas-run-drafts.js';
+import { confirmProjectBriefAction, previewProjectBriefAction } from './atlas-project-actions.js';
+import { resolveProjectEvidence } from './atlas-project-sources.js';
 
 const PRIVATE = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' };
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
@@ -159,6 +162,23 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
     if (!['GET', 'HEAD'].includes(method) && (request.headers.get('Origin') !== url.origin || request.headers.get('X-Inflite') !== '1' || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin'))) fail('invalid_origin', 'Open Atlas on InFlite to make this change.', 403);
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
     if (path === '/identity' && method === 'GET') { await fresh(); return json({ confirmed: true, owner: ownerMarker }); }
+    if (method === 'POST' && ['/project-briefs/preview', '/project-briefs/confirm'].includes(path)) {
+      if (request.headers.get('X-Atlas-Owner') !== ownerMarker) fail('session_changed', 'Reopen the project brief to confirm your account.', 409);
+      const body = await input(request, 16384);
+      if (path.endsWith('/preview')) return json(await previewProjectBriefAction(env, owner, body));
+      const readEvidence = ref => resolveProjectEvidence(env, owner, ref, { request, account, send, signal: request.signal });
+      const callAccount = async options => {
+        const response = await account(env, request, { ...options, timeout: 15000 });
+        if (response) rememberCookies(response);
+        if (response?.status === 401) fail('session_changed', 'Your account changed. Reopen Atlas to continue.', 409);
+        if (response?.status === 403) fail('access_denied', 'You no longer have access to save this draft.', 403);
+        if (response?.status === 409 || response?.status === 410) fail('draft_save_conflict', 'The item or its destination changed. Check the destination before reviewing it again.', response.status);
+        if (response?.status === 429) fail('draft_busy', 'Too many requests. Retry this review shortly.', 429);
+        if (!response?.ok) fail('draft_save_unverified', 'Atlas could not verify the save. Retry the same review to check it.', 503);
+        return accountData(response, 16384);
+      };
+      return json(await confirmProjectBriefAction(env, owner, body, { readEvidence, callAccount }));
+    }
     if (path === '/ride-watch' || path.startsWith('/ride-watch/')) {
       const action = path.slice('/ride-watch'.length);
       const writing = method === 'POST' && ['/preview', '/confirm', '/stop', '/keep', '/review'].includes(action);
@@ -202,6 +222,11 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
       return json(await disconnectProvider(env, owner));
     }
     if (!storage.ready) fail(storage.code || 'storage_upgrade_required', env.ATLAS_DB ? 'Finish Atlas storage setup to use this feature.' : 'The Atlas database is not configured.', env.ATLAS_DB ? 409 : 503);
+    if (path === '/project-briefs' || path.startsWith('/project-briefs/')) {
+      if (request.headers.get('X-Atlas-Owner') !== ownerMarker) fail('session_changed', 'Reopen Atlas to confirm your account.', 409);
+      if (storage.schemaVersion < 13) fail('storage_upgrade_required', 'Update Atlas storage to use project briefs.', 409);
+      return json(await handleProjectBriefs({ env, owner, request, account, send, path, url, method, input }));
+    }
     const options = { send, signal: request.signal };
     if (path === '/activity' && method === 'GET') return json(await atlasActivity(env, owner, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 12, schemaVersion: storage.schemaVersion }));
     if (path === '/alerts' && method === 'GET') return json(await atlasRunAlerts(env, owner, { timeline: await runTimelineStorage(env, storage.schemaVersion) }));

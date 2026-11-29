@@ -30,12 +30,12 @@ await T.go('/mail/');await T.instance.workspace();
 T.setPane=async pane=>{T.instance.hide();const full=document.getElementById('full');slot.hidden=!pane;full.hidden=pane;root.classList.toggle('ifl-in-pane',pane);(pane?slot:full).append(root);await T.instance.show(T.route);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))};
 T.abort=()=>{controller.abort();T.instance.unmount()};T.ready=true;
 `;
-async function open({ width = 1440, paneWidth = 500, access = 'ok', owner = 'owner-a', emptyMailbox = false } = {}) {
+async function open({ width = 1440, paneWidth = 500, access = 'ok', owner = 'owner-a', emptyMailbox = false, origin = ORIGIN } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' }), unknown = [];
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.protocol === 'blob:') return r.continue();
-    if (u.origin !== ORIGIN) { unknown.push(u.href); return r.abort(); }
+    if (u.origin !== origin) { unknown.push(u.href); return r.abort(); }
     const p = u.pathname;
     if (p === '/') return r.fulfill({ contentType: 'text/html', body: `<!doctype html><html data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/roof/roof.css"><link rel="stylesheet" href="/mail/roof/mail.css"><link rel="stylesheet" href="/mail/roof/reader.css"><link rel="stylesheet" href="/mail/roof/mailsheets.css"><link rel="stylesheet" href="/mail/roof/workspace.css"><link rel="stylesheet" href="/fixture.css"><script type="module" src="/fixture.js"></script></head><body data-app="mail"><button id="focus">Mail actions</button><section id="slot" class="ws-module-slot" data-workspace-slot="mail"><div class="m-mail ifl-in-pane" id="mail"></div></section><section id="full"></section></body></html>` });
     if (p === '/fixture.js') return r.fulfill({ contentType: 'text/javascript', body: fixture });
@@ -44,10 +44,11 @@ async function open({ width = 1440, paneWidth = 500, access = 'ok', owner = 'own
     if (!file.startsWith(base + '/') || !existsSync(file)) { unknown.push(p); return r.fulfill({ status: 404, body: '' }); }
     return r.fulfill({ contentType: ({ '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' })[extname(file)] || 'application/octet-stream', body: readFileSync(file) });
   });
-  const mail = await routeMail(ctx, { origin: ORIGIN, access, owner });
+  const mail = await routeMail(ctx, { origin, access, owner });
+  if (origin.startsWith('https:')) await ctx.route('https://email.kit.test/**', mail.handle);
   if (emptyMailbox) mail.msgs.length = 0;
   const page = await ctx.newPage(), errors = []; page.setDefaultTimeout(10000); page.on('pageerror', e => errors.push(e.message));
-  await page.goto(ORIGIN); await page.waitForFunction(() => window.T?.ready);
+  await page.goto(origin); await page.waitForFunction(() => window.T?.ready);
   const clean = async () => {
     assert.deepEqual(errors, []); assert.deepEqual(unknown, []);
     assert.ok(mail.log.every(r => !/^\/api\/messages\/[^/]+$/.test(r.path)), 'Root never fetches a message body');
@@ -512,6 +513,131 @@ test('Mail opens the newest message and hands a selected quick reply to a saved 
     assert.equal(save.body.quote.of,newest.id);
     await t.clean();
   } finally {await t.ctx.close();}
+});
+
+async function openReplyReview() {
+  const t = await open({ width: 390, paneWidth: 390, origin: 'https://kit.test' });
+  await t.page.setViewportSize({ width: 390, height: 844 });
+  const message = t.mail.msgs.find(m => m.from.name === 'Leo Martins' && m.folder === 'inbox');
+  Object.assign(message, { subject: 'Workshop agenda', text: 'When is the workshop?', html: '', snippet: 'When is the workshop?' });
+  await t.ctx.route('https://email.kit.test/body/', r => r.fulfill({ contentType: 'text/plain', body: message.text }));
+  await t.ctx.route('**/api/status-banner', r => r.fulfill({ json: {} }));
+  const { jsBlock } = await import('../../georgefarrowgreen/.tools/iflmenu.mjs');
+  await t.page.addScriptTag({ content: jsBlock('today') + '\nwindow.IFL = IFL;' });
+  await t.page.evaluate(() => {
+    T.atlasAvailable = true;
+    T.fw.workspace.handoffs = { can: (app, kind) => T.atlasAvailable && app === 'atlas' && kind === 'mail-context' };
+    return T.setPane(false);
+  });
+  await t.page.locator(`.ml-row[data-thread="${message.threadId}"]`).click();
+  const quick = t.page.getByRole('textbox', { name: 'Reply to Leo' });
+  await quick.waitFor();
+  const options = async () => {
+    await t.page.getByRole('button', { name: 'Reply options', exact: true }).click();
+    return t.page.getByRole('dialog', { name: 'Reply options' });
+  };
+  return { ...t, message, quick, options, review: t.page.getByRole('dialog', { name: 'Reply check' }) };
+}
+
+const replyAnalysis = {
+  coverage: [{ text: 'Does Friday work for you?', status: 'addressed', draftExcerpt: 'Friday works for me.' }],
+  newPromises: [{ text: 'I’ll send the agenda tomorrow.', due: 'Tomorrow' }],
+  partial: true, limitations: 'Only the selected conversation was checked.',
+};
+const reviewButton = sheet => sheet.getByRole('button', { name: 'Check reply with Atlas' });
+const replyOwner = require('node:crypto').createHash('sha256').update('atlas-owner:owner-a').digest('hex').slice(0, 32);
+
+test('Mail checks only the selected thread and current draft from Quick Reply and full Compose', async () => {
+  const t = await openReplyReview(), requests = [];
+  try {
+    const { reviewReply } = await import('../today/src/atlas-follow-through-analysis.js');
+    const source = { kind: 'mail', id: t.message.threadId, entries: [{ role: 'other', text: t.message.text }] };
+    await t.page.route('**/atlas/api/**', async route => {
+      const req = route.request();
+      requests.push({ path: new URL(req.url()).pathname, method: req.method(), owner: req.headers()['x-atlas-owner'], inflite: req.headers()['x-inflite'], body: req.postDataJSON() });
+      await route.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: reviewReply([source], req.postDataJSON().draft) });
+    });
+    let menu = await t.options();
+    assert.equal(await reviewButton(menu).count(), 0, 'an empty quick reply cannot be checked');
+    await menu.locator('[data-close]').click();
+    const original = 'The workshop is on Friday. I’ll send the agenda tomorrow.';
+    await t.quick.fill(original);
+    await t.page.evaluate(() => { T.atlasAvailable = false; });
+    menu = await t.options();
+    assert.equal(await reviewButton(menu).count(), 0, 'an account without Atlas cannot submit its draft');
+    await menu.locator('[data-close]').click();
+    await t.page.evaluate(() => { T.atlasAvailable = true; });
+    await reviewButton(await t.options()).click();
+    const status = t.review.getByText('Addressed', { exact: true });
+    await status.waitFor();
+    assert.equal(await status.evaluate(el => {
+      const word = document.createRange();
+      word.selectNodeContents(el);
+      return word.getClientRects().length;
+    }), 1, 'the status word fits on a single line on mobile');
+    assert.equal(await t.review.getByText(reviewReply([source], original).limitations).count(), 1);
+    assert.equal(await t.review.getByText(replyAnalysis.newPromises[0].text).count(), 1);
+    if (process.env.MAIL_REPLY_SCREENSHOT) await t.page.screenshot({ path: process.env.MAIL_REPLY_SCREENSHOT });
+    await t.review.locator('[data-close]').click();
+    assert.equal(await t.quick.inputValue(), original);
+    menu = await t.options();
+    await menu.getByRole('button', { name: 'Expand reply' }).click();
+    const compose = t.page.getByRole('dialog', { name: 'Reply', exact: true });
+    const field = compose.getByRole('textbox', { name: 'Message', exact: true });
+    assert.equal(await field.inputValue(), original);
+    await field.fill('');
+    assert.equal(await reviewButton(compose).isDisabled(), true);
+    const edited = 'The workshop is on Friday. I’ll send the agenda on Thursday instead.';
+    await field.fill(edited);
+    await reviewButton(compose).click();
+    await t.review.getByText('Addressed', { exact: true }).waitFor();
+    await t.review.locator('[data-close]').click();
+    assert.equal(await field.inputValue(), edited);
+    assert.deepEqual(requests, [original, edited].map(draft => ({
+      path: '/atlas/api/project-briefs/reply', method: 'POST', owner: replyOwner, inflite: '1',
+      body: { sources: [{ kind: 'mail', id: t.message.threadId }], draft, confirm: true },
+    })));
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});
+
+test('Mail ignores stale or unverified Atlas reply checks and keeps the draft editable', async () => {
+  const t = await openReplyReview();
+  try {
+    const draft = 'Friday works for me.';
+    await t.quick.fill(draft);
+    const start = async () => {
+      const pending = new Promise(resolve => t.page.route('**/atlas/api/project-briefs/reply', resolve, { times: 1 }));
+      await reviewButton(await t.options()).click();
+      await t.review.getByText('Checking this conversation against your draft…').waitFor();
+      return pending;
+    };
+    const stale = await start();
+    await t.quick.evaluate(input => { input.value += ' I will confirm the time.'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+    await stale.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis });
+    await t.review.waitFor({ state: 'detached' });
+    assert.equal(await t.quick.inputValue(), draft + ' I will confirm the time.');
+    const foreign = await start();
+    await foreign.fulfill({ headers: { 'X-Atlas-Owner': 'different-account' }, json: replyAnalysis });
+    await t.review.getByText(/couldn’t check this reply/).waitFor();
+    assert.equal(await t.review.getByText(replyAnalysis.coverage[0].text).count(), 0);
+    await t.review.locator('[data-close]').click();
+    const failed = await start();
+    await failed.fulfill({ status: 503, json: {} });
+    await t.review.getByText(/couldn’t check this reply/).waitFor();
+    await t.review.locator('[data-close]').click();
+    const closing = await start();
+    await t.review.locator('[data-close]').click();
+    await closing.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
+    const switching = await start();
+    t.mail.set({ access: 'reauth' });
+    await t.page.evaluate(() => T.emit('visible'));
+    await t.page.getByRole('button', { name: 'Confirm It’s You' }).waitFor();
+    await switching.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
+    await t.review.waitFor({ state: 'detached' });
+    assert.equal(await t.page.getByText(replyAnalysis.coverage[0].text).count(), 0);
+    await t.clean();
+  } finally { await t.ctx.close(); }
 });
 
 test('Contact cards transfer chosen People fields and review incoming changes before saving', async () => {

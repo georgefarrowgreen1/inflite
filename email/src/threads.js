@@ -131,6 +131,18 @@ export async function listThreads(env, url) {
   const counting = url.searchParams.get("count") === "1";
   const before = Number(url.searchParams.get("before")) || null;
   const limit = Math.max(1, Math.min(Math.floor(Number(url.searchParams.get("limit"))) || 40, 100));
+  // The source picker deliberately reads only thread titles, IDs and dates.
+  // In particular this path never looks up a draft, snippet, sender or body.
+  if (url.searchParams.get("projection") === "reference") {
+    const q = (url.searchParams.get("q") || "").trim().slice(0, 160);
+    const { results } = await env.DB.prepare(`WITH visible AS (
+      SELECT thread_id,subject,date,ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY date DESC,id DESC) AS position
+      FROM messages WHERE folder IN ('inbox','sent','archive') AND thread_id IS NOT NULL
+        AND (?1 = '' OR instr(lower(subject),lower(?1)) > 0)
+    ) SELECT thread_id AS id,subject,date FROM visible WHERE position=1 ORDER BY date DESC,thread_id LIMIT ?2`)
+      .bind(q, Math.min(limit, 30)).all();
+    return { projection: "reference", threads: results.map(row => ({ id: row.id, subject: cleanSubject(row.subject) || "(No Subject)", date: row.date })) };
+  }
   const now = Date.now();
 
   const params = [];

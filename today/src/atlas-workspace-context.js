@@ -46,17 +46,25 @@ function mailOrigin(env) {
   return url.origin;
 }
 
-async function mailJson(env, request, path, { send = fetch, signal, max = 131072 } = {}) {
+export async function mailJson(env, request, path, { send = fetch, signal, max = 131072, threadSearch } = {}) {
   const cookie = request && accountCookie(request);
   if (!cookie) fail('sign_in_required', 'Sign in to InFlite to use the selected Mail conversation.', 401);
   const origin = mailOrigin(env), timeout = AbortSignal.timeout(8000);
   const abort = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const headers = new Headers({ Cookie: cookie, Accept: 'application/json', Origin: origin });
+  const init = { headers, redirect: 'manual', signal: abort };
+  if (threadSearch !== undefined) {
+    if (path !== '/api/threads/search') unavailable();
+    init.method = 'POST';
+    init.body = JSON.stringify(threadSearch);
+    headers.set('Content-Type', 'application/json');
+    headers.set('X-Inflite', '1');
+  }
   // This is an authorized server read, not a body route added to the Mail hub.
   const url = origin + path;
   let response;
   try {
-    response = await fetchUpstream((address, init) => typeof env.MAIL?.fetch === 'function' ? env.MAIL.fetch(new Request(address, init)) : send(address, init), url, { headers, redirect: 'manual', signal: abort }, { signal: abort, timeout: 8000 });
+    response = await fetchUpstream((address, init) => typeof env.MAIL?.fetch === 'function' ? env.MAIL.fetch(new Request(address, init)) : send(address, init), url, init, { signal: abort, timeout: 8000 });
     if (response?.status === 401) fail('sign_in_required', 'Sign in to InFlite to use the selected Mail conversation.', 401);
     if (response?.status === 403) fail('identity_confirmation_required', 'Confirm your identity in InFlite to read the selected Mail conversation.', 403);
     if (response?.status === 404) fail('mail_context_not_found', 'The selected Mail conversation is no longer available. Choose another conversation or remove it from Atlas.', 404);
@@ -82,17 +90,21 @@ function plainMessage(message) {
   return clean(html.replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&').replace(/\s+/g, ' '), MAX_MESSAGE_TEXT + 1) || clean(message.snippet, MAX_MESSAGE_TEXT);
 }
 
-export async function resolveMailContext(env, owner, source, { request, send = fetch, signal } = {}) {
-  source = sourceReference(source);
-  const options = { send, signal };
-  // Confirm both entitlement and the owner at the target service before reading
-  // even the selected thread's metadata. No inbox/search endpoints are used.
+export async function verifyMailSourceOwner(env, owner, request, options) {
   const session = await mailJson(env, request, '/api/session', { ...options, max: 16384 });
   if (session.access === 'signin') fail('sign_in_required', 'Sign in to InFlite to use Mail context.', 401);
   if (['passkey', 'reauth'].includes(session.access)) fail('identity_confirmation_required', 'Confirm your identity in InFlite to read the selected Mail conversation.', 403);
   if (session.access === 'notadmin') fail('mail_context_forbidden', 'Your InFlite account cannot read this Mail conversation.', 403);
   if (session.access !== 'ok' || !session.user?.id) unavailable();
   if (String(session.user?.id || '') !== String(owner)) fail('session_changed', 'The signed-in account changed. Reload Atlas before attaching Mail context.', 409);
+}
+
+export async function resolveMailContext(env, owner, source, { request, send = fetch, signal } = {}) {
+  source = sourceReference(source);
+  const options = { send, signal };
+  // Confirm both entitlement and the owner at the target service before reading
+  // even the selected thread's metadata. No inbox/search endpoints are used.
+  await verifyMailSourceOwner(env, owner, request, options);
   const thread = await mailJson(env, request, '/api/threads/' + source.threadId, options);
   if (!Array.isArray(thread.messages) || (thread.id && thread.id !== source.threadId)) unavailable();
   const candidates = thread.messages.filter(m => m && typeof m.id === 'string' && MAIL_ID.test(m.id) && m.threadId === source.threadId && m.folder !== 'drafts');

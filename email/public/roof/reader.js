@@ -456,6 +456,12 @@ export function view(el, ctx) {
       const entry = (title, icon, act, action) => ui.row({ title, lead: ctx.icon(icon), act, run: () => { sheet.close(); action(); } });
       const sheet = fw.sheet.open({ sheet: "mail-reply", title: "Reply options", body: ui.list([
         entry("Expand reply", "expand", "reply", promote),
+        ...(f.value.trim() && fw.workspace?.handoffs?.can("atlas", "mail-context") ? [
+          entry("Check reply with Atlas", "check", "review-reply", () => {
+            const draft = f.value;
+            ctx.open.reviewReply({ threadId: t.id }, draft, () => current() && f.value === draft).catch(() => {});
+          }),
+        ] : []),
         entry("Reply All", "reply-all", "reply-all", () => write("replyAll")),
         entry("Forward", "forward", "forward", () => write("forward")),
       ]) });
