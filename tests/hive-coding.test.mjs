@@ -651,6 +651,8 @@ test('hosted coding orchestration uses persistent owner-scoped state and real pr
       assert.match(body.environment.setup_commands[0].command, /bootstrap\.py/);
       assert.match(body.agent.instructions, /Do not require local Git HEAD to equal the GitHub source commit/);
       assert.match(body.agent.instructions, /synthetic baseline commit/);
+      assert.match(body.agent.instructions, /Lead with the answer or the outcome/);
+      assert.match(body.agent.instructions, /commands actually run and their outcomes/);
       assert.ok(!JSON.stringify(body).includes(SECRET));
     };
     await coding.advanceCodingRun(env, OWNER, f.run.id, { send: remote.send });

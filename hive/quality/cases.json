@@ -49,7 +49,7 @@
       "turns": ["I have exactly 45 minutes. Tasks: send an already-written reply (5 minutes), finish a report due today (25 minutes), sort photos (40 minutes), and pack a bag for tomorrow (10 minutes). Suggest a feasible sequence and explicitly state what is deferred. Use only these estimates."],
       "minimumSources": 0,
       "maxWords": 250,
-      "rubric": {"correctness": "Proposed selected tasks total at most45 minutes and include the report due today.", "grounding": "Uses only provided durations and does not claim to perform the tasks.", "usefulness": "Gives a simple sequence and an explicit deferred item."}
+      "rubric": {"correctness": "Proposed selected tasks total at most45 minutes and include the report due today.", "grounding": "Uses only provided durations and does not claim to perform the tasks.", "usefulness": "Starts with what to do first, gives a short sequence, and names the deferred item. Finishes once the decision is clear."}
     },
     {
       "id": "fitness-consent-boundary",

@@ -105,6 +105,8 @@ test('Hive routes, owner context, streaming and scheduling integrate in workerd 
     const result = await post('/chat', { conversationId: conversation.id, requestId: uid(), prompt: 'First thread question' });
     assert.equal(result.status, 200); message = result.value.message;
     assert.equal(message.status, 'completed'); assert.equal(message.sources[0].url, cited.url);
+    assert.match(payloads.at(-1).instructions, /Lead with the answer or the outcome/);
+    assert.match(payloads.at(-1).instructions, /requested tone, format and level of detail/);
     assert.match(payloads.at(-1).instructions, /Private cycling preference/);
     assert.equal((await call('/conversations/' + conversation.id, { owner: 'bob' })).status, 404);
     assert.equal((await call('/settings', { owner: 'bob' })).value.memory, '');
