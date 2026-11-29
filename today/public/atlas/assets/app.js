@@ -370,10 +370,9 @@ function renderHealth() {
 }
 function turnIntent(prompt = $("prompt").value) {
   const previous = state.messages.at(-1);
-  const latestRun = state.codingRuns.at(-1);
+  const recentCoding = state.codingRuns.some(run => run.createdAt > (previous?.created_at || 0));
   return classifyTurnIntent(prompt, {
-    previousMode: latestRun && latestRun.createdAt > (previous?.created_at || 0)
-      ? "developer" : previous?.mode || state.conversation?.mode,
+    previousMode: recentCoding ? "developer" : previous?.mode || state.conversation?.mode,
   });
 }
 function turnOptions(intent) {

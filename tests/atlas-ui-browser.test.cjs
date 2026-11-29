@@ -928,7 +928,7 @@ test('Recent runs opens answers, coding and scheduled timelines from the convers
     await (await openRuns()).getByRole('button', { name: /Weekly review/ }).click();
     await timeline.getByRole('button', { name: 'Open scheduled work' }).click();
     await t.page.getByRole('dialog', { name: 'Scheduled tasks' }).getByText('A scheduled result with evidence.').waitFor();
-    assert.ok(t.fixture.requests.filter(call => call.path === 'runs').every(call => new URLSearchParams(call.search).has('filter')));
+    assert.ok(t.fixture.requests.some(call => call.path === 'runs' && !new URLSearchParams(call.search).has('filter')), 'Recent runs includes every kind of run');
     assert.equal(t.fixture.requests.some(call => call.method !== 'GET'), false);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
@@ -1305,8 +1305,9 @@ test('a rejected task start keeps the goal and shows the request reference besid
     const goal = 'Fix the Atlas composer in my repository';
     await t.page.locator('#prompt').fill(goal);
     await confirmCodingTask(t);
-    await t.page.waitForFunction(() => document.getElementById('coding-feedback').textContent.includes('fixture-start-error'));
-    assert.match(await t.page.locator('#coding-feedback').textContent(), /Enable Agents access/);
+    const error = t.page.locator('#start-coding-feedback');
+    await error.getByText(/fixture-start-error/).waitFor();
+    assert.match(await error.innerText(), /Enable Agents access/);
     assert.equal(await t.page.locator('#prompt').inputValue(), goal);
     assert.equal(t.fixture.requests.filter(call => call.path === 'coding/runs' && call.method === 'POST').length, 1);
     assert.deepEqual(t.errors, []);
@@ -1932,8 +1933,8 @@ test('follow-through project briefs show the available baseline and use the late
       calls.push(body);return reply({brief:{...brief,revision:2,week:{...week,baselineAt:week.since,changes:[]}}});
     });
     overrides.set('DELETE project-briefs/brief-1', ({reply,body}) => {calls.push(body);return reply({deleted:true});});
-    await page.getByRole('button',{name:'Briefs',exact:true}).click();
-    await page.getByRole('button',{name:'Open follow-through'}).click();
+    await page.getByRole('button',{name:'Atlas tools',exact:true}).click();
+    await page.locator('#workspace-dialog [data-open="follow-through"]').click();
     const sheet=page.locator('#follow-through-dialog[open]');
     const action = name => sheet.getByRole('button',{name,exact:true});
     await action('New project brief').click();
