@@ -70,7 +70,7 @@ test('attachment search returns files from the named sender, and inbox follow-up
       message.run(id,folder,'t'+id,Number(id),sender,'Club ride','Can we make it 09:30 instead?');
       file.run('a'+id,id,name,inline?'inline':'attachment',inline?'content-id':null);
     }
-    // Atlas' private metadata view spans inbox, archived, and sent threads.
+    // Hive' private metadata view spans inbox, archived, and sent threads.
     // Searching subject cannot select by snippets, participants, or filenames.
     const {searchParams: mailSearch} = await import('../email/src/connect.js');
     const references = async q => listThreads(env, new URL('https://mail.test/?' + mailSearch({q,projection:'reference'})));

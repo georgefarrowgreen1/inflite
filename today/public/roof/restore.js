@@ -1,23 +1,24 @@
 // Reopening keeps only a verified account's curated screen reference and scroll.
 // Never persist queries, names, content, share/auth tokens or unsaved editor text.
-import { REGISTRY, parse, format, ownPath, safeFilesLocation, atlasReference } from "./router.js";
+import { REGISTRY, canonicalHivePath, parse, format, ownPath, safeFilesLocation, hiveReference } from "./router.js";
 export const RESUME_PREFIX = "ifl:resume:v1:";
 const parseTarget = path => parse(path, { roof: true, workspace: true });
 export function resumeTarget(value) {
   if (!ownPath(value?.path) || value.path.length > 180 || /[?%\s]/.test(value.path)) return null;
-  const r = parseTarget(value.path);
+  const savedPath = canonicalHivePath(value.path);
+  const r = parseTarget(savedPath);
   if (!r) return null;
   const y = Number.isFinite(value.y) ? Math.min(1000000, Math.max(0, Math.round(value.y))) : 0;
   const path = format(r);
   if (r.kind === "app") {
     const R = REGISTRY[r.app];
-    // Atlas kept its old destination URLs when its navigation moved into Conversations.
-    const atlasSheet = r.app === "atlas" && ["tasks", "briefs", "environments", "settings"].includes(r.key);
-    const section = (R.sections.some(([id]) => id === r.key) || atlasSheet) && !r.arg;
-    const objectAllowed = r.app === "atlas" ? ["conversations", "tasks", "briefs", "runs"].includes(r.key) : R.stay?.includes(r.key);
-    const object = objectAllowed && (r.app === "atlas" && r.key === "conversations" ? atlasReference(r.arg) : /^[A-Za-z0-9_-]{1,40}$/.test(r.arg || ""));
+    // Hive kept its old destination URLs when its navigation moved into Conversations.
+    const hiveSheet = r.app === "hive" && ["tasks", "briefs", "environments", "settings"].includes(r.key);
+    const section = (R.sections.some(([id]) => id === r.key) || hiveSheet) && !r.arg;
+    const objectAllowed = r.app === "hive" ? ["conversations", "tasks", "briefs", "runs"].includes(r.key) : R.stay?.includes(r.key);
+    const object = objectAllowed && (r.app === "hive" && r.key === "conversations" ? hiveReference(r.arg) : /^[A-Za-z0-9_-]{1,40}$/.test(r.arg || ""));
     if (!section && !object || r.hash) return null;
-    if (path !== value.path && value.path !== R.path) return null;
+    if (path !== savedPath && savedPath !== R.path) return null;
     return { path, y };
   }
   if (r.tool === "files") {

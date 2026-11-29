@@ -83,12 +83,12 @@ export async function confirmIdentity(F, { parent, signal, expectedOwner, curren
   const operation = (async () => {
     const check = async () => {
       if (!live()) return {confirmed:false};
-      const response = await fetch('/atlas/api/identity', { cache:'no-store', credentials:'same-origin',
-        headers:{'X-Atlas-Owner':marker}, signal:AbortSignal.any([F.signal, ...(signal ? [signal] : []), AbortSignal.timeout(10000)]) });
+      const response = await fetch('/hive/api/identity', { cache:'no-store', credentials:'same-origin',
+        headers:{'X-Hive-Owner':marker}, signal:AbortSignal.any([F.signal, ...(signal ? [signal] : []), AbortSignal.timeout(10000)]) });
       const result = await response.json().catch(() => ({}));
       if (!live()) return {confirmed:false};
       if (response.status >= 500) throw new Error('Your account is temporarily unavailable. Your draft is still here. Try again.');
-      return { confirmed:response.ok && result.confirmed === true && result.owner === marker && response.headers.get('X-Atlas-Owner') === marker,
+      return { confirmed:response.ok && result.confirmed === true && result.owner === marker && response.headers.get('X-Hive-Owner') === marker,
         required:response.status === 403 && result.code === 'identity_confirmation_required' };
     };
     const initial = await check();

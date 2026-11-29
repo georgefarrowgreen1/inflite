@@ -2,10 +2,10 @@
 // memory. They are never URLs, storage records, sent messages, or automatic context.
 const clean = (s, n) => typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, n) : "";
 const pairAllowed = (source, target, kind) =>
-  ["weather","calendar","notes","people","atlas"].includes(source) && target === "mail" && kind === "text" ||
+  ["weather","calendar","notes","people","hive"].includes(source) && target === "mail" && kind === "text" ||
   source === "fitness" && target === "weather" && kind === "ride" ||
-  source === "mail" && target === "atlas" && kind === "mail-context" ||
-  source === "atlas" && (target === "mail" && kind === "mail-reply" || target === "notes" && kind === "note-draft" || target === "calendar" && kind === "event-draft");
+  source === "mail" && target === "hive" && kind === "mail-context" ||
+  source === "hive" && (target === "mail" && kind === "mail-reply" || target === "notes" && kind === "note-draft" || target === "calendar" && kind === "event-draft");
 export function handoffPayload(source, target, kind, value) {
   if (["weather","calendar","notes","people"].includes(source) && target === "mail" && kind === "text") {
     const subject = clean(value?.subject, 180), text = typeof value?.text === "string" ? value.text.replace(/[\u0000\u202a-\u202e\u2066-\u2069]/g, "").slice(0, 8000) : "";
@@ -37,8 +37,8 @@ export function createHandoffs(F, { available, deliver, now = Date.now, timeoutM
         if (!ready()) return { ok: false, error: "Open the source app and try again." };
         let r, timer;
         try {
-          // Atlas schemas are app code: ordinary shell startup never loads them.
-          const parse = app === "atlas" || target === "atlas" ? (await import("../atlas/roof/handoffs.js")).handoffPayload : handoffPayload;
+          // Hive schemas are app code: ordinary shell startup never loads them.
+          const parse = app === "hive" || target === "hive" ? (await import("../hive/roof/handoffs.js")).handoffPayload : handoffPayload;
           if (!ready()) return { ok: false, cancelled: true };
           const payload = parse(app, target, kind, value);
           if (!payload) return { ok: false, error: "That app cannot use this item." };

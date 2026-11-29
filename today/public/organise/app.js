@@ -221,10 +221,10 @@ export async function mountApp(root,F,kind){
    if(intent==='handoff'){
     const value=F.workspace.handoffs?.take(object);
     if(!value||!['notes','calendar'].includes(kind)||value.kind!==(kind==='notes'?'note-draft':'event-draft'))return{ok:false};
-    const {openAtlasDraft}=await editorModule();
+    const {openHiveDraft}=await editorModule();
     if(!permitted())return{ok:false,cancelled:true};
     const targetRoute=route,current=()=>live()&&shown&&route===targetRoute&&F.workspace.active();
-    const review=openAtlasDraft(F,kind,value,{current,create:async(initial,approved)=>{await editor?.flush();if(!approved())return false;return create(initial,{persist:true,current:approved})}});
+    const review=openHiveDraft(F,kind,value,{current,create:async(initial,approved)=>{await editor?.flush();if(!approved())return false;return create(initial,{persist:true,current:approved})}});
     return{ok:!!review,pending:!!review};
    }
    if(intent==='new'){fresh();return{ok:true}}

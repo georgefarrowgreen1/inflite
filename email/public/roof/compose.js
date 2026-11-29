@@ -492,13 +492,13 @@ export function openCompose(ctx, init = {}) {
   const sender = el("label", { class: "mc-sender" }, ctx.icon("envelope"),
     el("span", { class: "mc-account" }, el("small", { text: "From" }), identity));
   const letter = el("div", { class: "mc-letter" }, to, ccRow, sugg, subject, text, footer, filesEl, quoteEl);
-  const review = ui.btn("Check reply with Atlas", { small: true, act: "review-reply", run: () => {
+  const review = ui.btn("Check reply with Hive", { small: true, act: "review-reply", run: () => {
     const draft = c.text, messageId = c.quote?.of;
     const current = () => !ended && !sending && !h?.closed && c.text === draft && c.quote?.of === messageId;
     ctx.open.reviewReply({ messageId }, draft, current).catch(() => {});
   } });
   function syncReview() {
-    review.hidden = !c.quote?.of || c.quote.mode === "forward" || !fw.workspace?.handoffs?.can("atlas", "mail-context");
+    review.hidden = !c.quote?.of || c.quote.mode === "forward" || !fw.workspace?.handoffs?.can("hive", "mail-context");
     review.disabled = !c.text.trim() || !online();
   }
   syncReview();

@@ -35,7 +35,7 @@ export function createFrame(opts = {}) {
   const emit = (ev, x) => { for (const f of [...(subs[ev] || [])]) try { f(x); } catch (e) { console.error(e); } };
   const sess0 = () => ({ view: null, hub: false, roof: false, links: {}, ...(opts.session?.() || {}) });
   // (each app's flag, ANDed with hub: a stage-1 host gives no apps, which is Weather's roof alone)
-  const appsOf = (s) => { const o = {}; if (s.hub) for (const a of Object.keys(REGISTRY)) o[a] = !!(s.apps ? s.apps[a] : a === "weather" && s.roof) && (a !== "atlas" || s.view?.apps?.mail === true); return o; };
+  const appsOf = (s) => { const o = {}; if (s.hub) for (const a of Object.keys(REGISTRY)) o[a] = !!(s.apps ? s.apps[a] : a === "weather" && s.roof) && (a !== "hive" || s.view?.apps?.mail === true); return o; };
   const sess = () => { const s = sess0(); return { ...s, apps: appsOf(s) }; };
   const isOn = (app) => !!sess().apps[app];
   // (stage 3, S3-C3: each app's service, one promise per app; B0's stub, HOST's to fill)

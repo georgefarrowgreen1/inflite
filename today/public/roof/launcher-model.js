@@ -1,9 +1,10 @@
 // Only application IDs are stored. Account content and app searches stay in memory.
-export const LAUNCHER_APPS = Object.freeze(['calendar','notes','people','files','fitness','weather','markets','chats','mail','atlas']);
+export const LAUNCHER_APPS = Object.freeze(['calendar','notes','people','files','fitness','weather','markets','chats','mail','hive']);
 export const DEFAULT_FAVOURITES = Object.freeze(['calendar','files','chats','mail']);
 export function normaliseFavourites(value) {
   if (!Array.isArray(value)) return null;
-  return [...new Set(value.filter(id => LAUNCHER_APPS.includes(id)))].slice(0,4);
+  const saved = value.map(id => id === 'atlas' ? 'hive' : id);
+  return [...new Set(saved.filter(id => LAUNCHER_APPS.includes(id)))].slice(0,4);
 }
 export function initialFavourites(value, available) {
   return normaliseFavourites(value) ?? [...DEFAULT_FAVOURITES,'weather','fitness','markets','notes','people'].filter(id=>available(id)).slice(0,4);

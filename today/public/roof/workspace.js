@@ -73,25 +73,25 @@ export async function createWorkspace(F, options = {}) {
   const live = () => !gone && !F.signal.aborted && F.session.view?.user?.id === owner;
   const organiseTimer=setTimeout(()=>{if(live())import('/organise/today.js').then(m=>{if(live())m.connectToday(F,today,{onUpcoming:value=>{upcoming=value;paint()}})}).catch(()=>{})},1500);F.signal.addEventListener('abort',()=>clearTimeout(organiseTimer),{once:true});
   const activity = createActivityRegistry(F);
-  let atlasReader = null, atlasLoading = null, atlasObserved = false;
-  const atlasActivity = {
-    get observed() { return atlasObserved; },
+  let hiveReader = null, hiveLoading = null, hiveObserved = false;
+  const hiveActivity = {
+    get observed() { return hiveObserved; },
     async refresh(options) {
       if (!live()) return {ok:false,cancelled:true};
-      if (!appOn("atlas")) return atlasReader?.refresh(options) || {ok:true};
-      atlasObserved = true;
+      if (!appOn("hive")) return hiveReader?.refresh(options) || {ok:true};
+      hiveObserved = true;
       try {
-        // Atlas metadata joins Activity only after an explicit view or Atlas
-        // change. Ordinary shell startup downloads no Atlas application code.
-        if (!atlasReader) await (atlasLoading ||= import("../atlas/roof/activity.js").then(module => {
-          if (live()) atlasReader = module.createAtlasActivityReader(F, {registry:activity,open:href=>openApp("atlas",href)});
-        }).finally(() => { atlasLoading = null; }));
-        return live() ? atlasReader.refresh(options) : {ok:false,cancelled:true};
-      } catch { return {ok:false,error:"Atlas activity couldn’t refresh. Try again."}; }
+        // Hive metadata joins Activity only after an explicit view or Hive
+        // change. Ordinary shell startup downloads no Hive application code.
+        if (!hiveReader) await (hiveLoading ||= import("../hive/roof/activity.js").then(module => {
+          if (live()) hiveReader = module.createHiveActivityReader(F, {registry:activity,open:href=>openApp("hive",href)});
+        }).finally(() => { hiveLoading = null; }));
+        return live() ? hiveReader.refresh(options) : {ok:false,cancelled:true};
+      } catch { return {ok:false,error:"Hive activity couldn’t refresh. Try again."}; }
     },
-    destroy() { atlasReader?.destroy(); },
+    destroy() { hiveReader?.destroy(); },
   };
-  const activityView = createWorkspaceActivity(F, {registry:activity,onOpen:()=>atlasActivity.refresh({force:true})});
+  const activityView = createWorkspaceActivity(F, {registry:activity,onOpen:()=>hiveActivity.refresh({force:true})});
   const fileActivity = activity.source("files", { current: live, signal: F.signal });
   recovery = createWorkspaceRecovery(F, { getHandle: app => handles.get(app), retry: retryApp,
     activity: activity.source("recovery", { current: live, signal: F.signal }), onChange: () => { paintNativeRecovery(); paint(); } });
@@ -105,14 +105,14 @@ export async function createWorkspace(F, options = {}) {
     },{current:()=>live()&&!handle.signal.aborted,signal:handle.signal});
     return live()&&!lease.signal?.aborted&&guarded(()=>!lease.current||lease.current(),false)?instance:null;
   };
-  const appOn = (app) => !!F.session.apps?.[app] && (!["mail", "atlas"].includes(app) || F.session.view?.apps?.mail === true);
-  let atlasShell;
-  function startAtlasShell() {
-    if (!live() || !appOn("atlas")) return;
-    return atlasShell ||= import("../atlas/roof/ride-watch-entries.js").then(module => {
-      if (live() && appOn("atlas")) return module.connectAtlasShell(F, today);
-      atlasShell = null;
-    }).catch(() => { atlasShell = null; });
+  const appOn = (app) => !!F.session.apps?.[app] && (!["mail", "hive"].includes(app) || F.session.view?.apps?.mail === true);
+  let hiveShell;
+  function startHiveShell() {
+    if (!live() || !appOn("hive")) return;
+    return hiveShell ||= import("../hive/roof/ride-watch-entries.js").then(module => {
+      if (live() && appOn("hive")) return module.connectHiveShell(F, today);
+      hiveShell = null;
+    }).catch(() => { hiveShell = null; });
   }
   const favouriteKey='ifl:launcher:v1:'+owner;
   const readFavourites = () => initialFavourites(guarded(() => JSON.parse(localStorage.getItem(favouriteKey))), id => id === "files" || appOn(id));
@@ -147,8 +147,8 @@ export async function createWorkspace(F, options = {}) {
     return Object.freeze({
       enabled: true,
       ...(app === "calendar" && { async watchesCalendarEvent(id) {
-        const atlas = await startAtlasShell();
-        return usable() && atlas?.matchesCalendarEvent(id);
+        const hive = await startHiveShell();
+        return usable() && hive?.matchesCalendarEvent(id);
       } }),
       discovery350:true,
       security:Object.freeze({open:()=>security().then(s=>usable()&&s?.open({app}))}),
@@ -173,7 +173,7 @@ export async function createWorkspace(F, options = {}) {
         const entry = { provider, signal, epoch: 0 }; providers.set(app, entry); refreshProvider(app);
         return () => { if (providers.get(app) === entry) { providers.delete(app); snapshots.delete(app); paint(); } };
       },
-      changed: () => { if (usable()) { queueProvider(app); if (app === "atlas") atlasActivity.refresh(); } },
+      changed: () => { if (usable()) { queueProvider(app); if (app === "hive") hiveActivity.refresh(); } },
       context: Object.freeze({ get: () => EMPTY_CONTEXT, capture: () => usable, subscribe: () => () => {}, update: () => false }),
     });
   }
@@ -341,7 +341,7 @@ export async function createWorkspace(F, options = {}) {
     const result=await entry.provider.search(query,{...lease,current:()=>valid()&&providers.get(app)===entry});return valid()?result:{status:'error',entries:[]};
   }
   async function openSource(source){
-    if(!live()||!source||!['mail','chats','fitness','weather','markets','files','calendar','notes','people','atlas'].includes(source.app))return false;
+    if(!live()||!source||!['mail','chats','fitness','weather','markets','files','calendar','notes','people','hive'].includes(source.app))return false;
     if (isRecordApp(source.app)) {
       if (!/^[a-f0-9]{32}$/.test(source.id)) return false;
       return openApp(source.app, '/' + source.app + '/#item=' + source.id);
@@ -550,7 +550,7 @@ export async function createWorkspace(F, options = {}) {
     if (gone) return;
     gone = true; appsMenu?.now();appsMenu=null;++scene;
     for (const off of offs.splice(0)) off();
-    explorer?.destroy(); dialogs?.destroy(); handoffs.destroy(); connection.destroy(); recoveryView?.destroy(); recovery?.destroy(); atlasActivity.destroy(); atlasShell?.then(shell => shell?.destroy()); activityView.destroy(); activity.destroy(); pendingFilesQuery = null;
+    explorer?.destroy(); dialogs?.destroy(); handoffs.destroy(); connection.destroy(); recoveryView?.destroy(); recovery?.destroy(); hiveActivity.destroy(); hiveShell?.then(shell => shell?.destroy()); activityView.destroy(); activity.destroy(); pendingFilesQuery = null;
     providers.clear(); snapshots.clear(); recentApps.clear(); files?.destroy(); commands?.destroy(); background.remove();
     restoreToday(); anchor.remove(); view.destroy(); html.classList.remove("ifl-os", "os-workspace"); html.removeAttribute("data-os-dock-away"); document.title = originalTitle;
     if (F.tabs.away === dockAway) F.tabs.away = nativeAway;
@@ -564,22 +564,22 @@ export async function createWorkspace(F, options = {}) {
     await loadApp(r.app, handles.get(r.app), { current: () => live() && F.route === r });
   };
   offs.push(F.on("apps", () => {
-    startAtlasShell();
-    if (atlasActivity.observed || !appOn("atlas")) atlasActivity.refresh();
+    startHiveShell();
+    if (hiveActivity.observed || !appOn("hive")) hiveActivity.refresh();
     for (const app of handles.keys()) {
       if (appOn(app)) { acquire(app); queueProvider(app); }
       else { handles.get(app).hide({ detach: true }); snapshots.delete(app); }
     }
     files?.update?.(); paint();
-  }), F.on("changed", (app) => queueProvider(app)), F.on("visible", () => { for (const app of providers.keys()) queueProvider(app); if (atlasActivity.observed) atlasActivity.refresh(); }), F.on("route", (r) => {
+  }), F.on("changed", (app) => queueProvider(app)), F.on("visible", () => { for (const app of providers.keys()) queueProvider(app); if (hiveActivity.observed) hiveActivity.refresh(); }), F.on("route", (r) => {
     if (r.kind === "app") { document.title = `${REGISTRY[r.app].name} — InFlite`; recentApps.delete(r.app); recentApps.set(r.app, safeWorkspaceRoute(r.app, format(r)) || getWorkspaceApp(r.app)?.href); }
     paint(); activate(r).catch(() => {});
   }));
-  startAtlasShell();
+  startHiveShell();
   files = createFilesService(F, {
     authoriseTransfer:async(app,item,lease)=>{const m=await import('./security-client.js');if(!live())throw new DOMException('This account was released','AbortError');return m.approveFileTransfer(F,app,item,lease)},
     activity: fileActivity,share:source=>lifeTools().then(v=>live()&&v?.share(source)),remind:source=>system().then(s=>live()&&s?.capture(source)),
-    sources: () => WORKSPACE_APPS.filter(a => ["fitness", "mail", "chats", "markets", "calendar", "notes", "people", "atlas"].includes(a.id) && appOn(a.id)).map(a => ({ app: a.id, name: a.name, transient: a.id === "chats", status: snapshots.get(a.id)?.status || (snapshots.get(a.id)?.loading ? "loading" : providers.has(a.id) ? "ready" : "loading"), files: snapshots.get(a.id)?.files || [] })),
+    sources: () => WORKSPACE_APPS.filter(a => ["fitness", "mail", "chats", "markets", "calendar", "notes", "people", "hive"].includes(a.id) && appOn(a.id)).map(a => ({ app: a.id, name: a.name, transient: a.id === "chats", status: snapshots.get(a.id)?.status || (snapshots.get(a.id)?.loading ? "loading" : providers.has(a.id) ? "ready" : "loading"), files: snapshots.get(a.id)?.files || [] })),
     load: loadFiles, runIntent, openExplorer: openFiles,
   });
   // A stable capability exists immediately; picker code/styles are fetched only
@@ -602,7 +602,7 @@ export async function createWorkspace(F, options = {}) {
   offs.push(F.search.provide({id:'reminders350',group:'Reminders',order:12,scope:'account',search:(q,lease)=>q.trim().length<2?[]:system().then(s=>live()&&s?s.search(q,lease):[])}));
   offs.push(F.search.provide({id:'document-contents',group:'Document contents',order:90,search:q=>q.trim().length<2?[]:[{title:'Search inside documents',offer:true,layer:true,sub:'Text, Markdown, CSV and JSON · open content search',run:current=>lifeTools().then(v=>live()&&current()&&v?.searchDocuments(q))}]}));
   F.search.useDiscovery?.(createDiscoveryView);
-  for (const app of ['files','calendar','notes','people','mail','chats','fitness','markets','weather','atlas']) {
+  for (const app of ['files','calendar','notes','people','mail','chats','fitness','markets','weather','hive']) {
     offs.push(F.search.provide({
       id: 'discover-' + app, group: REGISTRY[app]?.name || 'Files', order: 22, scope: 'account',
       async search(query, lease) {

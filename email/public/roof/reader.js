@@ -372,11 +372,11 @@ export function view(el, ctx) {
     const mailbox = !pad() && !el.closest(".ifl-in-pane") ? logic.viewTitle(store.get()) : null;
     const status = t.trashed ? "In Trash" : t.done ? "Done" : "";
     const showStatus = status && mailbox !== (t.trashed ? "Trash" : "Done");
-    const canAskAtlas = !t.trashed && !!fw.workspace?.handoffs?.can("atlas", "mail-context");
-    if (cur.headFor === t && cur.showStatus === showStatus && cur.canAskAtlas === canAskAtlas) return;
+    const canAskHive = !t.trashed && !!fw.workspace?.handoffs?.can("hive", "mail-context");
+    if (cur.headFor === t && cur.showStatus === showStatus && cur.canAskHive === canAskHive) return;
     cur.headFor = t;
     cur.showStatus = showStatus;
-    cur.canAskAtlas = canAskAtlas;
+    cur.canAskHive = canAskHive;
     const lead = logic.leadAction(t);
     const leadButton = control(lead.act === "done" ? "done" : "inbox", {
       label: lead.label, act: lead.act, run: () => ctx.actions.act([t.id], lead.act),
@@ -394,9 +394,9 @@ export function view(el, ctx) {
           E("h2", { class: "mr-subject", text: t.subject || "(No Subject)" }),
           showStatus ? E("p", { class: "mr-meta", text: status }) : null),
         E("div", { class: "mr-bar", role: "group", "aria-label": "File conversation" }, leadButton, later, more)),
-      canAskAtlas ? E("div", { class: "mr-context-actions" }, ui.btn("Ask Atlas about this conversation", { small: true, act: "ask-atlas", run: async () => {
+      canAskHive ? E("div", { class: "mr-context-actions" }, ui.btn("Ask Hive about this conversation", { small: true, act: "ask-hive", run: async () => {
         const selected = cur;
-        try { await ctx.open.atlas?.(t); } catch (error) { if (cur === selected && ctx.canRead?.() !== false) fw.toast(error.message || "Atlas could not open. Try again."); }
+        try { await ctx.open.hive?.(t); } catch (error) { if (cur === selected && ctx.canRead?.() !== false) fw.toast(error.message || "Hive could not open. Try again."); }
       } })) : null,
       t.reminder ? E("div",{class:"mr-later"}, E("span",{text:"Follow up if unanswered · "+logic.fmtWhen(t.reminder.due)}),
         ui.btn("Clear",{small:true,run:async()=>{
@@ -456,8 +456,8 @@ export function view(el, ctx) {
       const entry = (title, icon, act, action) => ui.row({ title, lead: ctx.icon(icon), act, run: () => { sheet.close(); action(); } });
       const sheet = fw.sheet.open({ sheet: "mail-reply", title: "Reply options", body: ui.list([
         entry("Expand reply", "expand", "reply", promote),
-        ...(f.value.trim() && fw.workspace?.handoffs?.can("atlas", "mail-context") ? [
-          entry("Check reply with Atlas", "check", "review-reply", () => {
+        ...(f.value.trim() && fw.workspace?.handoffs?.can("hive", "mail-context") ? [
+          entry("Check reply with Hive", "check", "review-reply", () => {
             const draft = f.value;
             ctx.open.reviewReply({ threadId: t.id }, draft, () => current() && f.value === draft).catch(() => {});
           }),

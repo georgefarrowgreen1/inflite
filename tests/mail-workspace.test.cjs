@@ -209,29 +209,29 @@ test('Mail dock handoff resolves only its opaque token and does not open a secon
  const result=await t.workspace.run('compose-attach','drop:'+token);assert.equal(result.ok,true);assert.deepEqual(calls,[{token,current:true}]);assert.equal(t.opened[0].args[0].files[0],file);assert.deepEqual(t.calls,[]);
 });
 
-test('Mail Ask Atlas rechecks the selected conversation and sends only its reference',async()=>{
+test('Mail Ask Hive rechecks the selected conversation and sends only its reference',async()=>{
  const t=fixture(),sent=[];
  t.ctx.api.thread=async id=>{t.calls.push(['thread',id]);return{thread:{id,subject:'Trip planning',body:'private'},messages:[{id:'msg-a',folder:'inbox',snippet:'private'}]}};
- t.fw.workspace.handoffs={can:(app,kind)=>app==='atlas'&&kind==='mail-context',send:async(...args)=>{sent.push(args);return{ok:true}}};
- assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-atlas').enabled,false);
- t.store.set({threadId:'thread-a'});assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-atlas').enabled,true);
- assert.equal((await t.workspace.run('ask-atlas','thread-b')).ok,false);assert.deepEqual(t.calls,[]);
- assert.equal((await t.workspace.run('ask-atlas','thread-a')).ok,true);
- assert.deepEqual(sent,[['atlas','mail-context',{threadId:'thread-a',subject:'Trip planning'}]]);assert.deepEqual(t.calls,[['thread','thread-a']]);assert.deepEqual(t.opened,[]);
+ t.fw.workspace.handoffs={can:(app,kind)=>app==='hive'&&kind==='mail-context',send:async(...args)=>{sent.push(args);return{ok:true}}};
+ assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-hive').enabled,false);
+ t.store.set({threadId:'thread-a'});assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-hive').enabled,true);
+ assert.equal((await t.workspace.run('ask-hive','thread-b')).ok,false);assert.deepEqual(t.calls,[]);
+ assert.equal((await t.workspace.run('ask-hive','thread-a')).ok,true);
+ assert.deepEqual(sent,[['hive','mail-context',{threadId:'thread-a',subject:'Trip planning'}]]);assert.deepEqual(t.calls,[['thread','thread-a']]);assert.deepEqual(t.opened,[]);
 });
 
-test('Mail Ask Atlas cannot share a changed selection, stale account or unavailable thread',async()=>{
+test('Mail Ask Hive cannot share a changed selection, stale account or unavailable thread',async()=>{
  for(const change of ['selected','owner','caller','access','abort','thread','deleted','empty']){
   const gate=deferred(),sent=[],t=fixture({api:{thread:()=>gate.promise}});let current=true;
   t.store.set({threadId:'thread-a'});t.fw.workspace.handoffs={can:()=>true,send:async(...args)=>{sent.push(args);return{ok:true}}};
-  const pending=t.workspace.run('ask-atlas','thread-a',{current:()=>current});await tick();await tick();
+  const pending=t.workspace.run('ask-hive','thread-a',{current:()=>current});await tick();await tick();
   if(change==='selected')t.store.set({threadId:'thread-b'});if(change==='owner')t.fw.session.user.id='bea';if(change==='caller')current=false;if(change==='access')t.store.set({access:'reauth'});if(change==='abort')t.controller.abort();
   gate.resolve({thread:{id:change==='thread'?'thread-b':'thread-a',trashed:change==='deleted',subject:'Trip'},messages:change==='empty'?[]:[{id:'msg-a',folder:'inbox'}]});
   assert.equal((await pending).ok,false,change);assert.deepEqual(sent,[],change);
  }
 });
 
-test('Atlas reply text enters the native unsent Mail draft using current Mail recipients and headers',async()=>{
+test('Hive reply text enters the native unsent Mail draft using current Mail recipients and headers',async()=>{
  const t=fixture(),taken=[];
  t.fw.workspace.handoffs={take:token=>{taken.push(token);return{kind:'mail-reply',threadId:'thread-a',messageId:'msg-a',text:'Thanks for the update.',to:[{email:'wrong@example.test'}],subject:'Wrong subject',inReplyTo:'<wrong>',html:'<img src=x>'}}};
  assert.equal((await t.workspace.run('handoff','opaque')).ok,true);assert.deepEqual(taken,['opaque']);assert.deepEqual(t.calls,[['thread','thread-a'],['meta','msg-a']]);
@@ -239,7 +239,7 @@ test('Atlas reply text enters the native unsent Mail draft using current Mail re
  assert.equal(t.opened.length,1);assert.equal(t.opened[0].kind,'compose');
 });
 
-test('Atlas Mail reply revalidates membership and retires late results at every native boundary',async()=>{
+test('Hive Mail reply revalidates membership and retires late results at every native boundary',async()=>{
  for(const stage of ['thread','meta','lazy'])for(const change of ['owner','caller','access','abort','active']){
   const gate=deferred(),t=fixture({api:stage==='thread'?{thread:()=>gate.promise}:stage==='meta'?{meta:()=>gate.promise}:{}});let current=true;
   t.fw.workspace.handoffs={take:()=>({kind:'mail-reply',threadId:'thread-a',messageId:'msg-a',text:'Reply'})};if(stage==='lazy')t.state.lazy=gate;
@@ -258,7 +258,7 @@ test('Atlas Mail reply revalidates membership and retires late results at every 
  }
 });
 
-test('ordinary Mail workflows do not load the Atlas action module',async()=>{
+test('ordinary Mail workflows do not load the Hive action module',async()=>{
  const t=fixture();
  await t.workspace.files();await t.workspace.run('reply','thread-a');await t.workspace.run('compose');
  t.fw.workspace.handoffs={take:()=>({kind:'text',subject:'A native draft',text:'Review this text.'})};
@@ -266,12 +266,12 @@ test('ordinary Mail workflows do not load the Atlas action module',async()=>{
  assert.equal(t.state.imports||0,0);t.workspace.destroy();
 });
 
-test('a delayed Atlas action import rechecks its account, presentation and selected conversation',async()=>{
- for(const intent of ['ask-atlas','handoff'])for(const change of ['owner','caller','access','abort','active',...(intent==='ask-atlas'?['selected','availability']:[])]){
+test('a delayed Hive action import rechecks its account, presentation and selected conversation',async()=>{
+ for(const intent of ['ask-hive','handoff'])for(const change of ['owner','caller','access','abort','active',...(intent==='ask-hive'?['selected','availability']:[])]){
   const t=fixture(),gate=deferred(),sent=[],taken=[];let current=true,available=true;
   t.state.importGate=gate;t.store.set({threadId:'thread-a'});
   t.fw.workspace.handoffs={can:()=>available,send:async(...args)=>{sent.push(args);return{ok:true}},take:token=>{taken.push(token);return{kind:'mail-reply',threadId:'thread-a',messageId:'msg-a',text:'Review this reply.'}}};
-  const pending=t.workspace.run(intent,intent==='ask-atlas'?'thread-a':'opaque',{current:()=>current});
+  const pending=t.workspace.run(intent,intent==='ask-hive'?'thread-a':'opaque',{current:()=>current});
   await tick();assert.equal(t.state.imports,1);assert.deepEqual(t.calls,[]);
   if(change==='owner')t.fw.session.user.id='bea';
   if(change==='caller')current=false;

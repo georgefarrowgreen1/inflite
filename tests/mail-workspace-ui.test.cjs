@@ -525,8 +525,8 @@ async function openReplyReview() {
   const { jsBlock } = await import('../../georgefarrowgreen/.tools/iflmenu.mjs');
   await t.page.addScriptTag({ content: jsBlock('today') + '\nwindow.IFL = IFL;' });
   await t.page.evaluate(() => {
-    T.atlasAvailable = true;
-    T.fw.workspace.handoffs = { can: (app, kind) => T.atlasAvailable && app === 'atlas' && kind === 'mail-context' };
+    T.hiveAvailable = true;
+    T.fw.workspace.handoffs = { can: (app, kind) => T.hiveAvailable && app === 'hive' && kind === 'mail-context' };
     return T.setPane(false);
   });
   await t.page.locator(`.ml-row[data-thread="${message.threadId}"]`).click();
@@ -544,29 +544,29 @@ const replyAnalysis = {
   newPromises: [{ text: 'I’ll send the agenda tomorrow.', due: 'Tomorrow' }],
   partial: true, limitations: 'Only the selected conversation was checked.',
 };
-const reviewButton = sheet => sheet.getByRole('button', { name: 'Check reply with Atlas' });
+const reviewButton = sheet => sheet.getByRole('button', { name: 'Check reply with Hive' });
 const replyOwner = require('node:crypto').createHash('sha256').update('atlas-owner:owner-a').digest('hex').slice(0, 32);
 
 test('Mail checks only the selected thread and current draft from Quick Reply and full Compose', async () => {
   const t = await openReplyReview(), requests = [];
   try {
-    const { reviewReply } = await import('../today/src/atlas-follow-through-analysis.js');
+    const { reviewReply } = await import('../today/src/hive-follow-through-analysis.js');
     const source = { kind: 'mail', id: t.message.threadId, entries: [{ role: 'other', text: t.message.text }] };
-    await t.page.route('**/atlas/api/**', async route => {
+    await t.page.route('**/hive/api/**', async route => {
       const req = route.request();
-      requests.push({ path: new URL(req.url()).pathname, method: req.method(), owner: req.headers()['x-atlas-owner'], inflite: req.headers()['x-inflite'], body: req.postDataJSON() });
-      await route.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: reviewReply([source], req.postDataJSON().draft) });
+      requests.push({ path: new URL(req.url()).pathname, method: req.method(), owner: req.headers()['x-hive-owner'], inflite: req.headers()['x-inflite'], body: req.postDataJSON() });
+      await route.fulfill({ headers: { 'X-Hive-Owner': replyOwner }, json: reviewReply([source], req.postDataJSON().draft) });
     });
     let menu = await t.options();
     assert.equal(await reviewButton(menu).count(), 0, 'an empty quick reply cannot be checked');
     await menu.locator('[data-close]').click();
     const original = 'The workshop is on Friday. I’ll send the agenda tomorrow.';
     await t.quick.fill(original);
-    await t.page.evaluate(() => { T.atlasAvailable = false; });
+    await t.page.evaluate(() => { T.hiveAvailable = false; });
     menu = await t.options();
-    assert.equal(await reviewButton(menu).count(), 0, 'an account without Atlas cannot submit its draft');
+    assert.equal(await reviewButton(menu).count(), 0, 'an account without Hive cannot submit its draft');
     await menu.locator('[data-close]').click();
-    await t.page.evaluate(() => { T.atlasAvailable = true; });
+    await t.page.evaluate(() => { T.hiveAvailable = true; });
     await reviewButton(await t.options()).click();
     const status = t.review.getByText('Addressed', { exact: true });
     await status.waitFor();
@@ -594,31 +594,31 @@ test('Mail checks only the selected thread and current draft from Quick Reply an
     await t.review.locator('[data-close]').click();
     assert.equal(await field.inputValue(), edited);
     assert.deepEqual(requests, [original, edited].map(draft => ({
-      path: '/atlas/api/project-briefs/reply', method: 'POST', owner: replyOwner, inflite: '1',
+      path: '/hive/api/project-briefs/reply', method: 'POST', owner: replyOwner, inflite: '1',
       body: { sources: [{ kind: 'mail', id: t.message.threadId }], draft, confirm: true },
     })));
     await t.clean();
   } finally { await t.ctx.close(); }
 });
 
-test('Mail ignores stale or unverified Atlas reply checks and keeps the draft editable', async () => {
+test('Mail ignores stale or unverified Hive reply checks and keeps the draft editable', async () => {
   const t = await openReplyReview();
   try {
     const draft = 'Friday works for me.';
     await t.quick.fill(draft);
     const start = async () => {
-      const pending = new Promise(resolve => t.page.route('**/atlas/api/project-briefs/reply', resolve, { times: 1 }));
+      const pending = new Promise(resolve => t.page.route('**/hive/api/project-briefs/reply', resolve, { times: 1 }));
       await reviewButton(await t.options()).click();
       await t.review.getByText('Checking this conversation against your draft…').waitFor();
       return pending;
     };
     const stale = await start();
     await t.quick.evaluate(input => { input.value += ' I will confirm the time.'; input.dispatchEvent(new Event('input', { bubbles: true })); });
-    await stale.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis });
+    await stale.fulfill({ headers: { 'X-Hive-Owner': replyOwner }, json: replyAnalysis });
     await t.review.waitFor({ state: 'detached' });
     assert.equal(await t.quick.inputValue(), draft + ' I will confirm the time.');
     const foreign = await start();
-    await foreign.fulfill({ headers: { 'X-Atlas-Owner': 'different-account' }, json: replyAnalysis });
+    await foreign.fulfill({ headers: { 'X-Hive-Owner': 'different-account' }, json: replyAnalysis });
     await t.review.getByText(/couldn’t check this reply/).waitFor();
     assert.equal(await t.review.getByText(replyAnalysis.coverage[0].text).count(), 0);
     await t.review.locator('[data-close]').click();
@@ -628,12 +628,12 @@ test('Mail ignores stale or unverified Atlas reply checks and keeps the draft ed
     await t.review.locator('[data-close]').click();
     const closing = await start();
     await t.review.locator('[data-close]').click();
-    await closing.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
+    await closing.fulfill({ headers: { 'X-Hive-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
     const switching = await start();
     t.mail.set({ access: 'reauth' });
     await t.page.evaluate(() => T.emit('visible'));
     await t.page.getByRole('button', { name: 'Confirm It’s You' }).waitFor();
-    await switching.fulfill({ headers: { 'X-Atlas-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
+    await switching.fulfill({ headers: { 'X-Hive-Owner': replyOwner }, json: replyAnalysis }).catch(() => {});
     await t.review.waitFor({ state: 'detached' });
     assert.equal(await t.page.getByText(replyAnalysis.coverage[0].text).count(), 0);
     await t.clean();

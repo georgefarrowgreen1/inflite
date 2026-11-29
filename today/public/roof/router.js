@@ -2,10 +2,10 @@
 const fz = (o) => Object.freeze(o);
 const secs = (l) => fz(l.map((s) => fz(s)));
 export const REGISTRY = fz({
-  atlas: fz({
-    app: "atlas", name: "Atlas", icon: "/atlas.svg", path: "/atlas/",
-    entry: "/atlas/roof/module.js", connector: "/atlas/roof/connector.js",
-    css: fz(["/atlas/assets/style.css"]),
+  hive: fz({
+    app: "hive", name: "Hive", icon: "/hive.svg", path: "/hive/",
+    entry: "/hive/roof/module.js", connector: "/hive/roof/connector.js",
+    css: fz(["/hive/assets/style.css"]),
     sections: secs([["conversations", "Conversations"]]),
     aliases: fz({new: "conversations", tasks: "conversations", runs: "conversations", environments: "conversations", briefs: "conversations", settings: "conversations", "ride-watch": "conversations", "follow-through": "conversations"}),
     stay: fz(["conversations", "tasks", "briefs", "runs", "environments", "settings"]),
@@ -93,19 +93,21 @@ const QUERY_MAX = 400;
 const HREF_MAX = 2048;
 const RAW_MAX = 7000;
 const BASE = "https://router.invalid";
+export const canonicalAppId = id => id === "atlas" ? "hive" : id;
+export const canonicalHivePath = path => typeof path === "string" ? path.replace(/^\/atlas(?=\/|[?#]|$)/, "/hive") : path;
 const argOf = (s) => (typeof s === "string" && ARG.test(s) ? s : null);
 // Migration 6 names imported conversations with the owner's UTF-8 bytes in
 // lowercase hex. Keep that exact form bounded to the existing 160-char workspace
-// route limit; other apps and Atlas task/brief identifiers retain their limits.
-export const atlasReference = (value) => typeof value === "string" && /^(?:[A-Za-z0-9_-]{1,40}|legacy-(?:[a-f0-9]{2}){1,60}-(?:research|developer|personal|fitness|tasks))$/.test(value) ? value : null;
-export const atlasRunReference = (value) => typeof value === "string" && /^(?:[bcs]_[A-Za-z0-9_-]{1,38}|a_[A-Za-z0-9_-]{1,80})$/.test(value) ? value : null;
-const atlasTaskReference = (value) => atlasRunReference(value) || argOf(value);
+// route limit; other apps and Hive task/brief identifiers retain their limits.
+export const hiveReference = (value) => typeof value === "string" && /^(?:[A-Za-z0-9_-]{1,40}|legacy-(?:[a-f0-9]{2}){1,60}-(?:research|developer|personal|fitness|tasks))$/.test(value) ? value : null;
+export const hiveRunReference = (value) => typeof value === "string" && /^(?:[bcs]_[A-Za-z0-9_-]{1,38}|a_[A-Za-z0-9_-]{1,80})$/.test(value) ? value : null;
+const hiveTaskReference = (value) => hiveRunReference(value) || argOf(value);
 // (You's arg and Weather's, as stage 1 had them: [\w-] only, never decoded)
 const arg1 = (s) => (typeof s === "string" && /^[\w-]{1,40}$/.test(s) ? s : null);
 const filesFolder = (s) => typeof s === "string" && /^[A-Za-z0-9_-]{32}$/.test(s) ? s : null;
 // (an arg as the address writes it: decoded once; a bad % → null)
 const argIn = (s) => { try { return argOf(decodeURIComponent(s)); } catch (_) { return null; } };
-const atlasArgIn = (s) => { try { return atlasReference(decodeURIComponent(s)); } catch (_) { return null; } };
+const hiveArgIn = (s) => { try { return hiveReference(decodeURIComponent(s)); } catch (_) { return null; } };
 // (whether an app's routes are ours: roof true (every app) or a map with the app's flag true)
 const isOn = (roof, app) => roof === true || (!!roof && typeof roof === "object" && roof[app] === true);
 
@@ -139,7 +141,7 @@ export function parse(href, { roof = false, origin, workspace = false } = {}) {
     try { u = new URL(href); } catch (_) { return null; }
     if (u.origin !== own) return null;
   }
-  const path = u.pathname, hash = u.hash.slice(1);
+  const path = canonicalHivePath(u.pathname), hash = u.hash.slice(1);
   if (path === "/" || path === "/index.html") {
     if (workspace && (hash === "files" || hash.startsWith("files="))) {
       const folder = hash === "files" ? null : filesFolder(hash.slice(6));
@@ -162,7 +164,7 @@ export function parse(href, { roof = false, origin, workspace = false } = {}) {
     const ids = r.sections.map((s) => s[0]);
     const section = ids.includes(raw) ? raw : Object.hasOwn(r.aliases, raw) ? r.aliases[raw] : null;
     const key = section ? raw : ids[0];
-    const arg = section && eq >= 0 ? (r.app === "weather" ? arg1 : r.app === "atlas" ? ({ conversations: atlasArgIn, runs: atlasRunReference, tasks: value => atlasRunReference(value) || argIn(value) })[key] || argIn : argIn)(hash.slice(eq + 1)) : null;
+    const arg = section && eq >= 0 ? (r.app === "weather" ? arg1 : r.app === "hive" ? ({ conversations: hiveArgIn, runs: hiveRunReference, tasks: value => hiveRunReference(value) || argIn(value) })[key] || argIn : argIn)(hash.slice(eq + 1)) : null;
     const query = u.search.length <= QUERY_MAX ? u.search : "";
     const raws = !!section && !!r.raw?.includes(raw);
     if (long && !raws) return null;
@@ -199,7 +201,8 @@ export function format(route) {
     }
     return "/";
   }
-  const r = kind === "app" && typeof route.app === "string" && Object.hasOwn(REGISTRY, route.app) ? REGISTRY[route.app] : null;
+  const app = canonicalAppId(route.app);
+  const r = kind === "app" && typeof app === "string" && Object.hasOwn(REGISTRY, app) ? REGISTRY[app] : null;
   if (!r) return "/";
   const ids = r.sections.map((s) => s[0]);
   const sectionOf = (k) => (typeof k !== "string" ? null : ids.includes(k) ? k : Object.hasOwn(r.aliases, k) ? r.aliases[k] : null);
@@ -207,7 +210,7 @@ export function format(route) {
   const hasKey = route.key != null;
   const fits = hasKey && sectionOf(route.key) === section;
   const key = fits ? route.key : section;
-  const a = fits || !hasKey ? (r.app === "weather" ? arg1 : r.app === "atlas" ? ({ conversations: atlasReference, runs: atlasRunReference, tasks: atlasTaskReference })[key] || argOf : argOf)(route.arg) : null;
+  const a = fits || !hasKey ? (r.app === "weather" ? arg1 : r.app === "hive" ? ({ conversations: hiveReference, runs: hiveRunReference, tasks: hiveTaskReference })[key] || argOf : argOf)(route.arg) : null;
   if (a) return `${r.path}#${key}=${a}`;
   return key === ids[0] ? r.path : `${r.path}#${key}`;
 }

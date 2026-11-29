@@ -1,8 +1,8 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
-/atlas/roof/*
+/hive/roof/*
   Cache-Control: no-cache
-/atlas/assets/*
+/hive/assets/*
   Cache-Control: no-cache
 /organise/*
   Cache-Control: no-cache

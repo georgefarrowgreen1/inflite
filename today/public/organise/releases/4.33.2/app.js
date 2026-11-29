@@ -278,7 +278,7 @@ async function mt(b, d, t) {
       if (e === "handoff") {
         const i = d.workspace.handoffs?.take(n);
         if (!i || !["notes", "calendar"].includes(t) || i.kind !== (t === "notes" ? "note-draft" : "event-draft")) return { ok: !1 };
-        const { openAtlasDraft: l } = await Le();
+        const { openHiveDraft: l } = await Le();
         if (!o()) return { ok: !1, cancelled: !0 };
         const u = N, a = l(d, t, i, { current: () => h() && w && N === u && d.workspace.active(), create: async (c, v) => (await g?.flush(), v() ? H(c, { persist: !0, current: v }) : !1) });
         return { ok: !!a, pending: !!a };

@@ -1,5 +1,6 @@
 // Geometry and metadata only. A window never owns a second app instance.
-export const WINDOW_APPS = Object.freeze(["fitness", "weather", "markets", "chats", "mail", "calendar", "notes", "people", "atlas"]);
+import { canonicalAppId } from "./router.js";
+export const WINDOW_APPS = Object.freeze(["fitness", "weather", "markets", "chats", "mail", "calendar", "notes", "people", "hive"]);
 const finite = (v, fallback) => typeof v === "number" && Number.isFinite(v) ? v : fallback;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clean = (v) => Math.round(v * 10000) / 10000;
@@ -16,9 +17,10 @@ export function normalizeWindow(value, fallback = defaultWindow()) {
 
 export function normalizeLayout(value, apps = WINDOW_APPS) {
   const list = [...new Set(apps.filter(app => WINDOW_APPS.includes(app)))], v = value && typeof value === "object" ? value : {};
-  const order = Array.isArray(v.order) ? [...new Set(v.order.filter(app => list.includes(app)))] : [];
+  const order = Array.isArray(v.order) ? [...new Set(v.order.map(canonicalAppId).filter(app => list.includes(app)))] : [];
+  const bounds = Object.fromEntries(Object.entries(v.windows || {}).map(([app, window]) => [canonicalAppId(app), window]));
   for (const app of list) if (!order.includes(app)) order.push(app);
-  return { mode: v.mode === "float" ? "float" : "tile", windows: Object.fromEntries(list.map((app, index) => [app, normalizeWindow(v.windows?.[app], defaultWindow(index))])), order };
+  return { mode: v.mode === "float" ? "float" : "tile", windows: Object.fromEntries(list.map((app, index) => [app, normalizeWindow(bounds[app], defaultWindow(index))])), order };
 }
 
 export function pixelBounds(value, width, height) {

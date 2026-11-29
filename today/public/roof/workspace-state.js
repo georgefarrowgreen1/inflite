@@ -1,5 +1,6 @@
 import { getWorkspaceApp, safeWorkspaceRoute } from "./workspace-catalog.js";
 import { normalizeLayout } from "./workspace-windows.js";
+import { canonicalAppId } from "./router.js";
 
 export const WORKSPACE_STATE_VERSION = 2;
 export const WORKSPACE_LIMITS = Object.freeze({ workspaces: 8, panes: 5, name: 60, storedBytes: 16384 });
@@ -36,7 +37,8 @@ export function restoreWorkspaceState(value, userId, at = 0) {
     const id = idOf(w?.id), name = nameOf(w?.name), panes = panesOf(w?.panes);
     if (!id || !name || !panes || seen.has(id)) continue;
     seen.add(id);
-    workspaces.push({ id, name, panes, activePane: panes.some((p) => p.id === w.activePane) ? w.activePane : panes[0].id, layout: normalizeLayout(w.layout, panes.map(p => p.app)), updatedAt: Number.isSafeInteger(w.updatedAt) && w.updatedAt >= 0 ? w.updatedAt : at });
+    const activePane = canonicalAppId(w.activePane);
+    workspaces.push({ id, name, panes, activePane: panes.some((p) => p.id === activePane) ? activePane : panes[0].id, layout: normalizeLayout(w.layout, panes.map(p => p.app)), updatedAt: Number.isSafeInteger(w.updatedAt) && w.updatedAt >= 0 ? w.updatedAt : at });
   }
   if (!workspaces.length) return fallback();
   return frozen({ version: WORKSPACE_STATE_VERSION, userId, activeId: workspaces.some((w) => w.id === value.activeId) ? value.activeId : workspaces[0].id, workspaces });

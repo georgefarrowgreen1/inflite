@@ -1,12 +1,15 @@
-import { runAtlasScheduled } from "./atlas-scheduler.js";
-import { executeScheduledAtlas } from "./atlas-chat.js";
-import { reconcileCodingBackground } from "./atlas-coding.js";
-import { atlasIncidentDesk, runAtlasIncidentRepairs } from "./atlas-incidents.js";
-import { runDueAtlasAnswers } from "./atlas-run-coordinator.js";
-import { runTimelineStorage } from "./atlas-run-timeline.js";
-import { parallelResearchStorage } from "./atlas-parallel-research.js";
-import { upgradeReleasedStorage } from "./atlas-store.js";
-import { atlas } from "./atlas.js";
+import { runHiveScheduled } from "./hive-scheduler.js";
+import { executeScheduledHive } from "./hive-chat.js";
+import { reconcileCodingBackground } from "./hive-coding.js";
+import { hiveIncidentDesk, runHiveIncidentRepairs } from "./hive-incidents.js";
+import { runDueHiveAnswers } from "./hive-run-coordinator.js";
+import { runTimelineStorage } from "./hive-run-timeline.js";
+import { parallelResearchStorage } from "./hive-parallel-research.js";
+import { storageStatus, upgradeReleasedStorage } from "./hive-store.js";
+import { hive } from "./hive.js";
+import { canonicalHiveRequest, fetchHiveAccount, hiveEnvironment } from "./hive-compat.js";
+import { threadStorageReady } from "./hive-thread.js";
+import { rideReceiptStorageReady } from "./hive-ride-receipts.js";
 // InFlite Today, at inflite.ai: its page and files come from today/public (the assets); only /api/* and /version run
 // this Worker. It keeps nothing of its own: every /api/* request is checked here, then passed on with the account's
 // cookie to account.inflite.ai/api/account/today/* (the georgefarrowgreen repo's functions/_todayapp.js), and its answer
@@ -97,24 +100,29 @@ const refuse = (status, error) => json({ error }, status);
 const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === "/atlas/api/internal/incidents") return atlasIncidentDesk(request, env);
-    if (url.pathname === "/atlas" || url.pathname.startsWith("/atlas/")) {
+    if (url.pathname === "/hive/api/internal/incidents") return hiveIncidentDesk(request, env);
+    if (url.pathname === "/hive" || url.pathname.startsWith("/hive/")) {
       if (["GET", "HEAD"].includes(request.method)) {
-        if (url.pathname === "/atlas" || ["/atlas/", "/atlas/index.html"].includes(url.pathname) && url.searchParams.has("conversation")) {
+        if (url.pathname === "/hive" || ["/hive/", "/hive/index.html"].includes(url.pathname) && url.searchParams.has("conversation")) {
           const id = url.searchParams.get("conversation"), fragment = /^(?:[A-Za-z0-9_-]{1,40}|legacy-(?:[a-f0-9]{2}){1,60}-(?:research|developer|personal|fitness|tasks))$/.test(id || "") ? "#conversations=" + id : url.hash;
-          return new Response(null, { status: 302, headers: { Location: "/atlas/" + fragment, "Cache-Control": "no-store" } });
+          return new Response(null, { status: 302, headers: { Location: "/hive/" + fragment, "Cache-Control": "no-store" } });
         }
-        if (["/atlas/", "/atlas/index.html"].includes(url.pathname)) return roofPage(request, env);
-        if (url.pathname === "/atlas/version") {
-          const release = { build: await atlasBuild(env, request), min: null };
+        if (["/hive/", "/hive/index.html"].includes(url.pathname)) return roofPage(request, env);
+        if (url.pathname === "/hive/version") {
+          const release = { build: await hiveBuild(env, request), min: null };
           const check = url.searchParams.get("check");
           if (check === "runs") release.runsReady = await runTimelineStorage(env);
           if (check === "parallel") release.parallelReady = await parallelResearchStorage(env);
+          if (check === "thread") {
+            const { schemaVersion } = await storageStatus(env);
+            const [thread, receipts] = await Promise.all([threadStorageReady(env, schemaVersion), rideReceiptStorageReady(env, schemaVersion)]);
+            release.threadReady = thread && receipts;
+          }
           return json(release);
         }
-        if (/^\/atlas\/(?:roof|assets)\/[a-z0-9._/-]+\.(?:js|css)$/.test(url.pathname)) return env.ASSETS.fetch(request);
+        if (/^\/hive\/(?:roof|assets)\/[a-z0-9._/-]+\.(?:js|css)$/.test(url.pathname)) return env.ASSETS.fetch(request);
       }
-      return atlas(request, env, { ctx });
+      return hive(request, env, { ctx });
     }
     if (url.origin === "https://os.inflite.ai" && ["GET", "HEAD"].includes(request.method)) {
       const publicPage = /^\/(about|contact)(?:\/(?:index\.html)?)?$/.exec(url.pathname);
@@ -290,20 +298,22 @@ function picture(res) {
 // Which Today is deployed: the build number in its app.js (BUILD), read once per deployment of this Worker, so a page
 // running older code (a copy kept by the phone, say) can tell it's behind
 const appBuild = assetBuild("/app.js");
-const atlasBuild = assetBuild("/atlas/roof/module.js");
+const hiveBuild = assetBuild("/hive/roof/module.js");
 async function version(env, request) {
   return json({ build: await appBuild(env, request), min: null });
 }
 
 export default {
   async scheduled(controller, env, ctx) {
+    env = hiveEnvironment(env);
+    if (env.HIVE_ENABLED === "0") return;
     try { await upgradeReleasedStorage(env); }
-    catch { console.warn(JSON.stringify({event:"atlas_release_migration_failed"})); }
-    if (!env.ATLAS_VERIFY_KEY) return;
+    catch { console.warn(JSON.stringify({event:"hive_release_migration_failed"})); }
+    if (!env.HIVE_VERIFY_KEY) return;
     const verifyAdmin = async owner => {
       try {
         const signal = AbortSignal.timeout(8000);
-        const r = await appFetch(env, "https://account.inflite.ai/api/atlas-admin", {method:"POST",headers:{Authorization:"Bearer "+env.ATLAS_VERIFY_KEY,"Content-Type":"application/json"},body:JSON.stringify({owner}),redirect:"manual",signal});
+        const r = await fetchHiveAccount(env, "https://account.inflite.ai/api/hive-admin", {method:"POST",headers:{Authorization:"Bearer "+env.HIVE_VERIFY_KEY,"Content-Type":"application/json"},body:JSON.stringify({owner}),redirect:"manual",signal});
         if (!r.ok) { r.body?.cancel().catch(() => {}); return null; }
         const body = await bodyUpTo(r,4096,{signal});
         const result = body === null ? null : JSON.parse(body);
@@ -311,11 +321,18 @@ export default {
       } catch { return null; }
     };
     ctx.waitUntil(reconcileCodingBackground(env,{verifyAdmin}));
-    ctx.waitUntil(runAtlasIncidentRepairs(env).catch(() => console.warn(JSON.stringify({ event: "atlas_incident_queue_unavailable" }))));
-    ctx.waitUntil(runDueAtlasAnswers(env,{verifyAdmin}));
-    if (env.ATLAS_AUTONOMY === "1") ctx.waitUntil(runAtlasScheduled(env,{verifyAdmin,execute:args=>executeScheduledAtlas(env,args)}));
+    ctx.waitUntil(runHiveIncidentRepairs(env).catch(() => console.warn(JSON.stringify({ event: "hive_incident_queue_unavailable" }))));
+    ctx.waitUntil(runDueHiveAnswers(env,{verifyAdmin}));
+    if (env.HIVE_AUTONOMY === "1") ctx.waitUntil(runHiveScheduled(env,{verifyAdmin,execute:args=>executeScheduledHive(env,args)}));
   },
   async fetch(request, env, ctx) {
-    return withLocalNotFound(request, env, await worker.fetch(request, env, ctx));
+    env = hiveEnvironment(env);
+    const canonical = canonicalHiveRequest(request);
+    const url = new URL(canonical.url);
+    if (env.HIVE_ENABLED === "0" && /^\/hive(?:[/.]|$)/.test(url.pathname)) return refuse(404, "Not found.");
+    if (canonical !== request && ["GET", "HEAD"].includes(request.method) && ["/hive", "/hive/", "/hive/index.html"].includes(url.pathname)) {
+      return new Response(null, { status: 308, headers: { Location: "/hive/" + url.search + url.hash, "Cache-Control": "no-store" } });
+    }
+    return withLocalNotFound(canonical, env, await worker.fetch(canonical, env, ctx));
   },
 };

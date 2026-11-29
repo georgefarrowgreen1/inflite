@@ -126,7 +126,7 @@ dialog.ifl-sheet { --sheet-inset: var(--ifl-page-gutter, 20px); --sheet-bottom-p
   transform: translateY(var(--drag, 0px)); animation: ifl-sheet-in var(--dur-sheet-in) var(--ease-glide); font: inherit; }
 dialog.ifl-sheet[open] { display: flex; }
 dialog.ifl-sheet[data-app="weather"][data-sheet="credits"] { --sheet-top-gap: 24px; }
-dialog.ifl-sheet[data-sheet="atlas-task-options"] > .ifs-body { padding-block: 8px 0; }
+dialog.ifl-sheet[data-sheet="hive-task-options"] > .ifs-body { padding-block: 8px 0; }
 @media (min-width: 600px) { dialog.ifl-sheet { --sheet-inset: 24px; } }
 /* (the keyboard up, the sheet on it (sheet.js --sheet-foot): no room kept for the home bar, which the keyboard covers) */
 dialog.ifl-sheet.ifs-kb { --sheet-bottom-pad: 8px; padding-bottom: var(--sheet-bottom-pad); }

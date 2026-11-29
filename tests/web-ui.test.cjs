@@ -637,7 +637,7 @@ for (const [app, name, motion, iconPath] of [
   ['people', 'People', 'reduce', '/apps/people.svg'],
   ['notes', 'Notes', 'no-preference', '/apps/notes.svg'],
   ['calendar', 'Calendar', 'reduce', '/apps/calendar.svg'],
-  ['atlas', 'Atlas', 'no-preference', '/atlas.svg'],
+  ['hive', 'Hive', 'no-preference', '/hive.svg'],
 ]) {
   test(`mobile release banner identifies ${name} after an upgrade`, async () => {
     const { ctx, page } = await open({ initialPath: '/?os=1', scheme: 'dark', motion,
@@ -679,41 +679,41 @@ test('mobile release banner stays quiet for seen builds and survives a missing a
     let failedIcons = 0;
     await page.route('**/missing-release-icon.svg', route => { failedIcons++; return route.abort(); });
     const report = version => page.evaluate(async version => {
-      const { REGISTRY: { atlas } } = await import('/roof/router.js');
-      IFL.built('atlas', version, '', { name: atlas.name, icon: '/missing-release-icon.svg' });
+      const { REGISTRY: { hive } } = await import('/roof/router.js');
+      IFL.built('hive', version, '', { name: hive.name, icon: '/missing-release-icon.svg' });
     }, version);
     await report('2.0.1');
     await report('2.0.1');
     await report('2.0.0');
     await page.waitForTimeout(900);
     assert.equal(await page.locator('.ifm-note').count(), 0, 'first use, the same build and an older cached build stay silent');
-    assert.equal(await page.evaluate(() => localStorage.getItem('ifl-build:atlas')), '2.0.1');
+    assert.equal(await page.evaluate(() => localStorage.getItem('ifl-build:hive')), '2.0.1');
     await report('2.0.2');
     const banner = page.locator('.ifm-note.on');
     await banner.waitFor();
-    assert.equal(await banner.locator('b').textContent(), 'Atlas updated');
+    assert.equal(await banner.locator('b').textContent(), 'Hive updated');
     assert.equal(await banner.locator('small').textContent(), 'Now V2.0.2');
     await page.waitForFunction(() => {
       const note = document.querySelector('.ifm-note.on');
       return note && [...note.querySelectorAll('img')].every(img =>
         img.getClientRects().length === 0 || (img.complete && img.naturalWidth > 0));
     }, null, { timeout: 2000 });
-    assert.ok(failedIcons > 0, 'the Atlas icon request failed during this check');
+    assert.ok(failedIcons > 0, 'the Hive icon request failed during this check');
   } finally { await ctx.close(); }
 });
 
-test('Atlas opens saved conversations from the mobile InFlite dock with one header and one composer', async () => {
-  const owner = 'fixture-atlas-owner';
+test('Hive opens saved conversations from the mobile InFlite dock with one header and one composer', async () => {
+  const owner = 'fixture-hive-owner';
   const repository = 'inflite/route-planner', writes = [];
   const conversation = { id: 'friday', title: 'Friday ride', mode: 'research', created_at: day.at };
   const messages = [
     { id: 'ride', mode: 'fitness', prompt: 'What would an easy Friday ride look like?', answer: 'Try a flat, 30-minute loop at a pace where you can hold a conversation. Leave the last five minutes for an easy spin home.', status: 'completed', created_at: day.at },
   ];
-  const apps = { atlas: true, mail: true, fitness: true, weather: true, markets: true };
+  const apps = { hive: true, mail: true, fitness: true, weather: true, markets: true };
   const { page, ctx, errors } = await open({ initialPath: '/?os=1', scheme: 'dark', viewApps: apps, hubApps: apps,
     beforeNavigate: async page => {
-      await page.route('**/atlas/api/**', route => {
-        const path = new URL(route.request().url()).pathname.slice('/atlas/api/'.length);
+      await page.route('**/hive/api/**', route => {
+        const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
         if (route.request().method() !== 'GET') writes.push(path);
         const responses = {
           health: { owner, storage: { ready: true, schemaVersion: 14 }, provider: { keySaved: true, decryptable: true }, github: {}, coding: { ready: true, storageReady: true }, environments: { ready: true }, workspaceContext: { ready: true } },
@@ -722,13 +722,13 @@ test('Atlas opens saved conversations from the mobile InFlite dock with one head
           conversations: { conversations: [conversation] }, 'conversations/friday': { conversation, messages, hasMore: false },
           'conversations/friday/workspace-context': { context: [] }, 'coding/inbox': { runs: [] }, runs: { runs: [] }, alerts: { alerts: [] },
         };
-        return route.fulfill({ headers: { 'X-Atlas-Owner': owner }, json: responses[path] || {} });
+        return route.fulfill({ headers: { 'X-Hive-Owner': owner }, json: responses[path] || {} });
       });
     },
   });
   try {
     await page.locator('.ws-dock-launcher').click();
-    await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Atlas', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Hive', exact: true }).click();
     await page.locator('#hd').getByRole('button', { name: 'Find a conversation' }).click();
     await page.getByRole('dialog', { name: 'Conversations' }).getByRole('button', { name: /Friday ride/ }).click();
     await page.getByText(messages[0].answer, { exact: true }).waitFor();
@@ -736,22 +736,22 @@ test('Atlas opens saved conversations from the mobile InFlite dock with one head
     assert.equal(await page.locator('#hd h1:visible').count(), 1);
     assert.equal(await page.locator('#composer:visible').count(), 1);
     assert.equal(await page.locator('.turn:visible').count(), 1);
-    await page.locator('#hd').getByRole('button', { name: 'Atlas tools' }).waitFor();
+    await page.locator('#hd').getByRole('button', { name: 'Hive tools' }).waitFor();
     await page.locator('#prompt').fill('How did my heart rate compare on my last ride?');
     await page.locator('#prompt').blur();
-    if (process.env.ATLAS_CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_CONVERSATION_SCREENSHOT, caret: 'initial' });
+    if (process.env.HIVE_CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_CONVERSATION_SCREENSHOT, caret: 'initial' });
     await page.getByRole('button', { name: 'Conversation context' }).click();
     const review = page.getByRole('dialog', { name: 'Conversation context' });
     await review.locator('#fitness-consent').waitFor();
     assert.equal(await review.locator('#fitness-consent').isChecked(), false);
-    if (process.env.ATLAS_CONTEXT_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_CONTEXT_SCREENSHOT, caret: 'initial' });
+    if (process.env.HIVE_CONTEXT_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_CONTEXT_SCREENSHOT, caret: 'initial' });
     await review.getByRole('button', { name: 'Close conversation context' }).click();
     await page.locator('#prompt').fill('Fix the elevation calculation in the route-planner repository.');
     await page.getByRole('button', { name: 'Review task', exact: true }).click();
     await review.locator('#repository-discovery').getByText(new RegExp(repository)).waitFor();
     assert.ok(writes.includes('context/resolve'));
     assert.equal(writes.includes('coding/runs'), false);
-    if (process.env.ATLAS_DISCOVERY_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_DISCOVERY_SCREENSHOT, caret: 'initial' });
+    if (process.env.HIVE_DISCOVERY_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_DISCOVERY_SCREENSHOT, caret: 'initial' });
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

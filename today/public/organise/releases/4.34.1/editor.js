@@ -40,8 +40,8 @@ function Je(o, n, s, { current: i, create: h }) {
   E.addEventListener("submit", (l) => {
     l.preventDefault(), S();
   });
-  const N = p("section", { class: "org" }, p("p", { class: "org-muted", text: n === "notes" ? "Review the Atlas draft. Creating it adds it to your Notes." : "Review the Atlas draft. Creating it adds an event to your Calendar." }), E, u, p("div", { class: "org-toolbar" }, y, C));
-  return m = o.sheet.open({ sheet: "atlas-" + n + "-draft", title: n === "notes" ? "Create a note from Atlas" : "Create an event from Atlas", body: N, focus: T, onClose: () => {
+  const N = p("section", { class: "org" }, p("p", { class: "org-muted", text: n === "notes" ? "Review the Hive draft. Creating it adds it to your Notes." : "Review the Hive draft. Creating it adds an event to your Calendar." }), E, u, p("div", { class: "org-toolbar" }, y, C));
+  return m = o.sheet.open({ sheet: "hive-" + n + "-draft", title: n === "notes" ? "Create a note from Hive" : "Create an event from Hive", body: N, focus: T, onClose: () => {
     g = !0;
   } }), m;
 }
@@ -374,8 +374,8 @@ function He({ F: o, kind: n, id: s, value: i, store: h, detail: p, home: L, onSa
     X.append(e, Q);
   }
   if (X.append(qe), p.replaceChildren(...[ye, $, k, M, Le, n === "calendar" ? O("Prepare invitation", () => q({ ...H(), id: s })) : null, X].filter(Boolean)), n === "calendar" && l.some((e) => e.app === "fitness" && /^r-[\w-]{8,64}$/.test(e.id || "")) && o.workspace?.watchesCalendarEvent && o.workspace.watchesCalendarEvent(s).then((e) => {
-    e && c() && p.contains(X) && X.before(O("Open ride plan in Atlas", () => {
-      c() && o.nav.go("/atlas/#ride-watch");
+    e && c() && p.contains(X) && X.before(O("Open ride plan in Hive", () => {
+      c() && o.nav.go("/hive/#ride-watch");
     }));
   }).catch(() => {
   }), n !== "notes" ? le(!d.version || f) : $.hidden = !0, n === "people" && d.version) {
@@ -403,7 +403,7 @@ function He({ F: o, kind: n, id: s, value: i, store: h, detail: p, home: L, onSa
 }
 export {
   He as createEditor,
-  Je as openAtlasDraft,
+  Je as openHiveDraft,
   Ve as openFriendProfile,
   Re as renderPersonProfile
 };

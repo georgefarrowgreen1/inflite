@@ -9,6 +9,8 @@
 // Nothing here but builders through F.ui (data as text only) and custom properties set by setProperty; no storage of
 // its own.
 
+import { canonicalAppId } from "./roof/router.js";
+
 const DAY = 864e5;
 const formats = new Map();
 function fmt(options) {
@@ -18,7 +20,7 @@ function fmt(options) {
 }
 const startOf = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const daysAgo = (at, now) => Math.round((startOf(now) - startOf(at)) / DAY);
-const NAME = { atlas: "Atlas", chat: "Chat", chats: "Chat", weather: "Weather", markets: "Markets", fitness: "Fitness", mail: "Mail", today: "Today", account: "Account" };
+const NAME = { hive: "Hive", chat: "Chat", chats: "Chat", weather: "Weather", markets: "Markets", fitness: "Fitness", mail: "Mail", today: "Today", account: "Account" };
 // (as it's shown, or as VoiceOver says it: "5 minutes ago", "Monday", "7 November")
 export function when(at, now = Date.now(), spoken = false) {
   const s = (now - at) / 1000, days = daysAgo(at, now);
@@ -54,7 +56,7 @@ export function group(list, now = Date.now()) {
 export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown = new Set(), empty = "No notifications", open, clear, more = () => {}, actions = () => [], act = (_n, action) => action.run() }) {
   if (!list.length) return box.replaceChildren(ui.el("div", { class: "ifl-nt-none", role: "status" }, ui.icon("bell"), ui.el("p", { text: empty })));
   const row = (n, ns, st, sub) => {
-    const k = ns.length - 1, isNew = ns.some((x) => fresh.has(x.id)), app = NAME[n.app] || "";
+    const k = ns.length - 1, isNew = ns.some((x) => fresh.has(x.id)), app = NAME[canonicalAppId(n.app)] || "";
     const say = [isNew ? "New" : "", n.title, n.body, [app, when(n.at, now, true)].filter(Boolean).join(", "), k ? `${k} more` : ""].filter(Boolean).join(". ");
     const moreCount = sub ? 0 : st?.rest.length || 0;
     let offered = [];

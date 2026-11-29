@@ -19,7 +19,7 @@ const refs = (m) => !m || !ID.test(m.id || "") || ["trash", "drafts"].includes(m
 
 export function createWorkspace(root, ctx, { current = () => true, ready = async () => {}, resize = () => {} } = {}) {
   const { store, api, logic, fw } = ctx, sdk = fw.workspace, owner = fw.session.user.id;
-  const loadAtlas = () => fw.lazy((q) => import("./atlas.js" + q));
+  const loadHive = () => fw.lazy((q) => import("./hive.js" + q));
   let dead = false, cached = null, listing = null, generation = 0, lastAccess = store.get().access;
   const live = () => !dead && !fw.signal.aborted && current() && fw.session.user.id === owner;
   const active = () => live() && sdk.active() !== false;
@@ -56,7 +56,7 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
         { id: "compose", label: "Compose a message", keywords: ["write", "email", "new mail"], enabled: canUse },
         ...(sdk.files?.open ? [{ id: "compose-attach", label: "Attach a Drive file to a new message", keywords: ["attach", "file", "drive", "email"], enabled: canUse }] : []),
         { id: "reply", label: "Reply to this conversation", keywords: ["reply", "email"], enabled: canUse && ID.test(s.threadId || "") },
-        ...(sdk.handoffs?.can("atlas", "mail-context") ? [{ id: "ask-atlas", label: "Ask Atlas about this conversation", keywords: ["atlas", "summarize", "reply", "agenda"], enabled: canUse && ID.test(s.threadId || "") }] : []),
+        ...(sdk.handoffs?.can("hive", "mail-context") ? [{ id: "ask-hive", label: "Ask Hive about this conversation", keywords: ["hive", "summarize", "reply", "agenda"], enabled: canUse && ID.test(s.threadId || "") }] : []),
         ...(!canUse && s.access && s.access !== "notadmin" ? [{ id: "signin", label: s.access === "signin" ? "Sign in to Mail" : "Confirm it’s you", enabled: true }] : []),
       ] };
   }
@@ -128,21 +128,21 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
     if (!present()) return { ok: false, cancelled: true };
     if (blocked(store.get())) return { ok: false, error: store.get().access === "notadmin" ? "Mail is only available to its owner." : "Open Mail and confirm it’s you to continue." };
     const permitted = () => present() && store.get().access === "ok";
-    let atlas = null;
+    let hive = null;
     if (intent === "handoff") {
       const value = sdk.handoffs?.take(object);
       if (value?.kind === "text") return { ok: !!(await ctx.open.compose({ subject: value.subject, text: value.text, ...(value.to?{to:[{email:value.to}]}:{}) }, permitted)), pending: true };
       if (value?.kind !== "mail-reply") return { ok: false };
-      atlas = value;
+      hive = value;
     }
-    if (intent === "ask-atlas") {
+    if (intent === "ask-hive") {
       const threadId = store.get().threadId;
-      atlas = { id: typeof object === "string" ? object : threadId, threadId };
+      hive = { id: typeof object === "string" ? object : threadId, threadId };
     }
-    if (atlas) {
-      const module = await loadAtlas();
+    if (hive) {
+      const module = await loadHive();
       // The loaded action rechecks this lease before reading or opening Mail.
-      return module.runAtlas(ctx, intent, atlas, permitted);
+      return module.runHive(ctx, intent, hive, permitted);
     }
     if (intent === "compose-attach") {
       if (!sdk.files?.open) return { ok: false, error: "Open Mail in InFlite OS to attach Drive files." };
@@ -208,5 +208,5 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
   }
   fw.signal.addEventListener("abort", destroy, { once: true });
   if (fw.signal.aborted) destroy();
-  return { snapshot, files, run, observeLayout, pauseLayout, destroy, loadAtlas };
+  return { snapshot, files, run, observeLayout, pauseLayout, destroy, loadHive };
 }

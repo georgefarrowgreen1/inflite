@@ -1,0 +1,7 @@
+export const connector = {
+  app: "hive", name: "Hive", icon: "spark", href: "/hive/",
+  sections: [["conversations", "Conversations", "/hive/#conversations"]],
+  files: ["/hive/roof/connector.js", "/hive/roof/module.js", "/hive/roof/template.js", "/hive/roof/native.js", "/hive/assets/app.js", "/hive/assets/style.css", "/hive/roof/workspace.css", "/hive/roof/intent.js", "/hive/roof/repository-context.js"],
+  lazy: ["/hive/roof/activity.js", "/hive/roof/handoffs.js", "/hive/roof/ride-watch.js", "/hive/roof/ride-watch-entries.js", "/hive/roof/follow-through.js"],
+  shares: { screens: "Hive conversations" },
+};

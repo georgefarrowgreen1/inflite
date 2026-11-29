@@ -44,7 +44,7 @@ import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
 export const BUILD = "2.26.1";
-export const NEWS = "Check a reply with Atlas to see outstanding questions and new promises before sending.";
+export const NEWS = "Check a reply with Hive to see outstanding questions and new promises before sending.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);
@@ -416,19 +416,19 @@ export async function mount(root, fw) {
     if (!current()) return;
     const integration = await workspaceReady();
     try {
-      const tools = current() && await integration?.loadAtlas();
+      const tools = current() && await integration?.loadHive();
       if (tools && current()) return await tools.reviewReply(ctx, source, draft, current);
     } catch {
       if (current()) fw.toast("Couldn’t open the reply check. Try again.");
     }
   };
-  ctx.open.atlas = async thread => {
+  ctx.open.hive = async thread => {
     const mine = seen, current = () => here(mine) && canRead() && store.get().threadId === thread?.id;
     if (!current()) return;
     const integration = await workspaceReady();
     if (!current() || !integration) return;
-    const result = await integration.run("ask-atlas", thread.id, { current });
-    if (current() && !result?.ok && !result?.cancelled) fw.toast(result?.error || "Atlas could not open. Try again.");
+    const result = await integration.run("ask-hive", thread.id, { current });
+    if (current() && !result?.ok && !result?.cancelled) fw.toast(result?.error || "Hive could not open. Try again.");
     return result;
   };
   return {

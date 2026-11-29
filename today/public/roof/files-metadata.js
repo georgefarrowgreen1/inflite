@@ -1,13 +1,13 @@
 // Pure, bounded app metadata. No URLs, body bytes or persistent state.
-export const FILE_APPS = Object.freeze(["fitness", "weather", "markets", "chats", "mail", "calendar", "notes", "people", "atlas"]);
-const APPS = new Set(FILE_APPS);
+import { canonicalAppId } from "./router.js";
+export const FILE_APPS = Object.freeze(["fitness", "weather", "markets", "chats", "mail", "calendar", "notes", "people", "hive"]);
 export const FILE_LIMIT = 100;
 const opaque = (v) => typeof v === "string" && /^[\w:-]{1,220}$/.test(v) ? v : null;
 export const fileText = (v, max) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, max) : "";
 const fold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const fileQuery = (v) => fileText(v, 160);
 export function normalizeWorkspaceFile(value, app) {
-  if (!value || !APPS.has(app) || value.app !== app) return null;
+  if (!FILE_APPS.includes(app) || canonicalAppId(value?.app) !== app) return null;
   const id = opaque(value.id), objectId = opaque(value.objectId), intent = opaque(value.intent), name = fileText(value.name, 255);
   const mime = typeof value.mime === "string" && /^[\w.+-]+\/[\w.+-]+$/.test(value.mime) && value.mime.length <= 100 ? value.mime.toLowerCase() : "";
   if (!id || !objectId || !intent || !name || !mime) return null;
