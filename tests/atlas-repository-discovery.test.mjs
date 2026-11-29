@@ -19,18 +19,19 @@ async function fixture(t) {
   const env = { ATLAS_DB:await mf.getD1Database('ATLAS_DB'), ATLAS_ENCRYPTION_KEY:btoa('d'.repeat(32)) };
   await store.upgradeStorage(env);
   await connectGithub(env, 'alice', token, { send:async () => Response.json({ login:'fixture-alice' }) });
-  const github = { calls:[], allowed:true };
+  const github = { calls:[], allowed:true, pages:null };
   const send = async (input, init) => {
     const url = new URL(input);
     assert.equal(url.origin, 'https://api.github.com');
     assert.equal(init.method, 'GET');
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer ' + token);
     github.calls.push(url.pathname);
-    if (url.pathname === '/user/repos') return Response.json([target, other].map(full_name => ({ full_name, private:true })));
+    if (url.pathname === '/user/repos') return Response.json(github.pages ? github.pages[Number(url.searchParams.get('page') || 1)-1] || [] : [target, other].map(full_name => ({ full_name, private:true })));
     if (url.pathname === '/repos/' + target || url.pathname === '/repos/' + other) {
       if (!github.allowed) return Response.json({ message:'not found' }, { status:404 });
       return Response.json({ full_name:url.pathname.slice(7), permissions:{ pull:true } });
     }
+    if (/^\/repos\/[^/]+\/[^/]+$/.test(url.pathname)) return Response.json({message:'not found'},{status:404});
     assert.fail('Unexpected request to ' + url.pathname);
   };
   const headers = {Cookie:'account=abcdefghijklmnopqrstuvwxyz', Origin:origin, 'Content-Type':'application/json', 'X-Inflite':'1'};
@@ -139,4 +140,53 @@ test('coding keeps a selected repository for ordinary short requests and blocks 
   await assert.rejects(() => verifyCodingRepository(env,'alice',target,'Fix the ledger repo',{send}), {code:'coding_repository_mismatch'});
   assert.deepEqual(github.calls, []);
   assert.equal(await env.ATLAS_DB.prepare('SELECT count(*) FROM atlas_requests').first('count(*)'), 0);
+});
+
+
+test('repository discovery reads later pages before declaring a short name unique', async t => {
+  const { env, github, preview } = await fixture(t);
+  github.pages = [Array.from({length:100},(_,index)=>({full_name:index ? 'acme/filler-'+index : target})),[{full_name:'another/atlas'}]];
+  const resolution=(await(await preview({prompt:'Review the Atlas repository',mode:'developer'})).json()).resolution;
+  assert.equal(resolution.status,'ambiguous');assert.deepEqual(resolution.candidates,[target,'another/atlas']);
+  assert.deepEqual(github.calls,['/user/repos','/user/repos']);
+  assert.equal(await env.ATLAS_DB.prepare('SELECT count(*) FROM atlas_requests').first('count(*)'),0);
+});
+
+test('a bounded incomplete catalog cannot auto-select a short name or sole visible repository', async t => {
+  const { env, github, preview, send } = await fixture(t);
+  github.pages=Array.from({length:3},()=>Array.from({length:100},()=>({full_name:target})));
+  for(const prompt of ['Review the Atlas repository','Inspect my repository.']){
+    github.calls.length=0;
+    const resolution=(await(await preview({prompt,mode:'developer'})).json()).resolution;
+    assert.equal(resolution.status,'ambiguous');assert.equal(resolution.evidence,'catalog-incomplete');assert.equal(resolution.repository,null);
+    assert.deepEqual(github.calls,['/user/repos','/user/repos','/user/repos']);
+  }
+  const conversation=await store.createConversation(env,'alice',{mode:'personal'});
+  await assert.rejects(()=>resolveChatWorkspace(env,'alice',conversation,{prompt:'Review the Atlas repository',mode:'developer',send}),{code:'repository_ambiguous',status:409});
+  assert.equal(await env.ATLAS_DB.prepare('SELECT count(*) FROM atlas_requests').first('count(*)'),0);
+});
+
+test('pinned, manual and fully qualified repositories outside the bounded catalog remain access verified', async t => {
+  const { env, github, send, preview }=await fixture(t);
+  github.pages=Array.from({length:3},(_,page)=>Array.from({length:100},(_,index)=>({full_name:'acme/filler-'+(page*100+index)})));
+  const bound=await store.createConversation(env,'alice',{mode:'developer',repository:target});
+  for(const prompt of ['Inspect the README.','Review the Atlas repository']){
+    github.calls.length=0;
+    assert.deepEqual(await resolveChatWorkspace(env,'alice',bound,{prompt,mode:'developer',send}),{mode:'developer',repository:target});
+    assert.deepEqual(github.calls,['/user/repos','/user/repos','/user/repos','/repos/'+target]);
+  }
+  for(const body of [{prompt:'Review acme/atlas',mode:'developer'},{prompt:'Inspect my repository.',mode:'developer',repository:target}]){
+    github.calls.length=0;const resolution=(await(await preview(body)).json()).resolution;
+    assert.equal(resolution.status,'found');assert.equal(resolution.repository,target);
+    assert.deepEqual(github.calls,['/user/repos','/user/repos','/user/repos','/repos/'+target]);
+  }
+  const thread=await store.createConversation(env,'alice',{mode:'personal'});
+  await store.createMessage(env,'alice',thread.id,{id:'outside-catalog-context',prompt:'Prior review',status:'completed',turn:{mode:'developer',repository:target}});
+  assert.deepEqual(await resolveChatWorkspace(env,'alice',thread,{prompt:'What about the tests?',mode:'developer',send}),{mode:'developer',repository:target});
+  assert.equal(await verifyCodingRepository(env,'alice',target,'Fix login',{send}),target,'a manually chosen coding target remains verified despite the catalog cap');
+  await assert.rejects(()=>verifyCodingRepository(env,'alice',target,'Fix the ledger repo',{send}),{code:'coding_repository_mismatch'});
+  github.allowed=false;
+  const missing=(await(await preview({prompt:'Review acme/atlas',mode:'developer'})).json()).resolution;
+  assert.equal(missing.status,'missing');assert.deepEqual(missing.candidates,[]);assert.deepEqual(missing.requested,[]);
+  github.calls.length=0;assert.deepEqual(await resolveChatWorkspace(env,'alice',bound,{prompt:'Explain the example.',send}),{mode:'developer',repository:target});assert.deepEqual(github.calls,[]);
 });

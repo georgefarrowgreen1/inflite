@@ -38,8 +38,19 @@ async function discover(env, owner, conversation, body, options) {
   if (!shouldResolveRepository(selection)) {
     return resolveRepositoryContext({ ...selection, repositories: [], connected: false });
   }
-  const catalog = await listRepositories(env, owner, options);
-  const resolution = resolveRepositoryContext({ ...selection, repositories: catalog.repositories, connected: catalog.connected });
+  const catalog = await listRepositories(env, owner, { ...options, discoverAll: true });
+  // Exact user choices and explicit full names need not be present in a
+  // bounded listing. They are only candidates here: the final target still
+  // passes the current owner's repository access check below.
+  const hints = resolveRepositoryContext({ ...selection, repositories: [], connected: false });
+  const exact = [selection.boundRepository, selection.selectedRepository, selection.recentRepository,
+    ...hints.requested.filter(name => name.includes('/'))].filter(Boolean);
+  const resolution = resolveRepositoryContext({ ...selection, repositories: [...catalog.repositories, ...exact], connected: catalog.connected });
+  const chosen = [selection.boundRepository, selection.selectedRepository].some(name => name && name.toLowerCase() === resolution.repository?.toLowerCase());
+  if (catalog.complete === false && !chosen && ['short-name', 'only-connected'].includes(resolution.evidence)) {
+    return { ...resolution, status: 'ambiguous', evidence: 'catalog-incomplete', repository: null,
+      candidates: resolution.repository ? [resolution.repository] : resolution.candidates };
+  }
   if (resolution.status === 'missing') return { ...resolution, candidates: [], requested: [] };
   if (resolution.status !== 'found') return resolution;
   try {
@@ -93,7 +104,7 @@ export async function verifyCodingRepository(env, owner, repository, prompt, opt
   // reject a conflict. It never chooses a different repository for a write.
   const repositories = [repository];
   if (mayNameAnotherRepository(prompt, repository)) {
-    const catalog = await listRepositories(env, owner, options);
+    const catalog = await listRepositories(env, owner, { ...options, discoverAll: true });
     repositories.push(...catalog.repositories);
   }
   const choice = resolveRepositoryContext({ prompt, mode: 'developer', previousMode: 'developer',

@@ -159,10 +159,23 @@ export async function verifyRepository(env, owner, repository, options = {}) {
 
 export async function listRepositories(env, owner, options = {}) {
   const saved = await integration(env, owner);
-  if (!saved) return { connected: false, login: null, repositories: PUBLIC_REPOS.map(full_name => ({ full_name, private: false })) };
-  const repos = await githubFetch('/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member', { ...options, token: saved.token });
-  if (!Array.isArray(repos)) throw failure('github_response_invalid', 'GitHub could not list the repositories.', 502);
-  return { connected: true, login: saved.metadata.login, repositories: repos.slice(0,100).filter(r => r && typeof r.full_name === 'string').map(r => ({ full_name: r.full_name, private: !!r.private, default_branch: r.default_branch })) };
+  if (!saved) return { connected: false, complete: true, login: null, repositories: PUBLIC_REPOS.map(full_name => ({ full_name, private: false })) };
+  const repositories = new Map();
+  let complete = false;
+  const maxPages = options.discoverAll === true ? 3 : 1;
+  // Bound metadata work and memory. A full final page is not proof that the
+  // catalog is complete; callers must not infer a unique short name from it.
+  for (let page = 1; page <= maxPages; page++) {
+    const repos = await githubFetch('/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member&page=' + page, { ...options, token: saved.token, limit: 2 * 1024 * 1024 });
+    if (!Array.isArray(repos) || repos.length > 100) throw failure('github_response_invalid', 'GitHub could not list the repositories.', 502);
+    for (const row of repos) {
+      if (!row || typeof row.full_name !== 'string') continue;
+      try { safeRepository(row.full_name); } catch { continue; }
+      if (!repositories.has(row.full_name.toLowerCase())) repositories.set(row.full_name.toLowerCase(), { full_name: row.full_name, private: !!row.private, default_branch: row.default_branch });
+    }
+    if (repos.length < 100) { complete = true; break; }
+  }
+  return { connected: true, complete, login: saved.metadata.login, repositories: [...repositories.values()] };
 }
 
 async function resolveRef(repository, ref, repo, opts) {
