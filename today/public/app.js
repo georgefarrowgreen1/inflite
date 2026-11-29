@@ -18,9 +18,9 @@ import { createResumeState, RESUME_PREFIX } from "/roof/restore.js";
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "4.63.1";
+const BUILD = "4.63.2";
 // (what's new in it, said once it's in)
-const NEWS = "Plan a watched ride with Atlas across Fitness, Weather and Calendar.";
+const NEWS = "Update banners show each app’s name and icon.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
 const OS_FILES = ["/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.34.1/store.js","/os.webmanifest"];
@@ -129,10 +129,15 @@ const IFL = (() => {
   const sayEl = el("p", "ifm-say"); sayEl.setAttribute("role", "status"); sayEl.setAttribute("aria-live", "polite");
   document.body?.append(sayEl);
   let noteEl = null, noteT = 0;
-  function note(app, title, sub) {
+  function note(app, title, sub, artwork = iconUrl(app)) {
     noteEl?.remove();
     clearTimeout(noteT);
-    const img = el("img", "ifm-note-ic"); img.src = iconUrl(app); img.alt = "";
+    const img = artwork ? el("img", "ifm-note-ic") : null;
+    if (img) {
+      img.alt = "";
+      img.addEventListener("error", () => img.remove(), { once: true });
+      img.src = artwork;
+    }
     noteEl = el("div", "ifm-note", img, el("span", "ifm-note-tx", el("b", "", title), sub ? el("small", "", sub) : null));
     document.body.append(noteEl);
     if (!sayEl.isConnected) document.body.append(sayEl);
@@ -198,10 +203,22 @@ const IFL = (() => {
   }
   // this app's version, as it opens: said once if it's new since last time, with what's new in it (news: a line, set
   // beside the app's version with each one that goes out)
-  function built(app, build, news) {
-    let was = null;
-    try { was = localStorage.getItem(`ifl-build:${app}`); localStorage.setItem(`ifl-build:${app}`, build); } catch (_) {}
-    if (was && was !== build) setTimeout(() => note(app, `${NAME[app]} updated`, news ? `V${build} · ${news}` : `Now V${build}`), 600);
+  function built(app, build, news, identity = {}) {
+    const valid = value => typeof value === "string" && /^\d+(?:\.\d+){1,2}$/.test(value);
+    if (!valid(build)) return;
+    const key = `ifl-build:${app}`;
+    let was;
+    try {
+      was = localStorage.getItem(key);
+      if (valid(was) && !older(was, build)) return;
+      localStorage.setItem(key, build);
+    } catch (_) { return; }
+    if (!valid(was)) return;
+    const title = identity.name || NAME[APP_AS[app] || app] || "InFlite";
+    setTimeout(() => {
+      try { if (localStorage.getItem(key) !== build) return; } catch (_) { return; }
+      note(app, `${title} updated`, news ? `V${build} · ${news}` : `Now V${build}`, identity.icon);
+    }, 600);
   }
 
   // ---- updates, the same in every app ----
@@ -2269,7 +2286,7 @@ const youCtx = (task) => {
     life: hostAction(async (host, action) => { const life = await host.life(); if (task.active()) return life?.[action]?.(); }),
     remembered: hostAction(host => host.remembered()),
     frame: task.frame, go: (path) => task.active() && task.frame.nav.go(path), href: (app, section) => app === "atlas" ? "/atlas/" + (section ? "#" + section : "") : IFL.hub.href(app, section),
-    icon: (app) => { try { return app === "atlas" ? "/atlas.svg" : IFL.iconUrl(app) || ""; } catch { return ""; } },
+    icon: (app) => { try { return REGISTRY[app]?.icon || IFL.iconUrl(app) || ""; } catch { return ""; } },
   };
 };
 

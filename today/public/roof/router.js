@@ -3,7 +3,7 @@ const fz = (o) => Object.freeze(o);
 const secs = (l) => fz(l.map((s) => fz(s)));
 export const REGISTRY = fz({
   atlas: fz({
-    app: "atlas", name: "Atlas", path: "/atlas/",
+    app: "atlas", name: "Atlas", icon: "/atlas.svg", path: "/atlas/",
     entry: "/atlas/roof/module.js", connector: "/atlas/roof/connector.js",
     css: fz(["/atlas/assets/style.css"]),
     sections: secs([["conversations", "Conversations"], ["tasks", "Tasks"], ["environments", "Environments"], ["briefs", "Briefs"], ["settings", "Settings"]]),

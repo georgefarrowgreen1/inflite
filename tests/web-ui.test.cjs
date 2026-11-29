@@ -633,6 +633,75 @@ async function save(page, name) {
   await page.screenshot({ path: `${out}/sample-${name}.png`, fullPage: true, caret: 'initial' });
 }
 
+for (const [app, name, motion, iconPath] of [
+  ['people', 'People', 'reduce', '/apps/people.svg'],
+  ['notes', 'Notes', 'no-preference', '/apps/notes.svg'],
+  ['calendar', 'Calendar', 'reduce', '/apps/calendar.svg'],
+  ['atlas', 'Atlas', 'no-preference', '/atlas.svg'],
+]) {
+  test(`mobile release banner identifies ${name} after an upgrade`, async () => {
+    const { ctx, page } = await open({ initialPath: '/?os=1', scheme: 'dark', motion,
+      viewApps: { mail: true, [app]: true }, hubApps: { [app]: true } });
+    try {
+      await page.evaluate(app => localStorage.setItem('ifl-build:' + app, '1.0.0'), app);
+      await page.locator('.ws-dock-launcher').click();
+      await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name, exact: true }).click();
+      const banner = page.locator('.ifm-note.on');
+      await banner.waitFor({ timeout: 6000 });
+      const release = await page.evaluate(async app => {
+        const { REGISTRY } = await import('/roof/router.js');
+        const { BUILD, NEWS } = await import(REGISTRY[app].entry);
+        return { build: BUILD, details: NEWS ? `V${BUILD} · ${NEWS}` : `Now V${BUILD}` };
+      }, app);
+      assert.equal(await banner.locator('b').textContent(), name + ' updated');
+      assert.equal(await banner.locator('small').textContent(), release.details);
+      const announcement = page.locator('[role=status][aria-live=polite]').filter({ hasText: name + ' updated' });
+      assert.equal(await announcement.textContent(), name + ' updated. ' + release.details);
+      assert.equal(await page.evaluate(app => localStorage.getItem('ifl-build:' + app), app), release.build);
+      const icon = banner.locator('img');
+      assert.equal(await icon.getAttribute('src'), iconPath);
+      await icon.evaluate(img => img.decode());
+      await banner.evaluate(async el => { await Promise.allSettled(el.getAnimations().map(a => a.finished)); });
+      const box = await banner.boundingBox(), dock = await page.locator('.ws-dock').boundingBox();
+      const iconBox = await icon.boundingBox();
+      assert.ok(iconBox.width >= 28 && Math.abs(iconBox.width - iconBox.height) < 1, 'the icon stays square alongside long release notes');
+      const width = page.viewportSize().width;
+      assert.ok(Math.abs((box.x + box.width / 2) - width / 2) <= 2, 'the banner is centred at the chosen motion setting');
+      assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= dock.y, 'the banner fits above the dock');
+      await save(page, 'release-banner-' + app);
+    } finally { await ctx.close(); }
+  });
+}
+
+test('mobile release banner stays quiet for seen builds and survives a missing app icon', async () => {
+  const { ctx, page } = await open({ initialPath: '/?os=1' });
+  try {
+    let failedIcons = 0;
+    await page.route('**/missing-release-icon.svg', route => { failedIcons++; return route.abort(); });
+    const report = version => page.evaluate(async version => {
+      const { REGISTRY: { atlas } } = await import('/roof/router.js');
+      IFL.built('atlas', version, '', { name: atlas.name, icon: '/missing-release-icon.svg' });
+    }, version);
+    await report('2.0.1');
+    await report('2.0.1');
+    await report('2.0.0');
+    await page.waitForTimeout(900);
+    assert.equal(await page.locator('.ifm-note').count(), 0, 'first use, the same build and an older cached build stay silent');
+    assert.equal(await page.evaluate(() => localStorage.getItem('ifl-build:atlas')), '2.0.1');
+    await report('2.0.2');
+    const banner = page.locator('.ifm-note.on');
+    await banner.waitFor();
+    assert.equal(await banner.locator('b').textContent(), 'Atlas updated');
+    assert.equal(await banner.locator('small').textContent(), 'Now V2.0.2');
+    await page.waitForFunction(() => {
+      const note = document.querySelector('.ifm-note.on');
+      return note && [...note.querySelectorAll('img')].every(img =>
+        img.getClientRects().length === 0 || (img.complete && img.naturalWidth > 0));
+    }, null, { timeout: 2000 });
+    assert.ok(failedIcons > 0, 'the Atlas icon request failed during this check');
+  } finally { await ctx.close(); }
+});
+
 async function settleLayout(page) {
   await page.locator('#today.today-packed').waitFor();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
