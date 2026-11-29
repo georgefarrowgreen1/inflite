@@ -405,6 +405,8 @@ test('mobile Atlas keeps the draft and exposes history, tasks and environment ac
     await history.waitFor({ state: 'hidden' });
     const tasks = await openNativeTool(t, 'inbox');
     await tasks.getByText(run.prompt, { exact: true }).waitFor();
+    await tasks.getByLabel('Status').selectOption('active');
+    await eventually(() => assert.ok(t.fixture.requests.some(call => call.path === 'runs' && new URLSearchParams(call.search).get('filter') === 'active')));
     await closeTool(tasks);
     const cloud = await openNativeTool(t, 'environments');
     await cloud.getByRole('button', { name: 'Edit Atlas development' }).click();
