@@ -2,8 +2,8 @@ import { atlasMarkup } from "./template.js";
 import { createAtlasClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.9.1";
-export const NEWS = "Stay in one conversation while Atlas switches between research, code, fitness and planning.";
+export const BUILD = "2.10.1";
+export const NEWS = "Atlas finds matching repositories and named InFlite sources from your message.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

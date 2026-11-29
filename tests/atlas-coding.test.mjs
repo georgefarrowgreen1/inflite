@@ -300,10 +300,16 @@ test('a running incident repair stops without collecting or publishing changes w
   ]);
 });
 
+async function repositoryMetadata(input, init) {
+  assert.equal(new URL(input).href, 'https://api.github.com/repos/' + REPOSITORY);
+  assert.equal(init.method, 'GET');
+  return json({ full_name: REPOSITORY, permissions: { pull: true } });
+}
+
 async function newRun(env, patch = {}, options = {}) {
   const conversation = await store.createConversation(env, OWNER, { title: 'Coding fixture', mode: 'developer', repository: REPOSITORY });
   const requestId = uid();
-  const started = await coding.startCodingRun(env, OWNER, { conversationId: conversation.id, requestId, prompt: 'Improve the fixture and run its focused checks.', ...options });
+  const started = await coding.startCodingRun(env, OWNER, { conversationId: conversation.id, requestId, prompt: 'Improve the fixture and run its focused checks.', ...options }, { send: repositoryMetadata });
   const before = 'export const value = 1;\n';
   const manifest = { version: 1, runId: started.id, revision: 1, repository: REPOSITORY, baseSha: BASE, baseBranch: 'main', baseTreeSha: TREE, files: [{ path: 'src/value.js', mode: '100644', size: textBytes(before).length, sha: await repositoryBlobSha(textBytes(before)) }], excluded: [] };
   const run = await patchRun(env, started.id, { phase: 'create_ready', base_branch: 'main', base_sha: BASE, base_tree_sha: TREE, manifest_json: JSON.stringify(manifest), input_file_id: 'file_fixture', ...patch });
@@ -447,7 +453,7 @@ test('recovering an expired coding workspace restores the saved revision once ac
   assert.equal((await route(env, '/coding/runs', { method: 'POST', body, admin: false })).status, 403);
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, restoreRevision: 2 }), { code: 'coding_checkpoint_changed' });
   assert.equal(await store.getRequest(env, OWNER, body.requestId), null);
-  const started = await coding.startCodingRun(env, OWNER, body);
+  const started = await coding.startCodingRun(env, OWNER, body, { send: repositoryMetadata });
   assert.equal((await coding.startCodingRun(env, OWNER, body)).id, started.id);
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, restoreRevision: null }), { code: 'request_id_reused' });
 
@@ -581,7 +587,7 @@ test('a stopped publisher with an expired lease releases its conversation withou
   assert.equal(stopped.status, 'cancelled');
   assert.match(stopped.publicationBlocked, /stopped/);
   assert.equal((await route(env, runPath + '/publish', { method: 'POST', body: { confirm: true, revision: 1 } })).status, 409);
-  const next = await route(env, '/coding/runs', { method: 'POST', body: { conversationId: f.conversation.id, requestId: uid(), prompt: 'Continue with a separate review.' } });
+  const next = await route(env, '/coding/runs', { method: 'POST', send: repositoryMetadata, body: { conversationId: f.conversation.id, requestId: uid(), prompt: 'Continue with a separate review.' } });
   assert.equal(next.status, 202);
   assert.equal(next.value.run.status, 'preparing');
 });
@@ -1048,7 +1054,7 @@ test('hosted coding orchestration uses persistent owner-scoped state and real pr
     const requestId = uid(), body = { conversationId: f.conversation.id, requestId, prompt: 'Retry with a refined instruction', retryFromRunId: f.run.id };
     await assert.rejects(() => coding.startCodingRun(env, OWNER, { ...body, environmentId: null }), { code: 'coding_retry_environment_changed' });
     assert.equal(await store.getRequest(env, OWNER, requestId), null, 'an explicit default selection cannot replace the frozen saved environment');
-    const retried = await coding.startCodingRun(env, OWNER, body);
+    const retried = await coding.startCodingRun(env, OWNER, body, { send: repositoryMetadata });
     assert.notEqual(retried.id, f.run.id);
     assert.equal(retried.retryFromRunId, f.run.id);
     assert.equal(retried.environment.name, 'Original recipe');
@@ -1174,11 +1180,15 @@ test('a coding turn in an ordinary conversation captures its explicitly chosen r
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY, environmentId: wrongEnvironment.id }), { code: 'environment_repository_mismatch' });
   const bound = await store.createConversation(env, OWNER, { mode: 'developer', repository: REPOSITORY });
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, conversationId: bound.id, repository: other }), { code: 'coding_repository_mismatch' });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, conversationId: bound.id, prompt: 'Fix the bug in owner/another-project.' }), { code: 'coding_repository_mismatch' });
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY }, { incident: { budgetCents: 1 } }), { code: 'repair_scope_blocked' });
   await assert.rejects(coding.startCodingRun(env, 'other-owner', { ...body, repository: REPOSITORY }), { code: 'not_found' });
+  await assert.rejects(coding.startCodingRun(env, OWNER, { ...body, repository: REPOSITORY }, {
+    send: async () => Response.json({ message: 'not found' }, { status: 404 })
+  }), { code: 'github_not_found' });
   assert.equal(await reserved(), 0);
 
-  const started = await route(env, '/coding/runs', { method: 'POST', body: { ...body, repository: REPOSITORY } });
+  const started = await route(env, '/coding/runs', { method: 'POST', body: { ...body, repository: REPOSITORY }, send: repositoryMetadata });
   assert.equal(started.status, 202);
   const { run } = started.value;
   assert.equal((await route(env, '/coding/runs?conversationId=' + conversation.id)).value.runs[0].id, run.id);
@@ -1195,7 +1205,7 @@ test('a coding turn in an ordinary conversation captures its explicitly chosen r
   await patchRun(env, run.id, { status: 'failed', phase: 'done', finished_at: Date.now() });
   const restart = { ...body, requestId: uid(), retryFromRunId: run.id };
   await assert.rejects(coding.startCodingRun(env, OWNER, { ...restart, repository: other }), { code: 'coding_retry_mismatch' });
-  const second = await coding.startCodingRun(env, OWNER, restart);
+  const second = await coding.startCodingRun(env, OWNER, restart, { send: repositoryMetadata });
   assert.equal(second.repository, REPOSITORY);
   assert.equal(second.retryFromRunId, run.id);
   assert.equal((await coding.startCodingRun(env, OWNER, restart)).id, second.id);

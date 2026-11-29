@@ -17,6 +17,9 @@ const clean = (value, max) => typeof value === 'string' ? value.replace(/[\u0000
 export function projectError(code, message, status = 400) { throw Object.assign(new Error(message), { code, status }); }
 const missing = () => projectError('source_not_found', 'The selected source is no longer available.', 404);
 const unavailable = () => projectError('source_unavailable', 'The source could not be verified. Try again shortly.', 503);
+function requireCompleteResult(count, options) {
+  if (options?.requireCompleteSearch && count >= MAX_THREADS) projectError('source_title_ambiguous', 'Too many titles match this search. Choose the source in the Atlas source picker.', 409);
+}
 const stamp = value => Math.max(0, Number(value) || 0);
 
 function reference(kind, id, title, updatedAt) {
@@ -71,11 +74,13 @@ export async function listProjectSources(env, owner, kind, query, options) {
   if (q.length > 160) projectError('source_query_invalid', 'Shorten the search to 160 characters.');
   if (kind === 'atlas') {
     const { results } = await env.ATLAS_DB.prepare('SELECT id,title,updated_at FROM atlas_conversations WHERE owner=? AND archived=0 AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC,id LIMIT ?').bind(owner, q, MAX_THREADS).all();
+    requireCompleteResult(results.length, options);
     return results.filter(r => (typeof r.id === 'string' && ids.atlas.test(r.id))).map(r => reference(kind, r.id, r.title, r.updated_at));
   }
   if (kind === 'notes') {
     const notes = await notesJson(env, owner, options, { method: 'POST', path: 'today/organise/list', body: JSON.stringify({ kind, q, limit: MAX_THREADS, projection: 'reference' }) });
     if (!Array.isArray(notes?.records)) unavailable();
+    requireCompleteResult(notes.records.length, options);
     return notes.records.filter(r => r?.kind === 'notes' && typeof r.id === 'string' && ids.notes.test(r.id)).slice(0, MAX_THREADS).map(r => reference(kind, r.id, r.title, r.updatedAt));
   }
   await mailOwner(env, owner, options);
@@ -84,13 +89,15 @@ export async function listProjectSources(env, owner, kind, query, options) {
     ? await mailJson(env, options.request, '/api/threads/search', { ...options, threadSearch: { ...projection, q } })
     : await mailJson(env, options.request, '/api/threads?projection=reference&limit=' + MAX_THREADS, options);
   if (result.projection !== 'reference' || !Array.isArray(result.threads)) unavailable();
+  requireCompleteResult(result.threads.length, options);
   return result.threads.filter(row => typeof row?.id === 'string' && ids.mail.test(row.id)).slice(0, MAX_THREADS)
     .map(row => reference(kind, row.id, row.subject, row.date));
 }
-async function atlasSource(env, owner, id) {
+async function atlasSource(env, owner, id, options) {
   const row = await env.ATLAS_DB.prepare('SELECT id,title,updated_at FROM atlas_conversations WHERE owner=? AND id=?').bind(owner, id).first();
   if (!row) missing();
   const source = reference('atlas', id, row.title, row.updated_at);
+  options?.verifySourceTitle?.(source.title);
   const { results } = await env.ATLAS_DB.prepare("SELECT id,substr(prompt,1,4001) AS prompt,substr(answer,1,4001) AS answer,created_at,updated_at FROM atlas_turns WHERE owner=? AND conversation_id=? AND status='completed' ORDER BY created_at DESC,id DESC LIMIT 7").bind(owner, id).all();
   let truncated = results.length > 6;
   const entries = [];
@@ -109,6 +116,7 @@ async function noteSource(env, owner, id, options) {
   const note = result?.record;
   if (!note || note.id !== id || note.kind !== 'notes') unavailable();
   const source = reference('notes', id, note.title, note.updatedAt);
+  options.verifySourceTitle?.(source.title);
   const lines = [note.text || '', ...(note.checklist || []).map(c => (c.done ? '[x] ' : '[ ] ') + c.text)];
   const content = lines.join('\n').trim(), text = clean(content, 12000);
   return { ...source, text, truncated: content.length > 12000, entries: [{ role: 'unknown', speaker: null, text, at: source.updatedAt, messageId: id, url: source.url, textTruncated: content.length > 12000 }] };
@@ -132,6 +140,7 @@ async function mailSource(env, owner, id, options) {
     .sort((a, b) => stamp(b.date) - stamp(a.date));
   if (!messages.length) missing();
   const source = reference('mail', id, thread.subject, Math.max(stamp(thread.date), stamp(messages[0].date)));
+  options.verifySourceTitle?.(source.title);
   let truncated = Boolean(thread.nextAfter || messages.length > MAX_MESSAGES);
   const selected = messages.slice(0, MAX_MESSAGES).reverse();
   const entries = await Promise.all(selected.map(async meta => {
@@ -164,7 +173,7 @@ export async function verifyProjectSourceAccess(env, owner, ref, options) {
 export async function resolveProjectSource(env, owner, ref, options) {
   validateRef(ref);
   switch (ref.kind) {
-    case 'atlas': return atlasSource(env, owner, ref.id);
+    case 'atlas': return atlasSource(env, owner, ref.id, options);
     case 'notes': return noteSource(env, owner, ref.id, options);
     case 'mail': return mailSource(env, owner, ref.id, options);
   }

@@ -150,12 +150,19 @@ async function repositoryAccess(env, owner, repository, options = {}) {
   return { repo, opts, saved };
 }
 
+// Verify a current account-scoped read without fetching trees, files, or issues.
+export async function verifyRepository(env, owner, repository, options = {}) {
+  const { repo } = await repositoryAccess(env, owner, repository, { ...options, limit: 131072 });
+  if (repo.permissions?.pull === false || repo.disabled === true) throw failure('repository_not_allowed', 'That repository is unavailable to this connection.', 403);
+  return safeRepository(repo.full_name);
+}
+
 export async function listRepositories(env, owner, options = {}) {
   const saved = await integration(env, owner);
   if (!saved) return { connected: false, login: null, repositories: PUBLIC_REPOS.map(full_name => ({ full_name, private: false })) };
   const repos = await githubFetch('/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member', { ...options, token: saved.token });
   if (!Array.isArray(repos)) throw failure('github_response_invalid', 'GitHub could not list the repositories.', 502);
-  return { connected: true, login: saved.metadata.login, repositories: repos.map(r => ({ full_name: r.full_name, private: !!r.private, default_branch: r.default_branch })).filter(r => typeof r.full_name === 'string') };
+  return { connected: true, login: saved.metadata.login, repositories: repos.slice(0,100).filter(r => r && typeof r.full_name === 'string').map(r => ({ full_name: r.full_name, private: !!r.private, default_branch: r.default_branch })) };
 }
 
 async function resolveRef(repository, ref, repo, opts) {

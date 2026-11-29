@@ -1,3 +1,4 @@
+import { privateSourceRequest, requireInteractiveSource } from './atlas-private-source.js';
 import { AtlasStoreError, cancelRequest, finishMessage, finishRequest, getConversation, getMessage, getRequest } from './atlas-store.js';
 import { requestIdentifier, runAtlasPrompt } from './atlas-chat.js';
 import { answerWorkspace, requestsPublicResearch } from './atlas-turn.js';
@@ -28,6 +29,7 @@ function readInput(body, conversation) {
   if (typeof body.prompt !== 'string' || !body.prompt.trim() || body.prompt.length > 12000) {
     fail('prompt_invalid', 'Enter a prompt of up to 12,000 characters.', 400);
   }
+  requireInteractiveSource(privateSourceRequest(body.prompt), { background:true });
   const turn = answerWorkspace(conversation, body);
   const includeFitness = body.includeFitness === true;
   if (includeFitness && turn.mode !== 'fitness') {
@@ -223,6 +225,7 @@ async function executeJob(env, candidate, { verifyAdmin, send, clock }) {
   let outcome;
   try {
     const input = JSON.parse(job.input_json);
+    requireInteractiveSource(privateSourceRequest(input.prompt), { background:true });
     const signal = AbortSignal.timeout(EXECUTION_MS);
     let researchEvidence;
     if (input.plan === PARALLEL_RESEARCH) {

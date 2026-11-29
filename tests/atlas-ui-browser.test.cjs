@@ -137,6 +137,11 @@ async function open(options = {}) {
     if (path === 'provider/test') { fixture.tested = true; return reply({ ok: true, model: fixture.model, checkedAt: now, usage: {} }); }
     if (path === 'github') return reply({ connected: method !== 'DELETE' });
     if (path === 'repositories') return reply({ connected: true, repositories: [{ full_name: 'fixture/atlas', private: true }] });
+    if (path === 'context/resolve' && method === 'POST') {
+      const binding = fixture.conversations.find(c => c.id === body.conversationId)?.repository;
+      return reply({ resolution: { status: 'found', repository: body.repository || binding || 'fixture/atlas',
+        evidence: body.repository ? 'selection' : binding ? 'binding' : 'only-connected', candidates: [], requested: [] } });
+    }
     if (path === 'repositories/tree') return reply({ repository: 'fixture/atlas', ref: 'a'.repeat(40), files: [{ path: 'src/app.js', sha: 'b'.repeat(40), size: 120 }, { path: 'README.md', sha: 'c'.repeat(40), size: 40 }] });
     if (path === 'repositories/pulls') return reply({ pulls: [{ number: 12, title: 'Improve Atlas', head_sha: 'a'.repeat(40), base_sha: 'b'.repeat(40), url: 'https://github.com/fixture/atlas/pull/12' }] });
     if (path === 'repositories/jobs') return reply({ jobs: [{ id: 44, name: 'Build', status: 'completed', conclusion: 'failure', head_sha: 'a'.repeat(40) }] });
@@ -707,6 +712,215 @@ test('one Atlas conversation routes each message independently and shares privat
   } finally { await t.close(); }
 });
 
+const routeRepo = 'fixture/route-planner', otherRouteRepo = 'club/route-planner';
+const repoResolution = (repository, evidence = 'full-name') => ({
+  status: 'found', repository, evidence, candidates: [], requested: [],
+});
+function discoveryFixture(resolveScope) {
+  return { overrides: new Map([
+    ['GET repositories', ({ reply }) => reply({ connected: true, repositories: [routeRepo, otherRouteRepo].map(full_name => ({ full_name, private: true })) })],
+    ['POST context/resolve', resolveScope],
+  ]) };
+}
+
+test('Atlas discovers a named repository in the current conversation and waits for explicit task approval', async () => {
+  const t = await open({ native: true, width: 390, height: 844, mobile: true, conversation: 'alpha',
+    fixture: discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) })) });
+  try {
+    const { page, fixture } = t, prompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
+    await page.locator('#prompt').fill(prompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.locator('#repository-discovery').getByText(new RegExp(routeRepo)).waitFor();
+    const lookups = fixture.requests.filter(r => r.path === 'context/resolve');
+    assert.ok(lookups.length > 0);
+    for (const lookup of lookups) {
+      assert.equal(lookup.method, 'POST');
+      assert.equal(lookup.headers['x-atlas-owner'], fixture.owner);
+      assert.equal(lookup.headers['x-inflite'], '1');
+      assert.equal(lookup.body.prompt, prompt);
+      assert.equal(lookup.body.conversationId, 'alpha');
+    }
+    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
+    assert.equal(runs().length, 0);
+    assert.equal(await page.evaluate(() => window.__atlasStream.requests.length), 0);
+    await t.screenshot('atlas-discovered-repository');
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(runs().length, 1));
+    assert.equal(runs()[0].body.repository, routeRepo);
+    assert.equal(runs()[0].body.prompt, prompt);
+    assert.equal(runs()[0].body.conversationId, 'alpha');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Atlas asks which repository to use when two names match and choosing a candidate starts no work', async () => {
+  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply, body }) =>
+    reply({ resolution: body.repository ? repoResolution(body.repository, 'selection') :
+      { status: 'ambiguous', repository: null, evidence: null, candidates: [routeRepo, otherRouteRepo], requested: ['route-planner'] } })) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Update the README in the route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' }), discovery = review.locator('#repository-discovery');
+    const choice = discovery.getByRole('button', { name: new RegExp(otherRouteRepo) });
+    await choice.waitFor();
+    assert.equal(await discovery.getByRole('button').count(), 2);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+    await choice.click();
+    await page.waitForFunction(() => !document.querySelector('#start-coding').disabled);
+    assert.equal(fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST')?.body.repository, otherRouteRepo));
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('a late repository lookup cannot replace a newer review or authorize a coding run', async () => {
+  let release, finish, waiting = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const oldRequestFinished = new Promise(resolve => { finish = resolve; });
+  const oldPrompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
+  const newPrompt = 'Fix the elevation calculation in the club/route-planner repository.';
+  const t = await open({ native: true, mobile: true, width: 390, fixture: discoveryFixture(async ({ reply, body }) => {
+    if (body.prompt === oldPrompt) {
+      waiting = true;
+      await gate;
+      try { return await reply({ resolution: repoResolution(routeRepo) }); } finally { finish(); }
+    }
+    return reply({ resolution: repoResolution(otherRouteRepo) });
+  }) });
+  try {
+    const { page, fixture } = t;
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await page.locator('#prompt').fill(oldPrompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await eventually(() => assert.equal(waiting, true));
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await closeTool(review);
+    await page.locator('#prompt').fill(newPrompt);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery').getByText(new RegExp(otherRouteRepo)).waitFor();
+    release();
+    await oldRequestFinished;
+    assert.match(await review.locator('#repository-discovery-status').textContent(), new RegExp(otherRouteRepo));
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    await review.locator('#start-coding').click();
+    await eventually(() => {
+      const runs = fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
+      assert.equal(runs.length, 1);
+      assert.equal(runs[0].body.repository, otherRouteRepo);
+      assert.equal(runs[0].body.prompt, newPrompt);
+    });
+    assert.deepEqual(t.errors, []);
+  } finally { release(); await t.close(); }
+});
+
+test('a conversation linked to a repository rejects a conflicting discovery and can review a corrected prompt', async () => {
+  const conflicting = 'Fix the elevation calculation in the club/route-planner repository.';
+  const corrected = 'Fix the elevation calculation in the fixture/route-planner repository.';
+  const fixtureData = discoveryFixture(({ reply, body }) => reply({ resolution: body.prompt === conflicting
+    ? { status: 'ambiguous', repository: null, evidence: 'binding-conflict', candidates: [routeRepo, otherRouteRepo], requested: [otherRouteRepo] }
+    : repoResolution(routeRepo, 'binding') }));
+  fixtureData.conversations = [{ id: 'bound', title: 'Pinned work', mode: 'developer', repository: routeRepo, created_at: now }];
+  fixtureData.messages = { bound: [] };
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'bound', fixture: fixtureData });
+  try {
+    const { page, fixture } = t, review = page.getByRole('dialog', { name: 'Conversation context' });
+    await page.locator('#prompt').fill(conflicting);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
+    assert.equal(await review.locator('#repository-discovery button').count(), 0);
+    assert.equal(await review.locator('#repository').isDisabled(), true);
+    assert.equal(await review.locator('#repository').inputValue(), routeRepo);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await closeTool(review);
+    await page.locator('#prompt').fill(corrected);
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery-status').getByText(/Found repository/).waitFor();
+    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
+    assert.equal(runs().length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(runs().length, 1));
+    assert.equal(runs()[0].body.conversationId, 'bound');
+    assert.equal(runs()[0].body.repository, routeRepo);
+    assert.equal(runs()[0].body.prompt, corrected);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('a prompt naming multiple repositories must be narrowed before a task can start', async () => {
+  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply }) =>
+    reply({ resolution: { status: 'ambiguous', repository: null, evidence: 'full-name', candidates: [routeRepo, otherRouteRepo], requested: [routeRepo, otherRouteRepo] } })) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Fix the README in fixture/route-planner and club/route-planner.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.locator('#repository-discovery-status').getByText(/name one repository/i).waitFor();
+    assert.equal(await review.locator('#repository-discovery button').count(), 0);
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('repository lookup failure and an unverified repository keep the task waiting for review', async () => {
+  let attempts = 0;
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture: discoveryFixture(({ reply }) => {
+    if (++attempts === 1) return reply({ code: 'github_access_or_rate_limit', error: 'Repository access needs attention.' }, 403);
+    return reply({ resolution: { status: 'missing', repository: null, evidence: 'full-name', candidates: [], requested: [routeRepo] } });
+  }) });
+  try {
+    const { page, fixture } = t;
+    await page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    const review = page.getByRole('dialog', { name: 'Conversation context' });
+    await review.getByRole('button', { name: 'Try again' }).waitFor();
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    await review.getByRole('button', { name: 'Try again' }).click();
+    await review.locator('#repository-discovery-status').getByText(/verify the repository/i).waitFor();
+    assert.equal(await review.locator('#start-coding').isDisabled(), true);
+    assert.equal(attempts, 2);
+    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
+    assert.equal(await page.evaluate(() => window.__atlasStream.requests.length), 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Atlas identifies which repository and named private source were used in distinct conversation turns', async () => {
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha' });
+  try {
+    const { page, fixture } = t;
+    const noteUrl = 'https://inflite.ai/notes/#item=' + 'a'.repeat(32);
+    const turns = [
+      { prompt: 'Why is the elevation gain rounded in the route-planner repository?', mode: 'developer', label: 'Repository · ' + routeRepo, message: { repository: routeRepo } },
+      { prompt: 'Summarize my note titled Launch plan.', label: 'Notes · Launch plan', message: { context: [{ kind: 'app_source', app: 'notes', title: 'Launch plan' }], sources: [{ title: 'Launch plan', url: noteUrl }] } },
+    ];
+    for (const [i, turn] of turns.entries()) {
+      await page.locator('#prompt').fill(turn.prompt);
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+      await page.waitForFunction(n => window.__atlasStream.requests.length === n, i + 1);
+      const body = await page.evaluate(() => window.__atlasStream.request);
+      assert.equal(body.conversationId, 'alpha');
+      assert.equal(body.prompt, turn.prompt);
+      if (turn.mode) assert.equal(body.mode, turn.mode);
+      assert.equal(!!body.repository, false);
+      assert.deepEqual(body.context, []);
+      assert.equal(!!body.includeFitness, false);
+      await emit(page, 'meta', { conversationId: 'alpha', messageId: 'scoped-' + i, requestId: body.requestId });
+      await emit(page, 'done', { message: { id: 'scoped-' + i, status: 'completed', answer: 'Here is the answer.', ...turn.message } });
+      const answer = page.locator('#messages .turn').last();
+      await answer.locator('[aria-label="Context used for this response"]').getByText(turn.label, { exact: true }).waitFor();
+      assert.equal(await answer.locator('.context-chip').count(), 1);
+      if (i === 1) assert.equal(await answer.getByRole('link', { name: /Launch plan/ }).getAttribute('href'), noteUrl);
+    }
+    assert.equal(fixture.requests.some(r => r.method === 'POST' && /^(coding|tasks|actions)\//.test(r.path)), false);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
 test('saved history retains safe formatting, sources, pagination and explicit briefs', async () => {
   const t = await open({ fixture: { older: [{ id: 'older-first', prompt: 'Older question', answer: 'Older answer', status: 'completed', sources: [], context: [] }] } }); try {
     t.fixture.messages.alpha[0].answer += '\n\n<script>window.__injected=true</script>\n\n[unsafe](javascript:alert(1))'; await openThread(t, 'Alpha research');
@@ -779,8 +993,9 @@ test('Send explores a repository without manual sources and Work on task starts 
   const t = await open({ width: 320, height: 844, mobile: true }); try {
     await selectRepository(t, 'fixture/atlas');
     await t.page.locator('#composer-options').click();
-    assert.match(await t.page.locator('#repository-note').textContent(), /repositor/i);
-    assert.equal(await t.page.locator('#repository-note').isVisible(), true);
+    assert.equal(await t.page.locator('#repository').isVisible(), true);
+    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/atlas');
+    assert.equal(await t.page.locator('#repository-note').isVisible(), false);
     assert.equal(await t.page.getByRole('button', { name: /Add specific sources/ }).isVisible(), true);
     await t.page.locator('#task-options-dialog [data-close]').click();
     const geometry = await t.page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, composer: document.getElementById('composer').getBoundingClientRect().toJSON(), height: innerHeight }));
@@ -1456,6 +1671,32 @@ test('cloud profiles create, edit with revision, duplicate, select and archive w
     assert.equal(t.fixture.codingRuns[0].environment.name, 'Atlas verified setup copy');
     assert.equal(t.fixture.codingRuns[0].environment.branch, 'feature/atlas');
     assert.equal(t.fixture.requests.filter(r => /\/cancel$/.test(r.path)).length, 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('reviewing an inferred repository again keeps the explicitly chosen cloud profile for approval', async () => {
+  const environment = cloudEnvironment({ repository: routeRepo });
+  const fixture = discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) }));
+  fixture.environments = [environment];
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture });
+  try {
+    const review = t.page.getByRole('dialog', { name: 'Conversation context' });
+    const showReview = async () => {
+      await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
+      await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
+    };
+    const starts = () => t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
+    await t.page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
+    await showReview();
+    await review.locator('#coding-environment').selectOption(environment.id);
+    await closeTool(review);
+    await showReview();
+    assert.equal(await review.locator('#coding-environment').inputValue(), environment.id);
+    assert.equal(starts().length, 0);
+    await review.locator('#start-coding').click();
+    await eventually(() => assert.equal(starts().length, 1));
+    assert.deepEqual([starts()[0].body.repository, starts()[0].body.environmentId], [routeRepo, environment.id]);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

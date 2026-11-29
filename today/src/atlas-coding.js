@@ -5,6 +5,7 @@ import { normalizeAgentItems } from './atlas-agent-observability.js';
 import { getProvider } from './atlas-provider.js';
 import { classifyOpenAIError } from './atlas-openai.js';
 import { requestIdentifier, safeFailure } from './atlas-chat.js';
+import { verifyCodingRepository } from './atlas-repository-context.js';
 import { prepareRepositoryWorkspace } from './atlas-workspace.js';
 import { validateCodingArtifact } from './atlas-coding-results.js';
 import { publishCodingChanges, recoverCodingPublication, repositoryDraftChecks, safeRepository } from './atlas-repository.js';
@@ -119,6 +120,11 @@ export async function startCodingRun(env, owner, body, options = {}) {
     const target = repairProject(incident.services);
     if (conversation.repository !== target?.repository || incident.branch !== target.branch) throw failure('repair_scope_blocked', 'The incident does not match the approved repository and branch.');
     environment = { ...defaultEnvironment(conversation.repository), name: 'Status incident', branch: target.branch, network: 'off', incident: incident.id, incidentServices: incident.services };
+  }
+  if (!incident) {
+    // The preview is advisory. Verify the chosen repository with the current
+    // owner's connection again before starting a new paid coding workspace.
+    await verifyCodingRepository(env, owner, repository, prompt, options);
   }
   const stopping = await env.ATLAS_DB.prepare(`SELECT id FROM atlas_coding_runs
     WHERE owner=? AND conversation_id=? AND status='publishing' AND cancel_requested=1 AND (lease_until IS NULL OR lease_until<?)`)

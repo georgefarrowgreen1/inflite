@@ -4,6 +4,7 @@ import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent } from "../roof/intent.js";
+import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
 export function safeUrl(value) {
   try { const u = new URL(String(value)); return u.protocol === "https:" && !u.username && !u.password ? u.href : null; } catch { return null; }
@@ -106,6 +107,7 @@ let codingInbox;
 let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
 let runTimeline = null, answerSubmission = null;
+let repositoryReview = null;
 let runDraft = null;
 let threadsRequest = null, threadsArchived = null, threadsError = "", threadSelection = null;
 const mobileQuery = "(max-width: 720px)";
@@ -371,9 +373,11 @@ function renderHealth() {
 function turnIntent(prompt = $("prompt").value) {
   const previous = state.messages.at(-1);
   const recentCoding = state.codingRuns.some(run => run.createdAt > (previous?.created_at || 0));
-  return classifyTurnIntent(prompt, {
-    previousMode: recentCoding ? "developer" : previous?.mode || state.conversation?.mode,
-  });
+  const previousMode = recentCoding ? "developer" : previous?.mode || state.conversation?.mode;
+  const intent = classifyTurnIntent(prompt, { previousMode });
+  if (intent.mode === "personal" && !intent.actionRequested && mentionsRepository(prompt, state.repositories))
+    return classifyTurnIntent(prompt + " in the repository", { previousMode });
+  return intent;
 }
 function turnOptions(intent) {
   const mode = intent.mode;
@@ -389,6 +393,84 @@ function turnOptions(intent) {
 function codeRequested(intent = turnIntent()) {
   return intent.explicitCodeWork || !!state.codingContinuation || !!state.codingRestart;
 }
+function reviewRepository() {
+  if (!repositoryReview?.prompt || repositoryReview.generation !== state.navigation ||
+      repositoryReview.prompt !== $("prompt").value.trim()) return null;
+  return repositoryReview.resolution?.status === "found" ? repositoryReview.resolution.repository : "";
+}
+function currentRepository() {
+  return reviewRepository() ?? $("repository").value;
+}
+function renderRepositoryDiscovery(review) {
+  const group = $("repository-discovery"), status = $("repository-discovery-status"), choices = $("repository-candidates");
+  group.hidden = !review?.prompt;
+  choices.replaceChildren();
+  if (!review?.prompt) { status.textContent = ""; return; }
+  if (!review.resolution) {
+    status.textContent = review.error || "Finding the repository…";
+    if (review.error) choices.append(button("Try again", () => resolveReviewRepository(review), "quiet-button"));
+    return;
+  }
+  const { status: outcome, repository, candidates = [], requested = [], evidence } = review.resolution;
+  if (evidence === "binding-conflict") {
+    status.textContent = "This conversation is linked to " + state.conversation?.repository +
+      ". Edit your request or open a new conversation to use a different repository.";
+    return;
+  }
+  if (outcome === "ambiguous" && requested.length > 1) {
+    status.textContent = "This request names more than one repository. Name one repository for this task.";
+    return;
+  }
+  status.textContent = outcome === "found" ? "Found repository " + repository
+    : outcome === "ambiguous" ? "Which repository?"
+    : outcome === "missing" ? "Atlas couldn’t verify the repository in this request."
+    : "Name a repository in your message or choose one below.";
+  for (const candidate of outcome === "ambiguous" ? candidates : []) {
+    choices.append(button(candidate, () => {
+      setRepository(candidate);
+      $("repository").dispatchEvent(new Event("change"));
+    }, "quiet-button"));
+  }
+}
+async function resolveReviewRepository(review) {
+  review.controller?.abort();
+  review.prompt = $("prompt").value.trim();
+  review.resolution = null;
+  review.error = "";
+  const intent = turnIntent(review.prompt);
+  if (intent.mode !== "developer" && !codeRequested(intent)) {
+    review.prompt = "";
+    renderRepositoryDiscovery(review);
+    updateComposer();
+    return;
+  }
+  const recovery = state.codingRuns.find(run => run.id === (state.codingContinuation || state.codingRestart?.id));
+  if (recovery) {
+    review.resolution = { status: "found", repository: recovery.repository, candidates: [] };
+    renderRepositoryDiscovery(review);
+    updateComposer();
+    return;
+  }
+  const controller = new AbortController();
+  review.controller = controller;
+  const current = () => repositoryReview === review && review.controller === controller &&
+    !controller.signal.aborted && review.generation === state.navigation &&
+    review.prompt === $("prompt").value.trim();
+  const repository = $("repository").value, mode = "developer";
+  renderRepositoryDiscovery(review);
+  updateComposer();
+  try {
+    const result = await api("context/resolve", "POST", {
+      prompt: review.prompt, mode, ...(state.activeId ? { conversationId: state.activeId } : {}),
+      ...(repository ? { repository } : {}),
+    }, { signal: controller.signal, timeout: 15000 });
+    if (current()) review.resolution = result.resolution;
+  } catch (error) {
+    if (current() && !error.accountChanged) review.error = errorText(error);
+  } finally {
+    if (current()) { renderRepositoryDiscovery(review); fillEnvironmentChoices(); updateComposer(); }
+  }
+}
 function updateComposer() {
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
@@ -401,7 +483,10 @@ function updateComposer() {
   $("repository-control").hidden = false;
   $("repository").disabled = !!state.conversation?.repository || state.dispatching || state.codingDispatching;
   for (const control of all(".environment-use, #use-environment")) control.disabled = state.dispatching || state.codingDispatching;
-  const repository = $("repository").value;
+  const repository = currentRepository();
+  const automatic = reviewRepository();
+  const defaultRepository = $("repository").options[0];
+  if (defaultRepository?.value === "") defaultRepository.textContent = automatic ? "Automatic · " + automatic : "Select repository";
   $("fitness-control").hidden = intent.mode !== "fitness";
   $("start-coding").hidden = !code;
   $("code-review-prompt").hidden = !code;
@@ -413,7 +498,7 @@ function updateComposer() {
   $("background-answer").disabled = $("send").disabled || state.contextPending;
   $("parallel-research").hidden = !intent.needsResearch || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
   $("parallel-research").disabled = $("background-answer").disabled;
-  $("repository-note").hidden = !repository;
+  $("repository-note").hidden = !!repository || !($("prompt").value.trim() && intent.mode === "developer");
   const continuation = state.codingRuns.find(run => run.id === state.codingContinuation && run.canContinue);
   if (!continuation) state.codingContinuation = null;
   const restart = state.codingRuns.find(run => run.id === state.codingRestart?.id && !codingActive(run));
@@ -421,7 +506,7 @@ function updateComposer() {
   const recovery = continuation || restart;
   const activeTask = state.codingRuns.some(run => codingActive(run) && run.id !== continuation?.id);
   $("start-coding").textContent = continuation ? "Continue task" : state.codingRestart?.checkId ? "Work on follow-up" : state.codingRestart?.restoreRevision ? "Restore and continue" : restart ? "Start again" : "Work on task";
-  $("start-coding").disabled = !ready || state.health?.coding?.ready !== true || state.health?.coding?.storageReady !== true || !$("repository").value || !!state.stream || state.dispatching || state.codingDispatching || state.codingLoading || !!state.codingLoadError || activeTask || !hasPrompt;
+  $("start-coding").disabled = !ready || state.health?.coding?.ready !== true || state.health?.coding?.storageReady !== true || !repository || !!state.stream || state.dispatching || state.codingDispatching || state.codingLoading || !!state.codingLoadError || activeTask || !hasPrompt;
   $("coding-environment").disabled = !!recovery || activeTask || state.environmentsLoading || state.codingDispatching;
   $("coding-environment").title = recovery ? "This task keeps its original cloud environment." : "Choose reusable cloud setup for the next task.";
   $("coding-options").hidden = false;
@@ -431,7 +516,7 @@ function updateComposer() {
   $("coding-continue-label").textContent = continuation ? "Continuing this cloud workspace" : state.codingRestart?.checkId ? "Following up on a failed GitHub check" : state.codingRestart?.restoreRevision ? `Restoring saved revision ${state.codingRestart.restoreRevision} at its original commit` : restart ? "Fresh workspace · original environment settings" : "";
   const publish = $("publish-coding"), review = state.codingReview;
   if (publish && review?.run) publish.disabled = publish.classList.contains("busy-label") || review.stale || !review.hasFiles || !codingCanPublish(review.run) || !state.health?.github?.connected;
-  $("attach-context").disabled = !$("repository").value || !state.health?.storage?.ready;
+  $("attach-context").disabled = !repository || !state.health?.storage?.ready;
   if (state.contextPending) { $("send").disabled = true; $("start-coding").disabled = true; }
   if (fw) updateNativeHeader();
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
@@ -598,7 +683,19 @@ function messageElement(message) {
   assistant.append(body);
   if (!running) assistant.append(sourceList(message.sources));
   if (message.error_code || message.errorMessage) assistant.append(node("p", "message-error", message.errorMessage || "This response is " + (message.status || "unavailable") + ". " + String(message.error_code || "").replaceAll("_", " ")));
-  if (message.context?.length) { const used = node("div", "context-note context-chips"); used.setAttribute("aria-label", "Context used for this response"); for (const c of message.context) used.append(node("span", "context-chip", (c.path || c.title || c.repository || c.kind) + (c.ref ? " · " + String(c.ref).slice(0, 12) : "") + (c.kind === "mail" && c.truncated ? " · Partial context" : ""))); assistant.append(used); }
+  if (message.context?.length || (!running && message.repository)) {
+    const used = node("div", "context-note context-chips");
+    used.setAttribute("aria-label", "Context used for this response");
+    if (!running && message.repository) used.append(node("span", "context-chip", "Repository · " + message.repository));
+    const appNames = { notes: "Notes", mail: "Mail", atlas: "Atlas" };
+    for (const c of message.context || []) {
+      const app = c.kind === "app_source" && appNames[c.app];
+      const title = (app ? app + " · " : "") + (c.path || c.title || c.repository || c.kind);
+      used.append(node("span", "context-chip", title + (c.ref ? " · " + String(c.ref).slice(0, 12) : "") +
+        ((c.kind === "mail" || app) && c.truncated ? " · Partial context" : "")));
+    }
+    assistant.append(used);
+  }
   const actions = node("div", "message-actions");
   if (!running && message.answer) actions.append(button("Copy answer", async () => { try { await navigator.clipboard.writeText(message.answer); toast("Answer copied."); } catch { toast("Select the answer to copy it."); } }));
   if (message.answer && message.status !== "running") actions.append(button("Save as brief", e => busy(e.currentTarget, async () => { const result = await api("briefs", "POST", { conversationId: state.activeId, messageId: message.id, title: state.conversation?.title }); toast("Saved to research briefs."); return result; })));
@@ -694,16 +791,22 @@ async function sendMessage(event, { discuss = false } = {}) {
   const draft = $("prompt").value, prompt = draft.trim(), intent = turnIntent(prompt);
   if (codeRequested(intent) && !discuss) { feedback("start-coding-feedback", ""); await showPanel("task-options", control); return; }
   const epoch = state.epoch, originId = state.activeId, generation = state.navigation;
+  const previousMessageId = state.messages.at(-1)?.id;
   const options = turnOptions(intent), { mode, repository, context, includeFitness } = options;
+  const detected = repository && resolveRepositoryContext({
+    prompt, selectedRepository: repository, repositories: state.repositories, previousMode: "developer",
+  });
+  const boundRepository = detected?.requested?.length && detected.repository?.toLowerCase() !== repository.toLowerCase()
+    ? "" : repository;
   const responseContext = state.workspaceContext.map(context => ({ ...context }));
   state.dispatching = true; $("prompt").value = ""; $("fitness-consent").checked = false;
   state.drafts.delete(originId || "new"); resizePrompt(); updateComposer();
   let active, restorePrompt = false;
   try {
-    const conversation = await ensureConversation({ prompt, mode, repository }), requestId = uuid(), controller = new AbortController(); checkEpoch(epoch);
+    const conversation = await ensureConversation({ prompt, mode, repository: boundRepository }), requestId = uuid(), controller = new AbortController(); checkEpoch(epoch);
     active = { epoch, conversationId: conversation.id, requestId, controller, stopped: false, message: { id: requestId, prompt, answer: "", status: "running", sources: [], context: [...context, ...responseContext], includeFitness, mode, repository, created_at: Date.now() } };
     state.stream = active; state.dispatching = false; updateMessage(active.message, active.conversationId); updateComposer();
-    const response = await fetch("/atlas/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Atlas-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, ...options, stream: true }), signal: controller.signal });
+    const response = await fetch("/atlas/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Atlas-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, ...options, ...(previousMessageId ? { previousMessageId } : {}), stream: true }), signal: controller.signal });
     if (!response.ok || !response.headers.get("Content-Type")?.includes("text/event-stream")) {
       let data = {}; try { data = await response.json(); } catch {} checkEpoch(epoch); inspectOwner(response, data);
       const error = Error(data.error || "Atlas could not start this response."); error.code = data.code; error.requestId = data.requestId; throw error;
@@ -796,14 +899,14 @@ async function loadRepositories() {
 }
 function setRepository(value) { const el = $("repository"); if (value && ![...el.options].some(o => o.value === value)) { const option = node("option", "", value); option.value = value; el.append(option); } el.value = value; }
 function fillEnvironmentChoices() {
-  const select = $("coding-environment"), repository = $("repository").value;
+  const select = $("coding-environment"), repository = currentRepository() || $("repository").value;
   const recovery = state.codingRuns.find(run => run.id === (state.codingContinuation || state.codingRestart?.id));
   if (recovery) { const option = node("option", "", (recovery.environment?.name || "Original environment") + " · " + (recovery.environment?.branch || recovery.baseBranch || "default branch")); option.value = "task:" + recovery.id; select.replaceChildren(option); return; }
   select.replaceChildren(); const defaultOption = node("option", "", "Default environment"); defaultOption.value = ""; select.append(defaultOption);
   const compatible = state.environments.filter(environment => environment.repository === repository);
   for (const environment of compatible) { const option = node("option", "", environment.name); option.value = environment.id; select.append(option); }
-  if (state.environmentId && !compatible.some(environment => environment.id === state.environmentId)) state.environmentId = "";
-  select.value = state.environmentId;
+  if (repository && state.environmentId && !compatible.some(environment => environment.id === state.environmentId)) state.environmentId = "";
+  select.value = repository ? state.environmentId : "";
 }
 async function loadEnvironments() {
   const epoch = state.epoch, generation = ++state.environmentsRequest;
@@ -908,7 +1011,9 @@ function useEnvironment(environment) {
   setRepository(environment.repository); state.environmentId = environment.id;
   fillEnvironmentChoices(); updateComposer(); saveDraft();
   const sheet = sheets.top(); if (sheet?.el.id === "environments-dialog") sheet.now();
-  $("prompt").focus(); toast(environment.name + " selected for the next task.");
+  if (repositoryReview) void resolveReviewRepository(repositoryReview);
+  else $("prompt").focus();
+  toast(environment.name + " selected for the next task.");
 }
 async function saveEnvironment(event) {
   event.preventDefault();
@@ -936,6 +1041,20 @@ async function showPanel(name, trigger) {
   if (name === "ride-watch") return openRideWatch(trigger);
   if (name === "history") { sheets.closeAll(); navigation(true, { search: false }); return; }
   if (name === "inbox") return openCodingInbox(trigger);
+  if (name === "task-options") {
+    if (sheets.top()?.el.id === "task-options-dialog") return;
+    const review = { generation: state.navigation };
+    repositoryReview = review;
+    const sheet = openDialog(name, trigger, { onClose: () => {
+      review.controller?.abort();
+      if (repositoryReview !== review) return;
+      repositoryReview = null;
+      renderRepositoryDiscovery(null);
+      if (!disposed) { fillEnvironmentChoices(); updateComposer(); }
+    } });
+    if (!sheet?.closed) await resolveReviewRepository(review);
+    return;
+  }
   if (name === "runs") {
     openDialog("runs", trigger, { onClose: clearRuns });
     return loadRecentRuns();
@@ -1716,10 +1835,11 @@ function renderCodingRuns() {
 async function startCodingTask() {
   const control = $("start-coding");
   if (control.disabled || control.hidden || state.codingDispatching || !codeRequested()) return;
-  const epoch = state.epoch, navigation = state.navigation, originId = state.activeId, prompt = $("prompt").value.trim(), repository = $("repository").value, continuation = state.codingContinuation, restart = state.codingRestart, environmentId = state.environmentId;
+  const epoch = state.epoch, navigation = state.navigation, originId = state.activeId, prompt = $("prompt").value.trim(), repository = currentRepository(), continuation = state.codingContinuation, restart = state.codingRestart, environmentId = state.environmentId;
   state.codingDispatching = true; feedback("start-coding-feedback", "Starting task…"); updateComposer();
   try {
-    const conversation = await ensureConversation({ prompt, mode: "developer", repository }); checkEpoch(epoch);
+    const boundRepository = repository === $("repository").value ? repository : "";
+    const conversation = await ensureConversation({ prompt, mode: "developer", repository: boundRepository }); checkEpoch(epoch);
     const path = continuation ? "coding/runs/" + encodeURIComponent(continuation) + "/continue" : "coding/runs";
     if (restart && restart.submission?.prompt !== prompt) restart.submission = { prompt, id: uuid() };
     const recovery = restart ? { retryFromRunId: restart.id, ...(restart.restoreRevision ? { restoreRevision: restart.restoreRevision } : {}), ...(restart.checkId ? { checkId: restart.checkId } : {}) } : environmentId ? { environmentId } : {};
@@ -2032,7 +2152,12 @@ function init() {
   listen($("messages"), "scroll", updateLatestControl, { passive: true });
   $("jump-to-latest").addEventListener("click", () => jumpToLatest({ focus: true }));
   $("load-older-messages").addEventListener("click", e => loadOlderMessages(e.currentTarget));
-  $("repository").addEventListener("change", () => { feedback("coding-feedback", ""); state.context = []; state.environmentId = ""; state.codingContinuation = null; state.codingRestart = null; renderContextChips(); fillEnvironmentChoices(); updateComposer(); saveDraft(); });
+  $("repository").addEventListener("change", () => {
+    feedback("coding-feedback", "");
+    state.context = []; state.environmentId = ""; state.codingContinuation = null; state.codingRestart = null;
+    renderContextChips(); fillEnvironmentChoices(); updateComposer(); saveDraft();
+    if (repositoryReview) void resolveReviewRepository(repositoryReview);
+  });
   $("prompt").addEventListener("input", () => { $("fitness-consent").checked = false; saveDraft(); resizePrompt(); updateComposer(); }); $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey && (event.ctrlKey || event.metaKey || !matchMedia("(pointer:coarse)").matches)) { event.preventDefault(); if (!$("send").disabled) $("composer").requestSubmit(); } });
   $("composer").addEventListener("submit", event => sendMessage(event)); $("stop-response").addEventListener("click", stopResponse);
   $("upgrade-storage").addEventListener("click", e => busy(e.currentTarget, async () => { await api("setup", "POST", { confirm: true }); await bootstrap(); toast("Workspace storage is ready."); }));
@@ -2050,7 +2175,17 @@ function init() {
   $("delete-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id || !await confirmAction(fw, "Delete this conversation and its saved messages?")) return; if (state.stream?.conversationId === id) await stopResponse(); await api("conversations/" + encodeURIComponent(id), "DELETE"); state.drafts.delete(id); newConversation(); await loadThreads(); }));
   $("export-conversation").addEventListener("click", e => busy(e.currentTarget, () => download("conversations/" + encodeURIComponent(state.activeId) + "/export", titleFilename(state.conversation.title))));
   $("summarize-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; const result = await api("conversations/" + encodeURIComponent(id) + "/summary", "POST", { requestId: uuid() }); if (state.activeId === id) await selectConversation(id); const count = Number.isInteger(result.summarizedTurns) ? "Summarized " + result.summarizedTurns + " earlier turn" + (result.summarizedTurns === 1 ? "." : "s.") : "Earlier context summarized."; toast(count + (result.hasMore ? " More remains; summarize again when ready." : " The full conversation is retained.")); }));
-  $("attach-context").addEventListener("click", event => { const top = sheets.top(); if (top?.el.id === "task-options-dialog") top.now(); openDialog("context", event.currentTarget); $("context-search").value = ""; loadContextSources(); }); $("context-refresh").addEventListener("click", loadContextSources); $("context-kind").addEventListener("change", () => { $("context-ref-label").hidden = $("context-kind").value !== "file"; loadContextSources(); }); $("context-search").addEventListener("input", renderContextSources); $("context-attach").addEventListener("click", e => attachSelectedContext(e.currentTarget));
+  $("attach-context").addEventListener("click", event => {
+    const repository = currentRepository();
+    if (repository !== $("repository").value) {
+      state.context = []; setRepository(repository); renderContextChips(); saveDraft();
+    }
+    const top = sheets.top();
+    if (top?.el.id === "task-options-dialog") top.now();
+    openDialog("context", event.currentTarget);
+    $("context-search").value = "";
+    loadContextSources();
+  }); $("context-refresh").addEventListener("click", loadContextSources); $("context-kind").addEventListener("change", () => { $("context-ref-label").hidden = $("context-kind").value !== "file"; loadContextSources(); }); $("context-search").addEventListener("input", renderContextSources); $("context-attach").addEventListener("click", e => attachSelectedContext(e.currentTarget));
   $("answer-in-chat").addEventListener("click", () => {
     state.codingContinuation = null;
     state.codingRestart = null;

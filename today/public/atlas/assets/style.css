@@ -2365,3 +2365,7 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
   max-block-size: 7rem;
   overflow: auto;
 }
+
+.atlas-app .repository-discovery { display: grid; gap: .5rem; overflow-wrap: anywhere; }
+.atlas-app .repository-discovery p { margin: 0; }
+.atlas-app .repository-discovery .button-row:empty { display: none; }

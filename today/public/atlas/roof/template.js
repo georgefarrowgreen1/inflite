@@ -180,13 +180,17 @@ export function atlasMarkup() {
   <header class="ifs-head"><h2 id="task-options-title" tabindex="-1">Conversation context</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close conversation context">${glyph("x")}</button></header>
   <div class="ifs-body dialog-content"><div class="conversation-context">
     <label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary</label>
+    <div id="repository-discovery" class="repository-discovery" hidden>
+      <p id="repository-discovery-status" class="field-help" role="status"></p>
+      <div id="repository-candidates" class="button-row"></div>
+    </div>
     <div id="repository-control" class="context-fields" hidden>
       <label>Repository<select id="repository" aria-describedby="repository-note"><option value="">Select repository</option></select></label>
       <label>Cloud environment<select id="coding-environment"><option value="">Default environment</option></select></label>
     </div>
     <div id="coding-options" class="context-settings" hidden>
       <p id="code-review-prompt" class="field-help" hidden></p>
-      <p id="repository-note" class="field-help">Choose the repository Atlas should inspect.</p>
+      <p id="repository-note" class="field-help">Name a repository in your message, or choose one here.</p>
       <div class="button-row">
         <button id="attach-context" type="button" class="quiet-button" aria-haspopup="dialog">Add specific sources</button>
         <button id="manage-environments" type="button" class="quiet-button" data-open="environments" aria-haspopup="dialog">Manage environments</button>

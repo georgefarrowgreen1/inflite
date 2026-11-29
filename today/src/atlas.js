@@ -7,6 +7,7 @@ import { handleProjectBriefs } from './atlas-project-briefs.js';
 import { providerStatus, connectProvider, disconnectProvider, availableModels } from './atlas-provider.js';
 import { testProvider, summarizeConversation, preparePatch, runAtlasPrompt, streamAtlasPrompt, cancelAtlasRequest, cancelOwnerRequests, executeScheduledAtlas, safeFailure, requestIdentifier } from './atlas-chat.js';
 import * as repository from './atlas-repository.js';
+import { previewRepositoryContext } from './atlas-repository-context.js';
 import { runAtlasTask, stopScheduledOccurrence } from './atlas-scheduler.js';
 import { evolution } from './atlas-evolution.js';
 import * as coding from './atlas-coding.js';
@@ -161,6 +162,10 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
     const path = url.pathname.slice('/atlas/api'.length), method = request.method;
     if (!['GET', 'HEAD'].includes(method) && (request.headers.get('Origin') !== url.origin || request.headers.get('X-Inflite') !== '1' || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin'))) fail('invalid_origin', 'Open Atlas on InFlite to make this change.', 403);
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
+    if (path === '/context/resolve' && method === 'POST') {
+      if (request.headers.get('X-Atlas-Owner') !== ownerMarker) fail('session_changed', 'Reopen Atlas to confirm your account.', 409);
+      return json({ resolution: await previewRepositoryContext(env, owner, await input(request), { send, signal: request.signal }) });
+    }
     if (path === '/identity' && method === 'GET') { await fresh(); return json({ confirmed: true, owner: ownerMarker }); }
     if (method === 'POST' && ['/project-briefs/preview', '/project-briefs/confirm'].includes(path)) {
       if (request.headers.get('X-Atlas-Owner') !== ownerMarker) fail('session_changed', 'Reopen the project brief to confirm your account.', 409);
@@ -330,7 +335,7 @@ async function handleAtlas(request, env, { account, send, ctx, rememberCookies }
     if (path === '/chat' && method === 'POST') {
       const body = await input(request);
       if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Atlas conversation storage. Try again shortly.', 409);
-      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, context: body.context || [] };
+      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, previousMessageId: body.previousMessageId, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, context: body.context || [] };
       return body.stream === true ? await streamAtlasPrompt(env, operation, { headers, ctx }) : json(await runAtlasPrompt(env, operation));
     }
     // The browser observes these sessions; its lifetime does not own them.

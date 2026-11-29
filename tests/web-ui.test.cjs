@@ -704,6 +704,7 @@ test('mobile release banner stays quiet for seen builds and survives a missing a
 
 test('Atlas opens saved conversations from the mobile InFlite dock with one header and one composer', async () => {
   const owner = 'fixture-atlas-owner';
+  const repository = 'inflite/route-planner', writes = [];
   const conversation = { id: 'friday', title: 'Friday ride', mode: 'research', created_at: day.at };
   const messages = [
     { id: 'ride', mode: 'fitness', prompt: 'What would an easy Friday ride look like?', answer: 'Try a flat, 30-minute loop at a pace where you can hold a conversation. Leave the last five minutes for an easy spin home.', status: 'completed', created_at: day.at },
@@ -713,9 +714,11 @@ test('Atlas opens saved conversations from the mobile InFlite dock with one head
     beforeNavigate: async page => {
       await page.route('**/atlas/api/**', route => {
         const path = new URL(route.request().url()).pathname.slice('/atlas/api/'.length);
+        if (route.request().method() !== 'GET') writes.push(path);
         const responses = {
           health: { owner, storage: { ready: true, schemaVersion: 14 }, provider: { keySaved: true, decryptable: true }, github: {}, coding: { ready: true, storageReady: true }, environments: { ready: true }, workspaceContext: { ready: true } },
-          session: { owner, signedIn: true, available: true }, settings: {}, repositories: { repositories: [] }, environments: { environments: [] },
+          session: { owner, signedIn: true, available: true }, settings: {}, repositories: { connected: true, repositories: [{ full_name: repository }] }, environments: { ready: true, environments: [] },
+          'context/resolve': { resolution: { status: 'found', repository, evidence: 'short-name', candidates: [], requested: ['route-planner'] } },
           conversations: { conversations: [conversation] }, 'conversations/friday': { conversation, messages, hasMore: false },
           'conversations/friday/workspace-context': { context: [] }, 'coding/inbox': { runs: [] }, runs: { runs: [] }, alerts: { alerts: [] },
         };
@@ -742,6 +745,13 @@ test('Atlas opens saved conversations from the mobile InFlite dock with one head
     await review.locator('#fitness-consent').waitFor();
     assert.equal(await review.locator('#fitness-consent').isChecked(), false);
     if (process.env.ATLAS_CONTEXT_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_CONTEXT_SCREENSHOT, caret: 'initial' });
+    await review.getByRole('button', { name: 'Close conversation context' }).click();
+    await page.locator('#prompt').fill('Fix the elevation calculation in the route-planner repository.');
+    await page.getByRole('button', { name: 'Review task', exact: true }).click();
+    await review.locator('#repository-discovery').getByText(new RegExp(repository)).waitFor();
+    assert.ok(writes.includes('context/resolve'));
+    assert.equal(writes.includes('coding/runs'), false);
+    if (process.env.ATLAS_DISCOVERY_SCREENSHOT) await page.screenshot({ path: process.env.ATLAS_DISCOVERY_SCREENSHOT, caret: 'initial' });
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
