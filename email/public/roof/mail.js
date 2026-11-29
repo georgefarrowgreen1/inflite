@@ -110,7 +110,6 @@ export async function mount(root, fw) {
   Object.assign(ctx.open, {
     contactCard: opener(() => fw.lazy((q) => import("./contact-card.js" + q)), (m, options) => options.current() ? m.openContactCard(options) : null),
     compose: opener(() => fw.lazy((q) => import("./compose.js" + q)), (m, init, current = () => true) => current() ? m.openCompose(ctx, init || {}) : null, canCompose),
-    reviewReply: opener(() => fw.lazy((q) => import("./atlas.js" + q)), (m, source, draft, current) => current() ? m.reviewReply(ctx, source, draft, current) : null),
     later: (ids) => canRead() && openLater(ctx, ids), views: () => canRead() && openViews(ctx),
     rowMenu: (t) => canRead() && openRowMenu(ctx, t), readerMenu: (t, leadInBar) => canRead() && openReaderMenu(ctx, t, leadInBar),
     unsub: (t) => canRead() && openUnsub(ctx, t),
@@ -411,6 +410,12 @@ export async function mount(root, fw) {
       workspace ||= m.createWorkspace(root, ctx, { current: () => alive && !fw.signal?.aborted, ready: () => bootState.started ||= start(), resize: () => { if (onScreen && fw.visible()) syncLayout(); } });
       syncLayout(); workspace.observeLayout(); return workspace;
     }).catch((e) => { workspaceAsked = null; if (alive && !fw.signal?.aborted) { console.error(e); fw.toast("Mail workspace tools couldn’t open. Try again."); } return null; });
+  };
+  ctx.open.reviewReply = async (source, draft, stillEditing) => {
+    const mine = seen, current = () => here(mine) && canRead() && stillEditing();
+    if (!current()) return;
+    const integration = await workspaceReady();
+    if (current()) return integration?.reviewReply(source, draft, current);
   };
   ctx.open.atlas = async thread => {
     const mine = seen, current = () => here(mine) && canRead() && store.get().threadId === thread?.id;
