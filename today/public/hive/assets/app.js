@@ -5,6 +5,7 @@ import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent } from "../roof/intent.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
+import { requestsWeatherLocation } from "../roof/weather-intent.js";
 
 export function safeUrl(value) {
   try { const u = new URL(String(value)); return u.protocol === "https:" && !u.username && !u.password ? u.href : null; } catch { return null; }
@@ -52,6 +53,30 @@ export async function* streamEvents(body, { signal, maxBytes = 8 * 1024 * 1024 }
 }
 
 function node(tag, className, text) { const el = document.createElement(tag); if (className) el.className = className; if (text != null) el.textContent = String(text); return el; }
+function approximateWeatherLocation(signal) {
+  if (signal.aborted) return Promise.resolve(undefined);
+  return new Promise(resolve => {
+    let settled = false;
+    function finish(location) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", cancel);
+      resolve(location);
+    }
+    function cancel() { finish(); }
+    const timer = setTimeout(cancel, 12000);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      if (!navigator.geolocation) { cancel(); return; }
+      navigator.geolocation.getCurrentPosition(({ coords: { latitude, longitude } }) => {
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+            !Number.isFinite(longitude) || Math.abs(longitude) > 180) { cancel(); return; }
+        finish({ latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100 });
+      }, cancel, { enableHighAccuracy: false, maximumAge: 0, timeout: 7000 });
+    } catch { cancel(); }
+  });
+}
 function button(text, action, className = "") { const el = node("button", className, text); el.type = "button"; el.addEventListener("click", action); return el; }
 function emptyState(title, detail, action) {
   const empty = node("div", "hive-empty ifl-empty");
@@ -119,6 +144,7 @@ let codingInbox;
 let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
 let runTimeline = null, answerSubmission = null;
+let weatherLocationRequest = null;
 let repositoryReview = null;
 let runDraft = null;
 let threadsRequest = null, threadsArchived = null, threadsError = "", threadSelection = null;
@@ -247,6 +273,7 @@ async function busy(control, action, feedbackId) {
   } finally { control.disabled = false; control.classList.remove("busy-label"); if (!disposed) updateComposer(); }
 }
 function clearPrivateState(message = "Your session changed. Checking access…") {
+  weatherLocationRequest?.controller.abort();
   briefListRequest?.abort(); briefListRequest = null; showBriefList();
   threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = "";
   cancelThreadSelection();
@@ -436,6 +463,27 @@ function turnOptions(intent) {
     webSearch: intent.needsResearch === true
   };
 }
+function wantsWeatherLocation(prompt = $("prompt").value) {
+  return requestsWeatherLocation(prompt, state.messages.slice(-3).map(message => message.prompt));
+}
+async function locateForWeather(current) {
+  const controller = new AbortController();
+  const status = $("conversation-status"), message = "Requesting your approximate location…";
+  const request = { controller, current };
+  weatherLocationRequest = request;
+  status.textContent = message;
+  updateComposer();
+  try {
+    const location = await approximateWeatherLocation(controller.signal);
+    return controller.signal.aborted ? null : location;
+  } finally {
+    if (weatherLocationRequest === request) {
+      weatherLocationRequest = null;
+      if (status.textContent === message) status.textContent = "";
+      if (!disposed) updateComposer();
+    }
+  }
+}
 function codeRequested(intent = turnIntent()) {
   return intent.explicitCodeWork || !!state.codingContinuation || !!state.codingRestart;
 }
@@ -518,12 +566,13 @@ async function resolveReviewRepository(review) {
   }
 }
 function updateComposer() {
+  if (weatherLocationRequest && !weatherLocationRequest.current()) weatherLocationRequest.controller.abort();
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
   const intent = turnIntent();
   const code = hasPrompt && codeRequested(intent);
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
-  $("send").disabled = (!ready && !ride) || !!state.stream || state.dispatching || state.codingDispatching || !hasPrompt;
+  $("send").disabled = (!ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !hasPrompt;
   $("send").textContent = ride ? "Plan ride" : code ? "Review task" : "Send";
   $("stop-response").hidden = !state.stream;
   $("repository-control").hidden = false;
@@ -543,7 +592,7 @@ function updateComposer() {
   $("answer-in-chat").hidden = !code;
   $("answer-in-chat").disabled = $("send").disabled;
   $("send").hidden = !!state.stream;
-  $("background-answer").hidden = ride || code || !hasPrompt || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
+  $("background-answer").hidden = ride || code || !hasPrompt || wantsWeatherLocation() || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
   $("background-answer").disabled = $("send").disabled || state.contextPending;
   $("parallel-research").hidden = !intent.needsResearch || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
   $("parallel-research").disabled = $("background-answer").disabled;
@@ -755,7 +804,7 @@ async function refreshThreadView() {
   }
 }
 function replaceConversationUrl(id) { if (fw) { if (!routing && !routeSyncSuppressed && shown) fw.nav.go(fw.nav.href("conversations", id || null), { replace: true }); return; } const url = new URL(location.href); if (id) url.searchParams.set("conversation", id); else url.searchParams.delete("conversation"); history.replaceState(null, "", url.pathname + url.search); }
-async function selectConversation(id, { preserveDraft = false } = {}) {
+async function selectConversation(id, { preserveDraft = false, pendingResult } = {}) {
   cancelThreadSelection();
   const request = new AbortController(), generation = ++state.navigation;
   threadSelection = request; detachCodingObserver(); pauseThreadUpdates(); navigation(false);
@@ -789,7 +838,18 @@ async function selectConversation(id, { preserveDraft = false } = {}) {
         if (entry.kind === "ride_receipt" && entry.receipt) threadView.receipts.set(entry.id, entry.receipt);
       }
     }
-    state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || []; if (state.stream?.conversationId === id) { const at = state.messages.findIndex(m => m.id === state.stream.message.id); if (at < 0) state.messages.push(state.stream.message); else state.messages[at] = state.stream.message; } setRepository(state.conversation.repository || "");
+    state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || [];
+    if (pendingResult) {
+      const index = state.messages.findIndex(message => message.id === pendingResult.id);
+      const saved = state.messages[index];
+      if (!saved) state.messages.push(pendingResult);
+      else if (saved.status === "running") state.messages[index] = {
+        ...saved, status: "uncertain", errorMessage: pendingResult.errorMessage,
+        answer: (saved.answer || "").length > pendingResult.answer.length ? saved.answer : pendingResult.answer,
+      };
+    }
+    if (state.stream?.conversationId === id) { const at = state.messages.findIndex(m => m.id === state.stream.message.id); if (at < 0) state.messages.push(state.stream.message); else state.messages[at] = state.stream.message; }
+    setRepository(state.conversation.repository || "");
     $("conversation-title").textContent = state.conversation.title || "Untitled conversation"; $("conversation-menu").hidden = false; $("conversation-menu").open = false;
     $("archive-conversation").textContent = state.conversation.archived ? "Restore conversation" : "Archive";
     $("thread-summary").hidden = !state.conversation.summary; $("thread-summary-text").textContent = state.conversation.summary || "";
@@ -958,7 +1018,7 @@ function messageElement(message) {
     if (message.answer.length <= 4000) actions.append(button("Plan in Calendar", handoff("calendar", "event-draft", { title, description: message.answer, ...(source ? { source } : {}) })));
   }
   if (["failed", "cancelled", "incomplete"].includes(message.status)) actions.append(button("Retry", () => { if (state.stream) return toast("Stop the current response first."); $("prompt").value = message.prompt; setRepository(state.conversation?.repository || message.repository || ""); state.context = (message.context || []).filter(c => c.automatic !== true && ["file", "pull", "job"].includes(c.kind)).map(contextDescriptor); $("fitness-consent").checked = false; $("conversation-context-consent").checked = message.allowConversationContext === true; renderContextChips(); resizePrompt(); updateComposer(); $("prompt").focus(); toast("Review the prompt, then Send to try again."); }));
-  if (message.status === "uncertain") actions.append(button("Check saved result", () => selectConversation(state.activeId, { preserveDraft: true })));
+  if (message.status === "uncertain") actions.append(button("Check saved result", () => selectConversation(state.activeId, { pendingResult: message })));
   assistant.append(actions); group.append(assistant); return group;
 }
 function queueMessage(message, conversationId) {
@@ -1029,13 +1089,21 @@ async function receiveHandoff(token, lease = {}) {
   } catch (error) { if (current() && !error.accountChanged) toast("Mail context was not attached. " + errorText(error)); return { ok: false }; }
   finally { routeSyncSuppressed--; if (!disposed && generation === state.navigation) { state.contextPending = false; renderContextChips(); updateComposer(); } }
 }
+const disconnectedResponse = "The connection ended before Hive could confirm the response. Check the saved result before trying again.";
 async function sendMessage(event, { discuss = false } = {}) {
-  event?.preventDefault(); if (state.stream || state.dispatching || !$("prompt").value.trim()) return;
+  event?.preventDefault(); if (state.stream || state.dispatching || weatherLocationRequest || !$("prompt").value.trim()) return;
   if (!$("send").disabled && isRideRequest()) { await openRideWatch($("send"), $("prompt").value); return; }
   const control = $("send"); if (control.disabled) return;
   const draft = $("prompt").value, prompt = draft.trim(), intent = turnIntent(prompt);
   if (codeRequested(intent) && !discuss) { feedback("start-coding-feedback", ""); await showPanel("task-options", control); return; }
   const epoch = state.epoch, originId = state.activeId, generation = state.navigation;
+  const current = () => visible() && !threadSelection && state.privateReady && epoch === state.epoch &&
+    generation === state.navigation && originId === state.activeId && $("prompt").value === draft;
+  let weatherLocation;
+  if (wantsWeatherLocation(prompt)) {
+    weatherLocation = await locateForWeather(current);
+    if (weatherLocation === null || !current()) return;
+  }
   const previousMessageId = state.messages.at(-1)?.id;
   const options = turnOptions(intent), { mode, repository, context, includeFitness } = options;
   const allowConversationContext = $("conversation-context-consent").checked;
@@ -1052,7 +1120,8 @@ async function sendMessage(event, { discuss = false } = {}) {
     const conversation = await ensureConversation({ prompt, mode, repository: boundRepository }), requestId = uuid(), controller = new AbortController(); checkEpoch(epoch);
     active = { epoch, conversationId: conversation.id, requestId, controller, stopped: false, message: { id: requestId, prompt, answer: "", status: "running", sources: [], context: [...context, ...responseContext], includeFitness, allowConversationContext, mode, repository, created_at: Date.now() } };
     state.stream = active; state.dispatching = false; updateMessage(active.message, active.conversationId); updateComposer();
-    const response = await fetch("/hive/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Hive-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, ...options, ...(allowConversationContext ? {} : { allowConversationContext: false }), ...(previousMessageId ? { previousMessageId } : {}), stream: true }), signal: controller.signal });
+    const turnLocation = weatherLocation && visible() && generation === state.navigation && state.activeId === conversation.id;
+    const response = await fetch("/hive/api/chat", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", "X-Hive-Owner": state.owner, Accept: "text/event-stream" }, body: JSON.stringify({ conversationId: conversation.id, requestId, prompt, ...options, ...(turnLocation ? { weatherLocation } : {}), ...(allowConversationContext ? {} : { allowConversationContext: false }), ...(previousMessageId ? { previousMessageId } : {}), stream: true }), signal: controller.signal });
     if (!response.ok || !response.headers.get("Content-Type")?.includes("text/event-stream")) {
       let data = {}; try { data = await response.json(); } catch {} checkEpoch(epoch); inspectOwner(response, data);
       const error = Error(data.error || "Hive could not start this response."); error.code = data.code; error.requestId = data.requestId; throw error;
@@ -1068,10 +1137,15 @@ async function sendMessage(event, { discuss = false } = {}) {
       else if (packet.event === "done") { terminal = true; const m = data.message || {}; active.message = { ...active.message, ...m, id: active.message.id, prompt, status: m.status || "completed" }; updateMessage(active.message, active.conversationId); break; }
       else if (packet.event === "error") { terminal = true; restorePrompt = true; active.message.status = active.message.answer ? "incomplete" : "failed"; active.message.error_code = data.code; active.message.errorMessage = (data.error || "The response could not finish.") + (data.requestId ? " Reference: " + data.requestId : ""); updateMessage(active.message, active.conversationId); break; }
     }
-    if (!terminal) { active.message.status = "uncertain"; active.message.errorMessage = "The connection ended before completion was confirmed. Reload this conversation to check the saved result."; updateMessage(active.message, active.conversationId); }
+    if (!terminal) { active.message.status = "uncertain"; active.message.errorMessage = disconnectedResponse; updateMessage(active.message, active.conversationId); }
   } catch (error) {
-    restorePrompt = !active || !active.stopped && error.name !== "AbortError";
-    if (active && state.owner && epoch === state.epoch && !error.accountChanged) { active.message.status = active.stopped || error.name === "AbortError" ? "cancelled" : error.code ? "failed" : "uncertain"; active.message.errorMessage = active.stopped ? "Stopped. Any text already received is shown above." : errorText(error); updateMessage(active.message, active.conversationId); }
+    const cancelled = active?.stopped || error.name === "AbortError";
+    restorePrompt = !active || !cancelled && !!error.code;
+    if (active && state.owner && epoch === state.epoch && !error.accountChanged) {
+      active.message.status = cancelled ? "cancelled" : error.code ? "failed" : "uncertain";
+      active.message.errorMessage = cancelled ? "Stopped. Any text already received is shown above." : error.code ? errorText(error) : disconnectedResponse;
+      updateMessage(active.message, active.conversationId);
+    }
     else if (!error.accountChanged && epoch === state.epoch) toast(errorText(error));
   } finally {
     if (epoch === state.epoch) {
@@ -2464,8 +2538,8 @@ function init() {
   $("schedule-repository").addEventListener("change", () => { state.scheduleContext = []; scheduleFields(); }); $("schedule-use-context").addEventListener("click", () => { state.scheduleContext = state.context.filter(c => c.repository === $("schedule-repository").value).map(contextDescriptor); renderScheduleContext(); });
   $("stop-schedules").addEventListener("click", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Pause all your scheduled tasks?")) return; await api("stop", "POST", {}); await loadSchedules(); toast("All scheduled tasks paused."); }));
   let zones = ["Europe/London", "UTC"]; try { if (Intl.supportedValuesOf) zones = ["UTC", ...Intl.supportedValuesOf("timeZone")]; } catch {} for (const zone of zones) { const option = node("option"); option.value = zone; $("timezones").append(option); }
-  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
-  listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); $("provider-key").value = ""; $("github-token").value = ""; if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
+  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
+  listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); $("provider-key").value = ""; $("github-token").value = ""; if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
   for (const name of ["preferences-form", "environment-form", "schedule-form"]) listen($(name), "input", () => { dirtyForms.add(name); });
   return bootstrap();
 }
@@ -2521,7 +2595,7 @@ function unmount() {
   if (disposed) return;
   clearNativeKeyboard();
   shown = false; ++routeEpoch; disposed = true; ++state.epoch; cancelAnimationFrame(paintFrame); paintFrame = 0; queuedMessage = null;
-  lifetime.abort(); detachCodingObserver(); clearThreadView(); state.stream?.controller.abort(); state.stream = null;
+  lifetime.abort(); weatherLocationRequest?.controller.abort(); detachCodingObserver(); clearThreadView(); state.stream?.controller.abort(); state.stream = null;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear();
   sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;
   answerSubmission = null;
@@ -2571,7 +2645,7 @@ return {
     } catch (error) { if (!error.accountChanged) toast(errorText(error)); }
     finally { if (generation === routeEpoch) routing = false; }
   },
-  hide() { if (disposed) return; clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); pauseThreadUpdates(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
+  hide() { if (disposed) return; weatherLocationRequest?.controller.abort(); clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); pauseThreadUpdates(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
   back() { const top = sheets.top(); if (top) { top.now(); return true; } return false; },
   async settingsPanel(host, current = () => true) {
     await ready; if (disposed || !current()) return;

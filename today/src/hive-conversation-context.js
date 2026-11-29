@@ -85,14 +85,16 @@ async function recentConversations(env, owner, conversationId, repository) {
   // conversation. D1 returns excerpts and metadata, never complete threads.
   const approvedAttachments = `CASE
     WHEN context_json = '[]' THEN 1
-    WHEN ?5 = '' OR json_valid(context_json) <> 1 THEN 0
+    WHEN json_valid(context_json) <> 1 THEN 0
     WHEN json_type(context_json) <> 'array' THEN 0
     ELSE NOT EXISTS (
       SELECT 1 FROM json_each(context_json) entry
       WHERE CASE
         WHEN entry.type <> 'object' THEN 1
+        WHEN json_extract(entry.value, '$.kind') = 'live_weather'
+          THEN COALESCE(json_extract(entry.value, '$.locationKind'), '') NOT IN ('postcode', 'place')
         WHEN COALESCE(json_extract(entry.value, '$.kind'), '') NOT IN ('file', 'pull', 'job') THEN 1
-        ELSE COALESCE(lower(json_extract(entry.value, '$.repository')), '') <> ?5
+        ELSE ?5 = '' OR COALESCE(lower(json_extract(entry.value, '$.repository')), '') <> ?5
       END
     ) END`;
   const { results } = await env.HIVE_DB.prepare(`

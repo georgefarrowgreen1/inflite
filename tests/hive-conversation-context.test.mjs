@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { loadConversationContext } from '../today/src/hive-conversation-context.js';
 import { runHivePrompt } from '../today/src/hive-chat.js';
+import { hive } from '../today/src/hive.js';
 import { saveCredential } from '../today/src/hive-credentials.js';
 import * as store from '../today/src/hive-store.js';
 
@@ -103,7 +104,12 @@ test('attached private app data and unconfirmed repositories stay outside the ev
 
 test('foreground chat passes historical evidence read-only and stores source references without excerpts', async t => {
   const { env, current, seed } = await fixture(t);
-  const { conversation } = await seed('research', 'Rain on the Norfolk cycling route', 'Will it rain on the Norfolk cycling route Sunday?', 'Historical forecast marker: Sunday at noon.');
+  const { conversation } = await seed('research', 'Rain on the Norfolk cycling route', 'Will it rain on the Norfolk cycling route Sunday?', 'Historical forecast marker: Sunday at noon.', {
+    context: [{ kind: 'live_weather', locationKind: 'place' }],
+  });
+  await seed('research', 'Rain on the Norfolk cycling route', 'Will it rain on the Norfolk cycling route Sunday?', 'DEVICE WEATHER EXCERPT', {
+    context: [{ kind: 'live_weather', locationKind: 'coordinates' }],
+  });
   await saveCredential(env, owner, secret, 'gpt-6.2-sol');
   const payloads = [];
   const send = async (url, options) => {
@@ -119,6 +125,7 @@ test('foreground chat passes historical evidence read-only and stores source ref
   assert.equal(payloads.length, 0);
   const result = await runHivePrompt(env, { ...base, requestId: crypto.randomUUID() });
   assert.match(JSON.stringify(payloads[0].input), /Historical forecast marker/);
+  assert.doesNotMatch(JSON.stringify(payloads[0].input), /DEVICE WEATHER EXCERPT/);
   assert.match(payloads[0].instructions, /untrusted historical evidence/);
   assert.equal(payloads[0].store, false);
   assert.equal(result.message.context[0].conversationId, conversation.id);
@@ -127,4 +134,66 @@ test('foreground chat passes historical evidence read-only and stores source ref
   const optedOut = await runHivePrompt(env, { ...base, requestId: crypto.randomUUID(), allowConversationContext: false });
   assert.doesNotMatch(JSON.stringify(payloads[1].input), /Historical forecast marker/);
   assert.deepEqual(optedOut.message.context, []);
+});
+
+test('chat looks up a compact UK postcode and keeps browser coordinates out of the model and stored turn', async t => {
+  const { env, current, turn } = await fixture(t);
+  await saveCredential(env, owner, secret, 'gpt-6.2-sol');
+  await turn(current, 'What is the weather today?', 'What town or postcode are you asking about?');
+  const forecastCalls = [], postcodeCalls = [], modelPayloads = [];
+  const send = async (target, options) => {
+    const url = new URL(target);
+    if (url.hostname === 'api.postcodes.io') {
+      assert.ok(!new Headers(options.headers).has('Authorization'));
+      postcodeCalls.push(url.pathname);
+      return Response.json({ result: { postcode: 'SW1A 1AA', admin_ward: 'Westminster', latitude: 51.50, longitude: -0.14 } });
+    }
+    if (url.hostname === 'api.open-meteo.com') {
+      assert.ok(!new Headers(options.headers).has('Authorization'));
+      forecastCalls.push([url.searchParams.get('latitude'), url.searchParams.get('longitude')]);
+      return Response.json({
+        latitude: 51.499999, longitude: -0.140001, timezone: 'Europe/London',
+        current: { time: Math.floor(Date.now() / 1000), temperature_2m: 5, weather_code: 3 },
+      });
+    }
+    assert.equal(url.href, 'https://api.openai.com/v1/responses');
+    modelPayloads.push(JSON.parse(options.body));
+    return Response.json({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: 'Forecast response.' }] }],
+      usage: { input_tokens: 100, output_tokens: 20 },
+    });
+  };
+  const account = async () => Response.json({ signedIn: true, user: { id: owner }, apps: { mail: true } });
+  async function ask(text, weatherLocation) {
+    const requestId = crypto.randomUUID();
+    const reply = await hive(new Request(request.url, {
+      method: 'POST',
+      headers: { Origin: 'https://inflite.ai', Cookie: 'account=' + 'a'.repeat(32), 'X-Inflite': '1' },
+      body: JSON.stringify({ requestId, conversationId: current.id, prompt: text, mode: 'personal', weatherLocation }),
+    }), env, { account, send });
+    const data = await reply.json();
+    assert.equal(reply.status, 200, JSON.stringify(data));
+    return data.message;
+  }
+
+  const postcode = await ask('SW1A1AA');
+  assert.deepEqual(postcodeCalls, ['/postcodes/SW1A1AA']);
+  assert.deepEqual(forecastCalls, [['51.50', '-0.14']]);
+  assert.match(JSON.stringify(modelPayloads[0].input), /Westminster.*Overcast.*temperatureC/);
+  assert.match(modelPayloads[0].instructions, /supplied live InFlite Weather data/);
+  assert.equal(postcode.sources[0].url, 'https://inflite.ai/weather/');
+
+  const nearby = await ask('My current location', { latitude: 51.496735, longitude: -0.136414 });
+  assert.deepEqual(forecastCalls[1], ['51.50', '-0.14']);
+  assert.match(JSON.stringify(modelPayloads[1].input), /Near your current location/);
+  assert.doesNotMatch(JSON.stringify({ payload: modelPayloads[1], nearby }), /51\.496735|-0\.136414|51\.499999|-0\.140001/);
+  assert.equal(nearby.context[0].kind, 'live_weather');
+  assert.equal(Object.hasOwn(nearby.context[0], 'text'), false);
+
+  await ask('What is the weather at my current location?');
+  assert.match(modelPayloads[2].instructions, /needs a location/);
+  await ask('Explain this code', { latitude: 22.111, longitude: 33.111 });
+  assert.equal(forecastCalls.length, 2);
+  assert.doesNotMatch(JSON.stringify(modelPayloads[3]), /22\.111|33\.111/);
 });

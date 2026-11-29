@@ -262,6 +262,84 @@ async function confirmCodingTask(t) {
 async function eventually(check) { let last; for (let i = 0; i < 60; i++) { try { check(); return; } catch (error) { last = error; await new Promise(resolve => setTimeout(resolve, 20)); } } throw last; }
 async function emit(page, event, data) { await page.evaluate(({ event, data }) => window.__hiveEmit(event, data), { event, data }); }
 
+async function fixtureLocation(page) {
+  await page.evaluate(() => {
+    window.__hiveLocation = { calls: 0 };
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+      getCurrentPosition(success, error, options) {
+        Object.assign(window.__hiveLocation, {
+          calls: window.__hiveLocation.calls + 1,
+          grant: () => success({ coords: { latitude: 52.838349, longitude: 1.375481 } }),
+          deny: () => error({ code: 1 }),
+          options,
+        });
+      }
+    } });
+  });
+}
+
+test('Hive asks for approximate location only for an explicit live weather turn', async () => {
+  const fixture = defaultFixture();
+  fixture.messages.alpha[0].prompt = 'What is the weather today?';
+  fixture.messages.alpha[0].answer = 'Which town or postcode should I use?';
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture });
+  try {
+    const { page } = t;
+    await fixtureLocation(page);
+    const send = page.getByRole('button', { name: 'Send', exact: true });
+    const prompt = page.locator('#prompt');
+    await prompt.fill('My current location');
+    await send.click();
+    await page.getByText('Requesting your approximate location…').waitFor();
+    assert.equal(await send.isDisabled(), true);
+    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
+    assert.deepEqual(await page.evaluate(() => window.__hiveLocation.options), { enableHighAccuracy: false, maximumAge: 0, timeout: 7000 });
+    await page.evaluate(() => window.__hiveLocation.grant());
+    await page.waitForFunction(() => window.__hiveStream.requests.length === 1);
+    const body = await page.evaluate(() => window.__hiveStream.request);
+    assert.equal(body.prompt, 'My current location');
+    assert.equal(body.previousMessageId, 'alpha-first');
+    assert.deepEqual(body.weatherLocation, { latitude: 52.84, longitude: 1.38 });
+    assert.deepEqual(body.context, []);
+    await emit(page, 'done', { message: { answer: 'The forecast is dry this afternoon.' } });
+
+    await prompt.fill('What is the weather near me now?');
+    await send.click();
+    await page.waitForFunction(() => window.__hiveLocation.calls === 2);
+    await page.evaluate(() => window.__hiveLocation.deny());
+    await page.waitForFunction(() => window.__hiveStream.requests.length === 2);
+    assert.equal(await page.evaluate(() => 'weatherLocation' in window.__hiveStream.request), false);
+    await emit(page, 'done', { message: { answer: 'Enter a town or postcode.' } });
+
+    await prompt.fill('Do not use my current location for this weather question.');
+    await send.click();
+    await page.waitForFunction(() => window.__hiveStream.requests.length === 3);
+    assert.equal(await page.evaluate(() => window.__hiveLocation.calls), 2);
+    assert.equal(await page.evaluate(() => 'weatherLocation' in window.__hiveStream.request), false);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Hive discards a late weather location after switching conversations', async () => {
+  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha' });
+  try {
+    const { page } = t;
+    await fixtureLocation(page);
+    const prompt = 'What is the weather around my current location?';
+    await page.locator('#prompt').fill(prompt);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.waitForFunction(() => window.__hiveLocation.calls === 1);
+    await page.evaluate(() => window.fixtureHiveNav.go('/hive/#conversations=beta'));
+    await page.getByRole('heading', { name: 'Beta planning' }).waitFor();
+    await page.evaluate(() => window.__hiveLocation.grant());
+    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
+    await page.evaluate(() => window.fixtureHiveNav.go('/hive/#conversations=alpha'));
+    await page.waitForFunction(prompt => document.querySelector('#prompt').value === prompt, prompt);
+    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
 function backdrop(locator) {
   return locator.evaluate(node => {
     const style = getComputedStyle(node);
@@ -668,6 +746,50 @@ test('Stop preserves partial text and sends cancellation; Retry never silently d
     await openThread(t, 'Alpha research'); await t.page.locator('#prompt').fill('Start an answer'); await t.page.locator('#send').click(); await t.page.waitForFunction(() => !!window.__hiveStream.request); await emit(t.page, 'delta', { text: 'Keep this partial answer.' }); await t.page.locator('#stop-response').click();
     await t.page.locator('#stop-response').waitFor({ state: 'hidden' }); assert.match(await t.page.locator('#messages').textContent(), /Keep this partial answer/); assert.match(await t.page.locator('#messages').textContent(), /Stopped/);
     await eventually(() => assert.equal(t.fixture.requests.filter(r => /requests\/.+\/cancel/.test(r.path)).length, 1)); await t.page.getByRole('button', { name: 'Retry', exact: true }).click(); assert.equal(await t.page.locator('#prompt').inputValue(), 'Start an answer'); assert.equal(await t.page.evaluate(() => window.__hiveStream.requests.length), 1); assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('an interrupted response checks the saved turn without resending or discarding a new draft', async () => {
+  const t = await open({ native: true, width: 390, mobile: true, conversation: 'alpha' });
+  try {
+    const { page, fixture } = t;
+    const prompt = page.locator('#prompt'), messages = page.locator('#messages');
+    const check = page.getByRole('button', { name: 'Check saved result' });
+    const question = 'What can you access now?', partial = 'Here is what I can access.';
+    await prompt.fill(question);
+    await page.locator('#send').click();
+    await page.waitForFunction(() => !!window.__hiveStream.request);
+    const id = await page.evaluate(() => window.__hiveStream.request.requestId);
+    await emit(page, 'delta', { text: partial });
+    await page.getByText(partial, { exact: true }).waitFor();
+    await page.evaluate(() => window.__hiveStream.controller.error(new TypeError('Load failed')));
+    await check.waitFor();
+    assert.match(await messages.textContent(), /Check the saved result before trying again/);
+    assert.doesNotMatch(await messages.textContent(), /Load failed/);
+    assert.equal(await prompt.inputValue(), '');
+    await prompt.fill('My next question');
+
+    const refreshCount = () => fixture.requests.filter(r => r.path === 'conversations/alpha' && r.method === 'GET').length;
+    const refresh = async () => {
+      const before = refreshCount();
+      await check.click();
+      await eventually(() => assert.ok(refreshCount() > before));
+      await page.locator('#messages[aria-busy=true]').waitFor({ state: 'detached' });
+      assert.match(await messages.textContent(), /Here is what I can access/);
+      assert.equal(await prompt.inputValue(), 'My next question');
+    };
+    await refresh();
+    const saved = { id, prompt: question, answer: '', status: 'running' };
+    fixture.messages.alpha.push(saved);
+    await refresh();
+
+    Object.assign(saved, { answer: 'The saved response is complete.', status: 'completed' });
+    await check.click();
+    await page.getByText('The saved response is complete.', { exact: true }).waitFor();
+    assert.equal(await check.count(), 0);
+    assert.equal(await prompt.inputValue(), 'My next question');
+    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 1);
+    assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
 

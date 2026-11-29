@@ -2,7 +2,7 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "3.0.0";
+export const BUILD = "3.0.1";
 export const NEWS = "Hive finds matching repositories and named InFlite sources from your message.";
 export const SECTIONS = [["conversations", "Conversations"]];
 

@@ -4,6 +4,8 @@
 
 Hive automatically finds relevant earlier Weather, Fitness and Coding conversations for interactive follow-ups. **Context used** links to the original conversations. Choose **Context** in the composer to disable reuse for the next message. Historical excerpts are dated evidence. Live app reads and hosted coding remain subject to their own permissions and review flows.
 
+For live weather, enter a town or UK postcode, or ask about your current location. Hive requests browser permission for current location and uses rounded coordinates for the forecast lookup. The conversation retains the weather citation and answer.
+
 `GET /hive/api/conversations/:id/thread` returns a versioned conversation snapshot with an opaque cursor. Pass `?after=<cursor>` to receive newer changes. Messages, durable runs and reviewed ride confirmations have stable entry IDs. The cursor journal stores record identifiers and resolves them under the current owner. Schema 16 adds ride confirmations to threads after the Account service verifies the reviewed change. The same operation ID can recover its receipt if the response is lost.
 
 The canonical app, routes, modules, binding names and test commands use Hive. Existing bookmarks and cached clients can still reach the compatibility routes, which enforce the same administrator and account checks. The production D1 resource, its existing table identifiers, applied migrations, encrypted credentials and cloud workspace protocol retain their storage identities. Previously issued draft branches and provider operation IDs can still be reconciled.
@@ -188,7 +190,7 @@ Hive has no staging site. Use the GitHub-connected Cloudflare Workers Builds wor
 
 1. Review the release commit and run the Hive and shared InFlite CI checks. Use local fixtures for account, credential, migration and provider scenarios.
 2. Verify that the production D1 binding refers to the existing resource and that the encryption and Account verification secret values are retained. The Worker supports existing secret names during the rename.
-3. Release the primary Worker from `claude/inflite`, then release the companion Account and Fitness Worker. Watch Workers Builds and verify `/hive/version?check=thread` returns build `3.0.0` with `threadReady: true`.
+3. Release the primary Worker from `claude/inflite`, then release the companion Account and Fitness Worker for releases that change both. Watch Workers Builds and verify `/hive/version?check=thread` returns the intended build with `threadReady: true`.
 4. Verify that an old bookmark redirects to `/hive/`, the InFlite shell returns `200` with `X-InFlite-Shell: 1`, signed-out requests to private Hive APIs receive `401`, and standard signed-in accounts receive `403`.
 
 `npm run test:hive` exercises the provider, router, scheduler and storage in real workerd/Miniflare and D1 with fixture outbound services. It includes redirects, credential revision changes, partial streams, duplicate paid requests, account boundaries, more than1000 exported turns, source/brief persistence, cost reservations, timezone transitions and scheduler recovery. `npm run test:hive:browser` runs fixture-only mobile/desktop flows; use `WEB_UI_BROWSER=webkit` for WebKit. The dedicated Hive CI workflow installs both browsers and stores screenshots. No real keys, paid OpenAI requests or GitHub writes are used by CI. These checks establish application behavior; they do not prove the currently deployed live account, encryption secret or provider balance is valid.

@@ -373,7 +373,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     if (path === '/chat' && method === 'POST') {
       const body = await input(request);
       if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Hive conversation storage. Try again shortly.', 409);
-      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, previousMessageId: body.previousMessageId, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, allowConversationContext: body.allowConversationContext, context: body.context || [] };
+      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, previousMessageId: body.previousMessageId, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, allowConversationContext: body.allowConversationContext, weatherLocation: body.weatherLocation, context: body.context || [] };
       return body.stream === true ? await streamHivePrompt(env, operation, { headers, ctx }) : json(await runHivePrompt(env, operation));
     }
     // The browser observes these sessions; its lifetime does not own them.
