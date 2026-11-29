@@ -53,6 +53,8 @@ test('repository discovery preview enforces origin, owner and admin privileges b
   assert.equal((await preview({ prompt }, {}, async () => Response.json({ signedIn:true, user:{id:'alice'}, apps:{mail:false} }))).status, 403);
   assert.equal((await preview({ prompt, conversationId:stranger.id })).status, 404);
   assert.equal((await preview({ prompt, confirm:true })).status, 400);
+  const note = await preview({ prompt:'Read my note titled "acme/atlas".' });
+  assert.equal((await note.json()).resolution.status, 'none');
   assert.deepEqual(github.calls, []);
 
   const found = await preview({ prompt });

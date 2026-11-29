@@ -1,6 +1,7 @@
 import { getConversation, workspaceMode, AtlasStoreError } from './atlas-store.js';
 import { listRepositories, safeRepository, verifyRepository } from './atlas-repository.js';
 import { answerWorkspace } from './atlas-turn.js';
+import { privateSourceRequest } from './atlas-private-source.js';
 import { mayNameAnotherRepository, mayUseRecentRepository, resolveRepositoryContext, shouldResolveRepository } from '../public/atlas/roof/repository-context.js';
 
 const fail = (code, message, status) => { throw new AtlasStoreError(code, message, status); };
@@ -63,6 +64,7 @@ export async function previewRepositoryContext(env, owner, body, options) {
   const conversation = body.conversationId == null ? null : await getConversation(env, owner, body.conversationId);
   if (body.conversationId != null && !conversation) fail('conversation_not_found', 'This conversation could not be found.', 404);
   if (conversation?.archived) fail('conversation_archived', 'Restore this conversation before continuing it.', 409);
+  if (privateSourceRequest(body.prompt)) return resolveRepositoryContext();
   return discover(env, owner, conversation, body, options);
 }
 
