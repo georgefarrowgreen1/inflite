@@ -1987,6 +1987,14 @@ inflite-settings-account[hidden] { display: none; }
 }
 
 /* One viewport-sized material below all native screens and their snapshots. */
+/* Safari can expose the document canvas around the keyboard accessory.
+   Keep the backdrop at the full page height while Hive resizes its content. */
+html[data-app="hive"], html:has(> body.hive-app) {
+  background-color: var(--orb-ground, var(--sky-c));
+}
+:is(html[data-app="hive"] > body, body.hive-app) > .sky {
+  min-height: max(100lvh, var(--hive-wallpaper-height, 0px));
+}
 .sky > canvas { display: none; }
 html[data-midnight-lava] body { background: transparent; }
 html[data-midnight-lava] .sky {

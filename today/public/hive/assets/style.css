@@ -1654,14 +1654,6 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
     white-space: nowrap;
   }
 }
-.hive-app.hive-keyboard {
-  position: fixed;
-  inset: var(--hive-visible-top, 0px) 0 auto;
-  max-height: var(--hive-visible-height);
-}
-.hive-app.hive-keyboard .conversation-main {
-  padding-bottom: 4px;
-}
 .hive-app.hive-keyboard .composer textarea {
   max-height: 74px;
 }
@@ -1879,10 +1871,19 @@ html.ifl-fill #in:not([hidden]):has(> #views > #m-hive:not([hidden])) {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: var(--hive-viewport-bottom, 100dvh);
+  height: 100dvh;
   padding-block-end: calc(var(--tabs-h) + 8px + env(safe-area-inset-bottom, 0px));
 }
-html.ifl-fill #in[data-hive-keyboard]:has(> #views > #m-hive:not([hidden])) { padding-block-end: 0; }
+/* Keep the foreground in the visible viewport even when Safari pans the page. */
+.hive-app.hive-keyboard,
+html.ifl-fill #in[data-hive-keyboard]:has(> #views > #m-hive:not([hidden])) {
+  position: fixed;
+  inset: var(--hive-visible-top) 0 auto;
+  height: var(--hive-visible-height);
+  padding-block-end: 0;
+}
+.hive-app.hive-keyboard #conversation-main,
+#in[data-hive-keyboard] #m-hive #conversation-main { padding-block-end: 0; }
 html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #hd > .ifl-hd { flex: none; }
 html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #views { flex: 1; min-height: 0; }
 html.ifl-fill #in > #views > #m-hive { box-sizing: border-box; height: 100%; padding-block-end: 0; }
@@ -1921,7 +1922,6 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   .hive-app.hive-native .conversation-main { padding: 0 12px max(10px, env(safe-area-inset-bottom)); }
   .hive-app.hive-native .conversation-toolbar { min-height: 52px; padding-block: 10px; }
   .hive-app.hive-native .messages { padding-top: 10px; }
-  .hive-app.hive-native .welcome { padding-top: 20px; }
   .hive-app.hive-native .message-actions { gap: 6px; }
 }
 
@@ -2003,6 +2003,30 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .ifl-row:focus-visible { outline-offset: -3px; }
 .hive-app .starter-grid .ifl-row { font-size: 15px; font-weight: 600; }
 .hive-app .starter-grid .ifl-row > :first-child { flex: none; }
+.hive-app .suggestions-toggle { display: none; }
+@media (max-width: 720px) {
+  .hive-app .welcome { padding: 0; }
+  .hive-app .welcome-heading,
+  .hive-app .welcome-actions,
+  .hive-app .suggestions-toggle[aria-expanded="false"] + .starter-grid { display: none; }
+  .hive-app .suggestions-toggle {
+    display: inline-flex;
+    align-self: start;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px 6px 8px;
+    border: 1px solid var(--hive-border);
+    border-radius: var(--hive-pill-radius);
+    background: var(--hive-panel);
+    color: var(--hive-text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .hive-app .suggestions-toggle > .hive-glyph { width: 14px; height: 14px; transform: rotate(90deg); }
+  .hive-app .suggestions-toggle[aria-expanded="true"] > .hive-glyph { transform: rotate(-90deg); }
+  .hive-app .starter-grid { margin-top: 6px; }
+}
 .hive-app .hive-disclosure::after {
   content: "";
   width: 7px;
@@ -2173,7 +2197,18 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   .hive-app.hive-native .conversation-main { padding-inline: 16px; }
   #m-hive .hive-app.hive-native .conversation-main { padding-inline: 0; }
   .hive-app .conversation-toolbar { padding-inline: 0; }
-  .hive-app .conversation-main .composer { padding-inline: 9px; }
+  .hive-app .conversation-main .composer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 4px;
+    padding: 5px;
+  }
+  .hive-app .composer > :is(.context-chips, .coding-continue-note, .composer-assistance) { grid-column: 1 / -1; }
+  .hive-app .composer #prompt { grid-column: 1; min-height: 44px; padding: 10px 6px; }
+  .hive-app .composer-bottom { grid-column: 2; align-self: end; gap: 4px; padding: 0; }
+  .hive-app .composer .composer-options { min-width: 44px; padding-inline: 8px; justify-content: center; }
+  .hive-app .composer-options #composer-context-label { display: none; }
   .hive-app .inbox-task-heading h3 { flex-basis: 10rem; }
   .hive-app .coding-run .message-status { max-width: none; white-space: normal; }
   .hive-app .coding-run-heading { flex-wrap: wrap; }

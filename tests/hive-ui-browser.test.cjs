@@ -95,9 +95,9 @@ async function open(options = {}) {
   if (options.shellLayout) await context.addInitScript(() => {
     const viewport = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
     Object.defineProperty(window, 'visualViewport', { value: viewport });
-    window.resizeHiveViewport = (height, offsetTop = 0) => {
+    window.resizeHiveViewport = (height, offsetTop = 0, event = 'resize') => {
       Object.assign(viewport, { height, offsetTop });
-      viewport.dispatchEvent(new Event('resize'));
+      viewport.dispatchEvent(new Event(event));
     };
   });
   await context.addInitScript(() => {
@@ -447,6 +447,37 @@ test('native Hive Liquid Glass uses the shared refractor and removes optics when
   assert.deepEqual(t.security, []);
 });
 
+test('the Hive wallpaper keeps its full page height and colour when the keyboard opens', async () => {
+  const t = await open({ native: true, shellLayout: true, wallpaper: true, width: 390, height: 844, mobile: true });
+  try {
+    const { page } = t;
+    const sky = page.locator('body > .sky');
+    await page.locator('html[data-midnight-lava] .sky > canvas').waitFor();
+    const restingHeight = (await sky.boundingBox()).height;
+    await page.locator('#prompt').focus();
+    await page.evaluate(() => resizeHiveViewport(440, 24));
+    await page.locator('#in[data-hive-keyboard]').waitFor();
+    // Android's resize-content mode also shortens CSS viewport units.
+    await page.setViewportSize({ width: 390, height: 440 });
+    await page.evaluate(() => resizeHiveViewport(440));
+    for (const mode of ['still', 'plain']) {
+      await page.evaluate(async mode => (await import('/roof/wallpaper.js')).setWallpaper(mode), mode);
+      const paint = await sky.evaluate(el => ({
+        height: el.getBoundingClientRect().height,
+        ground: getComputedStyle(el).backgroundColor,
+        page: getComputedStyle(document.documentElement).backgroundColor
+      }));
+      assert.ok(restingHeight >= 843 && Math.abs(paint.height - restingHeight) < 1, JSON.stringify({ mode, restingHeight, paint }));
+      assert.notEqual(paint.ground, 'rgba(0, 0, 0, 0)');
+      assert.equal(paint.page, paint.ground);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => resizeHiveViewport(innerHeight));
+    await page.locator('#in[data-hive-keyboard]').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('html').evaluate(el => el.style.getPropertyValue('--hive-wallpaper-height')), '');
+  } finally { await t.close(); }
+});
+
 test('native Hive tools keep the conversation visible and group content without nested blur', async () => {
   const run = codingRun({ status: 'completed', reviewReady: true });
   const fixture = developerFixture({ codingRuns: [run], environments: [cloudEnvironment()], briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] });
@@ -504,6 +535,68 @@ test('mobile Hive keeps the draft and exposes history, tasks and environment act
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
+test('the mobile Hive composer stays against the keyboard and returns above the dock', async () => {
+  const t = await open({ native: true, shellLayout: true, width: 390, height: 844, mobile: true });
+  try {
+    const { page } = t;
+    const composer = page.locator('#composer'), prompt = page.locator('#prompt');
+    const dock = page.getByRole('navigation', { name: 'Dock' });
+    const bottom = () => composer.evaluate(el => el.getBoundingClientRect().bottom);
+    const [field, send, bar] = await Promise.all([prompt.boundingBox(), page.locator('#send').boundingBox(), composer.boundingBox()]);
+    assert.ok(bar.height <= 72 && send.x >= field.x + field.width && send.y < field.y + field.height,
+      'an empty mobile composer fits the field and send button on one line');
+    const restingBottom = await bottom();
+    assert.ok(restingBottom <= (await dock.boundingBox()).y, 'the resting composer clears the dock');
+    await prompt.fill('An unfinished question');
+    await page.evaluate(() => {
+      // Opening a keyboard can change the layout viewport without changing the physical screen.
+      const width = screen.width, height = screen.height;
+      Object.defineProperties(screen, { width: { value: width }, height: { value: height } });
+    });
+
+    // iOS can resize the suggestion bar and pan the visible viewport without
+    // changing the layout viewport. Both events must keep the composer attached.
+    const checkKeyboard = async (height, offset = 0, event = 'resize') => {
+      await page.evaluate(async ([h, y, type]) => {
+        resizeHiveViewport(h, y, type);
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, [height, offset, event]);
+      const gap = height + offset - await bottom();
+      assert.ok(Math.abs(gap) <= 1, `composer gap is ${gap}px after keyboard ${event} (${height}px, offset ${offset}px)`);
+      assert.equal(await dock.isVisible(), false);
+      assert.equal(await prompt.evaluate(el => el === document.activeElement), true);
+    };
+    await checkKeyboard(500);
+    await checkKeyboard(456);
+    // Safari may also scroll the page to reveal the input. Give the headless
+    // document enough scroll range to reproduce that automatic adjustment.
+    const pageScroll = await page.evaluate(() => {
+      const tail = document.createElement('div');
+      tail.id = 'fixture-scroll-range';
+      tail.style.height = '200vh';
+      document.body.append(tail);
+      window.scrollTo(0, 64);
+      return scrollY;
+    });
+    assert.ok(pageScroll > 0);
+    await checkKeyboard(456, 32, 'scroll');
+    await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('#fixture-scroll-range').remove(); });
+
+    // Some mobile browsers resize both viewports to the keyboard boundary.
+    await page.setViewportSize({ width: 390, height: 460 });
+    await checkKeyboard(460);
+
+    await prompt.blur();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => resizeHiveViewport(innerHeight));
+    await dock.waitFor();
+    // WebKit restores dvh on a later frame than the dock's visibility change.
+    await page.waitForFunction(resting => Math.abs(document.querySelector('#composer').getBoundingClientRect().bottom - resting) <= 1,
+      restingBottom, { timeout: 2000 });
+    assert.equal(await prompt.inputValue(), 'An unfinished question');
+  } finally { await t.close(); }
+});
+
 test('the mobile native shell keeps Hive scrollable above the dock during a coding task', async () => {
   const run = codingRun({ status: 'preparing', stage: 'preparing_workspace', activity: [],
     summary: Array.from({ length: 22 }, (_, i) => `Workspace preparation update ${i + 1}.`).join('\n\n') });
@@ -574,7 +667,8 @@ for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive
   const t = await open({ native: true, width, theme, mobile: width < 721, fixture });
   try {
     const { page } = t;
-    await page.getByRole('heading', { name: 'What shall we work on?' }).waitFor();
+    if (width <= 720) await page.getByRole('button', { name: 'Suggestions', expanded: false }).waitFor();
+    else await page.getByRole('heading', { name: 'What shall we work on?' }).waitFor();
     const sections = await page.evaluate(async () => (await import('/roof/router.js')).REGISTRY.hive.sections);
     assert.deepEqual(sections.map(([key]) => key), ['conversations']);
     assert.equal(await page.locator('[role=tablist]:visible, #fixture-nav:visible, #mode:visible, #intent-code:visible, #intent-ask:visible').count(), 0);
@@ -2446,5 +2540,35 @@ test('follow-through project briefs show the available baseline and use the late
     await action('New project brief').waitFor();
     assert.deepEqual(calls,[{title:'Launch',sources:[{kind:'hive',id:'alpha'}],confirm:true},{expectedRevision:1},{expectedRevision:2}]);
     assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+});
+
+test('mobile Hive keeps new-conversation suggestions in one accessible row', async () => {
+  const t = await open({ native: true, shellLayout: true, wallpaper: true, mobile: true, width: 390, height: 844 });
+  try {
+    const { page } = t;
+    const welcome = page.locator('.welcome'), suggestions = welcome.getByRole('button', { name: 'Suggestions' });
+    const starters = welcome.locator('[data-starter]');
+    assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
+    assert.equal(await starters.first().isVisible(), false);
+    const bounds = await welcome.boundingBox();
+    assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the collapsed welcome takes one touch target');
+
+    await suggestions.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await suggestions.getAttribute('aria-expanded'), 'true');
+    assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
+    await page.keyboard.press('Tab');
+    assert.ok(await starters.first().evaluate(button => button === document.activeElement));
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#prompt').inputValue(), await starters.first().getAttribute('data-starter'));
+    assert.ok(await page.locator('#prompt').evaluate(prompt => prompt === document.activeElement));
+    assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
+
+    await page.setViewportSize({ width: 1100, height: 844 });
+    assert.equal(await suggestions.isVisible(), false);
+    assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
+    assert.equal(await welcome.getByRole('button', { name: 'Recent runs' }).isVisible(), true);
+    assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

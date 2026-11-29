@@ -138,7 +138,9 @@ export function createHiveClient(root, { fw = null } = {}) {
 const modeNames = { research: "Research", developer: "Developer", personal: "Personal", fitness: "Cycling & fitness", tasks: "Task planning" };
 const state = { owner: null, epoch: 0, controllers: new Set(), health: null, settings: null, conversations: [], conversation: null, messages: [], messagePage: {}, activeId: null, context: [], repositories: [], models: [], stream: null, dispatching: false, navigation: 0, contextLoad: 0, contexts: [], tasks: [], scheduleContext: [], patches: [], selectedPatch: null, codingRuns: [], codingObserver: null, codingLoading: false, codingLoadError: "", codingContinuation: null, codingRestart: null, codingReview: null, codingDispatching: false, environments: [], environmentsReady: null, environmentsLoading: false, environmentId: "", environmentEditingRevision: null, environmentEditorSession: 0, environmentEditorVersion: 0, environmentsRequest: 0, taskTabs: new Map(), taskExpanded: new Map(), taskChanges: new Map(), drafts: new Map(), privateReady: false, checking: null, workspaceContext: [], contextPending: false, briefs: [] };
 let sheets, navigationSheet, activeToast;
-let keyboardShell;
+let keyboardHost;
+let restingWidth = document.documentElement.clientWidth;
+let restingHeight = document.documentElement.clientHeight;
 let codingInbox;
 let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
@@ -364,39 +366,40 @@ function openDialog(name, trigger, options) {
   return sheets.openEl($(name + "-dialog"), options);
 }
 function clearNativeKeyboard() {
-  if (!keyboardShell) return;
-  keyboardShell.style.removeProperty("--hive-viewport-bottom");
-  keyboardShell.removeAttribute("data-hive-keyboard");
-  keyboardShell = null;
-  fw.tabs?.away(false);
+  if (!keyboardHost) return;
+  document.documentElement.style.removeProperty("--hive-wallpaper-height");
+  keyboardHost.style.removeProperty("--hive-visible-height");
+  keyboardHost.style.removeProperty("--hive-visible-top");
+  keyboardHost.removeAttribute("data-hive-keyboard");
+  keyboardHost.classList.remove("hive-keyboard");
+  keyboardHost = null;
+  fw?.tabs?.away(false);
 }
 function fitComposerViewport() {
   const viewport = window.visualViewport;
-  const body = root;
-  const height = document.documentElement.clientHeight;
+  const layout = document.documentElement;
   const typing = matchMedia("(any-pointer: coarse)").matches && document.activeElement === $("prompt");
-  const keyboardUp = viewport && Math.abs(viewport.scale - 1) < .01 && height - viewport.height > 80;
-  if (fw) {
-    const shell = fw.screenEl?.closest("#in");
-    if ((!typing && !keyboardShell) || !keyboardUp || !visible() || !shell || root.classList.contains("ifl-in-pane")) return clearNativeKeyboard();
-    if (shell !== keyboardShell) {
-      clearNativeKeyboard();
-      keyboardShell = shell;
-      shell.setAttribute("data-hive-keyboard", "");
+  // Some installed browsers shrink both viewports. Keep the pre-keyboard
+  // height for this orientation until the keyboard is dismissed.
+  if (layout.clientWidth !== restingWidth || (!typing && !keyboardHost)) {
+    restingWidth = layout.clientWidth;
+    restingHeight = layout.clientHeight;
+  }
+  const covered = viewport && Math.max(restingHeight, layout.clientHeight) - viewport.height;
+  const host = fw ? fw.screenEl?.closest("#in") : root;
+  if (!host || !visible() || (!typing && !keyboardHost) || !viewport || Math.abs(viewport.scale - 1) >= .01 ||
+      covered <= 80 || root.classList.contains("ifl-in-pane")) return clearNativeKeyboard();
+  if (host !== keyboardHost) {
+    clearNativeKeyboard();
+    keyboardHost = host;
+    if (fw) {
+      host.setAttribute("data-hive-keyboard", "");
       fw.tabs?.away(true);
-    }
-    shell.style.setProperty("--hive-viewport-bottom", Math.round(viewport.height + viewport.offsetTop) + "px");
-    return;
+    } else host.classList.add("hive-keyboard");
   }
-  if ((typing || body.classList.contains("hive-keyboard")) && keyboardUp) {
-    body.style.setProperty("--hive-visible-height", Math.round(viewport.height) + "px");
-    body.style.setProperty("--hive-visible-top", Math.round(viewport.offsetTop) + "px");
-    body.classList.add("hive-keyboard");
-  } else {
-    body.classList.remove("hive-keyboard");
-    body.style.removeProperty("--hive-visible-height");
-    body.style.removeProperty("--hive-visible-top");
-  }
+  host.style.setProperty("--hive-visible-top", Math.max(0, Math.round(viewport.offsetTop)) + "px");
+  host.style.setProperty("--hive-visible-height", Math.round(viewport.height) + "px");
+  layout.style.setProperty("--hive-wallpaper-height", Math.max(restingHeight, layout.clientHeight) + "px");
 }
 function currentModel() { return $("provider-model").value === "custom" ? $("provider-custom-model").value.trim() : $("provider-model").value; }
 function updateModelHelp() { const model = state.models.find(item => item.id === currentModel()); $("model-help").textContent = model?.note || (model?.available === false ? "This saved model is unavailable to the current project. Choose an available model or reconnect another project." : model?.capabilitiesVerified === false ? "Saved custom model. Its workspace capabilities are unverified; test a short response before using it." : model ? "This model is available to your project. A short test checks the selected workflow." : $("provider-model").value === "custom" ? "Enter a Responses-compatible model ID. Its availability is checked when you save; workspace capabilities may remain unverified." : "Save a connection to check models available to your OpenAI project."); }
@@ -922,6 +925,10 @@ function renderMessages() {
       return;
     }
     const welcome = $("welcome-template").content.cloneNode(true);
+    const suggestions = welcome.querySelector(".suggestions-toggle");
+    suggestions?.addEventListener("click", () => {
+      suggestions.setAttribute("aria-expanded", String(suggestions.getAttribute("aria-expanded") !== "true"));
+    });
     const ride = welcome.querySelector("[data-ride-starter]");
     ride?.addEventListener("click", () => openRideWatch(ride));
     welcome.querySelector("[data-history]")?.addEventListener("click", () => navigation(true, { search: false }));
@@ -929,6 +936,7 @@ function renderMessages() {
     recent?.addEventListener("click", () => showPanel("runs", recent));
     for (const starter of welcome.querySelectorAll("[data-starter]")) starter.addEventListener("click", () => {
       if (!$("prompt").value.trim()) $("prompt").value = starter.dataset.starter;
+      suggestions?.setAttribute("aria-expanded", "false");
       resizePrompt(); updateComposer(); saveDraft(); $("prompt").focus();
     });
     container.append(welcome);
@@ -2435,6 +2443,7 @@ function init() {
   $("navigation-toggle").addEventListener("click", () => navigation(true));
   listen(window.visualViewport, "resize", fitComposerViewport);
   listen(window.visualViewport, "scroll", fitComposerViewport);
+  listen(window, "resize", fitComposerViewport);
   $("prompt").addEventListener("focus", fitComposerViewport);
   $("prompt").addEventListener("blur", fitComposerViewport);
   $("conversation-context-consent").addEventListener("change", () => { saveDraft(); updateComposer(); });

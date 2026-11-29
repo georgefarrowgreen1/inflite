@@ -729,6 +729,7 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
   try {
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Hive', exact: true }).click();
+    await page.getByRole('button', { name: 'Suggestions', expanded: false }).waitFor();
     await page.locator('#hd').getByRole('button', { name: 'Find a conversation' }).click();
     await page.getByRole('dialog', { name: 'Conversations' }).getByRole('button', { name: /Friday ride/ }).click();
     await page.getByText(messages[0].answer, { exact: true }).waitFor();
