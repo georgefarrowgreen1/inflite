@@ -38,7 +38,7 @@ export async function createWorkspace(F, options = {}) {
   const organiseStore = kind => {
     if (!['notes','people','calendar'].includes(kind) || !live()) return Promise.reject(new Error('This account was released'));
     if (!organiseStores.has(kind)) {
-      const load = import('/organise/releases/4.33.3/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+      const load = import('/organise/releases/4.34.1/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
         if (store && live()) F.systemTasks?.register?.(store,{signal:F.signal});
         return store;
       }).catch(error => { organiseStores.delete(kind); throw error; });
@@ -106,12 +106,13 @@ export async function createWorkspace(F, options = {}) {
     return live()&&!lease.signal?.aborted&&guarded(()=>!lease.current||lease.current(),false)?instance:null;
   };
   const appOn = (app) => !!F.session.apps?.[app] && (!["mail", "atlas"].includes(app) || F.session.view?.apps?.mail === true);
-  let atlasAlerts, atlasAlertsLoad;
-  function startAtlasAlerts() {
-    if (!live() || !appOn("atlas") || atlasAlerts) return;
-    atlasAlertsLoad ||= import("../atlas/roof/activity.js").then(module => {
-      if (live() && appOn("atlas")) atlasAlerts = module.createAtlasAlerts(F);
-    }).catch(() => {}).finally(() => { atlasAlertsLoad = null; });
+  let atlasShell;
+  function startAtlasShell() {
+    if (!live() || !appOn("atlas")) return;
+    return atlasShell ||= import("../atlas/roof/ride-watch-entries.js").then(module => {
+      if (live() && appOn("atlas")) return module.connectAtlasShell(F, today);
+      atlasShell = null;
+    }).catch(() => { atlasShell = null; });
   }
   const favouriteKey='ifl:launcher:v1:'+owner;
   const readFavourites = () => initialFavourites(guarded(() => JSON.parse(localStorage.getItem(favouriteKey))), id => id === "files" || appOn(id));
@@ -145,6 +146,10 @@ export async function createWorkspace(F, options = {}) {
     const usable = () => live() && appOn(app) && !signal.aborted;
     return Object.freeze({
       enabled: true,
+      ...(app === "calendar" && { async watchesCalendarEvent(id) {
+        const atlas = await startAtlasShell();
+        return usable() && atlas?.matchesCalendarEvent(id);
+      } }),
       discovery350:true,
       security:Object.freeze({open:()=>security().then(s=>usable()&&s?.open({app}))}),
       ...(app === "mail" && { async calendarChange(spec, current) {
@@ -545,7 +550,7 @@ export async function createWorkspace(F, options = {}) {
     if (gone) return;
     gone = true; appsMenu?.now();appsMenu=null;++scene;
     for (const off of offs.splice(0)) off();
-    explorer?.destroy(); dialogs?.destroy(); handoffs.destroy(); connection.destroy(); recoveryView?.destroy(); recovery?.destroy(); atlasActivity.destroy(); atlasAlerts?.destroy(); activityView.destroy(); activity.destroy(); pendingFilesQuery = null;
+    explorer?.destroy(); dialogs?.destroy(); handoffs.destroy(); connection.destroy(); recoveryView?.destroy(); recovery?.destroy(); atlasActivity.destroy(); atlasShell?.then(shell => shell?.destroy()); activityView.destroy(); activity.destroy(); pendingFilesQuery = null;
     providers.clear(); snapshots.clear(); recentApps.clear(); files?.destroy(); commands?.destroy(); background.remove();
     restoreToday(); anchor.remove(); view.destroy(); html.classList.remove("ifl-os", "os-workspace"); html.removeAttribute("data-os-dock-away"); document.title = originalTitle;
     if (F.tabs.away === dockAway) F.tabs.away = nativeAway;
@@ -559,7 +564,7 @@ export async function createWorkspace(F, options = {}) {
     await loadApp(r.app, handles.get(r.app), { current: () => live() && F.route === r });
   };
   offs.push(F.on("apps", () => {
-    startAtlasAlerts();
+    startAtlasShell();
     if (atlasActivity.observed || !appOn("atlas")) atlasActivity.refresh();
     for (const app of handles.keys()) {
       if (appOn(app)) { acquire(app); queueProvider(app); }
@@ -570,7 +575,7 @@ export async function createWorkspace(F, options = {}) {
     if (r.kind === "app") { document.title = `${REGISTRY[r.app].name} — InFlite`; recentApps.delete(r.app); recentApps.set(r.app, safeWorkspaceRoute(r.app, format(r)) || getWorkspaceApp(r.app)?.href); }
     paint(); activate(r).catch(() => {});
   }));
-  startAtlasAlerts();
+  startAtlasShell();
   files = createFilesService(F, {
     authoriseTransfer:async(app,item,lease)=>{const m=await import('./security-client.js');if(!live())throw new DOMException('This account was released','AbortError');return m.approveFileTransfer(F,app,item,lease)},
     activity: fileActivity,share:source=>lifeTools().then(v=>live()&&v?.share(source)),remind:source=>system().then(s=>live()&&s?.capture(source)),

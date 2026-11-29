@@ -6,4 +6,13 @@ export const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 export const eventDay=v=>v.allDay?v.startDate:localDay(v.start);
 export function overlaps(v,first,last){return v.allDay?v.startDate<last&&v.endDate>first:v.start<new Date(last+'T00:00:00').getTime()&&v.end>new Date(first+'T00:00:00').getTime()}
 export function when(v){return v.allDay?'All day'+(v.endDate>addDays(v.startDate,1)?' · through '+new Date(addDays(v.endDate,-1)+'T12:00:00').toLocaleDateString(): ''):new Date(v.start).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' – '+new Date(v.end).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
-export const pathOf=r=>['calendar','notes','people'].includes(r.app)?`/${r.app}/#item=${r.id}`:r.app==='mail'?(r.id?'/mail/#thread='+r.id:'/mail/'):r.app==='chats'?(r.id?'/chats/#open='+r.id:'/chats/'):r.app==='fitness'&&/^\d{4}-\d{2}-\d{2}$/.test(r.id||'')?'/fitness/#day='+r.id:`/${r.app}/`;
+export function pathOf(r) {
+ if (['calendar','notes','people'].includes(r.app)) return `/${r.app}/#item=${r.id}`;
+ if (r.app==='mail') return r.id ? '/mail/#thread='+r.id : '/mail/';
+ if (r.app==='chats') return r.id ? '/chats/#open='+r.id : '/chats/';
+ if (r.app==='fitness') {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(r.id||'')) return '/fitness/#day='+r.id;
+  if (/^r-[\w-]{8,64}$/.test(r.id||'')) return '/fitness/#routes';
+ }
+ return `/${r.app}/`;
+}

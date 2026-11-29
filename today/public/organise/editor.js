@@ -252,6 +252,12 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  const extra=el('details',{class:kind==='people'?'org-extra org-people-extra':'org-extra'},el('summary',{text:kind==='notes'?'Linked items & actions':'More actions'}));
  if(kind==='notes'){const linksHead=linksBox.previousElementSibling;extra.append(linksHead,linksBox)}extra.append(footer);
  detail.replaceChildren(...[tools,profile,form,message,recovery,kind==='calendar'?button('Prepare invitation',()=>prepareInvitation({...read(),id})):null,extra].filter(Boolean));
+ if(kind==='calendar'&&links.some(r=>r.app==='fitness'&&/^r-[\w-]{8,64}$/.test(r.id||''))&&F.workspace?.watchesCalendarEvent) {
+  F.workspace.watchesCalendarEvent(id).then(matched=>{
+   if(matched&&live()&&detail.contains(extra))
+    extra.before(button('Open ride plan in Atlas',()=>{if(live())F.nav.go('/atlas/#ride-watch')}));
+  }).catch(()=>{});
+ }
  if(kind!=='notes')setEditing(!editorBase.version||dirty);else profile.hidden=true;
  if(kind==='people'&&editorBase.version){
   const related=el('section',{class:'org-related',hidden:true},el('h3',{text:'Related notes and events'}));

@@ -2377,3 +2377,58 @@ dialog.ifl-sheet.atlas-native-sheet .conversation-navigation { padding: 0; }
     outline-offset: -2px;
   }
 }
+
+/* Keep a ride review on the same sheet surface as the other Atlas tools. */
+.atlas-app .ride-starter { display: none; }
+.atlas-app[data-atlas-mode="fitness"] .ride-starter { display: flex; width: 100%; }
+.atlas-app[data-atlas-mode="fitness"] .welcome .starter-grid { display: none; }
+.atlas-app .atlas-ride, .atlas-app .ride-watch-content, .atlas-app .ride-fields, .atlas-app .ride-auto-details {
+  display: grid; gap: .85rem; min-width: 0;
+}
+.atlas-app .atlas-ride { padding-block-end: .5rem; }
+.atlas-app .ride-watch-content { overflow-wrap: anywhere; align-items: start; }
+.atlas-app .ride-context {
+  display: inline-flex; align-items: center; gap: .55rem; width: fit-content; max-width: 100%;
+  min-height: 38px; padding: .3rem .7rem; border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-pill-radius); background: var(--atlas-control);
+}
+.atlas-app .ride-context img { border-radius: 6px; }
+.atlas-app .ride-remove { min-width: 36px; min-height: 36px; border: 0; background: transparent; font-size: 1.3rem; }
+.atlas-app .ride-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .7rem; }
+.atlas-app .ride-fields label, .atlas-app .ride-auto-details label { display: grid; gap: .3rem; min-width: 0; }
+.atlas-app .ride-fields input, .atlas-app .ride-auto-details input { width: 100%; min-width: 0; }
+.atlas-app .ride-line-map {
+  display: block; width: 100%; max-height: 160px; color: var(--atlas-accent);
+  border-radius: 16px; background: var(--atlas-control); border: 1px solid var(--atlas-border);
+}
+.atlas-app .ride-origin { fill: var(--atlas-surface); stroke: currentColor; stroke-width: 2; }
+.atlas-app .ride-pin { fill: var(--atlas-text); }
+.atlas-app .ride-pin-label { fill: var(--atlas-surface); font: bold 10px system-ui; }
+.atlas-app .ride-pins { margin: 0; padding-inline-start: 1.4rem; }
+.atlas-app :is(.ride-times-list,.ride-rule) { margin: 0; padding: 0; border: 0; min-width: 0; }
+.atlas-app :is(.ride-times-list,.ride-rule) legend { margin-bottom: .4rem; font-weight: 650; }
+.atlas-app .ride-choice, .atlas-app .ride-rule > label {
+  display: flex; align-items: center; gap: .7rem; padding: .65rem .35rem; min-height: 44px;
+  border-bottom: 1px solid var(--atlas-border); cursor: pointer;
+}
+.atlas-app :is(.ride-choice,.ride-rule) input[type=radio] {
+  flex: 0 0 auto; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--atlas-accent);
+}
+.atlas-app .ride-choice span { display: grid; gap: .18rem; }
+.atlas-app .ride-choice small { color: var(--atlas-muted); }
+.atlas-app .ride-auto-details { margin-top: .75rem; }
+.atlas-app .ride-feedback:empty { display: none; }
+.atlas-app .ride-measures { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); gap: .5rem 1rem; margin: 0; }
+.atlas-app .ride-measures dt { color: var(--atlas-muted); }
+.atlas-app .ride-measures dd { margin: 0; }
+.atlas-app .ride-all-times { display: grid; gap: .3rem; margin-top: .6rem; }
+.atlas-app .ride-all-times select { min-width: 0; width: 100%; }
+dialog#ride-watch-dialog.ifl-sheet[open] {
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: min(calc(100dvh - 16px - env(safe-area-inset-top, 0px)), calc(var(--vvh, 100dvh) - 16px));
+  overflow: hidden;
+}
+dialog#ride-watch-dialog.ifl-sheet > .ifs-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.atlas-app .ride-fields label.ride-weekend-choice { display: flex; align-items: center; gap: .6rem; min-height: 40px; }
+.atlas-app .ride-weekend-choice input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; }

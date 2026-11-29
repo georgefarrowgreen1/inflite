@@ -16,6 +16,8 @@ export function openRideOverview(F,cards,{planEvent,send=fetch}={}){
  forecast.append(ui.el('p',{text:typeof summary==='string'?summary:'Open Weather for the latest conditions and hourly forecast.'}));
  let sheet;const go=path=>{sheet.now();F.nav.go(path)};
  ride.append(ui.btn('Open planned ride',{run:()=>go(typeof fitness.href==='string'&&/^\/fitness\/(?:#[\w=-]+)?$/.test(fitness.href)?fitness.href:'/fitness/')}),ui.btn('Choose a route',{run:()=>go('/fitness/#routes')}));
+ if(F.session.apps?.atlas===true&&F.session.view?.apps?.mail===true)
+  ride.append(ui.btn('Plan and watch in Atlas',{run:()=>{if(current()&&F.session.view.apps?.mail===true)go('/atlas/#ride-watch')}}));
  forecast.append(ui.btn('Open forecast',{run:()=>go('/weather/')}));body.append(ride,forecast);
  const controller=new AbortController(),owner=F.session.view?.user?.id,origin=F.route;
  sheet=F.sheet.open({sheet:'ride-overview',title:'Your ride and forecast',body,onClose:()=>controller.abort()});

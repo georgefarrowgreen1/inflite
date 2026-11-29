@@ -1677,3 +1677,129 @@ test('new task dispatch locks repository and environment selection while its con
     assert.deepEqual(t.errors, []);
   } finally { release?.(); await t.close(); }
 });
+
+test('ride planning reviews current app data and requires a separate confirmation before paired writes', async () => {
+  const t = await open({native:true, width:390, height:844, mobile:true, fixture:{connected:false}});
+  try {
+    const {page,fixture} = t;
+    const start = Date.now()-86400000, end = start+7200000;
+    let watch = null, stale = true;
+    const overrides = fixture.overrides;
+    overrides.set('GET ride-watch',({reply})=>reply({watch}));
+    overrides.set('POST ride-watch/preview',({reply})=>reply({state:'ready', day:'2026-11-27', minutes:120, returnBy:'12:00', timezone:'Europe/London',
+      route:{id:'my-route',name:'Richmond Park',version:'route-version',line:[[-.25,51.46],[-.26,51.45]],pins:[{lon:-.26,lat:51.45,label:'Café gate'}]},
+      expectedRevision:0, calendarVersion:0, warningCoverage:'partial', choices:[{start,end,reviewKey:'checked-forecast',rainChance:20,gust:14,forecastPartial:false,daylight:true,warnings:[]}]}));
+    const sent=[];
+    overrides.set('POST ride-watch/confirm',({body,reply})=>{
+      sent.push(body);
+      if (stale) {stale=false; return reply({error:'Review changed conditions.'},409);}
+      watch={routeName:'Richmond Park',calendarId:'c'.repeat(32),day:'2026-11-27',start,end,minutes:120,timezone:'Europe/London',returnBy:'12:00',status:'watching',expiresAt:start,revision:1,mode:body.mode,maxEarlier:body.maxEarlier};
+      return reply({watch});
+    });
+    overrides.set('POST ride-watch/stop',({body,reply})=>{
+      assert.equal(body.expectedRevision,1);
+      watch={...watch,revision:2,status:'stopped'}; return reply({watch});
+    });
+    overrides.set('POST ride-watch/review',({body,reply})=>reply(body.activityId ?
+      {comparison:{id:'activity-1',name:'Park loop',start,end:end+600000,elapsedSeconds:7800,avgPower:null,avgHeartRate:120},activities:[]} :
+      {comparison:null,activities:[{id:'activity-1',name:'Park loop',start}]}));
+    await page.locator('#prompt').fill('Fit a two-hour ride into my weekend and get me home by noon');
+    await page.getByRole('button',{name:'Plan ride',exact:true}).click();
+    const dialog=page.locator('#ride-watch-dialog[open]');
+    await dialog.getByRole('button',{name:'Compare departures'}).waitFor();
+    assert.equal(await dialog.getByLabel('Duration (minutes)').inputValue(),'120');
+    assert.equal(await dialog.getByLabel('Return by (optional)').inputValue(),'12:00');
+    await dialog.getByRole('button',{name:'Compare departures'}).click();
+    await dialog.getByRole('img',{name:/Richmond Park route/}).waitFor();
+    await dialog.getByText('Café gate').waitFor();
+    assert.equal(sent.length,0);
+    await dialog.getByRole('button',{name:'Review this departure'}).click();
+    await dialog.getByRole('button',{name:'Save ride and Calendar'}).click();
+    await dialog.getByText('The ride, calendar or forecast changed.',{exact:false}).waitFor();
+    await dialog.getByRole('button',{name:'Compare departures'}).click();
+    await dialog.getByRole('button',{name:'Review this departure'}).click();
+    await dialog.getByLabel('Allow an earlier departure').check();
+    await dialog.getByLabel('Maximum minutes earlier').fill('15');
+    await dialog.getByRole('button',{name:'Save ride and Calendar'}).click();
+    await dialog.getByRole('heading',{name:'Watching your ride'}).waitFor();
+    assert.equal(sent.length,2); assert.equal(sent[0].mode,'suggest'); assert.equal(sent[1].maxEarlier,15);
+    assert.equal(sent[1].expectedRevision,0); assert.equal(sent[1].calendarVersion,0); assert.equal(sent[1].routeVersion,'route-version'); assert.equal(sent[1].reviewKey,'checked-forecast');
+    assert.match(sent[1].operationId,/^[a-f0-9-]{36}$/);
+    assert.equal(await dialog.getByRole('link',{name:'Open Calendar event'}).getAttribute('href'),'/calendar/#item='+'c'.repeat(32));
+    await dialog.getByRole('button',{name:'Stop watching'}).click();
+    await dialog.getByRole('heading',{name:'Watch stopped'}).waitFor();
+    await dialog.getByRole('button',{name:'Compare with a recorded ride'}).click();
+    await dialog.getByRole('button',{name:/Park loop/}).click();
+    await dialog.getByText('10 min later',{exact:false}).waitFor();
+    assert.equal(await dialog.getByText('Average power').count(),0);
+    assert.equal(await dialog.getByRole('link',{name:'Open activity in Fitness'}).getAttribute('href'),'/fitness/#act=activity-1');
+    assert.equal(await page.evaluate(()=>window.__atlasStream.requests.length),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('the ride-watch deep link opens the current suggestion, keeps its departure, and clears it on account change', async () => {
+  const t = await open({native:true, width:320, height:680, mobile:true});
+  try {
+    const {page,fixture} = t;
+    const start = Date.now()+86400000, end=start+7200000;
+    const watch={routeName:'Private lake loop',calendarId:'c'.repeat(32),day:'2026-11-30',start,end,minutes:120,timezone:'Europe/London',returnBy:'13:00',status:'suggestion',expiresAt:start,revision:5,mode:'suggest',maxEarlier:0,suggestion:{start:start-900000,reason:'Lower forecast rain chance.'}};
+    fixture.overrides.set('GET ride-watch',({reply})=>reply({watch}));
+    fixture.overrides.set('POST ride-watch/keep',({reply,body})=>{
+      assert.equal(body.expectedRevision,5); return reply({watch:{...watch,status:'watching',suggestion:null,revision:6}});
+    });
+    await page.evaluate(()=>window.fixtureAtlasNav.go('/atlas/#ride-watch'));
+    const dialog=page.locator('#ride-watch-dialog[open]');
+    await dialog.getByText('Lower forecast rain chance.').waitFor();
+    await dialog.getByRole('button',{name:'Keep this time'}).click();
+    await dialog.getByText('Your departure is unchanged.').waitFor();
+    assert.equal(await dialog.locator('.ifs-body').evaluate(el=>el.scrollWidth <= el.clientWidth+1),true);
+    fixture.overrides.set('GET ride-watch',({reply})=>reply({code:'session_changed',error:'Session changed.'},409));
+    await dialog.getByRole('button',{name:'Refresh plan'}).click();
+    await page.waitForFunction(()=>!document.body.textContent.includes('Private lake loop'));
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('a two-day weekend checks Saturday and Sunday, honors an edited date and confirms the available Sunday', async () => {
+  const t = await open({native:true,width:390,height:844,mobile:true});
+  try {
+    const {page,fixture} = t, calls = [], writes = [];
+    await page.clock.setFixedTime(new Date('2027-01-08T12:00:00Z'));
+    fixture.overrides.set('GET ride-watch',({reply})=>reply({watch:null}));
+    fixture.overrides.set('POST ride-watch/preview',({body,reply})=>{
+      calls.push(body);
+      if (body.day === '2027-01-09') return reply({state:'no-window',day:body.day,choices:[]});
+      const start = Date.parse(body.day+'T09:00:00Z');
+      return reply({state:'ready',...body, timezone:'Europe/London',route:{id:'r',name:'Park route',version:'route-v',line:[],pins:[]},
+        expectedRevision:0,calendarVersion:null,warningCoverage:'complete',choices:[{start,end:start+7200000,rainChance:20,gust:10,daylight:true,reviewKey:'sunday-key'}]});
+    });
+    fixture.overrides.set('POST ride-watch/confirm',({body,reply})=>{
+      writes.push(body); return reply({watch:{routeName:'Park route',day:body.day,start:body.start,end:body.start+7200000,timezone:'Europe/London',minutes:120,status:'watching',mode:'suggest',revision:1}});
+    });
+    await page.locator('#prompt').fill('Fit a two-hour ride into my weekend and get me home by noon');
+    await page.getByRole('button',{name:'Plan ride',exact:true}).click();
+    const dialog=page.locator('#ride-watch-dialog[open]');
+    await dialog.getByRole('button',{name:'Compare departures'}).click();
+    await dialog.getByText(/Sunday departures\. Saturday/).waitFor();
+    assert.deepEqual(calls.map(c=>c.day).sort(),['2027-01-09','2027-01-10']);
+    assert.ok(calls.every(c=>c.minutes === 120 && c.returnBy === '12:00'));
+    assert.equal(writes.length,0);
+    await dialog.getByRole('button',{name:'Review this departure'}).click();
+    await dialog.getByRole('button',{name:'Save ride and Calendar'}).click();
+    await dialog.getByRole('heading',{name:'Watching your ride'}).waitFor();
+    assert.equal(writes[0].day,'2027-01-10'); assert.equal(writes[0].reviewKey,'sunday-key');
+    await dialog.getByRole('button',{name:'Close ride planner'}).click();
+    await page.getByRole('button',{name:'Plan ride',exact:true}).click();
+    await dialog.getByLabel('Ride date').fill('2027-01-12');
+    await dialog.getByRole('button',{name:'Compare departures'}).click();
+    await dialog.getByRole('button',{name:'Review this departure'}).waitFor();
+    assert.deepEqual(calls.map(c=>c.day).sort(),['2027-01-09','2027-01-10','2027-01-12']);
+    const parse=await page.evaluate(async()=>{
+      const {rideRequestDefaults}=await import('/atlas/roof/ride-watch.js');
+      const sunday=new Date(2027,0,10), friday=new Date(2027,0,8);
+      return [rideRequestDefaults('fit a ride into my weekend',sunday),rideRequestDefaults('fit a ride into my weekend on Saturday',friday),rideRequestDefaults('plan a ride for my weekend on 2027-01-17',friday)];
+    });
+    assert.deepEqual(parse,[{day:'2027-01-10'},{day:'2027-01-09'},{day:'2027-01-17'}]); assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
