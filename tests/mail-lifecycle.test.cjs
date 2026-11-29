@@ -28,7 +28,7 @@ before(async () => {
       const path = new URL(req.url, 'http://test').pathname;
       let body, type = 'text/javascript';
       if (path === '/') { body = '<!doctype html><html><body><main id="mail"></main></body></html>'; type = 'text/html'; }
-      else if (path === '/roof/ui.js') body = await readFile(resolve(__dirname, '../today/public/roof/ui.js'));
+      else if (path === '/roof/ui.js' || path === '/roof/router.js') body = await readFile(resolve(__dirname, '../today/public' + path));
       else {
         const name = path.replace(/^\/mail\/roof\//, '');
         if (name.includes('/') || name.includes('..')) throw new Error('outside Mail');
