@@ -415,7 +415,12 @@ export async function mount(root, fw) {
     const mine = seen, current = () => here(mine) && canRead() && stillEditing();
     if (!current()) return;
     const integration = await workspaceReady();
-    if (current()) return integration?.reviewReply(source, draft, current);
+    try {
+      const tools = current() && await integration?.loadAtlas();
+      if (tools && current()) return await tools.reviewReply(ctx, source, draft, current);
+    } catch {
+      if (current()) fw.toast("Couldn’t open the reply check. Try again.");
+    }
   };
   ctx.open.atlas = async thread => {
     const mine = seen, current = () => here(mine) && canRead() && store.get().threadId === thread?.id;
