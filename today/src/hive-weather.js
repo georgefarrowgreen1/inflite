@@ -1,5 +1,5 @@
 import { bodyUpTo } from './body.js';
-import { requestsWeatherLocation } from '../public/hive/roof/weather-intent.js';
+import { requestsWeatherLocation } from '../public/hive/roof/intent.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

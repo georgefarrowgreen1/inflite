@@ -3,9 +3,8 @@
 import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
-import { classifyTurnIntent } from "../roof/intent.js";
+import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
-import { requestsWeatherLocation } from "../roof/weather-intent.js";
 
 export function safeUrl(value) {
   try { const u = new URL(String(value)); return u.protocol === "https:" && !u.username && !u.password ? u.href : null; } catch { return null; }
