@@ -119,6 +119,12 @@ export function mayUseRecentRepository(prompt) {
   return !!cue.same && !cue.names.length && !cue.short.length && !cue.shortCommand;
 }
 
+export function mayNameAnotherRepository(prompt, selectedRepository) {
+  const { shortCommand } = parse({ prompt, previousMode: 'developer' });
+  return Boolean(shortCommand && validFull(selectedRepository) &&
+    shortCommand.toLowerCase() !== selectedRepository.split('/')[1].toLowerCase());
+}
+
 function catalogHasShortName(name, repositories) {
   return !!name && Array.isArray(repositories) && repositories.some(row => {
     const full = typeof row === 'string' ? row : row?.full_name;
@@ -185,7 +191,8 @@ export function resolveRepositoryContext(input = {}) {
     if (cue.otherTarget) return empty('ambiguous', 'full-name', suggest([...catalog.values()]), refs);
     return named(options, 'full-name', [...refs, ...short], refs.length === 1 && !short.length);
   }
-  const short = unique(cue.short.length ? cue.short : cue.shortCommand ? [cue.shortCommand] : []);
+  const short = unique(cue.short.length ? cue.short
+    : catalogHasShortName(cue.shortCommand, input.repositories) ? [cue.shortCommand] : []);
   if (short.length) {
     const matches = short.map(ref => shortNames.get(ref) || []);
     if (matches.some(options => !options.length)) return empty('missing', 'short-name', suggest(matches.flat()), short);

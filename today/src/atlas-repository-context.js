@@ -1,7 +1,7 @@
 import { getConversation, workspaceMode, AtlasStoreError } from './atlas-store.js';
 import { listRepositories, safeRepository, verifyRepository } from './atlas-repository.js';
 import { answerWorkspace } from './atlas-turn.js';
-import { mayUseRecentRepository, resolveRepositoryContext, shouldResolveRepository } from '../public/atlas/roof/repository-context.js';
+import { mayNameAnotherRepository, mayUseRecentRepository, resolveRepositoryContext, shouldResolveRepository } from '../public/atlas/roof/repository-context.js';
 
 const fail = (code, message, status) => { throw new AtlasStoreError(code, message, status); };
 
@@ -70,12 +70,8 @@ export async function resolveChatWorkspace(env, owner, conversation, options) {
   // Background and scheduled tasks must execute their captured inputs. Never
   // discover a different target when a worker resumes an approved task.
   const manual = answerWorkspace(conversation, options);
-  if (options.background || options.scheduled) return manual;
+  if (options.background || options.scheduled || options.mode === undefined) return manual;
   const access = { send: options.send, signal: options.signal };
-  if (options.mode === undefined) {
-    if (manual.repository) await verifyRepository(env, owner, manual.repository, access);
-    return manual;
-  }
   const { status, repository, evidence } = await discover(env, owner, conversation, options, access);
   if (status === 'found') return { mode: 'developer', repository };
   if (status === 'ambiguous') {
@@ -93,8 +89,13 @@ export async function resolveChatWorkspace(env, owner, conversation, options) {
 export async function verifyCodingRepository(env, owner, repository, prompt, options) {
   // A write needs the already chosen target. Prompt matching here can only
   // reject a conflict. It never chooses a different repository for a write.
+  const repositories = [repository];
+  if (mayNameAnotherRepository(prompt, repository)) {
+    const catalog = await listRepositories(env, owner, options);
+    repositories.push(...catalog.repositories);
+  }
   const choice = resolveRepositoryContext({ prompt, mode: 'developer', previousMode: 'developer',
-    boundRepository: repository, selectedRepository: repository, repositories: [repository], connected: false });
+    boundRepository: repository, selectedRepository: repository, repositories, connected: false });
   if (choice.status === 'missing' || choice.status === 'ambiguous' || choice.evidence === 'declined') {
     fail('coding_repository_mismatch', 'The instruction does not match the chosen repository. Review the target before starting a task.', 409);
   }

@@ -106,3 +106,9 @@ test('ordinary paths never become explicit repository names or override an activ
   assert.notEqual(resolve('Read /vendor/fixture/other/lib.').repository, other);
   assert.equal(resolve('Review https://github.com/fixture/other/blob/main/src/app.js').repository, other);
 });
+
+test('a bare command object is a repository only when it matches the catalog', () => {
+  assert.equal(resolve('Fix login', { mode: 'developer', boundRepository: atlas }).repository, atlas);
+  const conflict = resolve('Fix ledger', { mode: 'developer', boundRepository: atlas, repositories: [atlas, 'fixture/ledger'] });
+  assert.deepEqual([conflict.status, conflict.evidence], ['ambiguous', 'binding-conflict']);
+});

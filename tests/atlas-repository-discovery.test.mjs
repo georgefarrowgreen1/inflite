@@ -5,7 +5,7 @@ import { atlas } from '../today/src/atlas.js';
 import * as store from '../today/src/atlas-store.js';
 import { connectGithub } from '../today/src/atlas-repository.js';
 import { connectProvider } from '../today/src/atlas-provider.js';
-import { resolveChatWorkspace } from '../today/src/atlas-repository-context.js';
+import { resolveChatWorkspace, verifyCodingRepository } from '../today/src/atlas-repository-context.js';
 
 const account = async () => Response.json({ signedIn:true, user:{ id:'alice' }, apps:{ mail:true } });
 const origin = 'https://inflite.ai';
@@ -104,18 +104,17 @@ test('ordinary chat uses only the most recent same-thread repository on a releva
   assert.equal(await env.ATLAS_DB.prepare('SELECT count(*) FROM atlas_requests').first('count(*)'), 0);
 });
 
-test('older clients and manually attached repository selections retain their target and recheck permission', async t => {
+test('older clients retain managed repo preparation, and manual attachments keep their live target', async t => {
   const { env, send, github } = await fixture(t);
   const bound = await store.createConversation(env, 'alice', { mode:'developer', repository:target });
   const resolve = (properties = {}) => resolveChatWorkspace(env,'alice',bound,{ send,prompt:'Explain the example.',...properties });
   assert.deepEqual(await resolve(), { mode:'developer',repository:target });
-  assert.deepEqual(github.calls.splice(0), ['/repos/' + target]);
+  assert.deepEqual(github.calls, []);
   assert.deepEqual(await resolve({ mode:'developer',context:[{type:'file'}] }), {mode:'developer',repository:target});
   assert.deepEqual(github.calls.splice(0), ['/repos/' + target]);
   assert.deepEqual(await resolve({ mode:'developer',context:[{type:'file'}], prompt:'Do not inspect the repository.' }), {mode:'developer',repository:null});
   assert.deepEqual(github.calls, []);
   github.allowed = false;
-  await assert.rejects(() => resolve(), { code:'github_not_found' });
   await assert.rejects(() => resolve({mode:'developer',context:[{type:'file'}]}), {code:'github_not_found'});
   await assert.rejects(() => resolve({mode:'personal',repository:target}), {code:'turn_repository_invalid'});
 });
@@ -127,4 +126,15 @@ test('transitional installs without per-turn repository columns keep generic fol
   const result = await resolveChatWorkspace(env,'alice',conversation,{prompt:'What about the tests?',mode:'developer',send});
   assert.deepEqual(result, {mode:'developer',repository:null});
   assert.deepEqual(github.calls, []);
+});
+
+test('coding keeps a selected repository for ordinary short requests and blocks an actual conflicting short name', async t => {
+  const { env, send, github } = await fixture(t);
+  assert.equal(await verifyCodingRepository(env,'alice',target,'Fix login',{send}), target);
+  assert.deepEqual(github.calls.splice(0), ['/user/repos','/repos/' + target]);
+  await assert.rejects(() => verifyCodingRepository(env,'alice',target,'Fix ledger',{send}), {code:'coding_repository_mismatch'});
+  assert.deepEqual(github.calls.splice(0), ['/user/repos']);
+  await assert.rejects(() => verifyCodingRepository(env,'alice',target,'Fix the ledger repo',{send}), {code:'coding_repository_mismatch'});
+  assert.deepEqual(github.calls, []);
+  assert.equal(await env.ATLAS_DB.prepare('SELECT count(*) FROM atlas_requests').first('count(*)'), 0);
 });
