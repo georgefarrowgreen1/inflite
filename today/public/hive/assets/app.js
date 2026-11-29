@@ -1047,7 +1047,11 @@ function updateMessage(message, conversationId) {
 }
 function contextDescriptor(c) { const value = { kind: c.kind, repository: c.repository }; for (const k of ["path", "ref", "number", "id"]) if (c[k] != null) value[k] = c[k]; return value; }
 function renderContextChips() { const target = $("attached-context"); target.replaceChildren(); state.context.forEach((context, i) => { const chip = node("div", "context-chip"); const title = context.path || context.title || (context.kind === "pull" ? "PR #" + context.number : "Job " + context.id); chip.append(node("span", "", title), button("×", () => { state.context.splice(i, 1); renderContextChips(); updateComposer(); })); chip.lastChild.setAttribute("aria-label", "Remove " + title); chip.title = context.ref ? "Revision " + context.ref : title; target.append(chip); }); renderWorkspaceContext(target); }
-function resizePrompt() { const el = $("prompt"); el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, matchMedia(mobileQuery).matches ? 140 : 180) + "px"; }
+function resizePrompt() {
+  const el = $("prompt");
+  el.style.removeProperty("height");
+  el.style.height = Math.min(el.scrollHeight, matchMedia(mobileQuery).matches ? 140 : 180) + "px";
+}
 async function loadWorkspaceContext(id = state.activeId, generation = state.navigation) {
   if (!id || !fw) return;
   try {
@@ -2439,7 +2443,7 @@ function init() {
   const mobile = matchMedia(mobileQuery);
   placeSidebar(mobile.matches);
   if (fw) $("prompt").rows = 1;
-  listen(mobile, "change", event => placeSidebar(event.matches));
+  listen(mobile, "change", event => { placeSidebar(event.matches); resizePrompt(); });
   $("navigation-toggle").addEventListener("click", () => navigation(true));
   listen(window.visualViewport, "resize", fitComposerViewport);
   listen(window.visualViewport, "scroll", fitComposerViewport);

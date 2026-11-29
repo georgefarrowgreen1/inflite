@@ -925,9 +925,7 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
 .hive-app .composer textarea {
   border: 0 !important;
   background: transparent !important;
-  min-height: 64px !important;
   max-height: 180px;
-  padding: 11px 4px !important;
   resize: none;
   font-size: 15px !important;
   box-shadow: none !important;
@@ -1490,7 +1488,6 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
   }
   .hive-app .composer textarea {
     font-size: 16px !important;
-    min-height: 58px !important;
     max-height: 140px;
   }
   .hive-app .composer-bottom {
@@ -1696,7 +1693,7 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
 .hive-app .form-grid :is(input, select, textarea) { font-size: 16px; }
 .hive-app .optional { font-size: 12px; }
 .hive-app .composer { padding: 8px 12px; border-radius: 16px; background: var(--hive-surface); box-shadow: 0 4px 22px #00000012; max-height: min(55%, 280px); }
-.hive-app .composer #prompt { padding: 8px 3px; min-height: 50px; max-height: 112px; resize: none; font-size: 16px; line-height: 1.5; border: 0; border-radius: 0; background: transparent; }
+.hive-app .composer #prompt { padding: 11px 4px; min-height: 64px; max-height: 112px; resize: none; font-size: 16px; line-height: 1.5; border: 0; border-radius: 0; background: transparent; }
 .hive-app .composer #prompt:focus-visible { outline-offset: -1px; }
 .hive-app .composer-bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 8px; padding-top: 5px; border-top: 0; }
 .hive-app .composer-controls { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; }
@@ -1829,7 +1826,7 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
   .hive-app .conversation-toolbar h1 { font-size: 17px; }
   .hive-app .messages { padding-top: 12px; padding-bottom: 14px; }
   .hive-app .composer { padding: 7px 9px; border-radius: 14px; max-height: min(55%, 265px); }
-  .hive-app .composer #prompt { min-height: 48px; padding-block: 6px; max-height: 96px; }
+  .hive-app .composer #prompt { max-height: 96px; }
   .hive-app .composer-actions button { min-height: 36px; padding-inline: 10px; font-size: 14px; }
   .hive-app .composer .composer-options { padding-inline: 5px; }
   .hive-app .task-switch { padding: 12px; }
@@ -2067,7 +2064,7 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   border-radius: var(--hive-card-radius);
   background: var(--hive-panel);
 }
-.hive-app .composer #prompt { border-radius: var(--hive-row-radius); padding-inline: 8px; }
+.hive-app .composer #prompt { border-radius: var(--hive-row-radius); }
 .hive-app .composer-actions button,
 .hive-app .composer .composer-options,
 .hive-app .coding-actions :is(button, a),
@@ -2200,13 +2197,13 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   .hive-app .conversation-main .composer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    align-items: center;
     column-gap: 4px;
     padding: 5px;
   }
   .hive-app .composer > :is(.context-chips, .coding-continue-note, .composer-assistance) { grid-column: 1 / -1; }
-  .hive-app .composer #prompt { grid-column: 1; min-height: 44px; padding: 10px 6px; }
-  .hive-app .composer-bottom { grid-column: 2; align-self: end; gap: 4px; padding: 0; }
+  .hive-app .composer #prompt { grid-column: 1; height: 44px; min-height: 44px; padding: 10px 6px; }
+  .hive-app .composer-bottom { grid-column: 2; gap: 4px; padding: 0; }
   .hive-app .composer .composer-options { min-width: 44px; padding-inline: 8px; justify-content: center; }
   .hive-app .composer-options #composer-context-label { display: none; }
   .hive-app .inbox-task-heading h3 { flex-basis: 10rem; }

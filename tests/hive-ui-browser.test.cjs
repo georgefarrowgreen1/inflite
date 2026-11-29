@@ -542,12 +542,24 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
     const composer = page.locator('#composer'), prompt = page.locator('#prompt');
     const dock = page.getByRole('navigation', { name: 'Dock' });
     const bottom = () => composer.evaluate(el => el.getBoundingClientRect().bottom);
-    const [field, send, bar] = await Promise.all([prompt.boundingBox(), page.locator('#send').boundingBox(), composer.boundingBox()]);
-    assert.ok(bar.height <= 72 && send.x >= field.x + field.width && send.y < field.y + field.height,
-      'an empty mobile composer fits the field and send button on one line');
+    const checkLine = async () => {
+      const text = await prompt.evaluate(el => {
+        const box = el.getBoundingClientRect(), style = getComputedStyle(el);
+        return { right: box.right, center: box.top + el.clientTop + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2 };
+      });
+      const plus = await page.locator('#composer-options').boundingBox(), send = await page.locator('#send').boundingBox();
+      assert.ok(text.right <= plus.x + 1 && plus.x + plus.width <= send.x + 1);
+      for (const button of [plus, send]) assert.ok(Math.abs(button.y + button.height / 2 - text.center) <= 1,
+        'message text, context and Send should share one centreline');
+      assert.ok((await composer.boundingBox()).height <= 56);
+    };
+    await checkLine();
     const restingBottom = await bottom();
     assert.ok(restingBottom <= (await dock.boundingBox()).y, 'the resting composer clears the dock');
+    await prompt.fill('First line\nSecond line\nThird line');
+    assert.ok((await prompt.boundingBox()).height > 44, 'longer drafts can still expand');
     await prompt.fill('An unfinished question');
+    await checkLine();
     await page.evaluate(() => {
       // Opening a keyboard can change the layout viewport without changing the physical screen.
       const width = screen.width, height = screen.height;
