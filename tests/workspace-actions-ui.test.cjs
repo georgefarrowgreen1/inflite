@@ -34,12 +34,18 @@ async function open(width = 390) {
   await page.evaluate(async () => {
     const ui = await import('/roof/ui.js'), { createSheets } = await import('/roof/sheet.js'), { createSearch } = await import('/roof/search.js'), { createBell } = await import('/bell.js'), { createWorkspaceCommands, notificationActions } = await import('/roof/workspace-commands.js');
     const ac = new AbortController(), sw = new EventTarget();
-    const owner = 'owner-a', epoch = 'a'.repeat(64);
+    const owner = 'owner-a';
+    let epoch = 'a'.repeat(64);
     const notes = [
       { id: 'chat-note', app: 'chat', title: 'Message from Reuben', body: 'A private sample', url: '/chats/#open=friend-8', at: Date.now() - 10000, seen: false },
       { id: 'ride-note', app: 'fitness', title: 'Your ride', body: 'Ready to plan', url: '/fitness/#today', at: Date.now() - 20000, seen: false },
     ];
     const s = window.actions = { requests: [], calls: [], counts: [], toasts: [], notes, ac, offline: false, defer: false, ports: [], systems: [], fileDialogs: false };
+    s.resetInbox = () => {
+      epoch = 'b'.repeat(64);
+      notes.length = 0;
+      sw.dispatchEvent(new MessageEvent('message', { data: { ifl: 'notes-reset' } }));
+    };
     sw.getRegistration = async () => ({ active: { postMessage(msg, ports) {
       s.requests.push(msg);
       const answer = () => {
@@ -49,12 +55,14 @@ async function open(width = 390) {
         }
         if (msg.ifl === 'notes-seen') for (const n of notes) { if (msg.ids?.includes(n.id)) n.seen = true; }
         if (msg.ifl === 'notes-clear') for (let i = notes.length - 1; i >= 0; i--) if (msg.all || msg.ids?.includes(notes[i].id)) notes.splice(i, 1);
+        if (msg.ifl === 'notes-back') notes.push(...msg.list.slice(0, s.maxRestore ?? msg.list.length));
         ports[0].postMessage({ ifl: 'notes', owner, epoch, kept: true, list: notes.slice(), unread: notes.filter(n => !n.seen).length });
       };
       if (s.defer) s.ports.push(answer); else queueMicrotask(answer);
     } } });
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: sw });
-    const F = s.F = { signal: ac.signal, session: { view: { user: { id: owner }, apps: { mail: true } }, apps: { mail: true, chats: true, fitness: true, weather: true, markets: true } }, route: { kind: 'tab', tab: 'workspace' }, ui, toast(text, options) { s.toasts.push({ text, options }); }, nav: { go(path) { s.calls.push(['go', path]); } } };
+    const { toast } = await import('/roof/toast.js');
+    const F = s.F = { signal: ac.signal, session: { view: { user: { id: owner }, apps: { mail: true } }, apps: { mail: true, chats: true, fitness: true, weather: true, markets: true } }, route: { kind: 'tab', tab: 'workspace' }, ui, toast(text, options) { s.toasts.push({ text, options }); return toast(text, options); }, nav: { go(path) { s.calls.push(['go', path]); } } };
     F.sheet = createSheets(F); F.search = createSearch(F);
     const runIntent = (app, intent, objectId) => {
       s.calls.push(['intent', app, intent, objectId, document.querySelector('dialog[data-sheet=notifications][open]') !== null]);
@@ -198,6 +206,70 @@ test('retired notification controls and Undo cannot mutate or navigate a replace
   } finally { await ctx.close(); }
 });
 
+
+test('Undo pending during an inbox reset never restores into the new inbox', async () => {
+  const { ctx, page, clean } = await open();
+  try {
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await page.getByRole('button', { name: /New\. Your ride/ }).waitFor();
+    await page.evaluate(() => { actions.defer = true; });
+    await page.getByRole('button', { name: /Clear all/i }).click();
+    await page.waitForFunction(() => actions.ports.length === 1);
+    await page.evaluate(() => {
+      const undo = actions.toasts.findLast(t => t.options?.action?.label === 'Undo').options.action;
+      window.pendingUndo = undo.run();
+    });
+    await page.evaluate(() => { actions.defer = false; actions.resetInbox(); });
+    await page.waitForFunction(() => actions.bell.epoch() === 'b'.repeat(64));
+    await page.evaluate(async () => { actions.ports.shift()(); await pendingUndo; });
+    await page.getByText('No notifications', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => actions.requests.filter(r => r.ifl === 'notes-back').length), 0);
+    await clean();
+  } finally { await ctx.close(); }
+});
+
+test('Undo reports a partial restore and submits a cleared batch only once', async () => {
+  const { ctx, page, clean } = await open();
+  try {
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await page.getByRole('button', { name: /New\. Your ride/ }).waitFor();
+    await page.evaluate(() => { actions.maxRestore = 1; });
+    await page.getByRole('button', { name: /Clear all/i }).click();
+    await page.getByText('No notifications', { exact: true }).waitFor();
+    await page.evaluate(async () => {
+      const undo = actions.toasts.findLast(t => t.options?.action?.label === 'Undo').options.action.run;
+      await Promise.all([undo(), undo()]);
+    });
+    await page.getByText('1 of 2 notifications restored', { exact: true }).first().waitFor();
+    assert.equal(await page.locator('.ifl-nt-row').count(), 1);
+    assert.equal(await page.evaluate(() => actions.requests.filter(r => r.ifl === 'notes-back').length), 1);
+    await clean();
+  } finally { await ctx.close(); }
+});
+
+test('clearing the same notification after another window restores it keeps the latest copy', async () => {
+  const { ctx, page, clean } = await open();
+  try {
+    await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    const note = page.locator('[data-id="chat-note"] .ifl-nt-main');
+    const original = await page.evaluate(() => actions.notes.find(n => n.id === 'chat-note'));
+    await note.press('Delete');
+    await page.waitForFunction(() => actions.notes.every(n => n.id !== 'chat-note'));
+    await page.evaluate(async old => {
+      actions.notes.push({ ...old, seen: true, title: 'Updated message' });
+      await actions.bell.refresh();
+    }, original);
+    assert.match(await note.innerText(), /Updated message/);
+    await note.press('Delete');
+    const feedback = page.locator('.ifl-nt-feedback.on');
+    await feedback.getByText('Notification cleared', { exact: true }).waitFor();
+    await feedback.getByRole('button', { name: 'Undo', exact: true }).click();
+    await note.waitFor();
+    const restored = await page.evaluate(() => actions.requests.find(r => r.ifl === 'notes-back').list.map(({ id, title, seen }) => ({ id, title, seen })));
+    assert.deepEqual(restored, [{ id: 'chat-note', title: 'Updated message', seen: true }]);
+    await clean();
+  } finally { await ctx.close(); }
+});
 
 test('typed system and file commands use the shared search UI and keep their query out of persisted navigation', async () => {
   const {ctx,page,clean}=await open(320);
