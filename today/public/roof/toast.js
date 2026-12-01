@@ -6,7 +6,7 @@
 // focus. Any action offered here is reachable elsewhere on the screen too (WCAG 2.2.1). text always through
 // textContent; app scopes the accent to the toast.
 // A dialog can provide its own live region while the page behind it is inert.
-// toast(text, { action: { label, run }, app, duration, announceTo, announcement }) → { el, close() }
+// toast(text, { action: { label, run }, app, duration, announceTo, announcement }) → { close() }
 import { el } from "./ui.js";
 let cur = null;
 export function toast(text, { action = null, app = null, onClose = null, duration, announceTo, announcement = text } = {}) {
@@ -51,5 +51,5 @@ export function toast(text, { action = null, app = null, onClose = null, duratio
     if (live) live.textContent = announcement;
   }));
   run();
-  return { el: t, close: gone };
+  return { close: () => { if (cur?.t === t) gone(); } };
 }

@@ -393,7 +393,8 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
       }
     });
     feedbackHandle = handle;
-    toasted = handle?.el || null;
+    // The shared toast has one active element and exposes a close-only handle.
+    toasted = handle ? document.querySelector(".ifl-toast:not([inert])") : null;
     if (toasted) {
       toasted.classList.add("ifl-nt-feedback");
       if (h && !h.closed) placeFeedback(h.el);
