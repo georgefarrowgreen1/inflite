@@ -622,7 +622,7 @@ for (const width of [320, 390, 1440]) test(`Today presents one next action and k
     assert.deepEqual(await page.evaluate(() => window.__csp), []);
   } finally { await ctx.close(); }
 });
-async function save(page, name) {
+async function save(page, name, { fullPage = true } = {}) {
   const out = process.env.WEB_UI_SCREENSHOTS;
   // Playwright's WebKit screenshots inject a dummy stylesheet to sync animations.
   // Preserve the real CSP checks; Chromium supplies the sample preview artifacts.
@@ -630,7 +630,7 @@ async function save(page, name) {
   await mkdir(out, { recursive: true });
   // WebKit's default caret hiding injects a style element, which the app's CSP
   // correctly rejects. Keep the caret as drawn when taking a sample preview.
-  await page.screenshot({ path: `${out}/sample-${name}.png`, fullPage: true, caret: 'initial' });
+  await page.screenshot({ path: `${out}/sample-${name}.png`, fullPage, caret: 'initial' });
 }
 
 for (const [app, name, motion, iconPath] of [
@@ -2149,8 +2149,8 @@ test('iPhone sheets fit Home Screen corrections, keyboards and resume while pres
   } finally { await ctx.close(); }
 });
 
-test('Today opens the notification inbox with a live unread badge and keeps read history', async () => {
-  const { ctx, page, errors } = await open({ initialPath: '/?os=1', beforeNavigate: page => page.addInitScript(owner => {
+function openNotificationInbox({ width = 390, scheme = 'light', deferClear = false } = {}) {
+  return open({ width, scheme, initialPath: '/?os=1', beforeNavigate: page => page.addInitScript(({ owner, deferClear }) => {
     const worker = navigator.serviceWorker;
     const getRegistration = worker.getRegistration.bind(worker);
     const notes = [];
@@ -2161,11 +2161,12 @@ test('Today opens the notification inbox with a live unread badge and keeps read
     worker.getRegistration = scope => scope === '/' ? Promise.resolve({ active: { postMessage(message, ports = []) {
       if (message.ifl === 'notes-seen') notes.forEach(note => { if (message.ids?.includes(note.id)) note.seen = true; });
       if (message.ifl === 'notes-clear') {
-        window.__finishNotificationClear = () => {
-          const index = notes.findIndex(note => message.ids.includes(note.id));
-          if (index >= 0) notes.splice(index, 1);
+        const clear = () => {
+          for (let i = notes.length - 1; i >= 0; i--) if (message.ids.includes(notes[i].id)) notes.splice(i, 1);
           ports[0]?.postMessage(snapshot());
         };
+        if (deferClear) window.__finishNotificationClear = clear;
+        else clear();
         return;
       }
       if (message.ifl === 'notes-back') {
@@ -2174,11 +2175,16 @@ test('Today opens the notification inbox with a live unread badge and keeps read
       }
       ports[0]?.postMessage(snapshot());
     } } }) : getRegistration(scope);
-    window.__newNotification = () => {
-      add('third', 'Transfer ready', '/index.html');
+    window.__newNotification = (id = 'third', title = 'Transfer ready', url = '/index.html') => {
+      add(id, title, url);
       worker.dispatchEvent(new MessageEvent('message', { data: { ifl: 'notes-updated' } }));
     };
-  }, fixture('session').user.id) });
+    window.__notificationHistory = () => notes.map(({ id, seen }) => ({ id, seen }));
+  }, { owner: fixture('session').user.id, deferClear }) });
+}
+
+test('Today opens the notification inbox with a live unread badge and keeps read history', async () => {
+  const { ctx, page, errors } = await openNotificationInbox({ deferClear: true });
   try {
     const opener = page.locator('.ws-toolbar .ws-account');
     await opener.click();
@@ -2226,6 +2232,75 @@ test('Today opens the notification inbox with a live unread badge and keeps read
     assert.deepEqual(await page.evaluate(() => [__csp, __rejections]), [[], []]);
   } finally { await ctx.close(); }
 });
+
+for (const [width, scheme] of [[320, 'light'], [390, 'dark']]) {
+  test(`notification clear and Undo stay compact and restore the batch at ${width}px`, async () => {
+    const { ctx, page, errors } = await openNotificationInbox({ width, scheme });
+    try {
+      const opener = page.locator('.ws-toolbar .ws-account');
+      const sheet = page.getByRole('dialog', { name: 'Notifications', exact: true });
+      const feedback = page.locator('.ifl-nt-feedback.on');
+      const undo = feedback.getByRole('button', { name: 'Undo', exact: true });
+      const showInbox = async () => {
+        await opener.click();
+        await page.getByRole('dialog', { name: 'You and your apps' }).getByRole('button', { name: /^Notifications(?:,|$)/ }).click();
+      };
+      const compact = async () => {
+        await undo.waitFor();
+        const sizes = await feedback.evaluate(el => {
+          const bar = el.getBoundingClientRect(), action = el.querySelector('button').getBoundingClientRect();
+          const message = el.querySelector('.ifm-note-tx').getBoundingClientRect();
+          return {
+            oneLine: message.right <= action.left + 1 && message.top < action.bottom && action.top < message.bottom,
+            touchHeight: action.height, onScreen: bar.left >= 0 && bar.right <= innerWidth && bar.bottom <= innerHeight,
+            inFront: el.querySelector('button').contains(document.elementFromPoint(action.x + action.width / 2, action.y + action.height / 2))
+          };
+        });
+        assert.ok(sizes.oneLine, 'count and Undo share one line');
+        assert.ok(sizes.touchHeight >= 44, 'Undo has a full touch target');
+        assert.ok(sizes.onScreen && sizes.inFront, 'Undo is visible and tappable');
+      };
+      await showInbox();
+      await sheet.getByRole('button', { name: 'Mark all read' }).click();
+      await sheet.getByRole('radio', { name: 'Unread', exact: true }).waitFor();
+      await page.evaluate(() => __newNotification());
+      await sheet.getByRole('button', { name: /New\. Transfer ready/ }).waitFor();
+      // The first two alerts share a destination and clear as one collapsed stack.
+      await sheet.locator('.ifl-nt-main').filter({ hasText: 'Morning briefing' }).press('Delete');
+      await compact();
+      assert.match(await feedback.innerText(), /2\s+(?:notifications?\s+)?cleared/i);
+      await sheet.getByRole('status').filter({ hasText: /2 notifications cleared.*Undo available/i }).waitFor({ state: 'attached' });
+      assert.ok(await feedback.evaluate(el => el.getBoundingClientRect().top >= el.closest('dialog').querySelector('.ifs-body').getBoundingClientRect().bottom - 1), 'feedback leaves the scrollable list unobstructed');
+      await save(page, `notification-clear-inbox-${width}`, { fullPage: false });
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+      await sheet.waitFor({ state: 'detached' });
+      await compact();
+      await save(page, `notification-clear-today-${width}`, { fullPage: false });
+
+      await showInbox();
+      await sheet.getByRole('button', { name: /New\. Transfer ready/ }).waitFor();
+      await sheet.getByRole('button', { name: /Clear all/i }).click();
+      await sheet.getByText('No notifications', { exact: true }).waitFor();
+      assert.match(await feedback.innerText(), /3\s+(?:notifications?\s+)?cleared/i);
+      await page.evaluate(() => __newNotification('fourth', 'Weather update', '/weather/'));
+      const arrived = sheet.getByRole('button', { name: /New\. Weather update/ });
+      await arrived.waitFor();
+      if (width === 320) {
+        await arrived.focus();
+        await page.keyboard.press('Control+z');
+      } else {
+        await undo.focus();
+        await page.keyboard.press('Enter');
+      }
+      await sheet.getByRole('radio', { name: 'Unread · 2', exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(() => __notificationHistory().sort((a, b) => a.id.localeCompare(b.id))), [
+        { id: 'first', seen: true }, { id: 'fourth', seen: false }, { id: 'second', seen: true }, { id: 'third', seen: false },
+      ]);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(await page.evaluate(() => [__csp, __rejections]), [[], []]);
+    } finally { await ctx.close(); }
+  });
+}
 
 test('profile menu stays reachable through Home Screen resume and rotation, then restores focus', async () => {
   const { ctx, page, errors } = await open({ iosHomeScreen: true });

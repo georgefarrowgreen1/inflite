@@ -12,6 +12,7 @@
 import { canonicalAppId } from "./roof/router.js";
 
 const DAY = 864e5;
+const UNDO_MS = 10000;
 const formats = new Map();
 function fmt(options) {
   const key = JSON.stringify(options);
@@ -75,7 +76,8 @@ export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown
         ui.el("b", { class: "ifl-nt-t", text: n.title || "" }),
         n.body ? ui.el("span", { class: "ifl-nt-b", text: n.body }) : null),
       navigates && !moreCount ? ui.el("span", { class: "ifl-nt-arrow" }, ui.icon("chev")) : null);
-    const x = ui.el("button", { class: "ifl-nt-x", type: "button", "aria-label": "Clear", title: "Clear" }, ui.icon("x"));
+    const clearLabel = ns.length > 1 ? `Clear ${ns.length} notifications` : n.title ? `Clear ${n.title}` : "Clear notification";
+    const x = ui.el("button", { class: "ifl-nt-x", type: "button", "aria-label": clearLabel, title: clearLabel }, ui.icon("x"));
     const expanded = moreCount > 0 && shown.has(st.key);
     const stackLabel = expanded ? "Collapse notifications" : `${moreCount} more notification${moreCount === 1 ? "" : "s"}`;
     const plus = moreCount
@@ -166,17 +168,18 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
   const owner = F.session?.view?.user?.id;
   let list = [], unread = 0, h = null, box = null, all = null, mark = null, filters = null, said = null, gone = false, busy = 0, tick = 0;
   let filter = "all", shown = new Set(), back = new Set();
-  let epoch = null, sent = 0, applied = 0;
+  let epoch = null, generation = 0, sent = 0, applied = 0;
+  const clearing = new Set();
   // (the last clearing, for the toast's Undo: what's cleared within its few seconds joins it)
-  let undo = null, toasted = null;
+  let undo = null, toasted = null, feedbackHandle = null;
   const pending = new Set();
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sw = navigator.serviceWorker;
   const newest = (a, b) => b.at - a.at;
   const owned = () => !!owner && !gone && !F.signal?.aborted && F.session?.view?.user?.id === owner;
-  // (the worker asked, answered on a port; null for no worker or no answer in 3 s)
+  // The worker replies on a dedicated port. A timeout or missing worker yields null.
   function ask(msg) {
-    const order = ++sent;
+    const order = ++sent, scope = epoch, version = generation;
     return new Promise((ok) => {
       let done = false, ch = null;
       const fin = (data) => { if (done) return; done = true; clearTimeout(t); pending.delete(fin); ch?.port1.close?.(); ch?.port2.close?.(); ok({ data, order }); };
@@ -184,33 +187,37 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
       pending.add(fin);
       if (!owned()) return fin(null);
       Promise.resolve(sw?.getRegistration?.("/")).then((r) => {
-        if (done || !owned()) return fin(null);
+        if (done || !owned() || (msg.ifl !== "notes" && (version !== generation || scope !== epoch))) return fin(null);
         const w = r?.active;
         if (!w) return fin(null);
         ch = new MessageChannel();
         ch.port1.onmessage = (e) => fin(e.data?.ifl === "notes" ? e.data : null);
-        try { w.postMessage({ ...msg, owner, epoch }, [ch.port2]); } catch (_) { fin(null); }
+        try { w.postMessage({ ...msg, owner, epoch: scope }, [ch.port2]); } catch (_) { fin(null); }
       }, () => fin(null));
     });
   }
   function reset() {
+    generation++;
+    clearing.clear();
     epoch = null;
     list = []; unread = 0; undo = null;
-    toasted?.remove(); toasted = null;
+    const node = toasted;
+    feedbackHandle?.close();
+    node?.remove();
     count(0);
     if (h) paint();
   }
-  function take({ data, order }) {
+  function take({ data, order }, focus = null) {
     if (!owned() || order <= applied) return;
     applied = order;
     if (data?.kept !== true || data.owner !== owner || !/^[a-f\d]{64}$/.test(data.epoch || "") || !Array.isArray(data.list)) return reset();
     if (epoch && data.epoch !== epoch) reset();
     epoch = data.epoch;
-    list = data.list.filter(n => n && typeof n.id === "string" && Number.isFinite(n.at)).sort(newest);
+    list = data.list.filter(n => n && typeof n.id === "string" && Number.isFinite(n.at) && !clearing.has(n.id)).sort(newest);
     unread = list.filter(n => !n.seen).length;
     count(unread);
     // (not while a row's going: it's drawn again once it's gone)
-    if (h && !busy) paint();
+    if (h && (!busy || focus)) paint(focus);
   }
   const refresh = () => ask({ ifl: "notes" }).then(take);
   function markRead(notes) {
@@ -288,11 +295,9 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     const next = row?.nextElementSibling || row?.closest(".ifl-nt-sec")?.nextElementSibling?.querySelector(".ifl-nt-row");
     const to = next?.dataset.id ? `.ifl-nt-row[data-id="${CSS.escape(next.dataset.id)}"] .ifl-nt-main` : ".ifl-nt-main";
     const out = () => {
-      if (owned() && !busy) paint(h === sheet && !list.some(n => ids.includes(n.id)) ? to : null);
+      if (owned() && !busy) paint(h === sheet && row?.contains(document.activeElement) && !list.some(n => ids.includes(n.id)) ? to : null);
     };
-    list = list.filter(n => !ids.includes(n.id));
-    const cleared = ask({ ifl: "notes-clear", ids }).then(take);
-    offer(ns, cleared);
+    clearNotes(ns);
     if (!row || reduced()) return out();
     busy++;
     row.classList.add("gone", dir === "right" ? "to-right" : "to-left");
@@ -304,31 +309,98 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     requestAnimationFrame(() => requestAnimationFrame(() => { row.classList.add("shut"); if (last) sec.classList.add("shut"); }));
     setTimeout(() => { busy--; out(); }, 340);
   }
-  // (the toast: "Cleared", with Undo; in the sheet while it's open, the page behind being inert)
-  function offer(ns, cleared) {
-    const t = Date.now(), had = undo && t - undo.t < 6000 ? undo : null;
-    const b = undo = { list: [...(had?.list || []), ...ns], ready: Promise.all([had?.ready, cleared]), t };
-    const n = b.list.length, text = n > 1 ? `${n} cleared` : "Cleared";
-    F.toast(text, { action: { label: "Undo", run: () => putBack(b) } });
-    toasted = [...document.querySelectorAll(".ifl-toast")].at(-1) || null;
-    if (h && toasted) { h.el.append(toasted); if (said) { said.textContent = ""; requestAnimationFrame(() => { if (said) said.textContent = text; }); } }
+  function clearNotes(ns) {
+    const requested = new Set(ns.map(n => n.id));
+    const notes = list.filter(n => requested.has(n.id));
+    if (!notes.length) return;
+    const ids = notes.map(n => n.id);
+    for (const id of ids) clearing.add(id);
+    list = list.filter(n => !clearing.has(n.id));
+    unread = list.filter(n => !n.seen).length;
+    count(unread);
+    const version = generation;
+    const cleared = ask({ ifl: "notes-clear", ids }).then(reply => {
+      if (!owned() || version !== generation) return [];
+      for (const id of ids) clearing.delete(id);
+      take(reply);
+      if (!epoch && owned()) feedback("Couldn’t confirm the clear. Reopen Notifications to check.");
+      const data = reply.data;
+      if (version !== generation || data?.owner !== owner || data?.epoch !== epoch || !data.kept || !Array.isArray(data.list)) return [];
+      const remaining = new Set(data.list.map(n => n?.id));
+      return notes.filter(n => !remaining.has(n.id));
+    });
+    const t = Date.now();
+    const had = undo && (toasted ? toasted.isConnected && !toasted.inert : t - undo.t < UNDO_MS) ? undo : null;
+    // Another window can restore an item and let it be cleared again during this Undo window.
+    const merge = (older, newer) => older.filter(n => !requested.has(n.id)).concat(newer);
+    const ready = Promise.all([had?.ready || [], cleared]).then(([older, newer]) => merge(older, newer));
+    const batch = { list: merge(had?.list || [], notes), ready, version, t };
+    const n = batch.list.length;
+    offer(batch, n === 1 ? "Notification cleared" : `${n} notifications cleared`);
+    ready.then(confirmed => {
+      if (undo !== batch || !owned() || version !== generation || confirmed.length === n) return;
+      if (confirmed.length) offer({ ...batch, list: confirmed }, `${confirmed.length} of ${n} notifications cleared`);
+      else { undo = null; feedback("Couldn’t clear the notifications. Try again."); }
+    });
   }
-  async function putBack(b) {
-    if (!owned()) return;
-    if (undo === b) undo = null;
-    await b.ready;
-    if (!owned()) return;
-    const have = new Set(list.map((n) => n.id)), add = b.list.filter((n) => !have.has(n.id));
-    if (!add.length) return;
-    list = [...list, ...add].sort(newest);
-    for (const n of add) back.add(n.id);
-    if (reduced()) back = new Set();
+  function offer(batch, text) {
+    undo = batch;
+    feedback(text, { label: "Undo", run: () => putBack(batch) }, () => {
+      // A tap dismisses the toast before running its action in the same event.
+      queueMicrotask(() => { if (undo === batch) undo = null; });
+    });
+  }
+  async function putBack(batch) {
+    if (!owned() || undo !== batch) return;
+    undo = null;
+    const sheet = h, focus = document.activeElement;
+    const fromSheet = sheet?.el.contains(focus);
+    const notes = await batch.ready;
+    if (!owned() || generation !== batch.version) return;
+    if (!notes.length) { if (!undo) feedback("Couldn’t clear the notifications. Try again."); return; }
+    const reply = await ask({ ifl: "notes-back", list: notes.map(({ id, app, title, body, url, tag, at, seen }) => ({ id, app, title, body, url, tag, at, seen: !!seen })) });
+    if (!owned() || generation !== batch.version) return;
+    const data = reply.data;
+    const confirmed = data?.kept && data.owner === owner && data.epoch === epoch && Array.isArray(data.list);
+    const ids = new Set(confirmed ? data.list.map(n => n?.id) : []);
+    const restored = notes.filter(n => ids.has(n.id) && !clearing.has(n.id)).sort(newest);
+    if (!reduced()) for (const note of restored) back.add(note.id);
+    const returnFocus = fromSheet && h === sheet && (document.activeElement === focus || document.activeElement === sheet.el || document.activeElement === document.body);
     box?.classList.remove("out");
-    paint(`.ifl-nt-row[data-id="${CSS.escape(add.sort(newest)[0].id)}"] .ifl-nt-main`);
-    ask({ ifl: "notes-back", list: add.map(({ id, app, title, body, url, tag, at, seen }) => ({ id, app, title, body, url, tag, at, seen: !!seen })) }).then(take);
+    const target = !undo && returnFocus && restored.length ? `.ifl-nt-row[data-id="${CSS.escape(restored[0].id)}"] .ifl-nt-main` : null;
+    take(reply, target);
+    if (undo) return;
+    if (!confirmed) feedback("Couldn’t confirm Undo. Reopen Notifications to check.");
+    else if (!restored.length) feedback("These notifications can no longer be restored.");
+    else if (restored.length < notes.length) feedback(`${restored.length} of ${notes.length} notifications restored`);
+    else feedback(restored.length === 1 ? "Notification restored" : `${restored.length} notifications restored`);
   }
   // (the toast let go of the sheet as it shuts, so it's still there to Undo with, if it's still up)
-  function unlift() { if (toasted?.classList.contains("on") && h?.el.contains(toasted)) document.body.append(toasted); }
+  function placeFeedback(parent) {
+    if (!toasted || toasted.inert) return;
+    const button = toasted.querySelector(".ifl-toast-act");
+    if (parent === document.body) button?.removeAttribute("aria-keyshortcuts");
+    else button?.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
+    parent.append(toasted);
+  }
+  function unlift() { if (h?.el.contains(toasted)) placeFeedback(document.body); }
+  function feedback(text, action = null, onClose) {
+    const handle = F.toast(text, { action, duration: action ? UNDO_MS : undefined, announceTo: () => said,
+      announcement: action ? `${text}. Undo available.` : text,
+      onClose() {
+        onClose?.();
+        if (feedbackHandle === handle) { feedbackHandle = null; toasted = null; }
+      }
+    });
+    feedbackHandle = handle;
+    // The shared toast has one active element and exposes a close-only handle.
+    toasted = handle ? document.querySelector(".ifl-toast:not([inert])") : null;
+    if (toasted) {
+      toasted.classList.add("ifl-nt-feedback");
+      if (h && !h.closed) placeFeedback(h.el);
+    }
+    return toasted;
+  }
   function tapped(ns, destination) {
     if (!owned()) return;
     if (destination) return void launch(ns, () => destination.run());
@@ -341,16 +413,14 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     const sheet = h;
     const was = list.slice();
     if (!was.length) return;
-    list = [];
-    const cleared = ask({ ifl: "notes-clear", ids: was.map((n) => n.id) }).then(take);
-    offer(was, cleared);
-    if (reduced() || !box) return paint("h2");
+    clearNotes(was);
+    if (reduced() || !box) return paint();
     busy++;
     box.classList.add("out");
     setTimeout(() => {
       busy--;
       if (h === sheet) box?.classList.remove("out");
-      if (!busy) paint(h === sheet && !list.length ? "h2" : null);
+      if (!busy) paint();
     }, 200);
   }
   function open() {
@@ -368,7 +438,7 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     }, { label: "Show notifications" });
     filters.querySelector('[data-value="unread"]').append(F.ui.el("span", { class: "ifl-nt-count", "aria-hidden": "true", hidden: true }));
     mark = F.ui.el("button", { class: "ifl-nt-mark", type: "button" }, "Mark all read");
-    all = F.ui.el("button", { class: "ifl-nt-all", type: "button", "aria-label": "Clear All", title: "Clear All" }, F.ui.icon("trash"));
+    all = F.ui.el("button", { class: "ifl-nt-all", type: "button", text: "Clear all" });
     said = F.ui.el("p", { class: "vh", role: "status" });
     const controls = F.ui.el("div", { class: "ifl-nt-controls" }, filters, F.ui.el("div", { class: "ifl-nt-tools" }, mark, all));
     const body = F.ui.el("div", {}, box, said);
@@ -382,8 +452,15 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     set.addEventListener("click", () => { if (!active()) return; unlift(); sheet.now(); settings(); });
     mark.addEventListener("click", () => { if (active()) void markRead(list); });
     all.addEventListener("click", () => { if (active() && filter === "all") clearAll(); });
+    sheet.el.addEventListener("keydown", event => {
+      if (!active() || !undo || event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey
+          || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+      const button = sheet.el.querySelector(".ifl-nt-feedback:not([inert]) .ifl-toast-act");
+      if (button) { event.preventDefault(); button.click(); }
+    });
     h.el.querySelector(".ifs-head [data-close]")?.before(set);
     h.body.before(controls);
+    if (toasted?.isConnected) placeFeedback(h.el);
     // Do not render cached text while a newly opened inbox is checking its session.
     list = [];
     paint();
