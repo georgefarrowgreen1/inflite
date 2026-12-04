@@ -51,8 +51,10 @@ jobs:
           assert.equal(fs.realpathSync(legacy), fs.realpathSync(bundled));
           NODE
       - run: npm run test:framework
-      - name: Private data and window continuity
-        run: node --test --test-concurrency=1 tests/mail-private-cache-ui.test.cjs tests/mail-body-security-ui.test.cjs tests/workspace-security-ui.test.cjs tests/workspace-windows-ui.test.cjs
+      - name: Offline edits, file dialogs and private workspace state in WebKit
+        run: node --test --test-concurrency=1 tests/offline-work-ui.test.cjs tests/files-dialogs-ui.test.cjs tests/workspace-security-ui.test.cjs
+        env:
+          WEB_UI_BROWSER: webkit
       - run: npm run test:web
         env:
           WEB_UI_SCREENSHOTS: test-results/web-ui

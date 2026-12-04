@@ -82,3 +82,19 @@ test('only the embedded Settings document allows same-origin framing, including 
   }
   assert.equal((await identity(req('/settings/account/?embed=1'),{})).headers.get('X-Frame-Options'),'SAMEORIGIN');
 });
+
+test('identity documents, destination changes and responses setting cookies stay out of shared caches', async () => {
+  const { identity } = await import('../today/src/identity.js');
+  const policy = { 'Cache-Control': 'public, max-age=600', 'Cloudflare-CDN-Cache-Control': 'max-age=600' };
+  for (const [path, status, headers] of [
+    ['/settings/account/', 200, {}], ['/auth/login/', 200, { 'Content-Type': 'text/html' }],
+    ['/auth/go', 302, { Location: '/account/' }], ['/account/preferences.js', 200, { 'Set-Cookie': 'ifl_rw=1' }],
+  ]) {
+    const response = await identity(req(path), env(() => new Response(null, { status, headers: { ...policy, ...headers } })));
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.equal(response.headers.get('Cloudflare-CDN-Cache-Control'), null);
+  }
+  const js = await identity(req('/account/ui.js'), env(() => new Response('void 0', { headers: { ...policy, 'Content-Type': 'text/javascript' } })));
+  assert.equal(js.headers.get('Cache-Control'), 'public, max-age=600');
+});

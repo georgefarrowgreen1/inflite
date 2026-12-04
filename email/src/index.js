@@ -176,7 +176,7 @@ function varyOn(res, name) {
 }
 
 // (the asks by POST that change nothing: the mailbox's version stays as it is)
-const READ_POSTS = new Set(["/api/threads/search", "/api/contacts/find"]);
+const READ_POSTS = new Set(["/api/threads/search", "/api/contacts/find", "/api/addresses/check"]);
 
 async function api(request, env, ctx, url, fromAccount = false, hub = null) {
   const { pathname } = url;
@@ -300,8 +300,9 @@ async function route(request, env, ctx, url, view, hub = null) {
       return json(await all());
     }
   }
-  if (pathname === "/api/addresses/check" && method === "GET") {
-    const local = (url.searchParams.get("local") || "").trim().toLowerCase();
+  if (pathname === "/api/addresses/check" && (method === "POST" || method === "GET")) {
+    const proposed = method === "POST" ? (await jsonBody(request, 4096))?.local : url.searchParams.get("local");
+    const local = (typeof proposed === "string" ? proposed : "").trim().toLowerCase();
     const problem = localProblem(local);
     const taken = !problem && !!(await addressOf(env, `${local}@${env.DOMAIN}`));
     return json({ ok: !problem && !taken, problem: problem || (taken ? "That’s already one of your addresses." : null) });

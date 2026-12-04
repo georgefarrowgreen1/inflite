@@ -29,6 +29,21 @@ async function fixture(t, { version = store.SCHEMA_VERSION } = {}) {
   return { env, conversation };
 }
 
+test('private conversation index and search exclude long summaries and honor the active account',async t=>{
+  const {env,conversation}=await fixture(t);
+  await store.createConversation(env,'bob',{title:'Selected Mail conversation'});
+  const list=await hive(request('/hive/api/conversations?view=index'),env,{account});
+  const index=await list.json();
+  assert.equal(index.conversations.length,1);
+  assert.equal('summary' in index.conversations[0],false);
+  const search=async body=>hive(request('/hive/api/conversations/search',{method:'POST',body}),env,{account});
+  const found=await search({query:'mail selected',archived:false});
+  assert.equal(found.status,200);
+  assert.deepEqual((await found.json()).conversations.map(c=>c.id),[conversation.id]);
+  assert.deepEqual((await (await search({query:'absent',archived:false})).json()).conversations,[]);
+  assert.equal((await search({query:[],archived:false})).status,400);
+});
+
 test('a conversation resumes answer and run changes from its own durable cursor', async t => {
   const { env, conversation } = await fixture(t);
   const db = env.HIVE_DB, id = conversation.id;

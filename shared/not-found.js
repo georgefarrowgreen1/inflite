@@ -1,3 +1,5 @@
+import { bodyUpTo } from './bounded-body.js';
+
 // Shared 404 protocol (also functions/_notfound.js in georgefarrowgreen).
 // The design lives only in inflite's today/public/404.*. Never forward account
 // headers or the missing URL to the renderer, or replace machine responses.
@@ -21,29 +23,37 @@ export function documentRequest(request) {
 }
 
 export async function sharedNotFound(request, response, service, timeoutMs = 1500) {
-  if (response.status !== 404 || response.headers.get('X-Inflite-Error') === '404' || !documentRequest(request) || !service?.fetch) return response;
+  if (response.status !== 404 || response.headers.get('X-Inflite-Error') === '404' || !documentRequest(request) || !service?.fetch || request.signal.aborted) return response;
   const controller = new AbortController();
-  let timer;
+  const signal = AbortSignal.any([request.signal, controller.signal]);
+  let stop;
+  const stopped = new Promise(resolve => { stop = () => resolve(null); });
+  signal.addEventListener('abort', stop, {once:true});
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     // Bound both the service call and reading its body; a broken error page must
     // never leave the original request waiting indefinitely.
     const replacement = await Promise.race([
       (async () => {
         const upstream = await service.fetch(new Request('https://inflite.ai/_errors/404', {
-          headers: { Accept: 'text/html' }, signal: controller.signal,
+          method: request.method, headers: { Accept: 'text/html' }, signal,
         }));
-        if (upstream.status !== 404 || upstream.headers.get('X-Inflite-Error') !== '404' || !upstream.headers.get('Content-Type')?.startsWith('text/html')) {
+        if (signal.aborted || upstream.status !== 404 || upstream.headers.get('X-Inflite-Error') !== '404' || !upstream.headers.get('Content-Type')?.startsWith('text/html')) {
           upstream.body?.cancel().catch(() => {});
           return null;
         }
-        const html = await upstream.text();
-        return new Response(request.method === 'HEAD' ? null : html, { status: 404, headers: upstream.headers });
+        if (request.method === 'HEAD') {
+          upstream.body?.cancel().catch(() => {});
+          return new Response(null, { status: 404, headers: upstream.headers });
+        }
+        const html = await bodyUpTo(upstream, 64 * 1024, { raw: true, signal });
+        return html === null ? null : new Response(html, { status: 404, headers: upstream.headers });
       })(),
-      new Promise(resolve => { timer = setTimeout(() => { controller.abort(); resolve(null); }, timeoutMs); }),
+      stopped,
     ]);
     if (!replacement) return response;
     response.body?.cancel().catch(() => {});
     return replacement;
   } catch { return response; }
-  finally { clearTimeout(timer); }
+  finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
 }

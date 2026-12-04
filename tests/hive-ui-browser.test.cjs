@@ -1266,6 +1266,111 @@ test('resource permission errors keep the workspace, session failures clear all 
   } finally { await t.close(); }
 });
 
+test('a session change cancels an in-progress private export', async () => {
+  const t=await open();
+  try {
+    await openThread(t,'Alpha research');
+    await t.page.evaluate(()=>{
+      const send=window.fetch;
+      window.fetch=(url,options)=>{
+        if(!String(url).endsWith('/export')) return send(url,options);
+        window.exportStarted=true;
+        return new Promise((resolve,reject)=>options.signal?.addEventListener('abort',()=>{
+          window.exportAborted=true;
+          reject(new DOMException('Cancelled','AbortError'));
+        }));
+      };
+    });
+    await t.page.locator('#conversation-menu summary').click();
+    await t.page.locator('#export-conversation').click();
+    await t.page.waitForFunction(()=>window.exportStarted);
+    t.fixture.overrides.set('GET health',({reply})=>reply({code:'sign_in_required',error:'Sign in to continue.'},401));
+    await t.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await t.page.waitForFunction(()=>window.exportAborted&&document.getElementById('messages').children.length===0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('reopening native settings preserves the edited field and refreshes untouched preferences',async()=>{
+  const t=await open({native:true,mobile:true,width:390});
+  try {
+    const first=await openNativeTool(t,'settings');
+    const memory=first.locator('#memory-text');
+    await t.page.waitForFunction(()=>document.getElementById('memory-text').value==='Owner A private memory');
+    await memory.fill('Unsaved preference');
+    await closeTool(first);
+    t.fixture.settings.timezone='Europe/Paris';
+    const reopened=await openNativeTool(t,'settings');
+    await t.page.waitForFunction(()=>document.getElementById('default-timezone').value==='Europe/Paris');
+    assert.equal(await reopened.locator('#memory-text').inputValue(),'Unsaved preference');
+    assert.equal(t.fixture.requests.some(r=>r.path==='settings'&&r.method==='PATCH'),false);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('saving a budget preserves memory cleared in another tab and clearing memory keeps pending edits',async()=>{
+  const t=await open();
+  try {
+    await openPanel(t,'settings');
+    const memory=t.page.locator('#memory-text'),save=t.page.getByRole('button',{name:'Save preferences'});
+    await t.page.waitForFunction(()=>document.getElementById('memory-text').value==='Owner A private memory');
+    t.fixture.settings.memory=''; t.fixture.settings.memoryEnabled=false;
+    await t.page.locator('#daily-budget').fill('2');
+    await save.click();
+    await t.page.waitForFunction(()=>document.getElementById('preferences-feedback').textContent==='Preferences saved.');
+    assert.equal(await memory.inputValue(),'');
+    assert.deepEqual(t.fixture.requests.filter(r=>r.path==='settings'&&r.method==='PATCH').map(r=>r.body),[{dailyBudgetUsd:2}]);
+    await t.page.locator('#default-timezone').fill('Europe/Paris');
+    await memory.fill('Discard this draft context');
+    t.page.once('dialog',dialog=>dialog.accept());
+    await t.page.locator('#clear-memory').click();
+    await t.page.waitForFunction(()=>document.getElementById('preferences-feedback').textContent.includes('cleared'));
+    assert.equal(await memory.inputValue(),'');
+    assert.equal(await t.page.locator('#default-timezone').inputValue(),'Europe/Paris');
+    await save.click();
+    await eventually(()=>assert.equal(t.fixture.settings.timezone,'Europe/Paris'));
+    assert.deepEqual(t.fixture.requests.filter(r=>r.path==='settings'&&r.method==='PATCH').at(-1).body,{timezone:'Europe/Paris'});
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('large histories page on demand and keep private searches out of URLs',async()=>{
+  const rows=Array.from({length:201},(_,n)=>({id:'id-'+n,title:n===200?'Older research':'Research '+n,mode:'research',updated_at:now-n}));
+  const queries=[];
+  const overrides=new Map([
+    ['GET conversations',({url,reply})=>reply(url.searchParams.has('before')
+      ? {conversations:rows.slice(200),nextCursor:null}
+      : {conversations:rows.slice(0,200),nextCursor:'cursor-200'})],
+    ['POST conversations/search',({body,reply})=>{queries.push(body);return reply({conversations:rows.slice(200),nextCursor:null});}]
+  ]);
+  const t=await open({fixture:{overrides}});
+  try {
+    const list=t.page.locator('#conversation-list'),search=t.page.locator('#conversation-search');
+    await list.getByRole('button',{name:'Show more conversations'}).waitFor();
+    assert.equal(await list.locator('.hive-disclosure').count(),50);
+    for(let i=0;i<4;i++)await list.getByRole('button',{name:'Show more conversations'}).click();
+    await list.getByRole('button',{name:/Older research/}).waitFor();
+    assert.equal(t.fixture.requests.filter(r=>r.path==='conversations'&&r.search.includes('before=')).length,1);
+    // Reload the initial index, then search across its page boundary.
+    await t.page.reload();
+    await list.getByRole('button',{name:'Show more conversations'}).waitFor();
+    await search.evaluate(input=>{
+      input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      input.value='Old';
+      input.dispatchEvent(new InputEvent('input',{isComposing:true,bubbles:true}));
+    });
+    await t.page.waitForTimeout(200);
+    assert.equal(queries.length,0);
+    await search.evaluate(input=>{input.value='Older research';input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));});
+    await list.getByRole('button',{name:/Older research/}).waitFor();
+    assert.deepEqual(queries,[{archived:false,query:'older research',before:null}]);
+    assert.equal(t.fixture.requests.filter(r=>r.path==='conversations/search')[0].search,'');
+    await t.page.locator('#clear-conversation-search').click();
+    assert.equal(await list.locator('.hive-disclosure').count(),50);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
 test('account switching drops late private responses and starts the new account cleanly', async () => {
   const t = await open(); let release; try {
     await openThread(t, 'Alpha research'); await t.page.locator('#prompt').fill('Unsent private alpha draft');

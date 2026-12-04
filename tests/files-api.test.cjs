@@ -113,3 +113,32 @@ test('sorted folder pages forward only explicit query controls while terms stay 
   for (const path of ['list?q=private-name', 'list?kind=folder&kind=folder', 'list?sort=name&sort=size', 'list?cursor=' + 'x'.repeat(161)]) assert.equal((await filesAPI(req(path), e)).status, 400);
   assert.equal(calls, 1);
 });
+
+test('Files reports the part limit for oversized chunks and cancels a rejected upload', async () => {
+  const { filesAPI } = await import('../today/src/files.js');
+  const limit = 1024 * 1024;
+  let forwards = 0;
+  const e = env(async request => { forwards++; await request.arrayBuffer(); return Response.json({ ok: true }); });
+  for (const declared of [true, false]) {
+    let cancelled = false;
+    const data = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(limit + 1)); }, cancel() { cancelled = true; } });
+    const headers = declared ? { 'Content-Length': String(limit + 1) } : {};
+    const response = await filesAPI(req('upload-parts', { method: 'PUT', duplex: 'half', body: data, headers }), e);
+    assert.equal(response.status, 413);
+    assert.match((await response.json()).error, /1 MB/);
+    assert.equal(cancelled, true);
+  }
+  assert.equal(forwards, 1);
+});
+
+test('Files forwards valid open-ended ranges and rejects an empty range locally', async () => {
+  const { filesAPI } = await import('../today/src/files.js');
+  const ranges = [];
+  const e = env(request => { ranges.push(request.headers.get('Range')); return new Response(new Uint8Array(1), { headers: { 'Content-Type': 'application/octet-stream' } }); });
+  for (const [range, status] of [['bytes=-1', 200], ['bytes=2-', 200], ['bytes=-', 416]]) {
+    const response = await filesAPI(req('content?id=' + ID, { headers: { Range: range } }), e);
+    assert.equal(response.status, status);
+    await response.arrayBuffer();
+  }
+  assert.deepEqual(ranges, ['bytes=-1', 'bytes=2-']);
+});

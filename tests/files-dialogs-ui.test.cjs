@@ -44,3 +44,81 @@ test('320px keyboard-sized Save keeps safe name entry, padded targets and no hor
 test('a held folder refresh preserves row focus, exposes unavailable actions and blocks stale reads',async()=>{
  const t=await open();try{const{page}=t;await page.getByRole('button',{name:'Attach from Files',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Open from InFlite Files',exact:true}),row=dialog.getByRole('button',{name:'Select Notes.txt',exact:true});await row.focus();await page.evaluate(()=>{T.focused=document.activeElement;T.delayBrowse=true;T.emit({kind:'resources',source:{kind:'drive'}})});await dialog.locator('[role=list][aria-busy=true]').waitFor();assert.equal(await row.isEnabled(),false);assert.equal(await page.evaluate(()=>document.activeElement===T.focused),true);await row.evaluate(n=>n.click());assert.equal(await page.evaluate(()=>T.reads.length),0);await page.waitForFunction(()=>!!T.finishBrowse);await page.evaluate(()=>{T.delayBrowse=false;T.finishBrowse()});await dialog.locator('[role=list][aria-busy=false]').waitFor();assert.equal(await page.getByRole('button',{name:'Select Notes.txt',exact:true}).evaluate(n=>n===document.activeElement),true);await t.clean();}finally{await t.ctx.close();}
 });
+
+test('Files waits for composition to finish before searching, creating folders or saving names', async () => {
+ const t=await open();
+ try {
+  const {page}=t;
+  await page.getByRole('button',{name:'Save export',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Save to InFlite Files',exact:true});
+  const search=dialog.getByRole('searchbox');
+  await dialog.getByRole('button',{name:'Open folder Trips'}).waitFor();
+  const initialReads=await page.evaluate(()=>T.browse.length);
+  await search.evaluate(input=>{
+   input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+   input.value='旅';
+   input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+  });
+  await dialog.locator('[role=list][aria-busy=true]').waitFor();
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(()=>T.browse.length),initialReads);
+  await search.evaluate(input=>{
+   input.value='旅行';
+   input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+   input.dispatchEvent(new InputEvent('input',{bubbles:true}));
+  });
+  await dialog.getByText('No matching files.',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(count=>T.browse.slice(count).map(r=>r.query),initialReads),['旅行']);
+  await search.fill('');
+  await dialog.getByRole('button',{name:'New folder',exact:true}).click();
+  const folder=page.getByRole('dialog',{name:'New folder',exact:true}), field=folder.getByRole('textbox',{name:'Folder name'});
+  await field.fill('旅行');
+  await field.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+  assert.equal(await folder.isVisible(),true);
+  assert.equal(await page.evaluate(()=>T.rows.some(row=>row.name==='旅行')),false);
+  await field.press('Enter');
+  await folder.waitFor({state:'detached'});
+  const name=dialog.getByRole('textbox',{name:'File name'});
+  await name.fill('旅行.csv');
+  await name.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+  await name.dispatchEvent('keydown',{key:'Enter',keyCode:229});
+  assert.equal(await dialog.isVisible(),true);
+  assert.equal(await page.evaluate(()=>T.saved.length),0);
+  await name.press('Enter');
+  await dialog.waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>T.saved.map(r=>r.name)),['旅行.csv']);
+  await t.clean();
+ } finally { await t.ctx.close(); }
+});
+
+test('sheet keyboard navigation respects text composition, rich text and excluded tab stops',async()=>{
+ const t=await open();
+ try{
+  await t.page.evaluate(()=>{
+   const body=document.createElement('div');
+   function append(tag,attributes){const node=document.createElement(tag);for(const [k,v] of Object.entries(attributes))node.setAttribute(k,v);body.append(node);return node}
+   const input=append('input',{'aria-label':'Title'});
+   append('div',{contenteditable:'true',role:'textbox','aria-label':'Body'});
+   append('button',{tabindex:'-1','aria-label':'Pointer action'});
+   append('button',{inert:'','aria-label':'Inactive action'});
+   T.F.sheet.open({title:'Compose',body,focus:input});
+  });
+  const dialog=t.page.getByRole('dialog',{name:'Compose'}),input=dialog.getByRole('textbox',{name:'Title'});
+  await input.dispatchEvent('keydown',{key:'Escape',isComposing:true});
+  assert.equal(await dialog.isVisible(),true);
+  const editor=dialog.getByRole('textbox',{name:'Body'}),close=dialog.getByRole('button',{name:'Close'});
+  await editor.focus();await editor.press('Tab');
+  assert.equal(await close.evaluate(node=>node===document.activeElement),true);
+  await close.press('Shift+Tab');
+  assert.equal(await editor.evaluate(node=>node===document.activeElement),true);
+  await editor.evaluate(field=>{
+   const details=document.createElement('details'),summary=document.createElement('summary');
+   summary.textContent='Details';details.append(summary);field.after(details);
+  });
+  await close.focus();await close.press('Shift+Tab');
+  assert.equal(await dialog.locator('summary').evaluate(node=>node===document.activeElement),true);
+  await dialog.locator('summary').press('Escape');
+  await dialog.waitFor({state:'detached'});
+  await t.clean();
+ }finally{await t.ctx.close()}
+});

@@ -322,9 +322,8 @@ function safeSources(value=[]){
 export async function storageStatus(env){
   if(!env?.HIVE_DB)return {ready:false,schemaVersion:0,requiredVersion:SCHEMA_VERSION,code:'storage_missing'};
   try{
-    const row=await first(env,'SELECT version FROM atlas_schema WHERE id=1');
-    const tables=await all(env,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('atlas_credentials','atlas_conversations','atlas_turns','atlas_requests','atlas_settings','atlas_briefs','atlas_provider_health','atlas_schedules','atlas_schedule_runs','atlas_integrations','atlas_patches','atlas_imports')");
-    const ready=(row?.version||0)>=CHAT_SCHEMA_VERSION&&tables.length===12;
+    const row=await first(env,"SELECT version,(SELECT COUNT(*) FROM sqlite_schema WHERE type='table' AND name IN ('atlas_credentials','atlas_conversations','atlas_turns','atlas_requests','atlas_settings','atlas_briefs','atlas_provider_health','atlas_schedules','atlas_schedule_runs','atlas_integrations','atlas_patches','atlas_imports')) AS tables_present FROM atlas_schema WHERE id=1");
+    const ready=(row?.version||0)>=CHAT_SCHEMA_VERSION&&row.tables_present===12;
     return {ready,schemaVersion:row?.version||0,requiredVersion:SCHEMA_VERSION,...(ready?{}:{code:'storage_upgrade_required'})};
   }catch{return {ready:false,schemaVersion:0,requiredVersion:SCHEMA_VERSION,code:'storage_upgrade_required'};}
 }
@@ -378,47 +377,78 @@ export async function upgradeReleasedStorage(env){
   if(!recorded||recorded.version>=SCHEMA_VERSION||!(await storageStatus(env)).ready)return;
   await upgradeStorage(env);
 }
-export async function getSettings(env,owner){
-  const row=await first(env,'SELECT * FROM atlas_settings WHERE owner=?',ownerId(owner));
+function settingsRow(row){
   return row?{memoryEnabled:bool(row.memory_enabled),memory:row.memory,dailyRequestLimit:row.daily_request_limit,dailyBudgetUsd:row.daily_budget_usd,timezone:row.timezone}:{...DEFAULTS};
+}
+export async function getSettings(env,owner){
+  return settingsRow(await first(env,'SELECT * FROM atlas_settings WHERE owner=?',ownerId(owner)));
 }
 export async function saveSettings(env,owner,patch){
   ownerId(owner);if(!patch||typeof patch!=='object'||Array.isArray(patch))fail('invalid_settings','Invalid Hive settings.');
-  const value={...await getSettings(env,owner)};
+  const value={...DEFAULTS};
   if(Object.hasOwn(patch,'memoryEnabled')){if(typeof patch.memoryEnabled!=='boolean')fail('invalid_settings','Memory choice must be on or off.');value.memoryEnabled=patch.memoryEnabled;}
   if(Object.hasOwn(patch,'memory'))value.memory=text(patch.memory,8000,{empty:true,name:'memory'});
   if(Object.hasOwn(patch,'dailyRequestLimit')){if(!Number.isInteger(patch.dailyRequestLimit))fail('invalid_settings','Request allowance must be a whole number.');value.dailyRequestLimit=finite(patch.dailyRequestLimit,1,100,'daily allowance');}
   if(Object.hasOwn(patch,'dailyBudgetUsd'))value.dailyBudgetUsd=patch.dailyBudgetUsd==null?null:finite(patch.dailyBudgetUsd,0.01,10000,'estimated daily budget');
   if(Object.hasOwn(patch,'timezone'))value.timezone=validTimeZone(patch.timezone);
-  await run(env,'INSERT INTO atlas_settings(owner,memory_enabled,memory,daily_request_limit,daily_budget_usd,timezone,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET memory_enabled=excluded.memory_enabled,memory=excluded.memory,daily_request_limit=excluded.daily_request_limit,daily_budget_usd=excluded.daily_budget_usd,timezone=excluded.timezone,updated_at=excluded.updated_at',owner,Number(value.memoryEnabled),value.memory,value.dailyRequestLimit,value.dailyBudgetUsd,value.timezone,stamp());
-  return value;
+  const columns={memoryEnabled:'memory_enabled',memory:'memory',dailyRequestLimit:'daily_request_limit',dailyBudgetUsd:'daily_budget_usd',timezone:'timezone'};
+  const updates=['updated_at=excluded.updated_at'];
+  for(const [key,column] of Object.entries(columns)){
+    if(Object.hasOwn(patch,key))updates.push(column+'=excluded.'+column);
+  }
+  const row=await first(env,'INSERT INTO atlas_settings(owner,memory_enabled,memory,daily_request_limit,daily_budget_usd,timezone,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner) DO UPDATE SET '+updates.join(',')+' RETURNING *',owner,Number(value.memoryEnabled),value.memory,value.dailyRequestLimit,value.dailyBudgetUsd,value.timezone,stamp());
+  return settingsRow(row);
 }
 export async function listConversations(env,owner,{archived=false}={}){
   return (await all(env,'SELECT * FROM atlas_conversations WHERE owner=? AND archived=? ORDER BY updated_at DESC,id LIMIT 200',ownerId(owner),Number(!!archived))).map(conversationRow);
+}
+export async function listConversationIndex(env,owner,{archived=false,before=null,query=''}={}){
+  const args=[ownerId(owner),Number(!!archived)];
+  let cursor='';
+  if(before!==null){
+    const match=/^(\d{1,16}):(.+)$/.exec(before);
+    if(!match||!Number.isSafeInteger(Number(match[1])))fail('invalid_cursor','Invalid conversation history cursor.');
+    cursor=' AND (updated_at<? OR (updated_at=? AND id>?))';
+    args.push(Number(match[1]),Number(match[1]),itemId(match[2]));
+  }
+  const words=text(query,200,{empty:true,name:'conversation search'}).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // The owner limit is 500. Search a bounded metadata window with the same
+  // Unicode casing as the UI and retain a cursor for larger legacy histories.
+  const size=words.length?500:200;
+  const rows=await all(env,'SELECT id,title,mode,repository,archived,created_at,updated_at FROM atlas_conversations WHERE owner=? AND archived=?'+cursor+' ORDER BY updated_at DESC,id LIMIT ?',...args,size+1);
+  const scanned=rows.slice(0,size),labels={fitness:'Cycling & fitness',tasks:'Task planning'};
+  const matches=words.length?scanned.filter(row=>{
+    const value=[row.title,row.repository,labels[row.mode]||row.mode].join(' ').toLowerCase();
+    return words.every(word=>value.includes(word));
+  }):scanned;
+  const conversations=matches.slice(0,200).map(conversationRow);
+  const next=matches.length>200?conversations.at(-1):rows.length>size?scanned.at(-1):null;
+  return {conversations,nextCursor:next?next.updated_at+':'+next.id:null};
 }
 export async function createConversation(env,owner,{title='New conversation',mode:workspace='research',repository:repo=null}={}){
   ownerId(owner);const id=crypto.randomUUID(),now=stamp();text(title,160,{name:'conversation title'});workspaceMode(workspace);repo=repository(repo);
   if(repo&&workspace!=='developer')fail('invalid_repository','Repository context belongs to Developer conversations.');
   const row=await first(env,'INSERT INTO atlas_conversations(owner,id,title,mode,repository,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM atlas_conversations WHERE owner=?)<500 RETURNING *',owner,id,title.trim(),workspace,repo,now,now,owner);
-  if(!row)fail('conversation_limit','Archive or delete conversations before creating more.',409);
+  if(!row)fail('conversation_limit','Delete an old conversation before creating another.',409);
   return conversationRow(row);
 }
 export async function getConversation(env,owner,id){return conversationRow(await first(env,'SELECT * FROM atlas_conversations WHERE owner=? AND id=?',ownerId(owner),itemId(id)));}
 export async function updateConversation(env,owner,id,patch){
   const row=await getConversation(env,owner,id);if(!row)missing();
   if(!patch||typeof patch!=='object')fail('invalid_request','Invalid conversation change.');
-  const title=Object.hasOwn(patch,'title')?text(patch.title,160,{name:'title'}).trim():row.title;
-  const archived=Object.hasOwn(patch,'archived')?patch.archived:row.archived;
-  if(typeof archived!=='boolean')fail('invalid_request','Invalid archive choice.');
+  const title=Object.hasOwn(patch,'title')?text(patch.title,160,{name:'title'}).trim():null;
+  if(Object.hasOwn(patch,'archived')&&typeof patch.archived!=='boolean')fail('invalid_request','Invalid archive choice.');
+  const archived=Object.hasOwn(patch,'archived')?Number(patch.archived):null;
   if((Object.hasOwn(patch,'mode')&&patch.mode!==row.mode)||(Object.hasOwn(patch,'repository')&&repository(patch.repository)!==row.repository))fail('conversation_context_fixed','Start a new conversation to change its workspace or repository.',409);
-  await run(env,'UPDATE atlas_conversations SET title=?,archived=?,updated_at=? WHERE owner=? AND id=?',title,Number(archived),stamp(),owner,id);
-  return getConversation(env,owner,id);
+  const updated=await first(env,'UPDATE atlas_conversations SET title=COALESCE(?,title),archived=COALESCE(?,archived),updated_at=? WHERE owner=? AND id=? RETURNING *',title,archived,stamp(),owner,id);
+  if(!updated)missing();
+  return conversationRow(updated);
 }
 export async function deleteConversation(env,owner,id){
   if(!await getConversation(env,owner,id))missing();
   await batch(env,[
     ['UPDATE atlas_requests SET cancel_requested=1,conversation_id=NULL WHERE owner=? AND conversation_id=?',owner,id],
-    ['UPDATE atlas_schedules SET enabled=0,next_run=NULL,conversation_id=NULL WHERE owner=? AND conversation_id=?',owner,id],
+    ['UPDATE atlas_schedules SET enabled=0,next_run=NULL,conversation_id=NULL,updated_at=MAX(updated_at+1,?) WHERE owner=? AND conversation_id=?',stamp(),owner,id],
     ['DELETE FROM atlas_patches WHERE owner=? AND conversation_id=?',owner,id],
     // Migration preserves the originals, but an explicit conversation delete
     // also erases the imported source messages. Keep their import tombstones.
@@ -673,8 +703,8 @@ function taskValue(body,previous=null){
   value.context_json=limitedJson(value.context,32000,'schedule context');
   return value;
 }
-const taskSelect="SELECT s.*,(SELECT MAX(r.started_at) FROM atlas_schedule_runs r WHERE r.owner=s.owner AND r.task_id=s.id) AS last_run,(SELECT r.status FROM atlas_schedule_runs r WHERE r.owner=s.owner AND r.task_id=s.id ORDER BY r.started_at DESC,r.id DESC LIMIT 1) AS last_status FROM atlas_schedules s";
-function fullTask(row){const value=taskRow(row);if(!value)return null;value.context=parse(value.context_json,[]);delete value.context_json;value.includeFitness=bool(value.include_fitness);return value;}
+const taskSelect="SELECT s.*,c.archived AS conversation_archived,(SELECT MAX(r.started_at) FROM atlas_schedule_runs r WHERE r.owner=s.owner AND r.task_id=s.id) AS last_run,(SELECT r.status FROM atlas_schedule_runs r WHERE r.owner=s.owner AND r.task_id=s.id ORDER BY r.started_at DESC,r.id DESC LIMIT 1) AS last_status FROM atlas_schedules s LEFT JOIN atlas_conversations c ON c.owner=s.owner AND c.id=s.conversation_id";
+function fullTask(row){const value=taskRow(row);if(!value)return null;value.context=parse(value.context_json,[]);delete value.context_json;value.includeFitness=bool(value.include_fitness);value.conversationArchived=bool(value.conversation_archived);delete value.conversation_archived;return value;}
 export async function listTasks(env,owner){return (await all(env,taskSelect+' WHERE s.owner=? ORDER BY s.created_at DESC,s.id LIMIT 50',ownerId(owner))).map(fullTask);}
 export async function getTask(env,owner,id){return fullTask(await first(env,taskSelect+' WHERE s.owner=? AND s.id=?',ownerId(owner),itemId(id)));}
 export async function createTask(env,owner,body={}){
@@ -684,26 +714,40 @@ export async function createTask(env,owner,body={}){
   if(conversationId){const c=await getConversation(env,owner,conversationId);if(!c)missing();if(c.mode!==value.mode||c.repository!==value.repository)fail('conversation_context_fixed','Choose a conversation with matching workspace and repository.',409);}
   else conversationId=crypto.randomUUID();
   const commands=[];
-  if(!body.conversationId)commands.push(['INSERT INTO atlas_conversations(owner,id,title,mode,repository,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM atlas_schedules WHERE owner=?)<50',owner,conversationId,'Schedule: '+value.title,value.mode,value.repository,now,now,owner]);
-  commands.push(['INSERT INTO atlas_schedules(owner,id,conversation_id,title,prompt,mode,repository,schedule_kind,interval_minutes,local_time,timezone,weekdays_json,include_fitness,context_json,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM atlas_schedules WHERE owner=?)<50',owner,id,conversationId,value.title,value.prompt,value.mode,value.repository,value.schedule_kind,value.interval_minutes,value.local_time,value.timezone,JSON.stringify(value.weekdays),Number(value.include_fitness),value.context_json,now,now,owner]);
-  await batch(env,commands);const result=await getTask(env,owner,id);if(!result)fail('task_limit','Delete an old scheduled task before creating more.',409);return result;
+  if(!body.conversationId)commands.push(['INSERT INTO atlas_conversations(owner,id,title,mode,repository,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM atlas_schedules WHERE owner=?)<50 AND (SELECT COUNT(*) FROM atlas_conversations WHERE owner=?)<500',owner,conversationId,'Schedule: '+value.title,value.mode,value.repository,now,now,owner,owner]);
+  commands.push(['INSERT INTO atlas_schedules(owner,id,conversation_id,title,prompt,mode,repository,schedule_kind,interval_minutes,local_time,timezone,weekdays_json,include_fitness,context_json,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM atlas_schedules WHERE owner=?)<50 AND EXISTS(SELECT 1 FROM atlas_conversations WHERE owner=? AND id=?)',owner,id,conversationId,value.title,value.prompt,value.mode,value.repository,value.schedule_kind,value.interval_minutes,value.local_time,value.timezone,JSON.stringify(value.weekdays),Number(value.include_fitness),value.context_json,now,now,owner,owner,conversationId]);
+  await batch(env,commands);
+  const result=await getTask(env,owner,id);if(result)return result;
+  if(!body.conversationId&&(await first(env,'SELECT COUNT(*) AS count FROM atlas_conversations WHERE owner=?',owner)).count>=500)fail('conversation_limit','Choose an existing conversation or delete an old one.',409);
+  if(body.conversationId&&!await getConversation(env,owner,conversationId))missing();
+  fail('task_limit','Delete an old scheduled task before creating more.',409);
 }
 export async function updateTask(env,owner,id,body={}){
   const current=await getTask(env,owner,id);if(!current)missing();const value=taskValue(body,current);
   if(value.mode!==current.mode||value.repository!==current.repository)fail('conversation_context_fixed','Create a new task to change workspace or repository.',409);
   const enabled=Object.hasOwn(body,'enabled')?body.enabled:current.enabled;if(typeof enabled!=='boolean')fail('invalid_schedule','Invalid task activation choice.');
   if(enabled&&!current.enabled&&body.confirm!==true)fail('confirmation_required','Confirm recurring API usage before enabling this task.',409);
+  if(enabled&&!current.enabled&&(!current.conversation_id||current.conversationArchived))fail('task_conversation_unavailable','Choose an active conversation for this schedule.',409);
   const now=stamp(),scheduleChanged=['schedule_kind','interval_minutes','local_time','timezone','weekdays'].some(k=>Object.hasOwn(body,k));
   const next=enabled?(!current.enabled||scheduleChanged?nextTaskRun(value,now):current.next_run):null;
-  const commands=[['UPDATE atlas_schedules SET title=?,prompt=?,enabled=?,schedule_kind=?,interval_minutes=?,local_time=?,timezone=?,weekdays_json=?,include_fitness=?,context_json=?,next_run=?,updated_at=? WHERE owner=? AND id=?',value.title,value.prompt,Number(enabled),value.schedule_kind,value.interval_minutes,value.local_time,value.timezone,JSON.stringify(value.weekdays),Number(value.include_fitness),value.context_json,next,now,owner,id]];
-  if(enabled)commands.push(['INSERT INTO atlas_controls(owner,stopped) VALUES(?,0) ON CONFLICT(owner) DO UPDATE SET stopped=0',owner]);
-  if(body.enabled===false)commands.push(["UPDATE atlas_schedule_runs SET cancel_requested=1 WHERE owner=? AND task_id=? AND status IN ('queued','running')",owner,id]);
-  await batch(env,commands);return getTask(env,owner,id);
+  // A cron completion or Pause All can change the schedule between this read
+  // and the write. Gate every side effect on the same snapshot in one batch.
+  const match='owner=? AND id=? AND updated_at=? AND enabled=? AND next_run IS ?'+(enabled&&!current.enabled?' AND EXISTS(SELECT 1 FROM atlas_conversations c WHERE c.owner=atlas_schedules.owner AND c.id=atlas_schedules.conversation_id AND c.archived=0)':'');
+  const args=[owner,id,current.updated_at,Number(current.enabled),current.next_run];
+  const stillCurrent='EXISTS(SELECT 1 FROM atlas_schedules WHERE '+match+')';
+  const commands=[];
+  if(enabled&&!current.enabled)commands.push(['INSERT INTO atlas_controls(owner,stopped) SELECT ?,0 WHERE '+stillCurrent+' ON CONFLICT(owner) DO UPDATE SET stopped=0',owner,...args]);
+  if(body.enabled===false)commands.push(["UPDATE atlas_schedule_runs SET cancel_requested=1 WHERE owner=? AND task_id=? AND status IN ('queued','running') AND "+stillCurrent,owner,id,...args]);
+  commands.push(['UPDATE atlas_schedules SET title=?,prompt=?,enabled=?,schedule_kind=?,interval_minutes=?,local_time=?,timezone=?,weekdays_json=?,include_fitness=?,context_json=?,next_run=?,updated_at=MAX(updated_at+1,?) WHERE '+match+' RETURNING id',value.title,value.prompt,Number(enabled),value.schedule_kind,value.interval_minutes,value.local_time,value.timezone,JSON.stringify(value.weekdays),Number(value.include_fitness),value.context_json,next,now,...args]);
+  const result=await batch(env,commands);
+  const updated=await getTask(env,owner,id);if(!updated)missing();
+  if(!result.at(-1).results.length)fail('task_changed','This task changed while you were editing. Refresh it and try again.',409);
+  return updated;
 }
 export async function stopTasks(env,owner){
   ownerId(owner);await batch(env,[
     ['INSERT INTO atlas_controls(owner,stopped) VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET stopped=1',owner],
-    ['UPDATE atlas_schedules SET enabled=0,next_run=NULL,updated_at=? WHERE owner=?',stamp(),owner],
+    ['UPDATE atlas_schedules SET enabled=0,next_run=NULL,updated_at=MAX(updated_at+1,?) WHERE owner=?',stamp(),owner],
     ['UPDATE atlas_tasks SET enabled=0,next_run=NULL WHERE owner=?',owner],
     ["UPDATE atlas_schedule_runs SET cancel_requested=1 WHERE owner=? AND status IN ('queued','running')",owner],
     ["UPDATE atlas_requests SET cancel_requested=1 WHERE owner=? AND id IN (SELECT request_id FROM atlas_schedule_runs WHERE owner=? AND status IN ('queued','running'))",owner,owner]
@@ -714,7 +758,8 @@ export async function taskRuns(env,owner,id){
   return (await all(env,'SELECT * FROM atlas_schedule_runs WHERE owner=? AND task_id=? ORDER BY started_at DESC,id DESC LIMIT 100',owner,id)).map(row=>{const {sources_json,...rest}=row;return {...rest,sources:parse(sources_json,[]),manual:bool(row.manual)};});
 }
 export async function deleteTask(env,owner,id){
-  const task=await getTask(env,owner,id);if(!task)missing();
-  if(task.lease_id)fail('task_running','Stop the running task before removing its schedule.',409);
-  await run(env,'DELETE FROM atlas_schedules WHERE owner=? AND id=?',owner,id);return {deleted:true};
+  const deleted=await first(env,'DELETE FROM atlas_schedules WHERE owner=? AND id=? AND lease_id IS NULL RETURNING id',ownerId(owner),itemId(id));
+  if(deleted)return {deleted:true};
+  if(!await getTask(env,owner,id))missing();
+  fail('task_running','Stop the running task before removing its schedule.',409);
 }

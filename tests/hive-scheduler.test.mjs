@@ -137,6 +137,92 @@ test('a stop committed while completion is being persisted cannot re-enable the 
   const after=await store.getTask(env,'alice',task.id);assert.equal(after.enabled,false);assert.equal(after.next_run,null);assert.equal(after.lease_id,null);
 });
 
+test('Pause All wins over an in-flight edit until a fresh activation is confirmed',async t=>{
+  const {env,task}=await fixture(t),db=env.HIVE_DB;
+  const racingEnv={...env,HIVE_DB:{prepare:sql=>db.prepare(sql),batch:async statements=>{
+    await store.stopTasks(env,'alice');
+    return db.batch(statements);
+  }}};
+  await assert.rejects(()=>store.updateTask(racingEnv,'alice',task.id,{title:'Renamed'}),{code:'task_changed'});
+  const paused=await store.getTask(env,'alice',task.id);
+  assert.equal(paused.title,task.title);
+  assert.equal(paused.enabled,false);
+  assert.equal(paused.next_run,null);
+  const stopped=()=>db.prepare('SELECT stopped FROM atlas_controls WHERE owner=?').bind('alice').first('stopped');
+  assert.equal(await stopped(),1);
+  await store.updateTask(env,'alice',task.id,{title:'After pause'});
+  assert.equal(await stopped(),1);
+  await assert.rejects(()=>store.updateTask(env,'alice',task.id,{enabled:true}),{code:'confirmation_required'});
+  await store.updateTask(env,'alice',task.id,{enabled:true,confirm:true});
+  assert.equal(await stopped(),0);
+});
+
+test('deleting a schedule preserves a lease acquired at the point of deletion',async t=>{
+  const {env,task}=await fixture(t),db=env.HIVE_DB;
+  const racingEnv={...env,HIVE_DB:{prepare(sql){
+    if(!sql.startsWith('DELETE FROM atlas_schedules'))return db.prepare(sql);
+    return {bind(...args){
+      const statement=db.prepare(sql).bind(...args);
+      const execute=async method=>{
+        await db.prepare("UPDATE atlas_schedules SET lease_id='active-run' WHERE owner=? AND id=?").bind('alice',task.id).run();
+        return statement[method]();
+      };
+      return {first:()=>execute('first'),run:()=>execute('run')};
+    }};
+  }}};
+  await assert.rejects(()=>store.deleteTask(racingEnv,'alice',task.id),{code:'task_running'});
+  assert.equal((await store.getTask(env,'alice',task.id)).lease_id,'active-run');
+});
+
+test('manual run revisions advance through a skewed clock and reject a stale schedule edit',async t=>{
+  const {env,task}=await fixture(t,{enabled:false}),db=env.HIVE_DB;
+  const savedAt=task.updated_at+10000;
+  await db.prepare('UPDATE atlas_schedules SET updated_at=? WHERE owner=? AND id=?').bind(savedAt,'alice',task.id).run();
+  const racingEnv={...env,HIVE_DB:{prepare:sql=>db.prepare(sql),batch:async statements=>{
+    await runHiveTask(env,'alice',task.id,{now:task.updated_at,requestId:crypto.randomUUID(),verifyAdmin:async()=>true,execute:async()=>{
+      const claimed=await store.getTask(env,'alice',task.id);
+      assert.ok(claimed.updated_at>savedAt);
+      await store.updateTask(env,'alice',task.id,{title:'Intervening edit'});
+      return answer;
+    }});
+    return db.batch(statements);
+  }}};
+  await assert.rejects(()=>store.updateTask(racingEnv,'alice',task.id,{prompt:'Stale edit'}),{code:'task_changed'});
+  const saved=await store.getTask(env,'alice',task.id);
+  assert.equal(saved.title,'Intervening edit');
+  assert.equal(saved.prompt,task.prompt);
+  assert.ok(saved.updated_at>=savedAt+3);
+});
+
+test('archived and deleted conversations do not dispatch manual or scheduled work',async t=>{
+  const {env,task,now}=await fixture(t);
+  let calls=0;
+  const options={now,verifyAdmin:async()=>true,execute:async()=>{calls++;return answer;}};
+  await store.updateConversation(env,'alice',task.conversation_id,{archived:true});
+  assert.deepEqual(await runHiveScheduled(env,options),{ran:0,skipped:0});
+  await assert.rejects(()=>runHiveTask(env,'alice',task.id,options),{code:'task_conversation_unavailable'});
+  await store.updateConversation(env,'alice',task.conversation_id,{archived:false});
+  assert.equal((await runHiveScheduled(env,options)).ran,1);
+  await store.deleteConversation(env,'alice',task.conversation_id);
+  await assert.rejects(()=>store.updateTask(env,'alice',task.id,{enabled:true,confirm:true}),{code:'task_conversation_unavailable'});
+  await assert.rejects(()=>runHiveTask(env,'alice',task.id,options),{code:'task_conversation_unavailable'});
+  assert.equal(calls,1);
+});
+
+test('claiming a run cannot dispatch a prompt or context changed before the lease was acquired',async t=>{
+  const {env,task,now}=await fixture(t),db=env.HIVE_DB;
+  let edited=false,calls=0;
+  const racingEnv={...env,HIVE_DB:{prepare:sql=>db.prepare(sql),batch:async statements=>{
+    if(!edited){edited=true;await store.updateTask(env,'alice',task.id,{prompt:'Use only the current notes'});}
+    return db.batch(statements);
+  }}};
+  const options={now,verifyAdmin:async()=>true,execute:async()=>{calls++;return answer;}};
+  await assert.rejects(()=>runHiveTask(racingEnv,'alice',task.id,options),{code:'task_changed'});
+  assert.equal(calls,0);
+  assert.equal((await store.taskRuns(env,'alice',task.id)).length,0);
+  assert.equal((await runHiveTask(env,'alice',task.id,options)).status,'completed');
+});
+
 test('expired recovery is owner-scoped and respects a lease renewed after its initial scan',async t=>{
   const {env,task,now}=await fixture(t),db=env.HIVE_DB,requestId=crypto.randomUUID();
   await db.batch([

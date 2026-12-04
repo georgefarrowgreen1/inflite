@@ -8,7 +8,9 @@ export async function bodyUpTo(request, max, { raw = false, signal = request.sig
     return null;
   }
   if (!request.body) return raw ? new Uint8Array(0) : "";
-  const reader = request.body.getReader(), parts = [];
+  const reader = request.body.getReader(), parts = raw ? [] : null;
+  const decoder = raw ? null : new TextDecoder();
+  let text = "";
   const aborted = () => { reader.cancel(signal.reason).catch(() => {}); };
   signal?.addEventListener("abort", aborted, { once: true });
   let size = 0;
@@ -22,14 +24,18 @@ export async function bodyUpTo(request, max, { raw = false, signal = request.sig
         reader.cancel().catch(() => {});
         return null;
       }
-      if (value.byteLength) parts.push(value);
+      if (value.byteLength) {
+        if (raw) parts.push(value);
+        else text += decoder.decode(value, { stream: true });
+      }
     }
   } finally {
     signal?.removeEventListener("abort", aborted);
     reader.releaseLock();
   }
+  if (!raw) return text + decoder.decode();
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }
-  return raw ? bytes : new TextDecoder().decode(bytes);
+  return bytes;
 }

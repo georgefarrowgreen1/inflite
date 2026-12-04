@@ -79,7 +79,8 @@ export function searchParams(b) {
   if (q) sp.set("q", q);
   if (b.projection === "reference") sp.set("projection", "reference");
   for (const k of ["view", "category", "address"]) if (typeof b[k] === "string" && b[k]) sp.set(k, b[k].slice(0, 320));
-  if (Number.isFinite(Number(b.before)) && Number(b.before) > 0) sp.set("before", String(Number(b.before)));
+  if (typeof b.before === "string" && /^-?\d{1,16}:[\w-]{1,128}$/.test(b.before)) sp.set("before", b.before);
+  else if (Number.isFinite(Number(b.before)) && Number(b.before) > 0) sp.set("before", String(Number(b.before)));
   if (b.count === true || b.count === 1 || b.count === "1") sp.set("count", "1");
   if (Number.isFinite(Number(b.limit)) && Number(b.limit) > 0) sp.set("limit", String(Math.floor(Number(b.limit))));
   return sp;

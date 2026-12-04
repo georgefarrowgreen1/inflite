@@ -50,7 +50,7 @@ export function createActions(ctx) {
     // only for this page's memory, never kept anywhere)
     if (!quiet) setList({ loading: true, err: more ? s0.list.err : null, rows: more ? s0.list.rows : lastRows.get(seen) || [] });
     const last = s0.list.rows[s0.list.rows.length - 1];
-    const before = more && last ? last.sort ?? last.date : undefined;
+    const before = more && last ? s0.list.nextBefore ?? last.sort ?? last.date : undefined;
     try {
       const res = ask.q
         ? await api.search({ q: ask.q, view: ask.view === "trash" ? "trash" : "all", category: null, address: ask.address, before })
@@ -63,17 +63,24 @@ export function createActions(ctx) {
         return false;
       }
       const s = store.get();
-      let rows;
+      let rows, nextBefore = res.nextBefore, hasMore = !!res.hasMore;
       if (s.box === "drafts") rows = (res.drafts || []).map((d) => ({ ...d, draft: true }));
-      else if (more) rows = s.list.rows.concat(res.threads || []);
+      else if (more) {
+        const shown = new Set(s.list.rows.map(t => t.id));
+        rows = s.list.rows.concat((res.threads || []).filter(t => !shown.has(t.id)));
+      }
       else {
         // (older pages already loaded are kept, but not one that's now in this page)
         const got = res.threads || [], oldest = got[got.length - 1], fresh = new Set(got.map((t) => t.id));
-        const older = quiet && oldest && res.hasMore ? s.list.rows.filter((t) => !t.draft && !fresh.has(t.id) && (t.sort ?? t.date) < (oldest.sort ?? oldest.date)) : [];
+        const rank = ask.view === "later" && !ask.q ? t => -t.snoozeUntil : t => t.sort ?? t.date;
+        const overlap = oldest && s.list.rows.some(t => t.id === oldest.id);
+        const older = quiet && overlap && res.hasMore ? s.list.rows.filter(t => !t.draft && !fresh.has(t.id)
+          && (rank(t) < rank(oldest) || (rank(t) === rank(oldest) && t.id > oldest.id))) : [];
         rows = got.concat(older);
+        if (older.length) { nextBefore = s.list.nextBefore; hasMore = s.list.more; }
       }
       if (!more) { lastRows.set(seen, rows.slice(0, 60)); if (lastRows.size > 12) lastRows.delete(lastRows.keys().next().value); }
-      store.set({ list: { rows, followups:more ? s.list.followups : res.followups || [], more: s.box === "drafts" ? false : !!res.hasMore, loading: false, err: null }, updatedAt: Date.now(), offline: false });
+      store.set({ list: { rows, followups:more ? s.list.followups : res.followups || [], nextBefore, more: s.box === "drafts" ? false : hasMore, loading: false, err: null }, updatedAt: Date.now(), offline: false });
       return true;
     } catch (e) {
       if (my !== token || !authorized()) return false;

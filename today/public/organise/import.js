@@ -23,14 +23,15 @@ export function parseContacts(raw){
 }
 export function openImport({F,store,onImported}){
  const {el}=F.ui,life=F.signal;let rows=[],generation=0,closed=false,working=false;
- const live=()=>!closed&&!life.aborted,input=el('input',{type:'file',accept:'.vcf,text/vcard,text/x-vcard','aria-label':'Contacts file'}),message=el('p',{class:'org-status',role:'status'}),preview=el('div',{class:'org-import-preview'}),confirm=F.ui.btn('Import contacts',{primary:true,run:async()=>{
+ const owner=F.session.view?.user?.id||F.session.user?.id;
+ const live=()=>!closed&&!life.aborted&&!h?.closed&&!h?.el.classList.contains('closing')&&(F.session.view?.user?.id||F.session.user?.id)===owner,input=el('input',{type:'file',accept:'.vcf,text/vcard,text/x-vcard','aria-label':'Contacts file'}),message=el('p',{class:'org-status',role:'status'}),preview=el('div',{class:'org-import-preview'}),confirm=F.ui.btn('Import contacts',{primary:true,run:async()=>{
   if(working||!rows.length||!live())return;working=true;input.disabled=true;confirm.disabled=true;let completed=0;const total=rows.length,selected=[...rows];
   try{for(const value of selected){if(!live())break;await store.save(operationId(),value,{version:0});rows.shift();completed++;message.textContent=completed+' of '+total+' kept'}if(live()){message.textContent=completed+' contacts added. Pending changes sync when connected.';rows=[];onImported();F.toast(completed+' contacts added')}}catch(e){if(live())message.textContent=e.message+' · '+completed+' contacts were kept. You can retry the remaining contacts.'}finally{working=false;if(live()){input.disabled=false;confirm.disabled=!rows.length}}
  }});confirm.disabled=true;
  const body=el('section',{class:'org'},el('p',{class:'org-muted',text:'Choose a vCard (.vcf) file. Review the contacts, then add them to your private address book.'}),el('label',{class:'org-field'},el('span',{text:'Contacts file'}),input),message,preview,confirm);
- const h=F.sheet.open({sheet:'people-import',title:'Import contacts',body});
+ function close(){closed=true;generation++;rows=[];life.removeEventListener('abort',abort)}
+ const abort=()=>h.now();
+ const h=F.sheet.open({sheet:'people-import',title:'Import contacts',body,onClose:close});
  input.addEventListener('change',async()=>{const mine=++generation;rows=[];preview.replaceChildren();confirm.disabled=true;const file=input.files?.[0];if(!file)return;try{if(file.size>512*1024)throw Error('Choose a contacts file smaller than 512 KB.');const text=await file.text();if(!live()||mine!==generation)return;rows=parseContacts(text);message.textContent=rows.length+' contacts ready to import. Existing contacts stay as they are.';for(const v of rows)preview.append(el('div',{class:'org-import-contact'},F.ui.avatar(v.title),el('span',{},el('strong',{text:v.title}),el('small',{class:'org-muted',text:v.email||v.phone||v.organisation}))));confirm.disabled=false}catch(e){if(live()&&mine===generation)message.textContent=e.message}});
- // The native sheet scope removes its body when closed. Stop late file reads
- // and writes on owner replacement, or when the user closes the preview.
- const observer=new MutationObserver(()=>{if(!body.isConnected){closed=true;generation++;rows=[];observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true});life.addEventListener('abort',()=>{closed=true;generation++;rows=[];observer.disconnect();h.now()},{once:true});
+ life.addEventListener('abort',abort,{once:true});
 }

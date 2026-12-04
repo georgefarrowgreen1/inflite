@@ -1,6 +1,9 @@
 // Account-owned Open/Save dialogs. Bytes move only after the person's explicit
 // Open/Save action; locations, queries and filenames never enter browser history.
+import { isComposingKey, formatFileSize as fileSize } from './ui.js';
 const LIMIT = 25 * 1024 * 1024;
+const limit = (value, min, max) => Number.isSafeInteger(value) ? Math.max(min, Math.min(max, value)) : max;
+const submitKey = event => event.key === "Enter" && !isComposingKey(event);
 const safe = fn => { try { return !fn || fn() !== false; } catch (_) { return false; } };
 const text = (value, max = 180) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, max) : "";
 export function fileAccept(value) {
@@ -8,40 +11,49 @@ export function fileAccept(value) {
   return [...new Set(list.slice(0, 30).filter(v => typeof v === "string").map(v => v.trim().toLowerCase()).filter(v => /^\.[a-z0-9_-]{1,16}$|^[a-z0-9!#$&^_.+-]+\/(?:[a-z0-9!#$&^_.+-]+|\*)$/.test(v)))];
 }
 export function acceptsFile(item, accept) {
-  return !accept.length || accept.some(type => type[0] === "." ? String(item?.name || "").toLowerCase().endsWith(type) : type.endsWith("/*") ? String(item?.mime || item?.type || "").toLowerCase().startsWith(type.slice(0, -1)) : type === String(item?.mime || item?.type || "").toLowerCase());
+  if (!accept.length) return true;
+  const mime = String(item?.mime || item?.type || "").toLowerCase();
+  return accept.some(type => type[0] === "." ? String(item?.name || "").toLowerCase().endsWith(type) : type.endsWith("/*") ? mime.startsWith(type.slice(0, -1)) : type === mime);
 }
 export const validSaveName = name => typeof name === "string" && !!name.trim() && name === name.trim() && name.length <= 255 && !/[\/\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(name) && ![".", ".."].includes(name);
-const fileSize = size => Number.isFinite(size) ? size < 1024 ? `${size} B` : size < 1048576 ? `${Math.round(size / 1024)} KB` : `${(size / 1048576).toFixed(1)} MB` : "";
 
 export function createFilesDialogs(F, { service } = {}) {
   const owner = F.session.view?.user?.id;
   let dead = false, pending = null;
   const alive = () => !dead && !!owner && !F.signal.aborted && F.session.view?.user?.id === owner;
+  const permitted = (requester, options) => alive() && !requester.signal?.aborted && !options.signal?.aborted && safe(requester.current) && safe(options.current);
+  function watchAbort(requester, options, stop) {
+    const signals = [F.signal, requester.signal, options.signal].filter(Boolean);
+    for (const signal of signals) signal.addEventListener("abort", stop, { once: true });
+    return () => { for (const signal of signals) signal.removeEventListener("abort", stop); };
+  }
   function show(mode, file, options = {}, requester = {}) {
-    if (!alive() || requester.signal?.aborted || options.signal?.aborted || !safe(requester.current) || !safe(options.current)) return Promise.resolve(null);
-    if (mode === "save" && (!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size > LIMIT)) return Promise.reject(new Error("Choose a file no larger than 25 MB."));
+    const saving = mode === "save";
+    if (!permitted(requester, options)) return Promise.resolve(null);
+    if (saving && (!(file instanceof Blob) || !Number.isSafeInteger(file.size) || file.size > LIMIT)) return Promise.reject(new Error("Choose a file no larger than 25 MB."));
     pending?.cancel();
     return new Promise(resolve => {
       const controller = new AbortController(), children = new Set(), subscriptions = [], selection = new Map(), el = F.ui.el;
       const accept = fileAccept(options.accept), multiple = options.multiple === true;
-      const maxBytes = Number.isSafeInteger(options.maxBytes) ? Math.max(0, Math.min(LIMIT, options.maxBytes)) : LIMIT;
-      const maxFiles = multiple ? Math.max(1, Math.min(100, Number.isSafeInteger(options.maxFiles) ? options.maxFiles : 100)) : 1;
+      const maxBytes = limit(options.maxBytes, 0, LIMIT);
+      const maxFiles = multiple ? limit(options.maxFiles, 1, 100) : 1;
+      let searchTimer = 0, composing = false;
       let closed = false, loading = false, committing = false, episode = 0, listingRead = null, folderId = null, query = "", page = 0, cursors = [null], answer = null, handle;
-      const current = () => alive() && !closed && !controller.signal.aborted && !requester.signal?.aborted && !options.signal?.aborted && safe(requester.current) && safe(options.current);
+      const current = () => !closed && !controller.signal.aborted && permitted(requester, options);
       const lease = () => ({ current, signal: controller.signal, destination: requester.destination });
       const status = el("p", { class: "ifd-status", role: "status", "aria-live": "polite" });
       const path = el("nav", { class: "ifd-path", "aria-label": "Folder path" });
-      const list = el("div", { class: "ifd-list", role: "list", "aria-label": mode === "save" ? "Destination folders" : "Files to open" });
-      const search = el("input", { type: "search", "aria-label": mode === "save" ? "Find destination folders" : "Find files", placeholder: mode === "save" ? "Find folders" : "Find files", maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+      const list = el("div", { class: "ifd-list", role: "list", "aria-label": saving ? "Destination folders" : "Files to open" });
+      const search = el("input", { type: "search", "aria-label": saving ? "Find destination folders" : "Find files", placeholder: saving ? "Find folders" : "Find files", maxlength: 160, autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
       const name = el("input", { type: "text", "aria-label": "File name", maxlength: 255, autocomplete: "off", value: text(options.suggestedName || file?.name || "Untitled", 255) });
       const previous = F.ui.btn("Previous page", { small: true, run: () => changePage(-1) });
       const next = F.ui.btn("Next page", { small: true, run: () => changePage(1) });
       const pager = el("nav", { class: "ifd-pages", "aria-label": "File pages" }, previous, next);
-      const choose = F.ui.btn(mode === "save" ? "Save here" : "Open", { primary: true, run: commit });
+      const choose = F.ui.btn(saving ? "Save here" : "Open", { primary: true, run: commit });
       const cancel = F.ui.btn("Cancel", { run: () => finish(null) });
       const newFolder = F.ui.btn("New folder", { small: true, run: createFolder });
       const controls = el("div", { class: "ifd-tools" }, search, newFolder);
-      const body = el("div", { class: "ifd" }, path, controls, mode === "save" ? el("label", { class: "ifd-name" }, el("span", { text: "File name" }), name) : null, list, status, pager);
+      const body = el("div", { class: "ifd" }, path, controls, saving ? el("label", { class: "ifd-name" }, el("span", { text: "File name" }), name) : null, list, status, pager);
       if (mode === 'open' && service.upload && service.transfers) {
         import('./upload-parts.js').then(({addPickerUploads}) => {
           if (current()) addPickerUploads(F, service, { controls, list, folder:()=>folderId, current, maxBytes, multiple, signal:controller.signal });
@@ -49,17 +61,15 @@ export function createFilesDialogs(F, { service } = {}) {
       }
       const job = { cancel: () => finish(null) }; pending = job;
       function finish(value) {
-        if (closed) return; closed = true; episode++; listingRead?.abort(); controller.abort(); for (const child of children) child.now(); children.clear();
+        if (closed) return; closed = true; clearTimeout(searchTimer); episode++; listingRead?.abort(); controller.abort(); for (const child of children) child.now(); children.clear();
         for (const off of subscriptions.splice(0)) off();
         if (pending === job) pending = null;
         selection.clear(); name.value = search.value = ""; list.replaceChildren();
         handle?.now(); resolve(value);
       }
-      for (const signal of [F.signal, requester.signal, options.signal].filter(Boolean)) {
-        signal.addEventListener("abort", job.cancel, { once: true }); subscriptions.push(() => signal.removeEventListener("abort", job.cancel));
-      }
+      subscriptions.push(watchAbort(requester, options, job.cancel));
       const ready = () => {
-        choose.disabled = loading || committing || (mode === "save" ? !validSaveName(name.value) : !selection.size);
+        choose.disabled = loading || committing || (saving ? !validSaveName(name.value) : !selection.size);
         search.disabled = committing; name.disabled = committing; newFolder.disabled = loading || committing || !!query;
         previous.disabled = loading || committing || page === 0; next.disabled = loading || committing || !answer?.cursor;
         list.setAttribute("aria-busy", String(loading));
@@ -88,25 +98,27 @@ export function createFilesDialogs(F, { service } = {}) {
         const root = F.ui.btn("My Drive", { small: true, run: () => navigate(null) });
         path.replaceChildren(root, ...(answer?.ancestors || []).map(item => F.ui.btn(item.name, { small: true, run: () => navigate(item.id) })), ...(folderId ? [el("span", { "aria-current": "page", text: text(answer?.folder?.name || "Folder") })] : []));
         list.replaceChildren(...(answer?.items || []).map(item => {
-          const eligible = item.kind === "folder" || mode === "open" && item.status === "ready" && acceptsFile(item, accept) && item.size <= maxBytes;
-          const button = el("button", { type: "button", class: "ifd-entry", data: { fileKey: item.key, eligible: eligible ? "yes" : "no" }, disabled: !eligible, "aria-disabled": String(!eligible || loading || committing), "aria-label": `${item.kind === "folder" ? "Open folder" : "Select"} ${text(item.name, 255)}`, ...(item.kind !== "folder" ? { "aria-pressed": String(selection.has(item.key)) } : {}), on: { click: () => selected(item) } }, F.ui.icon(item.kind === "folder" ? "folder" : "file"), el("span", {}, el("b", { text: text(item.name, 255) }), el("small", { text: item.kind === "folder" ? "Folder" : item.status !== "ready" ? "Uploading…" : fileSize(item.size) })), selection.has(item.key) ? F.ui.icon("check") : null);
+          const eligible = item.kind === "folder" || !saving && item.status === "ready" && acceptsFile(item, accept) && item.size <= maxBytes;
+          const button = el("button", { type: "button", class: "ifd-entry", data: { fileKey: item.key, eligible: eligible ? "yes" : "no" }, disabled: !eligible, "aria-disabled": String(!eligible || loading || committing), "aria-label": `${item.kind === "folder" ? "Open folder" : "Select"} ${text(item.name, 255)}`, ...(item.kind !== "folder" ? { "aria-pressed": String(selection.has(item.key)) } : {}), on: { click: () => selected(item) } }, F.ui.icon(item.kind === "folder" ? "folder" : "file"), el("span", {}, el("b", { text: text(item.name, 255) }), el("small", { text: item.kind === "folder" ? "Folder" : item.status !== "ready" ? "Uploading…" : fileSize(item.size, "") })), selection.has(item.key) ? F.ui.icon("check") : null);
           return el("div", { role: "listitem" }, button);
         }));
         ready();
         if (focused) list.querySelector(`[data-file-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       }
       async function refresh() {
+        clearTimeout(searchTimer);
+        if (composing) return;
         if (!current()) return; const mine = ++episode;
         listingRead?.abort(); const read = listingRead = new AbortController();
         const stop = () => read.abort(); controller.signal.addEventListener("abort", stop, { once: true });
         loading = true; status.textContent = "Loading…"; ready();
         try {
-          const result = await service.browse({ kind: "drive", folderId, view: "folder" }, { query, cursor: cursors[page], foldersOnly: mode === "save", signal: read.signal, current: () => current() && mine === episode });
+          const result = await service.browse({ kind: "drive", folderId, view: "folder" }, { query, cursor: cursors[page], foldersOnly: saving, signal: read.signal, current: () => current() && mine === episode });
           if (!current() || mine !== episode) return;
           answer = result;
           const retained = new Map((result.items || []).map(item => [item.key, item]));
           for (const [key, item] of selection) if (retained.get(key)?.version !== item.version) selection.delete(key);
-          loading = false; status.textContent = result.items.length ? `${selection.size ? `${selection.size} selected · ` : ""}${result.items.length} item${result.items.length === 1 ? "" : "s"}` : query ? "No matching files." : mode === "save" ? "Save in this folder, or create a new folder." : "No files in this folder yet."; draw();
+          loading = false; status.textContent = result.items.length ? `${selection.size ? `${selection.size} selected · ` : ""}${result.items.length} item${result.items.length === 1 ? "" : "s"}` : query ? "No matching files." : saving ? "Save in this folder, or create a new folder." : "No files in this folder yet."; draw();
         } catch (error) {
           if (!current() || mine !== episode) return;
           if (error?.status === 409 && page > 0) { page = 0; cursors = [null]; return refresh(); }
@@ -114,10 +126,10 @@ export function createFilesDialogs(F, { service } = {}) {
         } finally { controller.signal.removeEventListener("abort", stop); }
       }
       async function commit() {
-        if (!current() || loading || committing || mode === "save" && !validSaveName(name.value) || mode === "open" && !selection.size) return;
-        committing = true; ready(); status.textContent = mode === "save" ? "Saving…" : "Opening…";
+        if (!current() || loading || committing || saving && !validSaveName(name.value) || !saving && !selection.size) return;
+        committing = true; ready(); status.textContent = saving ? "Saving…" : "Opening…";
         try {
-          if (mode === "save") {
+          if (saving) {
             const result = await service.save(file, { folderId, name: name.value, ...lease() });
             if (!current()) return finish(null);
             if (!result?.item?.id) throw new Error("The file wasn’t saved. Refresh to check before trying again.");
@@ -147,13 +159,26 @@ export function createFilesDialogs(F, { service } = {}) {
           try { const result = await service.run(null, "create-folder", { input: { name: field.value, parentId: folderId }, ...lease() }); if (!current()) return; if (result?.ok === false) throw new Error(result.error); dialog.now(); refresh(); }
           catch (error) { if (current()) { message.textContent = text(error?.message, 240) || "The folder couldn’t be created."; create.disabled = false; } }
         } });
-        field.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); create.click(); } });
+        field.addEventListener("keydown", event => { if (submitKey(event)) { event.preventDefault(); create.click(); } });
         dialog = F.sheet.open({ sheet: "files-dialog-folder", title: "New folder", onClose: () => children.delete(dialog), body: el("div", { class: "ifd-form" }, el("label", {}, el("span", { text: "Folder name" }), field), message, create), focus: field }); children.add(dialog);
       }
-      search.addEventListener("input", () => { if (committing) return; query = text(search.value, 160); page = 0; cursors = [null]; selection.clear(); refresh(); });
+      function queueSearch(event) {
+        if (!current() || committing) return;
+        clearTimeout(searchTimer);
+        ++episode;
+        listingRead?.abort();
+        query = text(search.value, 160);
+        page = 0; cursors = [null]; selection.clear();
+        list.replaceChildren(); status.textContent = "";
+        loading = true; ready();
+        if (!composing && !event.isComposing) searchTimer = setTimeout(refresh, 120);
+      }
+      search.addEventListener("compositionstart", event => { composing = true; queueSearch(event); });
+      search.addEventListener("compositionend", event => { composing = false; queueSearch(event); });
+      search.addEventListener("input", queueSearch);
       name.addEventListener("input", ready);
-      name.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); commit(); } });
-      handle = F.sheet.open({ sheet: mode === "save" ? "files-save" : "files-open", title: text(options.title, 80) || (mode === "save" ? "Save to InFlite Files" : "Open from InFlite Files"), body, onClose: () => finish(null) });
+      name.addEventListener("keydown", event => { if (submitKey(event)) { event.preventDefault(); commit(); } });
+      handle = F.sheet.open({ sheet: saving ? "files-save" : "files-open", title: text(options.title, 80) || (saving ? "Save to InFlite Files" : "Open from InFlite Files"), body, onClose: () => finish(null) });
       handle.el.append(el("footer", { class: "ifs-acts ifd-actions" }, cancel, choose));
       if (service.subscribe) subscriptions.push(service.subscribe(change => { if (current() && !committing && change.kind === "resources" && change.source?.kind === "drive") refresh(); }));
       refresh();
@@ -162,16 +187,13 @@ export function createFilesDialogs(F, { service } = {}) {
   async function fromDrop(dataTransfer, options = {}, requester = {}) {
     const token = dataTransfer?.getData?.("application/x-inflite-files-token");
     if (typeof token !== "string" || !/^[a-f0-9]{32}$/.test(token) || !service.resolveDrag) return null;
-    const controller = new AbortController(), subscriptions = [];
-    const current = () => alive() && !controller.signal.aborted && !requester.signal?.aborted && !options.signal?.aborted && safe(requester.current) && safe(options.current);
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && permitted(requester, options);
     const lease = { signal: controller.signal, current, destination: requester.destination }, accept = fileAccept(options.accept);
-    const maxBytes = Number.isSafeInteger(options.maxBytes) ? Math.max(0, Math.min(LIMIT, options.maxBytes)) : LIMIT;
-    const maxFiles = Math.max(1, Math.min(100, Number.isSafeInteger(options.maxFiles) ? options.maxFiles : 100));
+    const maxBytes = limit(options.maxBytes, 0, LIMIT);
+    const maxFiles = limit(options.maxFiles, 1, 100);
     const assert = () => { if (!current()) throw new DOMException("This file drop was released", "AbortError"); };
-    const stop = () => controller.abort();
-    for (const signal of [F.signal, requester.signal, options.signal].filter(Boolean)) {
-      signal.addEventListener("abort", stop, { once: true }); subscriptions.push(() => signal.removeEventListener("abort", stop));
-    }
+    const unwatch = watchAbort(requester, options, () => controller.abort());
     try {
       assert(); const items = await service.resolveDrag(token, lease); assert();
       if (!items?.length) return null;
@@ -183,7 +205,7 @@ export function createFilesDialogs(F, { service } = {}) {
         files.push(result.file);
       }
       return files;
-    } finally { controller.abort(); for (const off of subscriptions) off(); }
+    } finally { controller.abort(); unwatch(); }
   }
   const open = options => show("open", null, options);
   const save = (file, options) => show("save", file, options);

@@ -134,14 +134,22 @@ test('native sheets restore their original live form nodes without losing unsave
   const t = await fixture();
   try {
     await t.instance.show({ key: 'settings' });
-    const field = t.$('memory-text'); field.value = 'Unsaved preference'; t.$('preferences-form').dispatchEvent(new Event('input'));
+    const field = t.$('memory-text');
+    field.value = 'Unsaved preference';
+    // The structural DOM uses Node EventTarget, which has no parent dispatch.
+    // Deliver the field's bubbling input to its form with the browser's target.
+    const input = new Event('input', { bubbles: true });
+    Object.defineProperty(input, 'target', { value: field });
+    t.$('preferences-form').dispatchEvent(input);
     assert.equal(t.sheets.at(-1).handle.el.contains(field), true);
     assert.equal(t.sheets.at(-1).handle.el.classList.contains('hive-app'), false, 'the shared dialog keeps its native surface and geometry');
     assert.equal(field.closest('.hive-native-content').classList.contains('hive-app'), true);
     t.sheets.at(-1).handle.now();
     assert.equal(t.root.contains(field), true);
+    t.data.settings.timezone = 'Europe/Paris';
     await t.instance.show({ key: 'settings' });
     assert.equal(t.$('memory-text'), field); assert.equal(field.value, 'Unsaved preference');
+    assert.equal(t.$('default-timezone').value, 'Europe/Paris');
     assert.equal(t.sheets.at(-1).handle.el.getAttribute('aria-labelledby'), 'settings-title');
   } finally { t.close(); }
 });

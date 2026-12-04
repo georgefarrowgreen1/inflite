@@ -117,3 +117,65 @@ test('Mail only retires a previous endpoint after confirming its replacement', a
     assert.deepEqual(h.calls, ok === true ? ['/api/push/subscribe', '/api/push/unsubscribe'] : ['/api/push/subscribe']);
   }
 });
+
+
+test('Mail keeps the current and previous offline entry assets across successful and interrupted installs', async () => {
+  const entries = new Map();
+  const pathFor = (key, name) => '/assets/' + key.repeat(24) + '-app.' + name;
+  const pair = key => ['js','css'].map(type => pathFor(key, type));
+  const page = paths => '<html>' + paths.map(path => '"' + path + '"').join(' ') + '</html>';
+  const cached = paths => paths.every(path => entries.has(path));
+  const first = pair('a'), second = pair('b'), third = pair('c'), fourth = pair('d');
+  for (const path of [...pair('0'), ...first]) entries.set(path, new Response('entry'));
+  entries.set('/', new Response(page(first)));
+  entries.set('/parts/viewer.js?b=one', new Response('separate part'));
+  async function install(paths, interrupted = false) {
+    const cache = {
+      match: async path => entries.get(path)?.clone(),
+      put: async (path, response) => entries.set(path, response),
+      keys: async () => [...entries.keys()].map(path => new Request(new URL(path, origin))),
+      delete: async request => entries.delete(new URL(request.url).pathname),
+      addAll: async files => {
+        if (interrupted) throw Error('offline');
+        for (const path of files) entries.set(path, new Response(path === '/' ? page(paths) : 'entry'));
+      },
+    };
+    const compiled = source.replaceAll('"/app.js"', JSON.stringify(paths[0])).replaceAll('"/app.css"', JSON.stringify(paths[1]));
+    const handlers = new Map();
+    vm.runInNewContext(compiled, { fetch: async () => new Response('uncached entry'), caches: { open: async () => cache }, Response, URL, setTimeout() {}, self: {
+      location: { origin }, skipWaiting() {}, addEventListener: (event, handler) => handlers.set(event, handler),
+    } });
+    let work;
+    handlers.get('install')({ waitUntil: promise => { work = promise; } });
+    await work;
+    return async path => {
+      let reply;
+      handlers.get('fetch')({ request: new Request(new URL(path, origin)), respondWith: response => { reply = response; }, waitUntil() {} });
+      return (await reply)?.text();
+    };
+  }
+  await install(second);
+  assert.ok(cached([...first, ...second]));
+  assert.equal(entries.has(pair('0')[0]), false);
+  await install(third, true);
+  assert.ok(cached([...first, ...second]));
+  assert.equal(entries.has(third[0]), false);
+  await install(third);
+  await install(third);
+  assert.ok(cached([...second, ...third]));
+  assert.equal(entries.has(first[0]), false);
+  const get = await install(fourth);
+  assert.equal(await get(third[0]), 'entry');
+  assert.equal(await get(first[0]), 'uncached entry');
+  assert.equal(await get('/api/threads'), undefined);
+  assert.ok(cached([...third, ...fourth]));
+  assert.equal(entries.has(second[1]), false);
+  assert.equal(await entries.get('/').text(), page(fourth));
+  assert.ok(entries.has('/parts/viewer.js?b=one'));
+
+  // On the first upgrade from old workers, navigation may already have
+  // replaced the cached page, leaving only cache ordering for recovery.
+  entries.delete('/entry-generations');
+  await install(fourth);
+  assert.ok(cached([...third, ...fourth]));
+});

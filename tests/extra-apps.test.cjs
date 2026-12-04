@@ -48,3 +48,39 @@ test('the London weather preview uses its fixed provider and returns unavailable
   failing = true;
   assert.equal((await worker.fetch(request, {})).status, 503);
 });
+
+test('the public weather preview repairs an unreadable cached forecast and reuses its replacement', async t => {
+  const { londonWeather } = await import('../today/src/london-weather.js');
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  let saved = '{', calls = 0;
+  const cache = { match: async () => new Response(saved), put: async (_, response) => { saved = await response.text(); } };
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: cache } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'caches', previous); else delete globalThis.caches; });
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return Response.json({ current: { time: Math.floor(Date.now() / 1000), temperature_2m: 12, weather_code: 3, is_day: 1 } });
+  });
+  const writes = [], ctx = { waitUntil(promise) { writes.push(promise); } };
+  assert.equal((await londonWeather(req('/api/about/weather'), ctx)).temperature, 12);
+  await Promise.all(writes);
+  assert.equal((await londonWeather(req('/api/about/weather'), ctx)).temperature, 12);
+  assert.equal(calls, 1);
+});
+
+test('a slow cache lookup leaves time for the public forecast provider and releases its late response', async t => {
+  const { londonWeather } = await import('../today/src/london-weather.js');
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  let reply, cancelled = false;
+  const cache = { match: () => new Promise(resolve => { reply = resolve; }) };
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { default: cache } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'caches', previous); else delete globalThis.caches; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ current: { time: Math.floor(Date.now() / 1000), temperature_2m: 15, weather_code: 2, is_day: 1 } }));
+  const pending = londonWeather(req('/api/about/weather'));
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(751);
+  assert.equal((await pending).temperature, 15);
+  reply(new Response(new ReadableStream({ cancel() { cancelled = true; } })));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, true);
+});

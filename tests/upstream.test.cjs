@@ -301,3 +301,54 @@ test('Today account requests finish on a stalled binding and honour a cancelled 
   assert.equal(await stopping,null);
   assert.ok(received.aborted);
 });
+
+test('hub responses carrying account state stay private while anonymous variants retain their cache policy', async () => {
+  const { hub } = await import('../today/src/hub.js');
+  for (const [path, headers, setsCookie, privateAnswer] of [
+    ['/api/weather/where', { Cookie: 'account=' + 'a'.repeat(24) }, false, true],
+    ['/api/pigeon/sync', { Authorization: 'Bearer fixture' }, false, true],
+    ['/api/fitness/me', {}, true, true],
+    ['/api/markets/quotes', {}, false, false],
+  ]) {
+    const env = { ...baseEnv(), APPS: { fetch() {
+      const headers = { 'Cache-Control': 'public, max-age=60', 'CDN-Cache-Control': 'public, max-age=60', 'Vary': 'Accept-Encoding',
+        'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Credentials': 'true' };
+      if (setsCookie) headers['Set-Cookie'] = 'account=' + 'a'.repeat(24) + '; Secure';
+      return Response.json({ ok: true }, { headers });
+    } } };
+    const response = await hub(request(path, { headers }), env, {});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), privateAnswer ? 'private, no-store' : 'public, max-age=60');
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+    assert.equal(response.headers.get('Access-Control-Allow-Credentials'), null);
+    if (privateAnswer) assert.equal(response.headers.get('CDN-Cache-Control'), null);
+    else assert.equal(response.headers.get('Vary'), 'Accept-Encoding, Cookie, Authorization');
+  }
+});
+
+test('a hub HEAD response retains download metadata and releases any returned body', async () => {
+  const { hub } = await import('../today/src/hub.js');
+  let cancelled = false;
+  const env = { ...baseEnv(), APPS: { fetch: () => new Response(new ReadableStream({ cancel() { cancelled = true; } }), {
+    headers: { 'Content-Length': '4', 'Content-Type': 'application/octet-stream' },
+  }) } };
+  const response = await hub(request('/api/pigeon/voice', { method: 'HEAD' }), env, {});
+  assert.equal(response.body, null);
+  assert.equal(response.headers.get('Content-Length'), '4');
+  assert.equal(cancelled, true);
+});
+
+test('Today normalizes anonymous card reads and rejects conflicting origins on credentialed reads', async () => {
+  const worker = (await import('../today/src/index.js')).default;
+  const seen = [];
+  const env = { ...baseEnv(), ACCOUNT_ORIGIN: 'https://account.inflite.ai', APPS: { fetch(req) { seen.push(req); return Response.json({}); } } };
+  const headers = { Origin: 'https://other.example' };
+  const anon = await worker.fetch(request('/api/today', { headers }), env, {});
+  assert.equal(anon.status, 200);
+  assert.equal(seen[0].headers.get('Origin'), SITE);
+  assert.equal(seen[0].headers.has('Cookie'), false);
+  for (const extra of [{ Cookie: 'account=' + 'a'.repeat(24) }, { Authorization: 'Bearer fixture' }, { 'Sec-Fetch-Site': 'cross-site' }]) {
+    assert.equal((await worker.fetch(request('/api/today', { headers: { ...headers, ...extra } }), env, {})).status, 403);
+  }
+  assert.equal(seen.length, 1);
+});

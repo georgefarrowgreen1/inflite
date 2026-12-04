@@ -113,6 +113,52 @@ test('memory settings are explicit and owner-scoped with validated allowances an
   await assert.rejects(()=>store.saveSettings(env,'alice',{timezone:'No/Such_Timezone'}),{code:'invalid_timezone'});
 });
 
+test('concurrent edits preserve memory revocation, budget, timezone and archive state',async t=>{
+  const env=await fixture(t);
+  await Promise.all([
+    store.saveSettings(env,'alice',{memoryEnabled:true,memory:'Private preference'}),
+    store.saveSettings(env,'alice',{dailyRequestLimit:5,dailyBudgetUsd:2})
+  ]);
+  assert.equal((await store.getSettings(env,'alice')).memory,'Private preference');
+  await Promise.all([
+    store.saveSettings(env,'alice',{memoryEnabled:false,memory:''}),
+    store.saveSettings(env,'alice',{timezone:'Europe/Paris',dailyBudgetUsd:null})
+  ]);
+  assert.deepEqual(await store.getSettings(env,'alice'),{memoryEnabled:false,memory:'',dailyRequestLimit:5,dailyBudgetUsd:null,timezone:'Europe/Paris'});
+  const thread=await store.createConversation(env,'alice',{});
+  await Promise.all([
+    store.updateConversation(env,'alice',thread.id,{archived:true}),
+    store.updateConversation(env,'alice',thread.id,{title:'Renamed'})
+  ]);
+  const saved=await store.getConversation(env,'alice',thread.id);
+  assert.equal(saved.archived,true);
+  assert.equal(saved.title,'Renamed');
+});
+
+test('compact history reaches all conversations with tied dates and isolates owners and archives',async t=>{
+  const env=await fixture(t),db=env.HIVE_DB;
+  await db.prepare("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<500) INSERT INTO atlas_conversations(owner,id,title,mode,summary,created_at,updated_at) SELECT 'alice',printf('item-%03d',x),'Plan','research','Private summary',1,2 FROM n").run();
+  await store.createConversation(env,'bob',{title:'Other owner'});
+  await store.updateConversation(env,'alice','item-500',{archived:true});
+  let cursor=null;const conversations=[];
+  do {
+    const page=await store.listConversationIndex(env,'alice',{before:cursor});
+    assert.ok(page.conversations.length<=200);
+    conversations.push(...page.conversations);cursor=page.nextCursor;
+  }while(cursor);
+  assert.equal(conversations.length,499);
+  assert.equal(new Set(conversations.map(c=>c.id)).size,499);
+  assert.equal(conversations.at(-1).id,'item-499');
+  assert.equal('summary' in conversations[0],false);
+  assert.equal((await store.listConversationIndex(env,'alice',{archived:true})).conversations[0].id,'item-500');
+  await db.prepare("UPDATE atlas_conversations SET title='ÉTAPE',mode='fitness' WHERE owner='alice' AND id='item-499'").run();
+  assert.deepEqual((await store.listConversationIndex(env,'alice',{query:'cycling étape'})).conversations.map(c=>c.id),['item-499']);
+  await assert.rejects(()=>store.listConversationIndex(env,'alice',{before:'invalid'}),{code:'invalid_cursor'});
+  await assert.rejects(()=>store.createTask(env,'alice',{prompt:'Check progress'}),{code:'conversation_limit'});
+  assert.equal((await store.listTasks(env,'alice')).length,0);
+  assert.ok((await store.createTask(env,'alice',{prompt:'Check progress',conversationId:'item-001'})).id);
+});
+
 test('atomic request reservations enforce concurrency, deduplicate retries and retain legacy usage',async t=>{
   const env=await fixture(t);await store.saveSettings(env,'alice',{dailyRequestLimit:3});
   const attempts=await Promise.allSettled(Array.from({length:12},()=>store.reserveRequest(env,'alice',{id:id(),operation:'chat',model:'fixture-model'})));

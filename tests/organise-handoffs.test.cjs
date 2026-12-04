@@ -37,6 +37,8 @@ test('native Calendar review asks for dates when Hive did not supply reliable ti
  const t=fixture('calendar',{kind:'event-draft',title:'Plan review',description:'Discuss agenda',source:{app:'mail',threadId:'thread-a'},attendees:['ignored@example.test']});
  assert.equal(t.field('Starts').value,'');assert.equal(t.field('Ends').value,'');await t.button('Create event').run();assert.deepEqual(t.state.created,[]);assert.equal(t.state.invalid,true);
  t.field('Starts').value='2026-11-24T10:00';t.field('Ends').value='2026-11-24T09:00';await t.button('Create event').run();assert.deepEqual(t.state.created,[]);
+ t.field('Ends').value='2026-12-26T11:00';await t.button('Create event').run();assert.deepEqual(t.state.created,[]);
+ assert.ok(t.nodes().some(node=>node.textContent.includes('31 days')));
  t.field('Ends').value='2026-11-24T11:00';await t.button('Create event').run();
  assert.equal(t.state.created.length,1);const event=t.state.created[0];assert.equal(event.start,new Date('2026-11-24T10:00').getTime());assert.equal(event.end,new Date('2026-11-24T11:00').getTime());assert.equal(event.allDay,false);assert.equal('attendees' in event,false);assert.deepEqual(event.links,[{app:'mail',id:'thread-a'}]);assert.equal(t.handle.closed,true);
 });
@@ -70,4 +72,13 @@ test('closing the Organise picker cancels its request and a released workspace c
  state.active=false;
  assert.equal(await chooseLink(F,'notes',{current:()=>state.active}),null);
  assert.equal(state.sheets.length,2);
+});
+
+test('Calendar routes require a real supported date and navigation caps UTC query windows',async()=>{
+ const {validCalendarDay,addDays,firstCalendarDay,lastCalendarDay,finalInstant,rangeTimes}=await import('../today/public/organise/model.js');
+ for(const invalid of ['2026-02-29','2026-02-31','2026-13-01','1000-01-01','2250-01-01',null])assert.equal(validCalendarDay(invalid),false);
+ for(const day of [firstCalendarDay,lastCalendarDay,'2028-02-29'])assert.equal(validCalendarDay(day),true);
+ const early=rangeTimes([addDays(firstCalendarDay,-7),addDays(firstCalendarDay,7)]);
+ const late=rangeTimes([addDays(lastCalendarDay,-7),addDays(lastCalendarDay,7)]);
+ assert.equal(early.from,0);assert.ok(early.to>0);assert.equal(late.to,finalInstant);assert.ok(late.from<late.to);
 });

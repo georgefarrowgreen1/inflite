@@ -5,11 +5,56 @@ const req=r=>new Promise((yes,no)=>{r.onsuccess=()=>yes(r.result);r.onerror=()=>
 const done=t=>new Promise((yes,no)=>{t.oncomplete=yes;t.onabort=t.onerror=()=>no(t.error||Error('Local storage did not finish.'))});
 const matches=(row,expected)=>expected===null?row===undefined:!!row&&row.journalStamp===expected.journalStamp;
 
+function openDatabase(name, signal) {
+ signal?.throwIfAborted();
+ const opening = indexedDB.open(name, 2);
+ return new Promise((resolve, reject) => {
+  let cancelled = false;
+  const abort = () => fail(signal.reason);
+  const timer = setTimeout(() => fail(Error('Offline storage is taking too long to open. Try again.')), 5000);
+  function cleanup() {
+   clearTimeout(timer);
+   signal?.removeEventListener('abort', abort);
+  }
+  function fail(error) {
+   cancelled = true;
+   cleanup();
+   reject(error);
+  }
+  signal?.addEventListener('abort', abort, {once:true});
+  opening.onblocked = () => fail(Error('Close other InFlite tabs and try again to enable offline storage.'));
+  opening.onerror = () => fail(opening.error);
+  opening.onsuccess = () => {
+   cleanup();
+   if (cancelled) opening.result.close();
+   else resolve(opening.result);
+  };
+  opening.onupgradeneeded = event => {
+   // An open request itself cannot be cancelled. A released caller must not
+   // initialise a database when an earlier connection eventually unblocks it.
+   if (cancelled) { opening.transaction.abort(); return; }
+   const db = opening.result;
+   if (event.oldVersion < 1) {
+    db.createObjectStore('key');
+    db.createObjectStore('work', {keyPath:'id'});
+   }
+   if (event.oldVersion < 2) {
+    const work = opening.transaction.objectStore('work');
+    work.createIndex('kind', 'kind');
+    const quota = db.createObjectStore('quota', {keyPath:'id'});
+    const cursor = work.openCursor();
+    cursor.onsuccess = () => {
+     const row = cursor.result;
+     if (row) { quota.put({id:row.key, bytes:row.value.data.byteLength}); row.continue(); }
+    };
+   }
+  };
+ });
+}
+
 export async function openOfflineStore(owner,{signal}={}){
- if(!/^[\w-]{1,100}$/.test(owner)||!globalThis.indexedDB||!crypto.subtle)throw Error('This browser could not keep offline work. Leave this page open and try again.');
- const name=PREFIX+owner,opening=indexedDB.open(name,2);
- opening.onupgradeneeded=e=>{const db=opening.result;if(e.oldVersion<1){db.createObjectStore('key');db.createObjectStore('work',{keyPath:'id'})}if(e.oldVersion<2){opening.transaction.objectStore('work').createIndex('kind','kind');const quota=db.createObjectStore('quota',{keyPath:'id'});const cursor=opening.transaction.objectStore('work').openCursor();cursor.onsuccess=()=>{const row=cursor.result;if(row){quota.put({id:row.key,bytes:row.value.data.byteLength});row.continue()}}}};
- const db=await req(opening);let closed=false;
+ if(typeof owner!=='string'||!/^[\w-]{1,100}$/.test(owner)||!globalThis.indexedDB||!crypto.subtle)throw Error('This browser could not keep offline work. Leave this page open and try again.');
+ const name=PREFIX+owner,db=await openDatabase(name,signal);let closed=false;
  const check=()=>{if(closed||signal?.aborted)throw new DOMException('Offline work released','AbortError')};
  const close=()=>{if(closed)return;closed=true;db.close();window.removeEventListener('inflite:purge-offline',purge);signal?.removeEventListener('abort',close)};
  const purge=e=>{if(e.detail?.owner===owner){close();indexedDB.deleteDatabase(name)}};

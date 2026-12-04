@@ -2,30 +2,180 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 
-test('conversation history paginates same-date messages exactly once while keeping the full count', async () => {
+function mailFixture(t) {
   const sql = new DatabaseSync(':memory:');
+  const returned = [];
   const query = (text, args = []) => ({
     bind: (...values) => query(text, values),
     first: async () => sql.prepare(text).get(...args) || null,
-    all: async () => ({ results: sql.prepare(text).all(...args) }),
+    all: async () => {
+      const results = sql.prepare(text).all(...args);
+      returned.push(results.length);
+      return { results };
+    },
     run: async () => ({ meta: { changes: sql.prepare(text).run(...args).changes } }),
   });
   const env = { DB: { prepare: query, batch: async statements => Promise.all(statements.map(statement => statement.all())) } };
-  try {
-    const { ensureSchema } = await import('../email/src/db.js?history-pagination');
-    const { getThread, getThreadPage } = await import('../email/src/threads.js');
-    await ensureSchema(env);
-    const insert = sql.prepare("INSERT INTO messages(id, folder, thread_id, date, subject) VALUES(?, 'inbox', 'test-thread', 1800000000000, 'Fixture')");
-    for (let n = 0; n < 30; n++) insert.run('msg-' + String(n).padStart(2, '0'));
-    const first = await getThread(env, 'test-thread', { paged: true });
-    assert.equal(first.count, 30);
-    assert.equal(first.messages.length, 24);
-    const rest = await getThreadPage(env, 'test-thread', first.nextAfter);
-    assert.equal(rest.nextAfter, null);
-    assert.equal(rest.messages.length, 6);
-    const full = await getThread(env, 'test-thread');
-    assert.deepEqual([...first.messages, ...rest.messages], full.messages);
-  } finally { sql.close(); }
+  t.after(() => sql.close());
+  return { env, sql, returned };
+}
+
+test('Mail initializes each database once, retries transient failures and preserves a newer migration', async t => {
+  const { ensureSchema } = await import('../email/src/db.js');
+  const first = mailFixture(t), next = mailFixture(t), newer = mailFixture(t);
+  await Promise.all([ensureSchema(first.env), ensureSchema(next.env)]);
+  assert.equal(first.sql.prepare("SELECT v FROM meta WHERE k='schema'").get().v, '16');
+  assert.equal(next.sql.prepare("SELECT v FROM meta WHERE k='schema'").get().v, '16');
+
+  newer.sql.exec("CREATE TABLE meta (k TEXT PRIMARY KEY,v TEXT); INSERT INTO meta VALUES ('schema','17')");
+  await ensureSchema(newer.env);
+  assert.equal(newer.sql.prepare("SELECT v FROM meta WHERE k='schema'").get().v, '17');
+  assert.equal(newer.sql.prepare("SELECT count(*) n FROM sqlite_master WHERE name='messages'").get().n, 0);
+
+  const interrupted = mailFixture(t);
+  let failed = false;
+  const prepare = interrupted.env.DB.prepare;
+  interrupted.env.DB.prepare = query => {
+    if (!failed) { failed = true; return {first: async () => { throw Error('D1 temporarily unavailable'); }}; }
+    return prepare(query);
+  };
+  await assert.rejects(ensureSchema(interrupted.env), /temporarily unavailable/);
+  await ensureSchema(interrupted.env);
+  assert.equal(interrupted.sql.prepare("SELECT v FROM meta WHERE k='schema'").get().v, '16');
+
+  const concurrent = mailFixture(t);
+  const batch = concurrent.env.DB.batch;
+  concurrent.env.DB.batch = async statements => {
+    const result = await batch(statements);
+    concurrent.sql.exec("INSERT INTO meta(k,v) VALUES('schema','17')");
+    return result;
+  };
+  await ensureSchema(concurrent.env);
+  assert.equal(concurrent.sql.prepare("SELECT v FROM meta WHERE k='schema'").get().v, '17');
+});
+
+test('conversation lists page through equal times in activity and wake order', async t => {
+  const { env, sql } = mailFixture(t);
+  const { ensureSchema } = await import('../email/src/db.js');
+  const { listThreads } = await import('../email/src/threads.js');
+  const { searchParams } = await import('../email/src/connect.js');
+  await ensureSchema(env);
+  const insert = sql.prepare("INSERT INTO messages(id,folder,thread_id,date,snooze_until,subject) VALUES(?,'inbox',?,?,?,'Fixture')");
+  const wake = Date.now() + 86400000;
+  for (const [id, activity, delay] of [['d',10,3],['e',30,3],['b',30,2],['a',30,2],['c',20,2]]) {
+    insert.run('m-'+id, id, activity, wake + delay);
+  }
+  const read = async (filter, before) => listThreads(env, new URL('https://mail.test/?' + searchParams({ ...filter, limit:2, before })));
+  async function collect(filter) {
+    const ids = [];
+    let before;
+    for (let n=0; n<3; n++) {
+      const page = await read(filter, before);
+      ids.push(...page.threads.map(row => row.id));
+      if (!page.hasMore) { assert.equal(page.nextBefore, undefined); return ids; }
+      assert.ok(page.nextBefore);
+      before = page.nextBefore;
+    }
+    assert.fail('expected a final page');
+  }
+  assert.deepEqual(await collect({view:'later'}), ['a','b','c','d','e']);
+  assert.deepEqual(await collect({q:'Fixture'}), ['a','b','e','c','d']);
+  assert.deepEqual((await read({q:'Fixture'}, 30)).threads.map(row => row.id), ['c','d']);
+});
+
+test('conversation history paginates same-date messages exactly once while keeping the full count', async t => {
+  const {env, sql, returned} = mailFixture(t);
+  const { ensureSchema } = await import('../email/src/db.js');
+  const { getThread, getThreadPage, listThreads } = await import('../email/src/threads.js');
+  await ensureSchema(env);
+  const insert = sql.prepare("INSERT INTO messages(id, folder, thread_id, date, subject) VALUES(?, 'inbox', 'test-thread', 1800000000000, 'Fixture')");
+  for (let n = 0; n < 30; n++) insert.run('msg-' + String(n).padStart(2, '0'));
+  sql.exec("UPDATE messages SET from_email='reader@example.test'; UPDATE messages SET unsub='https://example.test/' WHERE id='msg-00'");
+  sql.exec("UPDATE messages SET folder='sent' WHERE id='msg-28'");
+  returned.length = 0;
+  const first = await getThread(env, 'test-thread', { paged: true });
+  assert.equal(first.count, 30);
+  assert.equal(first.canUnsub, true);
+  assert.deepEqual(first.people.map(p => [p.email, !!p.me]), [['reader@example.test',false],['reader@example.test',true]]);
+  assert.ok(Math.max(...returned) <= 25, 'only one page of full messages reaches the Worker');
+  returned.length = 0;
+  const list = await listThreads(env, new URL('https://mail.test/'));
+  assert.equal(list.threads[0].latestId, 'msg-29');
+  assert.deepEqual(list.threads[0].people, first.people);
+  assert.ok(Math.max(...returned) <= 2, 'list lookup returns only one summary and one narrow row per distinct participant');
+  assert.equal(first.messages.length, 24);
+  const rest = await getThreadPage(env, 'test-thread', first.nextAfter);
+  assert.equal(rest.nextAfter, null);
+  assert.equal(rest.messages.length, 6);
+  const full = await getThread(env, 'test-thread');
+  assert.deepEqual([...first.messages, ...rest.messages], full.messages);
+});
+
+test('standalone Mail keeps typed searches, contact and address lookups out of request URLs', async () => {
+  const vm = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const app = readFileSync(require.resolve('../email/public/app.js'),'utf8');
+  const source = app.slice(app.indexOf('  function realApi('), app.indexOf('  const STANDALONE ='));
+  const sent = [];
+  const api = vm.runInNewContext(source + '\nrealApi()', {
+    STANDALONE:true, URLSearchParams, AbortSignal,
+    fetch: async (path, options) => {
+      sent.push({ path, method:options.method, body:options.body && JSON.parse(options.body) });
+      return Response.json({});
+    },
+  });
+  await api.threads({q:'sensitive search',before:'10:t'});
+  await api.threads({address:'one@example.test'});
+  await api.count('another sensitive search');
+  await api.contacts('private contact');
+  await api.checkAddress('new-private-address');
+  await api.threads({view:'all'});
+  assert.deepEqual(sent.map(r => [r.method,r.path]), [
+    ['POST','/api/threads/search'], ['POST','/api/threads/search'], ['POST','/api/threads/search'],
+    ['POST','/api/contacts/find'], ['POST','/api/addresses/check'], ['GET','/api/threads?view=all'],
+  ]);
+  assert.deepEqual(sent.map(r => r.body), [
+    {q:'sensitive search',before:'10:t'},{address:'one@example.test'},{view:'all',q:'another sensitive search',count:1},
+    {q:'private contact'},{local:'new-private-address'},undefined,
+  ]);
+});
+
+test('a quiet refresh that replaces the whole first page can still load the intervening mail in both clients', async () => {
+  const vm = require('node:vm');
+  const { readFileSync } = require('node:fs');
+  const { createActions } = await import('../email/public/roof/actions.js');
+  for (const standalone of [true, false]) {
+    const old = [{ id:'old', date:10 }];
+    const next = [{ id:'new', date:30 }];
+    const ask = { view:'all' };
+    let asked;
+    const api = { async threads(params) {
+      asked = params;
+      return params.before
+        ? { threads:[{ id:'intervening', date:20 }, ...old], hasMore:false }
+        : { threads:next, hasMore:true, nextBefore:'30:new' };
+    } };
+    let load, rows;
+    if (standalone) {
+      const S = { threads:old, edits:0, listToken:0, hasMore:false };
+      const app = readFileSync(require.resolve('../email/public/app.js'),'utf8');
+      const loader = app.slice(app.indexOf('  async function loadList('), app.indexOf('  function renderFooter('));
+      load = vm.runInNewContext(loader + '\nloadList', {
+        S, api, listAsk:() => ask, renderFooter() {}, renderRows() {}, renderListChrome() {},
+      });
+      rows = () => S.threads;
+    } else {
+      const state = {list:{rows:old, more:false}};
+      const store = {get:() => state, set:patch => Object.assign(state, patch)};
+      load = createActions({store, api, logic:{askOf:() => ask}, fw:{}}).load;
+      rows = () => state.list.rows;
+    }
+    assert.equal(await load({quiet:true}), true);
+    assert.deepEqual(Array.from(rows(), r => r.id), ['new']);
+    assert.equal(await load({more:true}), true);
+    assert.equal(asked.before, '30:new');
+    assert.deepEqual(Array.from(rows(), r => r.id), ['new','intervening','old']);
+  }
 });
 
 test('time suggestions need an explicit, unambiguous request and preserve wall time and duration', async () => {
@@ -120,6 +270,10 @@ test('attachment search returns files from the named sender, and inbox follow-up
         assert.equal(res.status,expected,JSON.stringify(value));
         return value;
       };
+      const checked = await post('addresses/check', {local:'test-address'});
+      assert.equal(checked.ok, true);
+      assert.equal((await post('contacts/find', {q:'test-address'})).contacts.length, 0);
+      assert.equal((await post('threads/search', {q:'Club ride',count:1})).count, 5);
       const due = Date.now()+86400000;
       const fields = {to:[{email:'reuben@example.com'}],text:'Please confirm by Friday.',subject:'Saturday ride',followUpAt:due};
       const hub = 'https://inflite.ai';

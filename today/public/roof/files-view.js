@@ -1,38 +1,32 @@
 // Presentational InFlite Files. Account data and all operations belong to the
 // injected controller/service. This view never imports an app or fetches a URL.
-const PATHS = {
+import { formatFileSize as size, icon } from './ui.js';
+// Most file controls use the same glyphs as the shell. Keep only the shapes
+// specific to Files here, and reuse a template for each frequently drawn row.
+const customPaths = {
   folder: ['M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'],
-  file: ['M6 3h8l4 4v14H6Z', 'M14 3v5h4', 'M9 12h6m-6 4h6'],
-  image: ['M4 4h16v16H4Z', 'm4 16 5-6 4 4 3-3 4 5', 'M9 8h.01'],
   preview: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
   audio: ['M9 18V5l10-2v13', 'M9 15c-6-2-6 7 0 4m10-6c-6-2-6 7 0 4'],
-  search: ['M20 20l-5-5', 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0'],
-  grid: ['M4 4h6v6H4Zm10 0h6v6h-6ZM4 14h6v6H4Zm10 0h6v6h-6Z'],
-  list: ['M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01'],
-  more: ['M5 12h.01M12 12h.01M19 12h.01'],
-  back: ['m14 5-7 7 7 7'], up: ['m5 12 7-7 7 7M12 5v15'],
-  chevron: ['m9 5 7 7-7 7'], close: ['m6 6 12 12M6 18 18 6'],
-  upload: ['M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6'],
-  plus: ['M12 5v14M5 12h14'], info: ['M12 11v6m0-10h.01', 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'],
-  download: ['M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5'],
-  open: ['M14 3h7v7m0-7L10 14M21 14v7H3V3h7'],
-  share: ['M12 16V3m-5 5 5-5 5 5M5 11v10h14V11'],
   cloud: ['M6 19a5 5 0 1 1 1-10 6 6 0 0 1 12-1 5 5 0 0 1-1 11Z'],
-  clock: ['M12 7v5l4 2', 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'],
-  apps: ['M4 4h6v6H4Zm10 0h6v6h-6ZM4 14h6v6H4Zm10 0h6v6h-6Z'],
-  check: ['m5 12 4 4 10-10'], retry: ['M20 9a8 8 0 1 0 0 6M20 3v6h-6'],
-  edit: ['m4 16 11-11 4 4L8 20H4Zm9-9 4 4'],
+  retry: ['M20 9a8 8 0 1 0 0 6M20 3v6h-6'],
   move: ['M3 8h7l2 2h9v10H3Z', 'M15 2v6m-3-3 3-3 3 3'],
-  star: ['m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3L12 17.3 6.4 20.3l1.1-6.3L3 9.6l6.2-.9Z'],
   copy: ['M8 8h13v13H8Z', 'M16 8V3H3v13h5'],
-  restore: ['M4 9a8 8 0 1 1 0 6M4 3v6h6'],
-  delete: ['M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'],
+  restore: ['M4 9a8 8 0 1 1 0 6M4 3v6h6']
 };
+const sharedGlyphs = new Set(['file','image','search','grid','list','more','back','up','upload','plus','info','download','open','share','clock','check','star','chev','x','pen','trash']);
+const aliases = { apps:'grid', chevron:'chev', close:'x', edit:'pen', delete:'trash' };
+const iconTemplates = new Map();
 const clean = (value, max = 255) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 const actionOK = action => action && /^[a-z][a-z0-9-]{0,47}$/.test(action.id || '') && action.enabled !== false && typeof action.label === 'string';
+export { clean as cleanFileText };
+export const eligibleActions = item => Array.isArray(item?.actions) ? item.actions.filter(actionOK).slice(0, 12) : [];
 const GLYPHS = { rename: 'edit', 'open-file': 'open', 'download-file': 'download', 'forward-file': 'share' };
-const size = bytes => !Number.isSafeInteger(bytes) || bytes < 0 ? '—' : bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${Math.round(bytes / 1024)} KB` : bytes < 1073741824 ? `${(bytes / 1048576).toFixed(1)} MB` : `${(bytes / 1073741824).toFixed(1)} GB`;
-const date = value => Number.isFinite(value) && value >= 0 && value <= 864e13 ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(value) : '—';
+let dateFormat;
+const date = value => {
+  if (!Number.isFinite(value) || value < 0 || value > 864e13) return '—';
+  dateFormat ||= new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return dateFormat.format(value);
+};
 export const fileGlyph = item => item?.kind === 'folder' ? 'folder' : item?.category === 'image' || item?.mime?.startsWith('image/') ? 'image' : item?.category === 'audio' || item?.mime?.startsWith('audio/') ? 'audio' : 'file';
 function fileKind(item) {
   if (item?.kind === 'folder') return 'Folder';
@@ -46,19 +40,28 @@ function fileKind(item) {
   return extension ? `${extension.toUpperCase()} file` : 'File';
 }
 export const fileDetailsSignature = item => item ? JSON.stringify([item.key, item.version, item.name, item.kind, item.mime, item.size, item.modifiedAt, item.sourceLabel, item.source?.kind, item.primaryAction,
-  (Array.isArray(item.actions) ? item.actions : []).filter(actionOK).slice(0, 12).map(action => [action.id, action.label, action.icon, !!action.destructive, !!action.primary])]) : '';
+  eligibleActions(item).map(action => [action.id, action.label, action.icon, !!action.destructive, !!action.primary])]) : '';
 
 export function filesIcon(name, doc = document) {
-  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const requested = GLYPHS[name] || name, glyph = Object.hasOwn(PATHS, requested) ? requested : 'file';
-  svg.setAttribute('data-icon', glyph);
-  for (const [key, value] of Object.entries({ width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(key, value);
-  for (const d of PATHS[glyph]) { const path = doc.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d); svg.append(path); }
-  return svg;
+  const requested = Object.hasOwn(GLYPHS,name) ? GLYPHS[name] : name;
+  const shared = Object.hasOwn(aliases,requested) ? aliases[requested] : requested;
+  const key = Object.hasOwn(customPaths,requested) || sharedGlyphs.has(shared) ? requested : 'file';
+  if (iconTemplates.has(key)) return iconTemplates.get(key).cloneNode(true);
+  let svg;
+  if (!Object.hasOwn(customPaths,key) && globalThis.document && globalThis.IFL?.glyph) svg = icon(sharedGlyphs.has(shared) ? shared : 'file').firstElementChild;
+  if (!svg) {
+    svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    for (const [attribute,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'})) svg.setAttribute(attribute,value);
+    for (const d of customPaths[key] || ['M6 3h8l4 4v14H6Z']) {
+      const path=doc.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',d);svg.append(path);
+    }
+  }
+  svg.setAttribute('width','20');svg.setAttribute('height','20');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.setAttribute('data-icon',key);
+  iconTemplates.set(key,svg);return svg.cloneNode(true);
 }
 
 export function createFileDetails(ui, item, { preview = null, onAction = () => {}, onPreviewError = () => {} } = {}) {
-  const el = ui.el, actions = Array.isArray(item?.actions) ? item.actions.filter(actionOK).slice(0, 12) : [];
+  const el = ui.el, actions = eligibleActions(item);
   const source = item?.sourceLabel || (item?.source?.kind === 'drive' ? 'My Drive' : 'From apps');
   const facts = [['Kind', fileKind(item)], ...(item?.kind === 'folder' ? [] : [['Size', size(item?.size)]]), ['Modified', date(item?.modifiedAt)]];
   const box = el('div', { class: 'ifx-details' },

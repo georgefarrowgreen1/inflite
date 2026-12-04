@@ -76,3 +76,50 @@ test('Mail canonicalizes human root/hash documents, retains errors for files/API
   assert.equal(config.assets.run_worker_first, true);
   assert.equal(config.assets.not_found_handling, 'none');
 });
+
+test('renderer hands off HEAD without reading a body and cancels stalled documents', async () => {
+  const { sharedNotFound } = await import('../shared/not-found.js');
+  for (const method of ['HEAD', 'GET']) {
+    let cancelled = false;
+    const original = missing();
+    const result = await sharedNotFound(req('/gone', {}, method), original, { fetch(request) {
+      assert.equal(request.method, method);
+      return new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 404, headers: page().headers });
+    } }, 20);
+    assert.equal(cancelled, true, method);
+    if (method === 'GET') assert.equal(result, original);
+    else assert.equal(result.body, null);
+  }
+});
+
+test('the canonical missing-page route survives an unavailable asset binding', async () => {
+  const { default: worker } = await import('../today/src/index.js');
+  for (const method of ['GET', 'HEAD']) {
+    const env = { ASSETS: { fetch(request) {
+      assert.equal(request.method, method);
+      throw new Error('Asset unresponsive');
+    } } };
+    const result = await worker.fetch(new Request('https://inflite.ai/_errors/404', { method }), env, {});
+    assert.equal(result.status, 404);
+    assert.equal(result.headers.get('Cache-Control'), 'no-store');
+    assert.equal(result.headers.get('X-Inflite-Error'), null);
+    assert.equal(await result.text(), method === 'HEAD' ? '' : 'Not found.');
+  }
+});
+
+test('an unresponsive asset renderer returns the original status and releases a late body', async t => {
+  const { default: worker } = await import('../today/src/index.js');
+  let reply, cancelled = false;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = worker.fetch(new Request('https://inflite.ai/_errors/404'), {
+    ASSETS: { fetch: () => new Promise(resolve => { reply = resolve; }) },
+  }, {});
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(1501);
+  const result = await pending;
+  assert.equal(result.status, 404);
+  assert.equal(result.headers.get('X-Inflite-Error'), null);
+  reply(new Response(new ReadableStream({ cancel() { cancelled = true; } })));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, true);
+});

@@ -173,11 +173,22 @@ export function sw(checked, onChange, { label: l } = {}) {
   return w;
 }
 
+export function formatFileSize(bytes, fallback = "—") {
+  if (!Number.isSafeInteger(bytes) || bytes < 0) return fallback;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${(bytes / 1073741824).toFixed(1)} GB`;
+}
+
+// WebKit can report the Enter that commits a candidate with keyCode 229 alone.
+export const isComposingKey = event => event.isComposing || event.keyCode === 229;
+
 export function field({ type = "text", value = "", placeholder = "", label: l, onInput, onEnter } = {}) {
   const i = el("input", { type, placeholder, "aria-label": l, autocomplete: "off" });
   i.value = value;
   if (onInput) i.addEventListener("input", () => onInput(i.value));
-  if (onEnter) i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(i.value); } });
+  if (onEnter) i.addEventListener("keydown", (e) => { if (e.key === "Enter" && !isComposingKey(e)) { e.preventDefault(); onEnter(i.value); } });
   const f = el("label", { class: "ifl-field" }, type === "search" ? icon("search") : null, i);
   f.input = i;
   return f;

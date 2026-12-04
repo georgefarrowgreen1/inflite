@@ -217,26 +217,33 @@ const MIGRATIONS = [
 // Bumped whenever SCHEMA or MIGRATIONS change, so a new isolate checks one row rather than running them all again.
 const SCHEMA_VERSION = "16";
 
-let ready;
+const ready = new WeakMap();
 
 export function ensureSchema(env) {
-  ready ??= (async () => {
-    const at = await env.DB.prepare(`SELECT v FROM meta WHERE k = 'schema'`).first().catch(() => null);
-    if (at?.v === SCHEMA_VERSION) return;
-    await env.DB.batch(SCHEMA.map((sql) => env.DB.prepare(sql)));
+  const db = env.DB;
+  if (ready.has(db)) return ready.get(db);
+  const setup = (async () => {
+    const at = await db.prepare(`SELECT v FROM meta WHERE k = 'schema'`).first().catch(error => {
+      if (/no such table: (?:main\.)?meta\b/i.test(error.message)) return null;
+      throw error;
+    });
+    if (/^\d+$/.test(at?.v) && Number(at.v) >= Number(SCHEMA_VERSION)) return;
+    await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
     for (const sql of MIGRATIONS) {
       try {
-        await env.DB.prepare(sql).run();
+        await db.prepare(sql).run();
       } catch (err) {
         if (!/duplicate column/i.test(err.message)) throw err;
       }
     }
-    await env.DB.prepare(`INSERT INTO meta (k, v) VALUES ('schema', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(SCHEMA_VERSION).run();
+    await db.prepare(`INSERT INTO meta (k, v) VALUES ('schema', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v
+      WHERE meta.v IS NULL OR meta.v = '' OR meta.v GLOB '*[^0-9]*' OR CAST(meta.v AS INTEGER) < CAST(excluded.v AS INTEGER)`).bind(SCHEMA_VERSION).run();
   })().catch((err) => {
-    ready = undefined;
+    ready.delete(db);
     throw err;
   });
-  return ready;
+  ready.set(db, setup);
+  return setup;
 }
 
 // The mailbox's version: changes with anything that changes what the stream shows, so an open Mail can ask whether

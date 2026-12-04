@@ -1,10 +1,10 @@
 import {createStore} from './store.js';
 import {operationId} from '/roof/system-client.js';
-import {localDay,addDays,eventDay,overlaps} from './model.js';
+import {localDay,addDays,eventDay,overlaps,firstCalendarDay,lastCalendarDay,validCalendarDay} from './model.js';
 const NAMES={calendar:'Calendar',notes:'Notes',people:'People'},SECTIONS={calendar:[['week','Week'],['agenda','Month']],notes:[['all','All notes']],people:[['contacts','Contacts']]};
 export async function mountApp(root,F,kind){
  const ui=F.ui,el=ui.el,store=await(F.workspace?.organiseStore?.(kind)||createStore(F,kind)),life=F.signal,owner=F.session.view?.user?.id||F.session.user?.id,live=()=>!life.aborted&&(F.session.view?.user?.id||F.session.user?.id)===owner;let libraryY=null,libraryFocus=null,datesKey='',route=null,shown=false,loaded=false,reading=0,query='',cursor=null,ids=new Set(),editor=null,editorId=null,editorLoad=0,loading=false,error='',date=localDay(),section=SECTIONS[kind][0][0],searchTimer=0,external=[],noteFilter='all',noteView='list',feedRefreshedAt=0;
- const friends=new Map();
+ const friends=new Map(),snippets=new Map();
  const datePages=new Map();
  let listRead=null,listStamp='';
  let watchFriends=null,friendState='',friendsLoaded=false,friendView=null,editorSeed=null;
@@ -27,18 +27,29 @@ export async function mountApp(root,F,kind){
  const chatStatus=kind==='people'?el('p',{class:'org-muted',hidden:true}):null;
  const sidebar=el('section',{class:'org-browser'},actions,searchBox,status,retry,chatStatus,list,more);retry.hidden=true;actions.hidden=searchBox.hidden=kind!=='calendar';if(noteTools)sidebar.insertBefore(noteTools,searchBox);
  const weekStrip=el('nav',{class:'org-week-strip','aria-label':'Choose a date'}),monthTitle=el('h2'),monthGrid=el('div',{class:'org-month-grid'});
- const day=el('input',{type:'date',value:date,'aria-label':'Calendar date'}),datePicker=el('label',{class:'org-date-picker'},monthTitle,day);
- const changeDate=n=>{const d=new Date(date+'T12:00:00');if(section==='week')date=addDays(date,n*7);else{d.setDate(1);d.setMonth(d.getMonth()+n);date=localDay(d)}day.value=date;load()};
+ const day=el('input',{type:'date',min:firstCalendarDay,max:lastCalendarDay,value:date,'aria-label':'Calendar date'}),datePicker=el('label',{class:'org-date-picker'},monthTitle,day);
+ function selectDate(next){
+  if(!validCalendarDay(next)||next===date)return;
+  const previous=range()[0];date=next;day.value=date;
+  if((loaded||loading)&&!error&&range()[0]===previous)paint();else load();
+ }
+ function adjacentDate(n){
+  const d=new Date(date+'T12:00:00');
+  if(section==='week')d.setDate(d.getDate()+n*7);else{d.setDate(1);d.setMonth(d.getMonth()+n)}
+  const target=localDay(d);
+  return target<firstCalendarDay?firstCalendarDay:target>lastCalendarDay?lastCalendarDay:target;
+ }
+ const previousDate=kind==='calendar'&&ui.iconBtn('back',{label:'Previous',run:()=>selectDate(adjacentDate(-1))}),nextDate=kind==='calendar'&&ui.iconBtn('chev',{label:'Next',run:()=>selectDate(adjacentDate(1))});
  const viewSwitch=kind==='calendar'?ui.seg([['agenda','Month'],['week','Week']],section,value=>{section=value;F.nav.go('/calendar/#'+value)},{label:'Calendar view'}):null;
  if(kind==='calendar'){
-  const nav=el('div',{class:'org-month-nav'},ui.iconBtn('back',{label:'Previous',run:()=>changeDate(-1)}),ui.iconBtn('chev',{label:'Next',run:()=>changeDate(1)}));
-  const dates=el('section',{class:'org-calendar-panel','aria-label':'Calendar dates'},el('div',{class:'org-month-head'},datePicker,nav),el('div',{class:'org-calendar-controls'},viewSwitch,button('Today',()=>{date=localDay();day.value=date;load()})),weekStrip,monthGrid);
-  sidebar.prepend(dates);day.addEventListener('change',()=>{if(day.validity.valid&&day.value){date=day.value;load()}});
+  const nav=el('div',{class:'org-month-nav'},previousDate,nextDate);
+  const dates=el('section',{class:'org-calendar-panel','aria-label':'Calendar dates'},el('div',{class:'org-month-head'},datePicker,nav),el('div',{class:'org-calendar-controls'},viewSwitch,button('Today',()=>selectDate(localDay()))),weekStrip,monthGrid);
+  sidebar.prepend(dates);day.addEventListener('change',()=>{if(day.validity.valid&&validCalendarDay(day.value))selectDate(day.value);else day.value=date});
  }
  const layout=el('div',{class:'org-layout'},sidebar,detail);root.replaceChildren(layout);
  function range(){const first=section==='week'?date:date.slice(0,8)+'01',start=addDays(first,-((new Date(first+'T12:00:00').getDay()+6)%7));return[start,addDays(start,section==='week'?7:42)]}
  const friendMatches=friend=>!query||[friend.name,friend.handle,'@'+friend.handle].some(value=>value.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
- const matches=v=>!query||ids.has(v.id)||v.chatFriend&&friendMatches(v.chatFriend)||[v.title,v.preview,v.text,v.description,v.details,v.email,v.organisation,...(v.checklist||[]).map(c=>c.text)].some(t=>t?.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ const matches=(v,serverMatch=true)=>!query||serverMatch&&ids.has(v.id)||v.chatFriend&&friendMatches(v.chatFriend)||[v.title,v.preview,v.text,v.description,v.details,v.email,v.phone,v.organisation,...(v.checklist||[]).map(c=>c.text)].some(t=>t?.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  function contactsWithChat(){
   const linked=new Map(),saved=new Map(store.snapshot().map(value=>[value.id,value]));
   for(const value of store.localForms())saved.set(value.id,value);
@@ -48,7 +59,10 @@ export async function mountApp(root,F,kind){
   return linked;
  }
  const currentRows=()=>{
-  const pending=[...store.localForms(),...store.pending()],map=new Map([...ids].map(id=>[id,store.view(id)]));for(const v of pending)map.set(v.id,v);
+  const pending=[...store.localForms(),...store.pending()],map=new Map([...ids].map(id=>{
+   const row=store.view(id),snippet=snippets.get(id);
+   return[id,row&&!row.pending&&snippet?.version===row.version?{...row,matchPreview:snippet.text}:row];
+  }));for(const v of pending)map.set(v.id,v);
   if(kind==='people'&&friends.size){
    const linked=contactsWithChat();
    for(const friend of friends.values()){
@@ -65,12 +79,14 @@ export async function mountApp(root,F,kind){
  function header(){F.header.set({title:NAMES[kind],back:{label:['item','new','friend'].includes(route?.key)?'Back to '+(kind==='people'?'Contacts':NAMES[kind]):'Back'},line:'',crumb:{text:'InFlite',app:kind},sections:null,section,acts:kind==='calendar'?[{icon:'settings',label:'Connected calendars',run:()=>F.workspace?.life?.calendars()}]:kind==='people'?[{icon:'more',label:'Contacts actions',run:()=>{const body=el('div',{class:'org'},button('Import contacts',()=>{h.now();return importContacts()}));const h=F.sheet.open({sheet:'contacts-actions',title:'Contacts',body})}}]:[]})}
  function dateLabel(d,options){return new Date(d+'T12:00:00').toLocaleDateString([],options)}
  function paintDates(rows){
-  const nextKey=JSON.stringify([date,section,rows.map(v=>[v.id,v.start,v.end,v.startDate,v.endDate])]);if(datesKey===nextKey)return;datesKey=nextKey;
+  const today=localDay(),nextKey=JSON.stringify([today,date,section,rows.map(v=>[v.id,v.start,v.end,v.startDate,v.endDate])]);if(datesKey===nextKey)return;datesKey=nextKey;
+  previousDate.disabled=adjacentDate(-1)===date;nextDate.disabled=adjacentDate(1)===date;
   monthTitle.textContent=dateLabel(date,{month:'long',year:'numeric'});weekStrip.hidden=section!=='week';monthGrid.hidden=section==='week';
   const focusDate=root.contains(document.activeElement)?document.activeElement?.dataset.date:null;const [first]=range(),parent=section==='week'?weekStrip:monthGrid;parent.replaceChildren();
   if(section!=='week')for(let i=0;i<7;i++)parent.append(el('span',{class:'org-weekday',text:dateLabel(addDays('2026-11-16',i),{weekday:'short'})}));
   for(let i=0;i<(section==='week'?7:42);i++){
-   const d=addDays(first,i),n=rows.filter(v=>overlaps(v,d,addDays(d,1))).length,b=el('button',{type:'button',class:'org-date',data:{date:d,outside:d.slice(0,7)!==date.slice(0,7),today:d===localDay()},'aria-current':date===d?'date':null,'aria-label':dateLabel(d,{weekday:'long',day:'numeric',month:'long'})+' · '+n+' items',on:{click:()=>{date=d;day.value=d;load()}}},section==='week'?el('span',{text:dateLabel(d,{weekday:'short'})}):null,el('strong',{text:new Date(d+'T12:00:00').getDate()}),el('small',{class:n?'org-date-dot':'','aria-hidden':true}));parent.append(b);
+   const d=addDays(first,i),next=addDays(d,1),start=new Date(d+'T00:00:00').getTime(),end=new Date(next+'T00:00:00').getTime();
+   const n=rows.reduce((sum,v)=>sum+Number(v.allDay?v.startDate<next&&v.endDate>d:v.start<end&&v.end>start),0),b=el('button',{type:'button',class:'org-date',data:{date:d,outside:d.slice(0,7)!==date.slice(0,7),today:d===today},disabled:d<firstCalendarDay||d>lastCalendarDay,'aria-current':d===today?'date':null,'aria-label':dateLabel(d,{weekday:'long',day:'numeric',month:'long'})+' · '+n+(n===1?' item':' items'),'aria-pressed':String(date===d),on:{click:()=>selectDate(d)}},section==='week'?el('span',{text:dateLabel(d,{weekday:'short'})}):null,el('strong',{text:new Date(d+'T12:00:00').getDate()}),el('small',{class:n?'org-date-dot':'','aria-hidden':true}));parent.append(b);
   }
   if(focusDate)parent.querySelector('[data-date="'+CSS.escape(focusDate)+'"]')?.focus({preventScroll:true});
  }
@@ -80,14 +96,14 @@ export async function mountApp(root,F,kind){
   status.dataset.tone=error?'error':'';more.hidden=!cursor;more.disabled=loading;retry.hidden=!error;retry.disabled=loading;
   const allRows=currentRows();let rows=allRows;if(kind==='calendar'){paintDates(allRows);const monthEnd=localDay(new Date(Number(date.slice(0,4)),Number(date.slice(5,7)),1));rows=allRows.filter(v=>overlaps(v,date,section==='week'?addDays(date,1):monthEnd));caption.firstChild.textContent=section==='week'?dateLabel(date,{weekday:'long',day:'numeric',month:'short'}):'Upcoming';}
   count.textContent=rows.length?(rows.length+(cursor?'+':'')+' '+(kind==='notes'?(rows.length===1?'note':'notes'):kind==='people'?(rows.length===1?'person':'people'):(rows.length===1?'item':'items'))):'';
-  const isEmpty=loaded&&!loading&&!query&&!friends.size&&!store.snapshot().some(v=>!v.deleted)&&!store.localForms().length;const quiet=kind!=='calendar'&&!rows.length&&(isEmpty||!loaded&&loading);actions.hidden=quiet;searchBox.hidden=quiet;if(noteTools)noteTools.hidden=quiet;
+  const isEmpty=loaded&&!loading&&!query&&!friends.size&&!store.snapshot().some(v=>!v.deleted)&&!store.localForms().length;const quiet=kind!=='calendar'&&!rows.length&&!query&&(isEmpty||!loaded&&loading);actions.hidden=quiet;searchBox.hidden=quiet;if(noteTools)noteTools.hidden=quiet;
   if(kind!=='calendar'){
-   const stamp=JSON.stringify([query,editorId,noteView,noteFilter,loading,loaded,rows.map(v=>[v.id,v.version,v.title,v.updatedAt,v.pending,v.state,v.formDraft,v.matchPreview,v.preview,v.checkCount,v.doneCount,v.text,v.checklist,v.organisation,v.email,v.phone,v.chatFriend,v.chatOnly])]);
+   const stamp=JSON.stringify([query,editorId,noteView,noteFilter,loading,loaded,error,rows.map(v=>[v.id,v.version,v.title,v.updatedAt,v.pending,v.state,v.formDraft,v.matchPreview,v.preview,v.checkCount,v.doneCount,v.organisation,v.email,v.phone,v.chatFriend,v.chatOnly])]);
    if(stamp===listStamp){editor?.status();return}
    listStamp=stamp;
   }
   const nextList=list.cloneNode(false);let group='',groupBox=nextList;
-  if(!rows.length&&!loading){
+  if(!rows.length&&!loading&&!error){
    const first=!query&&kind!=='calendar'&&(kind!=='notes'||noteFilter==='all'),empty=el('section',{class:first?'org-welcome':'org-empty'});
    if(first){
     const art=el('div',{class:'org-welcome-art','aria-hidden':true},kind==='notes'?el('div',{class:'org-paper org-paper-back'}):el('div',{class:'org-portrait org-portrait-back'},ui.avatar('M')),kind==='notes'?el('div',{class:'org-paper'},el('span',{class:'org-paper-mark'},ui.icon('file')),el('i'),el('i'),el('i')):el('div',{class:'org-portrait'},ui.avatar('R')),el('span',{class:'org-art-badge'},ui.icon(kind==='notes'?'plus':'person')));
@@ -179,10 +195,10 @@ export async function mountApp(root,F,kind){
   const sources=bounds?import('./connected.js').then(({calendarSources})=>{
    if(!current()||!shown)return null;
    const refresh=Date.now()-feedRefreshedAt>15*60000;
-   feedRefreshedAt=Date.now();
+   if(refresh)feedRefreshedAt=Date.now();
    return calendarSources(F,bounds,{current:()=>shown&&current(),refresh,onRefresh:()=>{if(current())load()}});
   }).then(rows=>({rows}),error=>({error})):null;
-  try{const result=await store.list({q:query,cursor:append?cursor:null,range:bounds,signal:controller.signal});if(!current()||!result)return;if(!append)ids=new Set();for(const v of result.records)ids.add(v.id);cursor=result.cursor;loaded=true;loading=false;paint();
+  try{const result=await store.list({q:query,cursor:append?cursor:null,range:bounds,signal:controller.signal});if(!current()||!result)return;if(!append){ids=new Set();snippets.clear()}for(const v of result.records){ids.add(v.id);if(v.matchPreview)snippets.set(v.id,{version:v.version,text:v.matchPreview})}cursor=result.cursor;loaded=true;loading=false;paint();
    if(sources){
     const connected=await sources;
     if(!current())return;
@@ -200,7 +216,7 @@ export async function mountApp(root,F,kind){
   if(!currentEditorRoute(r,mine))return;editor?.destroy();editor=null;editorId=id;detail.hidden=false;root.dataset.detail='true';detail.replaceChildren(el('p',{role:'status',text:'Opening…'}));
   try{const [module,value]=await Promise.all([editorModule(),initial?Promise.resolve(initial):store.get(id)]);if(!currentEditorRoute(r,mine))return;
    if(chat&&!friends.has(chat.id)){home();return;}
-   editor=module.createEditor({F,kind,id,value,store,detail,go,home,date,chat,friendFor:id=>friends.get(id),onSaved:()=>{ids.add(id);paint()},exportValue,linkPicker:()=>import('./links.js').then(m=>m.chooseLink(F,kind)),prepareInvitation});paint();
+   editor=module.createEditor({F,kind,id,value,store,detail,go,home,date,chat,friendFor:id=>friends.get(id),onSaved:()=>{const row=store.view(id);if(!query||row&&matches(row,false))ids.add(id);else ids.delete(id);paint()},exportValue,linkPicker:()=>import('./links.js').then(m=>m.chooseLink(F,kind)),prepareInvitation});paint();
   }catch(e){if(currentEditorRoute(r,mine))detail.replaceChildren(ui.error({title:'This item could not open',body:e.message,acts:[{label:'Try again',run:()=>{editorId=null;openEditor(id,{initial,chat})}}]}))}
  }
  async function create(initial,{persist=kind==='notes',current=()=>live()&&shown}={}){if(!current())return false;if(!store.ready())throw Error('Enable private device storage before creating an item.');const id=operationId(),value=initial||{title:kind==='notes'?'Untitled note':'',links:[],...(kind==='notes'?{text:'',checklist:[]}:kind==='people'?{email:'',phone:'',organisation:'',details:''}:{description:'',allDay:false,start:new Date(date+'T09:00:00').getTime(),end:new Date(date+'T10:00:00').getTime(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone})};
@@ -211,8 +227,19 @@ export async function mountApp(root,F,kind){
  async function openExternal(v){const {openCalendarSource}=await import('./connected.js');if(live()&&shown)openCalendarSource(F,v,{create})}
  async function exportValue(v){const m=await import('./actions.js');if(live()&&shown)return m.exportValue(F,kind,v)}
  async function prepareInvitation(v){const m=await import('./actions.js');if(live()&&shown)return m.prepareInvitation(F,v)}
- const changed=()=>{F.workspace?.changed();for(const v of store.snapshot())if(!ids.has(v.id)&&v.updatedAt>Date.now()-3000)ids.add(v.id);paint()};store.subscribe(changed);
- search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{query=search.value.trim();load()},240)});
+ const changed=()=>{F.workspace?.changed();if(!query)for(const v of store.snapshot())if(!ids.has(v.id)&&v.updatedAt>Date.now()-3000)ids.add(v.id);paint()};const unsubscribe=store.subscribe(changed);
+ let composing=false;
+ function queueSearch(event){
+  clearTimeout(searchTimer);
+  if(composing||event.isComposing)return;
+  searchTimer=setTimeout(()=>{
+   const next=search.value.trim();if(next===query)return;
+   query=next;ids.clear();snippets.clear();cursor=null;loaded=false;load();
+  },240);
+ }
+ search.addEventListener('compositionstart',()=>{composing=true;clearTimeout(searchTimer)});
+ search.addEventListener('compositionend',event=>{composing=false;queueSearch(event)});
+ search.addEventListener('input',queueSearch);
  const fileMeta=v=>({id:kind+':'+v.id,app:kind,name:v.title+(kind==='calendar'?'.ics':'.txt'),mime:kind==='calendar'?'text/calendar':'text/plain',category:'document',objectId:v.id,intent:'open',downloadIntent:'download',modifiedAt:v.updatedAt});
  const unregister=F.workspace?.provide({snapshot:()=>({status:error?'error':'ready',availability:{local:store.ready(),pending:store.pending().length,saving:store.pending().some(v=>v.state==='saving'),draft:!!editor?.dirty()||store.localForms().length>0,error:store.pending().some(v=>['failed','conflict'].includes(v.state))},actions:[{id:'new',label:kind==='calendar'?'New event':kind==='notes'?'New note':'Add person',enabled:store.ready()}],files:store.snapshot().filter(v=>!v.deleted).map(fileMeta)}),
   async run(intent,object,lease={}){
@@ -232,19 +259,19 @@ export async function mountApp(root,F,kind){
    if(intent==='open'){go(object);return{ok:true}}
    if(intent==='download'){const [{downloadValue},value]=await Promise.all([import('./actions.js'),store.get(object)]);if(permitted())return downloadValue(F,root,kind,value)}return{ok:false}
   },
-  async search(q,lease={}){const result=await store.list({q});return live()&&!lease.signal?.aborted&&(!lease.current||lease.current())?{status:'ready',entries:result.records.slice(0,8).map(v=>({title:v.title,sub:v.matchPreview||v.preview||NAMES[kind],path:'/'+kind+'/#item='+v.id}))}:{status:'error',entries:[]}},
-  async files({query:q='',current=()=>true}={}){const r=await store.list({q});return live()&&current()?{status:'ready',more:!!r.cursor,files:r.records.map(fileMeta)}:{status:'error',files:[]}}
+  async search(q,lease={}){const result=await store.list({q,signal:lease.signal});return result&&live()&&!lease.signal?.aborted&&(!lease.current||lease.current())?{status:'ready',entries:result.records.slice(0,8).map(v=>({title:v.title,sub:v.matchPreview||v.preview||NAMES[kind],path:'/'+kind+'/#item='+v.id}))}:{status:'error',entries:[]}},
+  async files({query:q='',current=()=>true,signal}={}){const r=await store.list({q,signal});return r&&live()&&current()?{status:'ready',more:!!r.cursor,files:r.records.map(fileMeta)}:{status:'error',files:[]}}
  });
- const incoming=e=>{if(live()&&e.detail?.owner===(F.session.view?.user?.id||F.session.user?.id)&&e.detail?.kind===kind){datePages.clear();if(shown)load()}};window.addEventListener('inflite:organise-change',incoming,{signal:life});
+ const incoming=e=>{if(live()&&e.detail?.owner===(F.session.view?.user?.id||F.session.user?.id)&&e.detail?.kind===kind){datePages.clear();if(shown)load();else loaded=false}};window.addEventListener('inflite:organise-change',incoming,{signal:life});
  const visibility=()=>{if(shown&&document.visibilityState==='visible')load()};document.addEventListener('visibilitychange',visibility,{signal:life});
- const clear=()=>{listRead?.abort();datePages.clear();clearTimeout(searchTimer);stopFriends();editor?.destroy();unregister?.();root.replaceChildren()};life.addEventListener('abort',clear,{once:true});
+ const clear=()=>{unsubscribe();listRead?.abort();datePages.clear();clearTimeout(searchTimer);stopFriends();editor?.destroy();unregister?.();root.replaceChildren()};life.addEventListener('abort',clear,{once:true});
  return{
   show(r){
    const wasDetail=!!root.dataset.detail;
    shown=true;route=r;friendView=null;
    const seed=editorSeed?.id===r.arg?editorSeed:undefined;editorSeed=null;
    if(kind==='people'&&!watchFriends)watchFriends=F.watchChatFriends?.(receiveFriends);
-   if(kind==='calendar'&&r.key==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(r.arg||'')){date=r.arg;day.value=date;section='week'}
+   if(kind==='calendar'&&r.key==='date'){date=validCalendarDay(r.arg)?r.arg:localDay();day.value=date;section='week'}
    if(!['item','new'].includes(r.key))section=r.section||section;
    viewSwitch?.set(section);header();
    if(!loaded&&!loading||kind==='calendar')load();

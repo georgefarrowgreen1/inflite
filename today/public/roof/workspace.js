@@ -38,7 +38,7 @@ export async function createWorkspace(F, options = {}) {
   const organiseStore = kind => {
     if (!['notes','people','calendar'].includes(kind) || !live()) return Promise.reject(new Error('This account was released'));
     if (!organiseStores.has(kind)) {
-      const load = import('/organise/releases/4.34.2/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+      const load = import('/organise/releases/4.34.3/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
         if (store && live()) F.systemTasks?.register?.(store,{signal:F.signal});
         return store;
       }).catch(error => { organiseStores.delete(kind); throw error; });
@@ -97,13 +97,14 @@ export async function createWorkspace(F, options = {}) {
     activity: activity.source("recovery", { current: live, signal: F.signal }), onChange: () => { paintNativeRecovery(); paint(); } });
   recoveryView = createWorkspaceRecoveryView(F, recovery);
   const connection = createConnectionView(F, { root, recovery, open: () => recoveryView.open() });
+  const leaseCurrent = lease => live() && !lease.signal?.aborted && guarded(() => !lease.current || lease.current(), false);
   const loadApp = async (app, handle, lease = {}) => {
     // A query may stop waiting; the singleton mount still belongs to the account.
     const instance=await recovery.load(app,async()=>{
       const value=await handle.load();if(!live()||handle.signal.aborted)return null;
       await value?.workspace?.();return value;
     },{current:()=>live()&&!handle.signal.aborted,signal:handle.signal});
-    return live()&&!lease.signal?.aborted&&guarded(()=>!lease.current||lease.current(),false)?instance:null;
+    return leaseCurrent(lease) ? instance : null;
   };
   const appOn = (app) => !!F.session.apps?.[app] && (!["mail", "hive"].includes(app) || F.session.view?.apps?.mail === true);
   let hiveShell;
@@ -327,15 +328,27 @@ export async function createWorkspace(F, options = {}) {
     else menu=F.sheet.open({sheet:'launcher-actions',title:name,body});
     return menu;
   }
+  function backgroundHandle(app) {
+    const handle = acquire(app);
+    if (!handle.el.isConnected || handle.el.hidden) {
+      if (!backgroundSlots.has(app)) {
+        const slot = F.ui.el('div');
+        background.append(slot);
+        backgroundSlots.set(app, slot);
+      }
+      handle.attach({ container:backgroundSlots.get(app), workspace:handle.fw.workspace,
+        navigate() {}, back() {}, section() {}, header() {}, fill() {} });
+    }
+    return handle;
+  }
   async function searchApp(app,query,lease={}){
-    const valid=()=>live()&&appOn(app)&&!lease.signal?.aborted&&guarded(()=>!lease.current||lease.current(),false);
+    const valid = () => appOn(app) && leaseCurrent(lease);
     if(!valid())return {status:'disabled',entries:[]};
     if (isRecordApp(app)) {
       const store = await organiseStores.get(app);
       return searchRecords(F, app, query, { signal: lease.signal, current: valid }, store);
     }
-    const handle=acquire(app);
-    if(!handle.el.isConnected||handle.el.hidden){if(!backgroundSlots.has(app)){const slot=F.ui.el('div');background.append(slot);backgroundSlots.set(app,slot)}handle.attach({container:backgroundSlots.get(app),workspace:handle.fw.workspace,navigate(){},back(){},section(){},header(){},fill(){}})}
+    const handle=backgroundHandle(app);
     await loadApp(app,handle,lease);if(!valid())return {status:'error',entries:[]};
     const entry=providers.get(app);if(!entry||typeof entry.provider.search!=='function')return {status:snapshots.get(app)?.status||'loading',entries:[]};
     const result=await entry.provider.search(query,{...lease,current:()=>valid()&&providers.get(app)===entry});return valid()?result:{status:'error',entries:[]};
@@ -363,11 +376,7 @@ export async function createWorkspace(F, options = {}) {
   async function loadFiles(app, query, callerCurrent = () => true) {
     const valid = () => live() && appOn(app) && callerCurrent();
     if (!valid() || !getWorkspaceApp(app)) return { status: "error", files: [] };
-    const handle = acquire(app);
-    if (!handle.el.isConnected || handle.el.hidden) {
-      if (!backgroundSlots.has(app)) { const slot = F.ui.el("div"); background.append(slot); backgroundSlots.set(app, slot); }
-      handle.attach({ container: backgroundSlots.get(app), workspace: handle.fw.workspace, navigate() {}, back() {}, section() {}, header() {}, fill() {} });
-    }
+    const handle = backgroundHandle(app);
     const instance = await loadApp(app, handle, { current: valid });
     if (!instance) return { status: "error", files: [] };
     if (!valid() || handle.signal.aborted) return { status: "error", files: [] };
@@ -386,7 +395,7 @@ export async function createWorkspace(F, options = {}) {
   }
   async function retryApp(app, lease = {}) {
     const expected = F.route, episode = scene;
-    const valid = () => live() && !lease.signal?.aborted && guarded(() => !lease.current || lease.current(), false) && F.route === expected && scene === episode;
+    const valid = () => leaseCurrent(lease) && F.route === expected && scene === episode;
     if (!valid() || !appOn(app)) return false;
     const handle = acquire(app);
     if (handle.busy()) return { ok: false, error: `Finish editing in ${REGISTRY[app].name} before refreshing it.` };
@@ -397,7 +406,7 @@ export async function createWorkspace(F, options = {}) {
     return new Promise(resolve => {
       let frame = 0, done = false, offRoute = () => {};
       const finish = value => { if (done) return; done = true; cancelAnimationFrame(frame); clearTimeout(timer); offRoute(); F.signal.removeEventListener("abort", stop); lease.signal?.removeEventListener("abort", stop); resolve(value); };
-      const stop = () => finish(false), valid = () => live() && !handle?.signal.aborted && !lease.signal?.aborted && guarded(() => !lease.current || lease.current(), false) && F.route === expected;
+      const stop = () => finish(false), valid = () => !handle?.signal.aborted && leaseCurrent(lease) && F.route === expected;
       const check = () => { if (!valid()) return finish(false); if (handle?.ready(expected) && handle.el.isConnected && !handle.el.hidden && !handle.el.inert && !handle.el.classList.contains("ifl-pane-screen") && handle.fw.workspace.active()) return finish(true); frame = requestAnimationFrame(check); };
       const timer = setTimeout(stop, 5000);
       F.signal.addEventListener("abort", stop, { once: true }); lease.signal?.addEventListener("abort", stop, { once: true });
@@ -412,7 +421,7 @@ export async function createWorkspace(F, options = {}) {
     const expected = F.route, handle = handles.get(app);
     if (expected?.kind !== "app" || expected.app !== app) return null;
     try { if (handle) {
-      const instance = await loadApp(app, handle, { ...lease, current: () => live() && F.route === expected && guarded(() => !lease.current || lease.current(), false) });
+      const instance = await loadApp(app, handle, { ...lease, current: () => F.route === expected && leaseCurrent(lease) });
       if (!instance) return null;
     }
     return live() && F.route === expected && await nativeReady(app, expected, lease) ? expected : null;
