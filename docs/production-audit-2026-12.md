@@ -18,8 +18,12 @@ The review covered the production source tree in `georgefarrowgreen1/inflite` at
 
 The 404 page's script payload fell from 7,551 to 1,279 bytes, measured by gzipping each referenced script independently. This measures script transfer size. Rendering time and network latency depend on the device and connection.
 
+Files loads its PDF controller and renderer when someone opens a PDF. A two-page document continued to turn pages after disconnect in Chromium and WebKit, with zero network requests during navigation. The complete optional workspace passed its existing compressed JavaScript budget at 156,725 of 156,832 bytes. That leaves 107 bytes of headroom for additions to the initial load.
+
 ## Release evidence
 
 The release checks exercise request and API contracts, the framework, production app module contracts, browser interaction, offline asset integrity, and the configured Worker builds. Cross-review covered the first repairs and led to additional fixes for stale layout conflicts, scheduler interleaving, Mail refresh gaps and Calendar boundary cases. CI exercises the offline edit, Files dialog and private workspace suites in WebKit as well as Chromium.
+
+The production companion suite passed 641 checks. Four legacy checks select an earlier architecture and one historical comparison requires a commit outside its shallow checkout. Both production Worker bundles passed Wrangler dry-runs using the updated lockfiles.
 
 The browser and database checks use synthetic accounts and controlled upstreams. Physical iPhone keyboards, real push and email delivery, live account providers, production traffic and backup restoration require operational evidence. Automated accessibility results cover the tested states and viewports.

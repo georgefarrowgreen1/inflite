@@ -1291,6 +1291,23 @@ test('a session change cancels an in-progress private export', async () => {
   } finally {await t.close();}
 });
 
+test('reopening native settings preserves the edited field and refreshes untouched preferences',async()=>{
+  const t=await open({native:true,mobile:true,width:390});
+  try {
+    const first=await openNativeTool(t,'settings');
+    const memory=first.locator('#memory-text');
+    await t.page.waitForFunction(()=>document.getElementById('memory-text').value==='Owner A private memory');
+    await memory.fill('Unsaved preference');
+    await closeTool(first);
+    t.fixture.settings.timezone='Europe/Paris';
+    const reopened=await openNativeTool(t,'settings');
+    await t.page.waitForFunction(()=>document.getElementById('default-timezone').value==='Europe/Paris');
+    assert.equal(await reopened.locator('#memory-text').inputValue(),'Unsaved preference');
+    assert.equal(t.fixture.requests.some(r=>r.path==='settings'&&r.method==='PATCH'),false);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
 test('saving a budget preserves memory cleared in another tab and clearing memory keeps pending edits',async()=>{
   const t=await open();
   try {
