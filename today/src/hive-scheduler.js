@@ -8,6 +8,7 @@ const query=(env,sql,...args)=>env.HIVE_DB.prepare(sql).bind(...args);
 async function batch(env,commands){const results=await env.HIVE_DB.batch(commands.map(([sql,...args])=>query(env,sql,...args)));if(results.some(r=>r?.success===false))fail('storage_unavailable','Hive could not record the scheduled run.',503);return results;}
 function sourceList(values){return (Array.isArray(values)?values:[]).slice(0,100).flatMap(source=>{try{const url=new URL(source.url);return url.protocol==='https:'&&!url.username&&!url.password?[{url:url.href,title:String(source.title||url.hostname).slice(0,500)}]:[];}catch{return [];}});}
 const runRow=row=>row?{...row,sources:parse(row.sources_json,[]),manual:row.manual===1}:null;
+const activeConversation="EXISTS(SELECT 1 FROM atlas_conversations c WHERE c.owner=s.owner AND c.id=s.conversation_id AND c.archived=0)";
 
 export async function stopScheduledOccurrence(env, owner, id) {
   const [stopped] = await batch(env, [
@@ -22,25 +23,31 @@ async function claim(env,task,{manual,requestId,now}){
   const id=requestId||crypto.randomUUID(),key=manual?'manual:'+id:'scheduled:'+task.next_run;
   const existing=await query(env,'SELECT * FROM atlas_schedule_runs WHERE owner=? AND task_id=? AND occurrence_key=?',task.owner,task.id,key).first();
   if(existing)return {duplicate:true,run:runRow(existing)};
+  if(manual&&(!task.conversation_id||task.conversationArchived))fail('task_conversation_unavailable','Use an active conversation to run this task.');
   if(manual&&await query(env,'SELECT id FROM atlas_schedule_runs WHERE owner=? AND id=? AND task_id<>?',task.owner,id,task.id).first())fail('request_id_reused','This run identifier belongs to another task.');
-  const active=manual?'1=1':"s.enabled=1 AND s.next_run<=? AND EXISTS(SELECT 1 FROM atlas_controls c WHERE c.owner=s.owner AND c.stopped=0)";
-  const args=[task.owner,id,task.id,id,key,manual?now:task.next_run,now,task.prompt,Number(manual),task.owner,task.id,...(manual?[]:[now])];
+  const active=manual?activeConversation:activeConversation+" AND s.enabled=1 AND s.next_run<=? AND EXISTS(SELECT 1 FROM atlas_controls c WHERE c.owner=s.owner AND c.stopped=0)";
+  const args=[task.owner,id,task.id,id,key,manual?now:task.next_run,now,task.prompt,Number(manual),task.owner,task.id,task.updated_at,...(manual?[]:[now])];
   const writes=await batch(env,[
-    ["INSERT OR IGNORE INTO atlas_schedule_runs(owner,id,task_id,request_id,occurrence_key,scheduled_for,status,started_at,prompt_snapshot,manual) SELECT ?,?,?,?,?,?,'queued',?,?,? FROM atlas_schedules s WHERE s.owner=? AND s.id=? AND s.lease_id IS NULL AND "+active+" RETURNING id",...args],
-    ["UPDATE atlas_schedules SET lease_id=?,lease_until=?,updated_at=? WHERE owner=? AND id=? AND lease_id IS NULL AND EXISTS(SELECT 1 FROM atlas_schedule_runs r WHERE r.owner=? AND r.id=? AND r.task_id=atlas_schedules.id AND r.status='queued')",id,now+LEASE_MS,now,task.owner,task.id,task.owner,id]
+    ["INSERT OR IGNORE INTO atlas_schedule_runs(owner,id,task_id,request_id,occurrence_key,scheduled_for,status,started_at,prompt_snapshot,manual) SELECT ?,?,?,?,?,?,'queued',?,?,? FROM atlas_schedules s WHERE s.owner=? AND s.id=? AND s.updated_at=? AND s.lease_id IS NULL AND "+active+" RETURNING id",...args],
+    ["UPDATE atlas_schedules SET lease_id=?,lease_until=?,updated_at=MAX(updated_at+1,?) WHERE owner=? AND id=? AND lease_id IS NULL AND EXISTS(SELECT 1 FROM atlas_schedule_runs r WHERE r.owner=? AND r.id=? AND r.task_id=atlas_schedules.id AND r.status='queued')",id,now+LEASE_MS,now,task.owner,task.id,task.owner,id]
   ]);
   const own=await query(env,'SELECT lease_id FROM atlas_schedules WHERE owner=? AND id=? AND lease_id=?',task.owner,task.id,id).first();
   if(!own||writes[0]?.results?.length!==1){
     const duplicate=await query(env,'SELECT * FROM atlas_schedule_runs WHERE owner=? AND task_id=? AND occurrence_key=?',task.owner,task.id,key).first();
     if(duplicate)return {duplicate:true,run:runRow(duplicate)};
-    if(manual)fail('task_running','This task already has an active run.');
+    if(manual){
+      const current=await getTask(env,task.owner,task.id);
+      if(!current)fail('not_found','This Hive task is unavailable.',404);
+      if(!current.lease_id)fail('task_changed','This task changed before it could start. Review its settings and try again.');
+      fail('task_running','This task already has an active run.');
+    }
     return null;
   }
   return {duplicate:false,run:runRow(await query(env,'SELECT * FROM atlas_schedule_runs WHERE owner=? AND id=?',task.owner,id).first())};
 }
 
 async function checkActive(env,task,run,manual,now=Date.now()){
-  const current=await query(env,'SELECT s.enabled,s.lease_id,s.lease_until,r.cancel_requested,r.status FROM atlas_schedules s JOIN atlas_schedule_runs r ON r.owner=s.owner AND r.task_id=s.id AND r.id=? WHERE s.owner=? AND s.id=?',run.id,task.owner,task.id).first();
+  const current=await query(env,'SELECT s.enabled,s.lease_id,s.lease_until,r.cancel_requested,r.status FROM atlas_schedules s JOIN atlas_schedule_runs r ON r.owner=s.owner AND r.task_id=s.id AND r.id=? WHERE s.owner=? AND s.id=? AND '+activeConversation,run.id,task.owner,task.id).first();
   if(!current||current.lease_id!==run.id||current.lease_until<=now||!['queued','running'].includes(current.status)||current.cancel_requested||(!manual&&!current.enabled))return false;
   if(!manual){const control=await query(env,'SELECT stopped FROM atlas_controls WHERE owner=?',task.owner).first();if(control?.stopped!==0)return false;}
   return true;
@@ -55,7 +62,7 @@ async function finish(env,task,run,{status,result=null,sources=[],errorCode=null
     // A stop, pause or reschedule between the preceding read and this commit
     // must win. Completing a request never enables a task or restores its old
     // next occurrence after the user changed it.
-    ["UPDATE atlas_schedules SET lease_id=NULL,lease_until=NULL,enabled=CASE WHEN ?=1 THEN 0 ELSE enabled END,next_run=CASE WHEN enabled=0 OR ?=1 THEN NULL WHEN ?=1 THEN next_run WHEN next_run IS ? THEN ? ELSE next_run END,updated_at=? WHERE owner=? AND id=? AND lease_id=?",Number(pause),Number(pause),Number(manual),task.next_run,next,now,task.owner,task.id,run.id]
+    ["UPDATE atlas_schedules SET lease_id=NULL,lease_until=NULL,enabled=CASE WHEN ?=1 THEN 0 ELSE enabled END,next_run=CASE WHEN enabled=0 OR ?=1 THEN NULL WHEN ?=1 THEN next_run WHEN next_run IS ? THEN ? ELSE next_run END,updated_at=MAX(updated_at+1,?) WHERE owner=? AND id=? AND lease_id=?",Number(pause),Number(pause),Number(manual),task.next_run,next,now,task.owner,task.id,run.id]
   ]);
   return runRow(await query(env,'SELECT * FROM atlas_schedule_runs WHERE owner=? AND id=?',task.owner,run.id).first());
 }
@@ -122,7 +129,7 @@ export async function recoverHiveRuns(env,{now=Date.now(),limit=20,owner=null}={
       ["UPDATE atlas_schedule_runs SET status='uncertain',error_code='execution_interrupted',finished_at=? WHERE owner=? AND id=? AND status IN ('queued','running') AND EXISTS(SELECT 1 FROM atlas_schedules s WHERE s.owner=? AND s.id=? AND s.lease_id=? AND s.lease_until<=?) RETURNING id",now,task.owner,run.id,task.owner,task.id,run.id,now],
       ["UPDATE atlas_requests SET status=CASE WHEN dispatched=1 THEN 'uncertain' ELSE 'failed' END,error_code='execution_interrupted',finished_at=? WHERE owner=? AND id=? AND status IN ('pending','running') AND "+interrupted,now,task.owner,run.request_id,task.owner,run.id,now],
       ["UPDATE atlas_turns SET status='uncertain',error_code='execution_interrupted',updated_at=? WHERE owner=? AND id=? AND status='running' AND "+interrupted,now,task.owner,run.request_id,task.owner,run.id,now],
-      ["UPDATE atlas_schedules SET lease_id=NULL,lease_until=NULL,next_run=CASE WHEN enabled=0 THEN NULL WHEN ?=1 THEN next_run WHEN next_run IS ? THEN ? ELSE next_run END,updated_at=? WHERE owner=? AND id=? AND lease_id=? AND lease_until<=? AND "+interrupted,Number(!!run.manual),task.next_run,next,now,task.owner,task.id,run.id,now,task.owner,run.id,now]
+      ["UPDATE atlas_schedules SET lease_id=NULL,lease_until=NULL,next_run=CASE WHEN enabled=0 THEN NULL WHEN ?=1 THEN next_run WHEN next_run IS ? THEN ? ELSE next_run END,updated_at=MAX(updated_at+1,?) WHERE owner=? AND id=? AND lease_id=? AND lease_until<=? AND "+interrupted,Number(!!run.manual),task.next_run,next,now,task.owner,task.id,run.id,now,task.owner,run.id,now]
     ]);
     if(writes[0]?.results?.length===1)recovered++;
   }
@@ -132,8 +139,11 @@ export async function recoverHiveRuns(env,{now=Date.now(),limit=20,owner=null}={
 export async function runHiveTask(env,owner,id,{execute,verifyAdmin,requestId=crypto.randomUUID(),now=Date.now()}={}){
   if(typeof execute!=='function')fail('scheduler_executor_missing','Hive task execution is not configured.',503);
   if(typeof requestId!=='string'||!/^[A-Za-z0-9._:-]{1,600}$/.test(requestId))fail('invalid_request','Invalid run identifier.',400);
-  const task=await getTask(env,owner,id);if(!task)fail('not_found','This Hive task is unavailable.',404);
-  await recoverHiveRuns(env,{now,owner});
+  let task=await getTask(env,owner,id);if(!task)fail('not_found','This Hive task is unavailable.',404);
+  const recovery=await recoverHiveRuns(env,{now,owner});
+  if(recovery.recovered){
+    task=await getTask(env,owner,id);if(!task)fail('not_found','This Hive task is unavailable.',404);
+  }
   const result=await claim(env,task,{manual:true,requestId,now});
   return executeClaim(env,task,result,{manual:true,verifyAdmin,execute,now});
 }
@@ -143,7 +153,7 @@ export async function runHiveScheduled(env,{verifyAdmin,execute,now=Date.now(),l
   if(!(await storageStatus(env)).ready)return {ran:0,skipped:0,code:'storage_upgrade_required'};
   await recoverHiveRuns(env,{now});
   const count=Number.isInteger(limit)?Math.min(10,Math.max(1,limit)):3;
-  const {results=[]}=await query(env,'SELECT s.owner,s.id FROM atlas_schedules s JOIN atlas_controls c ON c.owner=s.owner AND c.stopped=0 WHERE s.enabled=1 AND s.next_run<=? AND s.lease_id IS NULL ORDER BY s.next_run,s.id LIMIT ?',now,count).all();
+  const {results=[]}=await query(env,'SELECT s.owner,s.id FROM atlas_schedules s JOIN atlas_controls c ON c.owner=s.owner AND c.stopped=0 WHERE s.enabled=1 AND s.next_run<=? AND s.lease_id IS NULL AND '+activeConversation+' ORDER BY s.next_run,s.id LIMIT ?',now,count).all();
   let ran=0,skipped=0;
   for(const item of results){
     const task=await getTask(env,item.owner,item.id);if(!task)continue;

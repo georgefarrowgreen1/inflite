@@ -14,9 +14,48 @@ const FILES = ["/", "/app.js", "/app.css", "/theme.js", "/manifest.webmanifest",
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   // (not waited on long: a worker that takes over late holds the updater up. The parts of the Mail just kept, after it)
-  const kept = caches.open(SHELL).then((c) => c.addAll(FILES).then(() => c.match("/app.js"))).then((r) => r && r.text()).then((t) => t && keepParts(t, 0)).catch(() => {});
+  const kept = installShell().catch(() => {});
   e.waitUntil(Promise.race([kept, new Promise((ok) => setTimeout(ok, 8000))]));
 });
+// Keep the entry assets for this release and its predecessor. Old tabs may
+// still ask for the preceding entry while a newly installed worker owns them.
+async function installShell() {
+  const cache = await caches.open(SHELL);
+  const current = FILES.filter(path => ENTRY_ASSET.test(path));
+  const metadata = "/entry-generations";
+  let previous = [];
+  if (current.length) {
+    const saved = await cache.match(metadata).then(r => r?.json()).catch(() => null);
+    if (Array.isArray(saved?.current)) {
+      previous = current.every(path => saved.current.includes(path)) ? saved.previous || [] : saved.current;
+    } else {
+      // Upgrade an existing installation which kept just its page and entries.
+      const page = await cache.match("/");
+      const html = page ? await page.text() : "";
+      previous = [...new Set(html.match(/\/assets\/[a-f0-9]{24}-app\.(?:css|js)/g) || [])];
+      if (previous.every(path => current.includes(path))) {
+        // Navigation can cache the new document before the new worker starts.
+        // In that case recover the latest earlier entry of each type by cache order.
+        const earlier = (await cache.keys()).map(key => new URL(key.url).pathname)
+          .filter(path => ENTRY_ASSET.test(path) && !current.includes(path));
+        previous = ["js", "css"].map(type => earlier.findLast(path => path.endsWith("." + type))).filter(Boolean);
+      }
+    }
+  }
+  // addAll is atomic. A failed download leaves the previous offline page
+  // and both of its entry assets available.
+  await cache.addAll(FILES);
+  if (current.length) {
+    await cache.put(metadata, Response.json({ current, previous }));
+    const keep = new Set([...current, ...previous]);
+    for (const request of await cache.keys()) {
+      const path = new URL(request.url).pathname;
+      if (ENTRY_ASSET.test(path) && !keep.has(path)) await cache.delete(request);
+    }
+  }
+  const script = await cache.match("/app.js");
+  if (script) await keepParts(await script.text(), 0);
+}
 // (the updater every app shares, about to load a new version: Mail's files are fetched afresh by the page itself, past
 // the browser's copy, through here and kept as they come, so there's nothing more for this worker to do: IFL.updates)
 self.addEventListener("message", (e) => { if (e.data?.ifl === "renew") e.ports[0]?.postMessage({ ifl: "renewed" }); });

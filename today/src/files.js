@@ -5,6 +5,7 @@ import { forwardHeaders, todayOrigin, geoOf } from "./account.js";
 import { appFetch } from "./apps.js";
 import { bodyUpTo } from "./body.js";
 import { fetchUpstream } from "./upstream.js";
+import { sameOriginAPI } from "../../shared/browser-origin.js";
 
 const MAX_FILE = 25 * 1024 * 1024, MAX_JSON = 4096, MAX_REPLY = 128 * 1024;
 const ROUTES = new Set(["GET upload-parts", "PUT upload-parts", "POST upload-parts", "GET list", "GET item", "GET limits", "POST search", "POST folders", "POST uploads", "POST move", "POST trash", "POST restore", "POST copy", "POST favourite", "PATCH item", "DELETE item", "GET content", "PUT content", "GET history", "POST replacements", "DELETE replacements", "PUT replacement-content", "POST restore-version", "GET open-tabs", "PUT open-tabs", "GET continuity", "PUT continuity", "GET preferences", "PUT preferences"]);
@@ -17,9 +18,7 @@ export async function filesAPI(request, env) {
   const url = new URL(request.url), action = url.pathname.slice("/api/files/".length), head = request.method === "HEAD", method = head ? "GET" : request.method, read = method === "GET";
   if (request.signal.aborted) return json(499, "Upload cancelled.");
   if (!ROUTES.has(`${method} ${action}`)) return json(404, "That Files action was not found.");
-  const site = request.headers.get("Sec-Fetch-Site");
-  if (site && site !== "same-origin" && !(read && site === "none")) return json(403, "That request didn’t come from InFlite.");
-  if (!read && (request.headers.get("Origin") !== url.origin || request.headers.get("X-Inflite") !== "1")) return json(403, "That request didn’t come from InFlite.");
+  if (!sameOriginAPI(request, url.origin) || (!read && request.headers.get("X-Inflite") !== "1")) return json(403, "That request didn’t come from InFlite.");
   const expectedOwner = request.headers.get("X-Inflite-Files-Owner"), nativeDownload = read && action === "content";
   if (!(nativeDownload && expectedOwner === null) && !/^[A-Za-z0-9_-]{1,80}$/.test(expectedOwner || "")) return json(401, "Your account changed. Refresh InFlite before continuing.");
   const query = new URLSearchParams();
@@ -32,12 +31,16 @@ export async function filesAPI(request, env) {
   if (expectedOwner !== null) headers.set("X-Inflite-Files-Owner", expectedOwner);
   const ip = request.headers.get("CF-Connecting-IP");
   if (env.HUB_KEY && ip) { headers.set("X-Hub-Key", env.HUB_KEY); headers.set("X-Hub-IP", ip); headers.set("X-Hub-Geo", geoOf(request.cf)); }
+  const sizeError = action === "upload-parts" ? "Each upload part must be 1 MB or smaller." : "Choose a file no larger than 25 MB.";
   let body = null, overflow = false;
   if (!read) {
     if (binary) {
       const limit = action === "upload-parts" ? 1024 * 1024 : MAX_FILE;
       const length = request.headers.get("Content-Length");
-      if (length != null && (!/^\d{1,10}$/.test(length) || Number(length) > limit)) return json(413, "Choose a file no larger than 25 MB.");
+      if (length != null && (!/^\d{1,10}$/.test(length) || Number(length) > limit)) {
+        request.body?.cancel().catch(() => {});
+        return json(413, sizeError);
+      }
       headers.set("Content-Type", "application/octet-stream");
       if (length != null) headers.set("Content-Length", length);
       if (request.body) {
@@ -59,12 +62,15 @@ export async function filesAPI(request, env) {
   }
   if (read && action === "content") {
     const range = request.headers.get("Range");
-    if (range) { if (!/^bytes=\d{0,12}-\d{0,12}$/.test(range)) return json(416, "That file range is unavailable."); headers.set("Range", range); }
+    if (range !== null) {
+      if (!/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range)) return json(416, "That file range is unavailable.");
+      headers.set("Range", range);
+    }
   }
   try {
     const suffix = query.size ? `?${query}` : "";
     const response = await fetchUpstream((target, init) => appFetch(env, target, init), `${env.ACCOUNT_ORIGIN}/api/account/today/files/${action}${suffix}`, { method, headers, body: body ?? undefined, redirect: "manual", ...(body instanceof ReadableStream ? { duplex: "half" } : {}) }, { signal: request.signal, timeout: binary || action === "upload-parts" || action === "copy" ? 120e3 : 20e3 });
-    if (overflow) { response.body?.cancel().catch(() => {}); return json(413, "Choose a file no larger than 25 MB."); }
+    if (overflow) { response.body?.cancel().catch(() => {}); return json(413, sizeError); }
     if (response.status >= 300 && response.status < 400) { response.body?.cancel().catch(() => {}); return json(502, "Files couldn’t reach your account. Try again."); }
     const type = response.headers.get("Content-Type")?.split(";")[0].trim();
     if (read && action === "content" && response.ok) {
@@ -83,5 +89,5 @@ export async function filesAPI(request, env) {
     try { const value = JSON.parse(text); if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(); }
     catch (_) { return json(502, "Files received an unexpected answer. Try again."); }
     return new Response(head ? null : text, { status: response.status, headers: { ...SAFE, "Content-Type": "application/json; charset=utf-8" } });
-  } catch (_) { return json(overflow ? 413 : request.signal.aborted ? 499 : 502, overflow ? "Choose a file no larger than 25 MB." : request.signal.aborted ? "Upload cancelled." : "Files couldn’t reach your account. Try again."); }
+  } catch (_) { return json(overflow ? 413 : request.signal.aborted ? 499 : 502, overflow ? sizeError : request.signal.aborted ? "Upload cancelled." : "Files couldn’t reach your account. Try again."); }
 }

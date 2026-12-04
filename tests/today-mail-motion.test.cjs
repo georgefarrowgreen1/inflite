@@ -9,6 +9,7 @@ const { chromium, webkit } = require('playwright');
 const root = resolve(__dirname, '..'), today = resolve(root, 'today/public'), mail = resolve(root, 'email/public');
 const fixture = name => JSON.parse(readFileSync(resolve(__dirname, `fixtures/${name}.json`), 'utf8'));
 const day = fixture('day');
+const todayBuild = /const BUILD = "([^"]+)"/.exec(readFileSync(resolve(today, 'app.js'), 'utf8'))[1];
 let browser, todayServer, mailServer, todayOrigin, mailOrigin;
 async function serve(base) {
   const server = createServer(async (req, res) => {
@@ -40,7 +41,7 @@ async function open({ nativeMail = false, width = 390, motion = 'no-preference' 
     const u = new URL(route.request().url());
     if (u.origin !== origin) return route.abort();
     if (!u.pathname.startsWith('/api/') && u.pathname !== '/version') return route.continue();
-    const api = { '/api/session': view, '/api/boot': { view, cards: day }, '/api/today': day, '/api/hub': { ready: true, roof: true, apps: {} }, '/api/rules': fixture('rules'), '/api/notify': fixture('notify'), '/api/devices': { devices: [], here: [] }, '/version': { build: 'motion-test' } };
+    const api = { '/api/session': view, '/api/boot': { view, cards: day }, '/api/today': day, '/api/hub': { ready: true, roof: true, apps: {} }, '/api/rules': fixture('rules'), '/api/notify': fixture('notify'), '/api/devices': { devices: [], here: [] }, '/version': { build: todayBuild } };
     return route.fulfill({ status: api[u.pathname] ? 200 : 404, json: api[u.pathname] || { error: 'Sample response unavailable' } });
   });
   if (!nativeMail) await page.clock.setFixedTime(new Date(day.at));
@@ -81,7 +82,9 @@ async function hostedCompose() {
 test('Today refresh keeps the card stationary and its content readable throughout the stagger', async () => {
   const { ctx, page, errors } = await open();
   try {
-    const card = page.locator('.tcard[data-app="markets"]');
+    const card = page.locator('.tcard[data-app="markets"][data-state="ok"]');
+    await card.locator('.mk-allow i').waitFor({state:'attached', timeout:10000});
+    await card.scrollIntoViewIfNeeded({timeout:10000});
     await settled(card);
     const result = await card.evaluate(el => {
       const before = el.getBoundingClientRect(), allowance = el.querySelector('.mk-allow i');
@@ -91,7 +94,7 @@ test('Today refresh keeps the card stationary and its content readable throughou
         cardMoves: el.getAnimations().some(a => a.effect.getKeyframes().some(k => k.transform && k.transform !== 'none')),
         readable: children.every(e => Number(getComputedStyle(e).opacity) >= .8),
         delayed: children.some(e => parseFloat(getComputedStyle(e).animationDelay) > 0),
-        allowanceVisible: !allowance || allowance.getBoundingClientRect().width > 4 };
+        allowanceVisible: allowance.getBoundingClientRect().width > 4 };
     });
     assert.deepEqual(result.after, result.before, 'refresh must not move the card or change its measured layout');
     assert.equal(result.cardMoves, false);

@@ -9,7 +9,21 @@ export async function createStore(F,kind){
  const newerDraft='A newer draft was kept in another tab. Keep this edit open or copy it before reopening the item.';
  try{local=await openOfflineStore(client.owner,{signal:F.signal});for(const v of await local.list('organise-'+kind))pending.set(v.id,{...v,state:v.state==='conflict'?'conflict':'queued'});for(const v of await local.list('organise-form-'+kind))forms.set(v.recordId,v)}catch(_){}
  if(!live()){local?.close();throw new DOMException('Released','AbortError')}
- const merge=r=>{if(r&&/^[a-f0-9]{32}$/.test(r.id)&&r.kind===kind&&Number.isSafeInteger(r.version)&&(items.get(r.id)?.version||0)<=r.version){items.set(r.id,{...items.get(r.id),...r});sequence++}};
+ function project(value){
+  if(kind!=='notes')return value;
+  if(typeof value.text==='string')value.preview=value.text.slice(0,180);
+  if(Array.isArray(value.checklist)){
+   value.checkCount=value.checklist.length;
+   value.doneCount=value.checklist.filter(item=>item.done).length;
+  }
+  return value;
+ }
+ function merge(record){
+  if(!record||!/^[a-f0-9]{32}$/.test(record.id)||record.kind!==kind||!Number.isSafeInteger(record.version))return;
+  const old=items.get(record.id);if(old&&old.version>record.version)return;
+  const {matchPreview,...fields}=record;
+  items.set(record.id,{...(old?.version===record.version?old:null),...project(fields)});sequence++;
+ }
  function draftBase(id,version){
   if(!pendingBases.has(id))pendingBases.set(id,{version,editors:new Set()});
   return pendingBases.get(id);
@@ -17,9 +31,21 @@ export async function createStore(F,kind){
  // Only an acknowledgement of this local draft advances the editor's base.
  const withDraftBase=(record,p)=>{if(p&&record.version===p.version)recordBases.set(record,draftBase(record.id,p.version));return record};
  const editBase=record=>recordBases.get(record)||{version:record.version||0};
- const view=id=>{const p=pending.get(id);return p?withDraftBase({...items.get(id),id,kind,...clone(p.value),version:p.version,deleted:p.deleted,pending:true,state:p.state,error:p.error,unpersisted:!!p.unpersisted,updatedAt:p.updatedAt},p):items.get(id)};
- async function list({q='',cursor=null,range=null,signal}={}){const start=sequence,r=await client.request('list',{method:'POST',signal,body:{kind,q,cursor,...(range?{fromDate:range[0],toDate:range[1],from:new Date(range[0]+'T00:00:00').getTime(),to:new Date(range[1]+'T00:00:00').getTime()}: {})}});if(!live()||signal?.aborted)return null;for(const v of r.records)merge(v);emit();return{...r,records:r.records.map(v=>view(v.id)),start}}
- async function get(id){if(forms.has(id)){const f=forms.get(id);return withDraftBase({id,kind,...clone(f.value),version:f.version,formDraft:true},pending.get(id))}if(pending.has(id))return view(id);const r=await client.request('record',{query:{kind,id}});if(live())merge(r.record);return pending.has(id)?view(id):r.record}
+ const view=id=>{const p=pending.get(id);return p?withDraftBase({...items.get(id),id,kind,...project(clone(p.value)),version:p.version,deleted:p.deleted&&p.state!=='failed'&&p.state!=='conflict',pending:true,state:p.state,error:p.error,unpersisted:!!p.unpersisted,updatedAt:p.updatedAt},p):items.get(id)};
+ async function list({q='',cursor=null,range=null,signal}={}){
+  const start=sequence;
+  const dates=range?{fromDate:range[0],toDate:range[1],...(await import('./model.js')).rangeTimes(range)}:{};
+  const result=await client.request('list',{method:'POST',signal,body:{kind,q,cursor,...dates}});
+  if(!live()||signal?.aborted)return null;
+  for(const record of result.records)merge(record);
+  emit();
+  const records=result.records.map(record=>{
+   const row=view(record.id);
+   return q&&record.matchPreview&&row?.version===record.version&&!row.pending?{...row,matchPreview:record.matchPreview}:row;
+  });
+  return {...result,records,start};
+ }
+ async function get(id){if(pending.get(id)?.deleted){const row=view(id);if(row.deleted)throw Error('This item is being deleted.');return row}if(forms.has(id)){const f=forms.get(id);return withDraftBase({id,kind,...clone(f.value),version:f.version,formDraft:true},pending.get(id))}if(pending.has(id))return view(id);const r=await client.request('record',{query:{kind,id}});if(live())merge(r.record);return pending.has(id)?view(id):r.record}
  async function persist(v,expected){
   if(!local)throw Error('Private device storage is unavailable. Keep this page open and try again.');
   const journalStamp=operationId();
@@ -76,7 +102,9 @@ export async function createStore(F,kind){
      draft.version=r.record.version;
      for(const editorBase of draft.editors)editorBase.version=draft.version;
      const form=forms.get(id);
-     if(form&&form.version===op.version){
+     if(op.deleted&&form){
+      await local.remove(form.id,form);forms.delete(id);
+     }else if(form&&form.version===op.version){
       const next={...form,version:r.record.version};
       if(await persist(next,form))forms.set(id,next);
      }
@@ -92,12 +120,18 @@ export async function createStore(F,kind){
     });
    }catch(error){
     if(!live())break;
-    await commit(async()=>{
-     const current=pending.get(id);if(!current)return;
+    const retryLatest=await commit(async()=>{
+     const current=pending.get(id);if(!current)return false;
+     // A definitive validation rejection cannot have committed. A correction
+     // typed while that request ran gets its own operation at the same version.
+     if([400,422].includes(error.status)&&current.operation&&current.revision>current.operation.revision){
+      const replaced=await replacePending(current,{...current,operation:null,state:'queued',error:''});
+      emit();return replaced;
+     }
      const next={...current,state:[409,410].includes(error.status)?'conflict':'failed',status:error.status||0,error:error.message||'Retry when connected.'};
-     await replacePending(current,next);emit();
-    }).catch(()=>{});
-    break;
+     await replacePending(current,next);emit();return false;
+    }).catch(()=>false);
+    if(!retryLatest)break;
    }
   }}}finally{running=false;emit()}
  }
@@ -107,7 +141,7 @@ export async function createStore(F,kind){
   if(held&&(!held.current()||row!==held.row||forms.get(id)!==held.form))return;
   if(row?.state==='saving')throw Error('Wait for the current save.');
   if(row)await local?.remove(id,row);
-  if(held?.form){await local?.remove(held.form.id,held.form);forms.delete(id)}
+  const form=forms.get(id);if(form){await local?.remove(form.id,form);forms.delete(id)}
   pending.delete(id);pendingBases.delete(id);emit();
  })}
  async function copy(id,value,current){
@@ -132,5 +166,5 @@ export async function createStore(F,kind){
   try{await serial}catch(error){if(!unpersisted())throw error}
   return{lost:unpersisted()};
  }
- return{list,get,save,retry,discard,copy,view,editBase,keepForm,dropForm,localForms:()=>[...forms.values()].map(v=>({id:v.recordId,kind,...clone(v.value),version:v.version,formDraft:true,updatedAt:v.updatedAt})),ready:()=>!!local,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},pending:()=>[...pending.keys()].map(view),snapshot:()=>[...new Set([...items.keys(),...pending.keys()])].map(view).filter(v=>!v.deleted),busy:()=>running||unpersisted()>0,flush,remote:async id=>(await client.request('record',{query:{kind,id}})).record};
+ return{list,get,save,retry,discard,copy,view,editBase,keepForm,dropForm,localForms:()=>[...forms.values()].filter(v=>!pending.get(v.recordId)?.deleted).map(v=>({id:v.recordId,kind,...clone(v.value),version:v.version,formDraft:true,updatedAt:v.updatedAt})),ready:()=>!!local,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},pending:()=>[...pending.keys()].map(view),snapshot:()=>[...new Set([...items.keys(),...pending.keys()])].map(view).filter(v=>!v.deleted),busy:()=>running||unpersisted()>0,flush,remote:async id=>(await client.request('record',{query:{kind,id}})).record};
 }

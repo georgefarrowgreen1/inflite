@@ -1,5 +1,5 @@
 import {createSystemClient,operationId} from '/roof/system-client.js';
-import {addDays,localDay,localInput,parseLocal,zone,pathOf} from './model.js';
+import {addDays,localDay,localInput,parseLocal,zone,pathOf,checkEventRange} from './model.js';
 
 // The handoff is consumed before opening this review. Its delivery lease ends
 // when the app opens; the review belongs to this account and native app episode.
@@ -38,7 +38,7 @@ export function openHiveDraft(F,kind,value,{current,create}){
    else{
     const starts=Number.isFinite(value.start)&&start.value===localInput(value.start)?value.start:parseLocal(start.value);
     const ends=Number.isFinite(value.end)&&end.value===localInput(value.end)?value.end:parseLocal(end.value);
-    if(ends<=starts||ends-starts>366*864e5)throw Error('Choose an end time after the start, within one year.');
+    checkEventRange({start:starts,end:ends});
     Object.assign(initial,{description:content.value,allDay:false,start:starts,end:ends,timezone:starts===value.start&&ends===value.end?value.timezone||zone():zone()});
    }
    saving=true;confirm.disabled=cancel.disabled=true;sheet?.setBusy(true);
@@ -149,7 +149,7 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  if(kind==='calendar'){
   description=field('Description','textarea',value.description,4000);allDay=el('input',{type:'checkbox',checked:value.allDay,'aria-label':'All-day event'});form.append(el('label',{class:'org-check'},allDay,el('span',{text:'All day'})));
   const first=value.allDay?value.startDate:localDay(value.start),last=value.allDay?value.endDate:addDays(first,1);
-  start=field('Starts','datetime-local',value.startLocal??localInput(value.start||new Date(first+'T09:00:00').getTime()));end=field('Ends','datetime-local',value.endLocal??localInput(value.end||new Date(first+'T10:00:00').getTime()));startDate=field('First day','date',value.firstDay??first);endDate=field('Last day','date',value.lastDay??addDays(last,-1));
+  start=field('Starts','datetime-local',value.startLocal??localInput(value.start??new Date(first+'T09:00:00').getTime()));end=field('Ends','datetime-local',value.endLocal??localInput(value.end??new Date(first+'T10:00:00').getTime()));startDate=field('First day','date',value.firstDay??first);endDate=field('Last day','date',value.lastDay??addDays(last,-1));
   form.append(description.closest('label'));form.append(el('p',{class:'org-muted',text:'Times shown in '+zone()+'. All-day dates stay on the selected days.'}));const dates=()=>{start.closest('label').hidden=end.closest('label').hidden=allDay.checked;startDate.closest('label').hidden=endDate.closest('label').hidden=!allDay.checked};allDay.addEventListener('change',dates);dates();
  }
  const linksBox=el('div',{class:'org-links'});form.append(el('div',{class:'org-toolbar'},el('h3',{text:'Linked items'}),button('Link an item',async()=>{const selected=await linkPicker();if(!live()||!selected)return;if(links.length>=12)throw Error('Link up to twelve items.');const {title,...ref}=selected;if(title)labels.set(ref.app+':'+ref.id,title);if(!links.some(r=>JSON.stringify(r)===JSON.stringify(ref)))links.push(ref);paintLinks();changed()})),linksBox);paintLinks();
@@ -167,7 +167,9 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
    if(kind!=='notes')form.reportValidity();
    throw Error('Check the required fields before saving.');
   }
-  return read();
+  const data=read();
+  if(kind==='calendar')checkEventRange(data);
+  return data;
  }
  async function save(){if(!live()||!dirty)return;clearTimeout(timer);const payload=checkedValue(),epoch=editEpoch;await store.save(id,payload,{version:editorBase.version,editorBase});if(kind!=='notes'){if(epoch===editEpoch)await store.dropForm(id);else await keepForm()}if(live()){dirty=epoch!==editEpoch;saveFailed=false;message.textContent='';onSaved();status();if(kind!=='notes'&&!dirty)setEditing(false)}}
  async function keepForm(){const epoch=editEpoch,raw={...value,title:title.value,links:structuredClone(links),...(kind==='people'?{email:email.value,phone:phone.value,organisation:organisation.value,details:text.value}:{description:description.value,allDay:allDay.checked,startLocal:start.value,endLocal:end.value,firstDay:startDate.value,lastDay:endDate.value})};await store.keepForm(id,raw,editorBase.version);if(live()&&epoch===editEpoch){formKept=true;saveFailed=false;status()}}
@@ -182,7 +184,7 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
   });
   try{await writing}catch(error){reportSaveError(error);throw error}
  }
- function close(){if(kind==='notes'){flush().then(()=>{if(live()&&!dirty)home()},()=>{});return}if(!dirty)return home();const h=F.sheet.open({sheet:'organise-unsaved',title:'Keep editing?',body:el('p',{text:'This item has changes that have not been saved.'}),acts:[{label:'Keep editing',run:()=>h.now()},{label:'Keep draft & close',run:async()=>{h.setBusy(true);try{await flush();h.now();home()}catch(e){F.toast(e.message)}finally{h.setBusy(false)}}},{label:'Discard changes',destructive:true,run:async()=>{clearTimeout(timer);await store.dropForm(id);dirty=false;h.now();home()}}]})}
+ function close(){if(kind==='notes'){flush().then(()=>{if(live()&&!dirty)home()},()=>{});return}if(!dirty)return home();const h=F.sheet.open({sheet:'organise-unsaved',title:'Keep editing?',body:el('p',{text:'This item has changes that have not been saved.'}),acts:[{label:'Keep editing',run:()=>h.now()},{label:'Keep draft & close',run:async()=>{h.setBusy(true);try{await flush();h.now();home()}catch(e){F.toast(e.message)}finally{h.setBusy(false)}}},{label:'Discard changes',destructive:true,run:async()=>{clearTimeout(timer);await writing.catch(()=>{});if(!live()||h.closed)return;await store.dropForm(id);dirty=false;h.now();home()}}]})}
  async function reviewConflict(){
   let remote=null;
   try{remote=await store.remote(id)}catch(error){if(error.status!==404)throw error}
@@ -209,7 +211,7 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
     dirty=saveFailed=false;message.textContent='';status();
     if(!h.closed){h.now();F.nav.go('/'+kind+'/#item='+next)}
    })},
-   {label:'Use account version',run:()=>resolve(async()=>{await store.discard(id);h.now();dirty=false;home()})},
+   {label:'Use account version',run:()=>resolve(async()=>{clearTimeout(timer);await writing.catch(()=>{});if(!live()||h.closed)return;await store.discard(id);h.now();dirty=false;home()})},
   ]});
  }
  const retry=button('Retry save',()=>store.retry(id)),review=button('Review account version',reviewConflict),recovery=el('div',{class:'org-recovery',hidden:true},retry,review);

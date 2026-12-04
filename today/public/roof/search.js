@@ -22,6 +22,7 @@
 //   for “q”") in more, last; groups by their best, then order.
 // recents(F) → Entry[]; remember(F, entry); forget(): RECENT, the account's own (a list another account left is
 //   no one's), Mail's only for the admin.
+import { isComposingKey } from './ui.js';
 import { REGISTRY, ownPath, parse } from "./router.js";
 
 const SLOW = 300, MAX = 20, RECENT = "ifl:recent", KEEP = 8, RECENT_SHOWN = 5;
@@ -332,7 +333,7 @@ export function createSearch(F, { chatReady = () => true } = {}) {
       was = q;
       view?.restored?.(last.settled);
     }
-    let queryController=null;
+    let queryController=null, composing=false;
     const run = () => {
       queryController?.abort();queryController=new AbortController();
       const q = input.value.trim(), my = ++gen;
@@ -353,9 +354,17 @@ export function createSearch(F, { chatReady = () => true } = {}) {
         }, { signal: queryController.signal, current });
       }).catch(() => { if (current()) say.textContent = "Search couldn’t finish. Try again."; });
     };
-    input.addEventListener("input", () => { queryController?.abort();gen++;last = null; view?.reset(); list.replaceChildren(); done(-1); say.textContent = ""; clear.hidden = !input.value; clearTimeout(t); waiting = true; t = setTimeout(run, 80); });
+    function queueQuery(event) {
+      queryController?.abort(); gen++; clearTimeout(t);
+      last = null; view?.reset(); list.replaceChildren(); done(-1); say.textContent = ""; clear.hidden = !input.value;
+      waiting = !composing && !event.isComposing;
+      if (waiting) t = setTimeout(run, 80);
+    }
+    input.addEventListener("compositionstart", event => { composing = true; queueQuery(event); });
+    input.addEventListener("compositionend", event => { composing = false; queueQuery(event); });
+    input.addEventListener("input", queueQuery);
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (composing || isComposingKey(e)) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (!opts.length) return;

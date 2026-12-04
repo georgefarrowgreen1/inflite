@@ -125,3 +125,43 @@ test('oversized inbound Mail is rejected and its original is never written', asy
   }
   assert.equal(stored, 0);
 });
+
+test('text bodies decode UTF-8 split inside characters and flush an unfinished sequence', async () => {
+  const { bodyUpTo } = await import('../today/src/body.js');
+  const bytes = Uint8Array.from([...new TextEncoder().encode('é🙂'), 0xc3]);
+  const input = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  });
+  assert.equal(await bodyUpTo({ headers: new Headers(), body: input }, bytes.length), 'é🙂�');
+});
+
+test('interrupted Today submissions return a client error before dispatch', async () => {
+  const { default: worker } = await import('../today/src/index.js');
+  let calls = 0;
+  const env = { ACCOUNT_ORIGIN: 'https://account.inflite.ai', APPS: { fetch() { calls++; } } };
+  const headers = { Origin: 'https://inflite.ai', 'Sec-Fetch-Site': 'same-origin', 'X-Inflite': '1',
+    'Content-Type': 'application/json', 'X-Inflite-Owner': 'ann' };
+  for (const [path, method] of [['/api/prefs', 'PUT'], ['/api/bugs', 'POST'], ['/api/vitals', 'POST'], ['/api/system/actions', 'POST']]) {
+    for (const cancelled of [false, true]) {
+      const controller = new AbortController();
+      const body = new ReadableStream({ start(stream) { if (!cancelled) stream.error(new Error('Connection closed')); } });
+      if (cancelled) controller.abort();
+      const request = new Request('https://inflite.ai' + path, { method, body, headers, duplex: 'half', signal: controller.signal });
+      assert.equal((await worker.fetch(request, env, {})).status, cancelled ? 499 : 400, path);
+    }
+  }
+  assert.equal(calls, 0);
+});
+
+test('direct and same-origin API reads pass their browser origin contract', async () => {
+  const { sameOriginAPI } = await import('../shared/browser-origin.js');
+  const origin = 'https://inflite.ai';
+  for (const [method, headers, expected] of [
+    ['GET', {}, true], ['HEAD', { 'Sec-Fetch-Site': 'none' }, true],
+    ['GET', { Origin: origin }, true], ['GET', { Origin: 'https://other.example' }, false],
+    ['POST', {}, false], ['POST', { Origin: origin, 'Sec-Fetch-Site': 'same-origin' }, true],
+  ]) assert.equal(sameOriginAPI(new Request(origin, { method, headers }), origin), expected);
+});

@@ -1,9 +1,9 @@
 // Calendar-only work stays outside the first-open graph of Notes and People.
-import {addDays,localDay,pathOf,when,zone} from './model.js';
+import {addDays,localDay,pathOf,when,zone,rangeTimes} from './model.js';
 
 async function readFeeds(client,range,{current,refresh,onRefresh}){
  const live=()=>client.live()&&current();
- const body={from:new Date(range[0]+'T00:00:00').getTime(),to:new Date(range[1]+'T00:00:00').getTime()};
+ const body=rangeTimes(range);
  const result=await client.request('calendar-events',{method:'POST',body,current});
  if(!live())return[];
  if(refresh){

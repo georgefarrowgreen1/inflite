@@ -1,6 +1,7 @@
 import { ask, accountCookie, setCookies } from './account.js';
 import { askHiveAccount, fetchHiveAccount, hiveOwnerHeader, HIVE_OWNER_DOMAIN, HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER } from './hive-compat.js';
 import { bodyUpTo } from './body.js';
+import { sameOriginAPI } from '../../shared/browser-origin.js';
 import { hivePage } from './hive-page.js';
 import * as store from './hive-store.js';
 import { handleProjectBriefs } from './hive-project-briefs.js';
@@ -99,9 +100,14 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
   const accountUnavailable = () => json({ error: 'InFlite could not check your account right now. Your work is still saved. Try again shortly.', code: 'account_unavailable' }, 503);
   const accountData = async (response, limit, signal = request.signal) => JSON.parse(await bodyUpTo(response, limit, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) }));
   if (!accountCookie(request)) return json({ error: 'Sign in to InFlite to open Hive.', code: 'sign_in_required' }, 401);
+  if (url.pathname.startsWith('/hive/api/')) {
+    const writing=!['GET','HEAD'].includes(request.method);
+    if (!sameOriginAPI(request,url.origin) || (writing && request.headers.get('X-Inflite')!=='1')) return json({error:'Open Hive on InFlite to continue.',code:'invalid_origin'},403);
+  }
   let view, identityResponse;
   try {
     const result = identityResponse = await account(env, request, { path: 'today/me', timeout: 8000 });
+    if (!result?.ok) result?.body?.cancel().catch(()=>{});
     if (result?.status === 401) { rememberCookies(result); return json({ error: 'Sign in to InFlite to open Hive.', code: 'sign_in_required' }, 401); }
     if (result?.status === 403) { rememberCookies(result); return json({ error: 'Hive is available to InFlite administrators.', code: 'access_denied' }, 403); }
     if (!result?.ok) return accountUnavailable();
@@ -123,6 +129,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     try {
       response = await account(env, request, { path: 'hive/fresh', timeout: 8000 });
       if (response?.ok) proof = await accountData(response, 4096);
+      else response?.body?.cancel().catch(()=>{});
     } catch {}
     if ([401, 403].includes(response?.status) || proof?.fresh === false) { rememberCookies(response); fail('identity_confirmation_required', 'Confirm your identity in InFlite, then try again.', 403); }
     if (!response?.ok || proof?.fresh !== true || !proof.owner) fail('account_unavailable', 'InFlite could not confirm your identity right now. Try again shortly.', 503);
@@ -135,11 +142,12 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       if (env.HIVE_VERIFY_KEY) {
         const response = await fetchHiveAccount(env, 'https://account.inflite.ai/api/hive-admin', { method: 'POST', headers: { Authorization: 'Bearer ' + env.HIVE_VERIFY_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ owner }), redirect: 'manual', signal: AbortSignal.timeout(8000) });
         // A shared service key rejection is not evidence of owner revocation.
-        if (!response.ok) return null;
+        if (!response.ok) { response.body?.cancel().catch(()=>{}); return null; }
         const proof = await accountData(response, 4096);
         return typeof proof?.allowed === 'boolean' ? proof.allowed : null;
       }
       const response = await account(env, request, { path: 'today/me', timeout: 8000 });
+      if (!response?.ok) response?.body?.cancel().catch(()=>{});
       if ([401, 403].includes(response?.status)) { rememberCookies(response); return false; }
       if (!response?.ok) return null;
       const current = await accountData(response, 65536);
@@ -162,11 +170,11 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     }
     if (['GET', 'HEAD'].includes(request.method) && ['/hive/assets/app.js', '/hive/assets/style.css'].includes(url.pathname)) {
       const response = await env.ASSETS.fetch(request);
+      if (request.method==='HEAD') response.body?.cancel().catch(()=>{});
       return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers: { ...headers, 'Content-Type': url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8' } });
     }
     if (!url.pathname.startsWith('/hive/api/')) return json({ error: 'Hive route not found.', code: 'not_found' }, 404);
     const path = url.pathname.slice('/hive/api'.length), method = request.method;
-    if (!['GET', 'HEAD'].includes(method) && (request.headers.get('Origin') !== url.origin || request.headers.get('X-Inflite') !== '1' || (request.headers.has('Sec-Fetch-Site') && request.headers.get('Sec-Fetch-Site') !== 'same-origin'))) fail('invalid_origin', 'Open Hive on InFlite to make this change.', 403);
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
     if (path === '/context/resolve' && method === 'POST') {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
@@ -181,6 +189,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       const callAccount = async options => {
         const response = await account(env, request, { ...options, timeout: 15000 });
         if (response) rememberCookies(response);
+        if (!response?.ok) response?.body?.cancel().catch(()=>{});
         if (response?.status === 401) fail('session_changed', 'Your account changed. Reopen Hive to continue.', 409);
         if (response?.status === 403) fail('access_denied', 'You no longer have access to save this draft.', 403);
         if (response?.status === 409 || response?.status === 410) fail('draft_save_conflict', 'The item or its destination changed. Check the destination before reviewing it again.', response.status);
@@ -214,7 +223,10 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       const complete = async () => {
         const upstream = await account(env, proxyRequest, { path: 'today/hive-ride' + action, method, body: posted && JSON.stringify(posted),
           headers: { 'X-Inflite-Ride-Owner': owner }, timeout: detached ? 25000 : 30000 });
-        if (!upstream || upstream.status >= 500) return json({ error: 'The ride planner is temporarily unavailable. Reopen the watch to check your saved plan.', code: 'ride_unavailable' }, 503);
+        if (!upstream || upstream.status >= 500) {
+          upstream?.body?.cancel().catch(()=>{});
+          return json({ error: 'The ride planner is temporarily unavailable. Reopen the watch to check your saved plan.', code: 'ride_unavailable' }, 503);
+        }
         const result = await accountData(upstream, 256 * 1024, proxyRequest.signal);
         if (!result || typeof result !== 'object' || Array.isArray(result)) return accountUnavailable();
         rememberCookies(upstream);
@@ -287,6 +299,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
         if (url.searchParams.get('stream') !== '1') return json(initial);
         const allowed = async () => {
           const response = await account(env, request, { path: 'today/me', timeout: 8000 });
+          if (!response?.ok) response?.body?.cancel().catch(()=>{});
           if (response?.status === 401 || response?.status === 403) return false;
           if (!response?.ok) return null;
           const current = await accountData(response, 65536);
@@ -338,8 +351,17 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       if (method === 'DELETE') return json(await environments.archiveEnvironment(env, owner, id));
     }
     if (path === '/conversations') {
-      if (method === 'GET') return json({ conversations: await store.listConversations(env, owner, { archived: url.searchParams.get('archived') === '1' }) });
+      if (method === 'GET') {
+        const archived = url.searchParams.get('archived') === '1';
+        if (url.searchParams.get('view') === 'index') return json(await store.listConversationIndex(env, owner, { archived, before: url.searchParams.get('before') }));
+        return json({ conversations: await store.listConversations(env, owner, { archived }) });
+      }
       if (method === 'POST') return json({ conversation: await store.createConversation(env, owner, await input(request)) }, 201);
+    }
+    if (path === '/conversations/search' && method === 'POST') {
+      const body=await input(request,4096);
+      if(typeof body.query!=='string'||typeof body.archived!=='boolean'||(body.before!=null&&typeof body.before!=='string'))fail('invalid_request','Invalid conversation search.');
+      return json(await store.listConversationIndex(env,owner,{archived:body.archived,before:body.before??null,query:body.query}));
     }
     const workspaceMatch = /^\/conversations\/([^/]+)\/workspace-context$/.exec(path);
     if (workspaceMatch) {

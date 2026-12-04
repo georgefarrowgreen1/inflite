@@ -103,7 +103,9 @@ export function createApi({ base = MAIL, onLost = null, onRefused = null, draftO
     settings: () => req("GET", "/api/settings"),
     handback: (code, verifier) => req("POST", "/api/auth/handback", { code, verifier }),
     // (never q: a search is search(), by POST)
-    threads: ({ view, category, address, before } = {}) => req("GET", `/api/threads?${qs({ view, category, address, before })}`),
+    threads: ({ view, category, address, before } = {}) => address
+      ? req("POST", "/api/threads/search", { view, category, address, before })
+      : req("GET", `/api/threads?${qs({ view, category, before })}`),
     search: ({ q, view, category, address, before, count } = {}) => req("POST", "/api/threads/search", { q, view, category, address, before, count: count ? 1 : undefined }),
     thread: (id, { paged, after, signal } = {}) => {
       const query = qs({ paged: paged ? 1 : null, after });

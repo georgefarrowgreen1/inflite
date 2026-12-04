@@ -20,6 +20,18 @@ async function assertCompanyBrand(region) {
   assert.ok(await logo.isVisible());
 }
 
+test('current London weather survives incomplete optional forecasts', async () => {
+  const { londonConditions } = await import('../today/public/about/weather-data.js');
+  const now = 1784988000;
+  const current = { time: now, temperature_2m: 20, weather_code: 0, is_day: 1 };
+  assert.equal(londonConditions(null, now), null);
+  const currentOnly = londonConditions({ current, daily: { time: {} }, hourly: { time: 'unavailable' } }, now);
+  assert.equal(currentOnly.temperature, 20);
+  assert.deepEqual(currentOnly.upcoming, []);
+  const partial = londonConditions({ current, hourly: { time: [1e20, now + 3600], temperature_2m: [15, 21] } }, now);
+  assert.deepEqual(partial.upcoming, [{ time: now + 3600, temperature: 21 }]);
+});
+
 test('installed shell keeps its orb modules offline and leaves public pages on their own release', async () => {
   const events = new Map();
   const self = { location: new URL('/sw.js', origin), addEventListener: (name, handler) => events.set(name, handler) };
@@ -186,6 +198,15 @@ test('public pages and contact form work without signing in, from phone to deskt
     const y = Math.round(box.y + box.height * .43);
     const [r, g, b] = screenshot.data.subarray(4 * (y * screenshot.width + x), 4 * (y * screenshot.width + x) + 3);
     assert.deepEqual([r, g, b], [238, 243, 249], 'the preview paints the app’s solid cloud color');
+    london = { ...forecast, upcoming: [{ time: 1e20, temperature: 9 }, null, forecast.upcoming[0]] };
+    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => document.querySelector('#preview-weather [data-weather-hours]').lastElementChild.hidden);
+    assert.ok(await weather.getByText('Rain · Windy', { exact: true }).isVisible());
+    london = { ...forecast, upcoming: null, temperature: 13 };
+    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => document.querySelector('#preview-weather [data-weather-temperature]').textContent === '13°');
+    assert.ok(await weather.getByText('Rain · Windy', { exact: true }).isVisible());
+    assert.equal(await weather.locator('[data-weather-hours] > :visible').count(), 1);
     london = null;
     await page.evaluate(() => dispatchEvent(new Event('online')));
     await weather.getByText('Weather unavailable', { exact: true }).waitFor();
@@ -279,8 +300,6 @@ test('public pages and contact form work without signing in, from phone to deskt
       await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
       const violations = await page.evaluate(async () => (await axe.run(document, {
         runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
-        // Page zoom is locked by the owner's explicit preference.
-        rules: { 'meta-viewport': { enabled: false } },
       })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })));
       assert.deepEqual(violations, []);
     }
@@ -417,6 +436,16 @@ test('public pages and contact form work without signing in, from phone to deskt
       await sheet.waitFor({ state: 'hidden' });
     }
     await motion.close();
+
+    const missing = await context.newPage();
+    await missing.clock.install();
+    await missing.goto(site + '/404.html');
+    await missing.clock.fastForward(13_000);
+    assert.equal(await missing.locator('main').count(), 1);
+    assert.equal(await missing.locator('#sessionState').count(), 0);
+    assert.ok(await missing.getByRole('heading', { name: 'A little off course.' }).isVisible());
+    assert.ok(await missing.getByRole('button', { name: 'Go back' }).isVisible());
+    await missing.close();
 
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);

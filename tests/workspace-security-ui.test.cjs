@@ -367,3 +367,35 @@ test('cold record search opens the exact contact and Back restores the filtered 
     await clean();
   } finally { await ctx.close(); }
 });
+
+test('global Search waits for committed input before contacting app providers',async()=>{
+ const {ctx,page,clean}=await open();
+ try{
+  await page.evaluate(()=>{
+   audit.queries=[];
+   audit.F.search.provide({id:'composed-query',group:'Notes',search(query){
+    audit.queries.push(query);
+    return [{title:query,app:'notes',run(){audit.runs.push('opened')}}];
+   }});
+   audit.F.search.open();
+  });
+  const input=page.getByRole('combobox',{name:'Search everything'});
+  await input.evaluate(field=>{
+   field.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+   field.value='とう';
+   field.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+   field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,isComposing:true}));
+  });
+  await page.waitForTimeout(170);
+  assert.deepEqual(await page.evaluate(()=>audit.queries),[]);
+  assert.deepEqual(await page.evaluate(()=>audit.runs),[]);
+  await input.evaluate(field=>{
+   field.value='東京';
+   field.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+   field.dispatchEvent(new InputEvent('input',{bubbles:true}));
+  });
+  await page.getByRole('option').filter({hasText:'東京'}).first().waitFor();
+  assert.deepEqual(await page.evaluate(()=>audit.queries),['東京']);
+  await clean();
+ }finally{await ctx.close()}
+});

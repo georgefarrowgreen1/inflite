@@ -4,6 +4,7 @@ import { appFetch } from './apps.js';
 import { geoOf } from './account.js';
 import { fetchUpstream } from './upstream.js';
 import { bodyUpTo } from './body.js';
+import { sameOriginAPI } from '../../shared/browser-origin.js';
 
 const PREFIX = /^\/(settings\/account|auth|account)(?=\/|$)/;
 const SAFE = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -37,9 +38,7 @@ export async function identity(request, env) {
   const api = path.startsWith('/api/'), read = request.method === 'GET' || request.method === 'HEAD';
   if (settings && (api || !read)) return fail(404, 'Use the account API for account actions.');
   if ((!read && !api) || (api && !path.startsWith('/api/account/'))) return fail(404, 'That identity action was not found.');
-  if (!read && request.headers.get('Origin') !== url.origin) return fail(403, 'That request didn’t come from InFlite.');
-  const site = request.headers.get('Sec-Fetch-Site');
-  if (api && site && site !== 'same-origin' && !(read && site === 'none')) return fail(403, 'That request didn’t come from InFlite.');
+  if (api && !sameOriginAPI(request, url.origin)) return fail(403, 'That request didn’t come from InFlite.');
   const page = read && (path === '/' || path === '/index.html');
   const embedded = settings && read && path === "/" && url.search === "?embed=1";
   const unavailable = status => page ? unavailablePage(request, role, status, embedded) : fail(status, 'Sign-in could not be reached. Please try again.');
@@ -77,14 +76,19 @@ export async function identity(request, env) {
     }
     const out = new Headers(response.headers);
     for (const name of ['Access-Control-Allow-Origin', 'Access-Control-Allow-Credentials', 'Access-Control-Allow-Headers', 'Access-Control-Allow-Methods', 'Service-Worker-Allowed']) out.delete(name);
-    if (api) out.set('Cache-Control', 'private, no-store');
-    if ([301, 302, 303, 307, 308].includes(response.status)) {
+    const redirect = [301, 302, 303, 307, 308].includes(response.status);
+    const document = /^text\/html(?:;|$)/i.test(out.get('Content-Type') || '');
+    if (api || page || document || redirect || out.has('Set-Cookie')) {
+      out.set('Cache-Control', 'private, no-store');
+      for (const name of ['CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control', 'Surrogate-Control']) out.delete(name);
+    }
+    if (redirect) {
       response.body?.cancel().catch(() => {});
       const location = publicLocation(out.get('Location'), upstreamURL);
       if (!location) return fail(502, 'That identity destination is unavailable.');
       out.set('Location', location); return new Response(null, { status: response.status, headers: out });
     }
-    if (embedded && response.ok && /^text\/html(?:;|$)/i.test(out.get("Content-Type") || "")) {
+    if (embedded && response.ok && document) {
       const policy = out.get("Content-Security-Policy") || "";
       if (/(?:^|;\s*)frame-ancestors 'none'(?=;|$)/.test(policy)) {
         out.set("Content-Security-Policy", policy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"));

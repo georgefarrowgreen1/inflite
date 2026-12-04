@@ -77,6 +77,8 @@ const AGG = `thread_id, MAX(MAX(date), MAX(COALESCE(bumped_at, 0))) AS last, MAX
   SUM(folder = 'inbox' AND unread = 1) AS unread, MAX(starred) AS starred, MAX(has_attachments) AS atts,
   SUM(folder = 'inbox') AS inbox, MIN(COALESCE(category, 'people')) AS category, MAX(COALESCE(snooze_until, 0)) AS snooze`;
 
+const THREAD_STATS = `${AGG}, MAX(folder != 'sent' AND COALESCE(unsub, '') != '') AS can_unsub`;
+
 // Which conversations a list holds (its view, People or Updates, an address, a search: sp, the list's own asking), as
 // what's read of each message (where) and what each conversation as a whole must have (having), its values bound by bind
 function listFilter(sp, bind, now) {
@@ -129,7 +131,7 @@ const binder = (params) => (v) => {
 export async function listThreads(env, url) {
   // (count=1: how many conversations it finds, for the searches offered beside one that finds none; up to 999)
   const counting = url.searchParams.get("count") === "1";
-  const before = Number(url.searchParams.get("before")) || null;
+  const before = url.searchParams.get("before");
   const limit = Math.max(1, Math.min(Math.floor(Number(url.searchParams.get("limit"))) || 40, 100));
   // The source picker deliberately reads only thread titles, IDs and dates.
   // In particular this path never looks up a draft, snippet, sender or body.
@@ -148,7 +150,19 @@ export async function listThreads(env, url) {
   const params = [];
   const bind = binder(params);
   const { view, category, address, q, intent, trashSearch, where, scope, having } = listFilter(url.searchParams, bind, now);
-  if (before) having.push(`MAX(MAX(date), MAX(COALESCE(bumped_at, 0))) < ${bind(before)}`);
+  // Later is ordered by wake time; inbox and search by activity. The thread ID
+  // breaks ties so a full page ending at a shared timestamp cannot skip rows.
+  const later = view === "later" && !q;
+  const activity = "MAX(MAX(date), MAX(COALESCE(bumped_at, 0)))";
+  const cursor = /^(-?\d{1,16}):([\w-]{1,128})$/.exec(before || "");
+  if (cursor) {
+    const order = later ? "MAX(COALESCE(snooze_until, 0))" : activity;
+    const at = bind(Number(cursor[1])), id = bind(cursor[2]);
+    having.push(`(${order} ${later ? ">" : "<"} ${at} OR (${order} = ${at} AND thread_id > ${id}))`);
+  } else if (Number.isFinite(Number(before)) && Number(before) > 0) {
+    // Clients from before compound cursors sent the last activity time.
+    having.push(`${activity} < ${bind(Number(before))}`);
+  }
 
   if (counting) {
     const row = await env.DB.prepare(
@@ -160,8 +174,8 @@ export async function listThreads(env, url) {
     return { count: row?.n || 0 };
   }
   const { results: groups } = await env.DB.prepare(
-    `SELECT ${AGG} FROM messages WHERE ${scope} AND thread_id IS NOT NULL GROUP BY thread_id
-     ${having.length ? `HAVING ${having.join(" AND ")}` : ""} ORDER BY ${view === "later" && !q ? "snooze ASC" : "last DESC"} LIMIT ${bind(limit + 1)}`
+    `SELECT ${THREAD_STATS} FROM messages WHERE ${scope} AND thread_id IS NOT NULL GROUP BY thread_id
+     ${having.length ? `HAVING ${having.join(" AND ")}` : ""} ORDER BY ${later ? "snooze ASC" : "last DESC"}, thread_id ASC LIMIT ${bind(limit + 1)}`
   )
     .bind(...params)
     .all();
@@ -179,7 +193,8 @@ export async function listThreads(env, url) {
     drafts = results.map(rowToSummary);
   }
   const followups = view === "all" && !before && !q && !address && category === "people" ? await dueFollowups(env) : [];
-  return { threads, drafts, hasMore, ...(followups.length && {followups}) };
+  const last = page.at(-1);
+  return { threads, drafts, hasMore, ...(hasMore && { nextBefore: `${later ? last.snooze : last.last}:${last.thread_id}` }), ...(followups.length && {followups}) };
 }
 
 // Mark All as Read: every conversation in a list (list: its view, category, address and search, as listThreads is asked),
@@ -196,54 +211,61 @@ export async function readAll(env, list) {
     .run();
 }
 
-// Each conversation as the list shows it: its latest message, who's in it (newest first), and its state.
-async function threadsFrom(env, groups, where, now) {
-  if (!groups.length) return [];
-  const ids = groups.map((g) => g.thread_id);
-  const ph = ids.map((_, i) => `?${i + 1}`).join(",");
-  const { results: rows } = await env.DB.prepare(
-    `SELECT * FROM messages WHERE thread_id IN (${ph}) AND ${where} ORDER BY date DESC`
-  )
-    .bind(...ids)
-    .all();
-  const byThread = new Map();
-  for (const r of rows) {
-    if (!byThread.has(r.thread_id)) byThread.set(r.thread_id, []);
-    byThread.get(r.thread_id).push(r);
-  }
-  return groups.map(g => summarizeThread(g, byThread.get(g.thread_id) || [], now));
+// Send one narrow row per participant to the Worker, in the same newest-first
+// order that Mail displays. Long threads can contain thousands of messages
+// from the same two people.
+function participantQuery(where) {
+  return `SELECT thread_id, folder, from_name, from_email, mailbox FROM (
+    SELECT thread_id, folder, from_name, from_email, mailbox, date, id,
+      ROW_NUMBER() OVER (PARTITION BY thread_id, (folder = 'sent'), from_email ORDER BY date DESC, id DESC) AS position
+    FROM messages WHERE ${where}
+  ) WHERE position = 1 ORDER BY date DESC, id DESC`;
 }
 
-function summarizeThread(g, msgs, now) {
-    const latest = msgs[0];
-    const incoming = msgs.find((m) => m.folder !== "sent") || latest;
-    const people = [];
-    for (const m of msgs) {
-      const who = m.folder === "sent" ? { name: "You", email: m.from_email, me: true } : { name: m.from_name, email: m.from_email };
-      if (!people.some((p) => p.email === who.email && !!p.me === !!who.me)) people.push(who);
-    }
-    return {
-      id: g.thread_id,
-      subject: cleanSubject(latest?.subject) || "(No Subject)",
-      latest: latest ? rowToBrief(latest) : null,
-      // (its newest message, whose frame InFlite's reader starts on the tap, beside asking for the conversation)
-      latestId: latest?.id || null,
-      from: incoming ? { name: incoming.from_name || "", email: incoming.from_email || "" } : null,
-      people,
-      count: g.n,
-      unread: g.unread || 0,
-      starred: !!g.starred,
-      hasAttachments: !!g.atts,
-      category: g.category || "people",
-      done: !g.inbox,
-      trashed: latest?.folder === "trash",
-      snoozeUntil: g.snooze > now ? g.snooze : null,
-      mailbox: incoming?.mailbox || null,
-      // (the sender says how to stop: Unsubscribe can be offered)
-      canUnsub: !!msgs.find((m) => m.folder !== "sent" && m.unsub),
-      date: g.latest ?? g.last,
-      sort: g.last,
-    };
+async function threadsFrom(env, groups, where, now) {
+  if (!groups.length) return [];
+  const ids = groups.map(g => g.thread_id);
+  const params = ids.map((_, i) => `?${i + 1}`);
+  const [latest, participants] = await env.DB.batch([
+    env.DB.prepare(`WITH requested(thread_id) AS (VALUES ${params.map(p => `(${p})`).join(",")})
+      SELECT m.* FROM requested JOIN messages m ON m.id = (
+        SELECT id FROM messages WHERE thread_id = requested.thread_id AND ${where} ORDER BY date DESC, id DESC LIMIT 1
+      )`).bind(...ids),
+    env.DB.prepare(participantQuery(`thread_id IN (${params.join(",")}) AND ${where}`)).bind(...ids),
+  ]);
+  const latestByThread = new Map(latest.results.map(m => [m.thread_id, m]));
+  const byThread = new Map();
+  for (const row of participants.results) {
+    if (!byThread.has(row.thread_id)) byThread.set(row.thread_id, []);
+    byThread.get(row.thread_id).push(row);
+  }
+  return groups.map(g => summarizeThread(g, latestByThread.get(g.thread_id), byThread.get(g.thread_id) || [], now));
+}
+
+function summarizeThread(g, latest, participants, now) {
+  const incoming = participants.find(m => m.folder !== "sent") || latest;
+  return {
+    id: g.thread_id,
+    subject: cleanSubject(latest?.subject) || "(No Subject)",
+    latest: latest ? rowToBrief(latest) : null,
+    latestId: latest?.id || null,
+    from: incoming ? { name: incoming.from_name || "", email: incoming.from_email || "" } : null,
+    people: participants.map(m => m.folder === "sent"
+      ? { name: "You", email: m.from_email, me: true }
+      : { name: m.from_name, email: m.from_email }),
+    count: g.n,
+    unread: g.unread || 0,
+    starred: !!g.starred,
+    hasAttachments: !!g.atts,
+    category: g.category || "people",
+    done: !g.inbox,
+    trashed: latest?.folder === "trash",
+    snoozeUntil: g.snooze > now ? g.snooze : null,
+    mailbox: incoming?.mailbox || null,
+    canUnsub: !!g.can_unsub,
+    date: g.latest,
+    sort: g.last,
+  };
 }
 
 const THREAD_PAGE = 24;
@@ -272,35 +294,22 @@ export async function getThreadPage(env, id, cursor) {
 }
 
 export async function getThread(env, id, { paged = false } = {}) {
-  const [active, reminder] = await Promise.all([
-    env.DB.prepare(`SELECT * FROM messages WHERE thread_id = ?1 AND ${activeThread} ${threadOrder}`).bind(id).all(),
-    env.DB.prepare("SELECT due,message_id FROM mail_followups WHERE thread_id=?").bind(id).first(),
+  // A conversation containing only trashed messages opens in Trash. Use
+  // the same visible set for all four reads in one D1 snapshot.
+  const visible = `thread_id = ?1 AND folder != 'drafts' AND (folder != 'trash' OR NOT EXISTS (
+    SELECT 1 FROM messages WHERE thread_id = ?1 AND ${activeThread}
+  ))`;
+  const [groups, participants, page, reminders] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${THREAD_STATS} FROM messages WHERE ${visible} GROUP BY thread_id`).bind(id),
+    env.DB.prepare(participantQuery(visible)).bind(id),
+    env.DB.prepare(`SELECT * FROM messages WHERE ${visible} ${threadOrder}${paged ? ` LIMIT ${THREAD_PAGE + 1}` : ""}`).bind(id),
+    env.DB.prepare("SELECT due,message_id FROM mail_followups WHERE thread_id=?").bind(id),
   ]);
-  let { results } = active;
-  // (a conversation that's all in the trash is shown from there)
-  if (!results.length) {
-    ({ results } = await env.DB.prepare(`SELECT * FROM messages WHERE thread_id = ?1 AND ${trashedThread} ${threadOrder}`)
-      .bind(id)
-      .all());
-  }
-  if (!results.length) return null;
-  const t = summarizeThread(
-      {
-        thread_id: id,
-        last: results[0].date,
-        latest: results[0].date,
-        n: results.length,
-        unread: results.filter((r) => r.folder === "inbox" && r.unread).length,
-        starred: results.some((r) => r.starred) ? 1 : 0,
-        atts: results.some((r) => r.has_attachments) ? 1 : 0,
-        inbox: results.filter((r) => r.folder === "inbox").length,
-        category: results.some((r) => (r.category || "people") === "people") ? "people" : "updates",
-        snooze: Math.max(0, ...results.map((r) => r.snooze_until || 0)),
-      }, results,
-    Date.now()
-  );
-  const messages = paged ? pageMessages(results, t.trashed) : { messages: results.map(rowToSummary) };
-  return { ...t, reminder, timeChange: results[0].dismissed_time ? null : proposedTime(results[0]), ...messages };
+  const latest = page.results[0];
+  if (!latest) return null;
+  const t = summarizeThread(groups.results[0], latest, participants.results, Date.now());
+  const messages = paged ? pageMessages(page.results, t.trashed) : { messages: page.results.map(rowToSummary) };
+  return { ...t, reminder: reminders.results[0] || null, timeChange: latest.dismissed_time ? null : proposedTime(latest), ...messages };
 }
 
 // What can be done to a whole conversation.

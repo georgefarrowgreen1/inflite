@@ -18,7 +18,7 @@ import { rideReceiptStorageReady } from "./hive-ride-receipts.js";
 // /weather/, /fitness/, /markets/: the hub, today/src/hub.js), and Mail in a frame at /mail/ (today/src/mailhost.js);
 // wrangler.toml sends those paths here before the assets.
 import { assetBuild } from "../../shared/asset-build.js";
-import { sameOriginPost } from "../../shared/browser-origin.js";
+import { sameOriginAPI, sameOriginPost } from "../../shared/browser-origin.js";
 import { ask, setCookies } from "./account.js";
 import { appFetch } from "./apps.js";
 import { isHubPath, hub } from "./hub.js";
@@ -128,7 +128,10 @@ const worker = {
       const publicPage = /^\/(about|contact)(?:\/(?:index\.html)?)?$/.exec(url.pathname);
       if (publicPage) return Response.redirect("https://inflite.ai/" + publicPage[1] + "/", 301);
     }
-    if (url.pathname === "/_errors/404" && ["GET", "HEAD"].includes(request.method)) return renderNotFound(request, env);
+    if (url.pathname === "/_errors/404" && ["GET", "HEAD"].includes(request.method)) {
+      try { return await renderNotFound(request, env); }
+      catch { return new Response(request.method === "HEAD" ? null : "Not found.", { status: 404, headers: SAFE }); }
+    }
     if (usesLocalMailFixture(env) && ["/", "/index.html"].includes(url.pathname) && ["GET", "HEAD"].includes(request.method)) return roofPage(request, env);
     if (url.pathname === "/version" && request.method === "GET") return version(env, request);
     if (/^\/(calendar|notes|people)(?:\/|$)/.test(url.pathname)) return organisePage(request,env);
@@ -155,6 +158,7 @@ const worker = {
       if (url.pathname === "/api/status-banner") return await statusBanner(request, env, url);
       return await api(request, env, url);
     } catch (err) {
+      if (request.signal.aborted) return refuse(499, "Request cancelled.");
       console.error("today request failed");
       // (words only: never what went wrong inside)
       return refuse(500, SAID.wrong);
@@ -185,10 +189,12 @@ async function statusBanner(request, env, url) {
 async function bugReport(request, env) {
   if (request.method !== "POST") return refuse(405, "Today doesn’t do that.");
   if (!sameOriginPost(request)) return refuse(403, SAID.notToday);
-  const body = await bodyUpTo(request, 3 * 12000);
+  let body;
+  try { body = await bodyUpTo(request, 3 * 12000); }
+  catch { return refuse(request.signal.aborted ? 499 : 400, "The report could not be read."); }
   if (body === null || body.length > 12000) return refuse(413, "That’s too much to send.");
   const res = await ask(env, request, { method: "POST", path: "bugs", body, timeout: 8000 });
-  if (!res) return refuse(502, "The report couldn’t be sent just now.");
+  if (!res) return refuse(request.signal.aborted ? 499 : 502, "The report couldn’t be sent just now.");
   try {
     const text = await bodyUpTo(res, 32 * 1024, {signal:AbortSignal.any([request.signal, AbortSignal.timeout(8000)])});
     if (text && (res.status < 300 || res.status >= 400)) return json(JSON.parse(text), res.status);
@@ -202,19 +208,10 @@ async function vitals(request, env, ctx) {
   const none = (status = 204) => new Response(null, { status, headers: { ...SAFE } });
   if (request.method !== "POST") return none(405);
   if (!sameOriginPost(request)) return none(403);
-  // (a few hundred bytes at most: more refused by what it says it is before it's read, and never read past)
-  if (!(Number(request.headers.get("Content-Length") || 0) <= 600)) return none(413);
-  let body = "";
-  if (request.body) {
-    const reader = request.body.getReader(), dec = new TextDecoder();
-    for (let n = 0; ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if ((n += value.byteLength) > 600) { reader.cancel().catch(() => {}); return none(413); }
-      body += dec.decode(value, { stream: true });
-    }
-    body += dec.decode();
-  }
+  let body;
+  try { body = await bodyUpTo(request, 600); }
+  catch { return none(request.signal.aborted ? 499 : 400); }
+  if (body === null) return none(413);
   const go = ask(env, request, { method: "POST", path: "vitals", body, timeout: 5000 }).then(res => res?.body?.cancel()).catch(() => null);
   if (ctx?.waitUntil) ctx.waitUntil(go); else await go;
   return none();
@@ -225,12 +222,17 @@ async function api(request, env, url) {
 
   // Same-site pages elsewhere on inflite.ai carry the account's cookie too, so only Today's own pages are answered: a
   // GET from its own page, or one typed or opened from the Home Screen (none); anything else only from its own page.
-  const site = request.headers.get("Sec-Fetch-Site");
-  if (site && !(site === "same-origin" || (read && site === "none"))) return refuse(403, SAID.notToday);
+  if (!sameOriginAPI(request, url.origin)) {
+    // An older client can supply a stale Origin for its anonymous Today cards.
+    // Pass only the credential-free same-origin read to the account adapter.
+    const anonymousCards = method === "GET" && url.pathname === "/api/today" &&
+      request.headers.get("Sec-Fetch-Site") === "same-origin" &&
+      !request.headers.has("Cookie") && !request.headers.has("Authorization");
+    if (!anonymousCards) return refuse(403, SAID.notToday);
+  }
   if (!read) {
     // (a custom header, which a browser won't send to another site without asking it first: CSRF protection, as Mail's)
     if (request.headers.get("X-Inflite") !== "1") return refuse(403, SAID.header);
-    if (request.headers.get("Origin") !== url.origin) return refuse(403, SAID.notToday);
   }
 
   const route = ROUTES[`${method} ${url.pathname}`];
@@ -238,7 +240,8 @@ async function api(request, env, url) {
 
   let body = null;
   if (!read) {
-    body = await bodyUpTo(request, MAX_BODY);
+    try { body = await bodyUpTo(request, MAX_BODY); }
+    catch { return refuse(request.signal.aborted ? 499 : 400, "The request could not be read."); }
     if (body === null) return refuse(413, "That’s too much to send.");
     if (!body) body = "{}";
   }

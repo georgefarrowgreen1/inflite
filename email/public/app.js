@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.26.1";
+  const BUILD = "2.26.2";
   // (what's new in it, said once it's in)
-  const NEWS = "Check a reply with Hive to see outstanding questions and new promises before sending.";
+  const NEWS = "Scroll through every conversation in Later and search Mail privately.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
@@ -1683,9 +1683,11 @@ const IFL = (() => {
       me: () => req("GET", "/api/me"),
       version: () => req("GET", "/api/version"),
       counts: () => req("GET", "/api/counts"),
-      threads: ({ view, category, address, q, before }) => req("GET", `/api/threads?${qs({ view, category, address, q, before })}`),
+      threads: ({ view, category, address, q, before }) => q || address
+        ? req("POST", "/api/threads/search", { view, category, address, q, before })
+        : req("GET", `/api/threads?${qs({ view, category, before })}`),
       // (how many conversations a search finds: { count })
-      count: (q) => req("GET", `/api/threads?${qs({ view: "all", q, count: 1 })}`),
+      count: (q) => req("POST", "/api/threads/search", { view: "all", q, count: 1 }),
       thread: (id) => req("GET", `/api/threads/${id}`),
       threadAction: (id, body) => req("POST", `/api/threads/${id}`, body),
       threadBatch: (body) => req("POST", "/api/threads/batch", body),
@@ -1697,7 +1699,7 @@ const IFL = (() => {
       pushUnsubscribe: (endpoint) => req("POST", "/api/push/unsubscribe", { endpoint }),
       message: (id) => req("GET", `/api/messages/${id}`),
       remove: (id) => req("DELETE", `/api/messages/${id}`),
-      contacts: (q) => req("GET", `/api/contacts?${qs({ q })}`),
+      contacts: (q) => req("POST", "/api/contacts/find", { q }),
       send: (payload, opts) => writeDraft("/api/send", payload, opts),
       // (which of these, by the outbox's names for them, went after all: { sent })
       sent: (keys) => req("GET", `/api/sends?${qs({ keys: keys.join(",") })}`),
@@ -1706,7 +1708,7 @@ const IFL = (() => {
       settings: () => req("GET", "/api/settings"),
       saveSettings: (patch) => req("PATCH", "/api/settings", patch),
       spot: (id, body) => req("POST", `/api/spots/${encodeURIComponent(id)}`, body),
-      checkAddress: (local) => req("GET", `/api/addresses/check?${qs({ local })}`),
+      checkAddress: (local) => req("POST", "/api/addresses/check", { local }),
       createAddress: (body) => req("POST", "/api/addresses", body),
       updateAddress: (email, patch) => req("PATCH", `/api/addresses/${encodeURIComponent(email)}`, patch),
       deleteAddress: (email) => req("DELETE", `/api/addresses/${encodeURIComponent(email)}`),
@@ -1805,6 +1807,7 @@ const IFL = (() => {
     threads: [],
     drafts: [],
     hasMore: false,
+    nextBefore: null,
     loading: false,
     loadingMore: false,
     searching: false,
@@ -2680,6 +2683,7 @@ const IFL = (() => {
     S.threads = [];
     S.drafts = [];
     S.hasMore = false;
+    S.nextBefore = null;
     els.listScroll.scrollTop = 0;
     loadList();
     renderListChrome();
@@ -2739,7 +2743,7 @@ const IFL = (() => {
     renderFooter();
     try {
       const last = S.threads[S.threads.length - 1];
-      const params = { ...listAsk(), before: more && last ? last.sort ?? last.date : undefined };
+      const params = { ...listAsk(), before: more && last ? S.nextBefore ?? last.sort ?? last.date : undefined };
       // (the first page, asked for on opening alongside everything else)
       const early = S.prefetch && JSON.stringify(S.prefetch.params) === JSON.stringify(params) ? S.prefetch.res : null;
       S.prefetch = null;
@@ -2752,18 +2756,23 @@ const IFL = (() => {
         return false;
       }
       if (more) {
-        S.threads = S.threads.concat(res.threads);
+        const shown = new Set(S.threads.map(t => t.id));
+        S.threads = S.threads.concat(res.threads.filter(t => !shown.has(t.id)));
         S.hasMore = res.hasMore;
+        S.nextBefore = res.nextBefore;
       } else {
         const known = new Set(S.threads.map((t) => `${t.id}:${t.date}`));
         S.newIds = quiet && S.threads.length ? new Set(res.threads.filter((t) => !known.has(`${t.id}:${t.date}`)).map((t) => t.id)) : new Set();
         // (older pages already loaded are kept: not one that's now in this page, moved up as a reply came in it)
         const oldest = res.threads[res.threads.length - 1];
         const fresh = new Set(res.threads.map((t) => t.id));
-        const older = quiet && oldest && res.hasMore ? S.threads.filter((t) => !fresh.has(t.id) && (t.sort ?? t.date) < (oldest.sort ?? oldest.date)) : [];
+        const rank = S.view === "later" && !S.query ? t => -t.snoozeUntil : t => t.sort ?? t.date;
+        const overlap = oldest && S.threads.some(t => t.id === oldest.id);
+        const older = quiet && overlap && res.hasMore ? S.threads.filter(t => !fresh.has(t.id)
+          && (rank(t) < rank(oldest) || (rank(t) === rank(oldest) && t.id > oldest.id))) : [];
         S.threads = res.threads.concat(older);
         S.drafts = res.drafts || [];
-        if (!older.length) S.hasMore = res.hasMore;
+        if (!older.length) { S.hasMore = res.hasMore; S.nextBefore = res.nextBefore; }
         S.listErr = null;
       }
       S.updatedAt = Date.now();

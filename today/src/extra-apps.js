@@ -58,5 +58,6 @@ export async function extraApp(request, env) {
       return new Response(JSON.stringify(data), { status: res.status, headers: out });
     } catch { return fail(request.signal.aborted ? 499 : 502); }
   }
-  return new Response(res.body, { status: res.status, headers: out });
+  if (request.method === "HEAD") res.body?.cancel().catch(() => {});
+  return new Response(request.method === "HEAD" ? null : res.body, { status: res.status, headers: out });
 }

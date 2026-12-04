@@ -17,6 +17,7 @@ import { roofOn, appsOn, modOf, filesOf, roofPage, retireWorker } from "./roof.j
 import { appFetch } from "./apps.js";
 import { bodyUpTo } from "./body.js";
 import { fetchUpstream } from "./upstream.js";
+import { sameOriginAPI } from "../../shared/browser-origin.js";
 
 // each hub path to the host that serves it: `app` names the vars (<APP>_ORIGIN, the origin spoken as: the app's public
 // address; <APP>_VIA, where to connect, the same in production and a local pass-through in tests), `under` where its
@@ -145,9 +146,7 @@ export async function hub(request, env, ctx) {
     // Same-site pages elsewhere on inflite.ai carry the account's cookie too, so only this site's own pages are
     // answered: a GET from its own page, or one typed or opened from the Home Screen (none); anything else only from
     // its own page, saying so (Origin). (No Sec-Fetch-Site at all: a browser from before it, as api() takes them.)
-    const site = request.headers.get("Sec-Fetch-Site");
-    if (site && !(site === "same-origin" || (read && site === "none"))) return refuse(403, SAID.notHub);
-    if (!read && request.headers.get("Origin") !== url.origin) return refuse(403, SAID.notHub);
+    if (!sameOriginAPI(request, url.origin)) return refuse(403, SAID.notHub);
     if (!env[`${app}_ORIGIN`]) return refuse(503, SAID.notReady);
     return forward(env, request, { app, path: p + url.search, api: true });
   }
@@ -183,7 +182,8 @@ export async function forward(env, request, { app, path, api = false }) {
   // the app's cap before any goes on; binary photos, voice and .fit files stay bytes)
   let body = null;
   if (api && !read && request.body) {
-    body = await bodyUpTo(request, CAPS[app], { raw: true });
+    try { body = await bodyUpTo(request, CAPS[app], { raw: true }); }
+    catch { return refuse(request.signal.aborted ? 499 : 400, "The request could not be read."); }
     if (body === null) return refuse(413, SAID.big);
   }
   // Fitness searches for up to 75 seconds. Leave time for the result to cross the hub
@@ -194,20 +194,33 @@ export async function forward(env, request, { app, path, api = false }) {
     // (written out, never resolved against the app's address: a path that starts // is still a path there)
     res = await fetchUpstream((u, init) => appFetch(env, u, init), `${new URL(via).origin}${path}`, { method, headers: h, body, redirect: "manual" }, { signal: request.signal, timeout: planningLoop ? 85000 : 30000 });
   } catch (e) {
+    if (request.signal.aborted) return refuse(499, "Request cancelled.");
     if (planningLoop && e?.name === "TimeoutError") return refuse(504, "Route planning took too long. Try finding new loops again.");
     console.error("hub", app, "upstream failed");
     return refuse(502, SAID.down);
   }
-  return answer(res, env, { api, here: url.origin, from: `${new URL(as).origin}${path}`, base: Object.keys(PAGES).find((k) => PAGES[k].app === app) });
+  return answer(res, env, { api, head: method === "HEAD", authenticated: h.has("Cookie") || h.has("Authorization"), here: url.origin, from: `${new URL(as).origin}${path}`, base: Object.keys(PAGES).find((k) => PAGES[k].app === app) });
 }
 
 // The app's answer, with the hub's rules on it (spec §3.7): only the account's cookie set, and only by an API; no outside
 // beacon allowed by its CSP or left in its page; never sniffed; pages not indexed (the apps' own addresses are); a page
 // marked as the hub's, with InFlite's manifest and icon, and kept by the browser only to be checked again.
-function answer(res, env, { api, here, from, base }) {
+function answer(res, env, { api, head, authenticated, here, from, base }) {
   const h = new Headers(res.headers);
   h.delete("Set-Cookie");
   const cookies = api ? setCookiesOf(res).filter((c) => /^\s*(__Secure-)?account=/.test(c)) : [];
+  if (api) {
+    // App-host CORS and CDN instructions do not grant access at the hub.
+    h.delete("Access-Control-Allow-Origin");
+    h.delete("Access-Control-Allow-Credentials");
+    h.set("Cross-Origin-Resource-Policy", "same-origin");
+    if (authenticated || cookies.length) {
+      h.set("Cache-Control", "private, no-store");
+      for (const name of ["CDN-Cache-Control", "Cloudflare-CDN-Cache-Control", "Surrogate-Control"]) h.delete(name);
+    } else if (h.get("Vary") !== "*") {
+      h.append("Vary", "Cookie, Authorization");
+    }
+  }
   for (const k of ["Content-Security-Policy", "Content-Security-Policy-Report-Only"]) { const v = h.get(k); if (v) h.set(k, noBeacon(v)); }
   if (!h.has("X-Content-Type-Options")) h.set("X-Content-Type-Options", "nosniff");
   // (never an app's worker over the whole site, nor an app's word wiping the whole site's storage)
@@ -217,9 +230,10 @@ function answer(res, env, { api, here, from, base }) {
   if (loc) h.set("Location", hubPath(loc, env, { from, here }));
   const html = !api && /^text\/html\b/i.test(h.get("Content-Type") || "");
   if (html) { h.delete("Content-Length"); h.delete("ETag"); h.set("Cache-Control", "no-cache, private"); }
-  const out = new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+  if (head) res.body?.cancel().catch(() => {});
+  const out = new Response(head ? null : res.body, { status: res.status, statusText: res.statusText, headers: h });
   for (const c of cookies) out.headers.append("Set-Cookie", c);
-  if (!html || !res.body) return out;
+  if (!html || !out.body) return out;
   return new HTMLRewriter()
     .on('script[src*="cloudflareinsights"]', { element: (el) => el.remove() })
     .on('meta[name="ifl-hub"]', { element: (el) => el.remove() })

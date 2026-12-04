@@ -50,6 +50,8 @@
   Cache-Control: no-cache
 /roof/*
   Cache-Control: no-cache
+/pdf/*
+  Cache-Control: no-cache
 /*
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Content-Type-Options: nosniff

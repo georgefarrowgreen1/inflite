@@ -34,7 +34,7 @@ export function canonicalHiveRequest(request) {
 async function accountRollover(send, path, legacy) {
   const response = await send(path);
   if (response?.status !== 404 || !legacy) return response;
-  await response.body?.cancel().catch(() => {});
+  response.body?.cancel().catch(() => {});
   return send(legacy);
 }
 

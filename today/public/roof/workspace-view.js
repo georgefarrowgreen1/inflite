@@ -19,7 +19,7 @@ import { captureLauncherOrigin } from "./launcher-motion.js";
 import { WINDOW_APPS, normalizeLayout, normalizeWindow, pixelBounds, relativeBounds, snapWindow } from "./workspace-windows.js";
 
 let serial = 0;
-const APP_NAMES = { hive:"Hive",calendar:"Calendar", notes:"Notes", people:"People", fitness: "Fitness", weather: "Weather", markets: "Markets", chats: "Chats", mail: "Mail" };
+import { WORKSPACE_APP_NAMES as APP_NAMES } from "./workspace-catalog.js";
 const APP_ICONS = { chats: "chat" };
 const asText = value => value == null ? "" : String(value);
 const words = (node, value) => { const text = asText(value); if (node.textContent !== text) node.textContent = text; };

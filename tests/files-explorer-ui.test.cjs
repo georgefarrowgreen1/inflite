@@ -47,7 +47,7 @@ async function open(width = 1440) {
     if (path === '/favicon.ico') return route.fulfill({ status: 204, body: '' });
     const directory = PUBLIC, filename = resolve(directory, '.' + path);
     if (!filename.startsWith(directory + '/') || !existsSync(filename)) { unknown.push(path); return route.fulfill({ status: 404, body: 'Unexpected draft fixture resource' }); }
-    return route.fulfill({ contentType: ({ '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[extname(filename)] || 'application/octet-stream', body: readFileSync(filename) });
+    return route.fulfill({ contentType: ({ '.js': 'text/javascript', '.mjs':'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' })[extname(filename)] || 'application/octet-stream', body: readFileSync(filename) });
   });
   await page.goto(ORIGIN); await page.getByRole('button', { name: 'Select Training notes.txt', exact: true }).waitFor();
   const settle = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))); await settle();
@@ -158,6 +158,7 @@ test('image preview is owner-scoped, revokes its URL on close, and unsupported a
   await viewer.getByRole('button',{name:'Close',exact:true}).click();await details.getByRole('button',{name:'Close',exact:true}).click();assert.deepEqual(await t.page.evaluate(()=>T.revoked),await t.page.evaluate(()=>T.created));
   await t.page.evaluate(()=>{T.items.get(null).find(item=>item.id===T.file).mime='text/html';T.explorer.refresh()});await t.page.getByRole('button',{name:'Select Training notes.txt',exact:true}).click();
   const unsupported=t.page.getByRole('dialog',{name:'File details',exact:true});await unsupported.getByRole('button',{name:'Preview',exact:true}).click();await unsupported.getByText('Preview isn’t supported for this file. Download it to open it.',{exact:true}).waitFor();
+  assert.equal(await t.page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.endsWith('/pdf/preview.js')||e.name.includes('/vendor/pdfjs/'))),false);
   assert.equal(await unsupported.locator('iframe,object,embed,script').count(),0);assert.equal(await t.page.evaluate(()=>T.created.length),1);await t.clean();
  }finally{await t.ctx.close();}
 });
@@ -341,4 +342,113 @@ test('an explicit Files refresh consumes pending query and resource invalidation
 });
 test('touch hold selects once and keeps selection mode for a second file',async()=>{
  const t=await open(390);try{const first=t.page.getByRole('button',{name:'Select Training notes.txt',exact:true});await first.dispatchEvent('pointerdown',{pointerType:'touch',clientX:100,clientY:300});await t.page.waitForTimeout(600);await first.dispatchEvent('pointerup',{pointerType:'touch',clientX:100,clientY:300});await first.dispatchEvent('click');assert.equal(await t.page.getByRole('checkbox',{name:'Include Training notes.txt in selection'}).isChecked(),true);const next=t.page.getByRole('button',{name:'Select Cycling',exact:true});await next.dispatchEvent('pointerdown',{pointerType:'touch',clientX:100,clientY:200});await t.page.waitForTimeout(600);await next.dispatchEvent('pointerup',{pointerType:'touch',clientX:100,clientY:200});await next.dispatchEvent('click');assert.equal(await t.page.locator('.ifx-select-check:checked').count(),2);await t.clean()}finally{await t.ctx.close()}
+});
+
+test('PDF preview recovers a failed first render and keeps rapid page changes within the document',async()=>{
+ const t=await open(390);
+ try{
+  await t.page.route('**/roof/vendor/pdfjs/pdf.mjs',route=>route.fulfill({contentType:'text/javascript',body:`
+   export const GlobalWorkerOptions={};
+   export function getDocument(){
+    const document={numPages:2,async getPage(n){
+     T.pagesRequested.push(n);
+     if(n<1||n>2)throw Error('Invalid page');
+     if(T.failFirstPage){T.failFirstPage=false;throw Error('The page could not be read')}
+     return {getViewport:()=>({width:240,height:320}),cleanup(){},render(){
+      let rejectRender;
+      const promise=new Promise((resolve,reject)=>{rejectRender=reject;if(T.holdRender)T.completeRender=resolve;else resolve()});
+      return {promise,cancel(){rejectRender(Error('Rendering cancelled'))}};
+     }};
+    }};
+    return {promise:Promise.resolve(document),destroy(){T.destroyed=true}};
+   }`}));
+  await t.page.evaluate(()=>{
+   T.items.get(null).find(item=>item.id===T.file).mime='application/pdf';
+   T.pagesRequested=[];T.failFirstPage=true;T.explorer.refresh();
+  });
+  await t.page.getByRole('button',{name:'Select Training notes.txt',exact:true}).click();
+  await t.page.getByRole('dialog',{name:'File details'}).getByRole('button',{name:'Preview',exact:true}).click();
+  const viewer=t.page.getByRole('dialog',{name:'Training notes.txt'});
+  await viewer.getByText('The page could not be read',{exact:true}).waitFor();
+  await viewer.getByRole('button',{name:'Retry',exact:true}).click();
+  await viewer.getByText('Page 1 of 2',{exact:true}).waitFor();
+  await t.page.evaluate(()=>{T.holdRender=true});
+  const next=viewer.getByRole('button',{name:'Next page',exact:true});
+  await next.evaluate(button=>{button.click();button.click()});
+  await t.page.waitForFunction(()=>typeof T.completeRender==='function');
+  assert.equal(await next.isDisabled(),true);
+  await t.page.evaluate(()=>{T.holdRender=false});
+  const zoom=viewer.getByRole('button',{name:'Zoom in',exact:true});
+  await zoom.focus();
+  await zoom.press('Enter');
+  await viewer.getByText('Page 2 of 2',{exact:true}).waitFor();
+  assert.deepEqual(await t.page.evaluate(()=>T.pagesRequested),[1,1,2,2]);
+  assert.equal(await zoom.evaluate(button=>button===document.activeElement),true);
+  await viewer.getByRole('button',{name:'Close',exact:true}).click();
+  await t.page.waitForFunction(()=>T.destroyed===true);
+  await t.clean();
+ }finally{await t.ctx.close()}
+});
+
+test('password-protected PDF explains a rejected password and cancels the pending preview on dismissal',async()=>{
+ const t=await open(390);
+ try{
+  await t.page.route('**/roof/vendor/pdfjs/pdf.mjs',route=>route.fulfill({contentType:'text/javascript',body:`
+   export const GlobalWorkerOptions={},PasswordResponses={NEED_PASSWORD:1,INCORRECT_PASSWORD:2};
+   export function getDocument(){
+    let reject;
+    const task={promise:new Promise((_,r)=>{reject=r}),destroy(){T.destroyed=true;reject(Error('Closed'))}};
+    function submit(){task.onPassword(submit,PasswordResponses.INCORRECT_PASSWORD)}
+    queueMicrotask(()=>task.onPassword(submit,PasswordResponses.NEED_PASSWORD));
+    return task;
+   }`}));
+  await t.page.evaluate(()=>{
+   T.items.get(null).find(item=>item.id===T.file).mime='application/pdf';
+   T.explorer.refresh();
+  });
+  await t.page.getByRole('button',{name:'Select Training notes.txt',exact:true}).click();
+  const details=t.page.getByRole('dialog',{name:'File details'});
+  await details.getByRole('button',{name:'Preview',exact:true}).click();
+  const prompt=t.page.getByRole('dialog',{name:'PDF password'});
+  await prompt.getByLabel('PDF password',{exact:true}).fill('wrong');
+  await prompt.getByRole('button',{name:'Open',exact:true}).click();
+  await prompt.getByText('Incorrect password. Try again.',{exact:true}).waitFor();
+  assert.equal(await prompt.getByLabel('PDF password',{exact:true}).inputValue(),'');
+  await prompt.getByRole('button',{name:'Close',exact:true}).click();
+  await t.page.waitForFunction(()=>T.destroyed===true);
+  assert.equal(await t.page.getByRole('dialog',{name:'Training notes.txt'}).count(),0);
+  assert.equal(await details.isVisible(),true);
+  await t.clean();
+ }finally{await t.ctx.close()}
+});
+
+test('an opened PDF can turn pages offline without retaining private file bytes in Cache Storage',async()=>{
+ const t=await open(390);
+ try{
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>',
+   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 320] /Resources <<>> >>',
+   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 320] /Resources <<>> >>'];
+  let pdf='%PDF-1.4\n';const offsets=[0];
+  for(const [index,value] of objects.entries()){offsets.push(pdf.length);pdf+=(index+1)+' 0 obj\n'+value+'\nendobj\n';}
+  const xref=pdf.length;
+  pdf+='xref\n0 5\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('');
+  pdf+='trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+  await t.page.evaluate(pdf=>{
+   T.items.get(null).find(item=>item.id===T.file).mime='application/pdf';
+   T.previewBlob=new Blob([pdf],{type:'application/pdf'});T.explorer.refresh();
+  },pdf);
+  await t.page.getByRole('button',{name:'Select Training notes.txt',exact:true}).click();
+  await t.page.getByRole('dialog',{name:'File details'}).getByRole('button',{name:'Preview',exact:true}).click();
+  const viewer=t.page.getByRole('dialog',{name:'Training notes.txt'});
+  await viewer.getByText('Page 1 of 2',{exact:true}).waitFor();
+  await t.ctx.setOffline(true);
+  const requests=[];
+  await t.page.route('**/*',route=>{requests.push(route.request().url());return route.abort()});
+  await viewer.getByRole('button',{name:'Next page',exact:true}).click();
+  await viewer.getByText('Page 2 of 2',{exact:true}).waitFor();
+  assert.equal(await viewer.locator('canvas[aria-label="PDF page 2"]').count(),1);
+  assert.deepEqual(requests,[]);
+  assert.equal(await t.page.evaluate(async()=>!globalThis.caches||(await caches.keys()).length===0),true);
+  await t.clean();
+ }finally{await t.ctx.close()}
 });

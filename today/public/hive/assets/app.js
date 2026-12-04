@@ -149,9 +149,14 @@ let weatherLocationRequest = null;
 let repositoryReview = null;
 let runDraft = null;
 let threadsRequest = null, threadsArchived = null, threadsError = "", threadSelection = null;
+let threadListLimit = 50, threadFilter = "", threadCursor = null, threadSearch = null, threadSearchTimer = 0;
+let loadingBaseHistory = false, composingHistory = false;
 let threadView = null;
 const mobileQuery = "(max-width: 720px)";
 const dirtyForms = new Set();
+const preferenceFields={"memory-enabled":"memoryEnabled","memory-text":"memory","daily-request-limit":"dailyRequestLimit","daily-budget":"dailyBudgetUsd","default-timezone":"timezone"};
+const changedPreferences=new Set();
+let preferencesVersion=0;
 const codingSnapshots = new WeakMap();
 let providerOff = null, routeSyncSuppressed = 0, nativeSettings = null, paintFrame = 0, queuedMessage = null;
 const identityHost = () => nativeSettings?.current() ? nativeSettings.fw : fw;
@@ -276,7 +281,9 @@ async function busy(control, action, feedbackId) {
 function clearPrivateState(message = "Your session changed. Checking access…") {
   weatherLocationRequest?.controller.abort();
   briefListRequest?.abort(); briefListRequest = null; showBriefList();
-  threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = "";
+  threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = ""; threadListLimit = 50; threadFilter = ""; threadCursor = null; threadSearch = null; clearTimeout(threadSearchTimer);
+  loadingBaseHistory=false; composingHistory=false;
+  changedPreferences.clear(); preferencesVersion++;
   cancelThreadSelection();
   clearThreadView();
   answerSubmission = null;
@@ -286,7 +293,7 @@ function clearPrivateState(message = "Your session changed. Checking access…")
   state.epoch++; state.stream?.controller.abort(); state.stream = null; state.dispatching = false; state.owner = null; state.health = null; state.conversation = null; state.conversations = []; state.messages = []; state.activeId = null; state.context = []; state.contexts = []; state.repositories = []; state.models = []; state.tasks = []; state.scheduleContext = []; state.patches = []; state.selectedPatch = null; state.settings = null; state.privateReady = false; state.drafts.clear(); state.workspaceContext = []; state.contextPending = false; state.briefs = []; dirtyForms.clear(); state.navigation++; state.contextLoad++;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear(); state.messagePage = {};
   for (const id of ["messages", "conversation-list", "attached-context", "provider-health", "usage-totals", "usage-requests", "briefs-list", "brief-detail", "context-list", "patches-list", "patch-detail", "inbox-list", "schedules-list", "schedule-runs-list", "schedule-context", "thread-summary-text", "environments-list"]) $(id)?.replaceChildren();
-  for (const id of ["prompt", "provider-key", "github-token", "memory-text", "schedule-prompt", "schedule-title", "conversation-search", "environment-id", "environment-name", "environment-branch", "environment-setup", "environment-test"]) if ($(id)) $(id).value = "";
+  for (const id of ["prompt", "provider-key", "github-token", "memory-text", "daily-request-limit", "daily-budget", "default-timezone", "schedule-timezone", "schedule-prompt", "schedule-title", "conversation-search", "environment-id", "environment-name", "environment-branch", "environment-setup", "environment-test"]) if ($(id)) $(id).value = "";
   sheets.closeAll();
   activeToast?.close();
   for (const id of ["provider-feedback", "github-feedback", "preferences-feedback", "patch-feedback", "inbox-feedback", "context-feedback", "schedule-feedback", "context-repository", "github-health", "conversation-status", "coding-feedback", "environment-feedback", "environments-feedback", "start-coding-feedback", "toast"]) if ($(id)) $(id).textContent = "";
@@ -310,25 +317,38 @@ function inspectOwner(response, data, { health = false } = {}) {
   if (next && !state.owner) state.owner = next;
   return next;
 }
-async function api(path, method = "GET", body, { signal, timeout = 120000 } = {}) {
-  const epoch = state.epoch, controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
+function privateRequest({signal,timeout=120000}={}) {
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),timeout);
   state.controllers.add(controller);
   const stop = () => controller.abort(); signal?.addEventListener("abort", stop, { once: true });
   if (signal?.aborted) controller.abort();
+  return {signal:controller.signal, close() {
+    clearTimeout(timer); signal?.removeEventListener("abort", stop); state.controllers.delete(controller);
+  }};
+}
+async function api(path, method = "GET", body, options = {}) {
+  const epoch=state.epoch, request=privateRequest(options);
   try {
-    const response = await fetch("/hive/api/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
+    const response = await fetch("/hive/api/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: request.signal });
     let data; try { data = await response.json(); } catch { throw Error("Hive returned an unreadable response. Try again."); }
     checkEpoch(epoch); inspectOwner(response, data, { health: path === "health" || path === "session" });
     if (!response.ok) { const e = Error(data.error || "Request failed."); e.code = data.code; e.requestId = data.requestId; e.status = response.status; throw e; }
     return data;
   } catch (error) { checkEpoch(epoch); throw error; }
-  finally { clearTimeout(timer); signal?.removeEventListener("abort", stop); state.controllers.delete(controller); }
+  finally { request.close(); }
 }
-async function download(path, name) {
-  const epoch = state.epoch;
-  const response = await fetch("/hive/api/" + path, { credentials: "same-origin", cache: "no-store", headers: { "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) } });
-  if (!response.ok) { let data = {}; try { data = await response.json(); } catch {} checkEpoch(epoch); inspectOwner(response, data); throw Error(data.error || "The export could not be downloaded."); }
-  checkEpoch(epoch); inspectOwner(response, null); const blob = await response.blob(); checkEpoch(epoch); const url = URL.createObjectURL(blob), a = node("a"); a.href = url; a.download = name; root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function download(path, name, {signal}={}) {
+  const epoch = state.epoch, request = privateRequest({signal});
+  try {
+    const response = await fetch("/hive/api/" + path, { credentials: "same-origin", cache: "no-store", signal: request.signal, headers: { "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) } });
+    if (!response.ok) { let data = {}; try { data = await response.json(); } catch {} checkEpoch(epoch); inspectOwner(response, data); throw Error(data.error || "The export could not be downloaded."); }
+    checkEpoch(epoch); inspectOwner(response, null);
+    const blob = await response.blob(); checkEpoch(epoch);
+    const url = URL.createObjectURL(blob), a = node("a");
+    try { a.href = url; a.download = name; root.append(a); a.click(); }
+    finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  } catch (error) { checkEpoch(epoch); throw error; }
+  finally { request.close(); }
 }
 function titleFilename(value) { return (String(value || "hive").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "hive") + ".md"; }
 function drawerLayout(narrow = matchMedia(mobileQuery).matches) {
@@ -629,13 +649,19 @@ function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("pr
 function restoreDraft(id) { const draft = state.drafts.get(id || "new"); $("prompt").value = draft?.prompt || ""; state.context = draft?.context || []; state.environmentId = draft?.environmentId || ""; setRepository(state.conversation?.repository || draft?.repository || ""); $("fitness-consent").checked = !!draft?.fitness; $("conversation-context-consent").checked = draft?.allowConversationContext !== false; renderContextChips(); fillEnvironmentChoices(); resizePrompt(); }
 function renderThreads() {
   const list = $("conversation-list"), archived = $("show-archived").checked;
-  const words = $("conversation-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const rows = threadsArchived === archived ? state.conversations.filter(c => {
+  const query = $("conversation-search").value.trim().toLowerCase();
+  const filter = archived + ":" + query;
+  if (filter !== threadFilter) { threadFilter = filter; threadListLimit = 50; }
+  const words = query.split(/\s+/).filter(Boolean);
+  const searchResult=query && threadSearch?.query===query && threadSearch.archived===archived ? threadSearch : null;
+  const entries=searchResult ? searchResult.rows : threadsArchived===archived ? state.conversations : [];
+  const cursor=searchResult ? searchResult.cursor : !query && threadsArchived===archived ? threadCursor : null;
+  const rows = entries.filter(c => {
     const searchable = [c.title, c.repository, modeNames[c.mode] || c.mode].join(" ").toLowerCase();
     return words.every(word => searchable.includes(word));
-  }) : [];
+  });
   const content = [];
-  for (const c of rows) {
+  for (const c of rows.slice(0,threadListLimit)) {
     const b = button("", () => selectConversation(c.id), "ifl-row hive-disclosure");
     b.setAttribute("aria-current", String(c.id === state.activeId));
     const text = node("span", "ifl-tx");
@@ -643,6 +669,16 @@ function renderThreads() {
     b.append(text);
     content.push(b);
   }
+  if (rows.length > threadListLimit || cursor) content.push(button("Show more conversations", async () => {
+    const previousLimit=threadListLimit;
+    if (rows.length<=threadListLimit && cursor) {
+      if (threadsRequest) return;
+      await loadThreads({more:true,search:!!query});
+      if (threadsError || filter!==threadFilter) return;
+    }
+    threadListLimit+=50; renderThreads();
+    list.children[previousLimit]?.focus();
+  }, "quiet-button"));
   if (!rows.length && !threadsError) content.push(emptyState(threadsRequest ? "Loading conversations…" :
     words.length ? "No matching conversations" : archived ? "No archived conversations" : "No conversations yet"));
   $("clear-conversation-search").hidden = !$("conversation-search").value;
@@ -651,20 +687,52 @@ function renderThreads() {
   }
   list.setAttribute("aria-busy", String(!!threadsRequest)); list.replaceChildren(...content);
 }
-async function loadThreads() {
+async function loadThreads({more=false,search=false}={}) {
+  clearTimeout(threadSearchTimer);
   threadsRequest?.abort();
   const request = new AbortController(), archived = $("show-archived").checked;
+  const query=search ? $("conversation-search").value.trim().toLowerCase() : "";
+  loadingBaseHistory=!more&&!search;
+  if(loadingBaseHistory)threadSearch=null;
+  const cursor=more ? (query ? threadSearch?.cursor : threadCursor) : null;
   threadsRequest = request; threadsError = ""; renderThreads();
   try {
-    const result = await api("conversations?archived=" + (archived ? "1" : "0"), "GET", undefined, { signal: request.signal, timeout: 20000 });
-    if (threadsRequest !== request || disposed) return;
-    state.conversations = result.conversations || []; threadsArchived = archived;
-    fw?.workspace?.changed();
+    const params=new URLSearchParams({archived:archived?"1":"0",view:"index"});
+    if(cursor)params.set("before",cursor);
+    const options={signal:request.signal,timeout:20000};
+    const result=query
+      ? await api("conversations/search","POST",{archived,query,before:cursor},options)
+      : await api("conversations?"+params,"GET",undefined,options);
+    if (threadsRequest!==request || disposed) return;
+    const prior=cursor ? (query ? threadSearch.rows : state.conversations) : [];
+    const entries=new Map(prior.map(c=>[c.id,c]));
+    for(const c of result.conversations || []) entries.set(c.id,c);
+    const rows=[...entries.values()];
+    if(query)threadSearch={query,archived,rows,cursor:result.nextCursor};
+    else {
+      state.conversations=rows; threadsArchived=archived; threadCursor=result.nextCursor;
+      fw?.workspace?.changed();
+    }
   } catch (error) {
     if (threadsRequest === request && !error.accountChanged) threadsError = "Conversation history could not load. " + errorText(error);
   } finally {
-    if (threadsRequest === request) { threadsRequest = null; renderThreads(); }
+    if (threadsRequest === request) { threadsRequest = null; loadingBaseHistory=false; renderThreads(); }
   }
+  if (!disposed&&!request.signal.aborted&&!threadsError&&!more&&!search&&threadCursor&&!composingHistory&&$("conversation-search").value.trim()) await loadThreads({search:true});
+}
+function filterThreads(event) {
+  clearTimeout(threadSearchTimer);
+  if (!loadingBaseHistory) { threadsRequest?.abort(); threadsRequest=null; }
+  threadSearch=null; threadsError="";
+  if (event?.type==="compositionstart") composingHistory=true;
+  if (event?.type==="compositionend") composingHistory=false;
+  if (event?.isComposing || composingHistory) return;
+  const query=$("conversation-search").value.trim();
+  // The first page is a complete local index for small histories.
+  if (!loadingBaseHistory && (threadsArchived!==$("show-archived").checked || (query && threadCursor))) {
+    threadSearchTimer=setTimeout(()=>loadThreads({search:!!query}),150);
+  }
+  renderThreads();
 }
 function cancelThreadSelection() {
   const request = threadSelection; threadSelection = null; request?.abort();
@@ -1221,13 +1289,44 @@ async function queueBackgroundAnswer(button, plan) {
   }
 }
 async function refreshHealth() { const data = await api("health", "GET", undefined, { timeout: 20000 }); state.health = data; renderHealth(); return data; }
+function preferenceValues() {
+  const budget=$("daily-budget").value;
+  return {memoryEnabled:$("memory-enabled").checked,memory:$("memory-text").value,dailyRequestLimit:Number($("daily-request-limit").value),dailyBudgetUsd:budget===""?null:Number(budget),timezone:$("default-timezone").value.trim()};
+}
+function applySettings(data) {
+  state.settings=data.settings || data;
+  for(const [id,key] of Object.entries(preferenceFields)){
+    if(changedPreferences.has(key))continue;
+    if(key==="memoryEnabled")$(id).checked=!!state.settings[key];
+    else $(id).value=state.settings[key]??"";
+  }
+  if(!changedPreferences.size)dirtyForms.delete("preferences-form");
+  if(!dirtyForms.has("schedule-form"))$("schedule-timezone").value=$("default-timezone").value;
+}
 async function loadSettings() {
-  const data = await api("settings"); state.settings = data.settings || data;
-  if (dirtyForms.has("preferences-form")) return;
-  $("memory-enabled").checked = !!state.settings.memoryEnabled; $("memory-text").value = state.settings.memory || "";
-  $("daily-request-limit").value = state.settings.dailyRequestLimit ?? 20; $("daily-budget").value = state.settings.dailyBudgetUsd ?? "";
-  $("default-timezone").value = state.settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/London";
-  $("schedule-timezone").value = $("default-timezone").value;
+  const version=++preferencesVersion;
+  const data=await api("settings");
+  if(version===preferencesVersion)applySettings(data);
+}
+async function savePreferences(control,clear=false) {
+  const form=$("preferences-form"), other=clear ? form.querySelector('button[type="submit"]') : $("clear-memory");
+  return busy(control,async()=>{
+    other.disabled=true;
+    try {
+      if(clear && !await confirmAction(fw,"Clear your saved personal context?"))return;
+      const values=preferenceValues();
+      const patch=clear ? {memoryEnabled:false,memory:""} : Object.fromEntries([...changedPreferences].map(key=>[key,values[key]]));
+      preferencesVersion++;
+      const data=Object.keys(patch).length ? await api("settings","PATCH",patch) : await api("settings");
+      preferencesVersion++;
+      const current=preferenceValues();
+      for(const key of Object.keys(patch)){
+        if(clear || Object.is(values[key],current[key]))changedPreferences.delete(key);
+      }
+      applySettings(data);
+      feedback("preferences-feedback",clear ? "Saved personal context cleared." : "Preferences saved.");
+    } finally { other.disabled=false; }
+  },"preferences-feedback");
 }
 async function loadRepositories() {
   const data = await api("repositories"); state.repositories = data.repositories || [];
@@ -2365,9 +2464,13 @@ async function loadSchedules() {
   const list = $("schedules-list"); list.replaceChildren();
   for (const task of state.tasks) {
     const card = node("article", "record-card"); card.append(node("h3", "", task.title || task.prompt?.slice(0, 80) || "Scheduled task"), node("p", "", scheduleDescription(task)), node("p", "", (task.enabled ? "Enabled" : "Paused") + (task.next_run ? " · Next: " + timestamp(task.next_run) : "") + (task.last_status ? " · Last: " + task.last_status : "")));
+    const unavailable=task.conversation_id===null || task.conversationArchived;
+    if(unavailable)card.append(node("p","field-help",task.conversationArchived ? "Restore the conversation to run this task." : "Its conversation was deleted. Create a new schedule to run this work again."));
     const actions = node("div", "button-row"); actions.append(button("Edit", () => editSchedule(task)));
-    const toggle = button(task.enabled ? "Pause" : "Enable", e => busy(e.currentTarget, async () => { if (!task.enabled && !await confirmAction(fw, "Enable recurring API usage for this task? It will use your saved model and connection.")) return; await api("tasks", "PATCH", { id: task.id, enabled: !task.enabled, confirm: true }); await loadSchedules(); })); toggle.disabled = !task.enabled && !data.autonomous; actions.append(toggle);
-    actions.append(button("Run once", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Run this task now using your saved connection and daily allowance?")) return; await api("tasks/" + encodeURIComponent(task.id) + "/run", "POST", { requestId: uuid(), confirm: true }); await loadSchedules(); await showRuns(task); toast("Task run finished. See its result below."); })), button("Run history", () => showRuns(task))); card.append(actions); list.append(card);
+    const toggle = button(task.enabled ? "Pause" : "Enable", e => busy(e.currentTarget, async () => { if (!task.enabled && !await confirmAction(fw, "Enable recurring API usage for this task? It will use your saved model and connection.")) return; await api("tasks", "PATCH", { id: task.id, enabled: !task.enabled, confirm: true }); await loadSchedules(); })); toggle.disabled = !task.enabled && (!data.autonomous || unavailable); actions.append(toggle);
+    const runOnce=button("Run once", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Run this task now using your saved connection and daily allowance?")) return; await api("tasks/" + encodeURIComponent(task.id) + "/run", "POST", { requestId: uuid(), confirm: true }); await loadSchedules(); await showRuns(task); toast("Task run finished. See its result below."); }));
+    runOnce.disabled=!!unavailable;
+    actions.append(runOnce,button("Run history", () => showRuns(task))); card.append(actions); list.append(card);
   }
   if (!list.children.length) list.append(node("p", "muted empty-small", "No scheduled tasks yet."));
 }
@@ -2484,9 +2587,11 @@ function init() {
     const review = state.codingReview;
     if (review) reviewCodingRun(review.id, { inboxTrigger: review.inboxTrigger });
   });
-  $("new-chat").addEventListener("click", () => newConversation()); $("conversation-search").addEventListener("input", renderThreads); $("show-archived").addEventListener("change", loadThreads);
+  $("new-chat").addEventListener("click", () => newConversation());
+  for (const event of ["input","compositionstart","compositionend"]) $("conversation-search").addEventListener(event, filterThreads);
+  $("show-archived").addEventListener("change", loadThreads);
   $("clear-conversation-search").addEventListener("click", () => {
-    $("conversation-search").value = ""; renderThreads(); $("conversation-search").focus();
+    $("conversation-search").value = ""; filterThreads(); $("conversation-search").focus();
   });
   listen($("messages"), "scroll", updateLatestControl, { passive: true });
   $("jump-to-latest").addEventListener("click", () => jumpToLatest({ focus: true }));
@@ -2507,8 +2612,15 @@ function init() {
   $("remove-provider").addEventListener("click", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Remove your saved OpenAI connection? Scheduled work using it will no longer be able to run.")) return; await api("provider", "DELETE"); await refreshHealth(); feedback("provider-feedback", "Saved key removed."); }, "provider-feedback"));
   $("github-form").addEventListener("submit", event => { event.preventDefault(); const token = $("github-token").value.trim(); $("github-token").value = ""; if (!token) return feedback("github-feedback", "Enter a GitHub token.", true); busy($("github-form").querySelector('button[type="submit"]'), async () => { await api("github", "POST", { token }); await refreshHealth(); await loadRepositories(); feedback("github-feedback", "GitHub connection saved."); }, "github-feedback"); });
   $("remove-github").addEventListener("click", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Remove your saved GitHub connection?")) return; await api("github", "DELETE"); await refreshHealth(); await loadRepositories(); feedback("github-feedback", "GitHub connection removed."); }, "github-feedback"));
-  $("preferences-form").addEventListener("submit", event => { event.preventDefault(); busy($("preferences-form").querySelector('button[type="submit"]'), async () => { const budget = $("daily-budget").value; await api("settings", "PATCH", { memoryEnabled: $("memory-enabled").checked, memory: $("memory-text").value, dailyRequestLimit: Number($("daily-request-limit").value), dailyBudgetUsd: budget === "" ? null : Number(budget), timezone: $("default-timezone").value.trim() }); dirtyForms.delete("preferences-form"); await loadSettings(); feedback("preferences-feedback", "Preferences saved."); }, "preferences-feedback"); });
-  $("clear-memory").addEventListener("click", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Clear your saved personal context?")) return; await api("settings", "PATCH", { memoryEnabled: false, memory: "" }); await loadSettings(); feedback("preferences-feedback", "Saved personal context cleared."); }, "preferences-feedback"));
+  $("preferences-form").addEventListener("input",event=>{
+    const key=preferenceFields[event.target.id];
+    if(key){changedPreferences.add(key);dirtyForms.add("preferences-form");}
+  });
+  $("preferences-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    savePreferences(event.currentTarget.querySelector('button[type="submit"]'));
+  });
+  $("clear-memory").addEventListener("click",event=>savePreferences(event.currentTarget,true));
   $("rename-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; const title = await promptValue(fw, "Conversation title", state.conversation.title); if (!title?.trim()) return; await api("conversations/" + encodeURIComponent(id), "PATCH", { title: title.trim() }); await selectConversation(id); await loadThreads(); }));
   $("archive-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; await api("conversations/" + encodeURIComponent(id), "PATCH", { archived: !state.conversation.archived }); newConversation(); await loadThreads(); }));
   $("delete-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id || !await confirmAction(fw, "Delete this conversation and its saved messages?")) return; if (state.stream?.conversationId === id) await stopResponse(); await api("conversations/" + encodeURIComponent(id), "DELETE"); state.drafts.delete(id); newConversation(); await loadThreads(); }));
@@ -2552,7 +2664,7 @@ function init() {
   let zones = ["Europe/London", "UTC"]; try { if (Intl.supportedValuesOf) zones = ["UTC", ...Intl.supportedValuesOf("timeZone")]; } catch {} for (const zone of zones) { const option = node("option"); option.value = zone; $("timezones").append(option); }
   listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
   listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); $("provider-key").value = ""; $("github-token").value = ""; if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
-  for (const name of ["preferences-form", "environment-form", "schedule-form"]) listen($(name), "input", () => { dirtyForms.add(name); });
+  for (const name of ["environment-form", "schedule-form"]) listen($(name), "input", () => { dirtyForms.add(name); });
   return bootstrap();
 }
 function updateNativeHeader() {
@@ -2588,7 +2700,7 @@ async function workspaceRun(intent, object, lease = {}) {
   const [, kind, id] = match;
   const valid = /^[A-Za-z0-9_-]{1,40}$/.test(id) || kind === "conversation" && /^legacy-(?:[a-f0-9]{2}){1,60}-(?:research|developer|personal|fitness|tasks)$/.test(id);
   if (!valid) return { ok: false };
-  if (intent === "download") { await download((kind === "brief" ? "briefs/" : "conversations/") + encodeURIComponent(id) + "/export", "hive-" + kind + ".md"); return { ok: true }; }
+  if (intent === "download") { await download((kind === "brief" ? "briefs/" : "conversations/") + encodeURIComponent(id) + "/export", "hive-" + kind + ".md",lease); return { ok: true }; }
   fw.nav.go(fw.nav.href(kind === "brief" ? "briefs" : "conversations", id)); return { ok: true };
 }
 const ready = init();
@@ -2606,12 +2718,13 @@ attachWorkspace();
 function unmount() {
   if (disposed) return;
   clearNativeKeyboard();
+  clearTimeout(threadSearchTimer);
   shown = false; ++routeEpoch; disposed = true; ++state.epoch; cancelAnimationFrame(paintFrame); paintFrame = 0; queuedMessage = null;
   lifetime.abort(); weatherLocationRequest?.controller.abort(); detachCodingObserver(); clearThreadView(); state.stream?.controller.abort(); state.stream = null;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear();
   sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;
   answerSubmission = null;
-  state.drafts.clear(); dirtyForms.clear(); state.messages = []; state.conversations = []; state.workspaceContext = []; state.briefs = []; state.owner = null;
+  state.drafts.clear(); dirtyForms.clear(); changedPreferences.clear(); threadSearch=null; state.settings=null; state.messages = []; state.conversations = []; state.workspaceContext = []; state.briefs = []; state.owner = null;
   for (const input of all("input, textarea")) input.value = "";
   root.replaceChildren(); root.classList.remove("hive-app", "hive-native", "session-check", "session-degraded");
 }

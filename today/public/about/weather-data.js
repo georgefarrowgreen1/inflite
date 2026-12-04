@@ -11,7 +11,7 @@ export const londonForecast = "https://api.open-meteo.com/v1/forecast?" + new UR
 });
 
 export function londonConditions(data, at = Date.now() / 1000) {
-  const { current, hourly, daily } = data;
+  const { current, hourly, daily } = data || {};
   const time = current?.time;
   const temperature = current?.temperature_2m;
   const code = current?.weather_code;
@@ -20,11 +20,12 @@ export function londonConditions(data, at = Date.now() / 1000) {
       !Number.isFinite(temperature) || !Number.isInteger(code) || ![0, 1].includes(current.is_day)) return null;
 
   const now = Math.max(time, at);
-  const today = daily?.time?.findLastIndex(at => at <= now);
+  const today = Array.isArray(daily?.time) ? daily.time.findLastIndex(time => Number.isFinite(time) && time <= now) : -1;
   const upcoming = [];
-  for (const [index, at] of (hourly?.time || []).entries()) {
+  const times = Array.isArray(hourly?.time) ? hourly.time : [];
+  for (const [index, at] of times.entries()) {
     const value = hourly.temperature_2m?.[index];
-    if (Number.isFinite(at) && at > now && Number.isFinite(value)) upcoming.push({ time: at, temperature: value });
+    if (Number.isFinite(at) && at > now && at <= now + 2 * 86400 && Number.isFinite(value)) upcoming.push({ time: at, temperature: value });
     if (upcoming.length === 2) break;
   }
   return {

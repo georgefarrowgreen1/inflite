@@ -122,6 +122,21 @@ test('every mutation checks origin and header before touching storage', async ()
   }
 });
 
+test('private reads check browser provenance before account lookup; account denials release the response body',async()=>{
+  let lookups=0,cancelled=false;
+  const account=async()=>{lookups++;return new Response(new ReadableStream({cancel(){cancelled=true;}}),{status:403});};
+  for(const headers of [{Origin:'https://another.example'},{'Sec-Fetch-Site':'same-site'}]){
+    const rejected=await hive(request('/hive/api/session',{headers}),{},{account});
+    assert.equal(rejected.status,403);
+    assert.equal((await rejected.json()).code,'invalid_origin');
+  }
+  assert.equal(lookups,0);
+  const denied=await hive(request('/hive/api/session',{headers:{'Sec-Fetch-Site':'none'}}),{},{account});
+  assert.equal((await denied.json()).code,'access_denied');
+  assert.equal(lookups,1);
+  assert.equal(cancelled,true);
+});
+
 test('an old account marker cannot submit data under a newly signed-in owner', async () => {
   const response = await hive(request('/hive/api/conversations', { method: 'POST', headers: { 'X-Hive-Owner': '0'.repeat(32) }, body: { title: 'Private old-owner title' } }), { HIVE_DB: { prepare() { assert.fail('must not touch storage'); } } }, { account: async () => Response.json(admin) });
   assert.equal(response.status, 409); assert.equal((await response.json()).code, 'session_changed');

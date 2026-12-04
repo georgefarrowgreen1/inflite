@@ -98,7 +98,12 @@ async function readForecast() {
     const response = await fetch("/api/about/weather", { ...request, signal: AbortSignal.timeout(6000) });
     if (response.ok) {
       const weather = await response.json();
-      if (Number.isFinite(weather?.temperature) && Array.isArray(weather.upcoming)) return weather;
+      if (Number.isFinite(weather?.temperature) && (Array.isArray(weather.upcoming) || Number.isInteger(weather.code))) {
+        const upcoming = Array.isArray(weather.upcoming) ? weather.upcoming : [];
+        weather.upcoming = upcoming.filter(point => Number.isFinite(point?.temperature)
+          && Number.isSafeInteger(point.time) && Number.isFinite(new Date(point.time * 1000).getTime())).slice(0, 2);
+        return weather;
+      }
     }
   } catch {}
   // The Weather app already uses Open-Meteo directly. Use the same fixed

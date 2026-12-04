@@ -125,3 +125,26 @@ test('the release reader recovers declarations beyond the prefix and across stre
   assert.equal(await version(env, request), '2.24.2');
   assert.deepEqual(ranges, ['bytes=0-16383', null]);
 });
+
+test('a release lookup stops waiting on stalled assets and retries on the next poll', async t => {
+  const { assetBuild } = await import('../shared/asset-build.js');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const nextTurn = () => new Promise(resolve => setImmediate(resolve));
+  for (const stage of ['headers', 'body']) {
+    for (const stop of ['caller', 'deadline']) {
+      let reply, released = false;
+      const stream = new ReadableStream({ cancel() { released = true; } });
+      const env = { ASSETS: { fetch: () => stage === 'body' ? new Response(stream) : new Promise(resolve => { reply = resolve; }) } };
+      const read = assetBuild('/app.js'), controller = new AbortController(), url = 'https://inflite.ai/version';
+      const pending = read(env, new Request(url, { signal: controller.signal }));
+      await nextTurn();
+      if (stop === 'caller') controller.abort();
+      else t.mock.timers.tick(5001);
+      assert.equal(await pending, null, stage + ' ' + stop);
+      if (reply) { reply(new Response(stream)); await nextTurn(); }
+      assert.equal(released, true, stage + ' ' + stop);
+      env.ASSETS.fetch = () => new Response('const BUILD = "2.34";');
+      assert.equal(await read(env, new Request(url)), '2.34');
+    }
+  }
+});

@@ -3114,6 +3114,157 @@ for (const status of [200, 409]) test(`an older Notes save response (${status}) 
   } finally { release(); await ctx.close(); }
 });
 
+// Keep the actual encrypted journal and the account client in the loop.
+async function openOrganiseJournal(kind, respond) {
+  const ctx = await browser.newContext({serviceWorkers:'block'});
+  const page = await ctx.newPage();
+  const url = origin + '/organise-journal-fixture';
+  const start = () => page.evaluate(async ({owner,kind}) => {
+    const {createStore} = await import('/organise/store.js');
+    window.journal = await createStore({signal:new AbortController().signal,session:{user:{id:owner}}},kind);
+  }, {owner:fixture('session').user.id,kind});
+  try {
+    await ctx.route(url, route => route.fulfill({contentType:'text/html',body:'<!doctype html><title>Organise journal</title>'}));
+    await page.route(url=>url.pathname==='/api/organise/record', respond);
+    await page.goto(url);
+    await start();
+    return {ctx,page,start};
+  } catch (error) { await ctx.close(); throw error; }
+}
+
+test('Notes search snippets stay with their query and the library reflects current offline text and checklist counts', async()=>{
+  const id='a'.repeat(32), {page,ctx}=await openOrganiseJournal('notes', route=>route.fulfill({json:{record:{
+    kind:'notes',id,title:'Report',version:1,text:'Old full note body',checklist:[{text:'Finished',done:true}],links:[]
+  }}}));
+  try{
+    let version=1;
+    await page.route('**/api/organise/list', route=>route.fulfill({json:{records:[{
+      kind:'notes',id,title:'Report',version,preview:'Top of note',checkCount:1,doneCount:1,
+      ...(route.request().postDataJSON().q?{matchPreview:'Match at the end of the note'}:{})
+    }],cursor:null}}));
+    const first=await page.evaluate(async id=>{
+      await journal.get(id);const result=await journal.list({q:'match'});return [result.records[0],journal.view(id)];
+    },id);
+    assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.endsWith('/organise/model.js'))),false,
+      'offline Notes must work with the modules precached by the root shell');
+    assert.equal(first[0].matchPreview,'Match at the end of the note');
+    assert.equal(first[1].matchPreview,undefined);
+    version=2;
+    const refreshed=await page.evaluate(async id=>{await journal.list();return journal.view(id)},id);
+    assert.equal(refreshed.text,undefined);
+    const updated=await page.evaluate(async id=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});
+      await journal.save(id,{title:'Changed',text:'Updated '.repeat(100),checklist:[],links:[]},{version:2});
+      return journal.view(id);
+    },id);
+    assert.equal(updated.preview,'Updated '.repeat(100).slice(0,180));
+    assert.equal(updated.checkCount,0);assert.equal(updated.doneCount,0);
+  }finally{await ctx.close();}
+});
+
+test('a corrected Organise edit follows a rejected in-flight value without replaying it', async () => {
+  const id = 'c'.repeat(32), writes = [];
+  let release;
+  const hold = new Promise(done => { release=done; });
+  const {page,ctx} = await openOrganiseJournal('people', async route => {
+    const request = route.request().postDataJSON(); writes.push(request);
+    if(writes.length===1) {
+      await hold;
+      await route.fulfill({status:400,json:{error:'Invalid email address'}});
+    } else {
+      await route.fulfill({json:{record:{id,kind:'people',...request.value,version:2}}});
+    }
+  });
+  const save = email => page.evaluate(({id,email}) => journal.save(id,{title:'Contact',email,links:[]},{version:1}),{id,email});
+  try {
+    const started = page.waitForRequest(request => request.url().endsWith('/api/organise/record'));
+    await save('mistake');
+    await started;
+    await save('correct@example.test');
+    release();
+    await page.waitForFunction(() => journal.pending().length===0);
+    assert.deepEqual(writes.map(write=>write.value.email),['mistake','correct@example.test']);
+    assert.notEqual(writes[0].operationId,writes[1].operationId);
+    assert.deepEqual(writes.map(write=>write.version),[1,1]);
+  } finally { release(); await ctx.close(); }
+});
+
+for(const status of [200,409]) test(`Organise deletion (${status}) retires the form draft and keeps conflicts reachable`, async () => {
+  const id = 'd'.repeat(32);
+  const {page,ctx,start} = await openOrganiseJournal('people', async route => {
+    const {deleted} = route.request().postDataJSON();
+    await route.fulfill({status,json:status===200?{record:{id,kind:'people',version:2,deleted}}:{error:'Contact changed elsewhere'}});
+  });
+  try {
+    await page.evaluate(async id=>{
+      const value={title:'Edited contact',email:'user@example.test',links:[]};
+      await journal.keepForm(id,value,1);
+      await journal.save(id,value,{version:1,deleted:true});
+    },id);
+    if(status===409) {
+      await page.waitForFunction(() => journal.pending()[0]?.state==='conflict');
+      const visible = await page.evaluate(id=>journal.get(id),id);
+      assert.equal(visible.title,'Edited contact');
+      assert.equal(visible.deleted,false);
+      await page.evaluate(id=>journal.discard(id),id);
+    } else {
+      await page.waitForFunction(() => journal.pending().length===0);
+      assert.equal(await page.evaluate(id=>journal.view(id)?.deleted,id),true);
+    }
+    await page.reload();
+    await start();
+    assert.deepEqual(await page.evaluate(()=>journal.localForms()),[]);
+    assert.deepEqual(await page.evaluate(()=>journal.pending()),[]);
+  } finally {await ctx.close();}
+});
+
+test('Calendar selects days within a loaded week without refetching that week', async()=>{
+  const ranges=[],queries=[], apps={calendar:true};
+  const {page,ctx,errors}=await open({width:390,initialPath:'/?os=1',waitForDay:false,hubApps:apps,viewApps:apps,
+    intercept:async(route,{url,request})=>{
+      if(url.pathname!=='/api/organise/list')return false;
+      const {kind,q,fromDate,toDate}=request.postDataJSON();
+      const records=[];
+      if(kind==='calendar'&&fromDate&&toDate){
+        ranges.push([fromDate,toDate]);queries.push(q);
+        records.push({id:'a'.repeat(32),kind,title:'Week-long event',allDay:true,startDate:fromDate,endDate:toDate,version:1,links:[]});
+      }
+      await route.fulfill({json:{records,cursor:null}});return true;
+    }});
+  try{
+    await page.locator('.ws-dock-launcher').click();
+    await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Calendar',exact:true}).click();
+    const calendar=page.locator('.m-calendar:visible');
+    await calendar.getByText('Week-long event',{exact:true}).waitFor();
+    const initial=ranges.length;
+    assert.ok(initial>0);
+    const choice=calendar.locator('.org-week-strip .org-date[aria-pressed=false]').first();
+    const chosen=await choice.getAttribute('data-date');
+    await choice.click();
+    assert.equal(await calendar.locator('.org-week-strip [aria-pressed=true]').getAttribute('data-date'),chosen);
+    assert.equal(await calendar.locator('.org-week-strip [aria-current=date]').count(),1);
+    assert.equal(ranges.length,initial);
+    const nextRange=page.waitForRequest(r=>r.url().endsWith('/api/organise/list')&&r.postDataJSON()?.fromDate!==ranges[0][0]);
+    await calendar.getByRole('button',{name:'Next',exact:true}).click();
+    await nextRange;
+    const search=calendar.getByRole('searchbox',{name:'Search Calendar'});
+    await search.evaluate(input=>{
+      input.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+      input.value='uncommitted';
+      input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+    });
+    await new Promise(resolve=>setTimeout(resolve,320));
+    assert.ok(!queries.includes('uncommitted'));
+    const committed=page.waitForRequest(r=>r.url().endsWith('/api/organise/list')&&r.postDataJSON()?.q==='committed');
+    await search.evaluate(input=>{
+      input.value='committed';
+      input.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'committed'}));
+    });
+    await committed;
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
+});
+
 // Sample the exposed app gutter from a whole viewport screenshot. Cropped
 // WebKit screenshots can omit composited fixed layers.
 async function wallpaperPixels(page) {

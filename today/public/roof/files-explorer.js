@@ -1,14 +1,13 @@
 // Account-bound Explorer interactions. No endpoint, storage key, app import or
 // domain calculation belongs here: an injected service resolves every action.
-import { createFilesView, createFileDetails, fileDetailsSignature, filesIcon } from './files-view.js';
+import { isComposingKey } from './ui.js';
+import { createFilesView, createFileDetails, fileDetailsSignature, filesIcon, cleanFileText as clean, eligibleActions as activeActions } from './files-view.js';
 import { safeFilesLocation as filesLocation } from './files-location.js';
 export { filesLocation };
 
 const FOLDER = /^[A-Za-z0-9_-]{32}$/;
 const ACTION = /^[a-z][a-z0-9-]{0,47}$/;
-const clean = (value, max = 255) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 const keyOf = location => JSON.stringify(filesLocation(location));
-const activeActions = item => (Array.isArray(item?.actions) ? item.actions : []).filter(action => action && ACTION.test(action.id || '') && action.enabled !== false && typeof action.label === 'string').slice(0, 12);
 const folderLocation = item => item?.trashedAt ? null : item?.location ? filesLocation(item.location) : item?.kind === 'folder' && item.source?.kind === 'drive' && FOLDER.test(item.id || '') ? filesLocation({ kind: 'drive', folderId: item.id }) : null;
 const errorText = error => clean(error?.message || error?.error, 240) || 'That didn’t finish. Refresh to check before trying again.';
 
@@ -234,7 +233,7 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
       handle.now(); refresh({ reset: true });
     };
     handle = sheet({ sheet: newFolder ? 'files-new-folder' : 'files-rename', title: newFolder ? 'New folder' : 'Rename', focus: name, body, acts: [{ label: newFolder ? 'Create folder' : 'Save name', primary: true, run: save }] });
-    name.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); save(); } });
+    name.addEventListener('keydown', event => { if (event.key === 'Enter' && !isComposingKey(event)) { event.preventDefault(); save(); } });
   }
   function remove(item,action='delete') {
     if (!resource(item) || item.source?.kind !== 'drive') return;

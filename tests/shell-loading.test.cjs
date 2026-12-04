@@ -92,6 +92,57 @@ test('notification reads, system taps, and Undo keep the worker history and unre
   assert.equal((await send('notes-seen')).unread, 0, 'older pages can still mark every notification read');
 });
 
+test('timed-out notification storage can retry and closes a late database connection', async () => {
+  const source = readFileSync(require.resolve('../today/public/sw.js'), 'utf8');
+  const opens = [];
+  let expire, fail = true;
+  const { noteDb } = vm.runInNewContext(source + '\n;({ noteDb })', {
+    self: { location: new URL('https://inflite.ai/'), addEventListener() {} },
+    indexedDB: { open() {
+      if (fail) { fail = false; throw Error('storage unavailable'); }
+      const request = {}; opens.push(request); return request;
+    } },
+    setTimeout(run) { expire = run; return 1; }, clearTimeout() {},
+  });
+  assert.equal(await noteDb(), null);
+  const late = noteDb();
+  assert.equal(opens.length, 1);
+  expire();
+  assert.equal(await late, null);
+  const retry = noteDb();
+  let closes = 0;
+  opens[0].result = { close() { closes++; } };
+  opens[0].onsuccess();
+  assert.equal(closes, 1);
+  opens[1].result = { close() {} };
+  opens[1].onsuccess();
+  assert.equal(await retry, opens[1].result);
+  assert.equal(await noteDb(), opens[1].result);
+  assert.equal(opens.length, 2);
+});
+
+test('a stalled hub response body releases the notification queue on timeout', async () => {
+  const source = readFileSync(require.resolve('../today/public/sw.js'), 'utf8');
+  const controller = new AbortController();
+  let reading = false;
+  const { runNotes, hubReady } = vm.runInNewContext(source + '\n;({ runNotes, hubReady })', {
+    self: { location: new URL('https://inflite.ai/'), addEventListener() {} },
+    AbortSignal: { timeout(ms) { assert.equal(ms, 2000); return controller.signal; } },
+    fetch: async (_path, { signal }) => ({
+      ok: true, status: 200, json() {
+        reading = true;
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+      },
+    }),
+  });
+  const navigation = runNotes(hubReady), next = runNotes(() => 'inbox');
+  await tick();
+  assert.equal(reading, true);
+  controller.abort();
+  assert.equal(await navigation, true);
+  assert.equal(await next, 'inbox');
+});
+
 test('the staged shell exposes one build to /version and the offline installer', async t => {
   const { mkdtempSync, rmSync } = require('node:fs');
   const { tmpdir } = require('node:os');

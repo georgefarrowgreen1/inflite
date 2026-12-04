@@ -521,7 +521,7 @@ async function openReplyReview() {
   const message = t.mail.msgs.find(m => m.from.name === 'Leo Martins' && m.folder === 'inbox');
   Object.assign(message, { subject: 'Workshop agenda', text: 'When is the workshop?', html: '', snippet: 'When is the workshop?' });
   await t.ctx.route('https://email.kit.test/body/', r => r.fulfill({ contentType: 'text/plain', body: message.text }));
-  await t.ctx.route('**/api/status-banner', r => r.fulfill({ json: {} }));
+  await t.ctx.route(url => url.origin === 'https://kit.test' && url.pathname === '/api/status-banner', r => r.fulfill({ json: {} }));
   const { jsBlock } = await import('../../georgefarrowgreen/.tools/iflmenu.mjs');
   await t.page.addScriptTag({ content: jsBlock('today') + '\nwindow.IFL = IFL;' });
   await t.page.evaluate(() => {

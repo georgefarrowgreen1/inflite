@@ -17,7 +17,7 @@
 //   aria-label="Close">✕</button></header><div class="ifs-body">…</div><footer class="ifs-acts">…</footer></dialog>
 //   closeAll(): every framework sheet, at once (never Chat's engine dialog); any route change calls it first (D22).
 //   top() → Handle | null.
-import { el, btn, icon } from "./ui.js";
+import { el, btn, icon, isComposingKey } from "./ui.js";
 
 let n = 0;
 export function createSheets(F, { beforeOpen } = {}) {
@@ -215,9 +215,12 @@ export function createSheets(F, { beforeOpen } = {}) {
     }
     // Tab and Shift-Tab go round the sheet, never out of it to the browser's own bar
     function trap(e) {
+      if (e.defaultPrevented || isComposingKey(e)) return;
       if (e.key === "Escape") return cancel(e);
       if (e.key !== "Tab") return;
-      const f = [...d.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.getClientRects().length && !x.closest("[hidden]"));
+      const f = [...d.querySelectorAll('a[href],button,input,select,textarea,details>summary:first-of-type,audio[controls],video[controls],[contenteditable],[tabindex]')].filter(x =>
+        !x.matches(':disabled') && !x.closest('[inert],[hidden]') && x.getClientRects().length &&
+        (x.tabIndex >= 0 || x.isContentEditable && !x.hasAttribute('tabindex') && !x.parentElement?.isContentEditable));
       if (!f.length) return;
       const i = f.indexOf(focused());
       if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
