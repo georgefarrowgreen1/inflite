@@ -333,3 +333,13 @@ button.dm-quiet:active { background: var(--press); }
   }
 }
 @media (hover:hover) { .day-side .dc-main:hover { background: var(--ifl-surface-2); } }
+
+/* Keep the comparison readable if WebKit composites the modal without blur. */
+@media (forced-colors: none) {
+  :root[data-glass=on] dialog.ifl-sheet[data-sheet=ride-review] {
+    --ifl-glass-window: color-mix(in srgb, var(--ifl-surface) 94%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root dialog.ifl-sheet[data-sheet=ride-review] { background: var(--ifl-surface); }
+}
