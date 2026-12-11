@@ -4259,3 +4259,76 @@ test('after sign-in the shell restores a local destination and discards a stale 
     }
   } finally { await ctx.close(); }
 });
+
+for (const width of [320,390,1366]) test('ride review uses actual hours, requires confirmation and supports Undo at '+width+'px',async()=>{
+  const answer=structuredClone(day), H=3600000, t=answer.at;
+  const w=answer.cards.weather;
+  w.sunset=t+9*H;
+  w.hours.list=[70,75,50,10,10].map((pop,i)=>({...w.hours.list[i],pop,t:t+i*H,icon:i<2?'rain':'partly-sun'}));
+  Object.assign(answer.ride,{source:'set',start:t+H,stop:t+2.25*H});
+  const old=answer.ride.start;
+  answer.upcoming=answer.upcoming.filter(x=>x.app!=='fitness');
+  answer.acts=[];
+  Object.assign(answer.tops.morning,{chip:'Today',title:'Your day',lines:['Endurance ride at 08:00.'],stats:[],buttons:[]});
+  const writes=[];
+  let occupied=false;
+  const {page,ctx,errors}=await open({width,scheme:width===320?'light':'dark',answer,hubApps:{fitness:true,weather:true,calendar:true},async intercept(route,{url,request,view}){
+    if(url.pathname==='/api/organise/list'){await route.fulfill({json:{records:[]}});return true}
+    if(url.pathname==='/api/organise/calendar-events'){await route.fulfill({json:{events:occupied?[{start:t+3*H,end:t+4*H}]:[]}});return true}
+    if(url.pathname!=='/api/fitness/reviewed-time')return false;
+    const body=request.postDataJSON();
+    writes.push([request.method(),request.headers()['x-inflite-route-owner']===view.user.id,body.start,body.expect.start]);
+    answer.ride.start=body.start;answer.ride.stop=body.stop;
+    await route.fulfill({json:{time:body}});return true;
+  }});
+  try {
+    const shoot=async name=>{
+      if(!process.env.RIDE_SHOTS)return;
+      await mkdir(process.env.RIDE_SHOTS,{recursive:true});
+      await page.screenshot({path:resolve(process.env.RIDE_SHOTS,name+'-'+width+'.png'),animations:'disabled'});
+    };
+    const review=page.getByRole('button',{name:'Review time',exact:true});
+    await page.waitForTimeout(260);
+    await shoot('today');
+    await review.click({timeout:6000});
+    const modal=page.getByRole('dialog',{name:'Move ride?'});
+    await modal.waitFor({timeout:4000});
+    await modal.getByRole('button',{name:'Move to 10:00'}).waitFor();
+    await modal.getByText('No overlapping timed events in Calendar.').waitFor({timeout:4000});
+    await shoot('review');
+    assert.equal(await modal.evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
+    assert.equal(writes.length,0);
+    await modal.getByRole('button',{name:'Cancel',exact:true}).click();
+    occupied=true;
+    await review.click();
+    await modal.getByRole('button',{name:'Open Calendar'}).waitFor({timeout:4000});
+    assert.equal(await modal.getByRole('button',{name:'Move to 10:00'}).count(),0);
+    assert.equal(writes.length,0);
+    await modal.getByRole('button',{name:'Cancel',exact:true}).click();
+    occupied=false;
+    await review.click();
+    await modal.getByRole('button',{name:'Move to 10:00'}).click();
+    const undo=page.getByRole('button',{name:'Undo',exact:true});
+    await undo.waitFor({timeout:5000});
+    assert.deepEqual(writes,[['PUT',true,t+3*H,old]]);
+    await undo.click();
+    await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+    await review.waitFor({timeout:5000});
+    assert.deepEqual(writes[1],['PUT',true,old,t+3*H]);
+    const out=await page.evaluate(async answer=>{
+      const {drierRide}=await import('/day.js');
+      const {linkedEvents}=await import('/organise/connected.js');
+      const r=linkedEvents(answer,[],answer.at).find(e=>e.source.app==='fitness');
+      const result=[r.start,r.end,r.ride??false,drierRide(answer,answer.at+16*60000)];
+      answer.ride.withId='group';result.push(drierRide(answer,answer.at));delete answer.ride.withId;
+      answer.cards.weather.warning={said:'Warning'};result.push(drierRide(answer,answer.at));delete answer.cards.weather.warning;
+      answer.cards.weather.hours.list.splice(3);result.push(drierRide(answer,answer.at));
+      return result;
+    },answer);
+    assert.deepEqual(out,[old,old+1.25*H,false,null,null,null,null]);
+    await page.getByRole('button',{name:'Keep 08:00'}).click();
+    assert.equal(await review.count(),0);
+    assert.equal(writes.length,2);
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close()}
+});

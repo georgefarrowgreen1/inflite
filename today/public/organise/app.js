@@ -1,9 +1,8 @@
-import {createStore} from './store.js';
 import {operationId} from '/roof/system-client.js';
 import {localDay,addDays,eventDay,overlaps,firstCalendarDay,lastCalendarDay,validCalendarDay} from './model.js';
 const NAMES={calendar:'Calendar',notes:'Notes',people:'People'},SECTIONS={calendar:[['week','Week'],['agenda','Month']],notes:[['all','All notes']],people:[['contacts','Contacts']]};
 export async function mountApp(root,F,kind){
- const ui=F.ui,el=ui.el,store=await(F.workspace?.organiseStore?.(kind)||createStore(F,kind)),life=F.signal,owner=F.session.view?.user?.id||F.session.user?.id,live=()=>!life.aborted&&(F.session.view?.user?.id||F.session.user?.id)===owner;let libraryY=null,libraryFocus=null,datesKey='',route=null,shown=false,loaded=false,reading=0,query='',cursor=null,ids=new Set(),editor=null,editorId=null,editorLoad=0,loading=false,error='',date=localDay(),section=SECTIONS[kind][0][0],searchTimer=0,external=[],noteFilter='all',noteView='list',feedRefreshedAt=0;
+ const ui=F.ui,el=ui.el,store=await(F.workspace?.organiseStore?.(kind)||import('./store.js').then(m=>m.createStore(F,kind))),life=F.signal,owner=F.session.view?.user?.id||F.session.user?.id,live=()=>!life.aborted&&(F.session.view?.user?.id||F.session.user?.id)===owner;let libraryY=null,libraryFocus=null,datesKey='',route=null,shown=false,loaded=false,reading=0,query='',cursor=null,ids=new Set(),editor=null,editorId=null,editorLoad=0,loading=false,error='',date=localDay(),section=SECTIONS[kind][0][0],searchTimer=0,external=[],noteFilter='all',noteView='list',feedRefreshedAt=0;
  const friends=new Map(),snippets=new Map();
  const datePages=new Map();
  let listRead=null,listStamp='';

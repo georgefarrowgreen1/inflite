@@ -120,3 +120,10 @@
 @media (forced-colors: active) {
   .org-person-details { background: Canvas; border-color: CanvasText; }
 }
+
+.org-detail .org-note-body { line-height: 1.55; caret-color: var(--org-accent); }
+.org-detail .org-check-row:focus-within, .org-detail .org-field:focus-within { border-color: var(--org-accent); }
+.org-detail .org-check-row:has(input:checked) input[type=text] { text-decoration: line-through; color: var(--ifl-muted); }
+.org-detail .org-save-state { min-block-size: 1.4em; font-variant-numeric: tabular-nums; }
+.org-detail .org-person-actions { flex-wrap: wrap; gap: 8px; }
+.org-detail .org-person-identity, .org-detail .org-link { overflow-wrap: anywhere; }

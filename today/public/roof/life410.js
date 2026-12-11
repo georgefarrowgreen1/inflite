@@ -1,14 +1,14 @@
 // Shared daily tools. Private values stay in captured account memory or its
 // encrypted journal. Every destination remains a review screen.
 import { isComposingKey } from './ui.js';
-import {operationId} from './system-client.js';
+import {operationId,planCalendarDraft} from './system-client.js';
 import {createSecurityClient as createSystemClient} from './security-client.js';
 import {openOfflineStore} from './offline-store.js';
 import {loadStyles} from './modules.js';
 const captureFields=raw=>{const title=raw.split('\n')[0].slice(0,160);return{title,text:raw.slice(title.length).replace(/^\n/,'')}};
 const todaySections=['calendar','reminders','continue','activity'];
 const NAME={notes:'Notes',calendar:'Calendar',people:'People',files:'Files'};
-export async function createLifeTools(F,{system,files,organiseStore,planEvent,today,editToday,onChange}={}){
+export async function createLifeTools(F,{system,files,organiseStore,today,editToday,onChange}={}){
  const client=createSystemClient(F,{prefix:'/api/organise/'}),live=client.live,ui=F.ui,el=ui.el;await loadStyles('/roof/life410.css');if(!live())return null;
  let journal=null,prefs={hidden:[],version:0},savedDraft=null,captureSheet=null,write=Promise.resolve(),settingsSheet=null;
  try{journal=await openOfflineStore(client.owner,{signal:F.signal});savedDraft=(await journal.list('capture')).find(v=>v.id==='quick-capture')||null;const cached=(await journal.list('life-preferences')).find(v=>v.id==='life-preferences');if(cached)prefs=cached.value}catch(_){}
@@ -191,9 +191,12 @@ export async function createLifeTools(F,{system,files,organiseStore,planEvent,to
   const choose=(label,icon,copy,fn)=>body.append(actionRow(label,copy,icon,async()=>{if(!current()||h.closed)return;h.now();try{await fn()}catch(e){if(current())F.toast(e.message)}}));
   choose('Remind me','bell','Follow up with a date and repeat schedule',()=>system.capture(source));
   if(kind!=='notes')choose('Create a linked note','file','Keep your thoughts beside this item',async()=>{const notes=await organiseStore('notes'),id=operationId();if(!live())return;await notes.save(id,{title:v.title||v.name,text:'',checklist:[],links:[source]},{version:0});if(live())F.nav.go('/notes/#item='+id)});
-  if(kind!=='calendar')choose('Plan an event','calendar','Choose a time before saving to Calendar',()=>planEvent({title:v.title||v.name,description:(v.text||'').slice(0,4000),links:[source]}));
+  if(kind!=='calendar')choose('Plan an event','calendar','Choose a time before saving to Calendar',()=>{
+   const spec={title:v.title||v.name,description:(v.text||'').slice(0,4000),links:[source]};
+   return planCalendarDraft(F,organiseStore,current,spec);
+  });
   if(kind!=='files')choose('Link an item','link','Attach a file, person, note or event',async()=>{
-   const {linkItem}=await import('/organise/releases/4.34.3/links.js');
+   const {linkItem}=await import('/organise/releases/4.35.1/links.js');
    await linkItem(F,kind,{id:ref.id,store,current});
   });
   if(kind==='notes')choose(v.text.length+v.title.length>490?'Share excerpt in Chats':'Share in Chats','send','Review up to 500 characters and the recipient before sending',()=>F.send.send({words:(v.title+'\n\n'+v.text).slice(0,500),what:'note'}));
@@ -205,9 +208,9 @@ export async function createLifeTools(F,{system,files,organiseStore,planEvent,to
  }
  function privacy(){if(!live())return;let h;const body=el('div',{class:'life'},intro('lock','Your InFlite data'));
   const row=(label,copy,icon,fn)=>actionRow(label,copy,icon,()=>{h.now();fn()});
-  body.append(row('Signed-in devices','Review sessions and sign out other devices','person',()=>F.nav.go('/#settings=account-security')),row('Remembered devices','Manage continuation and encrypted draft copies','clock',()=>system.devices()),row('Connected calendars','Review and remove read-only calendar feeds','calendar',calendars),row('Fitness settings','Devices and providers','link',()=>F.nav.go('/fitness/#settings')),row('Export your data','Account data, notes, events, contacts and file metadata','download',()=>F.nav.go('/#settings=account-data')),el('details',{class:'life-boundary'},el('summary',{text:'How your information is protected'}),el('p',{text:'InFlite can read your private notes, contacts, calendar and Files. Chats encrypts messages. This browser encrypts offline work. Download file contents separately from Files.'})),el('p',{class:'life-hint',text:'Forgetting a device keeps it signed in. Revoke access under Signed-in devices.'}));h=F.sheet.open({sheet:'privacy-centre',title:'Privacy and data',body});return h;
+  body.append(row('Signed-in devices','Review sessions and sign out other devices','person',()=>F.nav.go('/#settings=account-security')),row('Remembered devices','Manage encrypted drafts','clock',()=>system.devices()),row('Connected calendars','Review and remove read-only calendar feeds','calendar',calendars),row('Fitness settings','Devices and providers','link',()=>F.nav.go('/fitness/#settings')),row('Export your data','Account data, notes, events, contacts and file metadata','download',()=>F.nav.go('/#settings=account-data')),el('details',{class:'life-boundary'},el('summary',{text:'How your information is protected'}),el('p',{text:'InFlite can read your private notes, contacts, calendar and Files. Chats encrypts messages. This browser encrypts offline work. Download file contents separately from Files.'})),el('p',{class:'life-hint',text:'Forgetting a device keeps it signed in. Revoke access under Signed-in devices.'}));h=F.sheet.open({sheet:'privacy-centre',title:'Privacy and data',body});return h;
  }
- async function calendars(){if(!live())return;const body=el('div',{class:'life'},intro('calendar','Your calendars, together','Subscribe to a Google or Outlook calendar, or import an iCalendar file. Both are read-only.')),list=el('div',{class:'life-calendar-list'}),say=statusLine();let h,generation=0;
+ async function calendars(){if(!live())return;const body=el('div',{class:'life'},intro('calendar','Your calendars','Subscribe or import an iCalendar file. Both are read-only.')),list=el('div',{class:'life-calendar-list'}),say=statusLine();let h,generation=0;
   const current=()=>sheetOpen(h);
   async function read(){const mine=++generation;say.textContent='Loading calendars…';try{const r=await client.request('calendars',{current});if(!current()||mine!==generation)return;list.replaceChildren();for(const c of r.calendars){const card=el('article',{class:'life-calendar'},el('div',{class:'life-calendar-head'},ui.icon('calendar'),el('div',{},el('strong',{text:c.name}),el('small',{text:c.provider+' · Read only'}))),el('p',{class:'life-hint',text:'Last updated '+new Date(c.syncedAt).toLocaleString()}),el('div',{class:'life-tools'},c.provider!=='Imported calendar'?button('Refresh',async()=>{say.textContent='Refreshing…';await client.request('calendar-refresh',{method:'POST',body:{id:c.id,version:c.version},current});if(current()){announce();read()}}):button('Replace file',()=>connect({replace:c})),button('Remove',()=>{let confirm;confirm=F.sheet.open({title:'Remove '+c.name+'?',body:el('p',{text:'Its events disappear from InFlite. The original calendar is unchanged.'}),acts:[{label:'Remove calendar',destructive:true,run:async()=>{if(!current()||confirm.closed)return;confirm.setBusy(true);try{await client.request('calendar',{method:'DELETE',query:{id:c.id,version:c.version},current:()=>current()&&!confirm.closed});if(current()){confirm.now();announce();read()}}catch(e){if(current()&&!confirm.closed){confirm.setBusy(false);F.toast(e.message)}}}}]})})));list.append(card)}say.textContent=r.calendars.length?'Subscriptions refresh on opening Calendar, at most every 15 minutes. Replace a file to update it.':'No connected calendars yet.'}catch(e){if(current())say.textContent=e.message}}
   body.append(button('Add calendar',()=>connect(),{primary:true,icon:'plus'}),list,say,button('Retry',read));h=F.sheet.open({sheet:'connected-calendars',title:'Connected calendars',body});read();return h;

@@ -34,7 +34,7 @@
 //   timers   false: nothing is timed here, the page calls tickDay itself (each minute, and at until). Otherwise the next
 //            boundary is drawn at its minute from here too (the page's own minute may come up to 59 s late); tickDay
 //            twice is as once
-import { CARD_KEYS, APP, esc, safe, safeOrigin, hm, dayKey, dateLong, dateShort, wkShort, dayWord, G, av, cardHTML, hasRideOverview, applyVars, tick, sendButton, hubOf, onHub } from "/cards.js";
+import { CARD_KEYS, APP, wxIcon, esc, safe, safeOrigin, hm, dayKey, dateLong, dateShort, wkShort, dayWord, G, av, cardHTML, hasRideOverview, applyVars, tick, sendButton, hubOf, onHub } from "/cards.js";
 import { tripOf, tripCardHtml, bookingRowParts, bookingOfRow, openTrip, openBooking, isGone, redrawTrip } from "/trip.js";
 import { owedOf, paidOf, moneyOf, owedRowHtml, paidHtml, parcelOfRow, parcelRowHtml, openItem, openBills, itemOfRow } from "/mailday.js";
 export { arrangeToday } from "/layout.js";
@@ -270,6 +270,114 @@ function statHtml({ label, value, tone }) {
   const classes = [TONES.includes(tone) ? `dt-${tone}` : "", time ? "dt-time" : ""].filter(Boolean).join(" ");
   return `<div${classes ? ` class="${classes}"` : ""}><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`;
 }
+// Only compare complete, fresh forecasts for a timed solo ride. Hourly
+// probabilities are maxima over each window, never a combined probability.
+export function drierRide(answer, now) {
+  const {ride:r, cards, at, tz} = answer;
+  const w = cards?.weather, f = cards?.fitness, hours = w?.hours?.list;
+  if (!Number.isFinite(at) || Math.abs(now-at)>15*60000 || !tz || !r || r.source!=="set" || r.sport!=="ride"
+    || r.with || r.withId || r.doneAt || r.start<=now+15*60000 || f?.kind!=="session" || f.session?.sport!=="ride"
+    || w?.state!=="ok" || w.warning || !w.place?.name || !Number.isFinite(w.sunset) || !Array.isArray(hours)
+    || hours.length<2 || hours.length>8 || answer.planning) return null;
+  const len=r.stop-r.start, H=3600000;
+  if (![r.start,r.stop].every(Number.isSafeInteger) || len<900000 || len>6*H ||
+      hours.some((h,i)=>!Number.isSafeInteger(h?.t) || !Number.isInteger(h.pop) || h.pop<0 || h.pop>100 || (i && h.t!==hours[i-1].t+H))) return null;
+  let date;
+  try { date=new Intl.DateTimeFormat("sv-SE",{timeZone:tz}); } catch { return null; }
+  if (date.format(now)!==f.day || date.format(r.start)!==f.day) return null;
+  const peak = start => start<hours[0].t || start+len>hours.at(-1).t+H ? null :
+    Math.max(...hours.filter(h=>h.t+H>start && h.t<start+len).map(h=>h.pop));
+  const before=peak(r.start);
+  if (before==null || before<30) return null;
+  const busy=[...list(cards.mail?.ahead),...list(answer.upcoming).filter(x=>["mail","chat","calendar","fitness"].includes(x.app) && !(x.app==="fitness" && x.at===r.start))];
+  let best=null;
+  for (const h of hours) {
+    const start=h.t, stop=start+len, after=peak(start);
+    if (start<=now+15*60000 || stop>w.sunset || start%300000 || after==null || before-after<15 || date.format(stop-1)!==f.day) continue;
+    if (busy.some(x=>{const t=x.start??x.at;return t<stop && (x.end??x.stop??t+H)>start;})) continue;
+    if (!best || after<best.after || (after===best.after && Math.abs(start-r.start)<Math.abs(best.start-r.start)))
+      best={start,stop,after,before,day:f.day,tz,hours,place:w.place.name,original:{start:r.start,stop:r.stop,source:"set"}};
+  }
+  return best;
+}
+function ridePrompt(st,now) {
+  const {ctx}=st;
+  if (st.keepRide || !onHub(ctx) || !ctx.rideOwner || !ctx.ui || !ctx.sheet || !ctx.call ||
+      ["weather","fitness"].some(k=>ctx.prefs?.hidden?.includes(k))) return "";
+  const p=drierRide(st.answer,now);
+  if (!p) return "";
+  const time=t=>hm(t,p.tz);
+  const minutes=(p.stop-p.start)/60000;
+  const duration=[minutes>=60?Math.floor(minutes/60)+" h":"",minutes%60?minutes%60+" min":""].filter(Boolean).join(" ");
+  return `<section class="dt-ride" aria-labelledby="dt-h">
+    <a class="tc-head" href="/fitness/" data-do="open"><img src="${APP.fitness.icon}" alt=""><span class="tc-app">${esc(st.answer.cards.fitness.session.name||"Planned ride")}</span><span class="tc-meta">${duration}</span></a>
+    <h2 class="tc-h dt-h" id="dt-h" tabindex="-1">A drier ride at ${time(p.start)}</h2>
+    <p>${esc(p.place)} · Peak hourly rain chance falls from ${p.before}% to ${p.after}%.</p>
+    <a class="dt-forecast" data-do="open" href="/weather/">
+      <span>Chance of rain ${G.chev}</span>
+      <ol>${p.hours.map(h=>`<li${h.t===p.start?' class="suggested"':""}><span>${time(h.t)}</span>${wxIcon(h.icon,26)}<b>${h.pop}%</b></li>`).join("")}</ol>
+    </a>
+    <div class="tc-foot"><button type="button" class="pill primary" data-do="review-ride" data-start="${p.start}">Review time</button>
+    <button type="button" class="pill" data-do="keep-ride">Keep ${time(p.original.start)}</button></div>
+  </section>`;
+}
+function reviewRide(root,st,trigger) {
+  const {ctx}=st, {el,btn}=ctx.ui;
+  const current=()=>ctx.current() && live.get(root)===st;
+  const p=drierRide(st.answer,ctx.now());
+  if (!current() || !p || p.start!==Number(trigger.dataset.start)) return ctx.refresh();
+  const range=x=>hm(x.start,p.tz)+" – "+hm(x.stop,p.tz);
+  const next={start:p.start,stop:p.stop,source:"set"};
+  const row=(label,x,rain)=>el("div",{},el("span",{text:label}),el("strong",{text:range(x)}),el("span",{text:rain+"%"}));
+  const body=el("div",{class:"dt-review"},el("p",{text:st.answer.cards.fitness.session.name||"Today’s ride"}),
+    el("p",{text:"Peak hourly rain chance in "+p.place}),row("Current",p.original,p.before),row("Proposed",next,p.after),
+    el("p",{text:"Updates Fitness and the linked ride in Calendar."}));
+  let sheet,busy=false;
+  async function change(undo) {
+    if (busy || !ctx.current() || (!undo && sheet.closed)) return;
+    if (!undo && (!current() || drierRide(st.answer,ctx.now())?.start!==p.start)) {
+      sheet.now(); ctx.toast("Your day changed. Review the latest forecast."); return ctx.refresh();
+    }
+    busy=true;
+    if (!undo) sheet.setBusy(true);
+    approve.disabled=true;
+    const wanted=undo?p.original:next;
+    try {
+      const result=await ctx.call("/api/fitness/reviewed-time",{method:"PUT",rideOwner:ctx.rideOwner,
+        body:{day:p.day,tz:p.tz,start:wanted.start,stop:wanted.stop,expect:undo?next:p.original}});
+      if (!ctx.current()) return;
+      if (result?.time?.start!==wanted.start || result.time.stop!==wanted.stop) throw new Error();
+      if (!sheet.closed) { sheet.setBusy(false); sheet.now(); }
+      window.dispatchEvent(new Event("inflite:ride-time"));
+      ctx.toast(undo?"Ride time restored":"Ride moved to "+hm(wanted.start,p.tz),
+        {app:"fitness",...(!undo?{action:{label:"Undo",run:()=>change(true)}}:{})});
+    } catch {
+      if (!ctx.current()) return;
+      if (!sheet.closed) { sheet.setBusy(false); sheet.now(); }
+      ctx.toast("Couldn’t confirm the change. Check the latest ride in Fitness.");
+    } finally {
+      busy=false;
+      if (ctx.current()) ctx.refresh();
+    }
+  }
+  const approve=btn("Move to "+hm(p.start,p.tz),{primary:true,run:()=>change(false)});
+  const hint=el("p",{role:"status",text:ctx.checkRide?"Checking Calendar…":"Check your other plans before moving the ride."});
+  const controller=new AbortController();
+  body.append(hint,approve,btn("Cancel",{run:()=>{if(!busy)sheet.now()}}));
+  sheet=ctx.sheet({sheet:"ride-review",title:"Move ride?",body,onClose:()=>controller.abort()});
+  if (!ctx.checkRide || !sheet) return;
+  approve.disabled=true;
+  ctx.checkRide(p,controller.signal).catch(()=>"unknown").then(result=>{
+    if (sheet.closed || !ctx.current()) return;
+    if (result==="busy") {
+      hint.textContent="This time overlaps an event. Choose another time in Calendar.";
+      approve.replaceWith(btn("Open Calendar",{primary:true,run:()=>{sheet.now();ctx.openCalendar()}}));
+      return;
+    }
+    hint.textContent=result==="clear"?"No overlapping timed events in Calendar.":"Calendar couldn’t check every event. Check your other plans.";
+    approve.disabled=false;
+  });
+}
 function topHtml(t, phase, st, now) {
   const kind = KINDS.includes(t.kind) ? t.kind : "plan", lines = texts(t.lines);
   const said = digitsOf(t.title);
@@ -285,6 +393,18 @@ function topHtml(t, phase, st, now) {
   const extraButtons = kind === "plan" ? available.slice(1) : [];
   const undo = history ? actions.filter((b) => b.do === "undo").map((b) => buttonHtml(b, t, st, now)).filter(Boolean) : [];
   const plan = kind === "plan" && !history ? planLines(lines, stats) : null;
+  const prompt = !actions.length && !wrote.length && (kind==="plan" || kind==="weather") ? ridePrompt(st,now) : "";
+  if (prompt) {
+    return `<article class="tcard glass day-top" data-kind="${kind}" data-phase="${esc(phase)}" aria-labelledby="dt-h">
+      ${prompt}
+      <details class="dt-history" data-phase="${esc(phase)}"${st.historyOpen?" open":""}>
+        <summary>More from your day<span class="dt-history-chevron" aria-hidden="true">${G.chev}</span></summary>
+        ${stats.length ? `<dl class="dt-stats">${stats.map(statHtml).join("")}</dl>` : ""}
+        <ul class="dt-rows">${[t.title,...lines].filter(Boolean).map(lineRow).join("")}</ul>
+        ${hasRideOverview(st.answer.cards.fitness)?'<button type="button" class="pill" data-ride-overview>Ride overview</button>':""}
+      </details>
+    </article>`;
+  }
   const mainLines = history ? lines.slice(0, 1) : plan ? plan.main : lines;
   const moreLines = history ? lines.slice(1) : plan ? plan.more : [];
   return `<article class="tcard glass day-top" data-kind="${kind}" data-phase="${esc(phase)}" aria-labelledby="dt-h">
@@ -441,7 +561,7 @@ const dawnAfter = (answer, now) => list(answer.timeline).filter((x) => x.phase =
 const dueOf = (r, answer, now) => r.late === true ? dawnAfter(answer, now) ?? r.at + 86400000 : num(r.until) ?? r.at;
 function comingHtml(rows, st, now) {
   const tz = str(st.answer.tz) || undefined;
-  return `<h2 class="slabel">${LABELS.coming}</h2><div class="group glass">${rows.map((r) => {
+  return `<header class="dc-head"><h2 class="slabel">${LABELS.coming}</h2>${st.ctx.calendar && onHub(st.ctx) ? '<a href="/calendar/" data-do="open">Calendar</a>' : ""}</header><div class="group glass">${rows.map((r) => {
     if (r.app === "mail") return mailRowHtml(r, st, now, tz);
     const app = APP[r.app === "markets" || r.app === "chat" || r.app === "weather" || r.app === "fitness" ? r.app : ""];
     const h = linkTo(r.href, st.ctx), other = dayKey(r.at, tz) !== dayKey(now, tz);
@@ -648,6 +768,7 @@ export function drawDay(root, answer, ctx) {
   ensureCss();
   prev?.off?.();
   const st = { answer, ctx: ctx && typeof ctx === "object" ? ctx : {}, base: Date.now(), timer: prev?.timer || 0, wrote: [], own: false, markup: prev?.markup || new WeakMap() };
+  st.keepRide=!!(prev?.keepRide && prev.ctx.rideOwner===st.ctx.rideOwner && prev.answer.ride?.start===answer.ride?.start);
   live.set(root, st);
   wire(root);
   paint(root, st, phaseAt(answer, nowOf(st)), nowOf(st));
@@ -722,6 +843,13 @@ function wire(root) {
     const st = live.get(root);
     if (!el || !st || !root.contains(el)) return;
     const d = el.dataset.do;
+    if (d === "review-ride") { reviewRide(root,st,el); return; }
+    if (d === "keep-ride") {
+      st.keepRide=true;
+      redrawTop(root,st);
+      st.ctx.toast("Ride time kept");
+      return;
+    }
     if ((d === "open" || d === "answer") && onHub(st.ctx)) {
       // (the hub's breadcrumb, as the page is left: IFL.hub.go writes it; the link goes as links go)
       try { hubOf(st.ctx).go(el.getAttribute("href")); } catch {}

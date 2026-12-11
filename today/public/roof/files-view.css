@@ -105,3 +105,10 @@
 .ifx-preview { animation:ifl-fade-in var(--ifl-motion-fast) ease; }
 .ifl-files-explorer[data-file-view=grid] .ifx-file-name { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere; }
 @media (prefers-reduced-motion:reduce) { .ifx-file,.ifx-button,.ifx-icon-button,.ifx-action,.ifx-items { transition:none; }.ifx-preview { animation:none; } :is(.ifx-button,.ifx-icon-button,.ifx-action):active:not(:disabled):not([aria-disabled=true]) { transform: none; } }
+
+.ifl-files-explorer .ifx-file-main { min-inline-size: 0; }
+.ifl-files-explorer .ifx-file-sub, .ifx-transfer { font-variant-numeric: tabular-nums; }
+.ifl-files-explorer :is(.ifx-file,.ifx-breadcrumbs button):focus-visible { outline: 2px solid var(--tint-text); outline-offset: -3px; }
+.ifl-files-explorer .ifx-search:focus-within { border-color: var(--tint-text); }
+.ifl-files-explorer .ifx-breadcrumbs { scroll-padding-inline: 12px; overscroll-behavior-x: contain; }
+@media (hover:hover) { .ifl-files-explorer .ifx-file:hover { background-color: var(--ifl-surface-2); } }

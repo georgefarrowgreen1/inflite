@@ -2520,3 +2520,15 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .ride-receipt-label h3 { font-size: 16px; }
 .hive-app .ride-receipt-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .hive-app .ride-receipt-links .text-button { display: inline-flex; align-items: center; min-block-size: 44px; }
+
+/* Make long answers, code and action summaries navigable in a narrow pane. */
+.hive-app .conversation-main .message-content { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+.hive-app .message:not(.user) .message-content :is(p,li) { line-height: 1.58; text-wrap: pretty; }
+.hive-app .message-content :is(h2,h3,h4) { text-wrap: balance; margin-block: 1.25em .5em; }
+.hive-app .message-content :is(pre,table) { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: thin; }
+.hive-app .message-content table { display: block; font-variant-numeric: tabular-nums; }
+.hive-app .message-content :is(th,td) { text-align: start; padding: 8px 12px; border-block-end: 1px solid var(--hive-line); }
+.hive-app .message-content a { text-underline-offset: .2em; }
+.hive-app .composer:focus-within { border-color: var(--hive-accent); }
+.hive-app .composer #prompt { caret-color: var(--hive-accent); }
+@media (min-width: 900px) { .hive-app .message:not(.user) .message-content > :is(p,ul,ol) { max-width: 72ch; } }

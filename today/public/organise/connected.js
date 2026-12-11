@@ -21,7 +21,15 @@ export function linkedEvents(answer,reminders=[],now=Date.now()){
  const out=reminders.filter(a=>a.status==='open'&&Number.isFinite(a.dueAt)).map(a=>({id:'reminder:'+a.id,title:a.title,start:a.dueAt,end:a.dueAt+1,source:{app:'reminders',id:a.id},label:'Reminder'}));
  if(!answer||!Number.isFinite(answer.at)||Math.abs(now-answer.at)>30*60000)return out;
  const c=answer.cards||{},f=c.fitness,d=c.markets?.dividend;
- if(f?.kind==='session'&&/^\d{4}-\d{2}-\d{2}$/.test(f.day||''))out.push({id:'fitness:'+f.day,title:f.session?.name||'Planned ride',allDay:true,startDate:f.day,endDate:addDays(f.day,1),source:{app:'fitness',id:f.day},label:'Fitness · time not set',ride:true});
+ if(f?.kind==='session'&&/^\d{4}-\d{2}-\d{2}$/.test(f.day||'')){
+  const r=answer.ride,base={id:'fitness:'+f.day,title:f.session?.name||'Planned ride',source:{app:'fitness',id:f.day}};
+  let zoneDay;
+  if(Number.isSafeInteger(r?.start))try{zoneDay=new Intl.DateTimeFormat("sv-SE",{timeZone:answer.tz}).format(r.start)}catch{}
+  const timed=r&&['set','moved','today'].includes(r.source)&&Number.isSafeInteger(r.start)&&Number.isSafeInteger(r.stop)&&r.stop>r.start
+   &&(!f.session?.sport||r.sport===f.session.sport)&&zoneDay===f.day;
+  out.push(timed?{...base,start:r.start,end:r.stop,label:'Fitness'}:
+   {...base,allDay:true,startDate:f.day,endDate:addDays(f.day,1),label:'Fitness · time not set',ride:true});
+ }
  if(Number.isFinite(d?.at))out.push({id:'income:'+d.at,title:d.name?'Income · '+d.name:'Expected income',allDay:true,startDate:localDay(d.at),endDate:addDays(localDay(d.at),1),source:{app:'markets'},label:'Markets · estimated date'});
  for(const p of c.chat?.inbound||[])if(Number.isFinite(p.landsAt))out.push({id:'letter:'+p.who?.id+':'+p.landsAt,title:p.mystery?'A letter arrives':'Letter from '+(p.who?.name||'a friend'),start:p.landsAt,end:p.landsAt+1,source:{app:'chats',...(!p.mystery&&/^[\w-]{1,40}$/.test(p.who?.id||'')?{id:p.who.id}:{})},label:'Chats · expected arrival'});
  for(const b of c.mail?.ahead||[])if(Number.isFinite(b.start))out.push({id:'booking:'+b.id,title:b.title,start:b.start,end:Number.isFinite(b.end)&&b.end>b.start?b.end:b.start+1,source:{app:'mail',...(/^[\w-]{1,40}$/.test(b.thread||'')?{id:b.thread}:{})},label:'Mail · confirmed booking'});

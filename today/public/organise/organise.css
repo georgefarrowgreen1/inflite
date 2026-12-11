@@ -31,3 +31,12 @@
 @media(max-width:359px){.org{padding-left:16px;padding-right:16px}.org[data-organise=notes][data-notes-view=grid] .org-list{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.org-record,.org-date{transition:none}.org-record:active{transform:none}.org-welcome-art{animation:none}}
 @media(forced-colors:active){.org-record-group,.org-calendar-panel,.org-search-box,.org[data-notes-view=grid] .org-record{background:Canvas;border:1px solid CanvasText;box-shadow:none}.org-date[aria-pressed=true]{background:Highlight;color:HighlightText}.org-record[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}}
+
+.org-browser .org-search-box:focus-within { outline: 2px solid var(--org-accent); outline-offset: -2px; }
+.org-browser .org-record-copy strong, .org-note-preview { overflow-wrap: anywhere; text-wrap: pretty; }
+.org-event-time, .org-note-meta, .org-week-strip { font-variant-numeric: tabular-nums; }
+.org-record-group .org-record[aria-current=true] { box-shadow: inset 3px 0 var(--org-accent); }
+.org-browser .org-week-strip button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (min-width: 1000px) and (pointer: fine) {
+  .org-browser .org-record { padding-block: 12px; }
+}

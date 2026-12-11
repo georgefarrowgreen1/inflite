@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "3.0.3";
-export const NEWS = "Search older conversations in History. Pausing a schedule and clearing saved memory now hold across simultaneous edits.";
+export const BUILD = "3.1.1";
+export const NEWS = "Read long answers, code and tables in narrower conversations.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

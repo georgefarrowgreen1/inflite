@@ -30,8 +30,7 @@ export function createPreloader({ signal, eligible, load, idle, network = () => 
   }
   function request(app, { intent = false } = {}) {
     if (!live() || done.has(app) || activeApp === app || !eligible(app)) return;
-    if (intent) { queue.delete(app); queue.set(app, true); }
-    else if (!queue.has(app)) queue.set(app, false);
+    if (!intent && !queue.has(app)) queue.set(app, false);
     // Intent goes first but remains idle work, so a tap keeps priority.
     if (intent) { const entries = [...queue]; queue.clear(); queue.set(app, true); for (const [key, value] of entries) if (key !== app) queue.set(key, value); }
     schedule();

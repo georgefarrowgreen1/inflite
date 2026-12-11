@@ -453,6 +453,18 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     mark.addEventListener("click", () => { if (active()) void markRead(list); });
     all.addEventListener("click", () => { if (active() && filter === "all") clearAll(); });
     sheet.el.addEventListener("keydown", event => {
+      // Arrow keys move through messages, leaving Tab for actions in each row.
+      if (active() && !event.defaultPrevented && !event.isComposing && !event.shiftKey && !event.altKey &&
+          !event.ctrlKey && !event.metaKey && event.target.matches?.(".ifl-nt-main") &&
+          ["ArrowUp","ArrowDown","Home","End"].includes(event.key)) {
+        const rows = [...sheet.el.querySelectorAll(".ifl-nt-main")].filter(x=>!x.disabled && !x.closest(".gone,[hidden],[inert]"));
+        const i=rows.indexOf(event.target);
+        if (i<0) return;
+        event.preventDefault();
+        const to=event.key==="Home"?0:event.key==="End"?rows.length-1:i+(event.key==="ArrowUp"?-1:1);
+        rows[to]?.focus();
+        return;
+      }
       if (!active() || !undo || event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey
           || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       const button = sheet.el.querySelector(".ifl-nt-feedback:not([inert]) .ifl-toast-act");

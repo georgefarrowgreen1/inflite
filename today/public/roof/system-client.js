@@ -15,3 +15,15 @@ export function createSystemClient(F,{prefix='/api/system/',ownerHeader='X-Infli
  }
  return {request,live,owner};
 }
+
+export async function planCalendarDraft(F, organiseStore, current, { title, description = '', start = Date.now() + 3600000, end = start + 3600000, timezone, links = [] }) {
+    if (F.signal.aborted || !current()) return false;
+    const calendar = await organiseStore('calendar');
+    if (F.signal.aborted || !current()) return false;
+    const id = operationId();
+    await calendar.keepForm(id, { title, description, allDay: false, start, end,
+      timezone: timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', links }, 0);
+    if (F.signal.aborted || !current()) return false;
+    F.nav.go('/calendar/#item=' + id);
+    return true;
+  }

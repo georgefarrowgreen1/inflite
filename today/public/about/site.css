@@ -115,3 +115,10 @@ h2 { font-size: clamp(2.35rem, 5.15vw, 5.4rem); font-weight: 660; }
   .launch, .about-nav nav { border-color: ButtonText; }
   .about-nav nav a[aria-current] { outline: 1px solid Highlight; outline-offset: -2px; }
 }
+
+:where(.about-header,.about-footer,.about-frame) :is(a,button):focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.about-nav nav a, .about-footer nav a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.about-frame :is(h1,h2,h3) { text-wrap: balance; }
+.about-frame :is(p,li) { text-wrap: pretty; }
+.about-frame [id] { scroll-margin-block-start: 5.5rem; }
+@media (max-width: 420px) { .about-nav nav { flex-wrap: wrap; row-gap: 0; } }

@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.26.2";
+  const BUILD = "2.27.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Scroll through every conversation in Later and search Mail privately.";
+  const NEWS = "Clearer selected conversations, more readable replies and easier keyboard navigation.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
