@@ -232,7 +232,7 @@ const vars = (o) => `data-vars="${Object.entries(o).map(([k, v]) => `--${k}:${Nu
 // ---------------------------------------------------------------- Weather
 const SKIES = ["clear-day", "partly-day", "cloudy-day", "rain-day", "storm", "snow-day", "fog", "clear-night", "partly-night", "cloudy-night", "rain-night", "snow-night", "dusk", "dawn"];
 const ICONS = ["sun", "moon", "mostly-sun", "mostly-moon", "partly-sun", "partly-moon", "cloud", "fog", "drizzle", "rain", "heavy-rain", "showers-sun", "showers-moon", "sleet", "snow", "storm"];
-const wxIcon = (name, size) => weatherIcon(ICONS.includes(name) ? name : "cloud", size);
+export const wxIcon = (name, size) => weatherIcon(ICONS.includes(name) ? name : "cloud", size);
 const WARN_COLOURS = ["yellow", "amber", "orange", "red"];
 // the place's own clock (its UTC offset, as Weather's is), 24 or 12 hour as Weather's setting has it
 export function placeClock(now, offset, clock) {

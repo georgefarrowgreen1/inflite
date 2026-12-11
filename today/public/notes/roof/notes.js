@@ -1,6 +1,6 @@
 import {mountApp} from '/organise/app.js';
 export const CONTRACT=1;
-export const BUILD='4.34.3';
-export const NEWS="Calendar switches days faster. Offline edits and deletions are easier to recover in Calendar, Notes and People.";
+export const BUILD='4.35.1';
+export const NEWS="See scheduled rides in Calendar and turn a note into an event draft. Clearer lists across Calendar, Notes and People.";
 export const SECTIONS=[["all", "All notes"]];
 export const mount=(root,F)=>mountApp(root,F,'notes');

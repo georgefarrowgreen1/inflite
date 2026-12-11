@@ -268,3 +268,8 @@
   .ifl-sheet[data-app=mail] .mc-hive-review .ifl-row { flex-direction: column; align-items: flex-start; gap: 4px; }
   .ifl-sheet[data-app=mail] .mc-hive-review .ifl-val { max-width: 100%; margin: 0; text-align: start; }
 }
+
+.ifl-sheet[data-app=mail] .mc-row:focus-within { border-color: var(--tint-text); }
+.ifl-sheet[data-app=mail] .mc-text { line-height: 1.5; scroll-padding-block: 10px; }
+.ifl-sheet[data-app=mail] .mc-chip { max-inline-size: 100%; overflow-wrap: anywhere; }
+.ifl-sheet[data-app=mail] :is(.mc-file,.mc-tools) button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

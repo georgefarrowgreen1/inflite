@@ -2144,3 +2144,16 @@ dialog.ifl-sheet[data-sheet=workspace-apps] { --ifl-lens-filter: url("#ifl-syste
 .ifl-orb-lens > canvas { display: block; width: 100%; height: 100%; }
 .ride-watch-summary {padding:20px;margin-block:16px;grid-column:1/-1;border-radius:30px;min-width:0}
 .ride-watch-summary p {margin:12px 0;color:var(--ifl-muted,currentColor);line-height:1.5}
+
+/* Settings and the notification centre share the same reading rhythm. */
+.you-sec :is(.tx, .ifl-tx), .ifl-nt-card .ifl-nt-b { overflow-wrap: anywhere; text-wrap: pretty; }
+.ifl-nt-meta, .ifl-nt-when, .ifl-nt-count { font-variant-numeric: tabular-nums; }
+.ifl-nt-row[data-fresh] .ifl-nt-card { background-color: color-mix(in srgb, var(--tint-text) 6%, var(--ifl-surface)); }
+.ifl-nt-card:focus-within .ifl-nt-x { opacity: 1; pointer-events: auto; }
+.ifl-nt-card:focus-within .ifl-nt-when { visibility: hidden; }
+.ifl-nt-actions { flex-wrap: wrap; }
+.ifl-nt-sec + .ifl-nt-sec { margin-block-start: 20px; }
+@media (hover:hover) {
+  .ifl-nt-main:hover, .you-sec button.row:hover { background: var(--ifl-surface-2); }
+}
+@media (prefers-contrast:more) { .ifl-nt-row[data-fresh] .ifl-nt-card { border-inline-start: 3px solid currentColor; } }

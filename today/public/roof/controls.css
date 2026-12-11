@@ -78,3 +78,19 @@
   :is(.pill, .ifl-btn).primary { background: Highlight; color: HighlightText; }
   .switch, .switch::before { box-shadow: none; }
 }
+
+/* Use the same affordance on glass, solid and high-contrast surfaces. */
+:where(.ifl-sheet,.ifl-screen,.ifl-tabs,.ifl-hd,.ifl-workspace,#today)
+  :where(a,button,[role=button],summary,input,textarea,select,[tabindex="0"]) { scroll-margin-block: 12px; }
+:is(.ifl-btn,.ifl-icon-btn,.ifl-tab,.ifs-btn,.pill,.ifl-rail-app):focus-visible {
+  outline: 2px solid var(--tint-text, currentColor); outline-offset: -3px;
+}
+:is(.ifl-btn,.pill).primary:focus-visible { outline-color: currentColor; }
+:is(.ifl-btn,.pill,.ifl-icon-btn)[aria-busy="true"] { cursor: progress; }
+@media (hover:hover) and (pointer:fine) {
+  :is(.ifl-btn,.pill,.ifl-icon-btn,.ifs-btn):enabled:not([aria-disabled=true]):hover { filter: brightness(1.07); }
+}
+@media (prefers-contrast:more) {
+  :is(.ifl-btn,.ifl-icon-btn,.ifs-btn,.pill,.ifl-field,.ifl-segs) { outline: 1px solid currentColor; outline-offset: -1px; }
+  :is(.ifl-btn,.ifl-icon-btn,.ifs-btn,.pill,.ifl-field,.ifl-segs):focus-visible { outline-width: 3px; outline-offset: -3px; }
+}

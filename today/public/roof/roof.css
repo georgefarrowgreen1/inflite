@@ -120,7 +120,7 @@ body.kb-up .ifl-tabs { visibility: hidden; }
 
 /* ---- sheets (sheet.js) on <dialog>: the frozen markup, Weather's motion ---- */
 /* Sheets stay inside the visible viewport; a Home Screen layout correction must not move their actions below it. */
-dialog.ifl-sheet { --sheet-inset: var(--ifl-page-gutter, 20px); --sheet-bottom-pad: calc(12px + env(safe-area-inset-bottom, 0px)); --sheet-top-gap: clamp(24px, 5dvh, 44px); position: fixed; inset: auto 0 var(--sheet-foot, 0px); z-index: 60; box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 max(var(--sheet-inset), env(safe-area-inset-right, 0px)) var(--sheet-bottom-pad) max(var(--sheet-inset), env(safe-area-inset-left, 0px));
+dialog.ifl-sheet { --sheet-inset: 20px; --sheet-bottom-pad: calc(12px + env(safe-area-inset-bottom, 0px)); --sheet-top-gap: clamp(24px, 5dvh, 44px); position: fixed; inset: auto 0 var(--sheet-foot, 0px); z-index: 60; box-sizing: border-box; width: 100%; max-width: none; margin: 0; padding: 0 max(var(--sheet-inset), env(safe-area-inset-right, 0px)) var(--sheet-bottom-pad) max(var(--sheet-inset), env(safe-area-inset-left, 0px));
   max-height: calc(var(--vvh, 100dvh) - env(safe-area-inset-top, 0px) - var(--sheet-top-gap)); overflow: hidden; display: none; flex-direction: column;
   border: 0; border-radius: var(--r-sheet); color: var(--text); background: var(--ifl-surface, var(--glass-strong)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--ifl-shadow-card, var(--lift));
   transform: translateY(var(--drag, 0px)); animation: ifl-sheet-in var(--dur-sheet-in) var(--ease-glide); font: inherit; }
@@ -666,3 +666,18 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
 .ifl-search-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; }
 .ifl-search-detail :is(img, audio, svg) { max-width:100%; }
 .ifl-search-detail .ifl-profile { display:block; width:100%; height:96px; color:var(--acc-ink); }
+
+/* Keep the dock, sheets and lists legible as the wallpaper moves. */
+:where(.ifl-sheet,.ifl-screen,.ifl-hd) :is(h1,h2,h3) { text-wrap: balance; overflow-wrap: anywhere; }
+.ifl-sheet .ifs-body { scroll-padding-block: 12px 20px; }
+.ifl-sheet .ifs-head h2 { line-height: 1.22; }
+.ifl-sheet .ifs-acts { gap: 8px; }
+.ifl-tabs .ifl-tab[aria-current="true"], .ifl-rail-app[aria-current="true"] { font-weight: 700; }
+@media (hover:hover) and (pointer:fine) {
+  :is(button,a).ifl-row:hover { background-color: var(--ifl-surface-2); }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  .ifl-sheet, .ifl-tabs, .ifl-toast, .ifl-hd .ifl-segs {
+    background: var(--solid,Canvas); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}

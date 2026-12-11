@@ -49,7 +49,7 @@ export function createTabs(nav, F, { me: meOf } = {}) {
   // (Mail is the site admin's alone: listed only where the account's view says it's theirs, as Apps and You do)
   const yours = (a) => a !== "mail" || F?.session?.view?.apps?.mail === true;
   function rail() {
-    const apps = ["weather", "fitness", "markets", "mail"].filter((a) => F?.session?.apps?.[a] && yours(a));
+    const apps = ["weather", "fitness", "markets", "mail", "calendar", "notes", "people", "hive"].filter((a) => F?.session?.apps?.[a] && yours(a));
     const user = F?.session?.view?.user || {};
     const k = JSON.stringify([apps, user.name || "", !!IFL.hub.degraded]);
     if (k === railKey && nav.querySelector(".ifl-rail-brand")) return;
@@ -67,7 +67,7 @@ export function createTabs(nav, F, { me: meOf } = {}) {
     if (apps.length) extra.push(mk("span", "ifl-rail-x ifl-rail-h", "Your Apps"));
     for (const app of apps) {
       const R = REGISTRY[app], a = mk("a", "ifl-rail-x ifl-rail-app", null, { href: R.path, "data-app": app });
-      const img = mk("img", "ifl-rail-ic", null, { src: `/apps/${app}.svg`, alt: "", width: 24, height: 24 });
+      const img = mk("img", "ifl-rail-ic", null, { src: app === "hive" ? "/hive.svg" : `/apps/${app}.svg`, alt: "", width: 24, height: 24 });
       a.append(img, mk("span", "ifl-tab-l", R.name));
       extra.push(a);
     }
@@ -145,6 +145,15 @@ export function createTabs(nav, F, { me: meOf } = {}) {
     const t = e.target;
     if (t?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false]), dialog")) return;
     if (F?.busy?.() || document.querySelector("dialog[open]")) return;
+    if (!e.shiftKey && nav.contains(t) && ["Home","End","ArrowDown","ArrowUp","ArrowRight","ArrowLeft"].includes(e.key)) {
+      const links = [...nav.querySelectorAll("a[href]")].filter(a => a.getClientRects().length && !a.closest("[hidden],[inert]"));
+      const index = links.indexOf(t.closest("a"));
+      if (index<0) return;
+      const to = e.key==="Home" ? 0 : e.key==="End" ? links.length-1 : index+(/Right|Down/.test(e.key)?1:-1);
+      e.preventDefault();
+      links[(to+links.length)%links.length].focus();
+      return;
+    }
     if (e.key === "/" && F?.search?.open) { e.preventDefault(); F.search.open(); return; }
     const k = shortcuts[Number(e.key) - 1];
     if (!k || e.shiftKey) return;

@@ -120,3 +120,10 @@
 .m-mail .ml-reminders:empty { display:none; }
 .m-mail .ml-file-hit { display:grid; padding:10px 14px; gap:3px; color:inherit; text-decoration:none; overflow-wrap:anywhere; }
 .m-mail .ml-file-hit small { color:var(--muted); }
+
+.m-mail .ml-row .ml-date { font-variant-numeric: tabular-nums; }
+.m-mail .ml-wrap.unread .ml-subj { font-weight: 650; }
+.m-mail .ml-row:focus-visible { outline: 2px solid var(--tint-text); outline-offset: -3px; }
+.m-mail .ml-wrap.selected .ml-row { box-shadow: inset 3px 0 var(--tint-text); }
+.m-mail .ml-search:focus-within { border-color: var(--tint-text); }
+@media (hover:hover) { .m-mail .ml-wrap:not(.selected) .ml-row:hover { background: var(--ifl-surface-2); } }

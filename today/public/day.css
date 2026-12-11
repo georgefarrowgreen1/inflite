@@ -292,3 +292,54 @@ button.dm-quiet:active { background: var(--press); }
   .day-top { background: Canvas; }
   :is(.dt-chip, .dt-rows, .dt-stats, .dt-said, .dw-chip) { background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
 }
+
+/* One decision per panel. Both the forecast and confirmation work without colour. */
+.day-top:has(.dt-ride) { background-image: linear-gradient(145deg, color-mix(in srgb, var(--tint-text) 10%, transparent), transparent 78%); }
+.dt-ride { display: grid; min-width: 0; gap: 12px; }
+.dt-ride .tc-head { margin-block: -6px; }
+.dt-ride .tc-meta { margin-inline-start: auto; flex: none; }
+.dt-ride .tc-app { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-ride p, .dt-review p { color: var(--text-2); line-height: 1.45; text-wrap: pretty; margin: 0; }
+.dt-forecast { padding: 12px 8px 8px; background: color-mix(in srgb, var(--ifl-surface) 65%, transparent); border: 1px solid var(--ifl-line); border-radius: var(--ifl-radius-row,18px); text-decoration: none; color: var(--text); }
+.dt-forecast > span { display: flex; align-items: center; justify-content: space-between; margin: 0 4px; font-size: 14px; font-weight: 620; }
+.dt-forecast > span svg { width: 14px; height: 14px; }
+.dt-ride ol { display: flex; padding: 0; list-style: none; margin: 8px 0 0; }
+.dt-ride li { flex: 1; display: grid; justify-items: center; font-size: clamp(11px,3.1vw,14px); gap: 5px; padding: 7px 0; border-radius: 14px; }
+.dt-ride b { font-size: 14px; color: var(--tint-text); }
+.dt-ride li.suggested { background: var(--ifl-surface-2); box-shadow: inset 0 0 0 1px var(--tint-text); }
+.dt-ride .tc-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 0; }
+.dt-ride .pill { padding-inline: clamp(12px,4vw,20px); }
+.dt-ride .pill:not(.primary) { background: transparent; box-shadow: none; color: var(--tint-text); }
+.dt-ride + .dt-history { margin: 12px 0 -8px; }
+@media (max-width: 360px) { .dt-ride .pill { padding-inline: 10px; font-size: 14px; } }
+.dt-review { display: grid; padding-block: 4px 12px; gap: 8px; }
+.dt-review > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; padding-block: 12px; border-top: 1px solid var(--ifl-line); }
+.dt-review strong { margin-inline-start: auto; }
+.dt-review p:first-child { color: var(--text); font-weight: 650; margin-bottom: 0; }
+.dt-ride, .dt-review, .dc-tm { font-variant-numeric: tabular-nums; }
+.day-top .dt-h { text-wrap: balance; }
+.day-top .dt-rows { text-wrap: pretty; }
+@media (forced-colors: active) { .dt-ride li.suggested { outline: 2px solid Highlight; outline-offset: -3px; } }
+
+.dc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 8px; }
+.dc-head .slabel { margin: 0; }
+.dc-head a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; font-size: 14px; font-weight: 600; color: var(--tint-text); text-decoration: none; }
+.dc-head a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.dc-main .tx { overflow-wrap: anywhere; }
+.dc-main .tx small { text-wrap: pretty; }
+@media (max-width: 1099px) {
+  #today .day-side .dc-head .slabel, #today .day-side #waiting > .slabel {
+    font: 670 19px/1.3 var(--font); color: var(--text); text-transform: none; letter-spacing: -.4px;
+  }
+}
+@media (hover:hover) { .day-side .dc-main:hover { background: var(--ifl-surface-2); } }
+
+/* Keep the comparison readable if WebKit composites the modal without blur. */
+@media (forced-colors: none) {
+  :root[data-glass=on] dialog.ifl-sheet[data-sheet=ride-review] {
+    --ifl-glass-window: color-mix(in srgb, var(--ifl-surface) 94%, transparent);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root dialog.ifl-sheet[data-sheet=ride-review] { background: var(--ifl-surface); }
+}

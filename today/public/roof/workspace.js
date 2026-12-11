@@ -38,7 +38,7 @@ export async function createWorkspace(F, options = {}) {
   const organiseStore = kind => {
     if (!['notes','people','calendar'].includes(kind) || !live()) return Promise.reject(new Error('This account was released'));
     if (!organiseStores.has(kind)) {
-      const load = import('/organise/releases/4.34.3/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+      const load = import('/organise/releases/4.35.1/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
         if (store && live()) F.systemTasks?.register?.(store,{signal:F.signal});
         return store;
       }).catch(error => { organiseStores.delete(kind); throw error; });
@@ -46,21 +46,14 @@ export async function createWorkspace(F, options = {}) {
     }
     return organiseStores.get(kind);
   };
-  async function planEvent({ title, description = '', start = Date.now() + 3600000, end = start + 3600000, timezone, links = [] }, current = live) {
-    if (!live() || !current()) return false;
-    const [{ operationId }, calendar] = await Promise.all([import('./system-client.js'), organiseStore('calendar')]);
-    if (!live() || !current()) return false;
-    const id = operationId();
-    await calendar.keepForm(id, { title, description, allDay: false, start, end,
-      timezone: timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', links }, 0);
-    if (!live() || !current()) return false;
-    F.nav.go('/calendar/#item=' + id);
-    return true;
+  async function planEvent(spec, current = live) {
+    const { planCalendarDraft } = await import('./system-client.js');
+    return planCalendarDraft(F, organiseStore, () => live() && current(), spec);
   }
   let securityLoad=null;
   const security=()=>securityLoad||=(import('./security-module.js').then(m=>live()?m.createSecurityModule(F,{remembered:()=>system().then(s=>s?.devices()),calendars:()=>lifeTools().then(s=>s?.calendars())}):null).catch(e=>{securityLoad=null;throw e}));
   let lifeLoad=null,captureMode=null,upcoming=null;
-  const lifeTools=()=>lifeLoad||=(Promise.all([import('./life410.js'),system()]).then(([m,s])=>live()?m.createLifeTools(F,{system:s,files,organiseStore,planEvent,today,editToday:options.onEditToday,onChange:mode=>{captureMode=mode;paint()}}):null).catch(e=>{lifeLoad=null;throw e}));
+  const lifeTools=()=>lifeLoad||=(Promise.all([import('./life410.js'),system()]).then(([m,s])=>live()?m.createLifeTools(F,{system:s,files,organiseStore,today,editToday:options.onEditToday,onChange:mode=>{captureMode=mode;paint()}}):null).catch(e=>{lifeLoad=null;throw e}));
   let files = null, commands = null, dialogs = null, recovery = null, recoveryView = null,systemInstance=null,systemLoad=null;
   const system=()=>systemLoad||=(import('./system350.js').then(m=>live()?m.createSystem350(F,{today,files,day:options.day,snapshots:()=>snapshots,activity:activity.source('reminders',{current:live,signal:F.signal}),openSource,planEvent,onChange:paint}):null).then(s=>{if(live()){systemInstance=s;paint()}return s}).catch(error=>{systemLoad=null;throw error}));
   let dialogInstance = null, dialogLoad = null;
