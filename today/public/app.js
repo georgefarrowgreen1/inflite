@@ -2536,25 +2536,8 @@ function drawFour(anim) {
 // without v draws them), timers: false (nothing timed in day.js: the page's own minute, below, ticks it, and only while
 // it's signed in with this answer, so a day forgotten here stays forgotten)
 let day = null;
-// Calendar reads happen only after Review. Keep titles and descriptions out
-// of the day response, notifications and the Fitness write.
-async function rideConflicts(frame, {start,stop,day}, signal) {
-  const {createSystemClient}=await import("/roof/system-client.js");
-  const client=createSystemClient(frame,{prefix:"/api/organise/"});
-  const range={from:start,to:stop};
-  const toDate=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
-  const read=(key,body)=>client.request(key,{method:"POST",body,signal});
-  const [own,feeds]=await Promise.allSettled([
-    read("list",{...range,kind:"calendar",fromDate:day,toDate,limit:20}),
-    read("calendar-events",range)
-  ]);
-  const events=own.value?.records, external=feeds.value?.events;
-  const busy=x=>!x.allDay && x.start<stop && x.end>start;
-  if (events?.some(busy)||external?.some(busy)) return "busy";
-  return Array.isArray(events)&&Array.isArray(external)&&!own.value.cursor?"clear":"unknown";
-}
 const dayCtx = () => ({ now: nowish, ui: F?.ui, calendar: F?.session?.apps?.calendar,
-  openCalendar: () => F?.nav.go("/calendar/"), checkRide: F?.session?.apps?.calendar ? rideConflicts.bind(null,F) : null, rideOwner: S.view?.user?.id, hub: IFL.hub, prefs: S.prefs, links: S.links || DEFAULT_LINKS, tz: S.answer?.tz || browserTz(), ...scopedAPI(), toast, refresh: () => refresh(), rememberVisibleRow: F?.ui.rememberVisibleRow,
+  openCalendar: () => F?.nav.go("/calendar/"), checkRide: F?.session?.apps?.calendar ? day?.rideConflicts.bind(null,F) : null, rideOwner: S.view?.user?.id, hub: IFL.hub, prefs: S.prefs, links: S.links || DEFAULT_LINKS, tz: S.answer?.tz || browserTz(), ...scopedAPI(), toast, refresh: () => refresh(), rememberVisibleRow: F?.ui.rememberVisibleRow,
   // (InFlite's sheet, for Mail's trip and its bookings: day.js, trip.js)
   sheet: (spec) => { if (!F) return null; IFL.close?.(true); closeSheet(); F.sheet.closeAll(); return F.sheet.open(spec); },
   line: (text) => { if (S.view) { S.dayLine = text == null ? null : String(text).slice(0, 120); drawLine(); } }, drawFour: () => drawFour(), timers: false });

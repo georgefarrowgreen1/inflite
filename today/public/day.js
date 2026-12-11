@@ -321,6 +321,23 @@ function ridePrompt(st,now) {
     <button type="button" class="pill" data-do="keep-ride">Keep ${time(p.original.start)}</button></div>
   </section>`;
 }
+// Calendar reads happen only after Review. Keep titles and descriptions out
+// of the day response, notifications and the Fitness write.
+export async function rideConflicts(frame, {start,stop,day}, signal) {
+  const {createSystemClient}=await import("/roof/system-client.js");
+  const client=createSystemClient(frame,{prefix:"/api/organise/"});
+  const range={from:start,to:stop};
+  const toDate=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+  const read=(key,body)=>client.request(key,{method:"POST",body,signal});
+  const [own,feeds]=await Promise.allSettled([
+    read("list",{...range,kind:"calendar",fromDate:day,toDate,limit:20}),
+    read("calendar-events",range)
+  ]);
+  const events=own.value?.records, external=feeds.value?.events;
+  const busy=x=>!x.allDay && x.start<stop && x.end>start;
+  if (events?.some(busy)||external?.some(busy)) return "busy";
+  return Array.isArray(events)&&Array.isArray(external)&&!own.value.cursor?"clear":"unknown";
+}
 function reviewRide(root,st,trigger) {
   const {ctx}=st, {el,btn}=ctx.ui;
   const current=()=>ctx.current() && live.get(root)===st;
