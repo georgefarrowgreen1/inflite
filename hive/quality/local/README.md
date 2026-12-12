@@ -1,8 +1,33 @@
-# Hive Local model comparison
+# Hive Local 4.0.0
 
-We selected **LiquidAI LFM2.5 1.2B Instruct Q4_K_M** for short writing suggestions. The model is an optional 730,895,168-byte browser download. It is separate from the shell and normal Hive conversations. Inference uses one CPU thread in a dedicated worker. The model is never asked to choose an app, change data or call a tool.
+Open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` The composer shows **Local** when it recognises a local command. Ordinary conversation turns still use the configured provider. Local requests never fall back to it.
 
-## December 2026 comparison
+A rule-based router chooses one bounded tool for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
+
+| Capability | On-device implementation | Optional data |
+| --- | --- | ---: |
+| Arithmetic, date and time extraction, app shortcuts | Built-in rules | None |
+| Tone | VADER English sentiment lexicon | 118,665 bytes |
+| Spelling and basic grammar | British English dictionary, nspell and rules | 605,018 bytes |
+| Search and highlights | all-MiniLM-L6-v2 Q4_0 | 19,699,648 bytes |
+| Drafts, titles, proofreading and rewritten summaries | LiquidAI LFM2.5 1.2B Instruct Q4_K_M | 730,895,168 bytes |
+
+The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
+
+Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. Local tools never send mail, make calendar entries or edit app data. Opening a suggested app requires a separate tap.
+
+## Downloads and storage
+
+**Settings → Hive → Hive Local** opens Downloads. Review the size and tap Download to begin on mobile data or Wi-Fi. There is no connection-type check. Pausing or closing the sheet keeps complete chunks. Resuming requests the missing range and restarts from the beginning if the host returns the full file. Hive verifies each file against a pinned SHA-256 before installation and again when loading it. The previous writing cache remains usable.
+
+Tools can be removed independently. Optional cleanup removes installed tools unused for 30 days when Hive Local next opens. The browser can also evict cached files. Browser preferences and public data files are shared within the browser profile. Closing the sheet clears its text and stops its worker. The original conversation draft stays in the composer.
+
+## Search and highlights evaluation
+
+On Linux Chromium and Playwright WebKit, MiniLM and GTE-small Q8_0 both ranked the intended sentence first in three English examples about bicycle training, bad weather and budget approval. MiniLM needed 19.7 MB compared with GTE-small’s 36.7 MB. These are smoke tests. They do not establish general search accuracy.
+
+## December 2026 writing model comparison
+
 
 Each model ran cases 1–20 on Linux Chromium 156.0.8078.79 and Playwright WebKit 26.5. Each finalist also ran cases 21–50 on Chromium. That gives 300 raw responses across 50 distinct English inputs. The extra cases were added in rounds to probe errors with dates, commitments, cancellations and longer passages. This is a small manual evaluation. Neither browser run represents performance on a physical iPhone.
 
@@ -20,7 +45,7 @@ Each model ran cases 1–20 on Linux Chromium 156.0.8078.79 and Playwright WebKi
 | LFM2.5 1.2B Instruct | 8/8 | 14/17 | 14/15 | 6/6 | 1/4 | 43/50 |
 | Gemma 3 1B IT | 8/8 | 11/17 | 14/15 | 6/6 | 4/4 | 43/50 |
 
-The three exposed writing tasks scored 36/40 for LFM and 33/40 for Gemma. LFM missed an incomplete test, a Monday follow-up, weekend availability and an apostrophe in longer inputs. Gemma assigned a forecast time to sending a route, changed a recipient’s name and reversed availability. LFM chose Calendar every time. Use human review for suggestions and leave routing to existing Hive logic.
+The three scored writing tasks scored 36/40 for LFM and 33/40 for Gemma. LFM missed an incomplete test, a Monday follow-up, weekend availability and an apostrophe in longer inputs. Gemma assigned a forecast time to sending a route, changed a recipient’s name and reversed availability. LFM chose Calendar every time. Use human review for suggestions and leave routing to existing Hive logic.
 
 ## Replay with local weights
 
@@ -39,4 +64,4 @@ Give one point per usable answer. Require a specific title of at most six words,
 
 ## Limits
 
-The browser needs access to InFlite to open Hive and load the worker. Once loaded, text generation works offline. Closing the sheet clears its text and stops the worker. Browser storage holds the public weights until removed or evicted. Local suggestions stay separate from cloud chat history. Verify startup time, memory pressure, interruptions and battery use on physical phones before a wider rollout.
+The browser needs access to InFlite to open Hive and load the worker. Once loaded, the current tool can run offline. Starting a different tool or reloading an idle worker may require connectivity. Draft generation was outside the scored comparison. Check generated text before using it. Verify memory pressure, interruptions and battery use on physical phones before a wider rollout.

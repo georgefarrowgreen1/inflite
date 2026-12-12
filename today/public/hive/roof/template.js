@@ -89,56 +89,67 @@ export function hiveMarkup() {
   <header class="ifs-head"><h2 id="local-title" tabindex="-1">Hive Local</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close Hive Local">${glyph("x")}</button></header>
   <div class="ifs-body dialog-content">
     <div class="local-tool" id="local-tool">
-      <section id="local-setup" hidden>
-        <div class="local-intro">
-          <img src="/hive.svg" alt="" width="52" height="52">
-          <div><h3>Write on this device</h3><p class="field-help">Proofread, summarise or name a note.</p></div>
-        </div>
-        <div class="local-card">
-          <div class="local-line"><strong id="local-name"></strong><span id="local-size"></span></div>
-          <p class="field-help">Your text stays in this window. The model runs in your browser without using API credits.</p>
-          <p class="field-help">The download comes from Hugging Face. Use Wi-Fi and allow at least 750 MB of browser storage.</p>
-        </div>
-        <label class="local-agree"><input id="local-consent" type="checkbox"><span>I agree to the <a href="/assets/hive-local/4.0.0/lfm-license.txt" target="_blank" rel="noopener noreferrer">LFM Open License</a>, including its commercial use limits.</span></label>
-        <button id="local-install" type="button" class="primary-button" disabled>Download model</button>
-      </section>
+      <div id="local-tabs" class="local-modes" role="group" aria-label="Hive Local views">
+        <button type="button" id="local-home" aria-pressed="true">On device</button>
+        <button type="button" id="local-manage" aria-pressed="false">Downloads</button>
+      </div>
       <section id="local-editor" hidden>
-        <div class="local-modes" role="group" aria-label="Writing tool">
-          <button type="button" aria-pressed="true" data-local="polish">Proofread</button>
-          <button type="button" aria-pressed="false" data-local="summary">Summarise</button>
-          <button type="button" aria-pressed="false" data-local="title">Title</button>
-        </div>
         <div class="local-line">
-          <label for="local-text">Your text</label>
-          <button id="local-draft" type="button" class="text-button" hidden>Use draft</button>
-          <span id="local-count" class="field-help"></span>
+          <label for="local-mode">Tool</label>
+          <select id="local-mode" aria-label="Local tool"></select>
         </div>
-        <textarea id="local-text" rows="4" placeholder="Write or paste text here…" autocomplete="off" spellcheck="false" autocorrect="off"></textarea>
-        <button id="local-run" type="button" class="primary-button" disabled>Proofread</button>
+        <div id="local-find" hidden>
+          <label for="local-query">Find in your text</label>
+          <input id="local-query" placeholder="What are you looking for?" maxlength="120" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="local-card local-input">
+          <textarea id="local-text" rows="4" aria-label="Your text" placeholder="Try “Check tone: Thanks for helping today”" autocomplete="off" spellcheck="false" autocorrect="off"></textarea>
+          <div class="local-line">
+            <button id="local-draft" type="button" class="text-button" hidden>Use draft</button>
+            <span id="local-count" class="field-help"></span>
+          </div>
+        </div>
+        <div class="local-examples" id="local-examples" aria-label="Try an example">
+          <button type="button" data-example="Check tone: Thanks for making time for me today!">Tone</button>
+          <button type="button" data-example="Find dates: The meeting is now Tuesday at 11:30. Bring the notes.">Dates</button>
+          <button type="button" data-example="Find rain: Our ride starts at 08:00. The forecast predicts showers after lunch. The route is flat.">Search</button>
+        </div>
+        <p id="local-route" class="field-help" aria-live="polite"></p>
+        <button id="local-run" type="button" class="primary-button" disabled>Run on device</button>
         <div id="local-result" hidden>
           <div class="local-line">
-            <label for="local-output">Suggestion</label>
+            <label for="local-output" id="local-heading">Suggestion</label>
             <button id="local-copy" class="quiet-button" type="button">Copy</button>
           </div>
           <textarea id="local-output" aria-describedby="local-review" rows="3" autocomplete="off" spellcheck="false" autocorrect="off"></textarea>
-          <p class="field-help" id="local-review">Check the wording and facts before using this.</p>
+          <button id="local-open" type="button" class="primary-button" hidden></button>
+          <p class="field-help" id="local-review"></p>
         </div>
-        <p class="field-help">Text stays on this device and clears when you close this sheet.</p>
+        <p class="field-help local-privacy">${glyph("device")}<span>This sheet clears when you close it. Your original draft stays in the composer. No cloud fallback.</span></p>
       </section>
-      <div id="local-progress" hidden>
-        <progress id="local-meter" max="100" aria-label="Model download"></progress>
-      </div>
-      <p class="field-help" id="local-status" role="status">Checking this browser…</p>
-      <button id="local-stop" type="button" class="quiet-button" hidden>Cancel</button>
-      <details id="local-details" hidden>
-        <summary>Model and storage</summary>
-        <p class="field-help" id="local-storage"></p>
-        <div class="local-legal">
-          <a href="/assets/hive-local/4.0.0/lfm-license.txt" target="_blank" rel="noopener noreferrer">Model licence</a>
-          <a href="/assets/hive-local/4.0.0/licenses.txt" target="_blank" rel="noopener noreferrer">Software licences</a>
+      <section id="local-disabled" hidden><p>On-device tools are off in this browser.</p><button id="local-enable" type="button" class="primary-button">Turn on Hive Local</button></section>
+      <section id="local-library" hidden>
+        <div class="local-line"><h3>On this browser</h3><strong id="local-total"></strong></div>
+        <div class="local-card local-list" id="local-packs"></div>
+        <div class="local-card local-list">
+          <label class="local-pref">On-device tools<input type="checkbox" id="local-enabled" role="switch"></label>
+          <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
-        <button type="button" id="local-remove" class="danger-text" hidden>Remove model</button>
-      </details>
+        <p class="field-help">Hive checks for unused downloads when you open it. This browser shares the files across InFlite apps and may reclaim storage.</p>
+        <div class="local-legal">
+          <a href="/assets/hive-local/4.0.0/lfm-license.txt" target="_blank" rel="noopener noreferrer">LFM licence</a>
+          <a href="/assets/hive-local/4.0.0/licenses.txt" target="_blank" rel="noopener noreferrer">Other licences</a>
+        </div>
+      </section>
+      <section id="local-setup" hidden>
+        <div class="local-intro"><img src="/hive.svg" alt="" width="44" height="44"><div><h3 id="local-name" tabindex="-1"></h3><p id="local-source" class="field-help"></p></div></div>
+        <div class="local-card"><strong id="local-size"></strong><p id="local-storage" class="field-help"></p></div>
+        <button id="local-install" type="button" class="primary-button">Download</button>
+        <button id="local-back" type="button" class="quiet-button">Back</button>
+      </section>
+      <div id="local-progress" hidden><progress id="local-meter" max="100" aria-label="Download progress"></progress></div>
+      <p class="field-help" id="local-status" role="status">Checking this browser…</p>
+      <button id="local-stop" type="button" class="quiet-button" hidden>Stop</button>
     </div>
   </div>
 </dialog>
@@ -240,6 +251,7 @@ export function hiveMarkup() {
   <div class="ifs-grab" aria-hidden="true"></div>
   <header class="ifs-head"><h2 id="task-options-title" tabindex="-1">Conversation context</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close conversation context">${glyph("x")}</button></header>
   <div class="ifs-body dialog-content"><div class="conversation-context">
+    <button type="button" class="quiet-button" data-open="local" aria-haspopup="dialog">${glyph("device")} Open Hive Local</button>
     <div class="conversation-reuse">
       <label for="conversation-context-consent">Use matching conversations <input id="conversation-context-consent" type="checkbox" aria-describedby="conversation-context-help" checked></label>
       <p id="conversation-context-help" class="field-help">For this reply, Hive may use relevant earlier conversations. It shows the sources with its answer.</p>

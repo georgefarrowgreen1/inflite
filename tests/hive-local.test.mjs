@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localPrompt, reviewLocalAnswer, model, cacheKey, maxInput } from '../today/public/hive/roof/local-model.js';
+import { localPrompt, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
 
 test('Hive Local only accepts short plain writing requests for the pinned model', () => {
   for (const task of ['route', 'app', 'deadline', 'send', 'toString', '__proto__', ['polish'], null]) {
@@ -15,7 +15,7 @@ test('Hive Local only accepts short plain writing requests for the pinned model'
   }
   assert.match(model.url, /^https:\/\/huggingface\.co\/LiquidAI\/[^/]+\/resolve\/[a-f0-9]{40}\/[^/]+\.gguf$/);
   assert.match(model.sha256, /^[a-f0-9]{64}$/);
-  assert.ok(cacheKey.endsWith(model.sha256));
+  assert.ok(cacheKey(model).endsWith(model.sha256));
 });
 
 test('Hive Local rejects invented details, lost negations and duplicated times before showing a suggestion', () => {
@@ -30,4 +30,63 @@ test('Hive Local rejects invented details, lost negations and duplicated times b
   assert.match(reviewLocalAnswer('polish', 'i cant do monday', 'I can’t do Monday.'), /Compare/);
   assert.match(reviewLocalAnswer('summary', 'Jack sent the route. Rain stops at 17:00.', 'Jack sent the route at 17:00.'), /Check who/);
   assert.match(reviewLocalAnswer('polish', 'i sent it', 'I sent it.'), /wording/);
+});
+
+import { cacheName, cacheKey, stale } from '../today/public/hive/roof/local-storage.js';
+import { routeLocal, builtIn } from '../today/public/hive/roof/local-router.js';
+import { passages, spelling } from '../today/public/hive/roof/local-specialists.js';
+
+test('Hive Local has independent verified storage and reuses the prior writing download', () => {
+  assert.equal(cacheName(model), 'inflite-hive-weights');
+  assert.equal(new Set(Object.values(packs).map(cacheName)).size, 4);
+  assert.ok(packs.meaning.bytes < 20000000);
+  for (const pack of Object.values(packs)) {
+    assert.equal(packFor(pack.id),pack);
+    assert.match(pack.sha256,/^[a-f0-9]{64}$/);
+    assert.ok(cacheKey(pack).endsWith(pack.sha256));
+  }
+  for (const name of ['toString', '__proto__', '/arbitrary', ['tone'], null]) assert.throws(()=>packFor(name), /invalid/);
+  assert.equal(stale({used:Date.now()-31*86400000}),true);
+  assert.equal(stale({used:Date.now()}),false);
+  assert.equal(stale({}),false);
+});
+
+test('Hive Local routes free tools without fetching a model or evaluating arbitrary input', () => {
+  for (const [text, app] of [['What was my average power on my last ride?', 'Fitness'],['Is it going to rain in Norwich?', 'Weather'],['Find my unread email from Jo.', 'Mail'],['When is my next meeting?', 'Calendar']]) {
+    const route=routeLocal('auto',text);
+    assert.equal(route.pack,null);
+    assert.equal(builtIn(route).result, app);
+    assert.equal(builtIn(route).path, '/'+app.toLowerCase()+'/');
+  }
+  assert.throws(()=>builtIn(routeLocal('app','Mail or Fitness')),/app/);
+  assert.equal(builtIn(routeLocal('auto','Calculate 72 / 4')).result,'72 / 4 = 18');
+  assert.equal(builtIn(routeLocal('auto','Calculate 123456789 * 1234567')).result,'123456789 * 1234567 = ' + (123456789 * 1234567));
+  assert.throws(()=>builtIn(routeLocal('auto','Calculate: two over zero')),/calculation/);
+  assert.throws(()=>builtIn(routeLocal('calculate','8 / 0')),/calculation/);
+  assert.throws(()=>builtIn(routeLocal('calculate','1 + 1 + window.location')),/calculation/);
+  assert.equal(builtIn(routeLocal('auto','Find dates: Hi Jo. Friday at 14:00 is cancelled.')).result,'Friday at 14:00 is cancelled.');
+});
+
+test('Hive Local automatic selection reuses shared tools and respects explicit requests', () => {
+  const auto = (text, ready={}) => routeLocal('auto',text,'',ready);
+  assert.equal(auto('Tone: Thanks!').pack,'tone');
+  assert.equal(auto('check spelling: dont').pack,'spelling');
+  assert.equal(auto('check spelling: dont', {writing:{ready:true}}).pack,'spelling');
+  assert.equal(spelling('They is coming', {correct:()=>true}), 'They is → They are');
+  assert.equal(auto('summarise: First. Second.').pack,'meaning');
+  assert.equal(auto('find a bike: We rode yesterday.').pack,'meaning');
+  assert.equal(auto('summary: First. Second.', {writing:{ready:true}}).pack,'writing');
+  assert.equal(routeLocal('tone','Open Mail').task,'tone');
+  assert.equal(routeLocal('summary','Check tone: Hello').pack,'writing');
+  assert.equal(routeLocal('spelling','Open Calendar').pack,'spelling');
+  assert.throws(()=>routeLocal('__proto__','text'),/invalid/);
+});
+
+test('Hive Local rankings preserve the source wording and include a later cancellation',async()=>{
+  const input='We meet at 15:00. Please arrive early. It is cancelled.';
+  const embed = async s=>s.includes('cancelled') ? [0,1] : [1,0];
+  assert.equal(await passages('search',input,'cancelled',embed),'It is cancelled.');
+  assert.equal(await passages('highlights',input,'',embed),'We meet at 15:00.\nIt is cancelled.');
+  await assert.rejects(()=>passages('search',input,'',embed),/invalid/);
+  await assert.rejects(()=>passages('highlights','text. '.repeat(25),'',embed),/long/);
 });

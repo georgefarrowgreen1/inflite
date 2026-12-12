@@ -180,7 +180,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       const engine = url.pathname.endsWith('/engine.js');
       const policy = engine
         ? "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'"
-        : "script-src 'self'; worker-src 'self'; connect-src https://huggingface.co https://*.hf.co";
+        : "script-src 'self'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co";
       return new Response(request.method === 'HEAD' ? null : asset.body, { headers: {
         ...headers, 'Content-Type': 'text/javascript; charset=utf-8',
         'Content-Security-Policy': API_CSP + '; ' + policy,

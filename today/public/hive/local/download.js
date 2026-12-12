@@ -1,14 +1,15 @@
+import { packFor } from "../roof/local-model.js";
 import { installWeights } from "../roof/local-weights.js";
 
-// This worker never receives text. Only its script policy permits the fixed
-// model download, including the host's redirect to its CDN.
+// This worker receives a fixed capability ID only. It never accepts a URL,
+// task, document or prompt, including when a transfer resumes.
 self.onmessage = async ({ data }) => {
-  if (data !== "install") return;
   self.onmessage = null;
   try {
-    await installWeights(percent => self.postMessage({ type: "progress", percent }));
+    await installWeights(packFor(data), percent => self.postMessage({ type: "progress", percent }));
     self.postMessage({ type: "installed" });
   } catch (error) {
-    self.postMessage({ type: "error", code: error.name === "QuotaExceededError" ? "storage" : "download" });
+    const code = error.name === "QuotaExceededError" ? "storage" : error.message === "integrity" ? "integrity" : "download";
+    self.postMessage({ type: "error", code });
   }
 };

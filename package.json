@@ -26,6 +26,9 @@
     "@noble/hashes": "2.5.0",
     "@wllama/wllama": "4.0.0",
     "@wllama/wllama-compat": "4.0.0",
-    "esbuild": "0.28.2"
+    "dictionary-en-gb": "3.0.0",
+    "esbuild": "0.28.2",
+    "nspell": "2.1.5",
+    "vader-sentiment": "1.1.3"
   }
 }

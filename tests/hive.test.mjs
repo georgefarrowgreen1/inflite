@@ -177,7 +177,7 @@ test('Hive Local keeps downloads and inference in workers with separate policies
       assert.match(csp, /connect-src 'self'$/);
       assert.doesNotMatch(csp, /https:|huggingface/);
     } else {
-      assert.match(csp, /connect-src https:\/\/huggingface\.co https:\/\/\*\.hf\.co$/);
+      assert.match(csp, /connect-src 'self' https:\/\/huggingface\.co https:\/\/\*\.hf\.co$/);
       assert.doesNotMatch(csp, /unsafe-eval|blob:/);
     }
     assert.equal((await hive(request(path, { method:'HEAD' }), env, auth)).body, null);
