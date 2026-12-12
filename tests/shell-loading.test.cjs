@@ -183,3 +183,95 @@ test('the staged shell exposes one build to /version and the offline installer',
   }
   assert.notDeepEqual(asset('/roof/frame.js'), readFileSync(resolve(__dirname, '../today/public/roof/frame.js')));
 });
+
+test('notification delivery sync exchanges no content and reconciles two devices, including Undo and a timed return', async () => {
+  const src=readFileSync(require.resolve('../today/public/sw.js'),'utf8');
+  const owner='example', key='1'.repeat(32), ledger=new Map(), posted=[];
+  let now=Date.parse('2026-10-24T21:45:00Z'), reachable=true;
+  function device(letter) {
+    const epoch=letter.repeat(64), id=letter+'-local',scope={owner,epoch};
+    let state={...scope,list:[{id,app:'mail',title:'Private sender',body:'Private text',url:'/mail/#thread=private',tag:'private',event:key,at:now,seen:false}],gone:[]};
+    const self={location:new URL('https://inflite.ai'),addEventListener(){},registration:{getNotifications:async()=>[]},clients:{matchAll:async()=>[]}};
+    const fetch=async (path,opts)=>{
+      assert.equal(path,'/api/notification-state');
+      if (!reachable) throw Error('temporarily unavailable');
+      const data=JSON.parse(opts.body);
+      posted.push(data);
+      for(const change of data.changes) {
+        if(change.rev===(ledger.get(change.key)?.rev||0))
+          ledger.set(change.key,{...change,rev:change.rev+1,changed:now});
+      }
+      return Response.json({...scope,states:[...ledger.values()]});
+    };
+    const {notesAsked}=vm.runInNewContext(src+`
+      noteTx=async f=>tx(f);
+      noteSession=async()=>scope;
+      ({notesAsked});`,{URL,self,scope,fetch,AbortSignal,Date:class extends Date {static now(){return now}},tx:f=>state=f(state,now)});
+    return async(ifl='notes',opts={})=>{
+      let result;
+      await notesAsked({...scope,ifl,ids:[id],...opts},{postMessage:x=>result=structuredClone(x)},'tab');
+      return result;
+    };
+  }
+  const a=device('a'),b=device('b');
+  const pull=async client=>{await client(); return client();};
+  assert.equal((await a('notes-seen')).unread,0);
+  assert.equal((await pull(b)).unread,0);
+  const until=now+3600000;
+  await b('notes-defer',{until});
+  assert.equal((await pull(a)).list[0].until,until);
+  assert.equal((await a('notes-seen',{ids:undefined})).list[0].seen,false);
+  now=until+1;
+  const returned=await a();
+  assert.equal(returned.unread,1);
+  await a('notes-clear');
+  assert.deepEqual((await pull(b)).list,[]);
+  await a('notes-back',{list:returned.list});
+  assert.equal((await pull(b)).unread,1);
+  reachable=false;
+  await b('notes-seen');
+  reachable=true;
+  await b();
+  assert.equal((await pull(a)).unread,0);
+  assert.equal(posted.every(d=>d.keys[0]===key),true);
+  assert.doesNotMatch(JSON.stringify(posted),/private|mail|local/i);
+  assert.equal((await a('notes-defer',{until:now-60000})).unread,0);
+  ledger.set(key,{key,mode:'resolved',rev:10,changed:now});
+  assert.deepEqual((await pull(b)).list,[]);
+  assert.deepEqual((await pull(a)).list,[]);
+});
+
+test('notification expiry and snoozes cannot be revived by stale system banners', () => {
+  const src=readFileSync(require.resolve('../today/public/sw.js'),'utf8');
+  const self={location:new URL('https://inflite.ai'),addEventListener(){}};
+  const {noteMerge,noteUnread}=vm.runInNewContext(src+';({noteMerge,noteUnread})',{self,URL});
+  const now=Date.now(),scope={owner:'a',epoch:'e'.repeat(64)},id='weather';
+  const log={...scope,list:[{id,at:now-3600000,expires:now-1},{id:'later',at:now,until:now+60000}],gone:[]};
+  const pruned=noteMerge(log,[{data:{...scope,id,expires:now-1}}],now);
+  assert.equal(pruned.list.length,1);
+  assert.equal(noteUnread(pruned),0);
+});
+
+test('supported notification buttons mark read or snooze without navigating', async () => {
+  const src=readFileSync(require.resolve('../today/public/sw.js'),'utf8');
+  const listeners=new Map(), scope={owner:'phone',epoch:'2'.repeat(64)}, now=Date.now();
+  const id='one', notification={data:{...scope,id,app:'weather',url:'/weather/'},close(){}};
+  let state={...scope,list:[{id,at:now,seen:false}],gone:[]}, opened=0, options;
+  const self={location:new URL('https://inflite.ai'),Notification:{maxActions:2},
+    registration:{showNotification:async(t,opts)=>{options=opts}},clients:{matchAll:async()=>[]},
+    addEventListener:(type,fn)=>listeners.set(type,fn)};
+  const show=vm.runInNewContext(src+`
+    noteTx=async f=>tx(f);
+    noteAccess=async()=>scope;
+    openIn=()=>open();
+    showNote;`,{self,URL,scope,tx:f=>state=f(state,Date.now()),open:()=>opened++});
+  await show('Rain','Later',notification);
+  assert.deepEqual(Array.from(options.actions,a=>a.action),['later','seen']);
+  const press=action=>new Promise(resolve=>listeners.get('notificationclick')({notification,action,waitUntil:resolve}));
+  await press('later');
+  assert.ok(state.list[0].until>=now+3600000);
+  await press('seen');
+  assert.ok(state.list[0].seen);
+  assert.equal(state.list[0].until,null);
+  assert.equal(opened,0);
+});

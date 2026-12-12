@@ -2149,8 +2149,8 @@ test('iPhone sheets fit Home Screen corrections, keyboards and resume while pres
   } finally { await ctx.close(); }
 });
 
-function openNotificationInbox({ width = 390, scheme = 'light', deferClear = false } = {}) {
-  return open({ width, scheme, initialPath: '/?os=1', beforeNavigate: page => page.addInitScript(({ owner, deferClear }) => {
+function openNotificationInbox({ width = 390, scheme = 'light', deferClear = false, mixed = false } = {}) {
+  return open({ width, scheme, initialPath: '/?os=1', beforeNavigate: page => page.addInitScript(({ owner, deferClear, mixed }) => {
     const worker = navigator.serviceWorker;
     const getRegistration = worker.getRegistration.bind(worker);
     const notes = [];
@@ -2158,7 +2158,21 @@ function openNotificationInbox({ width = 390, scheme = 'light', deferClear = fal
     const snapshot = () => ({ ifl: 'notes', owner, epoch: 'a'.repeat(64), kept: true, list: notes });
     add('first', 'Reminder due');
     add('second', 'Morning briefing');
+    if (mixed) {
+      notes.length=0;
+      const examples=[
+        ['weather','A drier ride this afternoon','Rain eases after 14:00 in Norwich.','/weather/'],
+        ['fitness','Endurance ride','90 min · Zone 2 · Riverside loop','/fitness/#today'],
+        ['mail','Alex Morgan','I’ve sent the revised route for Saturday.','/mail/#thread=route'],
+        ['weather','Sunset at 16:22','Allow time for the return journey.','/weather/#sun'],
+        ['markets','Markets closed','Your daily portfolio review is ready.','/markets/'],
+      ];
+      examples.forEach(([app,title,body,url],i)=>notes.push({id:'event-'+i,app,title,body,url,at:Date.now()-[2,9,14,32,110][i]*60000,seen:i===4}));
+    }
     worker.getRegistration = scope => scope === '/' ? Promise.resolve({ active: { postMessage(message, ports = []) {
+      if (['notes-defer','notes-unread'].includes(message.ifl)) notes.forEach(note=>{
+        if (message.ids.includes(note.id)) Object.assign(note,{seen:false,until:message.until||null});
+      });
       if (message.ifl === 'notes-seen') notes.forEach(note => { if (message.ids?.includes(note.id)) note.seen = true; });
       if (message.ifl === 'notes-clear') {
         const clear = () => {
@@ -2180,7 +2194,7 @@ function openNotificationInbox({ width = 390, scheme = 'light', deferClear = fal
       worker.dispatchEvent(new MessageEvent('message', { data: { ifl: 'notes-updated' } }));
     };
     window.__notificationHistory = () => notes.map(({ id, seen }) => ({ id, seen }));
-  }, { owner: fixture('session').user.id, deferClear }) });
+  }, { owner: fixture('session').user.id, deferClear, mixed }) });
 }
 
 test('Today opens the notification inbox with a live unread badge and keeps read history', async () => {
@@ -4485,3 +4499,59 @@ for (const width of [320,390,1440]) test("InFlite 6 settings stay in place at "+
     assert.deepEqual(await page.evaluate(()=>[window.__rejections,window.__csp]),[[],[]]);
   }finally{await ctx.close();}
 });
+
+for (const [width, scheme] of [[320,"light"], [390,"dark"], [1280,"light"]]) {
+  test(`notification summary filters, snooze and return stay scoped at ${width}px`, async () => {
+    const {ctx,page,errors}=await openNotificationInbox({width,scheme,mixed:true});
+    try {
+      page.setDefaultTimeout(4500);
+      await page.locator(".ws-toolbar .ws-account").click();
+      await page.getByRole("dialog",{name:"You and your apps"}).getByRole("button",{name:/^Notifications/}).click();
+      const sheet=page.locator("dialog[data-sheet=notifications]");
+      const choices=page.locator("dialog[data-sheet=notification-options]");
+      const more=sheet.getByRole("button",{name:"Options for A drier ride this afternoon",exact:true});
+      const shot=name=>save(page,`notification-${name}-${width}`,{fullPage:false});
+      const fit=async box=>assert.ok(await box.evaluate(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1));
+      await more.waitFor();
+      await fit(sheet);
+      await shot("overview");
+      await sheet.locator(".ifl-nt-summary").click();
+      await sheet.locator(".ifl-nt-recap button").first().waitFor();
+      await shot("recap");
+      await sheet.locator(".ifl-nt-summary").click();
+      await sheet.locator('[data-source="Weather"]').click();
+      assert.equal(await sheet.locator(".ifl-nt-row").count(),2);
+      await sheet.getByRole("button",{name:"Mark read",exact:true}).click();
+      await sheet.getByRole("radio",{name:"Unread · 2"}).waitFor();
+      await more.click();
+      await choices.getByRole("button",{name:"Mark as unread"}).click();
+      await sheet.getByRole("radio",{name:"Unread · 3"}).waitFor();
+      await more.click();
+      await choices.getByText("Choose date and time").click();
+      await fit(choices);
+      await fit(choices.locator(".ifl-nt-custom button"));
+      await fit(sheet.locator(".ifl-nt-sources"));
+      await shot("options");
+      await choices.getByRole("button",{name:/Tomorrow morning/}).click();
+      await sheet.getByRole("radio",{name:"Later · 1"}).waitFor();
+      await sheet.getByRole("radio",{name:"Unread · 2"}).waitFor();
+      await sheet.getByRole("button",{name:"Clear Weather"}).click();
+      await sheet.getByRole("button",{name:"Clear all",exact:true}).click();
+      await sheet.getByText("No notifications",{exact:true}).waitFor();
+      await sheet.getByRole("radio",{name:"Later · 1"}).click();
+      await sheet.getByText(/Tomorrow · /).waitFor();
+      await shot("later");
+      await more.click();
+      await choices.getByRole("button",{name:"Return now"}).click();
+      await sheet.getByText("No snoozed notifications").waitFor();
+      await sheet.getByRole("radio",{name:"Unread · 1"}).click();
+      await more.waitFor();
+      await more.click();
+      await choices.getByText("Choose date and time").click();
+      await choices.getByRole("button",{name:"Snooze",exact:true}).click();
+      await sheet.getByRole("radio",{name:"Later · 1"}).waitFor();
+      assert.deepEqual(errors,[]);
+      assert.deepEqual(await page.evaluate(()=>[__csp,__rejections]),[[],[]]);
+    } finally { await ctx.close(); }
+  });
+}
