@@ -21,6 +21,12 @@ A PATCH updates one field. For example, to use knots in Weather while retaining 
 
 Use JSON null to remove an override. A default change leaves explicit overrides intact. Existing unit choices become the initial defaults. A stale revision requires reloading the saved values. Only confirmed changes invalidate other tabs and refresh mounted apps. The cross-tab signal carries an app identifier and a random nonce.
 
+### Appearance
+
+Open **Appearance & Today → Appearance**, or search for “night mode”. Tap the sun or moon, drag the lens or use the arrow keys. Choose **System** to keep following the device. Changes use the existing account preference for all connected apps. The wallpaper stays local to this device.
+
+The shared control is generated in `you.js` and `app.css` from the companion repository's `.tools/inflite/day-night.js` and `.tools/inflite/day-night.css`. Run `node .tools/day-night.mjs` there and refresh shell assets here. The browser test named `day/night lens` covers mode changes, drag cancellation, saving and recovery.
+
 ## Offline behaviour
 
 A reversible unit change made offline from a loaded panel can wait in the existing encrypted account journal. The panel keeps the confirmed values visible and offers Discard. On reconnect, compare the current revision before writing. A matching value acknowledges the change, a newer conflicting value requires review, and an unchanged revision permits a single conditional PATCH. Unconfirmed online writes, notification settings, privacy choices and external actions are never replayed by this queue.

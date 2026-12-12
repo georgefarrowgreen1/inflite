@@ -18,9 +18,9 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "6.1.2";
+const BUILD = "6.1.3";
 // (what's new in it, said once it's in)
-const NEWS = "Keep approved downloads running as you switch between InFlite apps.";
+const NEWS = "Tap or slide between light and dark in Appearance, or follow your device.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
 const OS_FILES = ["/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.36.1/store.js","/os.webmanifest"];
@@ -2383,7 +2383,7 @@ function todayHits(q) {
 async function settingsHits(q) {
   const {entries:settingsEntries}=await settingsCatalog();
   if (!q || !S.view) return [];
-  return settingsEntries(F?.session?.apps,S.view.apps?.mail,OS_MODE).filter(([t, , sub]) => found(q, t, sub)).map(([title, id, sub]) => ({ title, sub, href: `/#settings=${id}` }));
+  return settingsEntries(F?.session?.apps,S.view.apps?.mail,OS_MODE).filter(([t, , sub, ...terms]) => found(q, t, sub, ...terms)).map(([title, id, sub]) => ({ title, sub, href: `/#settings=${id}` }));
 }
 // (an entry for the screen already showing: the search closed, no navigation, so Back never meets a twin)
 const notHere = (list) => list.map((e) => (e.href && here(e.href) ? { title: e.title, sub: e.sub, icon: e.icon, avatar: e.avatar, run: () => {} } : e));
