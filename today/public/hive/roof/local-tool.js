@@ -174,7 +174,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     if (path) el("open").textContent = "Open " + result;
     el("copy").disabled = false;
     el("reuse").disabled = false;
-    el("reuse").hidden = !!path || !states.writing?.ready || result.length > maxInput;
+    el("reuse").hidden = !!path || (loaded !== model && !states.writing?.ready) || result.length > maxInput;
     el("result").hidden = false;
   }
   async function generate(pack, input, abort) {
@@ -373,4 +373,51 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     update();
     if (text.value && text.value.length <= maxInput) el("run").click();
   });
+}
+
+// The main conversation has its own short-lived worker. Nothing here starts
+// a download, calls the conversation API or writes text to browser storage.
+export function createLocalChat() {
+  let engine, idle;
+  function release() {
+    clearTimeout(idle);
+    engine?.terminate();
+    engine = null;
+  }
+  async function run(input, signal) {
+    const prefs = preferences();
+    if (!prefs.enabled) throw Error("disabled");
+    if (input.text.length > maxInput) throw Error("long");
+    if (input.task === "chat") {
+      const route = routeLocal("auto", input.text, "", { writing:{ ready:true } });
+      if (["calculate","dates"].includes(route.task))
+        return { text:builtIn(route).result };
+    }
+    if (!window.isSecureContext || !window.Worker || !navigator.locks || !window.caches || !window.WebAssembly) throw Error("engine");
+    return exclusive(model, async () => {
+      clearTimeout(idle);
+      try {
+        signal.throwIfAborted();
+        if (!await entry(model)) throw Error("missing");
+        signal.throwIfAborted();
+        if (!engine) {
+          engine = new Worker("/hive/local/engine.js", { type:"module" });
+          await exchange(engine, { load:model.id }, "ready", signal);
+        }
+        const result = await exchange(engine, input, "result", signal);
+        signal.throwIfAborted();
+        const review = reviewLocalAnswer(input.task, input.text, result.text);
+        idle = setTimeout(release, 90000);
+        return { text:result.text, review };
+      } catch (error) {
+        release();
+        if (["missing","integrity"].includes(error.message)) {
+          if (error.message === "integrity") await removed(model);
+          window.dispatchEvent(new Event("hive-local-catalog"));
+        }
+        throw error;
+      }
+    });
+  }
+  return { run, release, explain: error => errors[error.message] || errors.engine };
 }

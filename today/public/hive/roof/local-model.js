@@ -1,7 +1,7 @@
 // The cache contains only the public weights, shared by this browser profile.
 // Never accept a URL, model name or instruction from a message or the model.
 export const model = Object.freeze({
-  id: "writing", title: "Writing", description: "Rewrite, proofread, summarise and draft.",
+  id: "writing", title: "Writing", description: "Chat, rewrite, proofread, summarise and draft.",
   name: "LFM2.5-1.2B-Instruct",
   label: "LFM2.5 · 1.2B Instruct",
   bytes: 730895168,
@@ -40,10 +40,11 @@ export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB"
 export const usesWasm = pack => pack === model || pack === packs.meaning;
 export const maxInput = 1200;
 export const localTasks = Object.freeze({
+  chat: ["You are Hive Local, a small on-device assistant. Answer briefly in plain English. You have no live information, app access or ability to take actions. Never say you checked or changed something. If you need live data, suggest switching to Web.", 180],
   rewrite: ["Rewrite this in plain English. Keep the same meaning. Output only the revised text.", 144],
   shorten: ["Rewrite the passage in fewer words. Preserve facts, names, times and negations. Output only the shorter text.", 112],
-  bullets: ["List the main facts as short bullet points. Keep names, dates and negations. Use only the given text. Output only the list.", 144],
-  friendly: ["Rewrite the message in a warmer, friendly tone. Keep the facts and commitments unchanged. Output only the message.", 144],
+  bullets: ["Convert the text to a short bullet list. Use only information in the text. Return the list alone.", 144],
+  friendly: ["Rewrite this politely. Keep the same speaker, request and facts. Output only the revised message.", 144],
   formal: ["Rewrite the message in a professional tone. Keep the facts and commitments unchanged. Output only the message.", 144],
   draft: ["Reply with just the short message. Keep the names and details provided. Do not invent dates or times.", 148],
   polish: ["Correct spelling, capitalisation and punctuation. Keep the original meaning and wording. Only output the corrected text.", 48],
@@ -53,8 +54,22 @@ export const localTasks = Object.freeze({
 
 export function localPrompt(task, text) {
   if (typeof task !== "string" || !Object.hasOwn(localTasks, task) || typeof text !== "string" || !text.trim() || text.length > maxInput) return null;
+  if (task === "chat") return text.trim().replaceAll("<", "\\u003c");
   if (task === "draft") return text.trim().replaceAll("<", "\\u003c") + "\n\n" + localTasks.draft[0];
   return localTasks[task][0] + "\n\nText: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
+}
+
+// Carry just one complete, bounded exchange. Never pass attachments, tool
+// calls, account data or a hidden conversation summary to the local engine.
+export function chatMessages(content, previous) {
+  const messages = [{ role:"system", content:localTasks.chat[0] }];
+  if (typeof previous?.prompt === "string" && typeof previous.answer === "string" &&
+      previous.prompt && previous.answer && previous.prompt.length + previous.answer.length <= maxInput) {
+    messages.push({ role:"user", content:localPrompt("chat", previous.prompt) },
+      { role:"assistant", content:localPrompt("chat", previous.answer) });
+  }
+  messages.push({ role:"user", content });
+  return messages;
 }
 
 // Reject obvious fabrications. Matching tokens alone cannot tell whether a
@@ -64,6 +79,9 @@ function details(text) {
 }
 
 export function reviewLocalAnswer(task, source, answer) {
+  if (task === "chat") return "On this device only. Check important details.";
+  if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&
+      /\b(?:i|we)(?:['’]ll| will| can| have)\b/i.test(answer) && !/\b(?:i|we)\b/i.test(source)) throw Error("changed");
   if (task === "draft" && answer.trim().toLowerCase() === source.trim().toLowerCase()) throw Error("incomplete");
   if (task === "title" && answer.trim().split(/\s+/).length > 6) throw Error("incomplete");
   const remaining = details(source);

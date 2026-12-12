@@ -20,6 +20,12 @@ const glyphPaths = {
 const glyph = name => `<svg class="hive-glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphPaths[name]}</svg>`;
 
 // Static trusted markup, shared by the native module and legacy bootstrap.
+const chatModes = `<div class="chat-segments" role="group" aria-label="Chat mode">
+  <button type="button" data-chat-mode="auto" aria-pressed="true" title="Use local Writing for short edits and Web for other messages">Auto</button>
+  <button type="button" data-chat-mode="local" aria-pressed="false" title="Chat on this device only">Local</button>
+  <button type="button" data-chat-mode="web" aria-pressed="false" title="Use the connected provider">Web</button>
+</div>`;
+
 export function hiveMarkup() {
   return `<div class="hive-sky sky" aria-hidden="true"><canvas></canvas></div>
 <header class="hive-header">
@@ -42,7 +48,7 @@ export function hiveMarkup() {
     <nav id="conversation-list" class="conversation-list ifl-list" aria-label="Saved conversations"><p class="muted empty-small">Your conversations will appear here.</p></nav>
   </div>
 </aside>
-<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Hive</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div><h1 id="conversation-title">New conversation</h1></div><details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="hive-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
+<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Hive</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div><h1 id="conversation-title">New conversation</h1></div>${chatModes}<details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="hive-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
 <form id="composer" class="composer hive-glass--control">
   <div id="attached-context" class="context-chips" aria-label="Attached context"></div>
   <div id="coding-continue-note" class="coding-continue-note" hidden><span id="coding-continue-label"></span><button id="clear-coding-continuation" type="button" class="text-button">Cancel</button></div>
@@ -56,6 +62,7 @@ export function hiveMarkup() {
 <template id="welcome-template">
   <div class="welcome">
     <div class="welcome-heading"><div class="welcome-mark" aria-hidden="true"><img src="/hive.svg" width="36" height="36" alt=""></div><h2>What shall we work on?</h2></div>
+    ${chatModes}
     <button type="button" class="suggestions-toggle" aria-expanded="false" aria-controls="hive-starters"><img src="/hive.svg" width="24" height="24" alt="">Suggestions${glyph("chevron")}</button>
     <div id="hive-starters" class="starter-grid ifl-list">
       <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources.">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>

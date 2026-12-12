@@ -1,6 +1,12 @@
 # Hive Local 4.1.1
 
-Open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` The composer shows **Local** when it recognises a local command. Ordinary conversation turns still use the configured provider. Local requests never fall back to it.
+Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
+
+- **Auto** uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
+- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Local has no live data, attachments or app actions. A failure stays on the device. Check important details.
+- **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
+
+Local turns are held in memory until you change conversations, start a new one, reload or sign out. Copy anything you need to keep. To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
 
 A rule-based router chooses one bounded tool for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
 
@@ -10,7 +16,7 @@ A rule-based router chooses one bounded tool for each request. Each downloadable
 | Tone | VADER English sentiment lexicon | 118,665 bytes |
 | Spelling and basic grammar | British English dictionary, nspell and rules | 605,018 bytes |
 | Search and highlights | all-MiniLM-L6-v2 Q4_0 | 19,699,648 bytes |
-| Drafts, titles, proofreading, tone rewrites, bullet points, shortening and summaries | LiquidAI LFM2.5 1.2B Instruct Q4_K_M | 730,895,168 bytes |
+| Short conversations, drafts, titles, proofreading, tone rewrites, bullet points, shortening and summaries | LiquidAI LFM2.5 1.2B Instruct Q4_K_M | 730,895,168 bytes |
 
 The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
 
@@ -24,7 +30,7 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 
 You can also tap Get and confirm a manual download. Pausing or closing a manual download keeps complete chunks. Resuming requests the missing range and restarts from the beginning if the host returns the full file. Hive verifies each file against a pinned SHA-256 before installation and again when loading it. The previous writing cache remains usable.
 
-Tools can be removed independently. Optional cleanup removes installed tools unused for 30 days when Hive Local next opens. The browser can also evict cached files. Browser preferences and public data files are shared within the browser profile. Closing the sheet clears its text and stops its worker. The original conversation draft stays in the composer.
+Tools can be removed independently. Optional cleanup removes installed tools unused for 30 days when Hive Local next opens. The browser can also evict cached files. Browser preferences and public data files are shared within the browser profile. Closing the standalone tool clears its text and stops its inference worker. The original conversation draft stays in the composer.
 
 ## Search and highlights evaluation
 

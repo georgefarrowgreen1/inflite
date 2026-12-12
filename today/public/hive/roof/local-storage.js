@@ -75,6 +75,21 @@ export async function install(pack, abort, progress) {
   } finally { downloader.terminate(); }
 }
 
+// Persist only a choice from this fixed list. Conversation content stays
+// in memory and is never accepted as a preference.
+const modeKey = "inflite-hive-chat-mode";
+export function savedChatMode() {
+  try {
+    const value = localStorage.getItem(modeKey);
+    if (value === "local" || value === "web") return value;
+  } catch {}
+  return "auto";
+}
+export function saveChatMode(value) {
+  if (!["auto","local","web"].includes(value)) return;
+  try { localStorage.setItem(modeKey, value); } catch {}
+}
+
 export const settingsKey = "inflite-hive-local-preferences";
 export function preferences() {
   const prefs = { enabled:true, background:false, automatic:true, cleanup:false };

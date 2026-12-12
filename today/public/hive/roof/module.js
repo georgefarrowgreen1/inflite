@@ -3,7 +3,7 @@ import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
 export const BUILD = "4.1.1";
-export const NEWS = "Download Writing while using InFlite. Short drafts, rewrites and follow-ups can now run on this device.";
+export const NEWS = "Switch between Auto, Local and Web in chat. Download Writing in the background while using InFlite.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

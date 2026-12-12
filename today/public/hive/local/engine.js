@@ -1,4 +1,4 @@
-import { localTasks, localPrompt, packFor, runtime, maxInput } from "../roof/local-model.js";
+import { localTasks, localPrompt, chatMessages, packFor, runtime, maxInput } from "../roof/local-model.js";
 import { readWeights } from "../roof/local-weights.js";
 import { spelling, tone, passages } from "../roof/local-specialists.js";
 
@@ -42,14 +42,15 @@ async function load(pack) {
       return (await llm.createEmbedding({ input })).data[0].embedding;
     });
   };
-  return async ({ task, text }) => {
+  return async ({ task, text, previous }) => {
     const content = localPrompt(task, text);
     if (!content) throw Error("invalid");
-    const tokens = await llm.tokenize(content, { parseSpecial: false });
+    const messages = task === "chat" ? chatMessages(content, previous) : [{ role:"user", content }];
+    const tokens = await llm.tokenize(messages.map(message => message.content).join("\n"), { parseSpecial: false });
     const maxTokens = task === "polish" ? Math.max(localTasks.polish[1], tokens.length + 12) : localTasks[task][1];
     if (tokens.length + maxTokens + 64 > context) throw Error("long");
     const out = await llm.createChatCompletion({
-      messages: [{ role: "user", content }], temperature: 0, max_tokens: maxTokens,
+      messages, temperature: 0, max_tokens: maxTokens,
       chat_template_kwargs: { enable_thinking: false },
     });
     const choice = out.choices[0];

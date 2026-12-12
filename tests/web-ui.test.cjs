@@ -730,6 +730,13 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Hive', exact: true }).click();
     await page.getByRole('button', { name: 'Suggestions', expanded: false }).waitFor();
+    const switcher = page.getByRole('group', {name:'Chat mode'});
+    await switcher.getByRole('button',{name:'Local', exact:true}).click();
+    await page.locator('#send').filter({hasText:'Set up'}).waitFor({timeout:5000});
+    assert.equal(await page.locator('#prompt').getAttribute('placeholder'),'Message locally…');
+    assert.equal(await page.locator('#local-dialog[open]').count(),0);
+    await switcher.getByRole('button',{name:'Auto', exact:true}).click();
+    if (process.env.HIVE_MODES_SCREENSHOT) await page.screenshot({path:process.env.HIVE_MODES_SCREENSHOT});
     await page.locator('#hd').getByRole('button', { name: 'Find a conversation' }).click();
     await page.getByRole('dialog', { name: 'Conversations' }).getByRole('button', { name: /Friday ride/ }).click();
     await page.getByText(messages[0].answer, { exact: true }).waitFor();
