@@ -4,11 +4,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sealShellWorker } from './shell-integrity.mjs';
 import { settingsDocuments } from './settings-documents.mjs';
 import { compileEntries } from './entry-assets.mjs';
-import { buildLocalRuntime } from './hive-local-assets.mjs';
 
 const source = fileURLToPath(new URL('../today/public/', import.meta.url));
 
-export function buildShellAssets(destination, transform) {
+// Other repos measure the shell with their own transformer. Only a full
+// release also bundles the separately loaded Hive Local runtime.
+export function buildShellAssets(destination, transform, buildExtraAssets) {
   const stage = mkdtempSync(join(dirname(destination), '.assets-stage-'));
   const next = join(stage, 'next');
   const previous = join(stage, 'previous');
@@ -28,7 +29,7 @@ export function buildShellAssets(destination, transform) {
       writeFileSync(path, code);
     }
     compileEntries(next, transform, 'esm');
-    buildLocalRuntime(next);
+    buildExtraAssets?.(next);
     const worker = pathToFileURL(join(next, 'sw.js'));
     writeFileSync(worker, sealShellWorker(readFileSync(worker, 'utf8'), worker));
     if (existsSync(destination)) renameSync(destination, previous);
@@ -45,5 +46,6 @@ export function buildShellAssets(destination, transform) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { transformSync } = await import('esbuild');
-  buildShellAssets(fileURLToPath(new URL('../today/.assets', import.meta.url)), transformSync);
+  const { buildLocalRuntime } = await import('./hive-local-assets.mjs');
+  buildShellAssets(fileURLToPath(new URL('../today/.assets', import.meta.url)), transformSync, buildLocalRuntime);
 }

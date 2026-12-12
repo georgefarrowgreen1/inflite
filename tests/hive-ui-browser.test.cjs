@@ -2736,13 +2736,15 @@ async function localFixture(width) {
   return t;
 }
 
-for (const width of [320,390,1280]) test('Hive Local routes requests, asks before installing and keeps text outside chat at '+width, async () => {
+// A WebKit screenshot inserts a temporary inline style. Run the identical
+// flow in a fresh context for artifacts so the CSP check stays strict.
+async function localDownloadFlow(width, capture) {
   const t = await localFixture(width), p=t.page;
   try {
     const sheet = await openNativeTool(t, 'local');
     const input = p.locator('#local-text'), run = p.locator('#local-run');
     await input.waitFor({timeout:5000});
-    await t.screenshot('home-'+width);
+    if (capture) await t.screenshot('home-'+width);
     await input.fill('What is 20 × 4?');
     await run.click();
     assert.equal(await p.locator('#local-output').inputValue(), '20 × 4 = 80');
@@ -2754,7 +2756,7 @@ for (const width of [320,390,1280]) test('Hive Local routes requests, asks befor
     assert.equal(await p.locator('#local-setup input').count(),0);
     assert.doesNotMatch(await p.locator('#local-setup').innerText(),/Wi-Fi|I agree|commercial use/i);
     assert.deepEqual(await p.evaluate(() => window.localCalls), []);
-    await t.screenshot('prompt-'+width);
+    if (capture) await t.screenshot('prompt-'+width);
     await install.click();
     await p.locator('#local-output').waitFor();
     assert.equal(await p.locator('#local-output').inputValue(), 'The forecast has changed and it is raining.');
@@ -2764,7 +2766,7 @@ for (const width of [320,390,1280]) test('Hive Local routes requests, asks befor
     assert.deepEqual(calls.filter(([url])=>url.includes('download')).map(x=>x[1]), ['writing']);
     assert.equal(calls.at(-1)[1].task,'polish');
     assert.ok(await p.locator('#local-tool').evaluate(el => el.scrollWidth<=el.clientWidth+1));
-    await t.screenshot('editor-'+width);
+    if (capture) await t.screenshot('editor-'+width);
     await p.locator('#local-mode').selectOption('title');
     assert.equal(await p.locator('#local-output').inputValue(), '');
     await input.fill('Wait here');
@@ -2780,7 +2782,7 @@ for (const width of [320,390,1280]) test('Hive Local routes requests, asks befor
     assert.equal(await input.inputValue(),'');
     await p.locator('#local-manage').click();
     await p.locator('[data-pack=writing][data-operation=remove]').waitFor({timeout:4000});
-    await t.screenshot('downloads-'+width);
+    if (capture) await t.screenshot('downloads-'+width);
     assert.ok(await p.locator('#local-packs').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await p.locator('[data-pack=writing][data-operation=remove]').click();
     await p.getByRole('dialog', { name:'Confirm action' }).getByRole('button', { name:'Continue', exact:true }).click();
@@ -2789,8 +2791,18 @@ for (const width of [320,390,1280]) test('Hive Local routes requests, asks befor
     await closeTool(reopened);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
-  assert.deepEqual(t.security, []);
-});
+  return t.security;
+}
+
+for (const width of [320,390,1280]) {
+  const separateScreenshots = process.env.WEB_UI_BROWSER === 'webkit' && !!process.env.HIVE_UI_SCREENSHOTS;
+  test('Hive Local routes requests, asks before installing and keeps text outside chat at '+width, async () => {
+    assert.deepEqual(await localDownloadFlow(width, !separateScreenshots), []);
+  });
+  if (separateScreenshots) test('Hive Local WebKit download screenshots at '+width, async () => {
+    await localDownloadFlow(width, true);
+  });
+}
 
 test('Hive Local resumes a verified prefix and rejects invalid downloads and altered stored data', async () => {
   const t = await open({native:true}), page=t.page;
