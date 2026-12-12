@@ -352,3 +352,28 @@ test('Today normalizes anonymous card reads and rejects conflicting origins on c
   }
   assert.equal(seen.length, 1);
 });
+
+test('notification changes pass through the private Today API only from the signed-in shell', async () => {
+  const worker = (await import('../today/src/index.js')).default;
+  const path='/api/notification-state', token='account='+'z'.repeat(24);
+  const data={owner:'sample',epoch:'f'.repeat(64),keys:['d'.repeat(32)],changes:[]};
+  let calls=0;
+  const env={...baseEnv(), ACCOUNT_ORIGIN:'https://account.inflite.ai', APPS:{async fetch(req){
+    calls++;
+    assert.equal(req.url,'https://account.inflite.ai/api/account/today/notification-state');
+    assert.equal(req.method,'POST');
+    assert.equal(req.headers.get('Origin'),SITE);
+    assert.equal(req.headers.get('Cookie'),token);
+    assert.deepEqual(await req.json(),data);
+    return Response.json({owner:data.owner,epoch:data.epoch,states:[]});
+  }}};
+  const send=(headers={})=>worker.fetch(request(path,{method:'POST',headers:{Cookie:token,'Content-Type':'application/json',...headers},body:JSON.stringify(data)}),env,{});
+  assert.equal((await send()).status,403);
+  assert.equal((await send({'X-Inflite':'1','Sec-Fetch-Site':'same-site'})).status,403);
+  assert.equal(calls,0);
+  const r=await send({'X-Inflite':'1'});
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual((await r.json()).states,[]);
+  assert.equal(calls,1);
+});

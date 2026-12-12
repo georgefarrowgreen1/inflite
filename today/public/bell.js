@@ -13,6 +13,30 @@ import { canonicalAppId } from "./roof/router.js";
 
 const DAY = 864e5;
 const UNDO_MS = 10000;
+const later = (note, now = Date.now()) => note.until > now;
+const activeUnread = n => !n.seen && !later(n);
+const appName = n => NAME[canonicalAppId(n.app)] || "InFlite";
+const byTime = n => Math.max(n.at, n.until || 0);
+const timeLabel = t => fmt({ hour:"2-digit", minute:"2-digit" }).format(t);
+const returnLabel = t => {
+  const days = daysAgo(Date.now(), t);
+  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : fmt({ weekday:"short" }).format(t);
+  return day + " · " + timeLabel(t);
+};
+function localInput(t) {
+  const d = new Date(t);
+  return new Date(t - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+// Use local calendar dates across a clock change. One hour is elapsed time.
+export function reminders(now) {
+  const at = (days,hour) => {
+    const d = new Date(now);
+    d.setDate(d.getDate()+days);
+    return d.setHours(hour,0,0,0);
+  };
+  const hour = now + 3600000, evening = at(0,18);
+  return [["In 15 minutes",now+900000], ["In an hour",hour], ...(evening > hour + 900000 ? [["This evening",evening]] : []), ["Tomorrow morning",at(1,8)]];
+}
 const formats = new Map();
 function fmt(options) {
   const key = JSON.stringify(options);
@@ -38,10 +62,10 @@ const LABEL = { today: "Today", yesterday: "Yesterday", earlier: "Earlier" };
 export function group(list, now = Date.now()) {
   const secs = [], sections = new Map(), stacks = new Map();
   for (const n of list) {
-    const d = daysAgo(n.at, now), k = d <= 0 ? "today" : d === 1 ? "yesterday" : "earlier";
+    const d = daysAgo(byTime(n), now), k = later(n,now) ? "later" : d <= 0 ? "today" : d === 1 ? "yesterday" : "earlier";
     let s = sections.get(k);
-    if (!s) { s = { key: k, label: LABEL[k], stacks: [] }; sections.set(k, s); secs.push(s); }
-    const by = n.url ? `${n.app}|${n.url}|${startOf(n.at)}` : "";
+    if (!s) { s = { key: k, label: k==="later"?"Snoozed":LABEL[k], stacks: [] }; sections.set(k, s); secs.push(s); }
+    const by = n.url && !later(n,now) ? `${n.app}|${n.url}|${startOf(byTime(n))}` : "";
     const st = by && stacks.get(by);
     if (st) st.rest.push(n);
     else {
@@ -54,11 +78,12 @@ export function group(list, now = Date.now()) {
 }
 
 // Render one row per stack, or each notification when its stack is expanded.
-export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown = new Set(), empty = "No notifications", open, clear, more = () => {}, actions = () => [], act = (_n, action) => action.run() }) {
+export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown = new Set(), empty = "No notifications", open, clear, options, more = () => {}, actions = () => [], act = (_n, action) => action.run() }) {
   if (!list.length) return box.replaceChildren(ui.el("div", { class: "ifl-nt-none", role: "status" }, ui.icon("bell"), ui.el("p", { text: empty })));
   const row = (n, ns, st, sub) => {
     const k = ns.length - 1, isNew = ns.some((x) => fresh.has(x.id)), app = NAME[canonicalAppId(n.app)] || "";
-    const say = [isNew ? "New" : "", n.title, n.body, [app, when(n.at, now, true)].filter(Boolean).join(", "), k ? `${k} more` : ""].filter(Boolean).join(". ");
+    const stamp = later(n,now) ? returnLabel(n.until) : null;
+    const say = [isNew ? "New" : "", n.title, n.body, [app, stamp ? "Snoozed until "+stamp : when(byTime(n), now, true)].filter(Boolean).join(", "), k ? `${k} more` : ""].filter(Boolean).join(". ");
     const moreCount = sub ? 0 : st?.rest.length || 0;
     let offered = [];
     try {
@@ -72,10 +97,10 @@ export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown
       ui.icon(null, { app: n.app === "chats" ? "chat" : n.app, size: 40 }),
       ui.el("span", { class: "ifl-nt-tx" },
         ui.el("span", { class: "ifl-nt-meta" }, app ? ui.el("span", { class: "ifl-nt-app", text: app }) : null,
-          ui.el("time", { class: "ifl-nt-when", datetime: new Date(n.at).toISOString(), text: when(n.at, now) })),
+          ui.el("time", { class: "ifl-nt-when", datetime: new Date(byTime(n)).toISOString(), text: stamp || when(byTime(n), now) })),
         ui.el("b", { class: "ifl-nt-t", text: n.title || "" }),
         n.body ? ui.el("span", { class: "ifl-nt-b", text: n.body }) : null),
-      navigates && !moreCount ? ui.el("span", { class: "ifl-nt-arrow" }, ui.icon("chev")) : null);
+      navigates && !moreCount && !options ? ui.el("span", { class: "ifl-nt-arrow" }, ui.icon("chev")) : null);
     const clearLabel = ns.length > 1 ? `Clear ${ns.length} notifications` : n.title ? `Clear ${n.title}` : "Clear notification";
     const x = ui.el("button", { class: "ifl-nt-x", type: "button", "aria-label": clearLabel, title: clearLabel }, ui.icon("x"));
     const expanded = moreCount > 0 && shown.has(st.key);
@@ -85,7 +110,13 @@ export function draw(box, list, { ui, now = Date.now(), fresh = new Set(), shown
         ui.el("span", { class: "ifl-nt-more-label" }, expanded ? null : `+${moreCount}`, ui.icon("chev")))
       : null;
     const card = ui.el("div", { class: "ifl-nt-card" }, main, plus, x);
-    if (shortcuts.length) {
+    if (options) {
+      const label = ns.length>1 ? "Options for "+ns.length+" notifications from "+app : "Options for "+(n.title || app);
+      const menu = ui.el("button", {class:"ifl-nt-options",type:"button","aria-label":label,"aria-haspopup":"dialog"},ui.icon("more"));
+      menu.addEventListener("click",()=>options(ns,li,destination));
+      card.append(menu);
+    }
+    if (shortcuts.length && !stamp) {
       card.classList.add("has-actions");
       card.append(ui.el("div", { class: "ifl-nt-actions", role: "group", "aria-label": "Notification actions" }, ...shortcuts.map(a => {
         const button = ui.el("button", { class: "ifl-nt-action", type: "button", data: { action: a.id }, "aria-label": `${a.label.slice(0, 80)} · ${String(n.title || app).slice(0, 120)}` }, a.icon ? ui.icon(a.icon) : null, ui.el("span", { text: a.label.slice(0, 80) }));
@@ -121,7 +152,7 @@ const give = (d) => { const a = Math.abs(d); return Math.sign(d) * (a <= 40 ? a 
 function swipe(row, card, done) {
   let dragging = false;
   card.addEventListener("pointerdown", (e) => {
-    if (dragging || e.isPrimary === false || e.button || row.classList.contains("gone") || e.target.closest?.(".ifl-nt-more, .ifl-nt-x, .ifl-nt-action")) return;
+    if (dragging || e.isPrimary === false || e.button || row.classList.contains("gone") || e.target.closest?.(".ifl-nt-more, .ifl-nt-x, .ifl-nt-action, .ifl-nt-options")) return;
     dragging = true;
     const x0 = e.clientX, y0 = e.clientY, t0 = performance.now(), w = card.offsetWidth || 1, id = e.pointerId;
     let dx = 0, axis = null;
@@ -167,6 +198,7 @@ function swipe(row, card, done) {
 export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from: "notification" }), settings = () => go("/#you=phone"), actions = () => [] } = {}) {
   const owner = F.session?.view?.user?.id;
   let list = [], unread = 0, h = null, box = null, all = null, mark = null, filters = null, said = null, gone = false, busy = 0, tick = 0;
+  let source="", expanded=false, brief=null, detail=null, timer=0, unavailable=false;
   let filter = "all", shown = new Set(), back = new Set();
   let epoch = null, generation = 0, sent = 0, applied = 0;
   const clearing = new Set();
@@ -175,7 +207,7 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
   const pending = new Set();
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sw = navigator.serviceWorker;
-  const newest = (a, b) => b.at - a.at;
+  const newest = (a, b) => byTime(b)-byTime(a);
   const owned = () => !!owner && !gone && !F.signal?.aborted && F.session?.view?.user?.id === owner;
   // The worker replies on a dedicated port. A timeout or missing worker yields null.
   function ask(msg) {
@@ -198,6 +230,7 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
   }
   function reset() {
     generation++;
+    clearTimeout(timer);detail?.now();source="";expanded=false;
     clearing.clear();
     epoch = null;
     list = []; unread = 0; undo = null;
@@ -207,17 +240,32 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     count(0);
     if (h) paint();
   }
+  let paintedHour;
   function take({ data, order }, focus = null) {
     if (!owned() || order <= applied) return;
     applied = order;
+    unavailable = data == null || data.unavailable === true;
     if (data?.kept !== true || data.owner !== owner || !/^[a-f\d]{64}$/.test(data.epoch || "") || !Array.isArray(data.list)) return reset();
     if (epoch && data.epoch !== epoch) reset();
     epoch = data.epoch;
+    const previous=list, previousUnread=unread;
     list = data.list.filter(n => n && typeof n.id === "string" && Number.isFinite(n.at) && !clearing.has(n.id)).sort(newest);
-    unread = list.filter(n => !n.seen).length;
+    unread = list.filter(activeUnread).length;
     count(unread);
-    // (not while a row's going: it's drawn again once it's gone)
-    if (h && (!busy || focus)) paint(focus);
+    clearTimeout(timer);
+    const now=Date.now();
+    const next = Math.min(...list.flatMap(n=>[n.until,n.expires,n.at+14*DAY]).filter(t=>t>now));
+    const poll=data.revisit ? 15000 : list.some(n=>n.event) ? (h ? 30000 : 120000) : Infinity;
+    const delay=Math.min(poll,next-now+25);
+    if (Number.isFinite(delay)) timer=setTimeout(()=>{
+      if (owned() && !document.hidden) refresh();
+    },delay);
+    // A background refresh must not interrupt a swipe, the keyboard focus or
+    // the date picker when nothing the user can see has changed.
+    const same = previousUnread===unread && paintedHour===Math.floor(now/3600000) &&
+      previous.length===list.length && list.every((n,i)=>
+        ["id","title","body","url","at","seen","until","app"].every(k=>n[k]===previous[i][k]));
+    if (h && (focus || (!busy && (!same || !previous.length)))) paint(focus);
   }
   const refresh = () => ask({ ifl: "notes" }).then(take);
   function markRead(notes) {
@@ -237,10 +285,141 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
       await markRead(notes);
     } catch (_) { if (owned()) F.toast("That action couldn’t open. Try again."); }
   }
-  // (drawn again; focus: what to put the focus on after, a selector or the first of several found; else, where it was
-  // in the list, the same again)
+  // Summaries are composed locally from the currently visible account.
+  function overview(items, sheet, onlyUnread) {
+    const {el,icon} = F.ui;
+    const groups = new Map();
+    for (const item of items) {
+      const app = appName(item);
+      if (!groups.has(app)) groups.set(app,[]);
+      groups.get(app).push(item);
+    }
+    const counts = [...groups.entries()].sort((a,b)=> b[1].length-a[1].length);
+    if (source && !groups.has(source)) source = "";
+    const canFilter = filter !== "later" && (counts.length > 1 || source);
+    const hour = new Date().getHours();
+    const label = hour < 5 ? "Overnight" : hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+    const active = document.activeElement;
+    const focused = brief.contains(active) ? active.closest("button")?.dataset.source : null;
+    brief.hidden = !canFilter;
+    brief.replaceChildren();
+    if (!canFilter) return;
+    const strip = el("div",{class:"ifl-nt-sources", role:"group","aria-label":"Filter by app"});
+    const button = (name, lead, n) => {
+      const b = el("button",{type:"button",title:name||"All apps",data:{source:name},"aria-pressed":String(name===source),
+        "aria-label":(name || "All apps") + " · " + n + (onlyUnread ? " unread" : " notifications")},
+        lead, name && lead && !lead.hidden ? el("b",{text:n}) : el("span",{text:name || "All apps"}));
+      b.addEventListener("click",()=>{
+        if (!owned() || h!==sheet || sheet.closed || !b.isConnected) return;
+        source = name===source ? "" : name;
+        shown.clear();
+        sheet.body.scrollTop=0;
+        paint();
+      });
+      strip.append(b);
+    };
+    button("",null,items.length);
+    for (const [name,rows] of counts) {
+      const app = rows[0].app;
+      button(name,icon(null,{app:app==="chats"?"chat":app,size:24}),rows.length);
+    }
+    const caption = el("span",{class:"ifl-nt-summary-caption"},icon(hour<6||hour>=17?"moon":"sun"),
+      el("span",{text:label + " summary"}));
+    const sum = el("button",{class:"ifl-nt-summary",type:"button","aria-expanded":String(expanded)},
+      caption,el("span",{class:"ifl-nt-summary-text",text:unread ? unread+" unread" : "All read"}),icon("chev"));
+    const preview = el("div",{class:"ifl-nt-recap",hidden:!expanded});
+    for (const [app,group] of counts) {
+      const unread = group.filter(activeUnread);
+      const n = unread[0] || group[0];
+      const open = el("button",{type:"button"},icon(null,{app:n.app==="chats"?"chat":n.app,size:24}),
+        el("span",{},el("b",{text:app+(unread.length ? " · "+unread.length+" unread":"")}),
+          el("span",{text:n.title || n.body || app})),icon("chev"));
+      open.addEventListener("click",()=>{
+        if (!owned() || h!==sheet || sheet.closed || !open.isConnected) return;
+        source=app; expanded=false; paint(".ifl-nt-main");
+      });
+      preview.append(open);
+    }
+    sum.addEventListener("click",()=>{
+      expanded=!expanded;
+      sum.setAttribute("aria-expanded",String(expanded));
+      preview.hidden=!expanded;
+    });
+    brief.append(sum,preview,strip);
+    const target = [...strip.children].find(c=>c.dataset.source===focused);
+    if (target) target.focus({preventScroll:true});
+    if (active?.classList.contains("ifl-nt-summary")) sum.focus({preventScroll:true});
+  }
+  async function change(ns, operation, until) {
+    const version=generation, ids=ns.map(n=>n.id);
+    const reply=await ask({ifl:operation, ids, until});
+    if (!owned() || generation!==version) return;
+    take(reply);
+    if (generation!==version || !owned()) { if (owned()) feedback("Reopen Notifications to check the change."); return; }
+    const ok=ids.every(id=>list.some(n=>n.id===id && (until ? n.until===until :
+      operation==="notes-seen" ? n.seen : !n.seen && !later(n))));
+    if (!ok) return feedback("Couldn’t update. Reopen Notifications to check.");
+    if (until) feedback("Snoozed · "+timeLabel(until),{label:"View",run:()=>{
+      if (!owned() || version!==generation) return;
+      if (!h) open();
+      filter="later";source="";filters.set(filter);
+      paint(".ifl-nt-main");
+    }});
+    else feedback(operation==="notes-seen"?"Marked as read":ns.some(n=>later(n))?"Back in All":"Marked as unread");
+  }
+  function options(ns, row, destination) {
+    const sheet=h, version=generation;
+    const {el,icon}=F.ui, n=ns[0], now=Date.now();
+    const live=()=>owned() && generation===version && h===sheet && !sheet.closed && !panel.closed &&
+      ns.every(item=>list.some(x=>x.id===item.id && x.until===item.until && x.seen===item.seen));
+    const finish=run=>()=>{
+      if (!live()) { panel.now();return; }
+      panel.now();
+      run();
+    };
+    const line=(text,glyph,run,detail="")=>el("button",{class:"ifl-nt-line",type:"button",on:{click:finish(run)}},
+      icon(glyph),el("span",{text}),detail?el("small",{text:detail}):null);
+    const last=Math.min(now+7*DAY,...ns.map(x=>Math.min(x.expires||Infinity,x.at+14*DAY)-1));
+    const choices=el("div",{class:"ifl-nt-choices"});
+    const schedule=t=>change(ns,"notes-defer",t);
+    for(const [label,t] of reminders(now)) if(t<=last) choices.append(line(label,label==="Tomorrow morning"?"sun":label==="This evening"?"moon":"clock",()=>schedule(t),timeLabel(t)));
+    const min = Math.ceil((now+60000)/60000)*60000;
+    if (last>=min) {
+      const input=el("input",{type:"datetime-local","aria-label":"Snooze until",min:localInput(min),max:localInput(last),required:true,
+        value:localInput(Math.min(last,now+2*3600000))});
+      const save=el("button",{type:"submit",text:"Snooze"});
+      const form=el("form",{class:"ifl-nt-custom"},input,save);
+      form.addEventListener("submit",e=>{
+        e.preventDefault();
+        const t=Date.parse(input.value);
+        if(!Number.isFinite(t) || t<=Date.now() || t>last || localInput(t)!==input.value) {
+          input.setCustomValidity("Choose an available time within the next seven days.");
+          input.reportValidity();
+          return;
+        }
+        finish(()=>schedule(t))();
+      });
+      input.addEventListener("input",()=>input.setCustomValidity(""));
+      choices.append(el("details",{},el("summary",{},icon("clock"),"Choose date and time",icon("chev")),form));
+    }
+    const unread=ns.some(activeUnread);
+    const primary = later(n) ? "Return now" : unread ? "Mark as read" : "Mark as unread";
+    const info=el("div",{class:"ifl-nt-details"},
+      el("div",{class:"ifl-nt-preview"},icon(null,{app:n.app==="chats"?"chat":n.app,size:40}),
+        el("div",{},el("b",{text:n.title || appName(n)}),n.body?el("p",{text:n.body}):null,
+          ns.length>1?el("small",{text:"Changes apply to all "+ns.length+" notifications in this group."}):null)),
+      el("div",{class:"ifl-nt-choices"},
+        n.url || destination ? line("Open in "+appName(n),"open",()=>tapped(ns,destination)) : null,
+        line(primary,unread?"check":"bell",()=>change(ns,unread?"notes-seen":"notes-unread"))),
+      choices.childElementCount ? el("h3",{text:later(n)?"Change snooze":"Snooze"}) : null,
+      choices.childElementCount ? choices : null,
+      choices.childElementCount ? el("p",{class:"ifl-nt-hint",text:"Snoozed alerts return to Unread. Push reminders follow this device’s notification settings and quiet hours."}) : null,
+      el("div",{class:"ifl-nt-choices"},line(ns.length>1?"Clear group":"Clear notification","trash",()=>clear(ns,row.isConnected?row:null))));
+    const panel=detail=F.sheet.open({sheet:"notification-options",title:appName(n),body:info,onClose:()=>{if(detail===panel) detail=null;}});
+  }
   function paint(focus = null) {
     if (!box) return;
+    paintedHour = Math.floor(Date.now()/3600000);
     const a = document.activeElement, r = box.contains(a) && a.closest(".ifl-nt-row");
     if (!focus && r) {
       const target = a.dataset.action ? `[data-action="${CSS.escape(a.dataset.action)}"]` : `.${a.classList[0]}`;
@@ -252,21 +431,35 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     const viewportTop = top > 0 ? scroller.getBoundingClientRect().top : 0;
     const anchor = top > 0 && [...box.querySelectorAll(".ifl-nt-row:not(.gone)")].find(row => row.getBoundingClientRect().bottom > viewportTop);
     const anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
-    const fresh = new Set(list.filter(n => !n.seen).map(n => n.id));
+    const fresh = new Set(list.filter(activeUnread).map(n => n.id));
     const activeRow = (ns, row) => owned() && h === sheet && !!sheet && !sheet.closed && row?.isConnected && !row.classList.contains("gone") && sheet.el.contains(row) && list.some(n => n.id === ns[0]?.id);
     const onlyUnread = filter === "unread";
-    draw(box, onlyUnread ? list.filter(n => !n.seen) : list, {
-      ui: F.ui, fresh, shown, empty: onlyUnread ? "No unread notifications" : "No notifications",
+    const parked = list.filter(n=>later(n)).sort((a,b)=>a.until-b.until);
+    const items=filter==="later"?parked:list.filter(n=>!later(n) && (!onlyUnread || !n.seen));
+    overview(items,sheet,onlyUnread);
+    const current = items.filter(inSource);
+    draw(box, current, {
+      ui: F.ui, fresh, shown, empty: unavailable?"Connect to check notifications":filter==="later"?"No snoozed notifications":onlyUnread ? "No unread notifications" : "No notifications",
+      options: (ns, row, destination) => { if (activeRow(ns,row)) options(ns,row,destination); },
       open: (ns, row, destination) => { if (activeRow(ns, row)) tapped(ns, destination); },
       clear: (ns, row, dir) => { if (activeRow(ns, row)) clear(ns, row, dir); },
       more: key => { if (owned() && h === sheet && !sheet.closed) more(key); },
       actions: n => owned() ? actions(n) : [],
       act: (ns, action, row) => { if (activeRow(ns, row)) void launch([ns[0]], () => action.run()); },
     });
+    if (unavailable && !list.length) {
+      box.querySelector(".ifl-nt-none")?.append(F.ui.btn("Try again",{run:()=>{if (owned() && h===sheet) refresh();}}));
+    }
     for (const id of back) box.querySelector(`.ifl-nt-row[data-id="${CSS.escape(id)}"]`)?.classList.add("back");
     back = new Set();
-    all.hidden = onlyUnread || !list.length;
-    mark.hidden = !unread;
+    all.hidden = filter!=="all" || !current.length;
+    all.textContent=source?"Clear "+source:"Clear all";
+    mark.hidden = filter==="later" || !current.some(activeUnread);
+    mark.textContent=source?"Mark read":"Mark all read";
+    const laterFilter=filters.querySelector('[data-value="later"]');
+    const total=laterFilter.querySelector(".ifl-nt-count");
+    total.hidden=!parked.length;total.textContent=parked.length;
+    laterFilter.setAttribute("aria-label",parked.length?"Later · "+parked.length:"Later");
     const unreadFilter = filters.querySelector('[data-value="unread"]');
     const unreadCount = unreadFilter.querySelector(".ifl-nt-count");
     unreadCount.hidden = !unread;
@@ -279,6 +472,8 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
   }
   // (the times kept true while it's open: "Now" becomes "1m")
   function retime() {
+    if (document.hidden) return;
+    if (filter==="later") return;
     for (const t of box?.querySelectorAll(".ifl-nt-when") || []) t.textContent = when(Date.parse(t.getAttribute("datetime")));
   }
   function more(key) {
@@ -316,7 +511,7 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     const ids = notes.map(n => n.id);
     for (const id of ids) clearing.add(id);
     list = list.filter(n => !clearing.has(n.id));
-    unread = list.filter(n => !n.seen).length;
+    unread = list.filter(activeUnread).length;
     count(unread);
     const version = generation;
     const cleared = ask({ ifl: "notes-clear", ids }).then(reply => {
@@ -379,14 +574,15 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
   function placeFeedback(parent) {
     if (!toasted || toasted.inert) return;
     const button = toasted.querySelector(".ifl-toast-act");
-    if (parent === document.body) button?.removeAttribute("aria-keyshortcuts");
+    if (parent === document.body || !undo) button?.removeAttribute("aria-keyshortcuts");
     else button?.setAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
     parent.append(toasted);
   }
   function unlift() { if (h?.el.contains(toasted)) placeFeedback(document.body); }
   function feedback(text, action = null, onClose) {
+    if (action?.label !== "Undo") undo=null;
     const handle = F.toast(text, { action, duration: action ? UNDO_MS : undefined, announceTo: () => said,
-      announcement: action ? `${text}. Undo available.` : text,
+      announcement: action ? `${text}. ${action.label} available.` : text,
       onClose() {
         onClose?.();
         if (feedbackHandle === handle) { feedbackHandle = null; toasted = null; }
@@ -408,10 +604,11 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     if (typeof url === "string" && url.startsWith("/") && !url.startsWith("//")) void launch(ns, () => go(url));
     else void markRead(ns);
   }
+  const inSource=n=>!source || appName(n)===source;
   function clearAll() {
     if (!owned()) return;
     const sheet = h;
-    const was = list.slice();
+    const was = list.filter(n=>!later(n) && inSource(n));
     if (!was.length) return;
     clearNotes(was);
     if (reduced() || !box) return paint();
@@ -427,30 +624,32 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     if (!owned()) return null;
     if (h) return h;
     shown = new Set();
-    filter = "all";
+    filter = "all";source="";expanded=false;
+    brief=F.ui.el("div",{class:"ifl-nt-brief",hidden:true});
     box = F.ui.el("div", { class: "ifl-nts" });
     const set = F.ui.el("button", { class: "ifs-btn ifl-nt-set", type: "button", "aria-label": "Notification Settings", title: "Notification Settings" }, F.ui.icon("settings"), F.ui.el("span", { class: "vh", text: "Notification Settings" }));
-    filters = F.ui.seg([["all", "All"], ["unread", "Unread"]], filter, value => {
+    filters = F.ui.seg([["all", "All"], ["unread", "Unread"], ["later", "Later"]], filter, value => {
       if (!active()) return;
-      filter = value;
+      filter = value; source="";expanded=false;shown.clear();
       sheet.body.scrollTop = 0;
       paint();
     }, { label: "Show notifications" });
     filters.querySelector('[data-value="unread"]').append(F.ui.el("span", { class: "ifl-nt-count", "aria-hidden": "true", hidden: true }));
+    filters.querySelector('[data-value="later"]').append(F.ui.el("span",{class:"ifl-nt-count","aria-hidden":"true",hidden:true}));
     mark = F.ui.el("button", { class: "ifl-nt-mark", type: "button" }, "Mark all read");
     all = F.ui.el("button", { class: "ifl-nt-all", type: "button", text: "Clear all" });
     said = F.ui.el("p", { class: "vh", role: "status" });
     const controls = F.ui.el("div", { class: "ifl-nt-controls" }, filters, F.ui.el("div", { class: "ifl-nt-tools" }, mark, all));
-    const body = F.ui.el("div", {}, box, said);
+    const body = F.ui.el("div", {}, brief, box, said);
     h = F.sheet.open({ sheet: "notifications", title: "Notifications", body, onClose: () => {
-      unlift();
+      detail?.now();brief=null;unlift();
       clearInterval(tick);
       h = box = all = mark = filters = said = null;
     } });
     const sheet = h;
     const active = () => owned() && h === sheet && !sheet.closed;
     set.addEventListener("click", () => { if (!active()) return; unlift(); sheet.now(); settings(); });
-    mark.addEventListener("click", () => { if (active()) void markRead(list); });
+    mark.addEventListener("click", () => { if (active()) void markRead(list.filter(n=>!later(n) && inSource(n))); });
     all.addEventListener("click", () => { if (active() && filter === "all") clearAll(); });
     sheet.el.addEventListener("keydown", event => {
       // Arrow keys move through messages, leaving Tab for actions in each row.
@@ -493,13 +692,14 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     if (id !== owner) destroy();
   };
   sw?.addEventListener?.("message", heard);
+  addEventListener("online",seen);
   document.addEventListener("visibilitychange", seen);
   addEventListener("storage", changed);
   F.signal?.addEventListener?.("abort", destroy, { once: true });
   if (F.signal?.aborted) destroy(); else refresh();
   function destroy() {
     if (gone) return;
-    gone = true; clearInterval(tick); for (const fin of [...pending]) fin(null); sw?.removeEventListener?.("message", heard); document.removeEventListener("visibilitychange", seen); removeEventListener("storage", changed); F.signal?.removeEventListener?.("abort", destroy); reset(); h?.now();
+    gone = true; removeEventListener("online",seen); clearInterval(tick); for (const fin of [...pending]) fin(null); sw?.removeEventListener?.("message", heard); document.removeEventListener("visibilitychange", seen); removeEventListener("storage", changed); F.signal?.removeEventListener?.("abort", destroy); reset(); h?.now();
   }
   return {
     open, refresh, epoch: () => owned() ? epoch : null,

@@ -20,8 +20,8 @@ const engineAt = (u) => u.pathname.startsWith("/chats/") && u.searchParams.has("
 // none. Each worker reads the immutable cache it installed. The browser keeps
 // the previous worker active if any asset fails validation or storage is full.
 const SHELL = "today-app-4";
-const RELEASE = "6.0.1";
-const INTEGRITY = {"/":"sha256-XwryI2qQgwrpmo0SquHgjm4T7oOU8EFKXy4VuK3eon0=","/settings-index.js":"sha256-wXARhyvxldtgyKRTPCXovv9MiBkJ/gsSLFQNrw1barA=","/settings-service.js":"sha256-qdk4xnzxNrZtdTs9ArXsh637Uy4ZetCB3mHno6C3Ifs=","/settings-panel.js":"sha256-DILbIrKYY5Rd29OQAPPX4Lgs31CDtjFnqCB3vgQa4hc=","/roof/wallpaper.js":"sha256-U9BBvmk6mkoOBOi5V4TkEaiKBMwT8h2iu+dNLvhP/48=","/roof/bubbles.js":"sha256-1CD/wZCY0HXXU6qflWAgRCIZ0VI4HEtHb6jsLm7Chj0=","/roof/bubble-colours.js":"sha256-HYlA1tMIpLgsFYMQ/+vDLOVLklkYAH0NF8TyXzFhPhs=","/roof/bubble-surface.js":"sha256-9kRiOoFBlzNvemi8mog1S4CwsoLjN7sC18QgznZKUxc=","/roof/bubble-motion.js":"sha256-6WDMftOYp0/xDxJxr2dgAHWO1TJY4ot/5BG6nLWMIr4=","/roof/refractor.js":"sha256-0X4uhb+8cuykcL4PumB1X3z36EtuUvdsLL+FFZN2Na8=","/roof/orb-refraction.js":"sha256-xstlJZM8HBgQwPKLkWXlLoDVZhq/a3LSfziBvXFEb0s=","/roof/refractor-map.svg":"sha256-mPzEhH76V3AKblq0OVwcZvkQ3CAs7WdIbEH5a/uUYNw=","/app.js":"sha256-UF20M2oswtP7Fhyl0uzeKcAOXOo3FWRCfNk669lorx4=","/cards.js":"sha256-4aTit1EUWlaf8zMAeC5T5rCtsqVf/Y981HR1BDfuRM8=","/day.js":"sha256-uYtb75GJvteklWdEeuqtLZ5xxohej7DZIUN8W8IO+Z0=","/trip.js":"sha256-cm5+K/+pQb6yFyN5W3RNyo9MN8boUqyBy9T45ZuBHzc=","/mailday.js":"sha256-DQh/dsF5l9J+x4yXPNbBuUCr5QSyLcKUc3OWLJz/rMU=","/apps.js":"sha256-FzLyPGIN7x4sCgGTzDEXUCcqPUTo5DQ7S36nA6FTY5I=","/you.js":"sha256-TsaPctMpbmu1B7GWPzfN0HapCZFFDLZ4nx/9jyvlvas=","/settings-account.js":"sha256-gtxqI1k1TCNFN1NzflRmmtgsFCN6F8ExgFLeWW6C2dg=","/swipe.js":"sha256-kcDrJ7jOZ6pBTOt9ennA2rmBr2oYkmOTSO+Xsk1i0qE=","/wxicons.js":"sha256-6TTiEF2XDkNrqy19gWz2m0UaelpP9yJGqx3GhEgHo8g=","/app.css":"sha256-hwSnWuWIH/gXC58iQ6nySI7vV293XpZaBF9ztETn0Kg=","/day.css":"sha256-hD9qEbwxEGwblrM40dXy+Q2ruDAbx74LjfgktqsN12w=","/theme.js":"sha256-MRwEo0VHI+iey5/HDQ56R1zOeTWROkdW38U3B5InSdg=","/fade.js":"sha256-1pgroYvSt0QEYQEjE8UXW6kHnmKUwB/o0nQRmcls1kM=","/mailhost.js":"sha256-vEqxpYw0AznzaXChyjWAt4TgTrT2yD0eqEdJbUm25Ko=","/manifest.webmanifest":"sha256-rv2hkt+0inVoy1TPf9f2QQBxB1sedRCIkRCOpKnnN+g=","/icon.svg":"sha256-etQK3NWM0hIRti6h3V95sTWB9WYEEXNN/L+bbTLYBkw=","/inflite.svg":"sha256-etQK3NWM0hIRti6h3V95sTWB9WYEEXNN/L+bbTLYBkw=","/icon-180.png":"sha256-r6cJpJ36ODaGXHUfsLF6TxWwB2+UMJh+gFXORc5haTE=","/icon-192.png":"sha256-aoHHVnW8gXa8qsYgdOuDlP9GV5XlYkdXyty8N2vZ63I=","/apps/chat.svg":"sha256-BKjK7Vb/dIq3uaDS0zzIhc+DUQiKN8dhARxcaJI/Jeo=","/apps/weather.svg":"sha256-Mfwc5OH4F6BLd/7oUJGzE93BUHpdA9pP8ngJdHx/4GE=","/apps/fitness.svg":"sha256-VlNGMAn3otDsh1+9awQcPVPo6zJd1RsrjxIg77b5Kxs=","/apps/markets.svg":"sha256-4dyxemkVGBiXsY+ZsgoVjcpcte0/7F2HyXpiUBYASMU=","/opening-opal.webp":"sha256-ZEgWNAud4ab/e+ZWOBnyzu7UBBdgC+Sk8PDFeMTGCbg=","/about/gfg.svg":"sha256-mzGgjbwyUwSefIT8ZkxdD9AV8YJc7fkcqXu1R2vLM0U=","/settings-about.js":"sha256-Ye3/jDsVWHRuS7APoX1EdBBImy4DT5PO9qg2yUnIib8=","/settings-documents.js":"sha256-DLNeQPz8PoZyqgX2VqrgYiU2OV/avQ5aQCU54nEZyDM=","/contact/form.js":"sha256-pF/2ajaWwZsUTYuYV56XfSJiKNeRDuPHyCmJZnAFpZ0=","/mailcard.js":"sha256-+VPaq4bIWssS+Yv+f6HCrtRPB4Pg4LkHf7WNrcWZvrY=","/mailnotify.js":"sha256-iOgamd/qrWTV5MeHURCYFyBhqC55VpokKszmM4oKBkU=","/layout.js":"sha256-o9clw8op61btcLge1rJH+rPTVjekzfNyhpbIAU29ZGs=","/roof/requests.js":"sha256-yTggrsgNggVQAH6h4t6rCz+gHJ0rdTLGUovPHPTPmrg=","/roof/tasks.js":"sha256-J7mIiKPUdHqh9tS/jFijWT2vZSCYiIkb6zivw3IsMgk=","/roof/screens.js":"sha256-gysXZdG/UEokQ5wq+Bpy73cKbFFg7P7H+XNHXxnWGbk=","/roof/preload.js":"sha256-DbmreShR+z+SsDaWDNKEusMP7ZzdnJs3+Gs3glddrXU=","/roof/performance.js":"sha256-lwZSZAyRicj3wFKyapwZxIV+V0giaKyHBxI/laHGw+0=","/roof/restore.js":"sha256-7XJ6nIf0+k1i+bvn6kuF0IbzTZsIMxI9B0POqY4p3XY=","/apps/mail.svg":"sha256-w4vn8W2oXr5QruwVKsPwf9Uk5IirJ9T0uI42N82mHwo=","/apps/calendar.svg":"sha256-eh01duf6sxHmV6EN5+v6ZP9peqNhkJwO/gtO/pEs4jo=","/apps/notes.svg":"sha256-seYdLyqudAasluduDPSjlzGfMEbYgDXRkJSe8qf46Pc=","/apps/people.svg":"sha256-3uobxt8KAFctxXqE8ISl58YMRLl7e7DrSAj+gCZgD+s=","/hive.svg":"sha256-bg8Yr7YxLWdp59qvLhNAFv0CppBEcR33vRVSzhWTtqI=","/apps/files.svg":"sha256-PfzqUjLUMxUqrant59CzjASYlTgFnCT62cY7I3sAm44=","/roof/frame.js":"sha256-EPoZ0q+viiU5Xrgp6v9oThtyfS3F3QZF+/W2an31Aus=","/roof/router.js":"sha256-kKB5a7wXBH8ssr3vdS/gPliMgLgUYPVn12e/H67NCsw=","/roof/header.js":"sha256-7JEP1hLcGZnrHK4dzjYX8bK4HSa8XWI1zSjopSAlNVE=","/roof/tabs.js":"sha256-IivWCP4GwBspuKYTPwd6OluyiglzP6B/moOPu9+B3Xg=","/roof/sheet.js":"sha256-uI/UD0MAinkeWUlOvEA9HnYfozI/OBgKAd5ckoAs7QI=","/roof/toast.js":"sha256-ylxXxKBtLTJJE2CbZK/8rS2xVro+49qZ+3ksmxoNY/E=","/roof/ui.js":"sha256-uTBP+vk9iNwGMcY9scgTJu9tuCx2Nxub5SbLL4n0p2U=","/roof/search.js":"sha256-Nw9f1Ep35RsTZJ7SBoQbiVhwxi3w4s9n1HGp/GMH3EE=","/roof/search-render.js":"sha256-iTkHYR0iTZSv2Ovp65LUnF9nbzMeMKq4CtGmYTEoiEo=","/roof/send.js":"sha256-GwtSpYaW/z9z7M+Bpd0WMzQ+EuR2iVzaKH7lPksOxyU=","/roof/modules.js":"sha256-sZotqsOUQEafexjwseALbYFQ/VRqiyb0yVFElaWdSHk=","/roof/connectors.js":"sha256-wsMmk1i8ykF3k7JuPnDpBaCib39JgNGvP4xB6IcriR8=","/roof/roof.css":"sha256-5NwcnHIGELosWXlt/GYkTIpDT/CPAQad10c5zqtXK2k=","/roof/controls.css":"sha256-7yqkV0/uqmw+LdC6oD6Xw9X2jBaNgGT+ktKZhHZh8kc=","/bell.js":"sha256-Miuv1vsWcLVDjMQsI5UyMbQ/AnSR3KUvZJgd6Tn10Qc=","/roof/launcher-model.js":"sha256-QSpvUT1YkPtwFFaPipSlEi7K10E5TnftOiJxhCV+keE=","/roof/launcher-motion.js":"sha256-Y0eHSz80Oxlz04R0GO8qIXQ6yPrReMjEK1bJMlAvILc=","/roof/launcher-input.js":"sha256-JHH/7GpKijxgf5Y85hOzEyYbfHG988FOU8d+3BbSQjM=","/roof/security-module.js":"sha256-j40eqCSJqwKFLXKmA6OGsxZMy4bvHQzHTDLpJqpZZPs=","/roof/security-client.js":"sha256-05zNsYYB+boYDvmlwwaB+4AmbWA34soft/uwGCDk3Dg=","/roof/life410.js":"sha256-pDZO5OjspAg8kTFfBw3lYcsaIwqNG4Jm13KYBWmFhoc=","/roof/system350.js":"sha256-1Z/692k6hazKeaVpdaKihe78IaUIsYjiJhKCpPnMZqk=","/roof/system-client.js":"sha256-AqiF6VESkLAdzSkBiW7pwrpNhvX+ivLGBk89c8788xg=","/roof/actions-store.js":"sha256-rD2wXSAphlJ0qIhqhGCteoDQEbxiq+mrlvMnxO0U4PQ=","/roof/actions-ui.js":"sha256-9dcV+jtKoSnW2X7eO97NmtvDCg3ZGIocoYbfsF/Tu8Q=","/roof/device-id.js":"sha256-IR5VvRMsr+X3N1Zb4e8RiZ7NvsnyhoPjyv+yLwtOpFQ=","/roof/devices-ui.js":"sha256-eROgeCinAC2nA5PlUOABFlQGAwoteTl7zyMIQbSyOqs=","/roof/discovery350.js":"sha256-FC6H9GawOfhK/tJ4jV+ejoFcgAJad+kuBXsALgKIYNo=","/roof/search-file.js":"sha256-eHWcbPhMQnLutHbFY/bbgEwJ0xpAfKORhgQBf6I8GK4=","/roof/files-viewer350.js":"sha256-SJ8Myf2UAlgz02Z8ZMSfe3lf4LqC+w3QEfLWCNDz500=","/roof/files-recovery350.js":"sha256-sDCo5eQwdo90ZiWh/eCbTzdiDXmqYSilhDPB/nwFm5A=","/roof/continuity.js":"sha256-Swe12i0T4rCxZbBLbd0dyLzjJvwtWMbmegOot0DrvRY=","/roof/offline-store.js":"sha256-x1RL6vOVJ7Xj/IqSpnmiijY7M2+QVAi4VmE2Q5T0jp0=","/roof/offline-prefs.js":"sha256-uNkD5ux4ag6GVK7mOgN5XHccwau2mq4w86N3CqrrN7w=","/roof/ride-overview.js":"sha256-6kBGp0FSr2jikosjb6yzRcY7wAF1/RgDDSjDW7f0Pek=","/roof/files-history.js":"sha256-TnkznWNpfxIYxHSdjLowMYs3JtCz+/arumjjkWyXues=","/roof/upload-parts.js":"sha256-iMwEnYHhMIB5s+ZbBG+MB0x23+gdyFGCyPkng44BCLo=","/roof/workspace.js":"sha256-RlmWOLiRunYukZHzNq8HrKziemq4Bn0xsO3rJVsd+o4=","/roof/workspace-view.js":"sha256-1OJUSawIcXBlAGOIy+gsRePMwakYNFz9EFbpkkIjoqE=","/roof/workspace-catalog.js":"sha256-cm5Z51+PGcNv+2evLH22M+B3TkiL5AIu8jzAVfPNjp0=","/roof/workspace-windows.js":"sha256-bXKFq8oTI+QISr84eIif7pqwY6FHOSOHiH4khlewcfY=","/roof/workspace-commands.js":"sha256-BIQeZeVOlwJryjsgr6FUyozxRLteruQH95Jp9yGVpFI=","/roof/workspace-files.js":"sha256-ylFuy+c0Xl5ONHAlePGCnMSRjnAKC7Mr/TkkYMezKwk=","/roof/files-service.js":"sha256-G/nRGWaQP4p/Bm/tflrmTowkOyfNCmTinjiFS9o7N2g=","/roof/files-apps.js":"sha256-FpqGPDHXQ1UjAw6R/nIzkniBMqrqQRwvTVUGZQ8QMl0=","/roof/files-metadata.js":"sha256-wXrVJM+QO/RZ6LhC+WyaVnQ3Ob4IqPKyraF9PLtxR9E=","/roof/files-location.js":"sha256-zOz5OWfJc9UlhVzJlxInH4q9W87kUGZtKGo4cnmXUD4=","/roof/files-drive.js":"sha256-/NKwAGJ1dLTaUBzmE6146aGPCxo95kKdKfFbb/WVEWM=","/roof/files-explorer.js":"sha256-qJeawomHNlWiplMNiT2+OynF83bIaPuar2MaYclMAho=","/roof/files-view.js":"sha256-o7/9HxpwZoNWM6MQOvwGfCAo+5r+T/Awq8hWeZ9aXiY=","/roof/files-dialogs.js":"sha256-o6YaI+1jqZ3LsR9zM+B/3UCLxk9pPmKeDnP9+bsID2U=","/roof/workspace-activity.js":"sha256-NxdVhKGi2zhhIAJbRL/KyquIUHzTX4t96JzJZ3OmRQY=","/roof/workspace-activity-state.js":"sha256-VDRhWqUjsEEnixPJa0nXDmP/zfze016Fz085zpEAxWg=","/roof/workspace-recovery.js":"sha256-ZJVQp8E/YZ2InslVVrB0FkPqyjzQ0XfGfn3dVsjMXdM=","/roof/workspace-recovery-view.js":"sha256-0rks0LKRB6uDxqqe7LPOp+U9X8KDSbLRpD7Lv+EV57g=","/roof/connection.js":"sha256-RX5XBm3VboVALS5xSfU2L/bN4wpN2ZTz1BbVY7mHBO8=","/roof/handoffs.js":"sha256-OmpUPHYY1dwBOFJUVR0Tlj+mg7Bh0h64aDuDMlXwW3g=","/roof/launcher.css":"sha256-VA4w3WizEOYs/bzyPayeiN8txnixFboP/Rm3B1AwDKg=","/roof/security-module.css":"sha256-0zy+/+33FtBaSv7Gd+EG8L+YC5OlWbvRAB9M0YIT0rg=","/roof/life410.css":"sha256-nlF3IyrPUbsq/qaWuY6pxvg60iRZbRcfGOJ6uEzv09g=","/roof/system350.css":"sha256-Oc6sXKhixZdUCQNTOvzqNB8QA4d2vkhT1+w4SoGe9Yg=","/roof/files-viewer350.css":"sha256-vKCx5d5CesnShSfdGFfPkE3IaFpD0fOPQAyGxAKf9K4=","/roof/workspace.css":"sha256-bY9W64qRGt7KYeetOAwVwsF8onpWyABeigCYFWbpFXQ=","/roof/workspace-commands.css":"sha256-MKk7M+jjN+ofqs1SUBC6R21pdq77DOoQNvsdsRliYuY=","/roof/workspace-files.css":"sha256-x2m4F5sFR9bJH6uLEgxR4nL0FWY2ByzYXJjh93PW5SM=","/roof/files-view.css":"sha256-V2/IK/KDM1gxUBFb3dYN1E2vgBtS0gncwcX4JpKSdNQ=","/roof/files-dialogs.css":"sha256-ThAIBRxjK8OQDSXrwz9cHYaoagz8VXXkY+YhD+I0njg=","/roof/workspace-activity.css":"sha256-11zlVVYJjVmjVte0owsfT68MdYwcX8vtcnlFvaiurN8=","/roof/workspace-recovery.css":"sha256-UiYgD/6qE7OziFEgEx6Kf17t8HKizsmtQc2n3x/FcOo=","/organise/releases/4.36.1/store.js":"sha256-+o9ePt0Tn2T7IzIxbTjo/s43ggRwZKh0OlCbnV6Zxbo=","/os.webmanifest":"sha256-nFZ6HpMSYkPunUC7DXJWGK80k0oc3WoP5kFhCrJHMkU="};
+const RELEASE = "6.1.1";
+const INTEGRITY = {"/":"sha256-XwryI2qQgwrpmo0SquHgjm4T7oOU8EFKXy4VuK3eon0=","/settings-index.js":"sha256-wXARhyvxldtgyKRTPCXovv9MiBkJ/gsSLFQNrw1barA=","/settings-service.js":"sha256-qdk4xnzxNrZtdTs9ArXsh637Uy4ZetCB3mHno6C3Ifs=","/settings-panel.js":"sha256-DILbIrKYY5Rd29OQAPPX4Lgs31CDtjFnqCB3vgQa4hc=","/roof/wallpaper.js":"sha256-U9BBvmk6mkoOBOi5V4TkEaiKBMwT8h2iu+dNLvhP/48=","/roof/bubbles.js":"sha256-1CD/wZCY0HXXU6qflWAgRCIZ0VI4HEtHb6jsLm7Chj0=","/roof/bubble-colours.js":"sha256-HYlA1tMIpLgsFYMQ/+vDLOVLklkYAH0NF8TyXzFhPhs=","/roof/bubble-surface.js":"sha256-9kRiOoFBlzNvemi8mog1S4CwsoLjN7sC18QgznZKUxc=","/roof/bubble-motion.js":"sha256-6WDMftOYp0/xDxJxr2dgAHWO1TJY4ot/5BG6nLWMIr4=","/roof/refractor.js":"sha256-0X4uhb+8cuykcL4PumB1X3z36EtuUvdsLL+FFZN2Na8=","/roof/orb-refraction.js":"sha256-xstlJZM8HBgQwPKLkWXlLoDVZhq/a3LSfziBvXFEb0s=","/roof/refractor-map.svg":"sha256-mPzEhH76V3AKblq0OVwcZvkQ3CAs7WdIbEH5a/uUYNw=","/app.js":"sha256-ghX97dbyAGnnrsvyPERYgZTHyRBS3EwIKWOigbqun5k=","/cards.js":"sha256-4aTit1EUWlaf8zMAeC5T5rCtsqVf/Y981HR1BDfuRM8=","/day.js":"sha256-uYtb75GJvteklWdEeuqtLZ5xxohej7DZIUN8W8IO+Z0=","/trip.js":"sha256-cm5+K/+pQb6yFyN5W3RNyo9MN8boUqyBy9T45ZuBHzc=","/mailday.js":"sha256-DQh/dsF5l9J+x4yXPNbBuUCr5QSyLcKUc3OWLJz/rMU=","/apps.js":"sha256-FzLyPGIN7x4sCgGTzDEXUCcqPUTo5DQ7S36nA6FTY5I=","/you.js":"sha256-TsaPctMpbmu1B7GWPzfN0HapCZFFDLZ4nx/9jyvlvas=","/settings-account.js":"sha256-gtxqI1k1TCNFN1NzflRmmtgsFCN6F8ExgFLeWW6C2dg=","/swipe.js":"sha256-kcDrJ7jOZ6pBTOt9ennA2rmBr2oYkmOTSO+Xsk1i0qE=","/wxicons.js":"sha256-6TTiEF2XDkNrqy19gWz2m0UaelpP9yJGqx3GhEgHo8g=","/app.css":"sha256-M5FQaRisE6NPxbvaGV4OHoNJqpe6WQRCTnRJ1Lpp948=","/day.css":"sha256-hD9qEbwxEGwblrM40dXy+Q2ruDAbx74LjfgktqsN12w=","/theme.js":"sha256-MRwEo0VHI+iey5/HDQ56R1zOeTWROkdW38U3B5InSdg=","/fade.js":"sha256-1pgroYvSt0QEYQEjE8UXW6kHnmKUwB/o0nQRmcls1kM=","/mailhost.js":"sha256-vEqxpYw0AznzaXChyjWAt4TgTrT2yD0eqEdJbUm25Ko=","/manifest.webmanifest":"sha256-rv2hkt+0inVoy1TPf9f2QQBxB1sedRCIkRCOpKnnN+g=","/icon.svg":"sha256-etQK3NWM0hIRti6h3V95sTWB9WYEEXNN/L+bbTLYBkw=","/inflite.svg":"sha256-etQK3NWM0hIRti6h3V95sTWB9WYEEXNN/L+bbTLYBkw=","/icon-180.png":"sha256-r6cJpJ36ODaGXHUfsLF6TxWwB2+UMJh+gFXORc5haTE=","/icon-192.png":"sha256-aoHHVnW8gXa8qsYgdOuDlP9GV5XlYkdXyty8N2vZ63I=","/apps/chat.svg":"sha256-BKjK7Vb/dIq3uaDS0zzIhc+DUQiKN8dhARxcaJI/Jeo=","/apps/weather.svg":"sha256-Mfwc5OH4F6BLd/7oUJGzE93BUHpdA9pP8ngJdHx/4GE=","/apps/fitness.svg":"sha256-VlNGMAn3otDsh1+9awQcPVPo6zJd1RsrjxIg77b5Kxs=","/apps/markets.svg":"sha256-4dyxemkVGBiXsY+ZsgoVjcpcte0/7F2HyXpiUBYASMU=","/opening-opal.webp":"sha256-ZEgWNAud4ab/e+ZWOBnyzu7UBBdgC+Sk8PDFeMTGCbg=","/about/gfg.svg":"sha256-mzGgjbwyUwSefIT8ZkxdD9AV8YJc7fkcqXu1R2vLM0U=","/settings-about.js":"sha256-Ye3/jDsVWHRuS7APoX1EdBBImy4DT5PO9qg2yUnIib8=","/settings-documents.js":"sha256-I6i/XYNkG0Yi7dycxu5HkrhmwjWT0SNITdXEKdWtSkc=","/contact/form.js":"sha256-pF/2ajaWwZsUTYuYV56XfSJiKNeRDuPHyCmJZnAFpZ0=","/mailcard.js":"sha256-+VPaq4bIWssS+Yv+f6HCrtRPB4Pg4LkHf7WNrcWZvrY=","/mailnotify.js":"sha256-iOgamd/qrWTV5MeHURCYFyBhqC55VpokKszmM4oKBkU=","/layout.js":"sha256-o9clw8op61btcLge1rJH+rPTVjekzfNyhpbIAU29ZGs=","/roof/requests.js":"sha256-yTggrsgNggVQAH6h4t6rCz+gHJ0rdTLGUovPHPTPmrg=","/roof/tasks.js":"sha256-J7mIiKPUdHqh9tS/jFijWT2vZSCYiIkb6zivw3IsMgk=","/roof/screens.js":"sha256-gysXZdG/UEokQ5wq+Bpy73cKbFFg7P7H+XNHXxnWGbk=","/roof/preload.js":"sha256-DbmreShR+z+SsDaWDNKEusMP7ZzdnJs3+Gs3glddrXU=","/roof/performance.js":"sha256-lwZSZAyRicj3wFKyapwZxIV+V0giaKyHBxI/laHGw+0=","/roof/restore.js":"sha256-7XJ6nIf0+k1i+bvn6kuF0IbzTZsIMxI9B0POqY4p3XY=","/apps/mail.svg":"sha256-w4vn8W2oXr5QruwVKsPwf9Uk5IirJ9T0uI42N82mHwo=","/apps/calendar.svg":"sha256-eh01duf6sxHmV6EN5+v6ZP9peqNhkJwO/gtO/pEs4jo=","/apps/notes.svg":"sha256-seYdLyqudAasluduDPSjlzGfMEbYgDXRkJSe8qf46Pc=","/apps/people.svg":"sha256-3uobxt8KAFctxXqE8ISl58YMRLl7e7DrSAj+gCZgD+s=","/hive.svg":"sha256-bg8Yr7YxLWdp59qvLhNAFv0CppBEcR33vRVSzhWTtqI=","/apps/files.svg":"sha256-PfzqUjLUMxUqrant59CzjASYlTgFnCT62cY7I3sAm44=","/roof/frame.js":"sha256-EPoZ0q+viiU5Xrgp6v9oThtyfS3F3QZF+/W2an31Aus=","/roof/router.js":"sha256-kKB5a7wXBH8ssr3vdS/gPliMgLgUYPVn12e/H67NCsw=","/roof/header.js":"sha256-7JEP1hLcGZnrHK4dzjYX8bK4HSa8XWI1zSjopSAlNVE=","/roof/tabs.js":"sha256-IivWCP4GwBspuKYTPwd6OluyiglzP6B/moOPu9+B3Xg=","/roof/sheet.js":"sha256-uI/UD0MAinkeWUlOvEA9HnYfozI/OBgKAd5ckoAs7QI=","/roof/toast.js":"sha256-ylxXxKBtLTJJE2CbZK/8rS2xVro+49qZ+3ksmxoNY/E=","/roof/ui.js":"sha256-uTBP+vk9iNwGMcY9scgTJu9tuCx2Nxub5SbLL4n0p2U=","/roof/search.js":"sha256-Nw9f1Ep35RsTZJ7SBoQbiVhwxi3w4s9n1HGp/GMH3EE=","/roof/search-render.js":"sha256-iTkHYR0iTZSv2Ovp65LUnF9nbzMeMKq4CtGmYTEoiEo=","/roof/send.js":"sha256-GwtSpYaW/z9z7M+Bpd0WMzQ+EuR2iVzaKH7lPksOxyU=","/roof/modules.js":"sha256-sZotqsOUQEafexjwseALbYFQ/VRqiyb0yVFElaWdSHk=","/roof/connectors.js":"sha256-wsMmk1i8ykF3k7JuPnDpBaCib39JgNGvP4xB6IcriR8=","/roof/roof.css":"sha256-5NwcnHIGELosWXlt/GYkTIpDT/CPAQad10c5zqtXK2k=","/roof/controls.css":"sha256-7yqkV0/uqmw+LdC6oD6Xw9X2jBaNgGT+ktKZhHZh8kc=","/bell.js":"sha256-SZQJbToMuSbOISxZW958a5zo4Rj3u9lduECv/Fzs254=","/roof/launcher-model.js":"sha256-QSpvUT1YkPtwFFaPipSlEi7K10E5TnftOiJxhCV+keE=","/roof/launcher-motion.js":"sha256-Y0eHSz80Oxlz04R0GO8qIXQ6yPrReMjEK1bJMlAvILc=","/roof/launcher-input.js":"sha256-JHH/7GpKijxgf5Y85hOzEyYbfHG988FOU8d+3BbSQjM=","/roof/security-module.js":"sha256-j40eqCSJqwKFLXKmA6OGsxZMy4bvHQzHTDLpJqpZZPs=","/roof/security-client.js":"sha256-05zNsYYB+boYDvmlwwaB+4AmbWA34soft/uwGCDk3Dg=","/roof/life410.js":"sha256-pDZO5OjspAg8kTFfBw3lYcsaIwqNG4Jm13KYBWmFhoc=","/roof/system350.js":"sha256-1Z/692k6hazKeaVpdaKihe78IaUIsYjiJhKCpPnMZqk=","/roof/system-client.js":"sha256-AqiF6VESkLAdzSkBiW7pwrpNhvX+ivLGBk89c8788xg=","/roof/actions-store.js":"sha256-rD2wXSAphlJ0qIhqhGCteoDQEbxiq+mrlvMnxO0U4PQ=","/roof/actions-ui.js":"sha256-9dcV+jtKoSnW2X7eO97NmtvDCg3ZGIocoYbfsF/Tu8Q=","/roof/device-id.js":"sha256-IR5VvRMsr+X3N1Zb4e8RiZ7NvsnyhoPjyv+yLwtOpFQ=","/roof/devices-ui.js":"sha256-eROgeCinAC2nA5PlUOABFlQGAwoteTl7zyMIQbSyOqs=","/roof/discovery350.js":"sha256-FC6H9GawOfhK/tJ4jV+ejoFcgAJad+kuBXsALgKIYNo=","/roof/search-file.js":"sha256-eHWcbPhMQnLutHbFY/bbgEwJ0xpAfKORhgQBf6I8GK4=","/roof/files-viewer350.js":"sha256-SJ8Myf2UAlgz02Z8ZMSfe3lf4LqC+w3QEfLWCNDz500=","/roof/files-recovery350.js":"sha256-sDCo5eQwdo90ZiWh/eCbTzdiDXmqYSilhDPB/nwFm5A=","/roof/continuity.js":"sha256-Swe12i0T4rCxZbBLbd0dyLzjJvwtWMbmegOot0DrvRY=","/roof/offline-store.js":"sha256-x1RL6vOVJ7Xj/IqSpnmiijY7M2+QVAi4VmE2Q5T0jp0=","/roof/offline-prefs.js":"sha256-uNkD5ux4ag6GVK7mOgN5XHccwau2mq4w86N3CqrrN7w=","/roof/ride-overview.js":"sha256-6kBGp0FSr2jikosjb6yzRcY7wAF1/RgDDSjDW7f0Pek=","/roof/files-history.js":"sha256-TnkznWNpfxIYxHSdjLowMYs3JtCz+/arumjjkWyXues=","/roof/upload-parts.js":"sha256-iMwEnYHhMIB5s+ZbBG+MB0x23+gdyFGCyPkng44BCLo=","/roof/workspace.js":"sha256-RlmWOLiRunYukZHzNq8HrKziemq4Bn0xsO3rJVsd+o4=","/roof/workspace-view.js":"sha256-1OJUSawIcXBlAGOIy+gsRePMwakYNFz9EFbpkkIjoqE=","/roof/workspace-catalog.js":"sha256-cm5Z51+PGcNv+2evLH22M+B3TkiL5AIu8jzAVfPNjp0=","/roof/workspace-windows.js":"sha256-bXKFq8oTI+QISr84eIif7pqwY6FHOSOHiH4khlewcfY=","/roof/workspace-commands.js":"sha256-BIQeZeVOlwJryjsgr6FUyozxRLteruQH95Jp9yGVpFI=","/roof/workspace-files.js":"sha256-ylFuy+c0Xl5ONHAlePGCnMSRjnAKC7Mr/TkkYMezKwk=","/roof/files-service.js":"sha256-G/nRGWaQP4p/Bm/tflrmTowkOyfNCmTinjiFS9o7N2g=","/roof/files-apps.js":"sha256-FpqGPDHXQ1UjAw6R/nIzkniBMqrqQRwvTVUGZQ8QMl0=","/roof/files-metadata.js":"sha256-wXrVJM+QO/RZ6LhC+WyaVnQ3Ob4IqPKyraF9PLtxR9E=","/roof/files-location.js":"sha256-zOz5OWfJc9UlhVzJlxInH4q9W87kUGZtKGo4cnmXUD4=","/roof/files-drive.js":"sha256-/NKwAGJ1dLTaUBzmE6146aGPCxo95kKdKfFbb/WVEWM=","/roof/files-explorer.js":"sha256-qJeawomHNlWiplMNiT2+OynF83bIaPuar2MaYclMAho=","/roof/files-view.js":"sha256-o7/9HxpwZoNWM6MQOvwGfCAo+5r+T/Awq8hWeZ9aXiY=","/roof/files-dialogs.js":"sha256-o6YaI+1jqZ3LsR9zM+B/3UCLxk9pPmKeDnP9+bsID2U=","/roof/workspace-activity.js":"sha256-NxdVhKGi2zhhIAJbRL/KyquIUHzTX4t96JzJZ3OmRQY=","/roof/workspace-activity-state.js":"sha256-VDRhWqUjsEEnixPJa0nXDmP/zfze016Fz085zpEAxWg=","/roof/workspace-recovery.js":"sha256-ZJVQp8E/YZ2InslVVrB0FkPqyjzQ0XfGfn3dVsjMXdM=","/roof/workspace-recovery-view.js":"sha256-0rks0LKRB6uDxqqe7LPOp+U9X8KDSbLRpD7Lv+EV57g=","/roof/connection.js":"sha256-RX5XBm3VboVALS5xSfU2L/bN4wpN2ZTz1BbVY7mHBO8=","/roof/handoffs.js":"sha256-OmpUPHYY1dwBOFJUVR0Tlj+mg7Bh0h64aDuDMlXwW3g=","/roof/launcher.css":"sha256-VA4w3WizEOYs/bzyPayeiN8txnixFboP/Rm3B1AwDKg=","/roof/security-module.css":"sha256-0zy+/+33FtBaSv7Gd+EG8L+YC5OlWbvRAB9M0YIT0rg=","/roof/life410.css":"sha256-nlF3IyrPUbsq/qaWuY6pxvg60iRZbRcfGOJ6uEzv09g=","/roof/system350.css":"sha256-Oc6sXKhixZdUCQNTOvzqNB8QA4d2vkhT1+w4SoGe9Yg=","/roof/files-viewer350.css":"sha256-vKCx5d5CesnShSfdGFfPkE3IaFpD0fOPQAyGxAKf9K4=","/roof/workspace.css":"sha256-bY9W64qRGt7KYeetOAwVwsF8onpWyABeigCYFWbpFXQ=","/roof/workspace-commands.css":"sha256-MKk7M+jjN+ofqs1SUBC6R21pdq77DOoQNvsdsRliYuY=","/roof/workspace-files.css":"sha256-x2m4F5sFR9bJH6uLEgxR4nL0FWY2ByzYXJjh93PW5SM=","/roof/files-view.css":"sha256-V2/IK/KDM1gxUBFb3dYN1E2vgBtS0gncwcX4JpKSdNQ=","/roof/files-dialogs.css":"sha256-ThAIBRxjK8OQDSXrwz9cHYaoagz8VXXkY+YhD+I0njg=","/roof/workspace-activity.css":"sha256-11zlVVYJjVmjVte0owsfT68MdYwcX8vtcnlFvaiurN8=","/roof/workspace-recovery.css":"sha256-UiYgD/6qE7OziFEgEx6Kf17t8HKizsmtQc2n3x/FcOo=","/organise/releases/4.36.1/store.js":"sha256-+o9ePt0Tn2T7IzIxbTjo/s43ggRwZKh0OlCbnV6Zxbo=","/os.webmanifest":"sha256-nFZ6HpMSYkPunUC7DXJWGK80k0oc3WoP5kFhCrJHMkU="};
 const releaseCache = "inflite-shell-set-" + RELEASE;
 const FILES = ["/", "/settings-index.js", "/settings-service.js", "/settings-panel.js", "/roof/wallpaper.js", "/roof/bubbles.js", "/roof/bubble-colours.js", "/roof/bubble-surface.js", "/roof/bubble-motion.js", "/roof/refractor.js", "/roof/orb-refraction.js", "/roof/refractor-map.svg", "/app.js", "/cards.js", "/day.js", "/trip.js", "/mailday.js", "/apps.js", "/you.js", "/settings-account.js", "/swipe.js", "/wxicons.js", "/app.css", "/day.css", "/theme.js", "/fade.js", "/mailhost.js", "/manifest.webmanifest", "/icon.svg", "/inflite.svg", "/icon-180.png", "/icon-192.png", "/apps/chat.svg", "/apps/weather.svg", "/apps/fitness.svg", "/apps/markets.svg",
   "/opening-opal.webp", "/about/gfg.svg", "/settings-about.js", "/settings-documents.js", "/contact/form.js", "/mailcard.js", "/mailnotify.js", "/layout.js", "/roof/requests.js", "/roof/tasks.js", "/roof/screens.js", "/roof/preload.js", "/roof/performance.js", "/roof/restore.js", "/apps/mail.svg", "/apps/calendar.svg", "/apps/notes.svg", "/apps/people.svg","/hive.svg", "/apps/files.svg",
@@ -318,13 +318,27 @@ async function notify(d) {
       await showNote("InFlite", "Open InFlite to check your notifications.", { tag: "ifl:notice" });
       return;
     }
+    if (noteEvent(d.wake)) {
+      const next = await noteTx((s,now) => notePrune(s,now));
+      const wake = next?.list.find(n=>n.event===d.wake && !n.seen && !n.cleared && !noteLater(n) && n.until);
+      if (wake) {
+        const {id,app,url} = wake;
+        await showNote(wake.title,wake.body,{ tag:wake.tag || "ifl-wake", data:{owner:log.owner,epoch:log.epoch,id,app,url,event:wake.event,expires:wake.expires} });
+        await notesChanged(next);
+      }
+      return;
+    }
     const app = appOf(d), url = openAt(app, d.url), tag = d.tag ? `${app}:${String(d.tag).slice(0, 120)}` : "";
     const title = typeof d.title === "string" && d.title ? d.title.slice(0, 200) : NAME[app];
     const body = typeof d.body === "string" ? d.body.slice(0, 600) : "";
     const { owner, epoch } = log;
-    const data = { owner, epoch, app, url, id: noteId() };
+    const event = noteEvent(d.event) ? d.event : null;
+    const expires = Number.isSafeInteger(d.expires) ? d.expires : null;
+    if (event && [...log.list,...log.gone].some(n=>n.event===event)) return;
+    if (expires && expires <= Date.now()) return;
+    const data = { owner, epoch, app, url, id: noteId(), ...(event && {event}), ...(expires && {expires}) };
     await showNote(title, body, { tag: tag || undefined, renotify: !!tag, data });
-    const next = await noteTx((s, now) => noteAdd(s, { id: data.id, app, title, body, url, tag, at: now }, now));
+    const next = await noteTx((s, now) => noteAdd(s, { id: data.id, app, title, body, url, tag, at: now, event, expires }, now));
     await notesChanged(next);
     return data;
   });
@@ -332,7 +346,16 @@ async function notify(d) {
   if (data?.app === "mail") await mailWords(d, data);
 }
 function showNote(title, body, options) {
-  return self.registration.showNotification(title, { body, icon: "/icon-192.png", badge: "/icon-192.png", ...options }).catch(() => {});
+  const config = { body, icon:"/icon-192.png", badge:"/icon-192.png", ...options };
+  const capacity = self.Notification?.maxActions || 0;
+  if (capacity && options.data?.id) {
+    const choices = [{action:"seen",title:"Mark read"}];
+    if (!options.data.expires || options.data.expires > Date.now()+3600000)
+      choices.unshift({action:"later",title:"Snooze 1 hour"});
+    return self.registration.showNotification(title, { ...config, actions:choices.slice(0,capacity) })
+      .catch(() => self.registration.showNotification(title,config).catch(()=>{}));
+  }
+  return self.registration.showNotification(title, config).catch(() => {});
 }
 // Mail authorizes the sender and subject separately. Discard the response if the original
 // session or notification has changed while that request was pending.
@@ -375,9 +398,69 @@ function noteState(raw) {
   const ok = (x) => x && typeof x === "object" && typeof x.id === "string" && Number.isFinite(x.at);
   return { owner: raw.owner, epoch: raw.epoch, list: Array.isArray(raw.list) ? raw.list.filter(ok) : [], gone: Array.isArray(raw.gone) ? raw.gone.filter(ok) : [] };
 }
+// All clients share the worker queue. Only delivery ids, expected revisions and
+// dispositions go to the account. Unconfirmed changes survive a network failure.
+const noteEvent = key => typeof key === "string" && /^[a-f0-9]{32}$/.test(key);
+const noteLater = (n, now = Date.now()) => n.until > now;
+const noteMode = n => n.cleared ? "clear" : n.seen ? "seen" : noteLater(n) ? "later" : "unread";
+const noteEdit = (n, patch) => ({ ...n, ...patch, pending: !!(patch.event || n.event) });
+async function noticeDevice() {
+  try {
+    const sub = await Promise.race([self.registration.pushManager.getSubscription(),
+      new Promise(done=>setTimeout(()=>done(null),600))]);
+    if (sub?.endpoint) {
+      const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint)));
+      return btoa(String.fromCharCode(...bytes.slice(0,12))).replaceAll("+","-").replaceAll("/","_");
+    }
+  } catch {}
+  return null;
+}
+function applyNoteStates(s, states, now) {
+  const incoming = new Map(states.map(v => [v.key, v]));
+  const closed = new Set();
+  function merge(n) {
+    const value = incoming.get(n.event);
+    if (!value || value.rev <= (n.rev || 0)) return n;
+    const { mode, rev, until, changed } = value;
+    if (mode === "clear" || mode === "resolved" || mode === "later" || mode === "seen") closed.add(n.id);
+    return { ...n, rev, pending:false, seen:mode === "seen",
+      cleared:mode === "clear" ? changed : mode === "resolved" ? 1 : null,
+      until:mode === "later" ? until : null };
+  }
+  const list = s.list.map(merge);
+  const gone = s.gone.map(n => {
+    const value = incoming.get(n.event);
+    return value && value.rev > (n.rev || 0) ? { ...n, rev:value.rev, pending:false } : n;
+  });
+  return { log:notePrune({ ...s, list, gone },now), closed };
+}
+async function syncNotes(s) {
+  if (!s) return;
+  const rows = [...s.list, ...s.gone.filter(n=>n.pending)].filter(n=>noteEvent(n.event));
+  if (!rows.length) return;
+  const changes = rows.filter(n=>n.pending).map(n=>({ key:n.event, rev:n.rev || 0, mode:noteMode(n), until:n.until || null }));
+  const device = changes.some(c=>c.mode==="later") ? await noticeDevice() : null;
+  try {
+    const response = await fetch("/api/notification-state", { method:"POST", credentials:"same-origin", redirect:"error", cache:"no-store",
+      signal:AbortSignal.timeout(2000), headers:{"Content-Type":"application/json","X-Inflite":"1"},
+      body:JSON.stringify({ owner:s.owner, epoch:s.epoch, keys:rows.map(n=>n.event), changes, device }) });
+    if (!response.ok) {
+      if (response.status===401 || response.status===409) await noteAccess();
+      return;
+    }
+    const data = await response.json();
+    if (!sameNoteScope(s,data) || !Array.isArray(data.states) || !data.states.some(v=>rows.some(n=>n.event===v.key && v.rev>(n.rev||0)))) return;
+    const {log,closed} = applyNoteStates(s,data.states,Date.now());
+    const next = await noteTx(current => sameNoteScope(current,s) ? log : current);
+    if (!sameNoteScope(next,s)) return;
+    if (closed.size) await closeNotes(n=>sameNoteScope(s,n.data) && closed.has(n.data.id));
+    const view = list => list.filter(n=>!n.cleared).map(n=>[n.id,n.seen,n.until||0]);
+    if (JSON.stringify(view(s.list)) !== JSON.stringify(view(log.list))) await notesChanged(next);
+  } catch { /* Retry the stored edits next time this sign-in opens its inbox. */ }
+}
 function notePrune(s, now) {
   const fresh = (x) => x.at > now - NOTE_AGE;
-  return { ...s, list: s.list.filter(fresh).sort((a, b) => b.at - a.at).slice(0, NOTE_MAX), gone: s.gone.filter(fresh).slice(-GONE_MAX) };
+  return { ...s, list: s.list.filter(n => fresh(n) && (!n.expires || n.expires > now) && (!n.cleared || n.cleared > now - 60000)).sort((a, b) => b.at - a.at).slice(0, NOTE_MAX), gone: s.gone.filter(fresh).slice(-GONE_MAX) };
 }
 // (one shown: first, in the place of any with its id or tag, and no longer gone)
 function noteAdd(s, n, now) {
@@ -387,7 +470,7 @@ function noteAdd(s, n, now) {
 // (those with these ids, or these tags, out of it, and kept as gone)
 function noteDrop(s, ids = [], tags = [], now = Date.now()) {
   const hit = (x) => ids.includes(x.id) || (!!x.tag && tags.includes(x.tag));
-  const out = s.list.filter(hit).map((x) => ({ id: x.id, tag: x.tag || "", at: now }));
+  const out = s.list.filter(hit).map((x) => ({ id: x.id, tag: x.tag || "", at: now, ...(x.event && {event:x.event,rev:x.rev,cleared:now,pending:true}), until:x.until,expires:x.expires }));
   for (const id of ids) if (!out.some((g) => g.id === id)) out.push({ id, tag: "", at: now });
   return notePrune({ ...s, list: s.list.filter((x) => !hit(x)), gone: [...s.gone.filter((g) => !out.some((o) => o.id === g.id)), ...out] }, now);
 }
@@ -397,19 +480,25 @@ function noteBack(s, back, now) {
   const ok = back.filter((n) => s.gone.some((g) => g.id === n.id && g.at > now - 60e3) && !s.list.some((x) => x.id === n.id || (n.tag && x.tag === n.tag)));
   if (!ok.length) return s;
   const ids = ok.map((n) => n.id);
-  return notePrune({ ...s, list: [...s.list, ...ok], gone: s.gone.filter((g) => !ids.includes(g.id)) }, now);
+  return notePrune({ ...s, list: [...s.list, ...ok.map(n => {
+    const g=s.gone.find(x=>x.id===n.id);
+    return noteEdit(n,{event:g.event,rev:g.rev,until:g.until,expires:g.expires});
+  })], gone: s.gone.filter((g) => !ids.includes(g.id)) }, now);
 }
-function noteUnread(s) { return s.list.filter((x) => !x.seen).length; }
-function noteSeen(s, ids) { return { ...s, list: s.list.map(x => x.seen || (ids && !ids.has(x.id)) ? x : { ...x, seen: true }) }; }
+function noteUnread(s) { return s.list.filter(x => !x.seen && !x.cleared && !noteLater(x)).length; }
+function noteSeen(s, ids) {
+  return { ...s, list:s.list.map(n=>n.seen || n.cleared || (ids ? !ids.has(n.id) : noteLater(n)) ? n : noteEdit(n,{seen:true,until:null})) };
+}
 // (those showing in Notification Centre that the log hasn't, nor has had: added, unseen)
 function noteMerge(s, shown, now) {
   for (const n of shown) {
     if (!sameNoteScope(s, n.data) || typeof n.data.id !== "string" || !n.data.id) continue;
-    const { id, url } = n.data;
+    const { id, url, event, expires } = n.data;
+    if (expires && expires <= now) continue;
     if (s.list.some(x => x.id === id) || s.gone.some(g => g.id === id)) continue;
     const app = appOf(n.data);
     const at = Number.isFinite(n.timestamp) && n.timestamp > 0 && n.timestamp <= now ? n.timestamp : now;
-    s = noteAdd(s, { id, app, title: String(n.title || NAME[app]).slice(0, 200), body: String(n.body || "").slice(0, 600), url: openAt(app, url), tag: n.tag || "", at }, now);
+    s = noteAdd(s, { id, app, title: String(n.title || NAME[app]).slice(0, 200), body: String(n.body || "").slice(0, 600), url: openAt(app, url), tag: n.tag || "", at, event, expires }, now);
   }
   return notePrune(s, now);
 }
@@ -511,7 +600,7 @@ async function noteAccess({ establish = false } = {}) {
   return next;
 }
 const notesSaid = (s) => ({ ifl: "notes", owner: s?.owner, epoch: s?.epoch,
-  list: s?.list || [], unread: s ? noteUnread(s) : 0, kept: !!s });
+  unavailable: !s && noteUnavailable, revisit: s?.list.some(n=>n.cleared) || s?.gone.some(n=>n.pending), list: s?.list.filter(n=>!n.cleared) || [], unread: s ? noteUnread(s) : 0, kept: !!s });
 // Broadcast only an invalidation. Each bell must prove its own scope before the worker replies.
 async function notesChanged(s, reset = false, except = null) {
   await badge(s);
@@ -549,8 +638,24 @@ async function notesAsked(d, port, client) {
   }
   let s, fresh;
   const shown = await shownNotes();
-  const notesNow = (fn = s => s) => noteTx((s, now) => fn(noteMerge(s, shown, now), now));
-  if (d.ifl === "notes-seen") {
+  for (const n of shown) {
+    if (sameNoteScope(log,n.data) && n.data.expires && n.data.expires<=Date.now()) try { n.close(); } catch {}
+  }
+  const notesNow = (fn = s => s) => noteTx((s, now) => sameNoteScope(log,s) ? fn(noteMerge(s, shown, now), now) : s);
+  // After resuming a suspended tab, check for an Undo on another device
+  // before discarding the last local copy of a remotely cleared alert.
+  const missedUndo = d.ifl==="notes" && log.list.some(n=>n.cleared && n.cleared<=Date.now()-60000);
+  if (missedUndo) await syncNotes(log);
+  if (d.ifl === "notes-defer" || d.ifl === "notes-unread") {
+    const ids = new Set(Array.isArray(d.ids) ? d.ids.slice(0,NOTE_MAX) : []);
+    const until = d.ifl === "notes-defer" ? d.until : null;
+    s = await notesNow((st,now) => {
+      if (d.ifl === "notes-defer" && (!Number.isSafeInteger(until) || until<=now || until>now+7*864e5 ||
+          st.list.some(n=>ids.has(n.id) && until>=Math.min(n.expires || Infinity,n.at+NOTE_AGE)))) return st;
+      return { ...st, list:st.list.map(n=>ids.has(n.id) && !n.cleared ? noteEdit(n,{seen:false,until}) : n) };
+    });
+    if (s && until) await closeNotes(n=>sameNoteScope(log,n.data) && s.list.some(x=>x.id===n.data.id && x.until===until));
+  } else if (d.ifl === "notes-seen") {
     const ids = d.ids === undefined ? null : new Set(Array.isArray(d.ids) ? d.ids.filter(id => typeof id === "string").slice(0, NOTE_MAX) : []);
     s = await notesNow(st => {
       fresh = st.list.filter(x => !x.seen && (!ids || ids.has(x.id))).map(x => x.id);
@@ -574,10 +679,12 @@ async function notesAsked(d, port, client) {
     await closeNotes(n => sameNoteScope(log, n.data) && ours.has(n.data.id));
   } else if (d.ifl === "notes") s = await notesNow();
   else return;
+  if (!sameNoteScope(s,log)) { port?.postMessage(notesSaid(null)); return; }
   if (client && s) noteClients.set(client, { owner: s.owner, epoch: s.epoch });
   try { port?.postMessage(fresh ? { ...notesSaid(s), fresh } : notesSaid(s)); } catch {}
   if (d.ifl === "notes") await badge(s);
   else await notesChanged(s, false, client);
+  if (!missedUndo) await syncNotes(s);
 }
 // (Chat's: every window of this site's told, those no worker of this one's controls included (Chats has its own), then
 // one pulse; anything going wrong is let be: an open Chat's own pulse does the same)
@@ -632,16 +739,27 @@ self.addEventListener("notificationclick", e => {
     if (n.tag === "ifl:notice") return openIn("/");
     const log = await noteAccess();
     if (!sameNoteScope(log, n.data)) return;
-    const s = await noteTx((s, now) => noteSeen(noteMerge(s, [n], now), new Set([n.data.id])));
+    const s = await noteTx((s, now) => {
+      const merged=noteMerge(s,[n],now);
+      const until=now+3600000;
+      if (e.action==="later") return { ...merged, list:merged.list.map(x=>
+        x.id===n.data.id && !x.cleared && until<Math.min(x.at+NOTE_AGE,x.expires||Infinity)
+          ? noteEdit(x,{seen:false,until}) : x) };
+      return noteSeen(merged,new Set([n.data.id]));
+    });
     await notesChanged(s);
-    await openIn(openAt(appOf(n.data), n.data.url), log);
+    if (e.action!=="later" && e.action!=="seen") await openIn(openAt(appOf(n.data), n.data.url), log);
+    await syncNotes(s);
   }));
 });
 self.addEventListener("notificationclose", e => e.waitUntil(runNotes(async () => {
   const log = await noteAccess();
   const d = e.notification.data;
   if (!sameNoteScope(log, d) || typeof d.id !== "string") return;
-  await notesChanged(await noteTx((s, now) => noteDrop(s, [d.id], [], now)));
+  if (!log.list.some(n=>n.id===d.id && !n.cleared && !noteLater(n))) return;
+  const s = await noteTx((s, now) => noteDrop(s, [d.id], [], now));
+  await notesChanged(s);
+  await syncNotes(s);
 })));
 const HEARD = 1000;
 async function openIn(path, scope) {
