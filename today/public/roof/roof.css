@@ -684,3 +684,14 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
     background: var(--solid,Canvas); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
+
+/* Keep Fitness's five labels visible on phones at normal text sizes.
+   The shared switcher scrolls when text is enlarged. */
+@media (max-width: 480px) {
+  .ifl-segs:has(#ifl-sec-training) .ifl-sec {
+    font-size:clamp(.77rem, 3.36vw, .91rem);
+    padding-inline:clamp(3px, calc(6vw - 19px), 9px);
+    letter-spacing:-.015em;
+  }
+  .ifl-segs:has(#ifl-sec-training) { gap:0; }
+}

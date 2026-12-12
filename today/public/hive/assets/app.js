@@ -1146,7 +1146,30 @@ async function receiveHandoff(token, lease = {}) {
   if (!fw?.workspace?.handoffs || !current()) return { ok: false };
   await ready; if (!current() || !state.privateReady) return { ok: false };
   const handoff = fw.workspace.handoffs.take(token);
-  if (handoff?.kind !== "mail-context" || !current()) return { ok: false };
+  if (!current()) return { ok: false };
+  if (handoff?.kind === "race-question") {
+    // A fixed, editable question. Fitness data is fetched only on explicit
+    // opt-in and submission. Never replace an existing draft or its sources.
+    const draft=state.drafts.get("new");
+    if (isBusy() || state.context.length || draft?.context?.length) {
+      toast("Your draft is still here. Start a new conversation when you’re ready.");
+      return {ok:false};
+    }
+    routeSyncSuppressed++;
+    try {
+      newConversation();
+      $("prompt").value = "Compare my cycling performance and synced time trial predictions. How should I pace my next race?";
+      $("fitness-consent").checked = false;
+      saveDraft(); resizePrompt(); updateComposer();
+      toast("Include your Fitness summary in Context to use synced predictions, then review and send.");
+      const generation=state.navigation;
+      setTimeout(()=>{
+        if(!disposed && shown && ownerEpoch===state.epoch && episode===routeEpoch && generation===state.navigation && !state.activeId)replaceConversationUrl(null);
+      },0);
+      return {ok:true};
+    } finally { routeSyncSuppressed--; }
+  }
+  if (handoff?.kind !== "mail-context") return { ok: false };
   // Delivery owns the shell's current route until it returns. A nested route
   // change here would invalidate that lease, so synchronize it afterwards.
   routeSyncSuppressed++;

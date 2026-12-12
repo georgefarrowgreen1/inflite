@@ -1,13 +1,16 @@
 // Account-lived synchronization of layout metadata only. App objects, drafts,
 // document names and content never cross this boundary.
 import { restoreWorkspaceState, WORKSPACE_LIMITS } from "./workspace-state.js";
-const sections = { fitness:["today","activities","routes","progress"],weather:["now","days","radar","warnings"],markets:["today","holdings","news"],chats:["chats","friends"],mail:["people","updates","later","done"] };
-const homes = {fitness:"/fitness/#today",weather:"/weather/#now",markets:"/markets/#today",chats:"/chats/",mail:"/mail/"};
+import { sections, getWorkspaceApp } from "./workspace-catalog.js";
+
 const abort = () => new DOMException("Workspace sync was released", "AbortError");
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 export function workspaceCloudState(value, owner) {
   const restored = restoreWorkspaceState(value, owner, 0);
-  return { version:2,userId:owner,activeId:restored.activeId,workspaces:restored.workspaces.map(w=>({...w,updatedAt:0,panes:w.panes.map(p=>({id:p.app,app:p.app,route:[homes[p.app],...sections[p.app].map(k=>`/${p.app}/#${k}`)].includes(p.route)?p.route:homes[p.app]}))})) };
+  const pane = ({app,route}) => ({
+    id:app,app,route:sections[app].some(k=>route===`/${app}/#${k}`)?route:getWorkspaceApp(app).href
+  });
+  return {version:2,userId:owner,activeId:restored.activeId,workspaces:restored.workspaces.map(w=>({...w,updatedAt:0,panes:w.panes.map(pane)}))};
 }
 function cloudReply(value, owner) {
   if (!value || !Number.isSafeInteger(value.revision) || value.revision<0 || !Number.isSafeInteger(value.updatedAt) || value.updatedAt<0 || (value.revision===0)!==(value.state===null)) throw Error("Workspace sync received an unexpected answer.");

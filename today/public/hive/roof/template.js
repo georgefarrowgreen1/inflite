@@ -184,7 +184,7 @@ export function hiveMarkup() {
       <label for="conversation-context-consent">Use matching conversations <input id="conversation-context-consent" type="checkbox" aria-describedby="conversation-context-help" checked></label>
       <p id="conversation-context-help" class="field-help">For this reply, Hive may use relevant earlier conversations. It shows the sources with its answer.</p>
     </div>
-    <label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary</label>
+    <label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary and relevant cycling or synced time trial figures</label>
     <div id="repository-discovery" class="repository-discovery" hidden>
       <p id="repository-discovery-status" class="field-help" role="status"></p>
       <div id="repository-candidates" class="button-row"></div>

@@ -6,6 +6,7 @@ const bodyText = (value, max) => typeof value === "string" && value.length <= ma
 const mailSource = value => value == null ? undefined : value.app === "mail" && ID.test(value.threadId || "") ? { app: "mail", threadId: value.threadId } : null;
 
 export function handoffPayload(source, target, kind, value) {
+  if (source === "fitness" && target === "hive" && kind === "race-question") return {};
   if (source === "mail" && target === "hive" && kind === "mail-context") {
     if (!ID.test(value?.threadId || "") || value.messageId != null && !ID.test(value.messageId)) return null;
     return { threadId: value.threadId, ...(value.messageId ? { messageId: value.messageId } : {}), subject: clean(value.subject, 180) };
