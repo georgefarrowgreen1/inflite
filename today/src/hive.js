@@ -122,7 +122,11 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
   const ownerMarker = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(HIVE_OWNER_DOMAIN + owner))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
   headers[HIVE_OWNER_HEADER] = ownerMarker;
   headers[LEGACY_OWNER_HEADER] = ownerMarker;
-  if ([HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER].some(name => request.headers.has(name) && request.headers.get(name) !== ownerMarker)) {
+  // For a device forecast the shell also identifies the account that
+  // supplied the snapshot. Never validate a stale shell against a new login.
+  const shellOwner = url.pathname === '/hive/api/session' ? request.headers.get('X-Inflite-Owner') : null;
+  if ((shellOwner !== null && shellOwner !== owner) ||
+      [HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER].some(name => request.headers.has(name) && request.headers.get(name) !== ownerMarker)) {
     return json({ error: 'The signed-in account changed. Reload Hive before continuing.', code: 'session_changed' }, 409);
   }
   const fresh = async () => {

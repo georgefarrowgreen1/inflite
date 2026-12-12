@@ -1,4 +1,4 @@
-# Hive Local 4.2.0
+# Hive Local 4.2.1
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
@@ -30,14 +30,16 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 
 | Ask in Local | What Hive reads |
 | --- | --- |
-| “What’s the weather like tomorrow?” | The first place synced with Weather, then a fresh forecast for that place’s date and time zone. You can specify a town, a UK postcode or your current location. |
+| “What’s the weather like tomorrow?” | The forecast for the place selected in InFlite Weather, including local adjustments. If it’s unavailable, Hive checks the first synced place online. You can specify a town, a UK postcode or your current location. |
 | “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow’s workout is only shown if the summary includes it. |
 | “What’s on my calendar tomorrow?” | Event titles and times from Calendar and subscriptions for one day on this device. An incomplete schedule is labelled. |
 | “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
 
 Ask “Will it rain?” straight after a forecast to keep that day and place, or “What about tomorrow?” after a Calendar, Fitness or Weather answer. If Weather needs a location, a town name on its own stays on this device until you tap **Check Weather**. An explicit request such as “Weather in York” goes directly to Weather.
 
-Hive checks your signed-in administrator account on each read. The request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats the result without an AI request. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn. Web stays separate.
+Hive checks your signed-in administrator account online on each read. When Hive uses Weather’s forecast on this device, it sends only the account check. A **Saved** label and time identify older forecasts. Hive skips forecasts over an hour old.
+
+For an online data lookup, the request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats the result without an AI request. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn. Web stays separate.
 
 ## Downloads and storage
 

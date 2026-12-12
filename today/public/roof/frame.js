@@ -750,6 +750,17 @@ export function createFrame(opts = {}) {
       return stop;
     }
     return {
+      ...(app === "hive" ? {
+        async weatherSummary(signal) {
+          const context = () => live() && isOn("hive") && isOn("weather") && (mine() || m.host?.visible)
+            ? { user: sess().view?.user?.id, mounted: !!mods.weather?.instance } : null;
+          const user = context()?.user;
+          if (!user || signal.aborted) return null;
+          const { weatherSummary } = await import("./weather-summary.js");
+          if (context()?.user !== user || signal.aborted) return null;
+          return weatherSummary(context, signal);
+        },
+      } : {}),
       ...(app === "weather" && opts.weatherPlans ? {
         weatherPlans: forecast => live() && (mine() || m.host?.visible) ? opts.weatherPlans(forecast) : null
       } : {}),

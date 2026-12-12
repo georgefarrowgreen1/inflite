@@ -32,7 +32,7 @@ async function weather(body, card, options) {
   } else if (keys(body, 'app', 'place') && typeof body.place === 'string' && placeName(body.place) === body.place) {
     intent = { kind: 'place', name: body.place };
   } else invalid();
-  const result = await loadHiveWeather(intent, { ...options, location });
+  const result = await loadHiveWeather(intent, { ...options, location, allowDaily: true });
   if (result.state !== 'ready') return result;
   const { place, timezone, fetchedAt, current, days } = result.forecast;
   return { state: 'ready', place: savedName || place, timezone, fetchedAt, current, days };

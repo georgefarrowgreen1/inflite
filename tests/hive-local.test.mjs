@@ -290,3 +290,89 @@ test('Hive Local labels an incomplete calendar and never calls it an empty day',
   assert.doesNotMatch(missing.text,/No events/);
   await assert.rejects(localAppAnswer(request,{signal,read:()=>load(null)}),/unavailable/);
 });
+
+test('Local uses the selected Weather day after checking the signed-in owner, including across midnight', async t => {
+  const now = Date.parse('2026-12-13T00:02Z');
+  t.mock.timers.enable({apis:['Date'], now});
+  const input = localDataRequest('What’s the weather like tomorrow');
+  const data = {state:'ready', place:'North Walsham', timezone:'Europe/London', fetchedAt:'2026-12-12T23:46Z',
+    days:[{date:'2026-12-13',condition:'Overcast',highC:8,lowC:4},
+      {date:'2026-12-14',condition:'Light Rain',highC:11,lowC:5}]};
+  let verified = 0;
+  const options = {signal:new AbortController().signal, weather:async () => data,
+    verify:async () => { verified++; }, read:assert.fail};
+  const result = await localAppAnswer(input, options);
+  assert.match(result.text,/North Walsham · Tomorrow, Mon 14 Dec\nLight Rain with a high of 11°C and a low of 5°C/);
+  assert.equal(result.source,'Weather · Saved · 23:46');
+  assert.equal(verified,1);
+  await assert.rejects(localAppAnswer(input,{...options,verify:async () => {
+    throw Object.assign(Error('account changed'),{accountChanged:true});
+  }}),/account changed/);
+  await assert.rejects(localAppAnswer(input,{...options,verify:async () => {
+    throw Object.assign(Error('expired'),{status:403});
+  }}),/expired/);
+});
+
+test('Local falls back for stale, missing and incomplete Weather data and always honours explicit places', async t => {
+  const now = Date.parse('2026-12-12T23:22Z');
+  t.mock.timers.enable({apis:['Date'], now});
+  const tomorrow = {app:'weather',period:'tomorrow'};
+  const data = {state:'ready', place:'Weather selected', timezone:'Europe/London',fetchedAt:new Date(now).toISOString(),
+    current:{condition:'Cloudy',temperatureC:8},days:[{date:'2026-12-13',condition:'Rain',highC:11,lowC:5}]};
+  const signal = new AbortController().signal, reads = [];
+  const options = {signal,verify:assert.fail, read:async body => {reads.push(body);return {...data,place:'Server result'};}};
+  for (const patch of [{fetchedAt:'2026-12-12T22:21Z'},{fetchedAt:'2026-12-12T23:25Z'},{timezone:'Invalid'},
+      {days:[]},{days:[{date:'2026-12-13',condition:'Overcast',highC:7,lowC:null}]},{state:'empty'}]) {
+    const answer = await localAppAnswer(tomorrow,{...options,weather:async()=>({...data,...patch})});
+    assert.match(answer.text,/^Server result/);
+  }
+  const live = await localAppAnswer({app:'weather',period:'now'},{...options,
+    weather:async()=>({...data,fetchedAt:'2026-12-12T23:10Z'})});
+  assert.match(live.text,/^Server result · Now/);
+  const fresh = await localAppAnswer({app:'weather',period:'now'}, {signal, verify:async()=>{},read:assert.fail,
+    weather:async()=>data});
+  assert.match(fresh.text,/^Weather selected · Now\nCloudy, 8°C/);
+  let checked = 0;
+  const location = {latitude:51,longitude:0};
+  for (const place of [{place:'York'},{postcode:'NR28 9SJ'},{nearby:true}]) {
+    await localAppAnswer({...tomorrow,...place},{...options,locate:async()=>location,weather:async()=>{checked++;return data;}});
+  }
+  assert.equal(checked,0);
+  assert.deepEqual(reads.slice(-3),[{app:'weather',place:'York'},{app:'weather',postcode:'NR28 9SJ'},{app:'weather',location}]);
+});
+
+test('Local can stop an unresponsive device forecast and time out to a single server check', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const input = {app:'weather',period:'today'};
+  const controller = new AbortController();
+  let reads = 0, pending;
+  const options = {verify:assert.fail, weather:signal => {pending=signal;return new Promise(()=>{});},
+    read:async()=>{reads++;return {state:'location_required'};}};
+  const stopped = localAppAnswer(input,{...options,signal:controller.signal});
+  controller.abort();
+  await assert.rejects(stopped,{name:'AbortError'});
+  assert.ok(pending.aborted);
+  assert.equal(reads,0);
+  const timed = localAppAnswer(input,{...options,signal:new AbortController().signal});
+  t.mock.timers.tick(2000);
+  assert.equal((await timed).needsPlace,true);
+  assert.equal(reads,1);
+  assert.ok(pending.aborted);
+});
+
+test('Local can use a dated forecast without presenting stale current conditions as live', async () => {
+  const now = Math.floor(Date.now()/1000), signal = new AbortController().signal;
+  const daily = {time:[now+86400],weather_code:[61],temperature_2m_max:[11],temperature_2m_min:[5]};
+  const load = (current,days) => localAppData({app:'weather',location:{latitude:52.82,longitude:1.38}},{
+    signal, read:assert.fail, send:async()=>Response.json({timezone:'UTC',current,daily:days})});
+  for (const current of [undefined,{time:now-7200,temperature_2m:13,weather_code:2}]) {
+    const data = await load(current,daily);
+    assert.equal(data.state,'ready');
+    assert.equal(data.current,null);
+    const options = {signal,read:async()=>data};
+    const tomorrow = await localAppAnswer({app:'weather',period:'tomorrow'},options);
+    assert.match(tomorrow.text,/Rain.*11°C.*5°C/);
+    await assert.rejects(localAppAnswer({app:'weather',period:'now'},options), /weather/);
+    assert.deepEqual(await load(current,null),{state:'unavailable'});
+  }
+});

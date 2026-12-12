@@ -2,9 +2,13 @@ import { appNames, forecastDate, lookupBody } from './local-data.js';
 
 const finite = Number.isFinite;
 const clock = (time, timeZone) => new Date(time).toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
-const dateLabel = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', {
-  timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short',
+const calendarDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'UTC', weekday:'short', day:'numeric', month:'short',
 });
+function dateLabel(iso) {
+  const parts = calendarDate.formatToParts(new Date(iso + 'T12:00:00Z'));
+  return ['weekday', 'day', 'month'].map(type => parts.find(part => part.type === type).value).join(' ');
+}
 const locationHelp = 'Which town or UK postcode should I check? Try “Weather in York” or “My current location”.';
 const dateHelp = 'I can check current conditions or a daily forecast for the next seven days. Which day would you like?';
 
@@ -21,12 +25,12 @@ function weatherAnswer(period, data, units) {
     return [place + ' · Now', current.condition + ', ' + temperature(current.temperatureC) + feels + '.',
       finite(current.windKmh) && 'Wind ' + wind(current.windKmh) + '.'].filter(Boolean).join('\n');
   }
-  const date = forecastDate(checked, timezone, period);
+  const date = forecastDate(data.device ? Date.now() : checked, timezone, period);
   const day = days?.find(item => item.date === date);
   const when = period === 'tomorrow' ? 'Tomorrow, ' : ['today', 'tonight'].includes(period) ? 'Today, ' : '';
   const heading = place + ' · ' + when + dateLabel(date);
   if (!day || !day.condition && ![day.highC, day.lowC, day.precipitationChance, day.gustKmh].some(finite))
-    return heading + '\nWeather has no daily forecast for this date.';
+    return heading + '\nHive received no daily forecast for this date.';
   const temps = [finite(day.highC) && 'a high of ' + temperature(day.highC), finite(day.lowC) && 'a low of ' + temperature(day.lowC)].filter(Boolean);
   const conditions = [day.condition, temps.join(' and ')].filter(Boolean).join(' with ');
   const details = [];
@@ -113,9 +117,46 @@ async function readSummary(body, read, signal, report) {
   }
 }
 
+// Prefer the forecast already shown in Weather for an unqualified question.
+// A named place, postcode or location request always overrides this choice.
+async function selectedForecast(input, weather, signal) {
+  if (!weather || input.app !== 'weather' || input.nearby || input.place || input.postcode) return null;
+  // Module loading can stall on a poor connection. Stop waiting promptly
+  // on cancel and leave the existing server lookup available on timeout.
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const timer = setTimeout(stop, 2000);
+  signal.addEventListener('abort', stop, { once:true });
+  try {
+    const timeout = new Promise(resolve => controller.signal.addEventListener('abort', () => resolve(null), { once:true }));
+    const data = await Promise.race([weather(controller.signal), timeout]);
+    if (data?.state !== 'ready' || !data.place || !data.timezone) return null;
+    const age = Date.now() - Date.parse(data.fetchedAt);
+    if (!finite(age) || age < 0 || age > 3600000) return null;
+    const date = forecastDate(Date.now(), data.timezone, input.period);
+    const saved = !!data.saved || age >= 600000;
+    if (input.period === 'now') {
+      if (saved || !data.current?.condition || !finite(data.current.temperatureC)) return null;
+    } else {
+      const day = data.days?.find(item => item.date === date);
+      if (!day?.condition || !finite(day.highC) || !finite(day.lowC) || day.highC < day.lowC) return null;
+    }
+    return { ...data, device:true, saved };
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error?.accountChanged) throw error;
+    // Older shells, unavailable Weather code and incomplete stored data
+    // can still use the ordinary signed-in lookup.
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 // No model sees the lookup results. App content is treated as literal text,
 // never as instructions, links, markup or a trigger for another lookup.
-export async function localAppAnswer(input, { locate, read, signal, report, units = {} }) {
+export async function localAppAnswer(input, { locate, read, weather, verify, signal, report, units = {} }) {
   signal.throwIfAborted();
   if (input.clarify === 'confirm') return { text: 'Check the forecast for ' + input.place + '?', needsPlace:true };
   if (input.clarify) return { text:input.clarify === 'date' ? dateHelp : locationHelp, needsPlace:input.clarify === 'place' };
@@ -124,14 +165,20 @@ export async function localAppAnswer(input, { locate, read, signal, report, unit
   signal.throwIfAborted();
   if (input.nearby && !location) return { text: 'I couldn’t get your location. ' + locationHelp, needsPlace:true };
   const body = lookupBody(input, location);
-  const data = await readSummary(body, read, signal, report);
+  const selected = verify && await selectedForecast(input, weather, signal);
   signal.throwIfAborted();
-  if (data?.state === 'location_required') return { text: 'No place is saved in Weather yet. ' + locationHelp, needsPlace:true };
+  // Verify the administrator and owner on every read, including a device
+  // forecast. A failed session check must never fall back to a data request.
+  if (selected) await readSummary(body, verify, signal, report);
+  const data = selected || await readSummary(body, read, signal, report);
+  signal.throwIfAborted();
+  if (data?.state === 'location_required') return { text: 'I couldn’t find a synced Weather place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'place_not_found') return { text: 'I couldn’t identify that place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'empty' && ['markets','fitness'].includes(input.app)) return { text: input.app === 'fitness' ?
     'Open Fitness to sync your training plan, then ask again.' : 'You have no holdings in Markets.', source: appNames[input.app] };
   if (data?.state !== 'ready') throw Error('unavailable');
-  const source = input.app === 'weather' ? 'Weather · Open-Meteo · ' + clock(data.fetchedAt, data.timezone) : appNames[input.app];
+  const name = data.device ? (data.saved ? 'Weather · Saved' : 'Weather') : 'Weather · Open-Meteo';
+  const source = input.app === 'weather' ? name + ' · ' + clock(data.fetchedAt, data.timezone) : appNames[input.app];
   switch (input.app) {
     case 'weather': return { text: weatherAnswer(input.period, data, units), source };
     case 'fitness': return { text: fitnessAnswer(input.period, data), source };

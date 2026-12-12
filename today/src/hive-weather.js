@@ -102,18 +102,19 @@ function values(data, key, index) {
   return Array.isArray(series) ? series[index] : null;
 }
 
-function shapeForecast(data, place, now) {
+function shapeForecast(data, place, now, allowDaily) {
   if (!data || typeof data.timezone !== 'string' || data.timezone.length > 80) return null;
   let dayOf;
   try { dayOf = new Intl.DateTimeFormat('en-CA', { timeZone: data.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }); }
   catch { return null; }
   const current = data.current;
   const observedAt = current?.time * 1000;
-  if (typeof current?.time !== 'number' || !Number.isFinite(observedAt) ||
-      observedAt < now - 45 * MINUTE || observedAt > now + 15 * MINUTE) return null;
-  const temperatureC = degrees(current.temperature_2m);
-  const currentCondition = condition(current.weather_code);
-  if (temperatureC === null || !currentCondition) return null;
+  const temperatureC = degrees(current?.temperature_2m);
+  const currentCondition = condition(current?.weather_code);
+  const validCurrent = typeof current?.time === 'number' && Number.isFinite(observedAt) &&
+    observedAt >= now - 45 * MINUTE && observedAt <= now + 15 * MINUTE &&
+    temperatureC !== null && currentCondition !== null;
+  if (!validCurrent && !allowDaily) return null;
   const hours = [], days = [];
   const { hourly, daily } = data;
   const hourTimes = Array.isArray(hourly?.time) ? hourly.time.slice(0, FORECAST_DAYS * 24) : [];
@@ -144,19 +145,23 @@ function shapeForecast(data, place, now) {
       gustKmh: wind(values(daily, 'wind_gusts_10m_max', index)),
     });
   }
+  // Local renders a single, exact calendar day. A missing observation
+  // needn't suppress a usable daily forecast, but never show it as live.
+  if (!validCurrent && !days.some(day => day.date >= dayOf.format(now) && day.condition &&
+      day.highC !== null && day.lowC !== null && day.highC >= day.lowC)) return null;
   return {
     place, timezone: data.timezone, fetchedAt: iso(now),
-    current: {
+    current: validCurrent ? {
       at: iso(observedAt), condition: currentCondition, temperatureC,
       feelsLikeC: degrees(current.apparent_temperature),
       precipitationMm: precipitation(current.precipitation),
       windKmh: wind(current.wind_speed_10m), gustKmh: wind(current.wind_gusts_10m),
-    },
+    } : null,
     hours, days,
   };
 }
 
-export async function loadHiveWeather(intent, { location, send = fetch, signal, now } = {}) {
+export async function loadHiveWeather(intent, { location, send = fetch, signal, now, allowDaily = false } = {}) {
   if (!intent || intent.kind === 'missing') return { state: 'location_required' };
   const deadline = AbortSignal.timeout(8500);
   const bounded = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -176,7 +181,7 @@ export async function loadHiveWeather(intent, { location, send = fetch, signal, 
     }
     if (!point) return { state: 'place_not_found' };
     const data = await jsonAt(send, forecastUrl(point), bounded, 48 * 1024);
-    const forecast = shapeForecast(data, point.name, now ?? Date.now());
+    const forecast = shapeForecast(data, point.name, now ?? Date.now(), allowDaily);
     return forecast ? { state: 'ready', forecast, source: SOURCE } : { state: 'unavailable' };
   } catch {
     // A caller cancellation still cancels the whole Hive turn. A provider
