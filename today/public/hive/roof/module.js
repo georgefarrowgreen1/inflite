@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "3.1.2";
-export const NEWS = "Ask about cycling progress and saved time trial predictions with Fitness context enabled.";
+export const BUILD = "4.0.0";
+export const NEWS = "Hive Local picks the right tool on your device. Download only the capabilities you need.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

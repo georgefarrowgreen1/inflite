@@ -27,6 +27,7 @@ const SYSTEMS = {
 const revisionOf = value => value == null ? null : typeof value === "string" && value.length <= 80 || Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 const DEFAULTS = [
   { app: "hive", id: "new", label: "Ask Hive", keywords: ["new conversation", "research", "assistant"] },
+  { app: "hive", id: "local", label: "Hive Local", keywords: ["on device", "check tone", "spell check", "proofread", "summarise"] },
   { app: "hive", id: "tasks", label: "Hive tasks", keywords: ["coding", "checks", "changes"] },
   { app: "hive", id: "environments", label: "Hive environments", keywords: ["cloud", "repository", "sandbox"] },
   { app: "mail", id: "compose", label: "Compose Mail", keywords: ["new message", "write email", "new email"] },
@@ -50,10 +51,10 @@ export function createWorkspaceCommands(F, options = {}) {
   const available = app => live() && APPS.has(app) && F.session?.apps?.[app] === true
     && (!["mail", "hive"].includes(app) || F.session?.view?.apps?.mail === true)
     && list(get(options.apps, [])).some(a => a?.id === app && a.available !== false);
-  const invoke = fn => {
+  const invoke = async fn => {
     if (!live()) return false;
-    try { return Promise.resolve(fn()).catch(error => { if (live() && error?.name !== "AbortError") F.toast?.("That action couldn’t open. Try again."); return false; }); }
-    catch (_) { if (live()) F.toast?.("That action couldn’t open. Try again."); return false; }
+    try { return await fn(); }
+    catch { if (live()) F.toast?.("That action couldn’t open. Try again."); return false; }
   };
   function nativeActions() {
     const dynamic = new Map();
@@ -68,9 +69,9 @@ export function createWorkspaceCommands(F, options = {}) {
   function systems() {
     const result = new Map();
     for (const a of list(get(options.systemActions, [])).slice(0, 40)) {
-      const retry = typeof a?.id === "string" && /^retry-(fitness|weather|markets|chats|mail|calendar|notes|people|hive)$/.exec(a.id);
-      const app = retry ? retry[1] : null;
-      if (!a || !Object.hasOwn(SYSTEMS, a.id) && !retry || a.app != null && a.app !== app || typeof a.run !== "function" || typeof a.current !== "function" || revisionOf(a.revision) === undefined) continue;
+      if (typeof a?.id !== "string") continue;
+      const app = a.id.startsWith("retry-") ? a.id.slice(6) : null;
+      if (!Object.hasOwn(SYSTEMS, a.id) && !APPS.has(app) || a.app != null && a.app !== app || typeof a.run !== "function" || typeof a.current !== "function" || revisionOf(a.revision) === undefined) continue;
       if (a.enabled !== false && (!app || available(app)) && get(a.current, false) === true) result.set(a.id, { ...a, app });
     }
     return result;

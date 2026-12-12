@@ -153,7 +153,11 @@ test('the staged shell exposes one build to /version and the offline installer',
   const temp = mkdtempSync(resolve(tmpdir(), 'shell-delivery-'));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const destination = resolve(temp, 'assets');
-  buildShellAssets(destination, transformSync);
+  const { buildLocalRuntime } = await import('../tools/hive-local-assets.mjs');
+  buildShellAssets(destination, transformSync, buildLocalRuntime);
+  for (const file of ['wllama.wasm', 'compat.wasm', 'english.json', 'tone.json']) {
+    assert.ok(readFileSync(resolve(destination, 'assets/hive-local/4.0.0', file)).length > 0, file);
+  }
   const asset = path => readFileSync(resolve(destination, path === '/' ? 'index.html' : '.' + path));
   const origin = 'https://inflite.ai';
   const env = { ASSETS: { async fetch(request) {

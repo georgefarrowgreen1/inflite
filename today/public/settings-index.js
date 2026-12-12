@@ -33,8 +33,9 @@ export const APPS = Object.freeze({
     ["signature","Email signature","Personalise outgoing mail"],
     ["unknown","Unknown email addresses","Control unfamiliar senders"]
   ]},
-  hive:{name:"Hive",icon:"hive",admin:true,sub:"AI, memory and cloud environments",editors:[
-    ["","Hive preferences","AI connection, allowances, memory and cloud environments"]
+  hive:{name:"Hive",icon:"hive",admin:true,sub:"On-device tools, AI and memory",editors:[
+    ["","Hive preferences","AI connection, allowances, memory and cloud environments"],
+    ["local","Hive Local","On-device tools, downloads and storage"]
   ]}
 });
 export const UNITS = Object.freeze({

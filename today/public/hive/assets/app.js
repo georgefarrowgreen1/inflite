@@ -587,15 +587,24 @@ async function resolveReviewRepository(review) {
     if (current()) { renderRepositoryDiscovery(review); fillEnvironmentChoices(); updateComposer(); }
   }
 }
+// Explicit local commands are intercepted before context lookup, coding,
+// background dispatch or provider setup. Never reroute them on failure.
+function localRequest() {
+  const message = $("prompt").value.trim();
+  if (/^\/local(?:\s|$)/i.test(message)) return message.slice(6).trim();
+  return /^(?:check tone|tone|check spelling|spell[ -]?check|proofread|find dates|extract dates|key sentences|summari[sz]e|title|calculate)\s*:/i.test(message)
+    || /^calculate\s+[-+]?\d/i.test(message) ? message : null;
+}
 function updateComposer() {
   if (weatherLocationRequest && !weatherLocationRequest.current()) weatherLocationRequest.controller.abort();
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
   const intent = turnIntent();
-  const code = hasPrompt && codeRequested(intent);
+  const local = localRequest() !== null;
+  const code = !local && hasPrompt && codeRequested(intent);
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
-  $("send").disabled = (!ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !hasPrompt;
-  $("send").textContent = ride ? "Plan ride" : code ? "Review task" : "Send";
+  $("send").disabled = (local ? !state.privateReady || !state.owner || !!threadSelection : !ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !hasPrompt;
+  $("send").textContent = local ? "Local" : ride ? "Plan ride" : code ? "Review task" : "Send";
   $("stop-response").hidden = !state.stream;
   $("repository-control").hidden = false;
   $("repository").disabled = !!state.conversation?.repository || state.dispatching || state.codingDispatching;
@@ -614,7 +623,7 @@ function updateComposer() {
   $("answer-in-chat").hidden = !code;
   $("answer-in-chat").disabled = $("send").disabled;
   $("send").hidden = !!state.stream;
-  $("background-answer").hidden = ride || code || !hasPrompt || wantsWeatherLocation() || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
+  $("background-answer").hidden = local || ride || code || !hasPrompt || wantsWeatherLocation() || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
   $("background-answer").disabled = $("send").disabled || state.contextPending;
   $("parallel-research").hidden = !intent.needsResearch || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
   $("parallel-research").disabled = $("background-answer").disabled;
@@ -640,9 +649,9 @@ function updateComposer() {
   if (state.contextPending) { $("send").disabled = true; $("start-coding").disabled = true; }
   if (fw) updateNativeHeader();
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
-  $("connect-provider").hidden = !needsProvider || ride;
+  $("connect-provider").hidden = local || !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
+  $("composer-hint").textContent = local ? "On this device · Only the text above" : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
   $("composer-hint").hidden = !$("composer-hint").textContent;
 }
 function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("prompt").value, context: [...state.context], fitness: $("fitness-consent").checked, allowConversationContext: $("conversation-context-consent").checked, environmentId: state.environmentId, repository: $("repository").value }); }
@@ -1194,6 +1203,11 @@ async function receiveHandoff(token, lease = {}) {
 const disconnectedResponse = "The connection ended before Hive could confirm the response. Check the saved result before trying again.";
 async function sendMessage(event, { discuss = false } = {}) {
   event?.preventDefault(); if (state.stream || state.dispatching || weatherLocationRequest || !$("prompt").value.trim()) return;
+  const local = localRequest();
+  if (local !== null) {
+    if (!$("send").disabled) await showPanel("local", $("send"), local);
+    return;
+  }
   if (!$("send").disabled && isRideRequest()) { await openRideWatch($("send"), $("prompt").value); return; }
   const control = $("send"); if (control.disabled) return;
   const draft = $("prompt").value, prompt = draft.trim(), intent = turnIntent(prompt);
@@ -1495,7 +1509,28 @@ async function saveEnvironment(event) {
     }
   }, "environment-feedback");
 }
-async function showPanel(name, trigger) {
+async function showPanel(name, trigger, request = "", settingsHost = null) {
+  if (name === "local") {
+    if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "local-dialog") return;
+    const owner = state.owner, epoch = state.epoch;
+    const local = new AbortController();
+    const host = settingsHost || identityHost();
+    const sheet = openDialog("local", trigger, { framework: host, onClose: () => local.abort() });
+    if (!sheet || sheet.closed) return;
+    window.addEventListener("pagehide", () => sheet.now(), { once: true, signal: local.signal });
+    try {
+      const { mountLocalTool } = await import("../roof/local-tool.js");
+      if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner)
+        mountLocalTool($("local-tool"), {
+          signal: local.signal, request, manage: !!settingsHost, draft: () => $("prompt").value,
+          confirmRemove: title => confirmAction(host, "Remove " + title + " from this browser? You can download it again later."),
+          openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
+        });
+    } catch {
+      if (!sheet.closed) $("local-status").textContent = "Reconnect and open Hive Local again.";
+    }
+    return;
+  }
   if (name === "follow-through") return openFollowThrough(trigger);
   if (name === "ride-watch") return openRideWatch(trigger);
   if (name === "history") { sheets.closeAll(); navigation(true, { search: false }); return; }
@@ -2716,7 +2751,7 @@ async function workspaceRun(intent, object, lease = {}) {
   if (intent === "handoff") return receiveHandoff(object, lease);
   await ready; if (!current()) return { ok: false };
   if (intent === "new") { newConversation(); return { ok: true }; }
-  if (["tasks", "environments", "briefs", "settings"].includes(intent)) { await showPanel(intent === "tasks" ? "inbox" : intent); return { ok: true }; }
+  if (["tasks", "environments", "briefs", "settings", "local"].includes(intent)) { await showPanel(intent === "tasks" ? "inbox" : intent); return { ok: true }; }
   if (!["open", "download"].includes(intent) || typeof object !== "string") return { ok: false };
   const match = /^(conversation|brief):(.+)$/.exec(object);
   if (!match) return { ok: false };
@@ -2731,7 +2766,7 @@ function attachWorkspace() {
   if (disposed || !fw?.workspace || providerOff) return;
   providerOff = fw.workspace.provide({
   snapshot: () => ({ status: state.privateReady ? "ready" : "loading", availability: { local: false, draft: hasDraft(), saving: !!state.stream || state.dispatching || state.codingDispatching, pending: 0 },
-    actions: [{ id: "new", label: "New conversation", enabled: state.privateReady }, { id: "tasks", label: "Coding tasks", enabled: state.privateReady }, { id: "environments", label: "Cloud environments", enabled: state.privateReady }], files: workspaceFiles() }),
+    actions: [{ id: "new", label: "New conversation", enabled: state.privateReady }, { id: "local", label: "Hive Local", enabled: state.privateReady }, { id: "tasks", label: "Coding tasks", enabled: state.privateReady }, { id: "environments", label: "Cloud environments", enabled: state.privateReady }], files: workspaceFiles() }),
   run: workspaceRun,
   search: async (query, lease = {}) => ({ status: disposed || lease.signal?.aborted ? "error" : "ready", entries: disposed || lease.signal?.aborted ? [] : state.conversations.filter(value => String(value.title).toLowerCase().includes(String(query).toLowerCase())).slice(0, 8).map(value => ({ title: value.title, sub: modeNames[value.mode] || "Hive", path: fw.nav.href("conversations", value.id) })) }),
   files: async ({ query = "", current = () => true } = {}) => ({ status: !disposed && current() ? "ready" : "error", files: !disposed && current() ? workspaceFiles().filter(value => value.name.toLowerCase().includes(query.toLowerCase())) : [], more: false }),
@@ -2795,8 +2830,9 @@ return {
   },
   hide() { if (disposed) return; weatherLocationRequest?.controller.abort(); clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); pauseThreadUpdates(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
   back() { const top = sheets.top(); if (top) { top.now(); return true; } return false; },
-  async settingsPanel(host, current = () => true) {
+  async settingsPanel(host, current = () => true, page = "") {
     await ready; if (disposed || !current()) return;
+    if (page === "local") return showPanel("local", null, "", host);
     nativeSettings = { fw: host, current };
     sheets.openEl($("settings-dialog"), { framework: host, onClose: () => { nativeSettings = null; } });
     try { await refreshHealth(); if (!current() || disposed) return; if (state.health?.storage?.ready) await loadSettings(); }

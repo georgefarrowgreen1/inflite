@@ -168,6 +168,24 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       const nonce = crypto.randomUUID();
       return new Response(request.method === 'HEAD' ? null : hivePage(nonce), { headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'` } });
     }
+    // Keep the document policy unchanged. Only the downloader can reach the
+    // weight host, and only the local engine can compile WASM. Both worker
+    // entry points go through the same administrator check as Hive itself.
+    if (['GET', 'HEAD'].includes(request.method) && ['/hive/local/download.js', '/hive/local/engine.js'].includes(url.pathname)) {
+      const asset = await env.ASSETS.fetch(request);
+      if (asset.status !== 200) {
+        asset.body?.cancel().catch(() => {});
+        return json({ error: 'Hive Local is unavailable.' }, 503);
+      }
+      const engine = url.pathname.endsWith('/engine.js');
+      const policy = engine
+        ? "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'"
+        : "script-src 'self'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co";
+      return new Response(request.method === 'HEAD' ? null : asset.body, { headers: {
+        ...headers, 'Content-Type': 'text/javascript; charset=utf-8',
+        'Content-Security-Policy': API_CSP + '; ' + policy,
+      } });
+    }
     if (['GET', 'HEAD'].includes(request.method) && ['/hive/assets/app.js', '/hive/assets/style.css'].includes(url.pathname)) {
       const response = await env.ASSETS.fetch(request);
       if (request.method==='HEAD') response.body?.cancel().catch(()=>{});

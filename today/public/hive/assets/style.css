@@ -2532,3 +2532,95 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .composer:focus-within { border-color: var(--hive-accent); }
 .hive-app .composer #prompt { caret-color: var(--hive-accent); }
 @media (min-width: 900px) { .hive-app .message:not(.user) .message-content > :is(p,ul,ol) { max-width: 72ch; } }
+
+/* The Local sheet uses the same surfaces as conversation tools. */
+.hive-app .local-tool,
+.hive-app .local-tool :is(section, #local-result) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+}
+.hive-app .local-tool [hidden] { display: none !important; }
+.hive-app .local-tool :is(.field-help, h3) { margin: 0; }
+.hive-app .local-tool .field-help { font-size: 14px; line-height: 1.45; }
+.hive-app .local-intro,
+.hive-app .local-line { display: flex; align-items: center; gap: 12px; }
+.hive-app .local-intro img { flex: none; }
+.hive-app .local-intro h3 { font-size: 18px; letter-spacing: -.02em; }
+.hive-app .local-line { flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.hive-app .local-line label { font-weight: 600; }
+.hive-app .local-line span { color: var(--hive-muted); font-variant-numeric: tabular-nums; }
+.hive-app .local-card {
+  display: grid; gap: 10px; padding: 16px;
+  background: var(--hive-inset); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-group-radius); box-shadow: var(--hive-inset-shadow);
+}
+.hive-app .local-tool a { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 3px; }
+.hive-app .local-tool progress { display: block; width: 100%; accent-color: var(--hive-accent); }
+.hive-app .local-tool #local-status:empty { display: none; }
+.hive-app .local-tool .local-error { color: var(--hive-danger); }
+.hive-app .local-modes {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  background: var(--hive-control); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-group-radius); padding: 3px;
+}
+.hive-app .local-modes button {
+  flex: 1 0 auto; display: block; padding: 6px 8px; min-height: 44px;
+  font-size: 14px; border-radius: var(--hive-pill-radius);
+  background: transparent; box-shadow: none; color: var(--hive-muted); border: 1px solid transparent;
+}
+.hive-app .local-modes [aria-pressed=true] {
+  background: var(--hive-surface); color: var(--hive-text);
+  box-shadow: var(--hive-inset-shadow); border-color: var(--hive-border); font-weight: 600;
+}
+.hive-app .local-tool textarea {
+  width: 100%; min-width: 0; resize: vertical; min-height: 90px; font-size: 16px;
+  line-height: 1.45; padding: 12px 14px; color: var(--hive-text);
+  background: var(--hive-inset); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-row-radius); margin: -6px 0 0;
+  -webkit-user-select: text !important; user-select: text !important;
+}
+.hive-app .local-tool :is(button,summary) { min-height: 44px; }
+.hive-app .local-tool :is(.primary-button, #local-stop) { display: flex; align-items: center; justify-content: center; text-align: center; }
+.hive-app .local-tool summary { cursor: pointer; line-height: 1.5; padding-block: 11px; font-weight: 600; }
+.hive-app .local-tool details { border-top: 1px solid var(--hive-border); }
+.hive-app .local-legal { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 14px; }
+.hive-app .local-legal a { display: flex; align-items: center; min-height: 44px; }
+.hive-app .local-tool .local-modes button { flex: 1 1 0; text-align: center; justify-content: center; font-size: 15px; }
+.hive-app .local-tool .local-line select {
+  flex: 0 1 auto; width: auto; max-width: 78%; min-height: 44px;
+  border-radius: var(--hive-pill-radius); padding-inline: 14px 24px; font-size: 16px;
+}
+.hive-app .local-input { gap: 0; padding: 6px 12px 8px; }
+.hive-app .local-input:focus-within { border-color: var(--hive-accent); }
+.hive-app .local-input #local-text {
+  margin: 0; border: 0; outline: none; background: transparent; box-shadow: none;
+  padding: 6px 0; resize: none; font-size: 16px; height: 108px;
+}
+.hive-app #local-count { margin-inline-start: auto; font-size: 13px; }
+.hive-app .local-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.hive-app .local-examples button { border-radius: var(--hive-pill-radius); font-size: 14px; flex: 1 0 auto; text-align: center; justify-content: center; padding: 8px 12px; }
+.hive-app .local-privacy { display: flex; align-items: flex-start; gap: 8px; }
+.hive-app .local-privacy svg { flex: none; width: 18px; height: 21px; }
+.hive-app .local-list { padding: 0 14px; gap: 0; }
+.hive-app .local-list > * + * { border-top: 1px solid var(--hive-border); }
+.hive-app .local-item, .hive-app .local-pref { display: flex; gap: 6px 10px; align-items: center; justify-content: space-between; padding: 12px 0; }
+.hive-app .local-pref { min-height: 54px; font-size: 15px; font-weight: 500; }
+.hive-app .local-item { flex-wrap: wrap; }
+.hive-app .local-item div { flex: 1 1 140px; overflow-wrap: anywhere; }
+.hive-app .local-item strong { font-size: 16px; }
+.hive-app .local-item .field-help { margin-top: 3px; font-size: 13px; }
+.hive-app .local-item button { font-size: 14px; border-radius: var(--hive-pill-radius); padding: 6px 12px; }
+.hive-app #local-total { font-variant-numeric: tabular-nums; color: var(--hive-accent); }
+.hive-app #local-find input { width: 100%; margin-top: 6px; min-height: 44px; font-size: 16px; }
+.hive-app .local-pref input[role=switch] {
+  appearance: none; -webkit-appearance: none; background: var(--hive-control); border: 1px solid var(--hive-border);
+  border-radius: 99px; width: 46px; height: 28px; flex: none; margin: 0; padding: 2px; min-height: 0; cursor: pointer;
+}
+.hive-app .local-pref input[role=switch]::before {
+  content: ""; display: block; width: 22px; height: 22px; background: var(--hive-text);
+  box-shadow: 0 1px 4px #0003; border-radius: 50%;
+}
+.hive-app .local-pref input[role=switch]:checked { background: var(--hive-accent); }
+.hive-app .local-pref input[role=switch]:checked::before { transform: translateX(18px); background: var(--hive-surface); }
+.hive-app .local-pref input[role=switch]:focus-visible { outline: 2px solid var(--hive-accent); outline-offset: 3px; }

@@ -284,3 +284,16 @@ test('system identifiers cannot inherit object-prototype names and invalid nativ
  assert.equal((await f.provider.search('forged')).some(r=>r.title==='Reply forged'),false);assert.equal((await f.provider.search('malformed')).some(r=>r.title==='Schedule malformed'),false);
  f.commands.destroy();
 });
+
+test('Hive Local is an admin-only workspace command with no payload', async () => {
+  const {provider, F, calls, commands} = await fixture();
+  F.session.apps.hive = true;
+  const action = (await provider.search('proofread')).find(item => item.title === 'Hive Local');
+  assert.ok(action);
+  assert.equal(calls.length, 0);
+  await action.run();
+  assert.deepEqual(calls,[['intent','hive','local',undefined]]);
+  F.session.view.apps.mail = false;
+  assert.ok(!(await provider.search('proofread')).some(x=>x.title==='Hive Local'));
+  commands.destroy();
+});
