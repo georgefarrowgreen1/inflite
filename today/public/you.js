@@ -25,6 +25,12 @@
 import { previewWallpaper, wallpaperPreference, setWallpaper, bubbleColours, wallpaperColour, setWallpaperColour } from "/roof/wallpaper.js";
 import { esc, G } from "/cards.js";
 
+import { APPS as settingApps, panels, editorRoute, appFields } from "/settings-index.js";
+import { panelHTML, bindPanel } from "/settings-panel.js";
+
+const availablePanels = ctx => panels(ctx.frame?.session?.apps,ctx.view?.apps?.mail,ctx.files);
+const sectionKey = ctx => (ctx.section||"").replace(/^settings(?:-|$)/,"");
+let panelVisit;
 const LEVELS = [["do", "Do"], ["suggest", "Suggest"], ["quiet", "Quiet"]];
 const APPS = [["today", "Today"], ["chat", "Chat"], ["weather", "Weather"], ["fitness", "Fitness"], ["markets", "Markets"], ["mail", "Mail"]];
 const ABOUT_PAGES = [
@@ -40,13 +46,16 @@ function liveVersions(root, ctx) {
   if (Date.now() - liveAt < 60e3) return;
   liveAt = Date.now();
   const signal = AbortSignal.any([ctx.frame.signal, AbortSignal.timeout(12000)]);
-  Promise.all(Object.entries(LIVE_PATH).map(([k, p]) => fetch(`${p}version`, { cache: "no-store", credentials: "same-origin", signal })
+  Promise.all(Object.entries(LIVE_PATH).filter(([app])=>!["mail","hive"].includes(app)||ctx.view.apps?.mail===true).map(([k, p]) => fetch(`${p}version`, { cache: "no-store", credentials: "same-origin", signal })
     .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.build) LIVE[k] = String(j.build); }, () => {}))).then(() => { if (root.isConnected && current(ctx)) paint(root, ctx); });
 }
 // (each row's leading icon: a symbol on a colour, as Settings has, or the app's own icon)
 const sv = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GL = {
   bell: G.bell, sun: G.sun, info: G.info,
+  lock:sv('<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>'),
+  links:sv('<path d="m10 13 4-4m-3-3 1.7-1.7a5 5 0 0 1 7 7L17 14m-4 4-1.7 1.7a5 5 0 0 1-7-7L7 10"/>'),
+  units:sv('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>'),
   shield: sv('<path d="M12 3 4.5 6v5.5c0 4.8 3 7.8 7.5 10 4.5-2.2 7.5-5.2 7.5-10V6z"/><path d="m9 12 2 2 4-4"/>'),
   devices: sv('<rect x="3" y="4" width="14" height="11" rx="2"/><path d="M7 19h5m-2-4v4"/><rect x="15" y="10" width="6" height="11" rx="1.5"/>'),
   moon: sv('<path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/>'),
@@ -68,7 +77,7 @@ const current = (ctx) => ctx.current?.() !== false && ctx.active?.() !== false;
 const Y = { rules: null, notify: null, devices: null, sub: null };
 let drawing = null;
 const accountSection = section => /^(?:settings-)?account(?:-(profile|security|data|confirm|units|appearance|notify-inflight))?$/.exec(section || "");
-export function releaseAccount() { document.getElementById("you")?.querySelector("inflite-settings-account")?.remove(); }
+export function releaseAccount() { panelVisit?.abort(); document.getElementById("you")?.querySelector("inflite-settings-account")?.remove(); }
 export function forgetYou() { releaseAccount(); Y.rules = Y.notify = Y.devices = Y.sub = null; Y.synced = Y.notHere = Y.everyLost = false; drawing = null; }
 
 // This Phone's switch: the account's word (the view's push.on: notifications wanted, said on any device), unless it was
@@ -94,16 +103,22 @@ export async function drawYou(root, ctx) {
   if (!root || !ctx?.view || !current(ctx)) return;
   // (drawn at once with what's known, then again as each answer comes)
   paint(root, ctx);
-  if (accountSection(ctx.section) || aboutPage(ctx.section)) return;
+  const category = ctx.section == null ? "notifications" : categoryFor(ctx.section);
+  if (accountSection(ctx.section) || aboutPage(ctx.section) || !["notifications","devices","personalise"].includes(category)) return;
+  if (category==="personalise") {
+    const rules=await ctx.call("/api/rules").catch(e=>ctx.missing(e)?false:null);
+    if(current(ctx)){Y.rules=rules;paint(root,ctx);}
+    return;
+  }
   const ask = (path) => ctx.call(path).catch((e) => (ctx.missing(e) ? false : null));
   const sub = await ctx.sub().catch(() => null);
   if (!current(ctx)) return;
   Y.sub = sub;
   const dev = sub && ctx.device?.() ? `?device=${encodeURIComponent(ctx.device())}` : "";
-  const run = (drawing = Promise.all([ask("/api/rules"), ask("/api/notify"), ctx.hub ? ask(`/api/devices${dev}`) : Promise.resolve(false)]));
-  const [rules, notify, devices] = await run;
+  const run = (drawing = Promise.all([category==="notifications"?ask("/api/notify"):Y.notify, ctx.hub ? ask(`/api/devices${dev}`) : Promise.resolve(false)]));
+  const [notify, devices] = await run;
   if (drawing !== run || !current(ctx)) return;
-  Y.rules = rules; Y.notify = notify; Y.devices = devices && typeof devices === "object" ? { ...devices, asked: !!dev } : devices;
+  Y.notify = notify; Y.devices = devices && typeof devices === "object" ? { ...devices, asked: !!dev } : devices;
   paint(root, ctx);
   // (this phone, as the account wants it, where the account hasn't it (the browser lost its subscription; a sign-in that
   // ended took the apps' rows): handed over again, quietly, once a visit; failing that, its row says so, and Get Every
@@ -218,27 +233,24 @@ function paint(root, ctx) {
       <strong>InFlite</strong> a <span class="settings-company-logo" role="img" aria-label="gfg"></span> company
     </footer>`;
   const link = (action, title, description, lead = "") => go(`data-setting="${action}"`, title, description, "", lead);
-  const options = ctx.frame?.session?.apps || {};
-  const appSettings = [
-    ["hive", "Hive", "AI connection, allowances, memory and cloud environments"],
-    ["weather", "Weather", "Units, forecasts, commute and solar"],
-    ["fitness", "Fitness", "Training zones, units, devices and providers"],
-    ["markets", "Markets", "Live prices and portfolio notifications"],
-    ["chats", "Chats", "Delivery, location and privacy"],
-    ["mail", "Mail", "Addresses, signature and incoming mail"],
-  ].filter(([app]) => !["mail","hive"].includes(app) || admin)
-   .map(([app, name, description]) => link(app, name, description, appIc(app === "chats" ? "chat" : app))).join("");
-  const shortcuts = [
-    ["weather","forecast","Forecast detail"], ["weather","solar","Solar panels"], ["weather","commute","Commute"],
-    ["weather","best","Best times for activities"], ["weather","arrange","Weather card order"],
-    ["fitness","numbers","Training zones and personal numbers"], ["fitness","units","Fitness units and maps"],
-    ["fitness","nights","Sleep and daily check-in"], ["fitness","devices","Fitness devices, Garmin and Strava"],
-    ["chats","location","Chat location sharing"], ["mail","signature","Email signature"],
-    ["mail","unknown","Unknown email addresses"]
-  ].filter(([app]) => options[app] && (!["mail","hive"].includes(app) || admin)).map(([app,page,title]) =>
-    go(`data-editor="${app}" data-page="${page}"`,title,({chats:"Chats",mail:"Mail",weather:"Weather",fitness:"Fitness"})[app])
-  ).join("");
+  const available=availablePanels(ctx), key=sectionKey(ctx), editor=editorRoute(key,available);
+  const selectedApp=available.find(([app])=>app===(editor?.[0]||(key==="fitness-units"?"fitness":key)));
+  const appSettings = available.map(([app,{name,sub,icon}])=>link(app,name,sub,appIc(icon))).join("");
+  const shortcuts = available.map(([app,{editors,name}])=>[
+    ...(editors||[]).map(([page,title,hint])=>go(`data-editor="${app}" data-page="${page}"`,title,name+" · "+hint)),
+    ...appFields(app).map(title=>go(`data-setting="${app}" data-shortcut`,title,name+" preferences"))
+  ].join("")).join("");
+  const to=(id,title,sub)=>`<a class="row go" href="/#settings=${id}">${tx(title,sub)}<span class="chev">${G.chev}</span></a>`;
+  const deviceStatus=typeof Notification==="undefined"?"Unavailable":({granted:"Allowed",denied:"Blocked",default:"Ask first"})[Notification.permission];
+  const findAlert = (id,title,hint)=>`<a class="row go" data-shortcut href="/#settings=${id}">${tx(title,hint)}<span class="chev">${G.chev}</span></a>`;
+  const quickSearch=!Y.notify ? findAlert("quiet","Quiet hours","Pause notifications overnight")+
+    (available.some(([app])=>app==="weather")?findAlert("notify-weather","Weather alerts","Rain, official warnings and morning briefing"):""):"";
+  const landing=sec("youOverview","",to("personalise","Appearance & Today","Personalise your daily view")+
+    to("units","Units & region","Set defaults and adjust individual apps")+
+    to("notifications","Notifications","Delivery, quiet hours and email")+
+    to("connections","Connections","Review which apps work together"));
   const groups = [
+    ["overview","Preferences","","",landing],
     ["account", "Account & security", "Profile, sign-in and personal data", "shield", sec("youIdentity", "", [
       link("profile","Edit profile","Name, photo and handle"),
       link("security","Security","Password, passkeys, sessions, app access and activity"),
@@ -247,11 +259,18 @@ function paint(root, ctx) {
     ].join(""))],
     ["personalise", "Appearance & Today", "Colours, Liquid Glass and your daily view", "sun",
       sec("youPersonal", "", [link("appearance","Appearance","Theme, palette, Orbs wallpaper and Liquid Glass"),
-        link("units","Weather units","Temperature, wind, rain, pressure and clock"),
+        to("units","Units & region","Manage measurement defaults"),
         ctx.life ? link("customise","Customise Today","Sections and card order") : ""].join("")) + FOLDERS.rules],
     ["notifications", "Notifications", "Quiet hours, morning briefing and alerts", "bell",
-      (sections.youNotify || "") + (sections.youApps2 || "") + sec("youEmail", "", link("emails","Email preferences","Account and app email notifications"))],
-    ["apps", "Apps & connections", "App preferences and calendars", "apps",
+      (sections.youNotify || "") + (sections.youApps2 || "") + sec("youEmail", "", quickSearch+link("emails","Email preferences","Account and app email notifications"))],
+    ["privacy","Privacy & permissions","Data and access","lock",
+      sec("youPrivacy","",to("account-data","Your data","Export information or manage your account")+
+      to("connections","App permissions","Control how apps work together on this device")+
+      to("devices","Notification access","This browser · "+deviceStatus)+
+      to("about-privacy","Privacy notice","How InFlite handles your information"))],
+    ["connections","Connections","App permissions and services","links", ""],
+    ["units","Units & region","Measurements and time","units",""],
+    ["apps", "Apps & connections", "All your apps", "apps",
       sec("youPreferences","App preferences",appSettings + shortcuts) + (ctx.life ? sec("youConnections","Connections",
         link("calendars","Connected calendars","Subscriptions and imports")) : "")],
     ["devices", "Devices", "Saved devices and notification delivery", "devices",
@@ -259,7 +278,15 @@ function paint(root, ctx) {
       (sections.youDevices || sec("youDeviceInfo","",row("devices","Other notification devices",Y.devices === null ? "Checking your devices…" : "None listed")))],
     ["about", "About InFlite", "App versions, privacy and support", "info", FOLDERS.versions]
   ];
-  const selected = account ? "account" : categoryFor(ctx.section);
+  const selected = account ? "account" : selectedApp?.[0] || categoryFor(ctx.section);
+  const dedicated=!!selectedApp || selected==="connections" || selected==="units";
+  const app=selectedApp?.[1];
+  const detailTitle=app?.name || (selected==="connections"?"Connections":"Units & region");
+  const feature=dedicated?`<section class="settings-detail settings-feature" data-panel="${selected}">
+    <div class="sp-heading">${app?appIc(app.icon):ic(selected==="connections"?"every":"units","grey")}
+    <div><span>${app?"Apps":"General"}</span><h2>${esc(detailTitle)}</h2></div></div>
+    ${panelHTML(selected,ctx,available)}</section>`:"";
+  panelVisit?.abort();panelVisit=new AbortController();
   const previous = root.querySelector('.settings-search input');
   const sameVisit = root.dataset.settingsOwner === String(u.id) && root.dataset.settingsSection === (ctx.section || "");
   const query = sameVisit ? previous?.value || "" : "";
@@ -267,9 +294,15 @@ function paint(root, ctx) {
   root.dataset.settingsOwner = u.id;
   root.dataset.settingsSection = ctx.section || "";
   root.toggleAttribute("data-about-page", !!about);
-  const currentCategory = selected || (matchMedia("(min-width: 900px)").matches ? "account" : null);
-  const nav = groups.map(([key,title,sub,icon]) =>
-    `<a class="row go settings-category" href="/#settings=${key}" data-category="${key}" ${currentCategory === key ? 'aria-current="page"' : ""}>${ic(icon,"grey")}${tx(title,sub)}<span class="chev">${G.chev}</span></a>`).join("");
+  const currentCategory = selected || "overview";
+  const category=(id,title,lead)=>
+    `<a class="row go settings-category" href="/#settings=${id}" data-category="${id}" ${currentCategory === id ? 'aria-current="page"' : ""}>${lead}${tx(title)}<span class="chev">${G.chev}</span></a>`;
+  const navGroup=(label,rows)=>rows?`<h2 class="sp-nav-label">${label}</h2><div class="group glass icons">${rows}</div>`:"";
+  const nav=navGroup("General",["account","personalise","units","notifications","privacy","connections","devices","about"].map(id=>{
+    const [,title,,symbol]=groups.find(([k])=>k===id);
+    return category(id,title,ic(symbol,"grey"));
+  }).join(""))+navGroup("Apps",available.filter(([,spec])=>!spec.admin).map(([id,spec])=>category(id,spec.name,appIc(spec.icon))).join(""))+
+    navGroup("Administration",available.filter(([,spec])=>spec.admin).map(([id,spec])=>category(id,spec.name,appIc(spec.icon))).join(""));
   const details = groups.map(([key,title,, ,html]) =>
     `<section class="settings-detail" data-group="${key}" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${html}</section>`).join("");
   const detailNav = about ? `<a class="settings-back settings-document-back" href="/#settings=about"><span aria-hidden="true">‹</span> About InFlite</a>` : account ? `<header class="settings-account-bar">
@@ -281,8 +314,8 @@ function paint(root, ctx) {
     <h2 id="settings-document-title" tabindex="-1">${esc(about[1])}</h2><div class="settings-document-body"></div></section>` : "";
   root.innerHTML = `<div class="settings-sidebar">
     ${sections.youAccount}<label class="settings-search">${sv('<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>')}<input type="search" aria-label="Search settings" placeholder="Search settings" autocomplete="off"></label>
-    <nav class="group glass icons" aria-label="Settings categories">${nav}</nav></div>
-    <div class="settings-content">${detailNav}${documentPage}${details}<p class="settings-empty" role="status" hidden>No matching settings</p></div>`;
+    <nav aria-label="Settings categories">${nav}</nav></div>
+    <div class="settings-content">${detailNav}${documentPage}${feature}${details}<p class="settings-empty" role="status" hidden>No matching settings</p></div>`;
   const doc = root.querySelector(".settings-document");
   if (doc) mountAboutDocument(doc.querySelector(".settings-document-body"), about, ctx);
   if (account) {
@@ -317,9 +350,11 @@ function paint(root, ctx) {
     const words = input.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     root.toggleAttribute("data-filtering", !!words.length);
     const frame = root.querySelector("inflite-settings-account");
+    const panel = root.querySelector("[data-panel]");
+    if (panel) panel.hidden=!!words.length;
     if (frame) frame.hidden = !!words.length;
     if (doc) doc.hidden = !!words.length;
-    let count = doc && !doc.hidden ? 1 : 0;
+    let count = (doc && !doc.hidden || panel && !panel.hidden) ? 1 : 0;
     for (const section of root.querySelectorAll('[data-group]')) {
       const key = section.dataset.group, title = section.getAttribute('aria-label');
       let any = false;
@@ -327,19 +362,27 @@ function paint(root, ctx) {
         let hits = 0;
         for (const item of block.querySelectorAll('.row')) {
           const line = [title,block.querySelector('.you-h')?.textContent,item.textContent].join(' ').toLocaleLowerCase();
-          item.hidden = (!words.length && !!item.dataset.editor) || !words.every(word => line.includes(word));
+          item.hidden = (!words.length && item.matches("[data-editor],[data-shortcut]")) || !words.every(word => line.includes(word));
           if (!item.hidden) hits++;
         }
         block.hidden = !hits || !!frame && !words.length && key === "account";
         any ||= !!hits;
       }
-      section.hidden = words.length ? !any : !!doc || key !== (selected || 'account');
+      section.hidden = words.length ? !any || key==="overview" : !!doc || dedicated || key !== (selected || "overview");
       if (!section.hidden) count++;
     }
     root.dataset.detail = selected ? "true" : "false";
     root.querySelector('.settings-empty').hidden = count > 0;
   }
   filter();
+  const panel=root.querySelector("[data-panel]");
+  if(panel)bindPanel(panel,{...ctx,alertsSaved:next=>{Y.notify=next;},signal:AbortSignal.any([ctx.frame.signal,panelVisit.signal])});
+  const activeLink=root.querySelector('[data-category][aria-current]');
+  if(activeLink && !sameVisit && matchMedia("(min-width: 900px)").matches){
+    const sidebar=root.querySelector(".settings-sidebar");
+    const offset=activeLink.getBoundingClientRect().bottom-sidebar.getBoundingClientRect().bottom;
+    if(offset>0)sidebar.scrollTop+=offset+18;
+  }
   input.addEventListener("input", filter);
   if (focused === previous && previous) {
     input.focus({preventScroll:true});
@@ -358,8 +401,11 @@ function paint(root, ctx) {
     if (key === 'calendars' || key === 'customise') return ctx.life(key);
     if (key === 'emails') return emailPreferences(root,ctx);
     if (key === 'appearance') return appearance(ctx);
-    if (key === 'units' && options.weather) return ctx.editApp('weather',b,'units');
-    if (["weather","fitness","markets","chats","mail","hive"].includes(key)) return ctx.editApp(key,b);
+    if (available.some(([app])=>app===key)) {
+      if(input.value){input.value="";filter();}
+      return ctx.go("/#settings="+key);
+    }
+    if (["profile","security","data"].includes(key)) return ctx.go("/#settings=account-"+key);
     ctx.openAccount(key);
   });
 }
@@ -395,9 +441,9 @@ const FOLDERS = { rules: "", versions: "" };
 function categoryFor(section) {
   const key = (section || "").replace(/^settings-/, "");
   if (aboutPage(section)) return "about";
-  if (["notifications","account","about","devices","apps","personalise"].includes(key)) return key;
+  if (["privacy","connections","units","notifications","account","about","devices","apps","personalise"].includes(key)) return key;
   if (["quiet","phone","notify","notify-weather","notify-mail","markets-alerts","emails"].includes(key)) return "notifications";
-  if (["weather","fitness","chats","mail","markets","hive","calendars","sharing"].includes(key)) return "apps";
+  if (Object.hasOwn(settingApps,key.split("-")[0]) || ["calendars","sharing"].includes(key)) return "apps";
   if (["appearance","customise","rules","units"].includes(key)) return "personalise";
   if (key === "versions") return "about";
   if (key === "signout" || key === "module") return "account";
@@ -766,9 +812,11 @@ export async function goTo(root, ctx, id, drawn) {
   if (key === "emails") return emailPreferences(root,ctx);
   if (["module","account-security"].includes(key)) return ctx.security?.();
   if (key === "notify-mail") return openMailNotifyFrom(ctx);
-  if (["weather","fitness","chats","markets","mail","hive"].includes(key)) return ctx.editApp(key);
+  const editor=editorRoute(key,availablePanels(ctx));
+  if(editor)return ctx.editApp(editor[0],null,editor[1]||null);
+  if(["calendars","customise"].includes(key))return ctx.life?.(key);
   if (key === "appearance") return appearance(ctx);
-  if (key === "units") return ctx.frame.session.apps.weather ? ctx.editApp("weather",null,"units") : ctx.openAccount("units");
+
   if (key === "about" || key === "versions") liveVersions(root,ctx);
   if (["quiet","phone","notify","signout"].includes(key)) {
     await drawn;

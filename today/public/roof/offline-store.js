@@ -63,7 +63,7 @@ export async function openOfflineStore(owner,{signal}={}){
   check();const candidate=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);check();
   const t=db.transaction('key','readwrite'),settled=done(t),store=t.objectStore('key');let key=await req(store.get('main'));if(!key){key=candidate;store.put(key,'main')}await settled;check();
   localStorage.setItem(name,'1');
-  const encode=async value=>{const iv=crypto.getRandomValues(new Uint8Array(12)),blob=value.file,meta={...value,file:undefined};const data=await new Blob([JSON.stringify(meta),'\n',...(blob?[blob]:[])]).arrayBuffer();check();return {iv,data:await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(owner)},key,data)}};
+  const encode=async value=>{const iv=crypto.getRandomValues(new Uint8Array(12)),blob=value.file,meta={...value,file:undefined};const head=JSON.stringify(meta)+'\n',data=blob?await new Blob([head,blob]).arrayBuffer():new TextEncoder().encode(head);check();return {iv,data:await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(owner)},key,data)}};
   const decode=async row=>{const data=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:new TextEncoder().encode(owner)},key,row.data));check();const end=data.indexOf(10);if(end<0)throw Error('Offline work could not be read.');const v=JSON.parse(new TextDecoder().decode(data.subarray(0,end)));if(v.kind==='upload')v.file=new File([data.subarray(end+1)],v.name,{type:v.mime});return v};
   return {close,
    async list(kind){check();const s=db.transaction('work').objectStore('work'),rows=await req(kind?s.index('kind').getAll(kind):s.getAll());return Promise.all(rows.map(decode))},

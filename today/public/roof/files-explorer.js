@@ -401,6 +401,11 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     const selected = filesLocation(next);
     if (!selected) return false;
     const changed = keyOf(selected) !== keyOf(location);
+    if (!visible && F.preference) {
+      mode=F.preference("files","view")||mode;
+      const order=F.preference("files","sort");
+      if(order && sort!==order){sort=order;resetPages({clearSelection:true});}
+    }
     visible = true; episode++;
     if (changed) { closePopups(); location = selected; query = ''; resetPages({ clearSelection: true }); if (selected.kind === 'drive' && selected.view === 'recent') sort = 'modified'; listing = { items: [], status: 'loading', capabilities: {} }; }
     if (typeof prefill === 'string' && clean(prefill, 160) !== query) { closePopups(); query = clean(prefill, 160); resetPages({ clearSelection: true }); }

@@ -63,3 +63,18 @@ export function createResumeState({ owner, signal, storage, now = Date.now } = {
   }
   return { targetFor, remember, restore, clear };
 }
+
+// Only browser layout choices and optional integrations belong here.
+export const storageKeyFor = (owner,app,key) => "ifl:display:v2:"+owner+":"+app+":"+key;
+export function localChoice(owner,app,key) {
+  try { return JSON.parse(localStorage.getItem(storageKeyFor(owner,app,key))); } catch { return null; }
+}
+export const settingsCatalog = () => import("../settings-index.js");
+export function recoverSettings(frame,owner) {
+  try {
+    if (localStorage.getItem("ifl:settings-pending:"+owner))
+      import("../settings-service.js").then(m=>{
+        if (!frame.signal.aborted && frame.session.view?.user?.id===owner) m.settingsService(frame);
+      }).catch(()=>{});
+  } catch {}
+}

@@ -2559,7 +2559,7 @@ for (const start of ['plain','high contrast']) test(`orb rendering loads on dema
 });
 
 test('old Connected Apps links land on app preferences and still offer calendar connections', async () => {
-  const { page, ctx, errors } = await open({ initialPath: '/?os=1#you=apps', waitForDay: false,
+  const { page, ctx, errors } = await open({ initialPath: '/?os=1#you=apps', waitForDay: false, hubApps: { fitness:true, calendar:true },
     intercept(route, { url }) {
       if (url.pathname === '/api/organise/calendars') return route.fulfill({ json: { calendars: [] } }).then(() => true);
       return false;
@@ -2571,6 +2571,7 @@ test('old Connected Apps links land on app preferences and still offer calendar 
     assert.equal(await page.locator('#sh-youfolder[open]').count(), 0);
     assert.equal(await apps.getByRole('button', { name: /Connected apps/ }).count(), 0);
     assert.equal(await apps.getByRole('button', { name: /Fitness Training zones/ }).isVisible(), true);
+    assert.equal(await apps.getByRole('button', { name: /Weather|Markets/ }).count(), 0, 'disabled apps have no settings actions');
 
     await page.evaluate(() => { location.hash = 'settings=sharing'; });
     await page.waitForFunction(() => document.documentElement.dataset.route === '/#settings=sharing', null, { timeout: 5000 });
@@ -4030,7 +4031,11 @@ test('a full dock replaces one favourite from shortcuts or Edit dock and support
     await choices.nth(1).click();
     await menu.waitFor({state:'detached'});
     assert.deepEqual(await order(),next);
-    await page.getByRole('button',{name:'Undo',exact:true}).click();
+    const undo=page.getByRole('button',{name:'Undo',exact:true});
+    await undo.waitFor();
+    assert.ok(await undo.evaluate(b=>Math.abs(b.getBoundingClientRect().y+b.offsetHeight/2-
+      (b.previousElementSibling.getBoundingClientRect().y+b.previousElementSibling.offsetHeight/2))<=1));
+    await undo.click();
     assert.deepEqual(await order(),initial);
 
     await showApps();
@@ -4342,4 +4347,141 @@ for (const width of [320,390,1366]) test('ride review uses actual hours, require
     assert.equal(writes.length,2);
     assert.deepEqual(errors,[]);
   } finally {await ctx.close()}
+});
+
+// The public shell, with versioned Account responses and no private app data.
+for (const width of [320,390,1440]) test("InFlite 6 settings stay in place at "+width+"px", async () => {
+  const owner=fixture('session').user.id, traffic=[];
+  const notify=structuredClone(fixture("notify"));
+  const defaults={weather:{wind:"mph",temp:"c",precip:"mm",clock:"24",pressure:"hpa"},fitness:{distance:"metric"}};
+  const docs=Object.fromEntries(Object.entries(defaults).map(([app,fields])=>[app,{
+    id:owner,app,contract:2,revision:2,defaults:fields,overrides:{},values:{...fields},
+    options:app==="weather"?{tune:true}:{ask:true,maps:"tap"}
+  }]));
+  const hubApps={weather:true,fitness:true,markets:true,calendar:true,notes:true,people:true,chats:true,mail:true,hive:true};
+  const {page,ctx,errors}=await open({width,scheme:width===390?'dark':'light',initialPath:'/#settings=weather',
+    waitForDay:false,viewApps:{mail:false},hubApps,beforeNavigate:async page=>{
+      page.setDefaultTimeout(5000);
+      page.on("request",r=>traffic.push(new URL(r.url()).pathname));
+      await page.route('**/api/notify',async route=>{
+        if(route.request().method()==="PATCH"){
+          const {weather}=route.request().postDataJSON();
+          assert.deepEqual(weather.place,{...notify.weather.places[0],rain:false});
+          Object.assign(notify.weather.places[0],weather.place);
+        }
+        await route.fulfill({json:notify});
+      });
+      await page.route('**/account/api/account/settings/*',async route=>{
+        const req=route.request(),app=new URL(req.url()).pathname.split('/').pop(),state=docs[app];
+        assert.equal(req.headers()['x-inflite-owner'],owner);
+        if(req.method()==="PATCH"){
+          const {scope,key,value,revision}=req.postDataJSON();
+          if (revision!==state.revision)return route.fulfill({status:409,json:{error:'Settings changed.'}});
+          if(scope==='default')state.defaults[key]=value;
+          else if(scope==='option')state.options[key]=value;
+          else if(value===null)delete state.overrides[key];
+          else state.overrides[key]=value;
+          state.values={...state.defaults,...state.overrides};state.revision++;
+        }
+        await route.fulfill({json:state});
+      });
+    }});
+  try{
+    const wind=page.locator('[data-domain=weather] select[data-choice=wind]');
+    await wind.waitFor();
+    await page.evaluate(()=>{window.settingsDocument=document});
+    const check=async()=>{
+      assert.ok(await page.evaluate(()=>document===window.settingsDocument&&document.documentElement.scrollWidth<=innerWidth+1));
+      assert.ok(await page.locator('.sp-title a').evaluateAll(els=>els.every(link=>{
+        const center=el=>el.getBoundingClientRect().top+el.getBoundingClientRect().height/2;
+        return Math.abs(center(link)-center(link.previousElementSibling))<=1;
+      })));
+    };
+    await check();
+    const rain=page.getByRole("switch",{name:"Rain starting soon for London"});
+    await rain.waitFor();
+    await save(page,'v6-weather-'+width,{fullPage:false});
+    await rain.uncheck();
+    await page.waitForFunction(()=>!document.querySelector('[data-alert="0"]')?.disabled);
+    assert.equal(notify.weather.places[0].rain,false);
+    assert.equal(notify.weather.places[0].warn,true);
+    assert.equal(await page.locator('[data-category=hive],[data-category=mail]').count(),0);
+    assert.equal(await wind.inputValue(),"");
+    await wind.selectOption('kn');
+    const undo=page.getByRole('button',{name:'Undo',exact:true});
+    await undo.waitFor();
+    assert.ok(await undo.evaluate(b=>Math.abs(b.getBoundingClientRect().y+b.offsetHeight/2-
+      (b.previousElementSibling.getBoundingClientRect().y+b.previousElementSibling.offsetHeight/2))<=1));
+    await undo.click();
+    await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.value==='');
+    assert.equal(docs.weather.values.wind,'mph');
+    if(width===390){
+      const revision=docs.weather.revision;
+      await ctx.setOffline(true);
+      await page.waitForFunction(()=>!navigator.onLine);
+      await wind.selectOption("kn");
+      await page.locator("[data-discard]").waitFor();
+      assert.equal(docs.weather.revision,revision);
+      await ctx.setOffline(false);
+      await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.value==='kn'&&!document.querySelector('[data-discard]'));
+      assert.equal(docs.weather.revision,revision+1);
+      assert.equal(docs.weather.values.wind,'kn');
+      // A second device changes the record before a queued edit reaches it.
+      await ctx.setOffline(true);
+      await page.waitForFunction(()=>!navigator.onLine);
+      await wind.selectOption("ms");
+      await page.locator("[data-discard]").waitFor();
+      docs.weather.revision++;
+      docs.weather.values.wind=docs.weather.overrides.wind="kmh";
+      await ctx.setOffline(false);
+      await page.getByText(/Your saved settings changed/).waitFor();
+      assert.equal(docs.weather.revision,revision+2);
+      assert.equal(docs.weather.values.wind,"kmh");
+      await page.locator("[data-discard]").click();
+      await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.value==='kmh'&&!document.querySelector('[data-discard]'));
+      assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith("ifl:settings-pending:"))),false);
+    }
+    await wind.selectOption("ms");
+    await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.disabled===false);
+    await page.getByRole("link",{name:"Edit defaults",exact:true}).click();
+    await page.locator('[data-panel=units] [data-domain=fitness] select').waitFor();
+    await wind.selectOption("kmh");
+    await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.disabled===false);
+    assert.equal(docs.weather.values.wind,"ms");
+    assert.equal(docs.weather.defaults.wind,"kmh");
+    await check();
+    const visit=async id=>{
+      await page.evaluate(key=>{location.hash="settings="+key},id);
+      await page.locator('[data-panel='+id+']').waitFor();
+    };
+    await visit("weather");
+    await wind.selectOption("");
+    await page.waitForFunction(()=>document.querySelector('select[data-choice=wind]')?.disabled===false);
+    assert.equal(docs.weather.values.wind,"kmh");
+    assert.ok(!traffic.some(p=>/\/(weather|fitness)\/roof\/(weather|fitness)\.js/.test(p)),"no app boot for settings");
+    const rides=page.locator('[data-choice=rides]');
+    await rides.uncheck();
+    await visit('fitness');await check();
+    assert.equal(await rides.isChecked(),false);
+    await visit('connections');await check();
+    await page.locator('[data-status=weather] small').filter({hasText:'Connected'}).waitFor();
+    assert.equal(await rides.isChecked(),false);
+    for(const id of ['calendar','people','notes','markets','chats']){await visit(id);await check();}
+    await visit("fitness");docs.fitness.revision++;
+    await page.locator('[data-choice=distance]').selectOption("imperial");
+    await page.locator('[data-reload]').click();
+    await page.waitForFunction(()=>document.querySelector('select[data-choice=distance]')?.disabled===false);
+    assert.equal(docs.fitness.values.distance,"metric");
+    await page.evaluate(()=>{location.hash='settings'});
+    await page.locator('[data-category=weather]').waitFor();
+    await page.locator(".ifl-toast").waitFor({state:"detached",timeout:8500});
+    await save(page,'v6-home-'+width,{fullPage:false});
+    const search=page.getByRole('searchbox',{name:'Search settings'});
+    await search.fill('wind speed');
+    await page.getByRole('button',{name:/Wind speed Weather/}).click();
+    await wind.waitFor();
+    await check();
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[window.__rejections,window.__csp]),[[],[]]);
+  }finally{await ctx.close();}
 });

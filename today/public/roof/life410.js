@@ -196,7 +196,7 @@ export async function createLifeTools(F,{system,files,organiseStore,today,editTo
    return planCalendarDraft(F,organiseStore,current,spec);
   });
   if(kind!=='files')choose('Link an item','link','Attach a file, person, note or event',async()=>{
-   const {linkItem}=await import('/organise/releases/4.35.1/links.js');
+   const {linkItem}=await import('/organise/releases/4.36.1/links.js');
    await linkItem(F,kind,{id:ref.id,store,current});
   });
   if(kind==='notes')choose(v.text.length+v.title.length>490?'Share excerpt in Chats':'Share in Chats','send','Review up to 500 characters and the recipient before sending',()=>F.send.send({words:(v.title+'\n\n'+v.text).slice(0,500),what:'note'}));

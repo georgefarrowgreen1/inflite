@@ -25,7 +25,7 @@ export function createHandoffs(F, { available, deliver, now = Date.now, timeoutM
   const owner = F.session.view?.user?.id;
   let record = null, dead = false;
   const live = () => !dead && !!owner && !F.signal.aborted && F.session.view?.user?.id === owner;
-  const allowed = (source, target, kind) => live() && available(source) && available(target) && pairAllowed(source, target, kind);
+  const allowed = (source, target, kind) => live() && available(source) && available(target) && pairAllowed(source, target, kind) && F.canShare?.(source,target)!==false;
   const valid = r => allowed(r.app, r.target, r.kind) && r === record && !r.controller.signal.aborted && !r.source.signal?.aborted && r.source.current?.() !== false && now() <= r.expires;
   const stop = () => { record?.controller.abort(); record = null; };
   F.signal.addEventListener("abort", stop, { once: true });
@@ -34,7 +34,7 @@ export function createHandoffs(F, { available, deliver, now = Date.now, timeoutM
       can: (target, kind) => allowed(app, target, kind),
       async send(target, kind, value) {
         const ready = () => !record && allowed(app, target, kind) && requester.active?.() === true && !requester.signal?.aborted && requester.current?.() !== false;
-        if (!ready()) return { ok: false, error: "Open the source app and try again." };
+        if (!ready()) return { ok: false, error: "Reopen the app and try again." };
         let r, timer;
         try {
           // Hive schemas are app code: ordinary shell startup never loads them.
@@ -42,8 +42,8 @@ export function createHandoffs(F, { available, deliver, now = Date.now, timeoutM
           if (!ready()) return { ok: false, cancelled: true };
           const payload = parse(app, target, kind, value);
           if (!payload) return { ok: false, error: "That app cannot use this item." };
-          r = record = { token: [...crypto.getRandomValues(new Uint32Array(4))].join("-"), app, source: requester, target, kind, payload, controller: new AbortController(), expires: now() + 60000 };
-          const result = await Promise.race([Promise.resolve().then(() => deliver(target, r.token, { signal: r.controller.signal, current: () => valid(r) })), new Promise(resolve => { timer = setTimeout(() => { r.controller.abort(); resolve({ ok: false, error: "The app took too long to open. Try again." }); }, timeoutMs); })]);
+          r = record = { token: crypto.randomUUID(), app, source: requester, target, kind, payload, controller: new AbortController(), expires: now() + 60000 };
+          const result = await Promise.race([Promise.resolve().then(() => deliver(target, r.token, { signal: r.controller.signal, current: () => valid(r) })), new Promise(resolve => { timer = setTimeout(() => { r.controller.abort(); resolve({ ok: false, error: "The app timed out. Try again." }); }, timeoutMs); })]);
           return live() && !r.controller.signal.aborted ? result : { ok: false, cancelled: true };
         } catch { return { ok: false, error: "Couldn’t finish. Try again." }; }
         finally { clearTimeout(timer); if (r) { r.controller.abort(); if (record === r) record = null; } }

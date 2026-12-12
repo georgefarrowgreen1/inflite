@@ -2157,3 +2157,96 @@ dialog.ifl-sheet[data-sheet=workspace-apps] { --ifl-lens-filter: url("#ifl-syste
   .ifl-nt-main:hover, .you-sec button.row:hover { background: var(--ifl-surface-2); }
 }
 @media (prefers-contrast:more) { .ifl-nt-row[data-fresh] .ifl-nt-card { border-inline-start: 3px solid currentColor; } }
+/* Settings · one column on phones, independent navigation on wide screens. */
+#you .sp-nav-label, #you .sp-heading div > span {
+  color: var(--text-2); font: 650 12px/1.3 var(--font); letter-spacing: .075em;
+  text-transform: uppercase; margin: 21px 12px 8px;
+}
+#you .settings-category { min-height: 55px; padding: 10px 16px; gap: 12px; }
+#you .settings-category .tx b { font-weight: 560; font-size: 16px; }
+#you .settings-category .ic, .sp-icon { height: 30px; width: 30px; flex: none; border-radius: 25%; }
+#you .settings-category .ic.grey, .sp-heading .ic.grey {
+  color: white; background: linear-gradient(150deg, var(--sp-color,#738091),color-mix(in srgb,var(--sp-color,#758493),black 22%));
+  box-shadow: inset 0 1px 1px #fff4,0 1px 3px #0001;
+}
+#you [data-category=personalise] { --sp-color:#9865ee }
+#you [data-category=notifications] { --sp-color:#ff5057 }
+#you [data-category=privacy] { --sp-color:#458aec }
+#you [data-category=devices] { --sp-color:#5d6ed2 }
+#you :is([data-category=connections],[data-panel=connections]) { --sp-color:#239e92 }
+#you [data-category=about] { --sp-color:#677383 }
+#you .settings-detail .row+.row:before { left: 18px; }
+#you .settings-detail .row:has(.ic,.sp-icon)+.row:before { left:60px; }
+#you .settings-detail a.row { text-decoration: none; }
+#you .sp-heading { display: flex; gap: 14px; align-items: center; padding: 4px 2px 0; margin-bottom: 17px; }
+#you .sp-heading div > span { display:block; margin:0 0 3px; }
+#you .sp-heading h2 { font: 700 clamp(26px,4vw,34px)/1.1 var(--font-d); letter-spacing: -.04em; margin: 0; }
+#you .sp-heading .ic { width: 54px; height: 54px; border-radius: 25%; flex: none; display:grid; place-items:center; }
+#you .sp-heading .ic svg { height: 30px; width: 30px; }
+#you .sp-block { margin-bottom: 16px; }
+#you .sp-title { padding: 0 9px; min-height:44px; display:flex; align-items:center; gap:8px; justify-content:space-between; }
+#you .sp-title h3 { font: 650 17px/1.25 var(--font); margin:0; letter-spacing:-.02em; }
+#you .sp-title a, #you .sp-notice button {
+  display:inline-flex; align-items:center; gap:3px; min-height:44px; color:var(--tint-text);
+  text-decoration:none; font:600 14px/1.25 var(--font); background:none; border:none; cursor:pointer;
+}
+#you .sp-title a .chev { display:flex; }
+#you .sp-title a svg { height:15px; width:15px; }
+#you .sp-block .group { border-radius: 23px; }
+#you .sp-block .row { padding:11px 18px; min-height:62px; gap:12px; }
+#you .sp-block .row .tx b { font-size:16px; font-weight:590; }
+#you .sp-block .row .val { font-weight:600; color:var(--tint-text); font-size:15px; }
+#you .sp-block .row .val svg { color:inherit; }
+#you .sp-block .row select { text-align-last:end; }
+#you .sp-block .you-foot { margin:8px 11px 0; font-size:13.5px; line-height:1.45; color:var(--text-2); }
+#you .sp-notice, #you .sp-loading { background:var(--ifl-glass-control); border-radius:22px; padding:16px 18px; margin-bottom:16px; }
+#you .sp-notice p { margin:6px 0 2px; line-height:1.45; color:var(--text-2); }
+#you .sp-notice button { padding:0 12px 0 0; }
+#you [data-domain][aria-busy=true] .row { opacity:.72; }
+#you .settings-detail [hidden] { display: none; }
+#you .settings-feature .row .tx small { text-wrap:pretty; }
+#you .settings-detail .row:focus-visible, #you .settings-category:focus-visible { outline:2px solid var(--tint-text); outline-offset:-3px; }
+@media (max-width:899px) {
+  #you[data-detail=true] .settings-sidebar { display:none; }
+  #you .settings-back:not(.settings-document-back) { margin-bottom:6px; }
+  #you .sp-heading .ic { width:42px; height:42px; }
+  #you .sp-heading div > span { display:none; }
+  #you .sp-heading { margin-bottom:11px; gap:12px; }
+  #you .sp-heading h2 { font-size:28px; }
+  #you .sp-block .row { padding:10px 15px; gap:10px; }
+  #you .sp-title { padding:0 6px; }
+  #you .sp-block .row .val { max-width:46%; }
+  #you .settings-category .tx b { font-size:16.5px; }
+}
+@media (min-width:900px) {
+  #you.view { max-width:1192px; grid-template-columns: minmax(276px,304px) minmax(0,1fr); gap:clamp(36px,5vw,78px); }
+  #you .settings-sidebar { top:calc(env(safe-area-inset-top,0px) + 88px); padding:3px 12px 12px 3px;
+    max-height:calc(100dvh - 130px - var(--ift-h,70px) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  #you .settings-sidebar nav > .group { background:none; box-shadow:none; border:0; overflow:visible; border-radius:0; }
+  #you .settings-sidebar nav > .group::before,#you .settings-sidebar nav > .group::after,
+  #you .settings-category::before,#you .settings-category .chev { display:none; }
+  #you .settings-category { border-radius:15px; min-height:46px; padding:8px 12px; margin-bottom:2px; }
+  #you .settings-category .tx b { font-size:15.5px; font-weight:525; }
+  #you .settings-category:hover { background:var(--ifl-glass-control); }
+  #you .settings-category[aria-current] { background:color-mix(in srgb,var(--tint) 22%,var(--ifl-glass-control)); }
+  #you .settings-category[aria-current] .tx b { font-weight:680; }
+  #you .settings-sidebar .you-me { min-height:66px; padding:12px; }
+  #you .settings-sidebar .you-ph { width:42px; height:42px; }
+  #you .settings-sidebar .you-me .tx b { font-size:16px; }
+  #you .settings-sidebar .you-sec { margin-bottom:12px; }
+  #you .settings-sidebar .settings-search { margin:0; position:sticky; top:0; z-index:2; background:var(--ifl-surface,var(--glass)); backdrop-filter:blur(24px); }
+  #you .settings-content { max-width:760px; width:100%; }
+  #you .settings-detail:not([data-group=about]) > h2 { font-size:30px; letter-spacing:-.035em; margin-bottom:20px; }
+  #you .sp-block .row { min-height:65px; padding-inline:20px; }
+}
+@media (max-width:360px) {
+  #you .sp-title h3 { font-size:15.5px; }
+  #you .sp-title a { font-size:13px; }
+  #you .sp-block .row { padding-inline:12px; gap:8px; }
+  #you .sp-block .row .tx b { font-size:15px; }
+  #you .sp-icon { width:26px; height:26px; }
+}
+#you [data-alerts]:not(:empty) + .row { border-top:1px solid var(--line); }
+.ifl-toast[data-app=settings].has-act { padding:6px 7px 6px 16px; gap:12px; }
+.ifl-toast[data-app=settings].has-act .ifm-note-tx { flex:1 1 auto; min-width:0; }

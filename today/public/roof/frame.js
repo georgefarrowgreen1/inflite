@@ -224,6 +224,9 @@ export function createFrame(opts = {}) {
 
   const F = {
     route: null,
+    preference: opts.preference,
+    allows: opts.allows,
+    canShare: opts.canShare,
     continuationTarget: () => opts.resume?.targetFor(reopenRoute(F.route), { y: scrollY, state: H.state }),
     signal: lifetime.signal,
     ui, toast,
@@ -750,6 +753,16 @@ export function createFrame(opts = {}) {
       ...(app === "weather" && opts.weatherPlans ? {
         weatherPlans: forecast => live() && (mine() || m.host?.visible) ? opts.weatherPlans(forecast) : null
       } : {}),
+      preference: key => live() ? opts.preference?.(app,key) : undefined,
+      onPreferences: fn => {
+        const owner=sess().view?.user?.id;
+        const changed = e => {
+          if (live() && isOn(app) && owner && owner===sess().view?.user?.id &&
+              e.detail?.app===app && e.detail?.owner===owner) fn();
+        };
+        window.addEventListener("inflite:settings-change",changed,{signal:m.controller.signal});
+        return () => window.removeEventListener("inflite:settings-change",changed);
+      },
       settings: opts.settings && (options => live() && (mine() || m.host?.visible) && opts.settings(app,options)),
       confirmIdentity: async (options = {}) => {
         const sheet = F.sheet.top(), route = F.route;
