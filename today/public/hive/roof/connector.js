@@ -3,5 +3,10 @@ export const connector = {
   sections: [["conversations", "Conversations", "/hive/#conversations"]],
   files: ["/hive/roof/connector.js", "/hive/roof/module.js", "/hive/roof/template.js", "/hive/roof/native.js", "/hive/assets/app.js", "/hive/assets/style.css", "/hive/roof/workspace.css", "/hive/roof/intent.js", "/hive/roof/repository-context.js"],
   lazy: ["/hive/roof/activity.js", "/hive/roof/handoffs.js", "/hive/roof/ride-watch.js", "/hive/roof/ride-watch-entries.js", "/hive/roof/follow-through.js", "/hive/roof/local-tool.js", "/hive/roof/local-model.js", "/hive/roof/local-router.js", "/hive/roof/local-storage.js"],
+  async resumeDownloads(signal) {
+    if (signal?.aborted) return;
+    const { watchWriting } = await import("./local-storage.js");
+    watchWriting(signal);
+  },
   shares: { screens: "Hive conversations" },
 };

@@ -2028,8 +2028,9 @@ function signedIn(view, { offline = false } = {}) {
     const host = F;
     accountTasks.idle(async () => {
       try {
-        const local = await import("/hive/roof/local-storage.js");
-        if (F === host && host.session.apps.hive && !host.signal.aborted) local.watchWriting(host.signal);
+        const { connectorOf } = await import("/roof/connectors.js");
+        const hive = await connectorOf("hive", host);
+        if (F === host && host.session.apps.hive && !host.signal.aborted) await hive?.resumeDownloads?.(host.signal);
       } catch {}
     });
   }
