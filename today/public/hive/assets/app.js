@@ -4,6 +4,7 @@ import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
+import { routeLocal, builtIn } from "../roof/local-router.js";
 import { appNames, localDataRequest, lookupHint } from "../roof/local-data.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
@@ -336,7 +337,14 @@ async function api(path, method = "GET", body, options = {}) {
   const epoch=state.epoch, request=privateRequest(options);
   try {
     const response = await fetch("/hive/api/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: request.signal });
-    let data; try { data = await response.json(); } catch { throw Error("Hive returned an unreadable response. Try again."); }
+    let data;
+    try { data = await response.json(); }
+    catch {
+      request.signal.throwIfAborted();
+      const error = Error("Hive returned an unreadable response. Try again.");
+      if (path === "local/data") error.status = response.status;
+      throw error;
+    }
     checkEpoch(epoch); inspectOwner(response, data, { health: path === "health" || path === "session" });
     if (!response.ok) { const e = Error(data.error || "Request failed."); e.code = data.code; e.requestId = data.requestId; e.status = response.status; throw e; }
     return data;
@@ -598,7 +606,7 @@ async function resolveReviewRepository(review) {
 const routingPreferences = import("../roof/local-storage.js").catch(() => null);
 let chatMode = "auto", automaticWriting = false, modeChosen = false;
 let localRun = null, chatEngine = null, activeLookup = null;
-let lookupEnabled = false;
+let localEnabled = false, lookupEnabled = false;
 const localTurns = [];
 function showChatMode() {
   for (const control of root.querySelectorAll("[data-chat-mode]")) {
@@ -635,7 +643,7 @@ function localMessageElement(turn) {
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
   const reading = turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
-  const badge = node("span", "message-status", turn.status === "running" ? reading : "Local");
+  const badge = node("span", "message-status", turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
   badge.dataset.status = turn.status;
   heading.append(node("span", "assistant-label", "Hive"), badge);
   assistant.append(heading);
@@ -659,7 +667,14 @@ function localMessageElement(turn) {
     source.prepend(icon);
     actions.append(source);
   }
-  if (turn.answer) actions.append(button("Copy answer", async () => {
+  if (turn.needsPlace && turn.input.clarify === "confirm") {
+    actions.append(button("Check Weather", () => {
+      if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
+      chooseChatMode("local");
+      const { clarify, ...confirmed } = turn.input;
+      void sendLocal(confirmed, turn);
+    }));
+  } else if (turn.answer) actions.append(button("Copy answer", async () => {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
   }));
@@ -684,15 +699,19 @@ function paintLocal(turn, latest = false) {
   }
   if (scroll) jumpToLatest(); else updateLatestControl();
 }
-async function readLocalApp(input, signal) {
+async function readLocalApp(input, signal, report) {
   const [storage, { localAppAnswer }] = await Promise.all([routingPreferences, import("../roof/local-answers.js")]);
   signal.throwIfAborted();
   const prefs = storage?.preferences();
   if (!prefs?.enabled) throw Error("disabled");
   if (!prefs.lookups) throw Error("lookups");
   return localAppAnswer(input, {
-    locate: approximateWeatherLocation, signal, units: input.app === "weather" ? storage.weatherUnits() : {},
-    read: body => api("local/data", "POST", body, { signal, timeout: 26000 }),
+    locate: approximateWeatherLocation, signal, report, units: input.app === "weather" ? storage.weatherUnits() : {},
+    read: (body, signal, timeout) => {
+      const current = storage.preferences();
+      if (!current.enabled || !current.lookups) throw Error("lookups");
+      return api("local/data", "POST", body, { signal, timeout });
+    },
   });
 }
 async function sendLocal(input, retry) {
@@ -706,34 +725,51 @@ async function sendLocal(input, retry) {
     $("prompt").value = "";
     saveDraft(); resizePrompt();
   }
-  turn.status = "running"; turn.error = "";
+  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", needsPlace:false });
+  const report = progress => {
+    if (!disposed && localRun === controller && !controller.signal.aborted) {
+      turn.progress = progress;
+      paintLocal(turn);
+    }
+  };
   paintLocal(turn, !retry); updateComposer();
   try {
     let result;
-    if (input.app) result = await readLocalApp(input, controller.signal);
+    if (input.app) result = await readLocalApp(input, controller.signal, report);
+    else if (input.instant) {
+      if (!(await routingPreferences)?.preferences().enabled) throw Error("disabled");
+      const answer = builtIn(input);
+      result = { text:answer.result, review:answer.review };
+    }
     else {
       const { createLocalChat } = await import("../roof/local-tool.js");
       controller.signal.throwIfAborted();
       chatEngine ??= createLocalChat();
-      result = await chatEngine.run(input, controller.signal);
+      result = await chatEngine.run(input, controller.signal, report);
     }
     controller.signal.throwIfAborted();
     turn.answer = result.text;
     turn.review = result.review;
     turn.source = result.source;
-    turn.status = "completed";
+    turn.needsPlace = result.needsPlace;
+    turn.status = result.partial ? "partial" : "completed";
   } catch (error) {
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
       error.message === "lookups" ? "Turn on Check InFlite data in Hive Local to use this lookup." :
+      error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
+      input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
+      input.app && error.name === "AbortError" ? appNames[input.app] + " took too long to respond. Try again." :
+      input.app && error.message === "unavailable" ? appNames[input.app] + " has no reliable data right now. Please try again later." :
       input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :
       chatEngine?.explain(error) || "Hive Local could not load. Nothing was sent to Web.";
   } finally {
     if (!disposed && localRun === controller) {
       localRun = activeLookup = null;
       paintLocal(turn); updateComposer();
-      $("toast").textContent = turn.answer ? "Local answer ready." : turn.error;
+      $("toast").textContent = turn.status === "partial" ? "Partial reply. Ask for a shorter answer." :
+        turn.answer ? "Local answer ready." : turn.error;
     }
   }
 }
@@ -764,7 +800,8 @@ function refreshLocalSettings() {
   void routingPreferences.then(storage => {
     if (disposed) return;
     const prefs = storage?.preferences();
-    lookupEnabled = !!(prefs?.enabled && prefs.lookups);
+    localEnabled = !!prefs?.enabled;
+    lookupEnabled = localEnabled && prefs.lookups;
     if (!lookupEnabled) activeLookup?.abort();
     updateComposer();
   });
@@ -786,8 +823,12 @@ function localRequest() {
   const previous = lastVisibleTurn();
   const completed = previous?.status === "completed" ? previous : null;
   if (direct) {
-    const lookup = localDataRequest(message, completed?.input);
+    const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
     if (lookup) return lookup;
+    if (message && message.length <= 1200) {
+      const route = routeLocal("auto", message);
+      if (["calculate","dates"].includes(route.task)) return { ...route, instant:true };
+    }
   }
   if (localWriter && (direct || automaticWriting && !state.context.length && !state.workspaceContext.length && !$("fitness-consent").checked && !state.codingContinuation && !state.codingRestart)) {
     const writing = localWriter(message, completed?.input?.app ? "" : completed?.answer || "");
@@ -801,6 +842,9 @@ function localRequest() {
   return /^(?:check tone|tone|check spelling|spell[ -]?check|proofread|find dates|extract dates|key sentences|summari[sz]e|title|calculate)\s*:/i.test(message)
     || /^calculate\s+[-+]?\d/i.test(message) ? message : null;
 }
+function needsLocalSetup(input) {
+  return input.app ? !lookupEnabled : input.instant ? !localEnabled : !localWriter;
+}
 function updateComposer() {
   if (weatherLocationRequest && !weatherLocationRequest.current()) weatherLocationRequest.controller.abort();
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
@@ -808,7 +852,7 @@ function updateComposer() {
   const intent = turnIntent();
   const request = localRequest(), local = request !== null;
   const onDevice = chatMode === "local";
-  const setupLocal = onDevice && typeof request === "object" && (request.app ? !lookupEnabled : !localWriter);
+  const setupLocal = onDevice && request !== null && typeof request === "object" && needsLocalSetup(request);
   const tooLong = onDevice && $("prompt").value.trim().length > 1200;
   showChatMode();
   const code = !local && hasPrompt && codeRequested(intent);
@@ -866,6 +910,7 @@ function updateComposer() {
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
   $("composer-hint").textContent = tooLong ? "Local supports up to 1,200 characters." :
     request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
+    request?.instant ? (setupLocal ? "Turn on on-device tools in Hive Local." : "On this device · No download needed") :
     setupLocal && !hasPrompt && lookupEnabled ? "Ask about InFlite data, or set up Writing to chat." :
     setupLocal ? "Install Writing in Hive Local to chat on this device." :
     onDevice ? (state.context.length || state.workspaceContext.length ? "Local ignores attachments. Use Web to include them." : "") :
@@ -1439,8 +1484,8 @@ async function sendMessage(event, { discuss = false } = {}) {
   if (local !== null) {
     if ($("send").disabled) return;
     if (typeof local === "string") await showPanel("local", $("send"), local);
-    else if (local.app ? !lookupEnabled : !localWriter) await showPanel("local", $("send"), "", null, true);
-    else if (local.app || local.text) await sendLocal(local);
+    else if (needsLocalSetup(local)) await showPanel("local", $("send"), "", null, true);
+    else if (local.app || local.text || local.instant) await sendLocal(local);
     return;
   }
   if (!$("prompt").value.trim()) return;
@@ -2800,7 +2845,8 @@ async function bootstrap() {
     if (disposed || state.epoch !== epoch) return;
     if (!modeChosen) chatMode = storage?.savedChatMode() || "auto";
     const prefs = storage?.preferences();
-    lookupEnabled = !!(prefs?.enabled && prefs.lookups);
+    localEnabled = !!prefs?.enabled;
+    lookupEnabled = localEnabled && prefs.lookups;
     window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
       state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();

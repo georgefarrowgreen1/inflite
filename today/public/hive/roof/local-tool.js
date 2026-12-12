@@ -5,7 +5,7 @@ import { builtIn, modes, routeLocal } from "./local-router.js";
 const errors = {
   storage: "This browser couldn’t keep all the files. Free up space or use a regular tab, then try again.",
   download: "The download stopped. Check your connection and try again. Complete parts are saved.",
-  missing: "The browser removed part of this download. Please download it again.",
+  missing: "Some files are missing. Open Downloads to resume or reinstall this tool.",
   integrity: "The files failed verification and were removed. Download again to continue.",
   busy: "Another tab is using this tool. Try again in a moment.",
   long: "Try a shorter passage. This one is too long for the tool.",
@@ -235,7 +235,9 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
           abort.throwIfAborted();
           if (input) await generate(pack, input, abort);
         } catch (error) {
-          if (["missing", "integrity"].includes(error.message)) await removed(pack);
+          // readWeights already discarded the missing part and any orphaned
+          // tail. Keep the verified prefix for Resume.
+          if (error.message === "integrity") await removed(pack);
           throw error;
         }
       });
@@ -394,7 +396,8 @@ export function createLocalChat() {
     engine?.terminate();
     engine = null;
   }
-  async function run(input, signal) {
+  async function run(input, signal, report = () => {}) {
+    signal.throwIfAborted();
     const prefs = preferences();
     if (!prefs.enabled) throw Error("disabled");
     if (input.text.length > maxInput) throw Error("long");
@@ -410,15 +413,35 @@ export function createLocalChat() {
         signal.throwIfAborted();
         if (!await entry(model)) throw Error("missing");
         signal.throwIfAborted();
-        if (!engine) {
+        // Mobile browsers can reclaim a previously loaded worker between
+        // turns. Only a failed warm worker gets one fresh attempt.
+        let result;
+        if (engine) {
+          report("Writing locally…");
+          try { result = await exchange(engine, input, "result", signal); }
+          catch (error) {
+            if (signal.aborted || error.message !== "engine") throw error;
+            release();
+            report("Restarting Hive Local…");
+          }
+        } else report("Loading on-device model…");
+        if (!result) {
+          signal.throwIfAborted();
           engine = new Worker("/hive/local/engine.js", { type:"module" });
           await exchange(engine, { load:model.id }, "ready", signal);
+          signal.throwIfAborted();
+          report("Writing locally…");
+          result = await exchange(engine, input, "result", signal);
         }
-        const result = await exchange(engine, input, "result", signal);
         signal.throwIfAborted();
         const review = reviewLocalAnswer(input.task, input.text, result.text);
         idle = setTimeout(release, 90000);
-        return { text:result.text, review };
+        const notes = [
+          result.partial && "Partial reply. Ask for a shorter answer.",
+          result.omitted && "The previous exchange was too long to include.",
+          review,
+        ];
+        return { text:result.text, review:notes.filter(Boolean).join(" "), partial:!!result.partial };
       } catch (error) {
         release();
         if (["missing","integrity"].includes(error.message)) {

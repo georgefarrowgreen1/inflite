@@ -3270,3 +3270,118 @@ test('Hive Local uses app data ahead of installed Writing and keeps it out of mo
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
 });
+
+test('Hive Local confirms a bare town, recovers one lookup and retries the same turn after going offline', async () => {
+  const t = await localFixture(390,true), p = t.page;
+  p.setDefaultTimeout(6500);
+  const calls = [];
+  t.fixture.overrides.set('POST local/data', ({reply,body}) => {
+    calls.push(body);
+    if (calls.length === 1) return reply({state:'location_required'});
+    if (calls.length === 2) return reply({error:'Try again'},503);
+    return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:'2026-12-12T22:44:00Z',
+      days:[{date:'2026-12-13',condition:'Light rain',highC:10,precipitationChance:80}]});
+  });
+  try {
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const ask = async text => {
+      await p.locator('#prompt').fill(text);
+      await p.locator('#send').click();
+    };
+    const turns = p.locator('[data-device]');
+    await ask('What’s the weather like tomorrow?');
+    await p.getByText(/Which town or UK postcode/).waitFor();
+    await ask('Norwich');
+    const confirm = p.getByRole('button',{name:'Check Weather',exact:true});
+    await confirm.waitFor();
+    assert.deepEqual(calls,[{app:'weather'}]);
+    await confirm.click();
+    await turns.nth(1).locator('[data-status=completed]').waitFor();
+    assert.match(await turns.nth(1).innerText(),/Norwich · Tomorrow[\s\S]*80%/);
+    assert.deepEqual(calls.slice(1),[{app:'weather',place:'Norwich'},{app:'weather',place:'Norwich'}]);
+    await p.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+    await ask('Will it rain?');
+    await turns.nth(2).locator('[data-status=failed]').waitFor();
+    assert.match(await turns.nth(2).innerText(),/offline/);
+    assert.equal(calls.length,3);
+    await p.evaluate(()=>{delete navigator.onLine;});
+    await turns.nth(2).getByRole('button',{name:'Retry locally'}).click();
+    await turns.nth(2).locator('[data-status=completed]').waitFor();
+    assert.match(await turns.nth(2).innerText(),/Norwich · Tomorrow/);
+    assert.deepEqual(calls[3],{app:'weather',place:'Norwich'});
+    assert.equal(await turns.count(),3);
+    assert.deepEqual(await p.evaluate(()=>window.localCalls),[]);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local can calculate and extract dates in chat with no Writing download or provider', async () => {
+  const t = await localFixture(320), p = t.page;
+  p.setDefaultTimeout(5500);
+  try {
+    await p.locator('[data-chat-mode=local]:visible').click();
+    for (const [i,text,expected] of [[0,'What’s 72 ÷ 4?', /72 ÷ 4 = 18/], [1,'Find dates: Lunch Friday at 12:30. Bring a drink.',/^Lunch Friday at 12:30\.$/]]) {
+      await p.locator('#prompt').fill(text);
+      assert.equal(await p.locator('#send').innerText(),'Local');
+      await p.locator('#send').click();
+      const turn = p.locator('[data-device]').nth(i);
+      await turn.locator('[data-status=completed]').waitFor();
+      assert.match(await turn.locator('.assistant .message-content').innerText(),expected);
+    }
+    assert.deepEqual(await p.evaluate(()=>window.localCalls),[]);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests),/Lunch Friday|72 ÷/);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local restarts a failed warm worker once and keeps partial answers out of follow-up history', async () => {
+  const t = await localFixture(390,true), p = t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await p.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      dispatchEvent(new Event('hive-local-catalog'));
+      window.Worker=class extends window.Worker {
+        postMessage(input) {
+          if (input.text === 'Second question' && !window.failedOnce) {
+            window.failedOnce=true;
+            return this.onerror();
+          }
+          if (input.text === 'Long answer') return this.onmessage({data:{type:'result',text:'Part of an answer',partial:true}});
+          if (input.text === 'Always fails') return this.onerror();
+          return super.postMessage(input);
+        }
+      };
+    });
+    await p.locator('[data-chat-mode=local]:visible').click();
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    const turns = p.locator('[data-device]');
+    const ask = async (index, message, status='completed') => {
+      await p.locator('#prompt').fill(message);
+      await p.locator('#send').click();
+      await turns.nth(index).locator('[data-status='+status+']').waitFor();
+    };
+    await ask(0,'First question');
+    await ask(1,'Second question');
+    const loads = () => p.evaluate(()=>window.localCalls.filter(([,input])=>input.load==='writing').length);
+    assert.equal(await loads(),2);
+    assert.equal(await turns.count(),2);
+    await ask(2,'Long answer','partial');
+    assert.match(await turns.nth(2).innerText(),/Partial reply/);
+    await ask(3,'Another question');
+    assert.equal(await p.evaluate(()=>window.localCalls.at(-1)[1].previous),undefined);
+    await ask(4,'Always fails','failed');
+    assert.equal(await loads(),3);
+    assert.equal(await turns.count(),5);
+    assert.equal(await turns.nth(4).getByRole('button',{name:'Retry locally'}).isVisible(),true);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});

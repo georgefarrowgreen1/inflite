@@ -51,10 +51,12 @@ async function calendar(body, read) {
     lookup('today/organise/list', { kind: 'calendar', from, to, fromDate: date, toDate: tomorrow, limit: 40 }),
     lookup('today/organise/calendar-events', { from, to }),
   ]);
-  if (!Array.isArray(own?.records) || !Array.isArray(subscribed?.events)) return unavailable;
+  const records = Array.isArray(own?.records) ? own.records : null;
+  const external = Array.isArray(subscribed?.events) ? subscribed.events : null;
+  if (!records && !external) return unavailable;
   const events = [];
-  let partial = !!own.cursor || !!subscribed.warnings?.length || subscribed.events.length >= 1000;
-  for (const item of [...own.records, ...subscribed.events]) {
+  let partial = !records || !external || !!own.cursor || !!subscribed.warnings?.length || external.length >= 1000;
+  for (const item of [...(records || []), ...(external || [])]) {
     const title = label(item?.title) || 'Untitled event';
     if (item?.allDay && item.startDate < tomorrow && item.endDate > date) {
       events.push({ title, allDay: true });

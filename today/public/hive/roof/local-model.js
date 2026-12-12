@@ -72,6 +72,36 @@ export function chatMessages(content, previous) {
   return messages;
 }
 
+// Count with the installed tokenizer. Reserve room for the chat template and
+// the reply before accepting optional history. Never cut up the new question.
+export async function localCompletionPlan({ task, text, previous }, context, count) {
+  const content = localPrompt(task, text);
+  if (!content) throw Error("invalid");
+  let messages = task === "chat" ? chatMessages(content, previous) : [{role:"user", content}];
+  const size = () => count(messages.map(message => message.content).join("\n"));
+  let used = await size();
+  const available = () => context - used - 64;
+  if (task === "chat" && messages.length > 2 && available() < 80) {
+    messages = chatMessages(content);
+    used = await size();
+  }
+  let maxTokens = localTasks[task][1];
+  if (task === "chat") {
+    if (available() < 64) throw Error("long");
+    maxTokens = Math.min(maxTokens, available());
+  }
+  if (task === "polish") maxTokens = Math.max(maxTokens, used + 12);
+  if (maxTokens > available()) throw Error("long");
+  return { messages, maxTokens, omitted: task === "chat" && !!previous && messages.length === 2 };
+}
+
+export function localCompletionResult(task, choice, omitted) {
+  const partial = task === "chat" && choice?.finish_reason === "length";
+  const text = choice?.message?.content;
+  if ((!partial && choice?.finish_reason !== "stop") || typeof text !== "string" || !text.trim()) throw Error("incomplete");
+  return { text:text.trim(), partial, omitted };
+}
+
 // Reject obvious fabrications. Matching tokens alone cannot tell whether a
 // model has associated a time with the right person, so still require review.
 function details(text) {
@@ -79,6 +109,7 @@ function details(text) {
 }
 
 export function reviewLocalAnswer(task, source, answer) {
+  if (typeof answer !== "string" || !answer.trim()) throw Error("incomplete");
   if (task === "chat") return "On this device only. Check important details.";
   if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&
       /\b(?:i|we)(?:['’]ll| will| can| have)\b/i.test(answer) && !/\b(?:i|we)\b/i.test(source)) throw Error("changed");

@@ -1,4 +1,4 @@
-import { localTasks, localPrompt, chatMessages, packFor, runtime, maxInput } from "../roof/local-model.js";
+import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput } from "../roof/local-model.js";
 import { readWeights } from "../roof/local-weights.js";
 import { spelling, tone, passages } from "../roof/local-specialists.js";
 
@@ -42,20 +42,14 @@ async function load(pack) {
       return (await llm.createEmbedding({ input })).data[0].embedding;
     });
   };
-  return async ({ task, text, previous }) => {
-    const content = localPrompt(task, text);
-    if (!content) throw Error("invalid");
-    const messages = task === "chat" ? chatMessages(content, previous) : [{ role:"user", content }];
-    const tokens = await llm.tokenize(messages.map(message => message.content).join("\n"), { parseSpecial: false });
-    const maxTokens = task === "polish" ? Math.max(localTasks.polish[1], tokens.length + 12) : localTasks[task][1];
-    if (tokens.length + maxTokens + 64 > context) throw Error("long");
+  return async input => {
+    const { messages, maxTokens, omitted } = await localCompletionPlan(input, context,
+      async text => (await llm.tokenize(text, { parseSpecial:false })).length);
     const out = await llm.createChatCompletion({
       messages, temperature: 0, max_tokens: maxTokens,
       chat_template_kwargs: { enable_thinking: false },
     });
-    const choice = out.choices[0];
-    if (choice.finish_reason !== "stop" || !choice.message.content?.trim()) throw Error("incomplete");
-    return choice.message.content.trim();
+    return localCompletionResult(input.task, out.choices?.[0], omitted);
   };
 }
 
@@ -69,7 +63,8 @@ self.onmessage = async ({data}) => {
       return;
     }
     if (!run || typeof data?.text !== "string" || !data.text.trim() || data.text.length > maxInput) throw Error("invalid");
-    self.postMessage({ type: "result", text: await run(data) });
+    const result = await run(data);
+    self.postMessage({ type:"result", ...(typeof result === "string" ? { text:result } : result) });
   } catch (error) {
     const code = ["missing", "integrity", "long", "incomplete"].includes(error.message) ? error.message : "engine";
     self.postMessage({ type: "error", code });

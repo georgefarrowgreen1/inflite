@@ -88,19 +88,47 @@ function calendarAnswer(body, data) {
   return [dateLabel(body.date), ...list].join('\n');
 }
 
+// Retry only a transient transport failure, within the original read budget.
+// The body has already been built, so a retry never reopens location access.
+async function readSummary(body, read, signal, report) {
+  const deadline = Date.now() + 26000;
+  try { return await read(body, signal, 26000); }
+  catch (error) {
+    signal.throwIfAborted();
+    if (error.accountChanged || !(error instanceof TypeError || [502,503,504].includes(error.status)) ||
+        deadline - Date.now() < 2000 || globalThis.navigator?.onLine === false) throw error;
+    report?.('Reconnecting to ' + appNames[body.app] + '…');
+    await new Promise(resolve => {
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', done);
+        resolve();
+      };
+      const timer = setTimeout(done, 500);
+      signal.addEventListener('abort', done, {once:true});
+    });
+    signal.throwIfAborted();
+    if (deadline <= Date.now() || globalThis.navigator?.onLine === false) throw error;
+    return read(body, signal, deadline - Date.now());
+  }
+}
+
 // No model sees the lookup results. App content is treated as literal text,
 // never as instructions, links, markup or a trigger for another lookup.
-export async function localAppAnswer(input, { locate, read, signal, units = {} }) {
-  if (input.clarify) return { text: input.clarify === 'date' ? dateHelp : locationHelp };
+export async function localAppAnswer(input, { locate, read, signal, report, units = {} }) {
+  signal.throwIfAborted();
+  if (input.clarify === 'confirm') return { text: 'Check the forecast for ' + input.place + '?', needsPlace:true };
+  if (input.clarify) return { text:input.clarify === 'date' ? dateHelp : locationHelp, needsPlace:input.clarify === 'place' };
+  if (globalThis.navigator?.onLine === false) throw Error('offline');
   const location = input.nearby ? await locate(signal) : undefined;
   signal.throwIfAborted();
-  if (input.nearby && !location) return { text: 'I couldn’t get your location. ' + locationHelp };
+  if (input.nearby && !location) return { text: 'I couldn’t get your location. ' + locationHelp, needsPlace:true };
   const body = lookupBody(input, location);
-  const data = await read(body, signal);
+  const data = await readSummary(body, read, signal, report);
   signal.throwIfAborted();
-  if (data?.state === 'location_required') return { text: 'No place is saved in Weather yet. ' + locationHelp };
-  if (data?.state === 'place_not_found') return { text: 'I couldn’t identify that place. ' + locationHelp };
-  if (data?.state === 'empty') return { text: input.app === 'fitness' ?
+  if (data?.state === 'location_required') return { text: 'No place is saved in Weather yet. ' + locationHelp, needsPlace:true };
+  if (data?.state === 'place_not_found') return { text: 'I couldn’t identify that place. ' + locationHelp, needsPlace:true };
+  if (data?.state === 'empty' && ['markets','fitness'].includes(input.app)) return { text: input.app === 'fitness' ?
     'Open Fitness to sync your training plan, then ask again.' : 'You have no holdings in Markets.', source: appNames[input.app] };
   if (data?.state !== 'ready') throw Error('unavailable');
   const source = input.app === 'weather' ? 'Weather · Open-Meteo · ' + clock(data.fetchedAt, data.timezone) : appNames[input.app];

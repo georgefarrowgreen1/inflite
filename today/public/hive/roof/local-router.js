@@ -87,7 +87,7 @@ export function routeLocal(mode, source, query = "", installed = {}) {
       if (task === "draft") text = request;
     } else if (search) {
       task = "search"; query = search[1]; text = search[2];
-    } else if (/^calculate\b/i.test(request) || /^(?:what is[: ]+)?[-+]?\d[\d\s.+×x*/÷−-]*\??$/i.test(request)) {
+    } else if (/^calculate\b/i.test(request) || /^(?:what(?: is|['’]s)[: ]+)?[-+]?\d[\d.]*\s*[+×x*/÷−-]\s*[-+]?\d[\d.]*\??$/i.test(request)) {
       task = "calculate"; text = request;
     } else if (/^(?:when|what|show|is it|find|where|how much|will)\b/i.test(request) && apps.some(([, re]) => re.test(request))) {
       task = "app";
@@ -103,7 +103,7 @@ export function routeLocal(mode, source, query = "", installed = {}) {
 }
 
 function calculate(input) {
-  const expression = input.replace(/^(?:what is|calculate)[: ]+/i, "").replaceAll("−","-").replace(/\?$/, "").trim();
+  const expression = input.replace(/^(?:what(?: is|['’]s)|calculate)[: ]+/i, "").replaceAll("−","-").replace(/\?$/, "").trim();
   const m = /^([+-]?\d{1,12}(?:\.\d{1,8})?)\s*([+×x*/÷-])\s*([+-]?\d{1,12}(?:\.\d{1,8})?)$/i.exec(expression);
   if (!m) throw Error("calculation");
   const a = Number(m[1]), b = Number(m[3]);
