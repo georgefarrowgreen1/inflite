@@ -119,6 +119,7 @@ export function hiveMarkup() {
         <div id="local-result" hidden>
           <div class="local-line">
             <label for="local-output" id="local-heading">Suggestion</label>
+            <button id="local-reuse" class="quiet-button" type="button" hidden>Edit again</button>
             <button id="local-copy" class="quiet-button" type="button">Copy</button>
           </div>
           <textarea id="local-output" aria-describedby="local-review" rows="3" autocomplete="off" spellcheck="false" autocorrect="off"></textarea>
@@ -133,6 +134,8 @@ export function hiveMarkup() {
         <div class="local-card local-list" id="local-packs"></div>
         <div class="local-card local-list">
           <label class="local-pref">On-device tools<input type="checkbox" id="local-enabled" role="switch"></label>
+          <label class="local-pref"><span>Download Writing in the background<small id="local-background-info">731 MB · Uses mobile data or Wi-Fi while InFlite is open.</small></span><input type="checkbox" id="local-background" role="switch" aria-label="Download Writing in the background" aria-describedby="local-background-info"></label>
+          <label class="local-pref"><span>Use Writing automatically<small>Handle short writing requests on this device when installed.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
         <p class="field-help">Hive checks for unused downloads when you open it. This browser shares the files across InFlite apps and may reclaim storage.</p>

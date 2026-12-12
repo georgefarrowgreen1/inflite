@@ -2938,3 +2938,120 @@ test('Hive Local opens directly in Downloads from Settings and needs only a tap 
   } finally {await t.close();}
   assert.deepEqual(t.security,[]);
 });
+
+test('Hive Local background writing survives sheet close and stops on pause, offline and access loss',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    await p.evaluate(()=>{
+      window.downloads=[];
+      window.Worker=class {
+        constructor(path){this.path=path;}
+        postMessage(id){ this.id=id; window.downloads.push(this); this.onmessage({data:{type:'progress',percent:32}}); }
+        terminate(){this.stopped=true;}
+      };
+    });
+    const manage=async()=>{await p.evaluate(()=>window.fixtureHiveSettings('local'));await p.locator('#local-library').waitFor({timeout:4000});};
+    const box=p.locator('#local-background'), sheet=p.locator('#local-dialog[open]');
+    await manage();
+    assert.equal(await box.isChecked(),false);
+    assert.equal(await p.evaluate(()=>window.downloads.length),0);
+    await box.check();
+    await p.locator('[data-pack=writing][data-operation=pause]').waitFor({timeout:4000});
+    assert.match(await p.locator('#local-background-info').innerText(),/32%/);
+    await closeTool(sheet);
+    assert.deepEqual(await p.evaluate(()=>window.downloads.map(w=>[w.path,w.id,!!w.stopped])),[['/hive/local/download.js','writing',false]]);
+    await manage();
+    assert.equal(await box.isChecked(),true);
+    assert.equal(await p.evaluate(()=>window.downloads.length),1);
+    await box.uncheck();
+    await p.waitForFunction(()=>window.downloads[0].stopped);
+    await box.check();
+    await p.waitForFunction(()=>window.downloads.length===2);
+    await p.evaluate(()=>window.dispatchEvent(new Event('offline')));
+    await p.waitForFunction(()=>window.downloads[1].stopped);
+    await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await p.waitForFunction(()=>window.downloads.length===3);
+    await closeTool(sheet);
+    await p.evaluate(()=>window.dispatchEvent(new Event('hive-local-revoked')));
+    await p.waitForFunction(()=>window.downloads[2].stopped);
+    await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    assert.equal(await p.evaluate(()=>window.downloads.length),3);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local prefers installed Writing for short tasks, respects automatic use and removal, and never sends a local failure',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    const manage=async()=>{await p.evaluate(()=>window.fixtureHiveSettings('local'));await p.locator('#local-library').waitFor({timeout:4000});};
+    const sheet=p.locator('#local-dialog[open]'), prompt=p.locator('#prompt'), send=p.locator('#send');
+    const message='Please make this friendlier: Thanks for meeting me.';
+    await prompt.fill(message);
+    assert.equal(await send.innerText(),'Send');
+    await manage();
+    await p.locator('#local-background').check();
+    await p.locator('[data-pack=writing][data-operation=remove]').waitFor({timeout:4000});
+    await closeTool(sheet);
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await send.click();
+    await p.locator('#local-output').waitFor({timeout:4000});
+    assert.equal(await p.locator('#local-mode').inputValue(),'friendly');
+    assert.equal(await p.locator('#local-text').inputValue(),'Thanks for meeting me.');
+    const suggestion=await p.locator('#local-output').inputValue();
+    await p.locator('#local-reuse').click();
+    assert.equal(await p.locator('#local-text').inputValue(),suggestion);
+    assert.equal(await p.locator('#local-mode').inputValue(),'rewrite');
+    assert.deepEqual(await p.evaluate(()=>window.localCalls.filter(([url])=>url.includes('download'))),[['/hive/local/download.js','writing']]);
+    await closeTool(sheet);
+    await manage();
+    await p.locator('#local-automatic').uncheck();
+    await closeTool(sheet);
+    assert.equal(await send.innerText(),'Send');
+    await manage();
+    await p.locator('#local-automatic').check();
+    await closeTool(sheet);
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.evaluate(()=>{window.Worker=class{ postMessage(){ this.onmessage({data:{type:'error', code:'engine'}}); } terminate(){} };});
+    await send.click();
+    await p.locator('#local-status.local-error').waitFor({timeout:4000});
+    assert.equal(await prompt.inputValue(),message);
+    await closeTool(sheet);
+    await manage();
+    await p.locator('[data-pack=writing][data-operation=remove]').click();
+    await p.getByRole('dialog',{name:'Confirm action'}).getByRole('button',{name:'Continue',exact:true}).click();
+    await p.locator('[data-pack=writing][data-operation=get]').waitFor({timeout:4000});
+    assert.equal(await p.locator('#local-background').isChecked(),false);
+    await closeTool(sheet);
+    assert.equal(await send.innerText(),'Send');
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local uses only the current completed answer when asked to shorten it',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    await p.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      dispatchEvent(new Event('hive-local-catalog'));
+      await window.fixtureHiveNav.go('#conversations=beta');
+    });
+    const sheet=p.locator('#local-dialog[open]');
+    await p.getByText('Only beta content belongs here.', {exact:false}).first().waitFor({timeout:5000});
+    await p.locator('#prompt').fill('Make that shorter');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local',null,{timeout:4000});
+    assert.match(await p.locator('#composer-hint').textContent(),/Last Hive answer/);
+    await p.locator('#send').click();
+    await p.locator('#local-output').waitFor({timeout:5000});
+    assert.equal(await p.locator('#local-mode').inputValue(),'shorten');
+    assert.equal(await p.locator('#local-text').inputValue(),t.fixture.messages.beta[0].answer);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    await closeTool(sheet);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});

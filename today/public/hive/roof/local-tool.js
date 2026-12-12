@@ -1,5 +1,5 @@
 import { packs, model, maxInput, sizeOf, reviewLocalAnswer, usesWasm } from "./local-model.js";
-import { stateOf, entry, stale, exclusive, removed, cacheName, touch } from "./local-storage.js";
+import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
 
 const errors = {
@@ -23,21 +23,37 @@ const reviews = {
   search: "Closest sentences from your text. Check the original for context.",
   highlights: "Selected sentences in their original order. Important details may be missing.",
 };
-const options = { enabled: true, cleanup: false };
 const available = Object.values(packs);
-const settingsKey = "inflite-hive-local-preferences";
 
-export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, request = "", manage = false }) {
+export function mountLocalTool(root, { signal, session, draft, confirmRemove, openApp, request = "", manage = false }) {
   const el = id => root.querySelector("#local-" + id);
   const text = el("text"), output = el("output"), mode = el("mode"), query = el("query");
   const listen = (target, event, action) => target.addEventListener(event, action, { signal });
   const capable = !!(window.isSecureContext && window.Worker && navigator.locks && window.caches);
-  const prefs = { ...options }, states = {};
+  const prefs = preferences(), states = {};
   let phase = "checking", library = manage, pending, afterInstall, operation, engine, loaded, idle, path;
-  try {
-    const saved = JSON.parse(localStorage.getItem(settingsKey));
-    for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];
-  } catch {}
+  const downloading = () => prefs.background && prefs.enabled && ["busy","downloading"].includes(writingStatus.phase);
+  function setPreference(key, value) {
+    const next = { ...preferences(), [key]:value };
+    try { savePreferences(next); }
+    catch { el(key).checked = prefs[key]; status("This browser could not save preferences.", true); return false; }
+    Object.assign(prefs, next);
+    if (prefs.background && prefs.enabled) watchWriting(session);
+    if (!prefs.enabled) reset();
+    update();
+    return true;
+  }
+  function downloadInfo() {
+    const elInfo = el("background-info");
+    const progress = writingStatus.phase;
+    elInfo.textContent = !capable || !window.WebAssembly ? "This browser does not support local downloads."
+      : !prefs.background || !prefs.enabled ? "731 MB · Uses mobile data or Wi-Fi while InFlite is open."
+      : progress === "downloading" ? (writingStatus.percent === 100 ? "Verifying download…" : "Downloading · " + writingStatus.percent + "% of 731 MB")
+      : progress === "busy" ? "Writing is in use in another tab."
+      : progress === "storage" ? errors.storage
+      : progress === "paused" ? "Paused. Reconnect or turn this off and on to retry."
+      : states.writing?.ready ? "Installed on this device." : "Waiting to download · 731 MB";
+  }
   function release() {
     clearTimeout(idle);
     engine?.terminate();
@@ -93,10 +109,14 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
       : text.value.length + " / " + maxInput;
     el("count").classList.toggle("local-error", text.value.length > maxInput);
     const ready = !pack || saved?.ready;
+    const waiting = pack === model && !ready && downloading();
+    el("background").disabled = !prefs.enabled || !capable || !window.WebAssembly;
+    el("automatic").disabled = !prefs.enabled;
+    downloadInfo();
     const canRun = !pack || (capable && (!usesWasm(pack) || !!window.WebAssembly));
     el("run").hidden = busy;
-    el("run").disabled = !valid(input) || !canRun;
-    el("run").textContent = !valid(input) ? "Run on device" : ready ? modes[input.task] : "Review download";
+    el("run").disabled = !valid(input) || !canRun || waiting;
+    el("run").textContent = waiting ? "Downloading Writing…" : !valid(input) ? "Run on device" : ready ? modes[input.task] : "Review download";
     el("route").textContent = !text.value.trim() && mode.value === "auto"
       ? "Ask Hive to check tone, find dates or open an app. Plain text gets a spelling check."
       : !canRun ? "This tool needs browser storage and worker support."
@@ -118,7 +138,8 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
       const title = document.createElement("strong"), summary = document.createElement("p");
       row.className = "local-item"; summary.className = "field-help";
       title.textContent = pack.title;
-      summary.textContent = state?.ready ? sizeOf(pack.bytes) + (stale(state) ? " · Unused for 30 days" : " · Installed") :
+      const transferring = pack === model && !state?.ready && downloading();
+      summary.textContent = transferring ? "731 MB · Downloading in the background" : state?.ready ? sizeOf(pack.bytes) + (stale(state) ? " · Unused for 30 days" : " · Installed") :
         (state?.bytes ? sizeOf(state.bytes) + " of " + sizeOf(pack.bytes) + " · Paused" : sizeOf(pack.bytes) + " · " + pack.description);
       info.append(title, summary); row.append(info);
       function action(label, kind) {
@@ -130,61 +151,19 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
         button.disabled = !state || (kind !== "remove" && !prefs.enabled);
         row.append(button);
       }
-      if (!state?.ready) action(state?.bytes ? "Resume" : "Get", "get");
-      if (state?.bytes) action("Remove", "remove");
+      if (transferring) action("Pause", "pause");
+      else {
+        if (!state?.ready) action(state?.bytes ? "Resume" : "Get", "get");
+        if (state?.bytes) action("Remove", "remove");
+      }
       list.append(row);
     }
   }
-  // One pending operation at a time. A cancelled worker cannot write into
-  // another sheet or return a result for text edited after cancellation.
-  function exchange(worker, message, expected, abort) {
-    return new Promise((resolve, reject) => {
-      let timer;
-      const finish = (error, response) => {
-        clearTimeout(timer);
-        abort.removeEventListener("abort", cancel);
-        worker.onmessage = worker.onerror = worker.onmessageerror = null;
-        if (error) reject(error); else resolve(response);
-      };
-      const cancel = () => finish(Error("cancelled"));
-      const restart = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => finish(Error("timeout")), 120000);
-      };
-      if (abort.aborted) return cancel();
-      abort.addEventListener("abort", cancel, { once: true });
-      worker.onerror = worker.onmessageerror = () => finish(Error(phase === "install" ? "download" : "engine"));
-      worker.onmessage = ({ data }) => {
-        if (data?.type === "progress" && phase === "install") {
-          restart();
-          el("meter").value = data.percent;
-          status(data.percent === 100 ? "Verifying download…" : "Downloading · " + data.percent + "%");
-        } else if (data?.type === expected) finish(null, data);
-        else finish(Error(data?.code || "engine"));
-      };
-      restart();
-      try { worker.postMessage(message); } catch (error) { finish(error); }
-    });
-  }
-
   function requestDownload(pack, input = null) {
     release();
     pending = pack; afterInstall = input;
     status(""); update();
     el("name").focus({ preventScroll: true });
-  }
-  async function install(pack, abort) {
-    if (await entry(pack)) return;
-    const storage = await navigator.storage?.estimate?.().catch(() => null);
-    const left = pack.bytes - (states[pack.id]?.bytes || 0);
-    if (storage?.quota && storage.quota - storage.usage < left + (usesWasm(pack) ? 20000000 : 100000)) throw Error("storage");
-    abort.throwIfAborted();
-    const downloader = new Worker("/hive/local/download.js", { type: "module" });
-    try {
-      await exchange(downloader, pack.id, "installed", abort);
-      // Observe the marker from the page before terminating the download worker.
-      if (!await entry(pack)) throw Error("download");
-    } finally { downloader.terminate(); }
   }
   function show({ result, review, path: destination }) {
     path = destination;
@@ -194,6 +173,8 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
     el("open").hidden = !path;
     if (path) el("open").textContent = "Open " + result;
     el("copy").disabled = false;
+    el("reuse").disabled = false;
+    el("reuse").hidden = !!path || !states.writing?.ready || result.length > maxInput;
     el("result").hidden = false;
   }
   async function generate(pack, input, abort) {
@@ -236,7 +217,10 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
             message = pack.title + " removed.";
           }
           if (installing) {
-            await install(pack, abort);
+            await install(pack, abort, percent => {
+              el("meter").value = percent;
+              status(percent === 100 ? "Verifying download…" : "Downloading · " + percent + "%");
+            });
             if (!input) message = pack.title + " installed.";
           }
           abort.throwIfAborted();
@@ -253,6 +237,7 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
         : installing ? "Download paused. Resume in Downloads." : "Stopped.";
     } finally {
       await refresh(pack).catch(() => { delete states[pack.id]; });
+      if (pack === model) window.dispatchEvent(new Event("hive-local-catalog"));
       operation = null;
       if (!signal.aborted) {
         if (abort.aborted && installing && !states[pack.id]?.bytes) message = "Download stopped.";
@@ -275,17 +260,26 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
   }, { once:true });
 
   mode.replaceChildren(...Object.entries(modes).map(([key, name]) => new Option(name, key)));
-  for (const key of Object.keys(options)) {
+  for (const key of Object.keys(prefs)) {
     const checkbox = el(key);
     checkbox.checked = prefs[key];
-    listen(checkbox, "change", () => {
-      prefs[key] = checkbox.checked;
-      if (!prefs.enabled) reset();
-      update();
-      try { localStorage.setItem(settingsKey, JSON.stringify(prefs)); }
-      catch { status("This browser could not save preferences.", true); }
-    });
+    listen(checkbox, "change", () => setPreference(key, checkbox.checked));
   }
+  let priorPhase = writingStatus.phase;
+  listen(window, "hive-local-progress", async () => {
+    downloadInfo();
+    if (priorPhase === writingStatus.phase) return;
+    priorPhase = writingStatus.phase;
+    if (capable) await refresh(model).catch(() => {});
+    if (!signal.aborted) update();
+  });
+  listen(window, "storage", event => {
+    if (event.key && event.key !== settingsKey) return;
+    Object.assign(prefs, preferences());
+    for (const key of Object.keys(prefs)) el(key).checked = prefs[key];
+    if (!prefs.enabled) { operation?.abort(); reset(); }
+    update();
+  });
   listen(el("enable"), "click", () => el("enabled").click());
   listen(el("home"), "click", () => { library = false; status(""); update(); });
   listen(el("manage"), "click", () => { library = true; status(""); update(); });
@@ -293,8 +287,15 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
     const button = event.target.closest("button[data-pack]");
     if (!button || phase !== "idle") return;
     const pack = packs[button.dataset.pack];
-    if (button.dataset.operation === "remove") {
-      if (await confirmRemove(pack.title) && !signal.aborted) void act("remove", pack);
+    if (button.dataset.operation === "pause") {
+      if (setPreference("background", false)) el("background").checked = false;
+    } else if (button.dataset.operation === "remove") {
+      if (!await confirmRemove(pack.title) || signal.aborted) return;
+      if (pack === model && prefs.background) {
+        if (!setPreference("background", false)) return;
+        el("background").checked = false;
+      }
+      void act("remove", pack);
     } else requestDownload(pack);
   });
   listen(el("back"), "click", () => {
@@ -306,7 +307,17 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
   listen(el("examples"), "click", event => {
     if (event.target.dataset.example) { text.value = event.target.dataset.example; clearResult(); update(); }
   });
-  listen(output, "input", () => { el("copy").disabled = !output.value.trim(); el("open").hidden = true; });
+  listen(output, "input", () => {
+    el("copy").disabled = !output.value.trim();
+    el("reuse").disabled = !output.value.trim() || output.value.length > maxInput;
+    el("open").hidden = true;
+  });
+  listen(el("reuse"), "click", () => {
+    text.value = output.value;
+    query.value = "";
+    mode.value = "rewrite";
+    clearResult(); update(); mode.focus();
+  });
   listen(el("draft"), "click", () => { text.value = draft(); clearResult(); update(); text.focus(); });
   listen(el("stop"), "click", () => operation?.abort());
   listen(el("install"), "click", () => {
@@ -329,6 +340,7 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
   });
 
   async function start() {
+    if (prefs.background && prefs.enabled) watchWriting(session);
     update();
     if (capable) await Promise.all(available.map(async pack => {
       await refresh(pack);
@@ -338,7 +350,14 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
         const latest = await stateOf(pack);
         if (signal.aborted || !latest.ready) return;
         if (!latest.used) await touch(pack, await caches.open(cacheName(pack)));
-        else if (prefs.cleanup && stale(latest)) await removed(pack);
+        else if (prefs.cleanup && stale(latest)) {
+          if (pack === model && prefs.background) {
+            if (!setPreference("background", false)) return;
+            el("background").checked = false;
+          }
+          await removed(pack);
+          if (pack === model) window.dispatchEvent(new Event("hive-local-catalog"));
+        }
         await refresh(pack);
       }).catch(() => {});
     }));
@@ -347,7 +366,10 @@ export function mountLocalTool(root, { signal, draft, confirmRemove, openApp, re
     if (signal.aborted) return;
     phase = "idle";
     if (!el("status").classList.contains("local-error")) status("");
-    if (prefs.enabled && request) text.value = request;
+    if (prefs.enabled && request) {
+      if (typeof request === "string") text.value = request;
+      else { mode.value = request.task; text.value = request.text; }
+    }
     update();
     if (text.value && text.value.length <= maxInput) el("run").click();
   });

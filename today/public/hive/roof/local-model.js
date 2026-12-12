@@ -40,7 +40,12 @@ export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB"
 export const usesWasm = pack => pack === model || pack === packs.meaning;
 export const maxInput = 1200;
 export const localTasks = Object.freeze({
-  draft: ["Write a short draft for the user to review. Use only stated facts. Never claim to have taken action. Output the draft only.", 148],
+  rewrite: ["Rewrite this in plain English. Keep the same meaning. Output only the revised text.", 144],
+  shorten: ["Rewrite the passage in fewer words. Preserve facts, names, times and negations. Output only the shorter text.", 112],
+  bullets: ["List the main facts as short bullet points. Keep names, dates and negations. Use only the given text. Output only the list.", 144],
+  friendly: ["Rewrite the message in a warmer, friendly tone. Keep the facts and commitments unchanged. Output only the message.", 144],
+  formal: ["Rewrite the message in a professional tone. Keep the facts and commitments unchanged. Output only the message.", 144],
+  draft: ["Reply with just the short message. Keep the names and details provided. Do not invent dates or times.", 148],
   polish: ["Correct spelling, capitalisation and punctuation. Keep the original meaning and wording. Only output the corrected text.", 48],
   summary: ["Summarise this text in one short sentence. Retain the facts, names, times, units and negations. Only output the summary.", 56],
   title: ["Give this note a specific title of at most six words. Output just the title.", 20],
@@ -48,6 +53,7 @@ export const localTasks = Object.freeze({
 
 export function localPrompt(task, text) {
   if (typeof task !== "string" || !Object.hasOwn(localTasks, task) || typeof text !== "string" || !text.trim() || text.length > maxInput) return null;
+  if (task === "draft") return text.trim().replaceAll("<", "\\u003c") + "\n\n" + localTasks.draft[0];
   return localTasks[task][0] + "\n\nText: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
 }
 
@@ -58,6 +64,7 @@ function details(text) {
 }
 
 export function reviewLocalAnswer(task, source, answer) {
+  if (task === "draft" && answer.trim().toLowerCase() === source.trim().toLowerCase()) throw Error("incomplete");
   if (task === "title" && answer.trim().split(/\s+/).length > 6) throw Error("incomplete");
   const remaining = details(source);
   const specific = remaining.length > 0;
@@ -67,8 +74,11 @@ export function reviewLocalAnswer(task, source, answer) {
     remaining.splice(i, 1);
   }
   const negatives = text => (text.match(/\b(?:no|not|never|cannot|without|(?:is|are|was|were|do|does|did|has|have|had|ca|could|wo|would|should|must|need)n['’]?t)\b/gi) || []).length;
+  if (["polish","rewrite","friendly","formal","shorten"].includes(task)) {
+    const cancellations = text => (text.match(/\bcancell?ed\b/gi) || []).length;
+    if (remaining.length || negatives(source) !== negatives(answer) || cancellations(source) !== cancellations(answer)) throw Error("changed");
+  }
   if (task === "polish") {
-    if (remaining.length || negatives(source) !== negatives(answer)) throw Error("changed");
     // A mid-sentence capitalised word can be a name. A conservative refusal
     // is preferable to silently changing the recipient in a corrected draft.
     const original = new Set(source.toLowerCase().match(/\p{L}+/gu));

@@ -2613,6 +2613,11 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-item button { font-size: 14px; border-radius: var(--hive-pill-radius); padding: 6px 12px; }
 .hive-app #local-total { font-variant-numeric: tabular-nums; color: var(--hive-accent); }
 .hive-app #local-find input { width: 100%; margin-top: 6px; min-height: 44px; font-size: 16px; }
+.hive-app .local-pref small {
+  display:block; font-size:13px; line-height:1.4; font-weight:400;
+  margin-top:4px; color:var(--hive-muted);
+}
+.hive-app .local-pref input[role=switch]:disabled { opacity:.45; }
 .hive-app .local-pref input[role=switch] {
   appearance: none; -webkit-appearance: none; background: var(--hive-control); border: 1px solid var(--hive-border);
   border-radius: 99px; width: 46px; height: 28px; flex: none; margin: 0; padding: 2px; min-height: 0; cursor: pointer;

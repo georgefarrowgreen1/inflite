@@ -146,6 +146,7 @@ let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
 let runTimeline = null, answerSubmission = null;
 let weatherLocationRequest = null;
+let localWriter = null, catalogRevision = 0;
 let repositoryReview = null;
 let runDraft = null;
 let threadsRequest = null, threadsArchived = null, threadsError = "", threadSelection = null;
@@ -279,6 +280,9 @@ async function busy(control, action, feedbackId) {
   } finally { control.disabled = false; control.classList.remove("busy-label"); if (!disposed) updateComposer(); }
 }
 function clearPrivateState(message = "Your session changed. Checking access…") {
+  localWriter = null;
+  ++catalogRevision;
+  window.dispatchEvent(new Event("hive-local-revoked"));
   weatherLocationRequest?.controller.abort();
   briefListRequest?.abort(); briefListRequest = null; showBriefList();
   threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = ""; threadListLimit = 50; threadFilter = ""; threadCursor = null; threadSearch = null; clearTimeout(threadSearchTimer);
@@ -587,11 +591,40 @@ async function resolveReviewRepository(review) {
     if (current()) { renderRepositoryDiscovery(review); fillEnvironmentChoices(); updateComposer(); }
   }
 }
+// Discover the writing capability from its verified marker, without starting
+// an inference worker. A missing or removed pack cannot trigger a download.
+async function refreshWriting() {
+  const revision = ++catalogRevision, epoch = state.epoch;
+  const current = () => !disposed && epoch === state.epoch && revision === catalogRevision;
+  let route = null;
+  try {
+    if (state.privateReady && state.owner && window.WebAssembly && window.Worker && navigator.locks && window.caches && await caches.has("inflite-hive-weights")) {
+      const [storage, {model}, router] = await Promise.all([
+        import("../roof/local-storage.js"), import("../roof/local-model.js"), import("../roof/local-router.js"),
+      ]);
+      const prefs = storage.preferences();
+      if (prefs.enabled && prefs.automatic && await storage.entry(model)) route = router.writingRequest;
+    }
+  } catch {}
+  if (current() && localWriter !== route) { localWriter = route; updateComposer(); }
+}
+listen(window, "hive-local-catalog", refreshWriting);
+listen(window, "hive-local-settings", refreshWriting);
+listen(window, "storage", event => {
+  if (!event.key || event.key === "inflite-hive-local-preferences") void refreshWriting();
+});
+listen(window, "focus", refreshWriting);
+
 // Explicit local commands are intercepted before context lookup, coding,
 // background dispatch or provider setup. Never reroute them on failure.
 function localRequest() {
   const message = $("prompt").value.trim();
   if (/^\/local(?:\s|$)/i.test(message)) return message.slice(6).trim();
+  if (localWriter && !state.context.length && !state.workspaceContext.length && !$("fitness-consent").checked && !state.codingContinuation && !state.codingRestart) {
+    const previous = state.messages.at(-1);
+    const writing = localWriter(message, previous?.status === "completed" ? previous.answer : "");
+    if (writing) return writing;
+  }
   return /^(?:check tone|tone|check spelling|spell[ -]?check|proofread|find dates|extract dates|key sentences|summari[sz]e|title|calculate)\s*:/i.test(message)
     || /^calculate\s+[-+]?\d/i.test(message) ? message : null;
 }
@@ -600,7 +633,7 @@ function updateComposer() {
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
   const intent = turnIntent();
-  const local = localRequest() !== null;
+  const request = localRequest(), local = request !== null;
   const code = !local && hasPrompt && codeRequested(intent);
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
   $("send").disabled = (local ? !state.privateReady || !state.owner || !!threadSelection : !ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !hasPrompt;
@@ -651,7 +684,7 @@ function updateComposer() {
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
   $("connect-provider").hidden = local || !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = local ? "On this device · Only the text above" : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
+  $("composer-hint").textContent = local ? (request?.previous ? "On this device · Last Hive answer" : "On this device · Only the text above") : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
   $("composer-hint").hidden = !$("composer-hint").textContent;
 }
 function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("prompt").value, context: [...state.context], fitness: $("fitness-consent").checked, allowConversationContext: $("conversation-context-consent").checked, environmentId: state.environmentId, repository: $("repository").value }); }
@@ -1522,7 +1555,7 @@ async function showPanel(name, trigger, request = "", settingsHost = null) {
       const { mountLocalTool } = await import("../roof/local-tool.js");
       if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner)
         mountLocalTool($("local-tool"), {
-          signal: local.signal, request, manage: !!settingsHost, draft: () => $("prompt").value,
+          signal: local.signal, session: lifetime.signal, request, manage: !!settingsHost, draft: () => $("prompt").value,
           confirmRemove: title => confirmAction(host, "Remove " + title + " from this browser? You can download it again later."),
           openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
         });
@@ -2559,8 +2592,9 @@ async function bootstrap() {
   $("session-notice").textContent = "Checking your session…"; root.classList.add("session-check");
   try {
     const health = await refreshHealth();
+    window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
-      state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
+      state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
       if (!fw && location.hash === "#ride-watch") await openRideWatch();
       if (!fw && location.hash === "#follow-through") await openFollowThrough();
       return;
@@ -2571,7 +2605,7 @@ async function bootstrap() {
       const failed = results.find(result => result.status === "rejected" && !result.reason.accountChanged);
       if (failed) toast(errorText(failed.reason));
     });
-    state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
+    state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
     const id = fw ? null : new URL(location.href).searchParams.get("conversation"); if (id) await selectConversation(id); else renderMessages();
     const run = !fw && health.runs?.ready && runFromReference(/^#runs=(.*)$/.exec(location.hash)?.[1]);
     if (run) openRunTimeline(run);

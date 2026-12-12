@@ -4555,3 +4555,44 @@ for (const [width, scheme] of [[320,"light"], [390,"dark"], [1280,"light"]]) {
     } finally { await ctx.close(); }
   });
 }
+
+test('Today only resumes an opted-in Writing download for the signed-in Hive administrator', async () => {
+  for (const [admin, background, enabled] of [[true, true, true], [false, true, true], [true, false, true], [true, true, false]]) {
+    const traffic=[];
+    const {ctx,page,errors} = await open({
+      viewApps:{mail:admin},hubApps:{mail:true,hive:true,weather:true},
+      beforeNavigate: async page=>{
+        page.on('request', req=>traffic.push(new URL(req.url()).pathname));
+        await page.addInitScript(prefs=>{
+          localStorage.setItem('inflite-hive-local-preferences', JSON.stringify(prefs));
+          window.backgroundJobs=[];
+          const WorkerClass=window.Worker;
+          window.Worker=class {
+            constructor(url,opts) {
+              if(url!=='/hive/local/download.js') return new WorkerClass(url,opts);
+            }
+            postMessage(pack) { this.pack=pack; window.backgroundJobs.push(this); }
+            terminate(){ this.stopped=true; }
+          };
+        }, {background,enabled});
+      }
+    });
+    try {
+      if(admin && background && enabled) {
+        await page.waitForFunction(()=>window.backgroundJobs.length>0,null,{timeout:7000});
+        assert.deepEqual(await page.evaluate(()=>window.backgroundJobs.map(w=>w.pack)),['writing']);
+        await page.evaluate(()=>{ location.hash='apps'; });
+        await page.locator('#apps:not([hidden])').waitFor({timeout:5000});
+        assert.equal(await page.evaluate(()=>!!window.backgroundJobs[0].stopped),false);
+        await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide')));
+        await page.waitForFunction(()=>window.backgroundJobs[0].stopped,null,{timeout:3000});
+      } else {
+        await page.evaluate(()=>new Promise(r=>window.requestIdleCallback?requestIdleCallback(()=>r(),{timeout:800}):setTimeout(r,300)));
+        assert.equal(await page.evaluate(()=>window.backgroundJobs.length),0);
+        assert.equal(traffic.includes('/hive/roof/local-storage.js'),false);
+      }
+      assert.equal(traffic.includes('/hive/local/engine.js'),false);
+      assert.deepEqual(errors,[]);
+    } finally {await ctx.close();}
+  }
+});
