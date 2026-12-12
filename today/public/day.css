@@ -314,7 +314,11 @@ button.dm-quiet:active { background: var(--press); }
 @media (max-width: 360px) { .dt-ride .pill { padding-inline: 10px; font-size: 14px; } }
 .dt-review { display: grid; padding-block: 4px 12px; gap: 8px; }
 .dt-review > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; padding-block: 12px; border-top: 1px solid var(--ifl-line); }
-.dt-review strong { margin-inline-start: auto; }
+.dt-review > div > strong { margin-inline-start: auto; }
+.dt-review > div > span:last-child { min-width: 4.5ch; text-align: end; }
+.dt-forecast-events > article { display:grid; gap:4px; padding-block:12px; border-top:1px solid var(--ifl-line); overflow-wrap:anywhere; }
+.dt-forecast-events header { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.dt-forecast-events header span { flex:none; color:var(--text-2); }
 .dt-review p:first-child { color: var(--text); font-weight: 650; margin-bottom: 0; }
 .dt-ride, .dt-review, .dc-tm { font-variant-numeric: tabular-nums; }
 .day-top .dt-h { text-wrap: balance; }

@@ -303,7 +303,7 @@ export function weatherPlans(root,forecast,frame,answer,owner) {
     if (!valid()) return ctx.toast("Refresh Weather to check your calendar.");
     return calendarWeather(ctx,frame,forecast,valid);
   };
-  if (!forecast.ride || st.keepRide || !ctx.call || !ctx.checkRide || !frame.session.apps.fitness ||
+  if (forecast.warning || !forecast.ride || st.keepRide || !ctx.call || !ctx.checkRide || !frame.session.apps.fitness ||
       ctx.prefs?.hidden?.includes("fitness") || !sameForecastPlace(w?.place,place) ||
       !hours.every(h=>[h.wind,h.gust].every(Number.isFinite))) return result;
   const extended={...answer,cards:{...answer.cards,weather:{...w,sunset,hours:{list:hours}}}};
@@ -316,10 +316,10 @@ export function weatherPlans(root,forecast,frame,answer,owner) {
   return result;
 }
 
-async function calendarWeather(ctx,frame,{hours,place},valid) {
+async function calendarWeather(ctx,frame,{hours,place,warning,windLabel},valid) {
   const {el}=ctx.ui, ctrl=new AbortController(), signal=ctrl.signal;
   const status=el("p",{role:"status",text:"Checking Calendar…"});
-  const body=el("div",{class:"dt-review"},status);
+  const body=el("div",{class:"dt-review dt-forecast-events"},status);
   const sheet=ctx.sheet({sheet:"calendar-weather",title:"Weather for your plans",body,onClose:()=>ctrl.abort()});
   if (!sheet) return;
   try {
@@ -335,17 +335,21 @@ async function calendarWeather(ctx,frame,{hours,place},valid) {
     if (!valid()) {status.textContent="Your forecast changed. Open this check again.";return;}
     const events=[...own.records,...feeds.events].filter(e=>!e.allDay && e.start<to && e.end>from)
       .sort((a,b)=>a.start-b.start);
-    const time=t=>hm(t,ctx.tz);
-    status.textContent=place.name+" · "+time(from)+" – "+time(to)+". "+
-      (events.length?"Using this forecast for every event.":"No timed events found.")+(own.cursor?" Some events are unavailable.":"");
+    const time=t=>(dayKey(t,ctx.tz)===dayKey(from,ctx.tz)?"":wkShort(t,ctx.tz)+" ")+hm(t,ctx.tz);
+    status.textContent=place.name+" · "+time(from)+" – "+time(to);
+    body.append(el("p",{text:(events.length?"Using this forecast for every event.":"No timed events found.")+
+      (own.cursor?" Some events are unavailable.":"")}));
+    if (warning) body.append(el("strong",{text:"Official weather warning in force."}));
     for(const event of events) {
       const span=hours.filter(h=>event.start<h.t+3600000 && event.end>h.t);
       const peak=k=>span.length && span.every(h=>Number.isFinite(h[k])) ? Math.round(Math.max(...span.map(h=>h[k]))) : null;
       const rain=peak("pop"), gust=peak("gust");
       const label=[rain>=50?"Rain likely":null,gust>=45?"Strong gusts":null].filter(Boolean).join(" · ");
-      body.append(el("strong",{text:time(event.start)+" · "+(event.title||"Event")}),
-        el("p",{text:[label,rain!=null?rain+"% peak rain chance":"Rain unavailable",gust!=null?"Gusts "+gust+" km/h":null,
-          event.start<from||event.end>to?"Partial coverage":null].filter(Boolean).join(" · ")}));
+      const heading=el("header",{},el("strong",{text:event.title||"Event"}),el("span",{text:time(event.start)}));
+      const conditions=[label,rain!=null?rain+"% peak rain chance":"Rain unavailable",
+        gust!=null?"Gusts "+(windLabel?.(gust)||gust+" km/h"):null,
+        event.start<from||event.end>to?"Partial coverage":null];
+      body.append(el("article",{},heading,el("p",{text:conditions.filter(Boolean).join(" · ")})));
     }
     body.append(ctx.ui.btn("Open Calendar",{run:()=>{sheet.now();ctx.openCalendar();}}));
   } catch { if (!signal.aborted) status.textContent="Couldn’t check Calendar. Try again later."; }
