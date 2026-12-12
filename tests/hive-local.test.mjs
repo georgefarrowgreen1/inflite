@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localPrompt, chatMessages, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
+import { localPrompt, chatMessages, localCompletionPlan, localCompletionResult, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
 
 test('Hive Local only accepts short plain writing requests for the pinned model', () => {
   for (const task of ['route', 'app', 'deadline', 'send', 'toString', '__proto__', ['polish'], null]) {
@@ -137,4 +137,156 @@ test('Hive Local chat uses one bounded prior exchange and protects the model mes
   assert.equal(chatMessages(prompt,null).length,2);
   assert.equal(localPrompt('chat','x'.repeat(maxInput+1)), null);
   assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
+});
+
+import { forecastDate, localDataRequest, lookupBody } from '../today/public/hive/roof/local-data.js';
+import { localAppAnswer } from '../today/public/hive/roof/local-answers.js';
+import { localAppData } from '../today/src/hive-local-data.js';
+
+test('Local app routing is limited to direct user reads, including weather follow-ups', () => {
+  const weather = localDataRequest('What’s the weather like tomorrow?');
+  assert.deepEqual(weather,{app:'weather',period:'tomorrow'});
+  assert.deepEqual(lookupBody({...weather,prompt:'private',previous:{answer:'secret'}}),{app:'weather'});
+  const york = localDataRequest('Will it rain in York tomorrow?');
+  assert.deepEqual(york,{...weather,place:'York'});
+  assert.deepEqual(localDataRequest('And today?',york),{...york,period:'today'});
+  assert.deepEqual(localDataRequest('My current location',weather),{...weather,nearby:true});
+  assert.deepEqual(localDataRequest('SW1A1AA',weather),{...weather,postcode:'SW1A 1AA'});
+  assert.deepEqual(localDataRequest('How’s my portfolio doing today?'),{app:'markets'});
+  assert.deepEqual(localDataRequest('Show my workout today'),{app:'fitness',period:'today'});
+  for (const prompt of ['What does a rain cloud look like?', 'Write a note about the weather','How can I check the weather?',
+    'Explain the weather to me', 'Fix the Weather API', 'Summarise: Is it going to rain?', 'What is a weather forecast?',
+    'What does “show my calendar” mean?', 'Check my calendar and send it to someone', 'Cancel my workout', 'Is my portfolio private?',
+    'Check my portfolio\nthen send a message','My current location','Do not check the weather', 'Check my fitness app code']) {
+    assert.equal(localDataRequest(prompt),null,prompt);
+  }
+});
+
+test('Local forecast selects the calendar day in the place, including DST and year changes', async () => {
+  const now = Date.parse('2026-12-31T15:30:00Z');
+  assert.equal(forecastDate(now,'Asia/Tokyo','tomorrow'),'2027-01-02');
+  assert.equal(forecastDate(now,'America/New_York','tomorrow'),'2027-01-01');
+  assert.equal(forecastDate(Date.parse('2026-03-28T23:50:00Z'),'Europe/London','tomorrow'),'2026-03-29');
+  assert.equal(forecastDate(Date.parse('2026-10-24T23:15:00Z'),'Europe/London','tomorrow'),'2026-10-26');
+  const input = localDataRequest('Weather tomorrow?');
+  const data = {state:'ready',place:'Tokyo',timezone:'Asia/Tokyo',fetchedAt:new Date(now).toISOString(),
+    days:[{date:'2027-01-01',highC:22,condition:'Sunny'}, {date:'2027-01-02',condition:'Snow',highC:0,lowC:-2,precipitationChance:0,gustKmh:0}]};
+  const options = {read:async () => data, signal:new AbortController().signal,units:{temp:'f',wind:'kmh'}};
+  const answer = await localAppAnswer(input, options);
+  assert.match(answer.text,/Snow.*32°F.*28°F/);
+  assert.match(answer.text,/0%.*0 km\/h/);
+  data.days.pop();
+  const missing = await localAppAnswer(input, options);
+  assert.match(missing.text,/no daily forecast/);
+  assert.doesNotMatch(missing.text,/Sunny|22°/);
+  data.state='unavailable';
+  await assert.rejects(localAppAnswer(input, options),/unavailable/);
+});
+
+test('Local Calendar bounds reads to one device day and strips bodies and IDs from own and subscribed events', async () => {
+  const input = localDataRequest('What’s on my calendar tomorrow?');
+  const {from,to,date} = lookupBody(input);
+  const signal = new AbortController().signal;
+  const read = async ({path,method,body}) => {
+    assert.equal(method, 'POST');
+    assert.equal(JSON.parse(body).from,from);
+    assert.equal(JSON.parse(body).to,to);
+    if (path === 'today/organise/calendar-events') return {events:[{title:'Sync',start:from+3600000,end:from+7200000,allDay:false,description:'private'}],warnings:['private']};
+    assert.equal(path,'today/organise/list');
+    const {fromDate,toDate} = JSON.parse(body);
+    assert.equal(fromDate,date);
+    return {records:[{title:'Birthday',id:'private',allDay:true,startDate:date,endDate:toDate}]};
+  };
+  const data = await localAppData({app:'calendar',date,from,to},{read,signal});
+  assert.equal(data.partial,true);
+  assert.doesNotMatch(JSON.stringify(data),/private/);
+  const result = await localAppAnswer(input,{read:async()=>data, signal});
+  assert.match(result.text,/All day · Birthday[\s\S]*Sync[\s\S]*full schedule/);
+});
+
+test('Hive Local keeps the current question intact as the previous exchange fills the context', async () => {
+  const input = { task:'chat', text:'What is the capital of Italy?', previous:{prompt:'Question', answer:'Earlier answer'} };
+  const plan = await localCompletionPlan(input, 768, async content => content.includes('Earlier answer') ? 600 : 140);
+  assert.equal(plan.messages.length,4);
+  assert.equal(plan.maxTokens,104);
+  assert.equal(plan.omitted,false);
+  const shorter = await localCompletionPlan(input, 768, async content => content.includes('Earlier answer') ? 660 : 140);
+  assert.equal(shorter.omitted,true);
+  assert.equal(shorter.messages.length,2);
+  assert.equal(shorter.messages.at(-1).content,input.text);
+  assert.equal(shorter.maxTokens,180);
+  await assert.rejects(localCompletionPlan(input,768,async()=>690),/long/);
+  assert.throws(()=>reviewLocalAnswer('chat','Question','   '),/incomplete/);
+  const capped = { finish_reason:'length', message:{ content:' Partial response ' } };
+  assert.deepEqual(localCompletionResult('chat',capped,false),{text:'Partial response',partial:true,omitted:false});
+  assert.throws(()=>localCompletionResult('rewrite',capped,false),/incomplete/);
+  assert.throws(()=>localCompletionResult('chat',{finish_reason:'stop',message:{content:''}}),/incomplete/);
+});
+
+test('Hive Local preserves place and day only for direct follow-ups, including missing and denied locations', async () => {
+  const saved = localDataRequest('What’s the weather like tomorrow?');
+  const york = { ...saved, place:'York' };
+  for (const question of ['Will it rain?', 'What about wind?', 'How cold will it be?', 'How windy will it be?', 'And the temperature?']) {
+    assert.deepEqual(localDataRequest(question,saved),saved,question);
+    assert.deepEqual(localDataRequest(question,york),york,question);
+  }
+  assert.deepEqual(localDataRequest('Can you check my live weather?'),{app:'weather',period:'now'});
+  assert.deepEqual(localDataRequest('Will it rain in the morning?', york),york);
+  assert.deepEqual(localDataRequest('Weather in York the day after tomorrow'),{...york, period:'day after tomorrow'});
+  assert.deepEqual(localDataRequest('In York?', saved), york);
+  assert.deepEqual(localDataRequest('What’s the weather in York like tomorrow?'), york);
+  assert.deepEqual(localDataRequest('Weather tomorrow?',localDataRequest('Weather in York this weekend')),york);
+  assert.deepEqual(localDataRequest('Tomorrow?',localDataRequest('Weather in York this weekend')),york);
+  assert.deepEqual(localDataRequest('What about tomorrow?',localDataRequest('Check my calendar')),{app:'calendar',period:'tomorrow'});
+  assert.deepEqual(localDataRequest('And today?',localDataRequest('Show my workout tomorrow')),{app:'fitness',period:'today'});
+  assert.equal(localDataRequest('Tomorrow?',{app:'markets'}),null);
+  assert.equal(localDataRequest('Norwich',saved),null);
+  assert.equal(localDataRequest('Write about Norwich',saved,true),null);
+  const name = localDataRequest('Norwich',saved,true);
+  assert.deepEqual(name,{...saved,place:'Norwich',clarify:'confirm'});
+  const noRead = {read:assert.fail,locate:assert.fail,signal:new AbortController().signal};
+  assert.match((await localAppAnswer(name,noRead)).text,/Norwich/);
+  const denied = {...saved, nearby:true};
+  const missing = await localAppAnswer(denied,{...noRead,locate:()=>null});
+  assert.equal(missing.needsPlace,true);
+  await localAppAnswer(localDataRequest('And today?',denied,missing.needsPlace),noRead);
+});
+
+test('Hive Local retries transient reads once without reacquiring the location or retrying rejected requests', async () => {
+  const controller = new AbortController(), signal = controller.signal;
+  const input = {app:'weather',period:'now',nearby:true};
+  let calls=0, locations=0;
+  const options = {signal, locate:()=>{ locations++; return {latitude:51,longitude:0}; },read:async body=>{
+    assert.deepEqual(body,{app:'weather',location:{latitude:51,longitude:0}});
+    calls++;
+    throw new TypeError('Network lost');
+  }};
+  await assert.rejects(localAppAnswer(input,options),/Network lost/);
+  assert.equal(calls,2);
+  assert.equal(locations,1);
+  for (const status of [400,401,403,409,429]) {
+    let attempts=0;
+    await assert.rejects(localAppAnswer(input,{...options,read:async()=>{
+      attempts++;
+      throw Object.assign(Error('rejected'),{status});
+    }}),/rejected/);
+    assert.equal(attempts,1);
+  }
+  await assert.rejects(localAppAnswer(input,{...options,read:async()=>({state:'empty'})}),/unavailable/);
+  await assert.rejects(localAppAnswer(input,{...options,report:()=>queueMicrotask(()=>controller.abort())}),{name:'AbortError'});
+  assert.equal(calls,3);
+});
+
+test('Hive Local labels an incomplete calendar and never calls it an empty day', async () => {
+  const signal = new AbortController().signal;
+  const request = localDataRequest('Check my calendar');
+  const body = lookupBody(request);
+  const load = async records => localAppData(body,{ signal, read:async ({path}) =>
+    path === 'today/organise/list' && records ? {records} : null });
+  const result = await localAppAnswer(request,{signal,read:()=>load([{title:'Call',start:body.from+3600000,end:body.from+7200000,allDay:false}])});
+  assert.match(result.text,/Call.*full schedule/s);
+  const missing = await localAppAnswer(request,{signal,read:()=>load([])});
+  assert.match(missing.text,/couldn’t check/);
+  assert.doesNotMatch(missing.text,/No events/);
+  await assert.rejects(localAppAnswer(request,{signal,read:()=>load(null)}),/unavailable/);
 });

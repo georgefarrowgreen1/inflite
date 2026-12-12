@@ -40,7 +40,7 @@ export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB"
 export const usesWasm = pack => pack === model || pack === packs.meaning;
 export const maxInput = 1200;
 export const localTasks = Object.freeze({
-  chat: ["You are Hive Local, a small on-device assistant. Answer briefly in plain English. You have no live information, app access or ability to take actions. Never say you checked or changed something. If you need live data, suggest switching to Web.", 180],
+  chat: ["You are Hive Local, a small on-device assistant. Answer briefly in plain English. No live data was supplied for this message. Never invent current facts or claim to have checked or changed anything. Local can handle separate direct questions about Weather, Calendar, Fitness or Markets with InFlite lookups enabled. For other live data, suggest Web.", 180],
   rewrite: ["Rewrite this in plain English. Keep the same meaning. Output only the revised text.", 144],
   shorten: ["Rewrite the passage in fewer words. Preserve facts, names, times and negations. Output only the shorter text.", 112],
   bullets: ["Convert the text to a short bullet list. Use only information in the text. Return the list alone.", 144],
@@ -72,6 +72,36 @@ export function chatMessages(content, previous) {
   return messages;
 }
 
+// Count with the installed tokenizer. Reserve room for the chat template and
+// the reply before accepting optional history. Never cut up the new question.
+export async function localCompletionPlan({ task, text, previous }, context, count) {
+  const content = localPrompt(task, text);
+  if (!content) throw Error("invalid");
+  let messages = task === "chat" ? chatMessages(content, previous) : [{role:"user", content}];
+  const size = () => count(messages.map(message => message.content).join("\n"));
+  let used = await size();
+  const available = () => context - used - 64;
+  if (task === "chat" && messages.length > 2 && available() < 80) {
+    messages = chatMessages(content);
+    used = await size();
+  }
+  let maxTokens = localTasks[task][1];
+  if (task === "chat") {
+    if (available() < 64) throw Error("long");
+    maxTokens = Math.min(maxTokens, available());
+  }
+  if (task === "polish") maxTokens = Math.max(maxTokens, used + 12);
+  if (maxTokens > available()) throw Error("long");
+  return { messages, maxTokens, omitted: task === "chat" && !!previous && messages.length === 2 };
+}
+
+export function localCompletionResult(task, choice, omitted) {
+  const partial = task === "chat" && choice?.finish_reason === "length";
+  const text = choice?.message?.content;
+  if ((!partial && choice?.finish_reason !== "stop") || typeof text !== "string" || !text.trim()) throw Error("incomplete");
+  return { text:text.trim(), partial, omitted };
+}
+
 // Reject obvious fabrications. Matching tokens alone cannot tell whether a
 // model has associated a time with the right person, so still require review.
 function details(text) {
@@ -79,6 +109,7 @@ function details(text) {
 }
 
 export function reviewLocalAnswer(task, source, answer) {
+  if (typeof answer !== "string" || !answer.trim()) throw Error("incomplete");
   if (task === "chat") return "On this device only. Check important details.";
   if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&
       /\b(?:i|we)(?:['’]ll| will| can| have)\b/i.test(answer) && !/\b(?:i|we)\b/i.test(source)) throw Error("changed");

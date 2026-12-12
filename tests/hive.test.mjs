@@ -184,3 +184,74 @@ test('Hive Local keeps downloads and inference in workers with separate policies
     assert.equal((await hive(request(path), { ASSETS: { fetch: async () => new Response('Missing', { status:404 }) } }, auth)).status, 503);
   }
 });
+
+test('Local reads only the requested app for the verified administrator, even without Hive storage', async () => {
+  const calls = [];
+  const account = async (_env, _request, options) => {
+    if (options.path === 'today/me') return Response.json(admin);
+    calls.push(options);
+    const fitness = { state:'ok', day:'2026-12-13', kind:'session', session:{ name:'Recovery', secs:2400, id:'private', steps:['private'] } };
+    const markets = { state:'ok', owned:2, traded:false, value:123, leftOut:['private'], isa:{paid:3000} };
+    return Response.json({ cards:{ fitness, markets, mail:{ subject:'private' } } });
+  };
+  const services = { account, send: async () => assert.fail('No hosted inference') };
+  const marker = (await hive(request('/hive/api/session'), {}, services)).headers.get('X-Hive-Owner');
+  const lookup = (body, headers = { 'X-Hive-Owner':marker }, deps = services) =>
+    hive(request('/hive/api/local/data', { method:'POST', headers, body }), {}, deps);
+  assert.equal((await lookup({app:'fitness'}, {})).status,409);
+  assert.equal((await lookup({app:'fitness'}, {'X-Hive-Owner':'another'})).status,409);
+  assert.equal((await lookup({app:'markets'}, {}, {account:async () => Response.json({...admin, apps:{mail:false}})})).status,403);
+  for (const body of [{app:'mail'}, {app:'weather',prompt:'private'}, {app:'weather',location:{latitude:500,longitude:0}},
+    {app:'calendar', from:0, to:400, date:'1970-01-01'}, {app:'fitness', owner:'other'}, {app:'markets',path:'some/route'}]) {
+    assert.equal((await lookup(body)).status,400);
+  }
+  assert.deepEqual(calls, []);
+  for (const app of ['fitness','markets']) {
+    const response = await lookup({app});
+    assert.equal(response.status,200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.equal(response.headers.get('X-Hive-Owner'), marker);
+    const data = await response.json();
+    assert.doesNotMatch(JSON.stringify(data), /private|mail|isa|steps/);
+    assert.equal(data.state,'ready');
+    if (app === 'fitness') assert.deepEqual(data.session, {name:'Recovery',secs:2400});
+    else assert.equal(data.missing,1);
+    assert.equal(calls.at(-1).path,'today/cards');
+    assert.equal(calls.at(-1).query.toString(),'only='+app);
+    assert.equal(calls.at(-1).headers['X-Inflite-Owner'],'owner');
+  }
+});
+
+test('Local Weather uses the synced place and returns a dated forecast without exposing coordinates', async () => {
+  let place = null;
+  const urls = [];
+  const services = {
+    account: async (_env, _request, options) => {
+      if (options.path === 'today/me') return Response.json(admin);
+      assert.equal(options.path,'today/cards');
+      assert.equal(options.query.toString(), 'only=weather');
+      return Response.json({cards:{weather:place ? {state:'ok',place} : {state:'empty'}}});
+    },
+    send: async (url, options) => {
+      urls.push(new URL(url));
+      assert.equal(options.headers.Cookie, undefined);
+      const now = Math.floor(Date.now()/1000);
+      return Response.json({ timezone:'Europe/London', current:{ time:now, temperature_2m:6, weather_code:3 },
+        daily:{ time:[now,now+86400], temperature_2m_max:[9,11], temperature_2m_min:[1,6], weather_code:[3,80], precipitation_probability_max:[0,70] } });
+    }
+  };
+  const marker = (await hive(request('/hive/api/session'), {}, services)).headers.get('X-Hive-Owner');
+  const read = async () => (await hive(request('/hive/api/local/data', {method:'POST', headers:{'X-Hive-Owner':marker},body:{app:'weather'}}), {}, services)).json();
+  assert.deepEqual(await read(), {state:'location_required'});
+  assert.equal(urls.length,0);
+  place = {name:'Norwich', lat:52.63082, lon:1.29733};
+  const data = await read();
+  assert.equal(data.place,'Norwich');
+  assert.equal(data.days[1].condition,'Rain showers');
+  assert.equal(data.days[1].highC,11);
+  assert.doesNotMatch(JSON.stringify(data), /52\.63|1\.29|lat[i"]|lon[g"]/);
+  assert.equal(urls.length,1);
+  assert.equal(urls[0].origin,'https://api.open-meteo.com');
+  assert.equal(urls[0].searchParams.get('latitude'),'52.63');
+  assert.equal(urls[0].searchParams.get('longitude'),'1.30');
+});

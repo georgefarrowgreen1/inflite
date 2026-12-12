@@ -2,6 +2,7 @@ import { ask, accountCookie, setCookies } from './account.js';
 import { askHiveAccount, fetchHiveAccount, hiveOwnerHeader, HIVE_OWNER_DOMAIN, HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER } from './hive-compat.js';
 import { bodyUpTo } from './body.js';
 import { sameOriginAPI } from '../../shared/browser-origin.js';
+import { localAppData } from './hive-local-data.js';
 import { hivePage } from './hive-page.js';
 import * as store from './hive-store.js';
 import { handleProjectBriefs } from './hive-project-briefs.js';
@@ -194,6 +195,20 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     if (!url.pathname.startsWith('/hive/api/')) return json({ error: 'Hive route not found.', code: 'not_found' }, 404);
     const path = url.pathname.slice('/hive/api'.length), method = request.method;
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
+    if (path === '/local/data' && method === 'POST') {
+      if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
+      const read = async (options, limit) => {
+        const result = await account(env, request, { ...options, headers: { 'X-Inflite-Owner': owner }, timeout: 8000 });
+        if (result) rememberCookies(result);
+        if (!result?.ok) {
+          result?.body?.cancel().catch(() => {});
+          if (result?.status === 401) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
+          return null;
+        }
+        return accountData(result, limit);
+      };
+      return json(await localAppData(await input(request, 1024), { read, send, signal: request.signal }));
+    }
     if (path === '/context/resolve' && method === 'POST') {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
       return json({ resolution: await previewRepositoryContext(env, owner, await input(request), { send, signal: request.signal }) });

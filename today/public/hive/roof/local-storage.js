@@ -92,9 +92,21 @@ export function saveChatMode(value) {
   try { localStorage.setItem(modeKey, value); } catch {}
 }
 
+// Public display preferences only. Keep place lists and location access
+// separate from the units used to format a reply.
+export function weatherUnits() {
+  try {
+    const value = JSON.parse(localStorage.getItem("wx:settings"));
+    return {
+      temp: value?.temp === "f" ? "f" : "c",
+      wind: ["kmh", "ms", "kn"].includes(value?.wind) ? value.wind : "mph",
+    };
+  } catch { return {}; }
+}
+
 export const settingsKey = "inflite-hive-local-preferences";
 export function preferences() {
-  const prefs = { enabled:true, background:false, automatic:true, cleanup:false };
+  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
     for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];
