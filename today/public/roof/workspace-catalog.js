@@ -20,18 +20,21 @@ export const WORKSPACE_APPS = Object.freeze([
   app("mail", "/mail/", ["view", "isolated-message-body", "open-from-files", "save-to-files"]),
 ]);
 export const WORKSPACE_APP_NAMES = Object.freeze(Object.fromEntries(WORKSPACE_APPS.map(app => [app.id, app.name])));
-export const getWorkspaceApp = (id) => WORKSPACE_APPS.find((a) => a.id === canonicalAppId(id)) || null;
+export function getWorkspaceApp(id) {
+  const key = canonicalAppId(id);
+  return WORKSPACE_APPS.find(a => a.id === key) || null;
+}
 
-const sections = Object.freeze({
+export const sections = Object.freeze({
   hive: ["conversations", "tasks", "environments", "briefs", "settings"],
   calendar: ["week", "agenda"], notes: ["all"], people: ["contacts"],
-  fitness: ["today", "activities", "routes", "progress"],
+  fitness: REGISTRY.fitness.sections.map(([id])=>id),
   weather: ["now", "days", "radar", "warnings"],
   markets: ["today", "holdings", "news"],
   chats: ["chats", "friends"],
   mail: ["people", "updates", "later", "done"],
 });
-const day = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s + "T12:00:00Z")) && new Date(s + "T12:00:00Z").toISOString().slice(0, 10) === s;
+const day = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s).toJSON()?.slice(0, 10) === s;
 const objectId = (s) => /^[A-Za-z0-9_-]{1,40}$/.test(s);
 // Persist only an app's known internal screen/object reference. Reject rather
 // than strip queries: auth codes, location parameters and share payloads must

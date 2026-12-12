@@ -121,3 +121,25 @@ test('the need for personal data can be explicit without a possessive phrase', (
   assert.equal(route('Search the web for cadence. I rode 80 km yesterday.').needsResearch, false);
   assert.equal(route('Look up US aviation guidelines.').needsResearch, true);
 });
+
+test('cycling questions request relevant figures only with the separate Fitness opt-in', async()=>{
+  const {fitnessContext}=await import('../today/src/hive-chat.js');
+  const request=new Request('https://inflite.ai/');
+  const calls=[];
+  const account=async(_env,_request,opts)=>{
+    calls.push(opts);
+    return Response.json(opts.path==='today/cards'?{cards:{fitness:{state:'ok'}}}:{history:[{days:30}],syncedTimeTrials:[]});
+  };
+  for(const prompt of ['Compare my time trial predictions','What is my critical power?']){
+    const choice=route(prompt,'personal');
+    assert.equal(choice.mode,'fitness');
+    assert.equal(choice.needsFitnessData,true);
+    const summary=await fitnessContext({},'rider',{prompt,request,account});
+    assert.equal(JSON.parse(summary.text).cycling.history[0].days,30);
+    assert.equal(calls.at(-1).headers['X-Inflite-Ride-Owner'],'rider');
+    assert.equal(calls.at(-1).query.get('race'),prompt.includes('trial')?'1':'0');
+  }
+  calls.length=0;
+  await fitnessContext({},'rider',{prompt:'What is my workout today?',request,account});
+  assert.deepEqual(calls.map(c=>c.path),['today/cards']);
+});

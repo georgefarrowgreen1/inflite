@@ -4,6 +4,7 @@ const clean = (s, n) => typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f\
 const pairAllowed = (source, target, kind) =>
   ["weather","calendar","notes","people","hive"].includes(source) && target === "mail" && kind === "text" ||
   source === "fitness" && target === "weather" && kind === "ride" ||
+  source === "fitness" && target === "hive" && kind === "race-question" ||
   source === "mail" && target === "hive" && kind === "mail-context" ||
   source === "hive" && (target === "mail" && kind === "mail-reply" || target === "notes" && kind === "note-draft" || target === "calendar" && kind === "event-draft");
 export function handoffPayload(source, target, kind, value) {

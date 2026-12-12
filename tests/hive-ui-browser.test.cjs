@@ -75,8 +75,9 @@ function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
           go: path => show(...path.split('#').at(-1).split('=').map(decodeURIComponent)) } };
       window.fixtureHiveNav = fw.nav;
       fw.sheet = createSheets(fw);
-      ${withHandoffs ? `window.__runHandoffs = [];
-        fw.workspace = { active: () => true, changed() {}, provide: () => () => {}, handoffs: { send: async (app, kind, payload) => { window.__runHandoffs.push({ app, kind, payload }); return { ok: true }; } } };` : ''}
+      ${withHandoffs ? `window.__runHandoffs = []; fw.toast = message => { window.__toast = message; };
+        fw.workspace = { active: () => true, changed() {}, provide: provider => { window.__workspaceRun=provider.run; return () => {}; },
+          handoffs: { take: token => token === "race" ? {kind:"race-question"} : null, send: async (app, kind, payload) => { window.__runHandoffs.push({ app, kind, payload }); return { ok: true }; } } };` : ''}
       const hive = mount(root, fw);
       async function show(key, arg) {
         fw.sheet.closeAll();
@@ -2688,4 +2689,21 @@ test('mobile Hive keeps new-conversation suggestions in one accessible row', asy
     assert.equal(await welcome.getByRole('button', { name: 'Recent runs' }).isVisible(), true);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
+});
+
+test('Race Centre opens an editable question with no consent or automatic submission and respects drafts', async () => {
+  const t = await open({ native: true, mobile: true, width: 390, handoffs: true, conversation: 'alpha' });
+  try {
+    const {page}=t;
+    const handoff=()=>page.evaluate(()=>window.__workspaceRun("handoff","race"));
+    assert.equal((await handoff()).ok,true);
+    const prompt=page.locator("#prompt");
+    assert.match(await prompt.inputValue(),/synced time trial predictions/);
+    assert.equal(await page.locator("#fitness-consent").isChecked(),false);
+    assert.equal(await page.locator("#fitness-control").evaluate(el=>el.hidden),false);
+    await prompt.fill("My unfinished question");
+    assert.equal((await handoff()).ok,false);
+    assert.equal(await prompt.inputValue(),"My unfinished question");
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
 });

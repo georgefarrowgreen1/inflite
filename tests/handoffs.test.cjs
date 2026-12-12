@@ -82,3 +82,18 @@ test('concurrent Hive validation imports cannot replace an in-flight payload',as
  const second=t.sdk('mail').send('hive','mail-context',{threadId:'thread-b'});
  assert.equal((await second).ok,false);gate.resolve();assert.equal((await first).ok,true);assert.equal(calls,1);t.host.destroy();
 });
+
+test('Fitness can open a reviewed race question without handing over a prompt or personal data',async()=>{
+  let t,seen;
+  t=await fixture(async(target,token)=>{
+    t.state.app=target;
+    seen=t.sdk(target).take(token);
+    assert.equal(t.sdk(target).take(token),null);
+    return {ok:true};
+  });
+  t.state.app='fitness';
+  assert.equal(t.sdk('fitness').can('hive','race-question'),true);
+  assert.equal(t.sdk('fitness').can('hive','mail-context'),false);
+  await t.sdk('fitness').send('hive','race-question',{prompt:'untrusted',coords:[[0,1]],consent:true});
+  assert.deepEqual(seen,{kind:'race-question'});
+});
