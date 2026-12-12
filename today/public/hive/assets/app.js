@@ -146,6 +146,7 @@ let briefRequest = null, briefListRequest = null;
 let runsRequest = null;
 let runTimeline = null, answerSubmission = null;
 let weatherLocationRequest = null;
+let localWriter = null, catalogRevision = 0;
 let repositoryReview = null;
 let runDraft = null;
 let threadsRequest = null, threadsArchived = null, threadsError = "", threadSelection = null;
@@ -279,6 +280,10 @@ async function busy(control, action, feedbackId) {
   } finally { control.disabled = false; control.classList.remove("busy-label"); if (!disposed) updateComposer(); }
 }
 function clearPrivateState(message = "Your session changed. Checking access…") {
+  clearLocalTurns();
+  localWriter = null;
+  ++catalogRevision;
+  window.dispatchEvent(new Event("hive-local-revoked"));
   weatherLocationRequest?.controller.abort();
   briefListRequest?.abort(); briefListRequest = null; showBriefList();
   threadsRequest?.abort(); threadsRequest = null; threadsArchived = null; threadsError = ""; threadListLimit = 50; threadFilter = ""; threadCursor = null; threadSearch = null; clearTimeout(threadSearchTimer);
@@ -587,11 +592,159 @@ async function resolveReviewRepository(review) {
     if (current()) { renderRepositoryDiscovery(review); fillEnvironmentChoices(); updateComposer(); }
   }
 }
+// Keep device-only turns outside state.messages. Server updates, exports,
+// conversation history and the next web request only see saved web messages.
+const routingPreferences = import("../roof/local-storage.js").catch(() => null);
+let chatMode = "auto", automaticWriting = false, modeChosen = false;
+let localRun = null, chatEngine = null;
+const localTurns = [];
+function showChatMode() {
+  for (const control of root.querySelectorAll("[data-chat-mode]")) {
+    control.setAttribute("aria-pressed", String(control.dataset.chatMode === chatMode));
+    control.disabled = !!(localRun || state.stream || state.dispatching || state.codingDispatching || weatherLocationRequest || threadSelection);
+  }
+}
+function chooseChatMode(mode) {
+  if (!["auto","local","web"].includes(mode) || localRun || state.stream || mode === chatMode) return;
+  chatMode = mode;
+  modeChosen = true;
+  void routingPreferences.then(storage => storage?.saveChatMode(mode));
+  if (mode === "web") chatEngine?.release();
+  updateComposer();
+}
+listen(root, "click", event => {
+  const control = event.target.closest?.("[data-chat-mode]");
+  if (control && !control.disabled) chooseChatMode(control.dataset.chatMode);
+});
+function clearLocalTurns() {
+  localRun?.abort();
+  localRun = null;
+  chatEngine?.release();
+  localTurns.length = 0;
+}
+function lastVisibleTurn() {
+  const web = state.messages.at(-1), last = localTurns.at(-1);
+  return last && last.afterId === web?.id ? last : web;
+}
+function localMessageElement(turn) {
+  const group = node("section", "turn");
+  group.dataset.device = turn.id;
+  const user = node("article", "message user");
+  user.append(node("div", "message-content", turn.prompt));
+  const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
+  const badge = node("span", "message-status", turn.status === "running" ? "Working locally…" : "Local");
+  badge.dataset.status = turn.status;
+  heading.append(node("span", "assistant-label", "Hive"), badge);
+  assistant.append(heading);
+  if (turn.answer) assistant.append(node("div", "message-content", turn.answer));
+  if (turn.error) assistant.append(node("p", "message-error", turn.error));
+  const actions = node("div", "message-actions");
+  if (turn.answer) actions.append(button("Copy answer", async () => {
+    try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
+    catch { toast("Select the answer to copy it."); }
+  }));
+  if (turn.error) actions.append(button("Retry locally", () => {
+    if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
+    chooseChatMode("local");
+    void sendLocal(turn.input, turn);
+  }));
+  if (turn.review) assistant.append(node("p", "field-help", turn.review));
+  if (actions.childElementCount) assistant.append(actions);
+  group.append(user, assistant);
+  return group;
+}
+function paintLocal(turn, latest = false) {
+  const container = $("messages");
+  const scroll = latest || isAtLatest(container);
+  const current = container.querySelector('[data-device="' + turn.id + '"]');
+  if (current) current.replaceWith(localMessageElement(turn));
+  else {
+    container.querySelector(".welcome, .empty-conversation")?.remove();
+    container.insertBefore(localMessageElement(turn), $("thread-runs") || $("coding-runs"));
+  }
+  if (scroll) jumpToLatest(); else updateLatestControl();
+}
+async function sendLocal(input, retry) {
+  if (!state.privateReady || !state.owner || localRun || state.stream || threadSelection || disposed) return;
+  const controller = localRun = new AbortController();
+  const turn = retry || { id:uuid(), prompt:$("prompt").value.trim(), input, afterId:state.messages.at(-1)?.id };
+  if (!retry) {
+    localTurns.push(turn);
+    if (!state.activeId) $("conversation-title").textContent = "Local chat";
+    $("prompt").value = "";
+    saveDraft(); resizePrompt();
+  }
+  turn.status = "running"; turn.error = "";
+  paintLocal(turn, !retry); updateComposer();
+  try {
+    const { createLocalChat } = await import("../roof/local-tool.js");
+    controller.signal.throwIfAborted();
+    chatEngine ??= createLocalChat();
+    const result = await chatEngine.run(input, controller.signal);
+    controller.signal.throwIfAborted();
+    turn.answer = result.text;
+    turn.review = result.review;
+    turn.status = "completed";
+  } catch (error) {
+    turn.status = controller.signal.aborted ? "cancelled" : "failed";
+    turn.error = controller.signal.aborted ? "Stopped on this device." :
+      error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
+      chatEngine?.explain(error) || "Hive Local could not load. Nothing was sent to Web.";
+  } finally {
+    if (!disposed && localRun === controller) {
+      localRun = null;
+      paintLocal(turn); updateComposer();
+      $("toast").textContent = turn.answer ? "Local answer ready." : turn.error;
+    }
+  }
+}
+
+// Discover the writing capability from its verified marker, without starting
+// an inference worker. A missing or removed pack cannot trigger a download.
+async function refreshWriting() {
+  const revision = ++catalogRevision, epoch = state.epoch;
+  const current = () => !disposed && epoch === state.epoch && revision === catalogRevision;
+  let route = null, automatic = false;
+  try {
+    if (state.privateReady && state.owner && window.WebAssembly && window.Worker && navigator.locks && window.caches && await caches.has("inflite-hive-weights")) {
+      const [storage, {model}, router] = await Promise.all([
+        import("../roof/local-storage.js"), import("../roof/local-model.js"), import("../roof/local-router.js"),
+      ]);
+      const prefs = storage.preferences();
+      if (prefs.enabled && await storage.entry(model)) { route = router.writingRequest; automatic = prefs.automatic; }
+    }
+  } catch {}
+  if (current() && (localWriter !== route || automaticWriting !== automatic)) {
+    localWriter = route; automaticWriting = automatic;
+    if (!localWriter) { localRun?.abort(); chatEngine?.release(); }
+    updateComposer();
+  }
+}
+listen(window, "hive-local-catalog", refreshWriting);
+listen(window, "hive-local-settings", refreshWriting);
+listen(window, "storage", event => {
+  if (!event.key || event.key === "inflite-hive-local-preferences") void refreshWriting();
+});
+listen(window, "focus", refreshWriting);
+
 // Explicit local commands are intercepted before context lookup, coding,
 // background dispatch or provider setup. Never reroute them on failure.
 function localRequest() {
   const message = $("prompt").value.trim();
   if (/^\/local(?:\s|$)/i.test(message)) return message.slice(6).trim();
+  if (chatMode === "web") return null;
+  const direct = chatMode === "local";
+  const previous = lastVisibleTurn();
+  const completed = previous?.status === "completed" ? previous : null;
+  if (localWriter && (direct || automaticWriting && !state.context.length && !state.workspaceContext.length && !$("fitness-consent").checked && !state.codingContinuation && !state.codingRestart)) {
+    const writing = localWriter(message, completed?.answer || "");
+    if (writing) return writing;
+  }
+  if (direct) {
+    const prior = completed && completed.prompt?.length + completed.answer?.length <= 1200
+      ? { prompt:completed.prompt, answer:completed.answer } : undefined;
+    return { task:"chat", text:message, previous:prior };
+  }
   return /^(?:check tone|tone|check spelling|spell[ -]?check|proofread|find dates|extract dates|key sentences|summari[sz]e|title|calculate)\s*:/i.test(message)
     || /^calculate\s+[-+]?\d/i.test(message) ? message : null;
 }
@@ -600,12 +753,17 @@ function updateComposer() {
   const ready = state.privateReady && !threadSelection && state.health?.storage?.ready && state.health?.provider?.keySaved && state.health?.provider?.decryptable !== false && !state.conversation?.archived;
   const hasPrompt = !!$("prompt").value.trim();
   const intent = turnIntent();
-  const local = localRequest() !== null;
+  const request = localRequest(), local = request !== null;
+  const onDevice = chatMode === "local";
+  const setupLocal = onDevice && typeof request === "object" && !localWriter;
+  const tooLong = onDevice && $("prompt").value.trim().length > 1200;
+  showChatMode();
   const code = !local && hasPrompt && codeRequested(intent);
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
-  $("send").disabled = (local ? !state.privateReady || !state.owner || !!threadSelection : !ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !hasPrompt;
-  $("send").textContent = local ? "Local" : ride ? "Plan ride" : code ? "Review task" : "Send";
-  $("stop-response").hidden = !state.stream;
+  $("send").disabled = (local ? !state.privateReady || !state.owner || !!threadSelection : !ready && !ride) || !!state.stream || !!weatherLocationRequest || state.dispatching || state.codingDispatching || !!localRun || tooLong || (!hasPrompt && !setupLocal);
+  $("prompt").placeholder = onDevice ? "Message locally…" : "Message Hive…";
+  $("send").textContent = setupLocal ? "Set up" : local ? "Local" : ride ? "Plan ride" : code ? "Review task" : "Send";
+  $("stop-response").hidden = !state.stream && !localRun;
   $("repository-control").hidden = false;
   $("repository").disabled = !!state.conversation?.repository || state.dispatching || state.codingDispatching;
   for (const control of all(".environment-use, #use-environment")) control.disabled = state.dispatching || state.codingDispatching;
@@ -615,14 +773,16 @@ function updateComposer() {
   if (defaultRepository?.value === "") defaultRepository.textContent = automatic ? "Automatic · " + automatic : "Select repository";
   $("fitness-control").hidden = intent.mode !== "fitness";
   const useContext = $("conversation-context-consent").checked;
-  $("composer-context-label").textContent = useContext ? "Context" : "Context off";
-  $("composer-options").setAttribute("aria-label", useContext ? "Conversation context" : "Conversation context, reuse off");
+  $("composer-options").disabled = !!localRun;
+  $("composer-options").dataset.open = onDevice ? "local" : "task-options";
+  $("composer-context-label").textContent = onDevice ? "Tools" : useContext ? "Context" : "Context off";
+  $("composer-options").setAttribute("aria-label", onDevice ? "Hive Local tools" : useContext ? "Conversation context" : "Conversation context, reuse off");
   $("start-coding").hidden = !code;
   $("code-review-prompt").hidden = !code;
   $("code-review-prompt").textContent = code ? $("prompt").value.trim() : "";
   $("answer-in-chat").hidden = !code;
   $("answer-in-chat").disabled = $("send").disabled;
-  $("send").hidden = !!state.stream;
+  $("send").hidden = !!state.stream || !!localRun;
   $("background-answer").hidden = local || ride || code || !hasPrompt || wantsWeatherLocation() || state.health?.runs?.backgroundAvailable !== true || state.workspaceContext.some(source => source.kind === "mail");
   $("background-answer").disabled = $("send").disabled || state.contextPending;
   $("parallel-research").hidden = !intent.needsResearch || !hasPrompt || state.health?.runs?.parallelAvailable !== true || $("background-answer").hidden;
@@ -651,7 +811,10 @@ function updateComposer() {
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
   $("connect-provider").hidden = local || !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = local ? "On this device · Only the text above" : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
+  $("composer-hint").textContent = tooLong ? "Local supports up to 1,200 characters." : setupLocal ? "Install Writing in Hive Local to chat on this device." :
+    onDevice ? (state.context.length || state.workspaceContext.length ? "Local ignores attachments. Use Web to include them." : "") :
+    local ? (request?.previous ? "On this device · Last Hive answer" : "On this device · Only the text above") :
+    localTurns.length && hasPrompt ? "Web won’t receive local messages." : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
   $("composer-hint").hidden = !$("composer-hint").textContent;
 }
 function saveDraft() { state.drafts.set(state.activeId || "new", { prompt: $("prompt").value, context: [...state.context], fitness: $("fitness-consent").checked, allowConversationContext: $("conversation-context-consent").checked, environmentId: state.environmentId, repository: $("repository").value }); }
@@ -917,6 +1080,7 @@ async function selectConversation(id, { preserveDraft = false, pendingResult } =
         if (entry.kind === "ride_receipt" && entry.receipt) threadView.receipts.set(entry.id, entry.receipt);
       }
     }
+    if (state.activeId !== id) clearLocalTurns();
     state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || [];
     if (pendingResult) {
       const index = state.messages.findIndex(message => message.id === pendingResult.id);
@@ -947,7 +1111,7 @@ async function selectConversation(id, { preserveDraft = false, pendingResult } =
     if (state.activeId) { void refreshThreadView(); await observeCodingRuns({ restore: false }); }
   } }
 }
-function newConversation() { sheets.closeAll(); cancelThreadSelection(); clearThreadView(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
+function newConversation() { clearLocalTurns(); sheets.closeAll(); cancelThreadSelection(); clearThreadView(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
 async function loadOlderMessages(control) {
   await busy(control, async () => {
     const id = state.activeId, generation = state.navigation, before = state.messagePage.nextBeforeId;
@@ -982,7 +1146,7 @@ function isAtLatest(container, tolerance = 100) {
 }
 function updateLatestControl() {
   const control = $("jump-to-latest");
-  const hidden = !(state.messages.length || state.codingRuns.length || threadView?.background.size || threadView?.receipts.size) || isAtLatest($("messages"));
+  const hidden = !(localTurns.length || state.messages.length || state.codingRuns.length || threadView?.background.size || threadView?.receipts.size) || isAtLatest($("messages"));
   if (control.hidden !== hidden) control.hidden = hidden;
 }
 function jumpToLatest({ focus = false } = {}) {
@@ -993,7 +1157,7 @@ function jumpToLatest({ focus = false } = {}) {
 }
 function renderMessages() {
   const container = $("messages"); container.replaceChildren();
-  if (!state.messages.length && !state.codingRuns.length && !state.codingLoadError && !threadView?.background.size && !threadView?.receipts.size) {
+  if (!localTurns.length && !state.messages.length && !state.codingRuns.length && !state.codingLoadError && !threadView?.background.size && !threadView?.receipts.size) {
     if (fw && state.activeId) {
       const empty = emptyState("No messages yet");
       empty.classList.add("empty-conversation");
@@ -1016,11 +1180,23 @@ function renderMessages() {
       suggestions?.setAttribute("aria-expanded", "false");
       resizePrompt(); updateComposer(); saveDraft(); $("prompt").focus();
     });
-    container.append(welcome);
+    container.append(welcome); showChatMode();
     updateLatestControl();
     return;
   }
-  for (const message of state.messages) container.append(messageElement(message));
+  const webIds = new Set(state.messages.map(message => message.id));
+  const byAnchor = new Map();
+  for (const turn of localTurns) {
+    if (!webIds.has(turn.afterId)) container.append(localMessageElement(turn));
+    else {
+      if (!byAnchor.has(turn.afterId)) byAnchor.set(turn.afterId, []);
+      byAnchor.get(turn.afterId).push(turn);
+    }
+  }
+  for (const message of state.messages) {
+    container.append(messageElement(message));
+    for (const turn of byAnchor.get(message.id) || []) container.append(localMessageElement(turn));
+  }
   renderThreadExtras();
   renderCodingRuns();
   jumpToLatest();
@@ -1202,12 +1378,16 @@ async function receiveHandoff(token, lease = {}) {
 }
 const disconnectedResponse = "The connection ended before Hive could confirm the response. Check the saved result before trying again.";
 async function sendMessage(event, { discuss = false } = {}) {
-  event?.preventDefault(); if (state.stream || state.dispatching || weatherLocationRequest || !$("prompt").value.trim()) return;
+  event?.preventDefault(); if (localRun || state.stream || state.dispatching || weatherLocationRequest) return;
   const local = localRequest();
   if (local !== null) {
-    if (!$("send").disabled) await showPanel("local", $("send"), local);
+    if ($("send").disabled) return;
+    if (typeof local === "string") await showPanel("local", $("send"), local);
+    else if (!localWriter) await showPanel("local", $("send"), "", null, true);
+    else if (local.text) await sendLocal(local);
     return;
   }
+  if (!$("prompt").value.trim()) return;
   if (!$("send").disabled && isRideRequest()) { await openRideWatch($("send"), $("prompt").value); return; }
   const control = $("send"); if (control.disabled) return;
   const draft = $("prompt").value, prompt = draft.trim(), intent = turnIntent(prompt);
@@ -1282,7 +1462,7 @@ async function sendMessage(event, { discuss = false } = {}) {
     if (state.privateReady && epoch === state.epoch) { await loadThreads().catch(() => {}); await refreshHealth().catch(() => {}); }
   }
 }
-async function stopResponse() { const active = state.stream; if (!active) return; active.stopped = true; const cancellation = api("requests/" + encodeURIComponent(active.requestId) + "/cancel", "POST", {}).catch(() => {}); active.controller.abort(); await cancellation; }
+async function stopResponse() { if (localRun) { localRun.abort(); return; } const active = state.stream; if (!active) return; active.stopped = true; const cancellation = api("requests/" + encodeURIComponent(active.requestId) + "/cancel", "POST", {}).catch(() => {}); active.controller.abort(); await cancellation; }
 async function queueBackgroundAnswer(button, plan) {
   if (button.disabled || button.hidden) return;
   const draft = $("prompt").value, prompt = draft.trim(), generation = state.navigation, epoch = state.epoch;
@@ -1509,10 +1689,12 @@ async function saveEnvironment(event) {
     }
   }, "environment-feedback");
 }
-async function showPanel(name, trigger, request = "", settingsHost = null) {
+async function showPanel(name, trigger, request = "", settingsHost = null, downloads = false) {
   if (name === "local") {
     if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "local-dialog") return;
     const owner = state.owner, epoch = state.epoch;
+    if (localRun) return;
+    chatEngine?.release();
     const local = new AbortController();
     const host = settingsHost || identityHost();
     const sheet = openDialog("local", trigger, { framework: host, onClose: () => local.abort() });
@@ -1522,7 +1704,7 @@ async function showPanel(name, trigger, request = "", settingsHost = null) {
       const { mountLocalTool } = await import("../roof/local-tool.js");
       if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner)
         mountLocalTool($("local-tool"), {
-          signal: local.signal, request, manage: !!settingsHost, draft: () => $("prompt").value,
+          signal: local.signal, session: lifetime.signal, request, manage: downloads || !!settingsHost, draft: () => $("prompt").value,
           confirmRemove: title => confirmAction(host, "Remove " + title + " from this browser? You can download it again later."),
           openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
         });
@@ -2250,7 +2432,7 @@ async function loadTaskChanges(run, panel) {
 function renderCodingRuns() {
   const container = $("messages"), previous = $("coding-runs"), scrollTop = container.scrollTop;
   const nearBottom = isAtLatest(container, 24);
-  if (!state.codingRuns.length && !state.codingLoadError) { previous?.remove(); if (!state.messages.length && !threadView?.background.size && !threadView?.receipts.size && !container.querySelector(".welcome, .empty-conversation")) renderMessages(); else updateLatestControl(); return; }
+  if (!state.codingRuns.length && !state.codingLoadError) { previous?.remove(); if (!localTurns.length && !state.messages.length && !threadView?.background.size && !threadView?.receipts.size && !container.querySelector(".welcome, .empty-conversation")) renderMessages(); else updateLatestControl(); return; }
   const flags = [state.health?.coding?.ready, state.health?.coding?.backgroundAvailable, state.conversation?.archived];
   const signature = JSON.stringify([state.codingRuns, state.codingLoadError, flags]);
   if (codingSnapshots.get(previous) === signature) return;
@@ -2558,9 +2740,12 @@ async function bootstrap() {
   const epoch = state.epoch;
   $("session-notice").textContent = "Checking your session…"; root.classList.add("session-check");
   try {
-    const health = await refreshHealth();
+    const [health, storage] = await Promise.all([refreshHealth(), routingPreferences]);
+    if (disposed || state.epoch !== epoch) return;
+    if (!modeChosen) chatMode = storage?.savedChatMode() || "auto";
+    window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
-      state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
+      state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
       if (!fw && location.hash === "#ride-watch") await openRideWatch();
       if (!fw && location.hash === "#follow-through") await openFollowThrough();
       return;
@@ -2571,7 +2756,7 @@ async function bootstrap() {
       const failed = results.find(result => result.status === "rejected" && !result.reason.accountChanged);
       if (failed) toast(errorText(failed.reason));
     });
-    state.privateReady = true; fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
+    state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
     const id = fw ? null : new URL(location.href).searchParams.get("conversation"); if (id) await selectConversation(id); else renderMessages();
     const run = !fw && health.runs?.ready && runFromReference(/^#runs=(.*)$/.exec(location.hash)?.[1]);
     if (run) openRunTimeline(run);
@@ -2778,6 +2963,7 @@ function unmount() {
   clearNativeKeyboard();
   clearTimeout(threadSearchTimer);
   shown = false; ++routeEpoch; disposed = true; ++state.epoch; cancelAnimationFrame(paintFrame); paintFrame = 0; queuedMessage = null;
+  clearLocalTurns();
   lifetime.abort(); weatherLocationRequest?.controller.abort(); detachCodingObserver(); clearThreadView(); state.stream?.controller.abort(); state.stream = null;
   for (const controller of state.controllers) controller.abort(); state.controllers.clear();
   sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;

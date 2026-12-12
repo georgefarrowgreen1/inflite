@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.0.0";
-export const NEWS = "Hive Local picks the right tool on your device. Download only the capabilities you need.";
+export const BUILD = "4.1.1";
+export const NEWS = "Switch between Auto, Local and Web in chat. Download Writing in the background while using InFlite.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

@@ -1,6 +1,6 @@
 // Each capability has its own storage. Keep the original Hive Local writing
 // cache so an existing installation does not download the same model twice.
-import { model } from "./local-model.js";
+import { model, usesWasm } from "./local-model.js";
 export const cacheName = pack => "inflite-hive-weights" + (pack === model ? "" : "-" + pack.id);
 export const cacheKey = pack => "/hive/local/model-" + pack.sha256;
 export const chunkSize = pack => pack.bytes > 100000000 ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
@@ -22,9 +22,163 @@ export async function stateOf(pack) {
   const saved = await entry(pack);
   if (saved) return { ready: true, bytes: pack.bytes, used: Number(saved.headers.get("X-Last-Used")) };
   if (!await caches.has(cacheName(pack))) return { ready: false, bytes: 0 };
-  const cache = await caches.open(cacheName(pack));
+  return { ready:false, bytes:await storedBytes(pack, await caches.open(cacheName(pack))) };
+}
+export async function storedBytes(pack, cache) {
   const parts = new Set((await cache.keys()).map(key => new URL(key.url).pathname));
   let bytes = 0;
   while (bytes < pack.bytes && parts.has(part(pack, bytes))) bytes += Math.min(chunkSize(pack), pack.bytes - bytes);
-  return { ready: false, bytes };
+  return bytes;
+}
+
+// One pending operation at a time. A cancelled worker cannot write into
+// another sheet or return a result for text edited after cancellation.
+export function exchange(worker, message, expected, abort, progress) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    const finish = (error, response) => {
+      clearTimeout(timer);
+      abort.removeEventListener("abort", cancel);
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      if (error) reject(error); else resolve(response);
+    };
+    const cancel = () => finish(Error("cancelled"));
+    const restart = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => finish(Error("timeout")), 120000);
+    };
+    if (abort.aborted) return cancel();
+    abort.addEventListener("abort", cancel, { once: true });
+    worker.onerror = worker.onmessageerror = () => finish(Error(progress ? "download" : "engine"));
+    worker.onmessage = ({ data }) => {
+      if (data?.type === "progress" && progress) {
+        restart();
+        progress(data.percent);
+      } else if (data?.type === expected) finish(null, data);
+      else finish(Error(data?.code || "engine"));
+    };
+    restart();
+    try { worker.postMessage(message); } catch (error) { finish(error); }
+  });
+}
+
+export async function install(pack, abort, progress) {
+  const state = await stateOf(pack);
+  if (state.ready) return;
+  const storage = await navigator.storage?.estimate?.().catch(() => null);
+  const left = pack.bytes - state.bytes;
+  if (storage?.quota && storage.quota - storage.usage < left + (usesWasm(pack) ? 20000000 : 100000)) throw Error("storage");
+  abort.throwIfAborted();
+  const downloader = new Worker("/hive/local/download.js", { type: "module" });
+  try {
+    await exchange(downloader, pack.id, "installed", abort, progress);
+    // Observe the marker from the page before terminating the download worker.
+    if (!await entry(pack)) throw Error("download");
+  } finally { downloader.terminate(); }
+}
+
+// Persist only a choice from this fixed list. Conversation content stays
+// in memory and is never accepted as a preference.
+const modeKey = "inflite-hive-chat-mode";
+export function savedChatMode() {
+  try {
+    const value = localStorage.getItem(modeKey);
+    if (value === "local" || value === "web") return value;
+  } catch {}
+  return "auto";
+}
+export function saveChatMode(value) {
+  if (!["auto","local","web"].includes(value)) return;
+  try { localStorage.setItem(modeKey, value); } catch {}
+}
+
+export const settingsKey = "inflite-hive-local-preferences";
+export function preferences() {
+  const prefs = { enabled:true, background:false, automatic:true, cleanup:false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(settingsKey));
+    for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];
+  } catch {}
+  return prefs;
+}
+export function savePreferences(prefs) {
+  localStorage.setItem(settingsKey, JSON.stringify(prefs));
+  window.dispatchEvent(new Event("hive-local-settings"));
+}
+
+// Only public writing weights are transferred. The shell owns this worker,
+// independently of the current app, the editor and its private input.
+let scope;
+export let writingStatus = { phase:"idle" };
+function publish(phase, percent = 0) {
+  writingStatus = { phase, percent };
+  if (phase === "ready") window.dispatchEvent(new Event("hive-local-catalog"));
+  window.dispatchEvent(new Event("hive-local-progress"));
+}
+
+export function watchWriting(signal) {
+  if (!signal || signal.aborted || scope && !scope.aborted) return;
+  scope = signal;
+  let task, retry, attempts = 0, again = false, away = false;
+  let revoked = false;
+  const wanted = () => {
+    const prefs = preferences();
+    return !revoked && !signal.aborted && prefs.enabled && prefs.background;
+  };
+  function pause() {
+    clearTimeout(retry);
+    again = false;
+    task?.abort();
+    if (scope === signal) publish(wanted() ? "paused" : "idle");
+  }
+  async function check() {
+    if (!wanted() || away || navigator.onLine === false) return pause();
+    if (task) { again = task.signal.aborted; return; }
+    if (!window.isSecureContext || !window.caches || !window.Worker || !navigator.locks || !window.WebAssembly) {
+      publish("unsupported"); return;
+    }
+    clearTimeout(retry);
+    const controller = task = new AbortController();
+    const abort = controller.signal;
+    try {
+      if (await entry(model)) {
+        if (!abort.aborted) publish("ready", 100);
+        return;
+      }
+      abort.throwIfAborted();
+      await exclusive(model, async () => {
+        abort.throwIfAborted();
+        if (!wanted()) return;
+        publish("downloading");
+        try {
+          await install(model, abort, value => publish("downloading", value));
+        } catch (error) {
+          if (error.message === "integrity") await removed(model);
+          throw error;
+        }
+      });
+      if (!abort.aborted && wanted()) { attempts = 0; publish("ready", 100); }
+    } catch (error) {
+      if (abort.aborted || !wanted()) return;
+      const busy = error.message === "busy";
+      publish(busy ? "busy" : error.message === "storage" ? "storage" : "paused");
+      if (busy || (["download","timeout"].includes(error.message) && ++attempts <= 2)) {
+        retry = setTimeout(check, busy ? 12000 : attempts * 15000);
+      }
+    } finally {
+      task = null;
+      if (again) { again = false; void check(); }
+    }
+  }
+  const listen = (type, handler) => window.addEventListener(type, handler, { signal });
+  signal.addEventListener("abort", pause, { once:true });
+  listen("pagehide", () => { away = true; pause(); });
+  listen("pageshow", () => { away = false; void check(); });
+  listen("hive-local-revoked", () => { revoked = true; pause(); });
+  listen("hive-local-authorised", () => { if (revoked) { revoked = false; void check(); } });
+  listen("offline", pause);
+  listen("online", () => { attempts = 0; void check(); });
+  listen("hive-local-settings", check);
+  listen("storage", event => { if (!event.key || event.key === settingsKey) void check(); });
+  void check();
 }

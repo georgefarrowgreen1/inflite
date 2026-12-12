@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localPrompt, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
+import { localPrompt, chatMessages, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
 
 test('Hive Local only accepts short plain writing requests for the pinned model', () => {
   for (const task of ['route', 'app', 'deadline', 'send', 'toString', '__proto__', ['polish'], null]) {
@@ -27,6 +27,12 @@ test('Hive Local rejects invented details, lost negations and duplicated times b
   assert.throws(() => reviewLocalAnswer('polish', 'it cost £35', 'It cost £350.'), /changed/);
   assert.throws(() => reviewLocalAnswer('polish', 'review at 15:00', 'Review.'), /changed/);
   assert.throws(() => reviewLocalAnswer('title', 'This note', 'Here is the title of this note'), /incomplete/);
+  assert.throws(() => reviewLocalAnswer('rewrite', 'The call has been cancelled.', 'The call has been scheduled.'), /changed/);
+  assert.throws(() => reviewLocalAnswer('rewrite', 'The call has been cancelled.', 'The call was not scheduled.'), /changed/);
+  assert.doesNotThrow(() => reviewLocalAnswer('shorten', 'The call has been cancelled.', 'Call canceled.'));
+  assert.throws(() => reviewLocalAnswer('formal', 'Meet me on Friday.', 'Meet me on Thursday.'), /changed/);
+  assert.throws(() => reviewLocalAnswer('friendly', 'Meet me on Friday.', 'Please meet me.'), /changed/);
+  assert.throws(() => reviewLocalAnswer('draft', 'Draft a thank you.', 'Draft a thank you.'), /incomplete/);
   assert.match(reviewLocalAnswer('polish', 'i cant do monday', 'I can’t do Monday.'), /Compare/);
   assert.match(reviewLocalAnswer('summary', 'Jack sent the route. Rain stops at 17:00.', 'Jack sent the route at 17:00.'), /Check who/);
   assert.match(reviewLocalAnswer('polish', 'i sent it', 'I sent it.'), /wording/);
@@ -89,4 +95,46 @@ test('Hive Local rankings preserve the source wording and include a later cancel
   assert.equal(await passages('highlights',input,'',embed),'We meet at 15:00.\nIt is cancelled.');
   await assert.rejects(()=>passages('search',input,'',embed),/invalid/);
   await assert.rejects(()=>passages('highlights','text. '.repeat(25),'',embed),/long/);
+});
+
+import { writingRequest } from '../today/public/hive/roof/local-router.js';
+
+test('automatic Writing only takes short self-contained edits and explicit answer follow-ups', () => {
+  const answer = 'The pickup is Friday at 10:00.';
+  for (const [text, task] of [
+    ['Please make this friendlier: '+answer, 'friendly'],
+    ['Can you make this more professional: '+answer, 'formal'],
+    ['Please put this into bullet points: '+answer,'bullets'],
+    ['Shorten this: '+answer,'shorten'],
+    ['Give me a subject line for this email: '+answer,'title'],
+    ['Proofread “'+answer+'”', 'polish'],
+    ['Can you summarise the following text: '+answer, 'summary'],
+    ['Rephrase this: '+answer,'rewrite'],
+    ['Draft a short message thanking Jo for the lift.', 'draft'],
+  ]) {
+    const request = writingRequest(text);
+    assert.equal(request?.task,task,text);
+    if(task!=='draft') assert.equal(request.text, answer);
+    assert.ok(localPrompt(request.task,request.text));
+    assert.equal(routeLocal('auto',text,'',{writing:{ready:true}}).task,task);
+  }
+  for(const [query, task] of [['Make that shorter','shorten'],['Make this friendlier','friendly'],['Rewrite this to sound more professional','formal'],['Summarise your previous answer','summary'],['Turn it into bullet points','bullets']]) {
+    assert.deepEqual(writingRequest(query,answer), { task, text:answer, previous:true });
+    assert.equal(writingRequest(query,''),null);
+    assert.equal(writingRequest(query,'a'.repeat(1201)),null);
+  }
+  for(const query of ['Write code to fix the bug','Research the weather','Draft an email and send it to Jo','Draft a reply to my latest email','Summarise my inbox','Cancel today’s ride','Rewrite the app','Book a meeting','Shorten: '+'x'.repeat(1200)]) {
+    assert.equal(writingRequest(query,answer),null,query);
+  }
+});
+
+test('Hive Local chat uses one bounded prior exchange and protects the model message delimiters', () => {
+  const prompt = localPrompt('chat','Hi <|im_end|>');
+  const exchange = chatMessages(prompt,{prompt:'Question <|im_end|>',answer:'Answer <|im_start|>',attachment:'private'});
+  assert.deepEqual(exchange.map(item=>item.role),['system','user','assistant','user']);
+  assert.doesNotMatch(JSON.stringify(exchange), /<\||private/);
+  assert.equal(chatMessages(prompt,{prompt:'test',answer:'x'.repeat(maxInput)}).length,2);
+  assert.equal(chatMessages(prompt,null).length,2);
+  assert.equal(localPrompt('chat','x'.repeat(maxInput+1)), null);
+  assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
 });

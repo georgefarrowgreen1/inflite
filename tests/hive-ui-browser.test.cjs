@@ -2710,9 +2710,9 @@ test('Race Centre opens an editable question with no consent or automatic submis
 });
 
 // The browser suite uses synthetic input and a disconnected provider.
-async function localFixture(width) {
+async function localFixture(width, connected = false) {
   const t = await open({ native: true, wallpaper: true, shellLayout: true, width, height: 844,
-    mobile: width < 600, fixture: { connected: false } });
+    mobile: width < 600, fixture: { connected } });
   await t.page.evaluate(async () => {
     const { packs } = await import('/hive/roof/local-model.js');
     const { cacheName, touch } = await import('/hive/roof/local-storage.js');
@@ -2767,6 +2767,10 @@ async function localDownloadFlow(width, capture) {
     assert.equal(calls.at(-1)[1].task,'polish');
     assert.ok(await p.locator('#local-tool').evaluate(el => el.scrollWidth<=el.clientWidth+1));
     if (capture) await t.screenshot('editor-'+width);
+    const suggestion = await p.locator('#local-output').inputValue();
+    await p.locator('#local-reuse').click();
+    assert.equal(await p.locator('#local-text').inputValue(),suggestion);
+    assert.equal(await p.locator('#local-mode').inputValue(),'rewrite');
     await p.locator('#local-mode').selectOption('title');
     assert.equal(await p.locator('#local-output').inputValue(), '');
     await input.fill('Wait here');
@@ -2842,11 +2846,21 @@ test('Hive Local resumes a verified prefix and rejects invalid downloads and alt
         await cache.put(last, new Response(new Uint8Array([7,6,7])));
         checks.push(await reason(()=>readWeights(pack)));
         await cache.delete(last);
-        checks.push(await reason(()=>readWeights(pack)));
+        checks.push(await reason(()=>readWeights(pack)), !!await cache.match(cacheKey(pack)));
+        // Simulate a storage eviction while a resumed download is writing.
+        const put = Cache.prototype.put;
+        try {
+          Cache.prototype.put = async function (url, body) {
+            await put.call(this, url, body);
+            if (url === last) await this.delete(part(pack, 0));
+          };
+          response = new Response(new Uint8Array([7,7,7]), {status:206});
+          checks.push(await reason(install), !!await cache.match(cacheKey(pack)), await caches.has(cacheName(pack)));
+        } finally { Cache.prototype.put = put; }
       } finally { window.fetch=original; await caches.delete(cacheName(pack)); }
       return checks;
     }, {size,digest});
-    assert.deepEqual(out,['integrity',false,'integrity',false,'download',size-3,'bytes=2097152-',size,3,'integrity','missing']);
+    assert.deepEqual(out,['integrity',false,'integrity',false,'download',size-3,'bytes=2097152-',size,3,'integrity','missing',false,'bytes=2097152-','storage',false,false]);
     assert.deepEqual(t.errors,[]);
   } finally { await t.close(); }
   assert.deepEqual(t.security,[]);
@@ -2936,5 +2950,184 @@ test('Hive Local opens directly in Downloads from Settings and needs only a tap 
     await closeTool(sheet);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local background writing survives sheet close and stops on pause, offline and access loss',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    await p.evaluate(()=>{
+      window.downloads=[];
+      window.Worker=class {
+        constructor(path){this.path=path;}
+        postMessage(id){ this.id=id; window.downloads.push(this); this.onmessage({data:{type:'progress',percent:32}}); }
+        terminate(){this.stopped=true;}
+      };
+    });
+    const manage=async()=>{await p.evaluate(()=>window.fixtureHiveSettings('local'));await p.locator('#local-library').waitFor({timeout:4000});};
+    const box=p.locator('#local-background'), sheet=p.locator('#local-dialog[open]');
+    await manage();
+    assert.equal(await box.isChecked(),false);
+    assert.equal(await p.evaluate(()=>window.downloads.length),0);
+    await box.check();
+    await p.locator('[data-pack=writing][data-operation=pause]').waitFor({timeout:4000});
+    assert.match(await p.locator('#local-background-info').innerText(),/32%/);
+    await closeTool(sheet);
+    assert.deepEqual(await p.evaluate(()=>window.downloads.map(w=>[w.path,w.id,!!w.stopped])),[['/hive/local/download.js','writing',false]]);
+    await manage();
+    assert.equal(await box.isChecked(),true);
+    assert.equal(await p.evaluate(()=>window.downloads.length),1);
+    await box.uncheck();
+    await p.waitForFunction(()=>window.downloads[0].stopped);
+    await box.check();
+    await p.waitForFunction(()=>window.downloads.length===2);
+    await p.evaluate(()=>window.dispatchEvent(new Event('offline')));
+    await p.waitForFunction(()=>window.downloads[1].stopped);
+    await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await p.waitForFunction(()=>window.downloads.length===3);
+    await closeTool(sheet);
+    await p.evaluate(()=>window.dispatchEvent(new Event('hive-local-revoked')));
+    await p.waitForFunction(()=>window.downloads[2].stopped);
+    await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+    assert.equal(await p.evaluate(()=>window.downloads.length),3);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local prefers installed Writing for short tasks, respects automatic use and removal, and never sends a local failure',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    const manage=async()=>{await p.evaluate(()=>window.fixtureHiveSettings('local'));await p.locator('#local-library').waitFor({timeout:4000});};
+    const sheet=p.locator('#local-dialog[open]'), prompt=p.locator('#prompt'), send=p.locator('#send');
+    const message='Please make this friendlier: Thanks for meeting me.';
+    await prompt.fill(message);
+    assert.equal(await send.innerText(),'Send');
+    await manage();
+    await p.locator('#local-background').check();
+    await p.locator('[data-pack=writing][data-operation=remove]').waitFor({timeout:4000});
+    await closeTool(sheet);
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await send.click();
+    await p.locator('[data-device] .message-status[data-status=completed]').waitFor({timeout:5000});
+    const local=await p.evaluate(()=>window.localCalls.at(-1)[1]);
+    assert.equal(local.task,'friendly');
+    assert.equal(local.text,'Thanks for meeting me.');
+    assert.equal(await sheet.count(),0);
+    assert.equal(await prompt.inputValue(),'');
+    await prompt.fill(message);
+    assert.deepEqual(await p.evaluate(()=>window.localCalls.filter(([url])=>url.includes('download'))),[['/hive/local/download.js','writing']]);
+    await manage();
+    await p.locator('#local-automatic').uncheck();
+    await closeTool(sheet);
+    assert.equal(await send.innerText(),'Send');
+    await manage();
+    await p.locator('#local-automatic').check();
+    await closeTool(sheet);
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.evaluate(()=>{window.Worker=class{ postMessage(){ this.onmessage({data:{type:'error', code:'engine'}}); } terminate(){} };});
+    await send.click();
+    await p.locator('[data-device] .message-error').waitFor({timeout:4000});
+    assert.equal(await p.locator('[data-device] .user').last().innerText(),message);
+    assert.equal(await p.getByRole('button',{name:'Retry locally'}).isVisible(),true);
+    await manage();
+    await p.locator('[data-pack=writing][data-operation=remove]').click();
+    await p.getByRole('dialog',{name:'Confirm action'}).getByRole('button',{name:'Continue',exact:true}).click();
+    await p.locator('[data-pack=writing][data-operation=get]').waitFor({timeout:4000});
+    assert.equal(await p.locator('#local-background').isChecked(),false);
+    await closeTool(sheet);
+    assert.equal(await send.innerText(),'Send');
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local uses only the current completed answer when asked to shorten it',async()=>{
+  const t=await localFixture(390), p=t.page;
+  try {
+    await p.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      dispatchEvent(new Event('hive-local-catalog'));
+      await window.fixtureHiveNav.go('#conversations=beta');
+    });
+    const sheet=p.locator('#local-dialog[open]');
+    await p.getByText('Only beta content belongs here.', {exact:false}).first().waitFor({timeout:5000});
+    await p.locator('#prompt').fill('Make that shorter');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local',null,{timeout:4000});
+    assert.match(await p.locator('#composer-hint').textContent(),/Last Hive answer/);
+    await p.locator('#send').click();
+    await p.locator('[data-device] .message-status[data-status=completed]').waitFor({timeout:5000});
+    const local=await p.evaluate(()=>window.localCalls.at(-1)[1]);
+    assert.equal(local.task,'shorten');
+    assert.equal(local.text,t.fixture.messages.beta[0].answer);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.equal(await sheet.count(),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
+});
+
+for (const width of [320,390,1280]) test('Hive Local and Web switch inline, keep the keyboard clear and never sync local turns at '+width,async()=>{
+  const t=await localFixture(width,true), p=t.page;
+  p.setDefaultTimeout(5500);
+  try {
+    const mode=value=>p.locator('[data-chat-mode='+value+']:visible');
+    const send=p.locator('#send'), prompt=p.locator('#prompt');
+    assert.equal(await mode("auto").getAttribute('aria-pressed'),'true');
+    await mode('local').click();
+    assert.equal(await mode("local").getAttribute('aria-pressed'),'true');
+    await prompt.fill('What does a rain cloud look like?');
+    assert.equal(await send.innerText(),'Set up');
+    await send.click();
+    await p.locator('#local-library').waitFor();
+    assert.deepEqual(await p.evaluate(()=>window.localCalls),[]);
+    await p.locator('#local-background').check();
+    await p.locator('[data-pack=writing][data-operation=remove]').waitFor();
+    await closeTool(p.locator('#local-dialog[open]'));
+    assert.equal(await send.innerText(),'Local');
+    await prompt.fill('');
+    const geometry=await p.evaluate(()=>{
+      const pick= document.querySelector('.welcome .chat-segments').getBoundingClientRect();
+      const suggestions=document.querySelector('.welcome .suggestions-toggle').getBoundingClientRect();
+      return {x:pick.left, right:pick.right, y: pick.top, h:pick.height, end:suggestions.right, sy:suggestions.top, sh:suggestions.height};
+    });
+    assert.ok(geometry.right<=width && geometry.h>=44,JSON.stringify(geometry));
+    if(width<600) {
+      assert.ok(geometry.end<=geometry.x && Math.abs(geometry.y+geometry.h/2-geometry.sy-geometry.sh/2)<=1, JSON.stringify(geometry));
+      assert.ok((await p.locator('#composer').boundingBox()).height <= 56);
+    }
+    if(process.env.WEB_UI_BROWSER!=='webkit') await t.screenshot('chat-mode-'+width);
+    await prompt.fill('What does a rain cloud look like?');
+    await send.click();
+    await p.locator('[data-device] .message-status[data-status=completed]').waitFor();
+    assert.equal(await p.locator('#local-dialog[open]').count(),0);
+    assert.equal(await p.evaluate(()=>window.localCalls.at(-1)[1].task),'chat');
+    if(process.env.WEB_UI_BROWSER!=='webkit') await t.screenshot('chat-local-'+width);
+    await prompt.fill('Why is that?');
+    await send.click();
+    await p.locator('[data-device] .message-status[data-status=completed]').nth(1).waitFor();
+    assert.deepEqual(await p.evaluate(()=>window.localCalls.at(-1)[1].previous),{prompt:'What does a rain cloud look like?',answer:'The forecast has changed and it is raining.'});
+    assert.equal(await p.evaluate(()=>window.localCalls.filter(([,v])=>v.load==='writing').length),1);
+    await prompt.fill('Wait here');
+    await send.click();
+    await p.waitForFunction(()=>!!window.finishLocal);
+    assert.equal(await mode('web').isDisabled(),true);
+    await p.locator('#stop-response').click();
+    await p.getByRole('button',{name:'Retry locally'}).waitFor();
+    await p.evaluate(()=>window.finishLocal());
+    assert.doesNotMatch(await p.locator('#messages').innerText(),/Late output/);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    await mode('web').click();
+    await prompt.fill('Make this friendlier: Please confirm.');
+    assert.equal(await send.innerText(),'Send');
+    await send.click();
+    await p.waitForFunction(()=>window.__hiveStream.requests.length===1);
+    assert.doesNotMatch(JSON.stringify([t.fixture.requests,await p.evaluate(()=>window.__hiveStream.requests)]),/rain cloud|forecast has changed|Why is that|Wait here/);
+    assert.equal(await p.locator('[data-device]').count(),3);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
   assert.deepEqual(t.security,[]);
 });
