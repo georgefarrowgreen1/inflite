@@ -4,6 +4,7 @@ import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
+import { appNames, localDataRequest, lookupHint } from "../roof/local-data.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
 export function safeUrl(value) {
@@ -596,7 +597,8 @@ async function resolveReviewRepository(review) {
 // conversation history and the next web request only see saved web messages.
 const routingPreferences = import("../roof/local-storage.js").catch(() => null);
 let chatMode = "auto", automaticWriting = false, modeChosen = false;
-let localRun = null, chatEngine = null;
+let localRun = null, chatEngine = null, activeLookup = null;
+let lookupEnabled = false;
 const localTurns = [];
 function showChatMode() {
   for (const control of root.querySelectorAll("[data-chat-mode]")) {
@@ -618,7 +620,7 @@ listen(root, "click", event => {
 });
 function clearLocalTurns() {
   localRun?.abort();
-  localRun = null;
+  localRun = activeLookup = null;
   chatEngine?.release();
   localTurns.length = 0;
 }
@@ -632,13 +634,31 @@ function localMessageElement(turn) {
   const user = node("article", "message user");
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
-  const badge = node("span", "message-status", turn.status === "running" ? "Working locally…" : "Local");
+  const reading = turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
+  const badge = node("span", "message-status", turn.status === "running" ? reading : "Local");
   badge.dataset.status = turn.status;
   heading.append(node("span", "assistant-label", "Hive"), badge);
   assistant.append(heading);
-  if (turn.answer) assistant.append(node("div", "message-content", turn.answer));
+  if (turn.answer) {
+    const content = node("div", "message-content");
+    if (turn.source && turn.answer.includes("\n")) {
+      const [title, ...lines] = turn.answer.split("\n");
+      content.append(node("strong", "", title), "\n" + lines.join("\n"));
+    } else content.textContent = turn.answer;
+    assistant.append(content);
+  }
   if (turn.error) assistant.append(node("p", "message-error", turn.error));
   const actions = node("div", "message-actions");
+  if (turn.source) {
+    const path = "/" + turn.input.app + "/";
+    const source = button(turn.source, () => fw ? fw.nav.go(path) : window.location.assign(path), "local-source");
+    source.setAttribute("aria-label", "Open InFlite " + turn.source);
+    const icon = node("img");
+    icon.alt = "";
+    icon.src = "/apps/" + turn.input.app + ".svg";
+    source.prepend(icon);
+    actions.append(source);
+  }
   if (turn.answer) actions.append(button("Copy answer", async () => {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
@@ -664,9 +684,21 @@ function paintLocal(turn, latest = false) {
   }
   if (scroll) jumpToLatest(); else updateLatestControl();
 }
+async function readLocalApp(input, signal) {
+  const [storage, { localAppAnswer }] = await Promise.all([routingPreferences, import("../roof/local-answers.js")]);
+  signal.throwIfAborted();
+  const prefs = storage?.preferences();
+  if (!prefs?.enabled) throw Error("disabled");
+  if (!prefs.lookups) throw Error("lookups");
+  return localAppAnswer(input, {
+    locate: approximateWeatherLocation, signal, units: input.app === "weather" ? storage.weatherUnits() : {},
+    read: body => api("local/data", "POST", body, { signal, timeout: 26000 }),
+  });
+}
 async function sendLocal(input, retry) {
   if (!state.privateReady || !state.owner || localRun || state.stream || threadSelection || disposed) return;
   const controller = localRun = new AbortController();
+  if (input.app) activeLookup = controller;
   const turn = retry || { id:uuid(), prompt:$("prompt").value.trim(), input, afterId:state.messages.at(-1)?.id };
   if (!retry) {
     localTurns.push(turn);
@@ -677,22 +709,29 @@ async function sendLocal(input, retry) {
   turn.status = "running"; turn.error = "";
   paintLocal(turn, !retry); updateComposer();
   try {
-    const { createLocalChat } = await import("../roof/local-tool.js");
-    controller.signal.throwIfAborted();
-    chatEngine ??= createLocalChat();
-    const result = await chatEngine.run(input, controller.signal);
+    let result;
+    if (input.app) result = await readLocalApp(input, controller.signal);
+    else {
+      const { createLocalChat } = await import("../roof/local-tool.js");
+      controller.signal.throwIfAborted();
+      chatEngine ??= createLocalChat();
+      result = await chatEngine.run(input, controller.signal);
+    }
     controller.signal.throwIfAborted();
     turn.answer = result.text;
     turn.review = result.review;
+    turn.source = result.source;
     turn.status = "completed";
   } catch (error) {
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
+      error.message === "lookups" ? "Turn on Check InFlite data in Hive Local to use this lookup." :
+      input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :
       chatEngine?.explain(error) || "Hive Local could not load. Nothing was sent to Web.";
   } finally {
     if (!disposed && localRun === controller) {
-      localRun = null;
+      localRun = activeLookup = null;
       paintLocal(turn); updateComposer();
       $("toast").textContent = turn.answer ? "Local answer ready." : turn.error;
     }
@@ -716,14 +755,24 @@ async function refreshWriting() {
   } catch {}
   if (current() && (localWriter !== route || automaticWriting !== automatic)) {
     localWriter = route; automaticWriting = automatic;
-    if (!localWriter) { localRun?.abort(); chatEngine?.release(); }
+    if (!localWriter) { if (!activeLookup) localRun?.abort(); chatEngine?.release(); }
     updateComposer();
   }
 }
 listen(window, "hive-local-catalog", refreshWriting);
-listen(window, "hive-local-settings", refreshWriting);
+function refreshLocalSettings() {
+  void routingPreferences.then(storage => {
+    if (disposed) return;
+    const prefs = storage?.preferences();
+    lookupEnabled = !!(prefs?.enabled && prefs.lookups);
+    if (!lookupEnabled) activeLookup?.abort();
+    updateComposer();
+  });
+  void refreshWriting();
+}
+listen(window, "hive-local-settings", refreshLocalSettings);
 listen(window, "storage", event => {
-  if (!event.key || event.key === "inflite-hive-local-preferences") void refreshWriting();
+  if (!event.key || event.key === "inflite-hive-local-preferences") refreshLocalSettings();
 });
 listen(window, "focus", refreshWriting);
 
@@ -736,12 +785,16 @@ function localRequest() {
   const direct = chatMode === "local";
   const previous = lastVisibleTurn();
   const completed = previous?.status === "completed" ? previous : null;
+  if (direct) {
+    const lookup = localDataRequest(message, completed?.input);
+    if (lookup) return lookup;
+  }
   if (localWriter && (direct || automaticWriting && !state.context.length && !state.workspaceContext.length && !$("fitness-consent").checked && !state.codingContinuation && !state.codingRestart)) {
-    const writing = localWriter(message, completed?.answer || "");
+    const writing = localWriter(message, completed?.input?.app ? "" : completed?.answer || "");
     if (writing) return writing;
   }
   if (direct) {
-    const prior = completed && completed.prompt?.length + completed.answer?.length <= 1200
+    const prior = completed && !completed.input?.app && completed.prompt?.length + completed.answer?.length <= 1200
       ? { prompt:completed.prompt, answer:completed.answer } : undefined;
     return { task:"chat", text:message, previous:prior };
   }
@@ -755,7 +808,7 @@ function updateComposer() {
   const intent = turnIntent();
   const request = localRequest(), local = request !== null;
   const onDevice = chatMode === "local";
-  const setupLocal = onDevice && typeof request === "object" && !localWriter;
+  const setupLocal = onDevice && typeof request === "object" && (request.app ? !lookupEnabled : !localWriter);
   const tooLong = onDevice && $("prompt").value.trim().length > 1200;
   showChatMode();
   const code = !local && hasPrompt && codeRequested(intent);
@@ -811,7 +864,10 @@ function updateComposer() {
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
   $("connect-provider").hidden = local || !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = tooLong ? "Local supports up to 1,200 characters." : setupLocal ? "Install Writing in Hive Local to chat on this device." :
+  $("composer-hint").textContent = tooLong ? "Local supports up to 1,200 characters." :
+    request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
+    setupLocal && !hasPrompt && lookupEnabled ? "Ask about InFlite data, or set up Writing to chat." :
+    setupLocal ? "Install Writing in Hive Local to chat on this device." :
     onDevice ? (state.context.length || state.workspaceContext.length ? "Local ignores attachments. Use Web to include them." : "") :
     local ? (request?.previous ? "On this device · Last Hive answer" : "On this device · Only the text above") :
     localTurns.length && hasPrompt ? "Web won’t receive local messages." : !state.health?.storage?.ready ? "Prepare the workspace to start a conversation." : state.conversation?.archived ? "Restore this conversation to continue." : state.stream && state.stream.conversationId !== state.activeId ? "A response is running in another conversation." : intent.needsFitnessData && !$("fitness-consent").checked ? "Use Context to include your Fitness summary." : "";
@@ -1383,8 +1439,8 @@ async function sendMessage(event, { discuss = false } = {}) {
   if (local !== null) {
     if ($("send").disabled) return;
     if (typeof local === "string") await showPanel("local", $("send"), local);
-    else if (!localWriter) await showPanel("local", $("send"), "", null, true);
-    else if (local.text) await sendLocal(local);
+    else if (local.app ? !lookupEnabled : !localWriter) await showPanel("local", $("send"), "", null, true);
+    else if (local.app || local.text) await sendLocal(local);
     return;
   }
   if (!$("prompt").value.trim()) return;
@@ -2743,6 +2799,8 @@ async function bootstrap() {
     const [health, storage] = await Promise.all([refreshHealth(), routingPreferences]);
     if (disposed || state.epoch !== epoch) return;
     if (!modeChosen) chatMode = storage?.savedChatMode() || "auto";
+    const prefs = storage?.preferences();
+    lookupEnabled = !!(prefs?.enabled && prefs.lookups);
     window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
       state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
@@ -2905,8 +2963,8 @@ function init() {
   $("schedule-repository").addEventListener("change", () => { state.scheduleContext = []; scheduleFields(); }); $("schedule-use-context").addEventListener("click", () => { state.scheduleContext = state.context.filter(c => c.repository === $("schedule-repository").value).map(contextDescriptor); renderScheduleContext(); });
   $("stop-schedules").addEventListener("click", e => busy(e.currentTarget, async () => { if (!await confirmAction(fw, "Pause all your scheduled tasks?")) return; await api("stop", "POST", {}); await loadSchedules(); toast("All scheduled tasks paused."); }));
   let zones = ["Europe/London", "UTC"]; try { if (Intl.supportedValuesOf) zones = ["UTC", ...Intl.supportedValuesOf("timeZone")]; } catch {} for (const zone of zones) { const option = node("option"); option.value = zone; $("timezones").append(option); }
-  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
-  listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); $("provider-key").value = ""; $("github-token").value = ""; if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
+  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { activeLookup?.abort(); weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
+  listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { activeLookup?.abort(); weatherLocationRequest?.controller.abort(); detachCodingObserver(); pauseRunTimeline(); pauseThreadUpdates(); $("provider-key").value = ""; $("github-token").value = ""; if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
   for (const name of ["environment-form", "schedule-form"]) listen($(name), "input", () => { dirtyForms.add(name); });
   return bootstrap();
 }
@@ -3014,7 +3072,7 @@ return {
     } catch (error) { if (!error.accountChanged) toast(errorText(error)); }
     finally { if (generation === routeEpoch) routing = false; }
   },
-  hide() { if (disposed) return; weatherLocationRequest?.controller.abort(); clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); pauseThreadUpdates(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
+  hide() { if (disposed) return; activeLookup?.abort(); weatherLocationRequest?.controller.abort(); clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } detachCodingObserver(); pauseThreadUpdates(); sheets.closeAll(); $("provider-key").value = ""; $("github-token").value = ""; },
   back() { const top = sheets.top(); if (top) { top.now(); return true; } return false; },
   async settingsPanel(host, current = () => true, page = "") {
     await ready; if (disposed || !current()) return;

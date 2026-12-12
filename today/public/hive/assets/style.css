@@ -2674,6 +2674,20 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app:not(.hive-native) .welcome .chat-segments,
 .hive-app.hive-native .conversation-main:has(.conversation-status:not(:empty)) .welcome .chat-segments { display: none; }
 .hive-app .turn[data-device] .assistant .message-content { white-space: pre-wrap; }
+.hive-app .message-actions .local-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px 6px 9px;
+  font-size: 12px;
+  color: var(--hive-text);
+  border: 1px solid var(--hive-border);
+  background: var(--hive-panel);
+  box-shadow: var(--hive-inset-shadow);
+}
+.hive-app .local-source img { width: 19px; height: 19px; border-radius: 24%; }
+.hive-app .message-actions .local-source + button { color: var(--hive-text); min-height: 44px; }
 .hive-app .turn[data-device] .message-heading .message-status { color: var(--hive-muted); }
 .hive-app .turn[data-device] .message-heading .message-status[data-status="completed"] { color: var(--hive-accent); }
 @media (min-width:721px) {

@@ -1,9 +1,9 @@
-# Hive Local 4.1.1
+# Hive Local 4.2.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
 - **Auto** uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
-- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Local has no live data, attachments or app actions. A failure stays on the device. Check important details.
+- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Direct InFlite lookups work without Writing. Their results stay outside model history. Local ignores attachments and cannot change app data. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
 
 Local turns are held in memory until you change conversations, start a new one, reload or sign out. Copy anything you need to keep. To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
@@ -21,6 +21,19 @@ A rule-based router chooses one bounded tool for each request. Each downloadable
 The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
 
 Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. Local tools never send mail, make calendar entries or edit app data. Opening a suggested app requires a separate tap.
+
+## InFlite data
+
+**Settings → Hive → Hive Local → Check InFlite data** is on by default. Turn it off to prevent Local chat from starting online lookups. When a direct question matches, the composer shows the app and any location before you send. These examples work without downloading a model.
+
+| Ask in Local | What Hive reads |
+| --- | --- |
+| “What’s the weather like tomorrow?” | The first place synced with Weather, then a fresh forecast for that place’s date and time zone. You can specify a town, a UK postcode or your current location. |
+| “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow’s workout is only shown if the summary includes it. |
+| “What’s on my calendar tomorrow?” | Event titles and times from Calendar and subscriptions for one day on this device. An incomplete schedule is labelled. |
+| “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
+
+Hive checks your signed-in administrator account on each read. The request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats the result without an AI request. No prompt, chat history or attachments are included in the lookup. A failed lookup offers a local retry. Web stays separate.
 
 ## Downloads and storage
 

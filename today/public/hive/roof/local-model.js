@@ -40,7 +40,7 @@ export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB"
 export const usesWasm = pack => pack === model || pack === packs.meaning;
 export const maxInput = 1200;
 export const localTasks = Object.freeze({
-  chat: ["You are Hive Local, a small on-device assistant. Answer briefly in plain English. You have no live information, app access or ability to take actions. Never say you checked or changed something. If you need live data, suggest switching to Web.", 180],
+  chat: ["You are Hive Local, a small on-device assistant. Answer briefly in plain English. No live data was supplied for this message. Never invent current facts or claim to have checked or changed anything. Local can handle separate direct questions about Weather, Calendar, Fitness or Markets with InFlite lookups enabled. For other live data, suggest Web.", 180],
   rewrite: ["Rewrite this in plain English. Keep the same meaning. Output only the revised text.", 144],
   shorten: ["Rewrite the passage in fewer words. Preserve facts, names, times and negations. Output only the shorter text.", 112],
   bullets: ["Convert the text to a short bullet list. Use only information in the text. Return the list alone.", 144],

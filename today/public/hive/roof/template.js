@@ -22,7 +22,7 @@ const glyph = name => `<svg class="hive-glyph" width="20" height="20" viewBox="0
 // Static trusted markup, shared by the native module and legacy bootstrap.
 const chatModes = `<div class="chat-segments" role="group" aria-label="Chat mode">
   <button type="button" data-chat-mode="auto" aria-pressed="true" title="Use local Writing for short edits and Web for other messages">Auto</button>
-  <button type="button" data-chat-mode="local" aria-pressed="false" title="Chat on this device only">Local</button>
+  <button type="button" data-chat-mode="local" aria-pressed="false" title="Chat on this device and check InFlite data when asked">Local</button>
   <button type="button" data-chat-mode="web" aria-pressed="false" title="Use the connected provider">Web</button>
 </div>`;
 
@@ -143,6 +143,7 @@ export function hiveMarkup() {
           <label class="local-pref">On-device tools<input type="checkbox" id="local-enabled" role="switch"></label>
           <label class="local-pref"><span>Download Writing in the background<small id="local-background-info">731 MB · Uses mobile data or Wi-Fi while InFlite is open.</small></span><input type="checkbox" id="local-background" role="switch" aria-label="Download Writing in the background" aria-describedby="local-background-info"></label>
           <label class="local-pref"><span>Use Writing automatically<small>Handle short writing requests on this device when installed.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
+          <label class="local-pref"><span>Check InFlite data<small>Local can check Weather, Fitness, Calendar and Markets online when you ask. Only the lookup details leave your device. Your chat stays here.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
         <p class="field-help">Hive checks for unused downloads when you open it. This browser shares the files across InFlite apps and may reclaim storage.</p>

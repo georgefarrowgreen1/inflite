@@ -112,6 +112,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     const waiting = pack === model && !ready && downloading();
     el("background").disabled = !prefs.enabled || !capable || !window.WebAssembly;
     el("automatic").disabled = !prefs.enabled;
+    el("lookups").disabled = !prefs.enabled;
     downloadInfo();
     const canRun = !pack || (capable && (!usesWasm(pack) || !!window.WebAssembly));
     el("run").hidden = busy;

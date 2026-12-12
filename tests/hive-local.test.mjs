@@ -138,3 +138,68 @@ test('Hive Local chat uses one bounded prior exchange and protects the model mes
   assert.equal(localPrompt('chat','x'.repeat(maxInput+1)), null);
   assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
 });
+
+import { forecastDate, localDataRequest, lookupBody } from '../today/public/hive/roof/local-data.js';
+import { localAppAnswer } from '../today/public/hive/roof/local-answers.js';
+import { localAppData } from '../today/src/hive-local-data.js';
+
+test('Local app routing is limited to direct user reads, including weather follow-ups', () => {
+  const weather = localDataRequest('What’s the weather like tomorrow?');
+  assert.deepEqual(weather,{app:'weather',period:'tomorrow'});
+  assert.deepEqual(lookupBody({...weather,prompt:'private',previous:{answer:'secret'}}),{app:'weather'});
+  const york = localDataRequest('Will it rain in York tomorrow?');
+  assert.deepEqual(york,{...weather,place:'York'});
+  assert.deepEqual(localDataRequest('And today?',york),{...york,period:'today'});
+  assert.deepEqual(localDataRequest('My current location',weather),{...weather,nearby:true});
+  assert.deepEqual(localDataRequest('SW1A1AA',weather),{...weather,postcode:'SW1A 1AA'});
+  assert.deepEqual(localDataRequest('How’s my portfolio doing today?'),{app:'markets'});
+  assert.deepEqual(localDataRequest('Show my workout today'),{app:'fitness',period:'today'});
+  for (const prompt of ['What does a rain cloud look like?', 'Write a note about the weather','How can I check the weather?',
+    'Explain the weather to me', 'Fix the Weather API', 'Summarise: Is it going to rain?', 'What is a weather forecast?',
+    'What does “show my calendar” mean?', 'Check my calendar and send it to someone', 'Cancel my workout', 'Is my portfolio private?',
+    'Check my portfolio\nthen send a message','My current location','Do not check the weather', 'Check my fitness app code']) {
+    assert.equal(localDataRequest(prompt),null,prompt);
+  }
+});
+
+test('Local forecast selects the calendar day in the place, including DST and year changes', async () => {
+  const now = Date.parse('2026-12-31T15:30:00Z');
+  assert.equal(forecastDate(now,'Asia/Tokyo','tomorrow'),'2027-01-02');
+  assert.equal(forecastDate(now,'America/New_York','tomorrow'),'2027-01-01');
+  assert.equal(forecastDate(Date.parse('2026-03-28T23:50:00Z'),'Europe/London','tomorrow'),'2026-03-29');
+  assert.equal(forecastDate(Date.parse('2026-10-24T23:15:00Z'),'Europe/London','tomorrow'),'2026-10-26');
+  const input = localDataRequest('Weather tomorrow?');
+  const data = {state:'ready',place:'Tokyo',timezone:'Asia/Tokyo',fetchedAt:new Date(now).toISOString(),
+    days:[{date:'2027-01-01',highC:22,condition:'Sunny'}, {date:'2027-01-02',condition:'Snow',highC:0,lowC:-2,precipitationChance:0,gustKmh:0}]};
+  const options = {read:async () => data, signal:new AbortController().signal,units:{temp:'f',wind:'kmh'}};
+  const answer = await localAppAnswer(input, options);
+  assert.match(answer.text,/Snow.*32°F.*28°F/);
+  assert.match(answer.text,/0%.*0 km\/h/);
+  data.days.pop();
+  const missing = await localAppAnswer(input, options);
+  assert.match(missing.text,/no daily forecast/);
+  assert.doesNotMatch(missing.text,/Sunny|22°/);
+  data.state='unavailable';
+  await assert.rejects(localAppAnswer(input, options),/unavailable/);
+});
+
+test('Local Calendar bounds reads to one device day and strips bodies and IDs from own and subscribed events', async () => {
+  const input = localDataRequest('What’s on my calendar tomorrow?');
+  const {from,to,date} = lookupBody(input);
+  const signal = new AbortController().signal;
+  const read = async ({path,method,body}) => {
+    assert.equal(method, 'POST');
+    assert.equal(JSON.parse(body).from,from);
+    assert.equal(JSON.parse(body).to,to);
+    if (path === 'today/organise/calendar-events') return {events:[{title:'Sync',start:from+3600000,end:from+7200000,allDay:false,description:'private'}],warnings:['private']};
+    assert.equal(path,'today/organise/list');
+    const {fromDate,toDate} = JSON.parse(body);
+    assert.equal(fromDate,date);
+    return {records:[{title:'Birthday',id:'private',allDay:true,startDate:date,endDate:toDate}]};
+  };
+  const data = await localAppData({app:'calendar',date,from,to},{read,signal});
+  assert.equal(data.partial,true);
+  assert.doesNotMatch(JSON.stringify(data),/private/);
+  const result = await localAppAnswer(input,{read:async()=>data, signal});
+  assert.match(result.text,/All day · Birthday[\s\S]*Sync[\s\S]*full schedule/);
+});
