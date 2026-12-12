@@ -299,11 +299,11 @@ export function weatherPlans(root,forecast,frame,answer,owner) {
   if (!valid() || !Array.isArray(hours) || !hours.length || hours.length>24) return null;
   const w=answer.cards?.weather;
   const result={};
-  if (ctx.calendar && !ctx.prefs?.hidden?.includes("calendar")) result.calendar=()=>{
-    if (!valid()) return ctx.toast("Refresh Weather to check your calendar.");
+  if (ctx.calendar && frame.allows?.("events")!==false && !ctx.prefs?.hidden?.includes("calendar")) result.calendar=()=>{
+    if (!valid() || frame.allows?.("events")===false) return ctx.toast("Refresh Weather to check your calendar.");
     return calendarWeather(ctx,frame,forecast,valid);
   };
-  if (forecast.warning || !forecast.ride || st.keepRide || !ctx.call || !ctx.checkRide || !frame.session.apps.fitness ||
+  if (frame.allows?.("rides")===false || forecast.warning || !forecast.ride || st.keepRide || !ctx.call || !ctx.checkRide || !frame.session.apps.fitness ||
       ctx.prefs?.hidden?.includes("fitness") || !sameForecastPlace(w?.place,place) ||
       !hours.every(h=>[h.wind,h.gust].every(Number.isFinite))) return result;
   const extended={...answer,cards:{...answer.cards,weather:{...w,sunset,hours:{list:hours}}}};
@@ -311,7 +311,7 @@ export function weatherPlans(root,forecast,frame,answer,owner) {
   if (p) result.ride={
     title:"Drier at "+hm(p.start,p.tz),
     text:"Moving your ride from "+hm(p.original.start,p.tz)+" would lower the peak chance of rain from "+p.before+"% to "+p.after+"%.",
-    review:()=>reviewRide(root,st,{dataset:{start:p.start}},extended,valid)
+    review:()=>reviewRide(root,st,{dataset:{start:p.start}},extended,()=>valid() && frame.allows?.("rides")!==false)
   };
   return result;
 }

@@ -62,7 +62,7 @@ for (const kind of ['you', 'module']) {
       assert.equal(handle, f.opened[0]); assert.equal(f.opened.length, 1);
       assert.equal(handle.spec.sheet, 'connector'); assert.equal(handle.spec.app, 'weather');
       assert.equal(handle.spec.title, 'Weather’s connector');
-      assert.deepEqual(handle.spec.acts.map(a => a.href), ['/weather/', '/weather/#settings', '/#you=notify-weather']);
+      assert.deepEqual(handle.spec.acts.map(a => a.href), ['/weather/', '/#settings=weather', '/#settings=notify-weather']);
     } finally { await f.cleanup(); }
   });
 }

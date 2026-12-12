@@ -29,6 +29,8 @@ reminder. Signed out, it's InFlite's way in: the InFlite mark and sign-in contro
 The root `wrangler.toml` stays at the root, as Workers Builds deploys it from there: `main` is `today/src/index.js`,
 the assets `./today/public`. It's only at inflite.ai (no workers.dev address, no preview addresses).
 
+[Unified Settings architecture and integration guide](docs/settings.md)
+
 ### Run locally
 
 ```sh

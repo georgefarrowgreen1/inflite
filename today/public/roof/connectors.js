@@ -13,7 +13,7 @@
 // openConnector(F, app): the connector sheet (dialog.ifl-sheet[data-sheet=connector]): the app's icon, "<App>’s
 //   connector", one line, a row per contract word the app fills, "Open <App>", and for Weather "Weather Settings" and
 //   "Weather Notifications", for Markets "Markets Notifications" (/#you=notify), for Fitness while it's on "Fitness
-//   Settings" (/fitness/#settings).
+//   Settings". Enabled connectors use the unified Settings route.
 // connectorProvider(F, app) → off: the app's connector.search as a search provider, given { userId } (s24 §5, §6);
 //   registered by the frame for each app that's on, unless its module is mounted with a provider of its own. Weather's
 //   is Places (wx:places, on this device; it adds "Weather Settings"): placesProvider(F) = connectorProvider(F, "weather").
@@ -35,16 +35,16 @@ export const STATIC = Object.freeze({
   chats: staticApp("chats", { sections: [],
     shares: { cards: "Waiting messages and letters in flight", notifications: "Messages and arriving letters", screens: "Chats · Friends" } }),
   fitness: staticApp("fitness", {
-    shares: { cards: "Planned sessions and completed rides", notifications: "Your daily session", actions: "Open or send a session", screens: "Today · Activities · Routes · Progress" },
+    shares: { cards: "Sessions and rides", notifications: "Your daily session", actions: "Open or send a session", screens: "Today · Activities · Routes · Progress" },
     mini: (a) => { const c = a?.cards?.fitness; return c && Number.isFinite(Number(c.ctl)) ? { kind: "num", num: String(Math.round(Number(c.ctl))), label: "Fitness" } : null; } }),
   markets: staticApp("markets", {
-    shares: { cards: "Your holdings today", notifications: "Price alerts and daily wrap", screens: "Today · Holdings · News" },
+    shares: { cards: "Your holdings today", notifications: "Price alerts", screens: "Today · Holdings · News" },
     mini: (a) => {
       const c = a?.cards?.markets, p = Number(c?.pct), v = (c?.spark?.vals || []).map(Number).filter(Number.isFinite), lo = Math.min(...v), d = Math.max(...v) - lo || 1;
       return c?.traded && Number.isFinite(p) ? { kind: "pct-spark", pct: p, spark: v.length > 1 ? v.map((x) => (x - lo) / d) : null } : null;
     } }),
   mail: staticApp("mail", { sections: [],
-    shares: { notifications: "Incoming mail", screens: "People · Updates · Later · Done" } }),
+    shares: { notifications: "Incoming mail", screens: "Mail" } }),
 });
 for (const c of Object.values(STATIC)) c.links = c.sections.map(([, l, h]) => [l, h]);
 
@@ -52,17 +52,21 @@ for (const c of Object.values(STATIC)) c.links = c.sections.map(([, l, h]) => [l
 const fallback = (app) => {
   const R = REGISTRY[app];
   return { app, name: R.name, icon: app, href: R.path, sections: R.sections, aliases: R.aliases,
-    shares: { ...(app === "weather" ? { cards: "Forecasts, ride weather and warnings", notifications: "Rain, warnings, briefings and solar alerts" } : {}), screens: R.sections.map((s) => s[1]).join(" · ") } };
+    shares: { ...(app === "weather" ? { cards: "Forecasts and warnings", notifications: "Rain, warnings, briefings and solar alerts" } : {}), screens: R.sections.map((s) => s[1]).join(" · ") } };
 };
 let F0 = null;
 export async function connectorOf(app, F = F0) {
-  if (app === "chat") app = "chats";
+  if (app==="chat")app="chats";
+  if (!Object.hasOwn(REGISTRY,app))return null;
   const R = REGISTRY[app];
-  if (!R) return STATIC[app] || null;
   if (F ? !F.session?.apps?.[app] : STATIC[app]) return STATIC[app] || fallback(app);
   try {
     const m = await import(R.connector);
-    return { icon: app, href: R.path, mini: STATIC[app]?.mini, ...m.connector };
+    const c={icon:app,href:R.path,mini:STATIC[app]?.mini,...m.connector};
+    if (F?.session.apps[app]&&(!["hive","mail"].includes(app)||F.session.view?.apps?.mail)) {
+      c.contract=2;c.settings="/#settings="+app;
+    }
+    return c;
   } catch (_) { return STATIC[app] || fallback(app); }
 }
 
@@ -84,11 +88,9 @@ export async function openConnector(F, app) {
   if (!c || signal?.aborted || F.signal !== signal || F.route !== route) return null;
   const ui = F.ui, rows = WORDS.filter(([k]) => typeof c.shares?.[k] === "string").map(([k, l]) => ui.el("div", { class: "ifl-provides-row", data: { word: k } }, ui.el("b", { text: l }), ui.el("span", { text: c.shares[k] })));
   const acts = [{ label: `Open ${c.name}`, primary: true, href: c.href, act: "open" }];
-  const on = !!F.session?.apps?.[app];
-  if (app === "weather") acts.push({ label: "Weather Settings", href: `${REGISTRY.weather.path}#settings`, act: "settings" }, { label: "Weather Notifications", href: "/#you=notify-weather", act: "notify" });
-  // (stage 2 §2.4: Markets' notifications are You's; Fitness Settings is the module's sheet, so only while it's on)
-  if (app === "markets") acts.push({ label: "Markets Notifications", href: "/#you=notify", act: "notify" });
-  if (app === "fitness" && on) acts.push({ label: "Fitness Settings", href: `${REGISTRY.fitness.path}#settings`, act: "settings" });
+  if (c.contract===2 && c.settings) acts.push({ label:c.name+" Settings",href:c.settings,act:"settings" });
+  if (app==="weather") acts.push({ label:"Weather Notifications",href:"/#settings=notify-weather",act:"notify" });
+  if (app==="markets") acts.push({ label:"Markets Notifications",href:"/#settings=notifications",act:"notify" });
   return F.sheet.open({
     sheet: "connector", app: app === "chats" ? "chat" : app, title: `${c.name}’s connector`,
     hero: { app: c.icon || app, name: c.name },

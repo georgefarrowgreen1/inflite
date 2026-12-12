@@ -3,6 +3,8 @@ import {localDay,addDays,eventDay,overlaps,firstCalendarDay,lastCalendarDay,vali
 const NAMES={calendar:'Calendar',notes:'Notes',people:'People'},SECTIONS={calendar:[['week','Week'],['agenda','Month']],notes:[['all','All notes']],people:[['contacts','Contacts']]};
 export async function mountApp(root,F,kind){
  const ui=F.ui,el=ui.el,store=await(F.workspace?.organiseStore?.(kind)||import('./store.js').then(m=>m.createStore(F,kind))),life=F.signal,owner=F.session.view?.user?.id||F.session.user?.id,live=()=>!life.aborted&&(F.session.view?.user?.id||F.session.user?.id)===owner;let libraryY=null,libraryFocus=null,datesKey='',route=null,shown=false,loaded=false,reading=0,query='',cursor=null,ids=new Set(),editor=null,editorId=null,editorLoad=0,loading=false,error='',date=localDay(),section=SECTIONS[kind][0][0],searchTimer=0,external=[],noteFilter='all',noteView='list',feedRefreshedAt=0;
+ let sunday=false,defaultLayout=null,timeStyle='auto';
+ const eventTime=value=>new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',...(timeStyle==='auto'?{}:{hour12:timeStyle==='h12'})});
  const friends=new Map(),snippets=new Map();
  const datePages=new Map();
  let listRead=null,listStamp='';
@@ -46,7 +48,7 @@ export async function mountApp(root,F,kind){
   sidebar.prepend(dates);day.addEventListener('change',()=>{if(day.validity.valid&&validCalendarDay(day.value))selectDate(day.value);else day.value=date});
  }
  const layout=el('div',{class:'org-layout'},sidebar,detail);root.replaceChildren(layout);
- function range(){const first=section==='week'?date:date.slice(0,8)+'01',start=addDays(first,-((new Date(first+'T12:00:00').getDay()+6)%7));return[start,addDays(start,section==='week'?7:42)]}
+ function range(){const first=section==='week'?date:date.slice(0,8)+'01',start=addDays(first,-((new Date(first+'T12:00:00').getDay()+(sunday?0:6))%7));return[start,addDays(start,section==='week'?7:42)]}
  const friendMatches=friend=>!query||[friend.name,friend.handle,'@'+friend.handle].some(value=>value.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  const matches=(v,serverMatch=true)=>!query||serverMatch&&ids.has(v.id)||v.chatFriend&&friendMatches(v.chatFriend)||[v.title,v.preview,v.text,v.description,v.details,v.email,v.phone,v.organisation,...(v.checklist||[]).map(c=>c.text)].some(t=>t?.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
  function contactsWithChat(){
@@ -75,14 +77,15 @@ export async function mountApp(root,F,kind){
   else if(kind==='people')rows.sort((a,b)=>a.title.localeCompare(b.title));else rows.sort((a,b)=>b.updatedAt-a.updatedAt);
   return kind==='notes'&&noteFilter==='lists'?rows.filter(v=>(v.checkCount??v.checklist?.length??0)>0):rows;
  };
- function header(){F.header.set({title:NAMES[kind],back:{label:['item','new','friend'].includes(route?.key)?'Back to '+(kind==='people'?'Contacts':NAMES[kind]):'Back'},line:'',crumb:{text:'InFlite',app:kind},sections:null,section,acts:kind==='calendar'?[{icon:'settings',label:'Connected calendars',run:()=>F.workspace?.life?.calendars()}]:kind==='people'?[{icon:'more',label:'Contacts actions',run:()=>{const body=el('div',{class:'org'},button('Import contacts',()=>{h.now();return importContacts()}));const h=F.sheet.open({sheet:'contacts-actions',title:'Contacts',body})}}]:[]})}
+ const preferences=()=>F.settings?[{icon:'settings',label:NAMES[kind]+' settings',run:()=>F.settings()}]:[];
+ function header(){F.header.set({title:NAMES[kind],back:{label:['item','new','friend'].includes(route?.key)?'Back to '+(kind==='people'?'Contacts':NAMES[kind]):'Back'},line:'',crumb:{text:'InFlite',app:kind},sections:null,section,acts:kind==='calendar'?[{icon:'calendar',label:'Connected calendars',run:()=>F.workspace?.life?.calendars()},...preferences()]:kind==='people'?[{icon:'more',label:'Contacts actions',run:()=>{const body=el('div',{class:'org'},button('Import contacts',()=>{h.now();return importContacts()}));const h=F.sheet.open({sheet:'contacts-actions',title:'Contacts',body})}},...preferences()]:preferences()})}
  function dateLabel(d,options){return new Date(d+'T12:00:00').toLocaleDateString([],options)}
  function paintDates(rows){
-  const today=localDay(),nextKey=JSON.stringify([today,date,section,rows.map(v=>[v.id,v.start,v.end,v.startDate,v.endDate])]);if(datesKey===nextKey)return;datesKey=nextKey;
+  const today=localDay(),nextKey=JSON.stringify([today,date,section,sunday,rows.map(v=>[v.id,v.start,v.end,v.startDate,v.endDate])]);if(datesKey===nextKey)return;datesKey=nextKey;
   previousDate.disabled=adjacentDate(-1)===date;nextDate.disabled=adjacentDate(1)===date;
   monthTitle.textContent=dateLabel(date,{month:'long',year:'numeric'});weekStrip.hidden=section!=='week';monthGrid.hidden=section==='week';
   const focusDate=root.contains(document.activeElement)?document.activeElement?.dataset.date:null;const [first]=range(),parent=section==='week'?weekStrip:monthGrid;parent.replaceChildren();
-  if(section!=='week')for(let i=0;i<7;i++)parent.append(el('span',{class:'org-weekday',text:dateLabel(addDays('2026-11-16',i),{weekday:'short'})}));
+  if(section!=='week')for(let i=0;i<7;i++)parent.append(el('span',{class:'org-weekday',text:dateLabel(addDays(sunday?'2026-11-15':'2026-11-16',i),{weekday:'short'})}));
   for(let i=0;i<(section==='week'?7:42);i++){
    const d=addDays(first,i),next=addDays(d,1),start=new Date(d+'T00:00:00').getTime(),end=new Date(next+'T00:00:00').getTime();
    const n=rows.reduce((sum,v)=>sum+Number(v.allDay?v.startDate<next&&v.endDate>d:v.start<end&&v.end>start),0),b=el('button',{type:'button',class:'org-date',data:{date:d,outside:d.slice(0,7)!==date.slice(0,7),today:d===today},disabled:d<firstCalendarDay||d>lastCalendarDay,'aria-current':d===today?'date':null,'aria-label':dateLabel(d,{weekday:'long',day:'numeric',month:'long'})+' · '+n+(n===1?' item':' items'),'aria-pressed':String(date===d),on:{click:()=>selectDate(d)}},section==='week'?el('span',{text:dateLabel(d,{weekday:'short'})}):null,el('strong',{text:new Date(d+'T12:00:00').getDate()}),el('small',{class:n?'org-date-dot':'','aria-hidden':true}));parent.append(b);
@@ -117,8 +120,8 @@ export async function mountApp(root,F,kind){
    if(key&&key!==group){group=key;nextList.append(el('h3',{class:'org-day-label',text:kind==='calendar'?dateLabel(group,{weekday:'long',day:'numeric',month:'long'}):group}));groupBox=el('div',{class:'org-record-group'});nextList.append(groupBox)}
    const b=el('button',{type:'button',class:'org-record',data:{record:v.id},'aria-current':editorId===v.id?'true':null,on:{click:safe(()=>v.chatOnly?openFriend(v.chatFriend.id):v.source?openExternal(v):go(v.id))}}),copy=el('span',{class:'org-record-copy'},el('strong',{text:v.title}));
    if(kind==='calendar'){
-    const time=v.ride?'To plan':v.allDay?(v.source?'Date only':'All day'):new Date(v.start).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-    b.append(el('span',{class:'org-event-time'},el('strong',{text:time}),!v.allDay&&v.end-v.start>60000?el('small',{text:new Date(v.end).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}):null));
+    const time=v.ride?'To plan':v.allDay?(v.source?'Date only':'All day'):eventTime(v.start);
+    b.append(el('span',{class:'org-event-time'},el('strong',{text:time}),!v.allDay&&v.end-v.start>60000?el('small',{text:eventTime(v.end)}):null));
     const subtitle=v.source?(v.ride?'Fitness · choose a time':v.label):v.links?.length?v.links.length+' linked '+(v.links.length===1?'item':'items'):'';if(subtitle)copy.append(el('span',{class:'org-muted',text:subtitle}));
     b.dataset.source=v.source?.app||'calendar';
    }else if(kind==='notes'){
@@ -269,9 +272,21 @@ export async function mountApp(root,F,kind){
    const wasDetail=!!root.dataset.detail;
    shown=true;route=r;friendView=null;
    const seed=editorSeed?.id===r.arg?editorSeed:undefined;editorSeed=null;
-   if(kind==='people'&&!watchFriends)watchFriends=F.watchChatFriends?.(receiveFriends);
+   if(kind==='people'){
+    if(F.preference?.('friends')===false)stopFriends();
+    else if(!watchFriends)watchFriends=F.watchChatFriends?.(receiveFriends);
+   }
+   if(kind==='notes'){
+    const layout=F.preference?.('layout')==='grid'?'grid':'list';
+    if(layout!==defaultLayout){noteView=defaultLayout=layout;root.dataset.notesView=layout;}
+   }
+   if(kind==='calendar'){
+    sunday=F.preference?.('week')==='sun';
+    const time=F.preference?.('time');timeStyle=['h12','h24'].includes(time)?time:'auto';
+   }
    if(kind==='calendar'&&r.key==='date'){date=validCalendarDay(r.arg)?r.arg:localDay();day.value=date;section='week'}
    if(!['item','new'].includes(r.key))section=r.section||section;
+   if(kind==='calendar' && r.key==='week' && !location.hash && F.preference?.('view')==='agenda')section='agenda';
    viewSwitch?.set(section);header();
    if(!loaded&&!loading||kind==='calendar')load();
    if(r.key==='new'){

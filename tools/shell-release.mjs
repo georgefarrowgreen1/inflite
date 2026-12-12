@@ -25,7 +25,7 @@ if (action === '--assets') {
   if (!['major', 'feature', 'minor'].includes(action) || !note || /[\r\n]/.test(note))
     throw Error('Usage: npm run release:shell -- major|feature|minor "Release note"');
   const [major, feature, minor] = current.slice(1).map(Number);
-  const next = action === 'major' ? [major + 1, 0, 1] : action === 'feature' ? [major, feature + 1, 1] : [major, feature, minor + 1];
+  const next = action === 'major' ? [major + 1, 0, 0] : action === 'feature' ? [major, feature + 1, 1] : [major, feature, minor + 1];
   if (!next.every(Number.isSafeInteger) || !/^const NEWS = .*;$/m.test(source)) throw Error('Invalid release metadata.');
   const version = next.join('.');
   writeFileSync(documents, content);

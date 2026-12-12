@@ -14,16 +14,16 @@ import { match } from "/roof/search.js";
 import { createTaskScope } from "/roof/tasks.js";
 import { createPreloader } from "/roof/preload.js";
 import { createShellPerformance } from "/roof/performance.js";
-import { createResumeState, RESUME_PREFIX } from "/roof/restore.js";
+import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recoverSettings } from "/roof/restore.js";
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "5.0.2";
+const BUILD = "6.0.0";
 // (what's new in it, said once it's in)
-const NEWS = "Compare weather with your plans, review drier ride times and see when the rain forecast changes.";
+const NEWS = "One place to personalise InFlite, manage your apps and choose how they work together.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
-const OS_FILES = ["/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.35.1/store.js","/os.webmanifest"];
+const OS_FILES = ["/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.36.1/store.js","/os.webmanifest"];
 if (OS_MODE) {
   document.title = "InFlite";
   document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest.webmanifest");
@@ -2148,7 +2148,17 @@ function frame() {
       $("#in").append(tabs);
     }
   }
+  const owner = S.view.user.id;
+  const preference = (app,key) => {
+    const v=localChoice(owner,app,key);
+    if (app==="files") return (key==="sort"?["name","modified","size"]:["list","grid"]).includes(v)?v:null;
+    return v;
+  };
   F = createFrame({
+    preference,
+    allows: key => preference("links",key)!==false,
+    canShare: (source,target) => (target!=="hive"||preference("links","mailContext")!==false) &&
+      (source!=="hive"||preference("links","drafts")!==false),
     weatherPlans: forecast => S.view?.user?.id && !S.kept && S.answer && day?.weatherPlans?.($("#today"), forecast, F, S.answer, S.view.user.id),
     settings: (app, options) => ownerFrame.nav.go("/#settings=" + app, options), root: $("#in"), header: $("#hd"), views: $("#views"), tabs,
     session: () => ({ view: S.view, hub: S.hub, roof: S.roof, apps: S.apps, links: S.links || DEFAULT_LINKS }),
@@ -2163,6 +2173,7 @@ function frame() {
     workspacePreview: OS_MODE && !["inflite.ai", "os.inflite.ai"].includes(location.hostname),
   });
   ownerFrame = F;
+  recoverSettings(ownerFrame,owner);
   settingsHost = OS_MODE ? installWorkspace : null;
   if (OS_MODE) installWorkspace();
   // (swiping between an app's sections, as a native app pages between its tabs: swipe.js; once, whichever frame is up)
@@ -2236,21 +2247,16 @@ const youCtx = (task) => {
     const host = await settingsHost();
     if (task.active() && host) return run(host, ...args);
   });
-  function legacyPreferences(app) {
-    if (!task.active() || (["mail","hive"].includes(app) && !S.view?.apps?.mail)) return;
-    const name = OWN[app], home = safe(S.links?.[name]) || DEFAULT_LINKS[name];
-    if (home) location.assign(home.replace(/\/$/, "") + "/#" + (app === "chats" ? "account" : "settings"));
-  }
   let editing = false;
   async function editAppSettings(app, trigger, page) {
     if (!task.active() || editing) return;
     if (!task.frame.session.apps[app] || (["mail","hive"].includes(app) && !S.view?.apps?.mail)) {
-      if (trigger) return legacyPreferences(app);
-      return toast("Choose the app below to open its settings.");
+      return toast("These settings are unavailable for this account.");
     }
     editing = true;
     const f = task.frame, route = f.route;
-    const current = () => task.current() && f.route === route && f.session.apps[app];
+    const current = () => task.active() && f.route === route && f.session.apps[app] &&
+      (!["mail","hive"].includes(app) || f.session.view?.apps?.mail === true);
     if (trigger) trigger.setAttribute("aria-busy","true");
     try {
       const view = f.view(app), instance = await view.load();
@@ -2261,13 +2267,18 @@ const youCtx = (task) => {
         return f.sheet.open({...spec,app,onClose() {
           try { spec.onClose?.(); } finally {
             if (!trigger) queueMicrotask(() => {
-              if (current() && location.hash === "#settings=" + app) f.nav.go("/#settings=apps",{replace:true});
+              if (current() && location.hash.startsWith("#settings=" + app + "-"))
+                f.nav.go("/#settings="+app,{replace:true});
             });
           }
         }});
       }};
       await instance.settingsPanel({...view.fw, sheet, nav:{
-        ...view.fw.nav, go:(path,opts) => current() && f.nav.go(path,opts),
+        ...view.fw.nav, go:(path,opts) => {
+          if (!current()) return false;
+          if (path==="/mail/") { toast("Unlock Mail before editing its preferences."); return false; }
+          return f.nav.go(path,opts);
+        },
         section:key => current() && f.nav.go(view.fw.nav.href(key))
       }}, current, page);
     } catch (e) {
@@ -2278,7 +2289,7 @@ const youCtx = (task) => {
     }
   }
   return {
-    editApp: editAppSettings, section: task.frame.route?.arg,
+    signal:task.signal, files:!!settingsHost, editApp: editAppSettings, section: task.frame.route?.arg,
     async refreshProfile() {
       if (!task.current()) return;
       const view = await call("/api/session", { fresh: true, signal: task.signal }).catch(() => null);
@@ -2321,17 +2332,6 @@ function checkSession(fresh = false) {
 // ---------------------------------------------------------------- search: Today's and Settings' (One roof §3.10)
 // What the framework's search finds on this page, on this device only: the day's tops, Coming Up and the cards by their
 // titles, the people waiting for you by name (→ their chat); and You's rows. The query is never kept, sent or written
-const SETTINGS = [
-  ["Notifications", "notify", "Each app’s, and Today’s morning"], ["Weather Notifications", "notify-weather", "Rain and warnings for the places you choose"],
-  ["Quiet Hours", "quiet", "Every app, but warnings"], ["Rules", "rules", "What Today does for you"], ["This Device", "phone", "Notifications here"],
-  ["Account", "account", "Password, Passkeys and Devices"], ["Sign Out", "signout", "Of InFlite, on this device"],
-  // (Mail's, for the site's admin alone: s4/spec §2.4)
-  ["Appearance", "appearance", "Colour palette, dark mode and Liquid Glass intensity"],
-  ["Units", "units", "Weather temperature, rainfall, wind, pressure and clock"],
-  ["Devices", "devices", "Remembered devices and notification delivery"],
-  ["App settings", "apps", "Weather, Fitness, Markets and Chats preferences"],
-  ["Mail Notifications", "notify-mail", "Through InFlite, and which addresses notify you", (view) => view?.apps?.mail === true],
-];
 // (search's own matching: a word's start, inside one, the letters in order, a slip; what's beside the title only where
 // it holds what was typed)
 const found = (q, x, ...more) => (typeof x === "string" && !!match(q, x)) || more.some((y) => typeof y === "string" && (match(q, y)?.s ?? 0) >= 0.7);
@@ -2367,15 +2367,16 @@ function todayHits(q) {
     out.push({ title: APP[k].name, sub: "On Today", icon: k, href: pathOf(k === "weather" ? cards[k].href : `/${k === "chat" ? "chats" : k}/`) || "/" });
   return out.slice(0, 12);
 }
-function settingsHits(q) {
+async function settingsHits(q) {
+  const {entries:settingsEntries}=await settingsCatalog();
   if (!q || !S.view) return [];
-  return SETTINGS.filter(([t, , sub, only]) => (!only || only(S.view)) && found(q, t, sub)).map(([title, id, sub]) => ({ title, sub, href: `/#settings=${id}` }));
+  return settingsEntries(F?.session?.apps,S.view.apps?.mail,OS_MODE).filter(([t, , sub]) => found(q, t, sub)).map(([title, id, sub]) => ({ title, sub, href: `/#settings=${id}` }));
 }
 // (an entry for the screen already showing: the search closed, no navigation, so Back never meets a twin)
 const notHere = (list) => list.map((e) => (e.href && here(e.href) ? { title: e.title, sub: e.sub, icon: e.icon, avatar: e.avatar, run: () => {} } : e));
 function provide() {
   F.search.provide({ id: "today", group: "Today", order: 20, search: (q) => notHere(todayHits(String(q || "").trim().toLowerCase())) });
-  F.search.provide({ id: "settings", group: "Settings", order: 40, search: (q) => notHere(settingsHits(String(q || "").trim().toLowerCase())) });
+  F.search.provide({ id: "settings", group: "Settings", order: 40, search: async (q) => notHere(await settingsHits(String(q || "").trim().toLowerCase())) });
 }
 
 // ---------------------------------------------------------------- the header, and InFlite's menu
@@ -3465,7 +3466,7 @@ function start() {
     } catch { return false; }
   }
   IFL.updates({ app: "today", build: BUILD, prepare: prepareShell, url: "/version", field: "build", busy: () => !!F?.busy() || !!sheetOpen, save,
-    files: ["/", "/app.js", "/cards.js", "/day.js", "/apps.js", "/you.js", "/swipe.js", "/layout.js", "/wxicons.js", "/app.css", "/day.css", "/theme.js", ...ROOF_FILES, "/roof/roof.css", "/roof/controls.css", ...(OS_MODE ? OS_FILES : [])] });
+    files: ["/", "/app.js", "/cards.js", "/day.js", "/apps.js", "/you.js", "/settings-index.js", "/settings-panel.js", "/settings-service.js", "/swipe.js", "/layout.js", "/wxicons.js", "/app.css", "/day.css", "/theme.js", ...ROOF_FILES, "/roof/roof.css", "/roof/controls.css", ...(OS_MODE ? OS_FILES : [])] });
   load();
   nextMinute();
   const motionState = () => document.documentElement.toggleAttribute("data-motion-paused", document.visibilityState !== "visible");
