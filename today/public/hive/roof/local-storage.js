@@ -22,11 +22,13 @@ export async function stateOf(pack) {
   const saved = await entry(pack);
   if (saved) return { ready: true, bytes: pack.bytes, used: Number(saved.headers.get("X-Last-Used")) };
   if (!await caches.has(cacheName(pack))) return { ready: false, bytes: 0 };
-  const cache = await caches.open(cacheName(pack));
+  return { ready:false, bytes:await storedBytes(pack, await caches.open(cacheName(pack))) };
+}
+export async function storedBytes(pack, cache) {
   const parts = new Set((await cache.keys()).map(key => new URL(key.url).pathname));
   let bytes = 0;
   while (bytes < pack.bytes && parts.has(part(pack, bytes))) bytes += Math.min(chunkSize(pack), pack.bytes - bytes);
-  return { ready: false, bytes };
+  return bytes;
 }
 
 // One pending operation at a time. A cancelled worker cannot write into

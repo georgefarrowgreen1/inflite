@@ -2846,11 +2846,21 @@ test('Hive Local resumes a verified prefix and rejects invalid downloads and alt
         await cache.put(last, new Response(new Uint8Array([7,6,7])));
         checks.push(await reason(()=>readWeights(pack)));
         await cache.delete(last);
-        checks.push(await reason(()=>readWeights(pack)));
+        checks.push(await reason(()=>readWeights(pack)), !!await cache.match(cacheKey(pack)));
+        // Simulate a storage eviction while a resumed download is writing.
+        const put = Cache.prototype.put;
+        try {
+          Cache.prototype.put = async function (url, body) {
+            await put.call(this, url, body);
+            if (url === last) await this.delete(part(pack, 0));
+          };
+          response = new Response(new Uint8Array([7,7,7]), {status:206});
+          checks.push(await reason(install), !!await cache.match(cacheKey(pack)), await caches.has(cacheName(pack)));
+        } finally { Cache.prototype.put = put; }
       } finally { window.fetch=original; await caches.delete(cacheName(pack)); }
       return checks;
     }, {size,digest});
-    assert.deepEqual(out,['integrity',false,'integrity',false,'download',size-3,'bytes=2097152-',size,3,'integrity','missing']);
+    assert.deepEqual(out,['integrity',false,'integrity',false,'download',size-3,'bytes=2097152-',size,3,'integrity','missing',false,'bytes=2097152-','storage',false,false]);
     assert.deepEqual(t.errors,[]);
   } finally { await t.close(); }
   assert.deepEqual(t.security,[]);

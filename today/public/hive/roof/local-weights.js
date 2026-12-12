@@ -1,5 +1,5 @@
 import { sha256 } from "/assets/hive-local/4.0.0/hash.js";
-import { cacheName, cacheKey, chunkSize, part, touch } from "./local-storage.js";
+import { cacheName, cacheKey, chunkSize, part, touch, storedBytes } from "./local-storage.js";
 
 function verify(pack, hash) {
   const actual = Array.from(hash.digest(), b => b.toString(16).padStart(2, "0")).join("");
@@ -20,6 +20,14 @@ async function prefix(pack, cache, hash, parts) {
     offset += blob.size;
   }
   return offset;
+}
+
+// Only the contiguous prefix can be resumed. Release any orphaned tail so
+// inaccessible chunks cannot use hundreds of MB with no Remove control.
+async function invalidate(pack, cache, offset) {
+  await cache.delete(cacheKey(pack));
+  if (!offset) { await caches.delete(cacheName(pack)); return; }
+  for (let pos = offset; pos < pack.bytes; pos += chunkSize(pack)) await cache.delete(part(pack, pos));
 }
 
 export async function installWeights(pack, progress) {
@@ -62,6 +70,13 @@ export async function installWeights(pack, progress) {
   }
   if (received !== pack.bytes) throw Error("download");
   verify(pack, hash);
+  // A correct network digest doesn't guarantee that the browser retained
+  // earlier chunks. Private browsing can evict them during the same transfer.
+  const saved = await storedBytes(pack, cache);
+  if (saved !== pack.bytes) {
+    await invalidate(pack, cache, saved);
+    throw new DOMException("storage", "QuotaExceededError");
+  }
   await touch(pack, cache);
 }
 
@@ -69,7 +84,11 @@ export async function readWeights(pack) {
   const cache = await caches.open(cacheName(pack));
   if (!await cache.match(cacheKey(pack))) throw Error("missing");
   const hash = sha256.create(), parts = [];
-  if (await prefix(pack, cache, hash, parts) !== pack.bytes) throw Error("missing");
+  const saved = await prefix(pack, cache, hash, parts);
+  if (saved !== pack.bytes) {
+    await invalidate(pack, cache, saved);
+    throw Error("missing");
+  }
   verify(pack, hash);
   await touch(pack, cache);
   return new Blob(parts, { type: "application/octet-stream" });

@@ -3,7 +3,7 @@ import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, 
 import { builtIn, modes, routeLocal } from "./local-router.js";
 
 const errors = {
-  storage: "There isn’t enough browser storage. Free up space and try again.",
+  storage: "This browser couldn’t keep all the files. Free up space or use a regular tab, then try again.",
   download: "The download stopped. Check your connection and try again. Complete parts are saved.",
   missing: "The browser removed part of this download. Please download it again.",
   integrity: "The files failed verification and were removed. Download again to continue.",
@@ -128,10 +128,18 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     if (pending && !busy) renderDownload();
     if (!el("library").hidden) renderLibrary();
   }
+  function renderTotal() {
+    const total = available.reduce((bytes, pack) => {
+      const saved = states[pack.id]?.bytes || 0;
+      return bytes + (pack === model && writingStatus.phase === "downloading"
+        ? Math.max(saved, Math.floor(pack.bytes * writingStatus.percent / 100)) : saved);
+    }, 0);
+    el("total").textContent = sizeOf(total);
+  }
   function renderLibrary() {
     const list = el("packs");
     list.replaceChildren();
-    el("total").textContent = sizeOf(available.reduce((n,p) => n + (states[p.id]?.bytes || 0), 0));
+    renderTotal();
     for (const pack of available) {
       const state = states[pack.id];
       const row = document.createElement("div"), info = document.createElement("div");
@@ -268,6 +276,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
   let priorPhase = writingStatus.phase;
   listen(window, "hive-local-progress", async () => {
     downloadInfo();
+    if (!el("library").hidden) renderTotal();
     if (priorPhase === writingStatus.phase) return;
     priorPhase = writingStatus.phase;
     if (capable) await refresh(model).catch(() => {});
