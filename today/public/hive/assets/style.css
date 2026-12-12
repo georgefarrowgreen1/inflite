@@ -2532,3 +2532,60 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .composer:focus-within { border-color: var(--hive-accent); }
 .hive-app .composer #prompt { caret-color: var(--hive-accent); }
 @media (min-width: 900px) { .hive-app .message:not(.user) .message-content > :is(p,ul,ol) { max-width: 72ch; } }
+
+/* The Local sheet uses the same surfaces as conversation tools. */
+.hive-app .local-tool,
+.hive-app .local-tool :is(section, #local-result) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+}
+.hive-app .local-tool [hidden] { display: none !important; }
+.hive-app .local-tool :is(.field-help, h3) { margin: 0; }
+.hive-app .local-tool .field-help,
+.hive-app .local-agree { font-size: 14px; line-height: 1.45; }
+.hive-app .local-intro,
+.hive-app .local-line { display: flex; align-items: center; gap: 12px; }
+.hive-app .local-intro img { flex: none; }
+.hive-app .local-intro h3 { font-size: 18px; letter-spacing: -.02em; }
+.hive-app .local-line { flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.hive-app .local-line label { font-weight: 600; }
+.hive-app .local-line span { color: var(--hive-muted); font-variant-numeric: tabular-nums; }
+.hive-app .local-card {
+  display: grid; gap: 10px; padding: 16px;
+  background: var(--hive-inset); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-group-radius); box-shadow: var(--hive-inset-shadow);
+}
+.hive-app .local-agree { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
+.hive-app .local-agree input { flex: none; width: 20px; height: 20px; margin: 1px 0; accent-color: var(--hive-accent); }
+.hive-app .local-tool a { color: var(--hive-accent); text-decoration: underline; text-underline-offset: 3px; }
+.hive-app .local-tool progress { display: block; width: 100%; accent-color: var(--hive-accent); }
+.hive-app .local-tool #local-status:empty { display: none; }
+.hive-app .local-tool .local-error { color: var(--hive-danger); }
+.hive-app .local-modes {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  background: var(--hive-control); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-group-radius); padding: 3px;
+}
+.hive-app .local-modes button {
+  flex: 1 0 auto; display: block; padding: 6px 8px; min-height: 44px;
+  font-size: 14px; border-radius: var(--hive-pill-radius);
+  background: transparent; box-shadow: none; color: var(--hive-muted); border: 1px solid transparent;
+}
+.hive-app .local-modes [aria-pressed=true] {
+  background: var(--hive-surface); color: var(--hive-text);
+  box-shadow: var(--hive-inset-shadow); border-color: var(--hive-border); font-weight: 600;
+}
+.hive-app .local-tool textarea {
+  width: 100%; min-width: 0; resize: vertical; min-height: 90px; font-size: 16px;
+  line-height: 1.45; padding: 12px 14px; color: var(--hive-text);
+  background: var(--hive-inset); border: 1px solid var(--hive-border);
+  border-radius: var(--hive-row-radius); margin: -6px 0 0;
+  -webkit-user-select: text !important; user-select: text !important;
+}
+.hive-app .local-tool :is(button,summary) { min-height: 44px; }
+.hive-app .local-tool :is(.primary-button, #local-stop) { display: flex; align-items: center; justify-content: center; text-align: center; }
+.hive-app .local-tool summary { cursor: pointer; line-height: 1.5; padding-block: 11px; font-weight: 600; }
+.hive-app .local-tool details { border-top: 1px solid var(--hive-border); }
+.hive-app .local-legal { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 14px; }
+.hive-app .local-legal a { display: flex; align-items: center; min-height: 44px; }

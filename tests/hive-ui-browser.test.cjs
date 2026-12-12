@@ -2707,3 +2707,126 @@ test('Race Centre opens an editable question with no consent or automatic submis
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
+
+// The browser suite never fetches weights or sends a prompt to a provider.
+async function localFixture(width) {
+  const t = await open({ native: true, wallpaper: true, shellLayout: true, width, height: 844,
+    mobile: width < 600, fixture: { connected: false } });
+  await t.page.evaluate(async () => {
+    const { cacheName, cacheKey } = await import('/hive/roof/local-model.js');
+    window.localCalls = [];
+    window.Worker = class {
+      constructor(url) { this.url = url; window.localCalls.push([url]); }
+      terminate() { this.terminated = true; }
+      async postMessage(message) {
+        window.localCalls.push([this.url, message]);
+        const reply = data => { if (!this.terminated) this.onmessage?.({data}); };
+        if (message === 'install') {
+          reply({type:'progress', percent:50});
+          await (await caches.open(cacheName)).put(cacheKey, new Response('fixture'));
+          reply({type:'installed'});
+        } else if (message === 'load') {
+          reply({ type:'ready' });
+        } else if (message.text === 'Wait here') {
+          window.finishLocal = () => reply({type:'result', text:'Late output'});
+        } else {
+          reply({type:'result', text:'The forecast has changed and it is raining.'});
+        }
+      }
+    };
+  });
+  return t;
+}
+
+for (const width of [320,390,1280]) test('Hive Local asks before installing and keeps text outside the conversation at '+width, async () => {
+  const t = await localFixture(width), p=t.page;
+  try {
+    const sheet = await openNativeTool(t, 'local');
+    const install = p.locator('#local-install');
+    await install.waitFor({timeout:5000});
+    assert.ok(await install.isDisabled());
+    assert.deepEqual(await p.evaluate(() => window.localCalls), []);
+    await t.screenshot('local-install-'+width);
+    await p.locator('#local-consent').check();
+    await install.click();
+    await p.locator('#local-text').fill('the forcast has changed and its raining');
+    await p.locator('#local-run').click();
+    await p.locator('#local-output').waitFor();
+    assert.equal(await p.locator('#local-output').inputValue(), 'The forecast has changed and it is raining.');
+    assert.equal(await p.locator('#prompt').inputValue(), '');
+    assert.equal((await p.evaluate(() => window.__hiveStream.requests)).length,0);
+    const calls = await p.evaluate(() => window.localCalls);
+    assert.deepEqual(calls.filter(([url])=>url.includes('download')).map(x=>x[1]), [undefined,'install']);
+    assert.equal(calls.at(-1)[1].task,'polish');
+    assert.ok(await p.locator('#local-tool').evaluate(el => el.scrollWidth<=el.clientWidth+1));
+    await t.screenshot('local-review-'+width);
+    await p.locator('[data-local="title"]').click();
+    assert.equal(await p.locator('#local-output').inputValue(), '');
+    await p.locator('#local-text').fill('Wait here');
+    await p.locator('#local-run').click();
+    await p.waitForFunction(() => !!window.finishLocal);
+    await p.locator('#local-stop').click();
+    await p.evaluate(() => window.finishLocal());
+    assert.equal(await p.locator('#local-output').inputValue(), '');
+    assert.equal(await p.locator('#local-text').inputValue(),'Wait here');
+    await closeTool(sheet);
+    const reopened = await openNativeTool(t,'local');
+    await p.locator('#local-text').waitFor();
+    assert.equal(await p.locator('#local-text').inputValue(),'');
+    await p.locator('#local-details summary').click();
+    await p.locator('#local-remove').click();
+    await p.getByRole('dialog', { name:'Confirm action' }).getByRole('button', { name:'Continue', exact:true }).click();
+    await install.waitFor();
+    assert.ok(await install.isDisabled());
+    await closeTool(reopened);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
+});
+
+test('Hive Local verifies every part and refuses partial, oversized or tampered weights', async () => {
+  const t = await open({native:true}), page=t.page;
+  try {
+    // Use the browser cache and the real hash implementation with a tiny model.
+    const { buildSync } = require('esbuild');
+    const { createHash } = require('node:crypto');
+    const size = 8 * 1024 * 1024 + 3;
+    const digest = createHash('sha256').update(Buffer.alloc(size, 7)).digest('hex');
+    const hash = buildSync({ stdin:{contents:"export { sha256 } from '@noble/hashes/sha2.js';", resolveDir:__dirname},
+      bundle:true, format:'esm', platform:'browser', write:false }).outputFiles[0].text;
+    await page.route('**/assets/hive-local/*/hash.js', route => route.fulfill({contentType:'text/javascript', body:hash}));
+    await page.route('**/hive/roof/local-model.js', route => route.fulfill({ contentType:'text/javascript', body:
+      'export const model='+JSON.stringify({bytes:size, sha256:digest, url:'/weight-fixture'})+
+      ';export const cacheKey="/test/marker", cacheName="local-test";' }));
+    const out = await page.evaluate(async size => {
+      const { installWeights, readWeights } = await import('/hive/roof/local-weights.js');
+      const { cacheName, cacheKey } = await import('/hive/roof/local-model.js');
+      const cache = await caches.open(cacheName), original = window.fetch, checks=[];
+      let bytes;
+      const reason = async fn => { try { await fn(); return 'unexpected success'; } catch (e) { return e.message; } };
+      window.fetch = (url, options) => {
+        if (url !== '/weight-fixture' || options.credentials !== 'omit' || options.referrerPolicy !== 'no-referrer') throw Error('wrong source');
+        return Promise.resolve(new Response(bytes));
+      };
+      const install = () => installWeights(() => {});
+      try {
+        for (const delta of [-1, 1, 0]) {
+          bytes = new Uint8Array(size + delta).fill(0);
+          checks.push(await reason(install), !!await cache.match(cacheKey));
+        }
+        bytes = new Uint8Array(size).fill(7);
+        await install();
+        checks.push((await readWeights()).size, (await cache.keys()).length);
+        const last = cacheKey+'/'+(size-3);
+        await cache.put(last, new Response(new Uint8Array([7,6,7])));
+        checks.push(await reason(readWeights));
+        await cache.delete(last);
+        checks.push(await reason(readWeights));
+      } finally { window.fetch=original; await caches.delete(cacheName); }
+      return checks;
+    }, size);
+    assert.deepEqual(out, ['integrity',false,'integrity',false,'integrity',false,size,3,'integrity','missing']);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});

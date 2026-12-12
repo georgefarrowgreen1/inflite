@@ -1496,6 +1496,25 @@ async function saveEnvironment(event) {
   }, "environment-feedback");
 }
 async function showPanel(name, trigger) {
+  if (name === "local") {
+    if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "local-dialog") return;
+    const owner = state.owner, epoch = state.epoch;
+    const local = new AbortController();
+    const sheet = openDialog("local", trigger, { framework: identityHost(), onClose: () => local.abort() });
+    if (!sheet || sheet.closed) return;
+    window.addEventListener("pagehide", () => sheet.now(), { once: true, signal: local.signal });
+    try {
+      const { mountLocalTool } = await import("../roof/local-tool.js");
+      if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner)
+        mountLocalTool($("local-tool"), {
+          signal: local.signal, draft: () => $("prompt").value,
+          confirmRemove: () => confirmAction(identityHost(), "Remove the downloaded model from this browser and clear this sheet?"),
+        });
+    } catch {
+      if (!sheet.closed) $("local-status").textContent = "Reconnect and open Hive Local again.";
+    }
+    return;
+  }
   if (name === "follow-through") return openFollowThrough(trigger);
   if (name === "ride-watch") return openRideWatch(trigger);
   if (name === "history") { sheets.closeAll(); navigation(true, { search: false }); return; }

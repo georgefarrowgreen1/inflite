@@ -10,7 +10,7 @@ const request = (path = '/hive', { method = 'GET', cookie = true, headers = {}, 
 for (const [name, view] of [['standard', { signedIn: true, user: { id: 'other' }, apps: { mail: false } }], ['signed out', { signedIn: false }], ['missing entitlement', { signedIn: true, user: { id: 'owner' } }]]) {
   test(name + ' cannot access any Hive surface or contact a provider', async () => {
     let calls = 0;
-    for (const path of ['/hive', '/hive/assets/app.js', '/hive/api/health', '/hive/api/conversations', '/hive/api/provider', '/hive/api/tasks', '/hive/api/briefs', '/hive/api/github', '/hive/api/patches', '/hive/api/alerts']) {
+    for (const path of ['/hive', '/hive/assets/app.js', '/hive/local/engine.js', '/hive/local/download.js', '/hive/api/health', '/hive/api/conversations', '/hive/api/provider', '/hive/api/tasks', '/hive/api/briefs', '/hive/api/github', '/hive/api/patches', '/hive/api/alerts']) {
       const response = await hive(request(path), {}, { account: async () => Response.json(view), send: async () => { calls++; } });
       assert.equal(response.status, view.signedIn === false ? 401 : 403); assert.equal((await response.json()).code, view.signedIn === false ? 'sign_in_required' : 'access_denied');
       assert.match(response.headers.get('Cache-Control'), /no-store/);
@@ -159,4 +159,28 @@ test('provisioning binds only the requested database and refuses conflicts', () 
   assert.ok(bindHiveDatabase(next, 'production', prod).includes('database_name = "inflite-atlas-production"\ndatabase_id = "' + prod + '"'));
   assert.throws(() => bindHiveDatabase(config, 'next', 'bad'), /Invalid D1 UUID/);
   assert.throws(() => bindHiveDatabase(config + '\n[[env.next.d1_databases]]\nbinding = "HIVE_DB"\n', 'next', stage), /exactly one/);
+});
+
+test('Hive Local keeps downloads and inference in workers with separate policies', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('/* worker */') } };
+  const auth = { account: async () => Response.json(admin) };
+  for (const script of ['engine', 'download']) {
+    const path = '/hive/local/' + script + '.js';
+    const r = await hive(request(path), env, auth);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('Cache-Control'), /no-store/);
+    assert.match(r.headers.get('Content-Type'), /javascript/);
+    const csp = r.headers.get('Content-Security-Policy');
+    assert.match(csp, /default-src 'none'/);
+    if (script === 'engine') {
+      assert.match(csp, /'wasm-unsafe-eval'/);
+      assert.match(csp, /connect-src 'self'$/);
+      assert.doesNotMatch(csp, /https:|huggingface/);
+    } else {
+      assert.match(csp, /connect-src https:\/\/huggingface\.co https:\/\/\*\.hf\.co$/);
+      assert.doesNotMatch(csp, /unsafe-eval|blob:/);
+    }
+    assert.equal((await hive(request(path, { method:'HEAD' }), env, auth)).body, null);
+    assert.equal((await hive(request(path), { ASSETS: { fetch: async () => new Response('Missing', { status:404 }) } }, auth)).status, 503);
+  }
 });
