@@ -89,6 +89,9 @@ html.ifl-fill, html.ifl-fill body { overflow: hidden; overscroll-behavior: none;
 .ifl-segs.more-right { --section-right: transparent; }
 .ifl-sec { position: relative; z-index: 1; flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 clamp(8px, 2.45vw, 14px); border-radius: var(--r-pill);
   font-size: 14.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; transition: color var(--dur-fast); }
+@media (max-width:360px) {
+  .ifl-segs:has(#ifl-sec-radar) .ifl-sec {padding-inline:6px;font-size:.875rem}
+}
 .ifl-sec[aria-selected="true"] { color: var(--text); }
 .ifl-sec { transition: transform var(--motion-release) var(--motion-spring), color var(--motion-fade); }
 .ifl-sec:active { transform: scale(var(--ifl-press-scale, 0.97)); transition-duration: var(--motion-press); }

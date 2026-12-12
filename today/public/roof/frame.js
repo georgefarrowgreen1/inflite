@@ -747,6 +747,9 @@ export function createFrame(opts = {}) {
       return stop;
     }
     return {
+      ...(app === "weather" && opts.weatherPlans ? {
+        weatherPlans: forecast => live() && (mine() || m.host?.visible) ? opts.weatherPlans(forecast) : null
+      } : {}),
       settings: opts.settings && (options => live() && (mine() || m.host?.visible) && opts.settings(app,options)),
       confirmIdentity: async (options = {}) => {
         const sheet = F.sheet.top(), route = F.route;

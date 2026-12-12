@@ -14,6 +14,7 @@ const observations = {
   },
   hourly: {
     time: [EPOCH + 60, EPOCH + 3660], weather_code: [3, 61], temperature_2m: [5, 4],
+    wind_speed_10m: [9, 18], wind_direction_10m: [240, 386],
     precipitation_probability: [10, 85], precipitation: [0, 0.75], wind_gusts_10m: [23, 29],
   },
   daily: {
@@ -67,6 +68,9 @@ test('a postcode supplies fresh forecast evidence and a safe citation', async ()
   assert.equal(result.forecast.current.temperatureC, 5.4);
   assert.equal(result.forecast.current.condition, 'Overcast');
   assert.equal(result.forecast.hours[1].precipitationChance, 85);
+  assert.equal(result.forecast.hours[1].windKmh,18);
+  assert.equal(result.forecast.hours[0].windFromDegrees,240);
+  assert.equal(result.forecast.hours[1].windFromDegrees,null);
   assert.equal(result.forecast.days[0].date, '2026-11-29');
   assert.match(result.forecast.fetchedAt, /^2026-11-29T14:32/);
   assert.doesNotMatch(JSON.stringify(result), /51\.50|-0\.14|latitude|longitude/);

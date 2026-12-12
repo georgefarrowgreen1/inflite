@@ -95,7 +95,7 @@ function historyInput(conversation, messages) {
 }
 
 const weatherNotes = {
-  ready: 'Use the supplied live InFlite Weather data to answer directly. Give the place, distinguish the latest conditions from a forecast, and use the source’s local timezone. Include the check time when useful. Earlier conversation excerpts may be out of date.',
+  ready: 'Use the supplied live InFlite Weather data to answer directly. Give the place, distinguish the latest conditions from a forecast, and use the source’s local timezone. Include the check time when useful. For outdoor plans, use any supplied training or calendar times to compare rain, wind and gusts across the whole activity. Label gaps in coverage and never infer a route or a booking. Earlier conversation excerpts may be out of date.',
   location_required: 'InFlite Weather needs a location. Ask for a town or postcode, or invite the user to allow browser location access when using their current location. Do not infer their location.',
   place_not_found: 'InFlite Weather could not find this location. Ask the user to check the town or postcode.',
   unavailable: 'InFlite Weather is temporarily unavailable for this request. Say the live lookup failed and offer to retry. Do not guess current conditions.',
