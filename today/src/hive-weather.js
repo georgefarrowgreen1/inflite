@@ -122,7 +122,7 @@ function forecastUrl(point) {
   url.search = new URLSearchParams({
     latitude: point.latitude.toFixed(2), longitude: point.longitude.toFixed(2),
     current: 'temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,wind_gusts_10m',
-    hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,wind_gusts_10m',
+    hourly: 'temperature_2m,weather_code,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max',
     forecast_days: String(FORECAST_DAYS), temperature_unit: 'celsius', wind_speed_unit: 'kmh',
     precipitation_unit: 'mm', timeformat: 'unixtime', timezone: 'auto',
@@ -174,6 +174,8 @@ function shapeForecast(data, place, now) {
       temperatureC: degrees(values(hourly, 'temperature_2m', index)),
       precipitationChance: chance(values(hourly, 'precipitation_probability', index)),
       precipitationMm: precipitation(values(hourly, 'precipitation', index)),
+      windKmh: wind(values(hourly, 'wind_speed_10m', index)),
+      windFromDegrees: measurement(values(hourly, 'wind_direction_10m', index), 0, 360),
       gustKmh: wind(values(hourly, 'wind_gusts_10m', index)),
     });
     if (hours.length === MAX_HOURS) break;

@@ -272,13 +272,92 @@ function statHtml({ label, value, tone }) {
 }
 // Only compare complete, fresh forecasts for a timed solo ride. Hourly
 // probabilities are maxima over each window, never a combined probability.
+function sameForecastPlace(a,b) {
+  return a && b && [a.lat,a.lon,b.lat,b.lon].every(Number.isFinite) &&
+    Math.abs(a.lat-b.lat)<.01 && Math.abs(a.lon-b.lon)<.01;
+}
+export function forecastChange(before,after,tz) {
+  if (before?.state!=="ok" || after?.state!=="ok" || !sameForecastPlace(before.place,after.place)) return "";
+  const old=new Map(list(before.hours?.list).map(h=>[h.t,h.pop]));
+  for (const h of list(after.hours?.list)) {
+    const from=old.get(h.t);
+    if ([from,h.pop].every(n=>Number.isInteger(n) && n>=0 && n<=100) && Math.abs(h.pop-from)>=25)
+      return "Rain chance at "+hm(h.t,tz)+" changed from "+from+"% to "+h.pop+"%.";
+  }
+  return "";
+}
+
+// Weather gets only presentation strings and review callbacks. No event titles,
+// ride IDs or calendar data leave the account-scoped shell.
+export function weatherPlans(root,forecast,frame,answer,owner) {
+  const st=live.get(root), ctx=st?.ctx;
+  if (!st || st.answer!==answer || !owner || owner!==ctx.rideOwner || !onHub(ctx) || !ctx.current() ||
+      !ctx.sheet || !ctx.ui || ctx.prefs?.hidden?.includes("weather")) return null;
+  const {hours,place,at,sunset}=forecast;
+  const valid=()=>ctx.current() && live.get(root)===st && Number.isFinite(at) &&
+    Math.abs(ctx.now()-at)<30*60000 && forecast.current();
+  if (!valid() || !Array.isArray(hours) || !hours.length || hours.length>24) return null;
+  const w=answer.cards?.weather;
+  const result={};
+  if (ctx.calendar && !ctx.prefs?.hidden?.includes("calendar")) result.calendar=()=>{
+    if (!valid()) return ctx.toast("Refresh Weather to check your calendar.");
+    return calendarWeather(ctx,frame,forecast,valid);
+  };
+  if (!forecast.ride || st.keepRide || !ctx.call || !ctx.checkRide || !frame.session.apps.fitness ||
+      ctx.prefs?.hidden?.includes("fitness") || !sameForecastPlace(w?.place,place) ||
+      !hours.every(h=>[h.wind,h.gust].every(Number.isFinite))) return result;
+  const extended={...answer,cards:{...answer.cards,weather:{...w,sunset,hours:{list:hours}}}};
+  const p=drierRide(extended,ctx.now());
+  if (p) result.ride={
+    title:"Drier at "+hm(p.start,p.tz),
+    text:"Moving your ride from "+hm(p.original.start,p.tz)+" would lower the peak chance of rain from "+p.before+"% to "+p.after+"%.",
+    review:()=>reviewRide(root,st,{dataset:{start:p.start}},extended,valid)
+  };
+  return result;
+}
+
+async function calendarWeather(ctx,frame,{hours,place},valid) {
+  const {el}=ctx.ui, ctrl=new AbortController(), signal=ctrl.signal;
+  const status=el("p",{role:"status",text:"Checking Calendar…"});
+  const body=el("div",{class:"dt-review"},status);
+  const sheet=ctx.sheet({sheet:"calendar-weather",title:"Weather for your plans",body,onClose:()=>ctrl.abort()});
+  if (!sheet) return;
+  try {
+    const {createSystemClient}=await import("/roof/system-client.js");
+    const client=createSystemClient(frame,{prefix:"/api/organise/"});
+    const from=ctx.now(), to=hours.at(-1).t+3600000, date=t=>new Date(t).toISOString().slice(0,10);
+    const read=(key,body)=>client.request(key,{method:"POST",body,signal});
+    const [own,feeds]=await Promise.all([
+      read("list",{from,to,kind:"calendar",fromDate:date(from-864e5),toDate:date(to+864e5),limit:100}),
+      read("calendar-events",{from,to})
+    ]);
+    if (signal.aborted || sheet.closed) return;
+    if (!valid()) {status.textContent="Your forecast changed. Open this check again.";return;}
+    const events=[...own.records,...feeds.events].filter(e=>!e.allDay && e.start<to && e.end>from)
+      .sort((a,b)=>a.start-b.start);
+    const time=t=>hm(t,ctx.tz);
+    status.textContent=place.name+" · "+time(from)+" – "+time(to)+". "+
+      (events.length?"Using this forecast for every event.":"No timed events found.")+(own.cursor?" Some events are unavailable.":"");
+    for(const event of events) {
+      const span=hours.filter(h=>event.start<h.t+3600000 && event.end>h.t);
+      const peak=k=>span.length && span.every(h=>Number.isFinite(h[k])) ? Math.round(Math.max(...span.map(h=>h[k]))) : null;
+      const rain=peak("pop"), gust=peak("gust");
+      const label=[rain>=50?"Rain likely":null,gust>=45?"Strong gusts":null].filter(Boolean).join(" · ");
+      body.append(el("strong",{text:time(event.start)+" · "+(event.title||"Event")}),
+        el("p",{text:[label,rain!=null?rain+"% peak rain chance":"Rain unavailable",gust!=null?"Gusts "+gust+" km/h":null,
+          event.start<from||event.end>to?"Partial coverage":null].filter(Boolean).join(" · ")}));
+    }
+    body.append(ctx.ui.btn("Open Calendar",{run:()=>{sheet.now();ctx.openCalendar();}}));
+  } catch { if (!signal.aborted) status.textContent="Couldn’t check Calendar. Try again later."; }
+}
+
 export function drierRide(answer, now) {
   const {ride:r, cards, at, tz} = answer;
   const w = cards?.weather, f = cards?.fitness, hours = w?.hours?.list;
   if (!Number.isFinite(at) || Math.abs(now-at)>15*60000 || !tz || !r || r.source!=="set" || r.sport!=="ride"
     || r.with || r.withId || r.doneAt || r.start<=now+15*60000 || f?.kind!=="session" || f.session?.sport!=="ride"
     || w?.state!=="ok" || w.warning || !w.place?.name || !Number.isFinite(w.sunset) || !Array.isArray(hours)
-    || hours.length<2 || hours.length>8 || answer.planning) return null;
+    || hours.length<2 || hours.length>24 || answer.planning) return null;
   const len=r.stop-r.start, H=3600000;
   if (![r.start,r.stop].every(Number.isSafeInteger) || len<900000 || len>6*H ||
       hours.some((h,i)=>!Number.isSafeInteger(h?.t) || !Number.isInteger(h.pop) || h.pop<0 || h.pop>100 || (i && h.t!==hours[i-1].t+H))) return null;
@@ -287,15 +366,26 @@ export function drierRide(answer, now) {
   if (date.format(now)!==f.day || date.format(r.start)!==f.day) return null;
   const peak = start => start<hours[0].t || start+len>hours.at(-1).t+H ? null :
     Math.max(...hours.filter(h=>h.t+H>start && h.t<start+len).map(h=>h.pop));
-  const before=peak(r.start);
+  // Forecast wind is in km/h. Compare the whole ride, not just the starting hour.
+  const exposed=hours.some(h=>h.wind!=null || h.gust!=null);
+  const exposure=start=>{
+    if(!exposed) return 0;
+    const span=hours.filter(h=>h.t+H>start && h.t<start+len);
+    if(span.some(h=>![h.wind,h.gust].every(n=>Number.isFinite(n)&&n>=0))) return Infinity;
+    return Math.max(...span.map(h=>Math.max(h.wind/25,h.gust/45)));
+  };
+  const before=peak(r.start), originalWind=exposure(r.start);
   if (before==null || before<30) return null;
   const busy=[...list(cards.mail?.ahead),...list(answer.upcoming).filter(x=>["mail","chat","calendar","fitness"].includes(x.app) && !(x.app==="fitness" && x.at===r.start))];
   let best=null;
   for (const h of hours) {
     const start=h.t, stop=start+len, after=peak(start);
     if (start<=now+15*60000 || stop>w.sunset || start%300000 || after==null || before-after<15 || date.format(stop-1)!==f.day) continue;
+    const wind=exposure(start);
+    if (wind>=1 || wind>originalWind) continue;
     if (busy.some(x=>{const t=x.start??x.at;return t<stop && (x.end??x.stop??t+H)>start;})) continue;
-    if (!best || after<best.after || (after===best.after && Math.abs(start-r.start)<Math.abs(best.start-r.start)))
+    if (!best || after<best.after || (after===best.after && (wind<exposure(best.start) ||
+        (wind===exposure(best.start) && Math.abs(start-r.start)<Math.abs(best.start-r.start)))))
       best={start,stop,after,before,day:f.day,tz,hours,place:w.place.name,original:{start:r.start,stop:r.stop,source:"set"}};
   }
   return best;
@@ -338,10 +428,10 @@ export async function rideConflicts(frame, {start,stop,day}, signal) {
   if (events?.some(busy)||external?.some(busy)) return "busy";
   return Array.isArray(events)&&Array.isArray(external)&&!own.value.cursor?"clear":"unknown";
 }
-function reviewRide(root,st,trigger) {
+function reviewRide(root,st,trigger,answer=st.answer,valid=()=>true) {
   const {ctx}=st, {el,btn}=ctx.ui;
-  const current=()=>ctx.current() && live.get(root)===st;
-  const p=drierRide(st.answer,ctx.now());
+  const current=()=>ctx.current() && live.get(root)===st && valid();
+  const p=drierRide(answer,ctx.now());
   if (!current() || !p || p.start!==Number(trigger.dataset.start)) return ctx.refresh();
   const range=x=>hm(x.start,p.tz)+" – "+hm(x.stop,p.tz);
   const next={start:p.start,stop:p.stop,source:"set"};
@@ -352,7 +442,7 @@ function reviewRide(root,st,trigger) {
   let sheet,busy=false;
   async function change(undo) {
     if (busy || !ctx.current() || (!undo && sheet.closed)) return;
-    if (!undo && (!current() || drierRide(st.answer,ctx.now())?.start!==p.start)) {
+    if (!undo && (!current() || drierRide(answer,ctx.now())?.start!==p.start)) {
       sheet.now(); ctx.toast("Your day changed. Review the latest forecast."); return ctx.refresh();
     }
     busy=true;
@@ -733,7 +823,7 @@ function draw(root, st, phase, now) {
     const hidden = Array.isArray(prefs.hidden) ? prefs.hidden : [];
     const cards = a.cards && typeof a.cards === "object" ? a.cards : {};
     const shown = order.filter((k) => !hidden.includes(k) && cards[k]);
-    updateRest(s.rest, shown, cards, { links: linksOf(st.ctx), tz: str(a.tz) || undefined, now, hub: hubOf(st.ctx) });
+    updateRest(s.rest, shown, cards, { weatherChange: st.weatherChange, links: linksOf(st.ctx), tz: str(a.tz) || undefined, now, hub: hubOf(st.ctx) });
   }
   s.rest.hidden = !shows.includes("rest") || !s.rest.children.length;
   for(const name of ['waiting','coming','rest'])if(st.ctx.prefs?.sections?.[name]===false)s[name].hidden=true;
@@ -786,6 +876,9 @@ export function drawDay(root, answer, ctx) {
   prev?.off?.();
   const st = { answer, ctx: ctx && typeof ctx === "object" ? ctx : {}, base: Date.now(), timer: prev?.timer || 0, wrote: [], own: false, markup: prev?.markup || new WeakMap() };
   st.keepRide=!!(prev?.keepRide && prev.ctx.rideOwner===st.ctx.rideOwner && prev.answer.ride?.start===answer.ride?.start);
+  if (prev && ctx?.rideOwner && ctx.rideOwner===prev.ctx.rideOwner && answer.at>=prev.answer.at && answer.at-prev.answer.at<=6*3600000) {
+    st.weatherChange=prev.answer===answer ? prev.weatherChange : forecastChange(prev.answer.cards?.weather,answer.cards?.weather,ctx.tz);
+  }
   live.set(root, st);
   wire(root);
   paint(root, st, phaseAt(answer, nowOf(st)), nowOf(st));

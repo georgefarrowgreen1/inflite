@@ -258,6 +258,7 @@ function weather(c, ctx) {
     <div class="wx-now"><span class="t num">${esc(now.temp)}</span>${wxIcon(now.icon, 58)}<span class="d"><b>${esc(now.label)}</b><small><span class="nw">H ${esc(day.hi)} L ${esc(day.lo)}</span> <span class="nw">· Feels like ${esc(now.feels)}</span></small></span></div>
     <p class="wx-brief"><b>${esc(c.lead)}</b>${c.more ? ` ${esc(c.more)}` : ""}</p>
     ${warn}
+    ${ctx.weatherChange ? '<p class="wx-brief">'+esc(ctx.weatherChange)+'</p>' : ""}
     ${list.length ? `<a class="wx-ahead" href="${href(c.href)}" aria-label="${esc(`${hours.label}, in Weather`)}"><span class="lab">${G.clock}${esc(hours.label)}</span><span class="wx-hours" role="list">${hrs}</span></a>` : ""}
     ${foot(sendPill(c, ctx))}`;
   return { inner, cls: `wx wx-sk-${sky}${night ? " night" : ""}` };
