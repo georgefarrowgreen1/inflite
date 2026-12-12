@@ -2604,6 +2604,82 @@ test('old Connected Apps links land on app preferences and still offer calendar 
   } finally { await ctx.close(); }
 });
 
+test('day/night lens follows System, taps, drags and failed saves without duplicate writes', async () => {
+  const {page,ctx,errors} = await open({width:390,scheme:'light',initialPath:'/#settings',waitForDay:false});
+  try {
+    const owner = fixture('session').user.id, writes = [];
+    const pref = {appearance:'auto',palette:'coast',glass:true,glassStrength:70};
+    let fail = false;
+    await page.route('**/account/api/account/appearance', route => route.fulfill({json:{signedIn:true,id:owner,...pref}}));
+    await page.route('**/account/api/account/prefs', route => {
+      const patch = route.request().postDataJSON();
+      writes.push(patch);
+      if (fail) return route.fulfill({status:409,json:{}});
+      Object.assign(pref,patch);
+      return route.fulfill({json:{id:owner,prefs:pref}});
+    });
+    await page.getByRole('searchbox',{name:'Search settings'}).fill('night mode');
+    await page.locator('[data-setting=appearance]').click();
+    const modes = page.getByRole('radiogroup',{name:'Mode',exact:true});
+    const track = modes.locator('.ifl-day-night');
+    const light = modes.getByRole('radio',{name:'Light',exact:true});
+    const dark = modes.getByRole('radio',{name:'Dark',exact:true});
+    const system = modes.getByRole('radio',{name:'System',exact:true});
+    const check = async (name, side) => {
+      await page.waitForFunction(([name,side]) => {
+        const group = document.querySelector('.appearance-mode');
+        const track = group?.querySelector('.ifl-day-night');
+        if (!track || track.matches('[data-dragging]') || group.closest('fieldset').disabled) return false;
+        const {left,width} = track.getBoundingClientRect(), lens = track.querySelector('.ifl-day-lens').getBoundingClientRect();
+        const centre = (lens.left + lens.width/2 - left)/width;
+        return group.querySelector('[aria-checked=true]')?.dataset.value === name &&
+          (side === 'dark' ? centre > .7 : centre < .3) && group.textContent.toLowerCase().includes(side+' mode');
+      },[name,side],{timeout:3500});
+    };
+    await check('auto','light');
+    for(const b of [light,dark,system]){
+      const box = await b.boundingBox();
+      assert.ok(box.width>=44 && box.height>=44);
+    }
+    await page.emulateMedia({colorScheme:'dark'});
+    await check('auto','dark');
+    assert.deepEqual(writes,[]);
+    await light.tap();
+    await check('light','light');
+    const {x,y,width,height} = await track.boundingBox();
+    const move = n => page.mouse.move(x+width*n,y+height/2,{steps:5});
+    await move(.25);
+    await page.mouse.down();
+    await move(.5);
+    const mid = await track.locator('.ifl-day-lens').boundingBox();
+    assert.ok(Math.abs(mid.x+mid.width/2-(x+width/2))<3,'lens follows the pointer');
+    assert.equal(writes.length,1,'dragging only previews');
+    await move(.76);
+    await page.mouse.up();
+    await check('dark','dark');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('inflite:appearance:v1')).appearance),'dark');
+    await move(.75);
+    await page.mouse.down();
+    await move(.35);
+    await track.dispatchEvent('pointercancel',{pointerId:1});
+    await page.mouse.up();
+    await check('dark','dark');
+    assert.deepEqual(writes,[{appearance:'light'},{appearance:'dark'}]);
+    fail=true;
+    await light.tap();
+    await page.getByText('Couldn’t reach Account. Try again.',{exact:true}).waitFor({timeout:3500});
+    await check('dark','dark');
+    fail=false;
+    await system.tap();
+    await check('auto','dark');
+    await page.emulateMedia({colorScheme:'light'});
+    await check('auto','light');
+    assert.deepEqual(writes.slice(2),[{appearance:'light'},{appearance:'auto'}]);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
+  } finally { await ctx.close(); }
+});
+
 for (const width of [320, 390, 1440]) test(`unified settings search and appearance at ${width}px`, async () => {
   const {page, ctx, errors} = await open({width,initialPath:'/#settings',waitForDay:false});
   try {

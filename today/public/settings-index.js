@@ -2,6 +2,7 @@
 // resolved from this local, versioned catalogue, never from remote markup.
 import { storageKeyFor } from "./roof/restore.js";
 export const CONTRACT = 2;
+export const APPEARANCE_TERMS = ["Light mode","Dark mode","Day mode","Night mode","Follow system"];
 export const APPS = Object.freeze({
   weather: {name:"Weather", icon:"weather", sub:"Forecasts, measurements and alerts", account:true, editors:[
     ["forecast","Forecast detail","Forecast sources and extra detail"],
@@ -73,7 +74,7 @@ export function entries(apps,admin,files) {
     ["Rules","rules","What Today does for you"],["This device","phone","Notifications here"],
     ["Account","account","Profile and sign-in"],["Sign-in and security","account-security","Password, passkeys and sessions"],
     ["Privacy","privacy","Permissions and personal data"],["Sign out","signout","On this device"],
-    ["Appearance","appearance","Theme, colour palette, Orbs wallpaper and Liquid Glass"],
+    ["Appearance","appearance","Theme, colour palette, Orbs wallpaper and Liquid Glass",...APPEARANCE_TERMS],
     ["Units & region","units","Measurements, distance, temperature, wind speed, rain, pressure and clock"],
     ["Devices","devices","Remembered devices and notification delivery"],
     ["Connections","connections","Linked services and app permissions"],["App settings","apps","All apps"],
