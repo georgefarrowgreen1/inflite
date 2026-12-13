@@ -3001,16 +3001,16 @@ for(const width of [390,1440])test(`People uses one profile for Chat friends and
   }finally{await ctx.close()}
 });
 
-async function openNotesLibrary() {
+async function openNotesLibrary(width=1440) {
   const first = 'a'.repeat(32), second = 'b'.repeat(32), owner = fixture('session').user.id;
   const records = new Map([[first, 'First note'], [second, 'Other note']].map(([id, title]) => [id, {
     id, kind: 'notes', title, text: title + ' body', checklist: [], links: [], version: 1, updatedAt: day.at,
   }]));
   const writes = [], apps = { notes: true };
-  const result = await open({ width: 1440, initialPath: '/?os=1', hubApps: apps, viewApps: apps, intercept: async (route, { url, request }) => {
+  const result = await open({ width, initialPath: '/?os=1', hubApps: apps, viewApps: apps, intercept: async (route, { url, request }) => {
     if (url.pathname === '/api/organise/list') {
       const { kind } = request.postDataJSON();
-      const summaries = [...records.values()].map(({ text, checklist, ...value }) => ({ ...value, preview: text, checkCount: checklist.length }));
+      const summaries = [...records.values()].map(({ text, checklist, ...value }) => ({ ...value, preview: text, checkCount: checklist.length, doneCount: checklist.filter(item=>item.done).length }));
       await route.fulfill({ json: { records: kind === 'notes' ? summaries : [], cursor: null } });
       return true;
     }
@@ -4980,4 +4980,117 @@ test('Hive Local watches give a private, review-only notice in another app and l
     assert.ok(requests.some(q=>q.app==='reminders'));
     assert.deepEqual(errors,[]);
   }finally{await ctx.close();}
+});
+
+test('Everyday Notes supports keyboard entry, multiline paste, progress, hide and undo',async()=>{
+ const {page,ctx,editor,records,first,errors}=await openNotesLibrary(390);
+ try{
+  await editor.getByRole('button',{name:'Add checklist item'}).click();
+  const items=editor.getByRole('textbox',{name:'Checklist item',exact:true});
+  await items.first().fill('Route map');await items.first().press('Enter');
+  await items.nth(1).evaluate(input=>{
+   const e=new Event('paste',{bubbles:true,cancelable:true});
+   Object.defineProperty(e,'clipboardData',{value:{getData:()=> 'Spare tube\r\nPump\nWater\n'}});
+   input.dispatchEvent(e);
+  });
+  assert.deepEqual(await items.evaluateAll(nodes=>nodes.map(n=>n.value)),['Route map','Spare tube','Pump','Water']);
+  await editor.getByRole('checkbox',{name:'Complete checklist item'}).first().check();
+  await editor.getByRole('button',{name:'Hide completed'}).click();
+  assert.equal(await items.count(),3);
+  await editor.getByRole('button',{name:'Remove checklist item'}).first().click();
+  const saved=page.waitForResponse(r=>r.url().includes('/api/organise/record')&&r.request().method()==='PUT'&&r.request().postDataJSON().value.checklist.length===4);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await editor.getByRole('button',{name:'Show completed'}).click();
+  await editor.getByText('1 of 4 complete',{exact:true}).waitFor();
+  assert.equal(await items.nth(1).inputValue(),'Spare tube');
+  if(process.env.APP_SHOTS)await page.screenshot({path:process.env.APP_SHOTS+'/notes.png'});
+  await page.getByRole('button',{name:'Back to Notes',exact:true}).click();
+  await page.locator('.m-notes:visible').getByRole('radio',{name:'Open',exact:true}).click();
+  const progress=page.locator('.m-notes:visible .org-note-progress');
+  await progress.waitFor();
+  assert.deepEqual(await progress.evaluate(n=>[n.value,n.max]),[1,4]);
+  assert.equal(await page.locator('.m-notes:visible .org-record').count(),1);
+  await saved;assert.equal(records.get(first).checklist.length,4);
+  assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
+});
+
+for(const app of ['People','Calendar'])test('Everyday '+app+' suggests changes without writing a record',async()=>{
+ const kind=app.toLowerCase(),apps={[kind]:true},writes=[];
+ const contacts=['Alex Green','Alex Taylor','Jordan Lee'].map((title,i)=>({kind,id:String(i+1).repeat(32),title,
+  organisation:'Team '+i,email:['a.green@example.test','a.green@example.test','lee@example.test'][i],phone:'+44 7700 90000'+i,version:1,updatedAt:1,links:[]}));
+ const {page,ctx,errors}=await open({width:390,scheme:'dark',initialPath:'/?os=1',waitForDay:false,hubApps:apps,viewApps:apps,
+  intercept:async(route,{url,request})=>{
+   if(url.pathname==='/api/organise/calendar-events'){await route.fulfill({json:{events:[],calendars:[]}});return true}
+   if(url.pathname==='/api/system/actions'){await route.fulfill({json:{actions:[]}});return true}
+   if(url.pathname==='/api/organise/record'){
+    if(request.method()==='PUT')writes.push(request.postDataJSON());
+    await route.fulfill({json:{record:contacts.find(v=>v.id===url.searchParams.get('id'))}});return true;
+   }
+   if(url.pathname!=='/api/organise/list')return false;
+   const {kind:k,fromDate,related}=request.postDataJSON();
+   const start=Date.parse(fromDate+'T08:00:00');
+   const events=['Project review','Team planning'].map((title,i)=>({title,id:String(i+5).repeat(32),kind,version:1,links:[],
+    start:start+i*1800000,end:start+3600000+i*1800000,allDay:false,timezone:'UTC'}));
+   await route.fulfill({json:{records:k!==kind||related?[]:kind==='people'?contacts:events,cursor:null}});return true;
+  }});
+ try{
+  await page.locator('.ws-dock-launcher').click();
+  await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:app,exact:true}).click();
+  const root=page.locator('.m-'+kind+':visible');
+  if(kind==='people'){
+   await root.getByText('Jordan Lee',{exact:true}).waitFor();
+   await root.getByRole('radio',{name:'Duplicates'}).click();
+   assert.equal(await root.locator('.org-record').count(),2);
+   await root.locator('.org-match-hint').waitFor();
+   assert.equal(await root.getByText('a.green@example.test',{exact:true}).count(),2);
+   if(process.env.APP_SHOTS)await page.screenshot({path:process.env.APP_SHOTS+'/people.png'});
+   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>window.testClipboard=v}}));
+   await root.getByText('Alex Taylor',{exact:true}).click();
+   await root.getByRole('button',{name:'Copy email'}).click();
+   assert.equal(await page.evaluate(()=>window.testClipboard),'a.green@example.test');
+  }else{
+   await root.getByRole('button',{name:'Next',exact:true}).click();
+   const first=root.locator('.org-week-strip .org-date').first();
+   const selected=await first.getAttribute('data-date');
+   await first.click();
+   await root.getByText('Project review',{exact:true}).waitFor();
+   assert.equal(await root.locator('.org-overlap').count(),2);
+   await root.getByRole('button',{name:'Find time',exact:true}).click();
+   const dialog=page.getByRole('dialog',{name:'Find time'});
+   await dialog.getByRole('radio',{name:'90 min'}).click();
+   await dialog.locator('.org-slots button').first().waitFor();
+   if(process.env.APP_SHOTS)await page.screenshot({path:process.env.APP_SHOTS+'/calendar.png'});
+   await dialog.locator('.org-slots button').first().click();
+   assert.equal(await root.getByLabel('Starts',{exact:true}).inputValue(),selected+'T09:30');
+   assert.equal(await root.getByLabel('Ends',{exact:true}).inputValue(),selected+'T11:00');
+  }
+  assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
+});
+
+test('Everyday Calendar withholds suggested times while a calendar is incomplete',async()=>{
+ const apps={calendar:true};
+ const {page,ctx,errors}=await open({width:320,initialPath:'/?os=1',waitForDay:false,hubApps:apps,viewApps:apps,
+  intercept:async(route,{url})=>{
+   const response={
+    '/api/organise/list':{records:[],cursor:null},
+    '/api/organise/calendar-events':{events:[],warnings:['One calendar was incomplete.']},
+    '/api/system/actions':{actions:[]},
+   }[url.pathname];
+   if(!response)return false;
+   await route.fulfill({json:response});return true;
+  }});
+ try{
+  await page.locator('.ws-dock-launcher').click();
+  await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Calendar',exact:true}).click();
+  const root=page.locator('.m-calendar:visible');
+  await root.getByRole('button',{name:'Find time',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Find time'});
+  await dialog.getByText(/full calendar is unavailable/).waitFor();
+  await dialog.getByRole('radio',{name:'30 min'}).click();
+  assert.equal(await dialog.locator('.org-slots button').count(),0);
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+  assert.deepEqual(errors,[]);
+ }finally{await ctx.close()}
 });

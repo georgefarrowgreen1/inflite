@@ -74,7 +74,22 @@ export function renderPersonProfile(profile, F, {value, handle, chat, edit, save
   ['Contact notes',value.details],
  ];
  const details = el('dl', {class:'org-person-details','aria-label':'Contact details'},
-  fields.filter(([,content])=>content).map(([label,content])=>el('div',{},el('dt',{text:label}),el('dd',{},content))));
+  fields.filter(([,content])=>content).map(([label,content])=>{
+   const copy=['Email','Phone','Chat handle'].includes(label)&&navigator.clipboard?.writeText;
+   const dd=el('dd',{},typeof content==='string'?el('span',{text:content}):content);
+   if(copy){
+    const action=el('button',{class:'org-contact-copy',type:'button',text:'Copy','aria-label':'Copy '+label.toLowerCase()});
+    action.addEventListener('click',async()=>{
+     try{
+      await navigator.clipboard.writeText(label==='Phone'?value.phone:content);
+      if(profile.isConnected)F.toast(label+' copied');
+     }catch{if(profile.isConnected)F.toast('Select the text to copy it.')}
+    });
+    dd.classList.add('org-copyable');
+    dd.append(action);
+   }
+   return el('div',{},el('dt',{text:label}),dd);
+  }));
  profile.replaceChildren(identity, actions, details.childElementCount ? details :
   el('p', {class:'org-muted org-person-empty',text:'No contact details yet.'}));
 }
@@ -144,7 +159,16 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  const field=(name,type,initial,max,required=false)=>{const input=el(type==='textarea'?'textarea':'input',{...(type==='textarea'?{rows:name==='Note'?12:3}:{type}),maxlength:max,required,'aria-label':name});input.value=initial??'';form.append(el('label',{class:'org-field'},el('span',{text:name}),input));return input};
  const title=field(kind==='people'?'Name':'Title','text',value.title,160,true);title.autocomplete=kind==='people'?'name':'off';title.placeholder=kind==='people'?'Full name':kind==='notes'?'Title':'Event title';
  let text,email,phone,organisation,description,allDay,start,end,startDate,endDate,checks=null;
- if(kind==='notes'){text=field('Note','textarea',value.text||'',64000);text.classList.add('org-note-body');text.placeholder='Start writing…';checks=el('div',{class:'org-checklist'});form.append(checks);paintChecks();form.append(button('Add checklist item',()=>{if(checklist.length>=200)throw Error('Use up to 200 items.');checklist.push({id:operationId(),text:'',done:false});paintChecks();changed();checks.lastElementChild?.querySelector('input[type=text]')?.focus()}));}
+ let checkTools,checkStatus,hideButton,addItem,hideDone=false;
+ if(kind==='notes'){
+  text=field('Note','textarea',value.text||'',64000);text.classList.add('org-note-body');text.placeholder='Start writing…';
+  checks=el('div',{class:'org-checklist'});
+  checkStatus=el('span',{class:'org-muted',role:'status'});
+  hideButton=button('Hide completed',()=>{hideDone=!hideDone;updateChecks()});
+  checkTools=el('div',{class:'org-check-tools'},checkStatus,hideButton);
+  addItem=button('Add checklist item',()=>insertItem(checklist.length));
+  form.append(checkTools,checks,addItem);paintChecks();
+ }
  if(kind==='people'){if(chat)form.append(el('p',{class:'org-muted',text:'These details are private to your InFlite account.'}));organisation=field('Organisation','text',value.organisation,160);email=field('Email','email',value.email,254);email.autocomplete='email';phone=field('Phone','tel',value.phone,40);phone.autocomplete='tel';text=field('Contact notes','textarea',value.details,4000);}
  if(kind==='calendar'){
   description=field('Description','textarea',value.description,4000);allDay=el('input',{type:'checkbox',checked:value.allDay,'aria-label':'All-day event'});form.append(el('label',{class:'org-check'},allDay,el('span',{text:'All day'})));
@@ -153,7 +177,65 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
   form.append(description.closest('label'));form.append(el('p',{class:'org-muted',text:'Times shown in '+zone()+'. All-day dates stay on the selected days.'}));const dates=()=>{start.closest('label').hidden=end.closest('label').hidden=allDay.checked;startDate.closest('label').hidden=endDate.closest('label').hidden=!allDay.checked};allDay.addEventListener('change',dates);dates();
  }
  const linksBox=el('div',{class:'org-links'});form.append(el('div',{class:'org-toolbar'},el('h3',{text:'Linked items'}),button('Link an item',async()=>{const selected=await linkPicker();if(!live()||!selected)return;if(links.length>=12)throw Error('Link up to twelve items.');const {title,...ref}=selected;if(title)labels.set(ref.app+':'+ref.id,title);if(!links.some(r=>JSON.stringify(r)===JSON.stringify(ref)))links.push(ref);paintLinks();changed()})),linksBox);paintLinks();
- function paintChecks(){if(!checks)return;checks.replaceChildren();for(const c of checklist){const checkbox=el('input',{type:'checkbox',checked:c.done,'aria-label':'Complete checklist item'}),input=el('input',{type:'text',maxlength:500,'aria-label':'Checklist item'});input.value=c.text;checkbox.addEventListener('change',()=>{c.done=checkbox.checked;changed()});input.addEventListener('input',()=>{c.text=input.value;changed()});checks.append(el('div',{class:'org-check-row'},checkbox,input,ui.iconBtn('x',{label:'Remove checklist item',run:()=>{checklist=checklist.filter(x=>x!==c);paintChecks();changed()}})))}}
+ function updateChecks(){
+  const done=checklist.filter(c=>c.done).length;
+  checkTools.hidden=!checklist.length;
+  text.rows=checklist.length?3:12;
+  checkStatus.textContent=done+' of '+checklist.length+' complete';
+  if(!done)hideDone=false;
+  hideButton.hidden=!done;
+  hideButton.textContent=hideDone?'Show completed':'Hide completed';
+  for(let i=0;i<checklist.length;i++)checks.children[i].hidden=hideDone&&checklist[i].done;
+ }
+ function focusItem(index){
+  const next=[...checks.children].find((row,i)=>i>=index&&!row.hidden);
+  (next?.querySelector('input[type=text]')||addItem).focus();
+ }
+ function insertItem(index){
+  if(checklist.length>=200){message.textContent='Use up to 200 items.';return}
+  checklist.splice(index,0,{id:operationId(),text:'',done:false});
+  paintChecks();changed();focusItem(index);
+ }
+ function paintChecks(){
+  checks.replaceChildren();
+  checklist.forEach((c,index)=>{
+   const checkbox=el('input',{type:'checkbox',checked:c.done,'aria-label':'Complete checklist item'});
+   const input=el('input',{type:'text',maxlength:500,'aria-label':'Checklist item'});
+   input.value=c.text;
+   checkbox.addEventListener('change',()=>{
+    c.done=checkbox.checked;updateChecks();changed();
+    if(hideDone&&c.done)focusItem(index+1);
+   });
+   input.addEventListener('input',()=>{c.text=input.value;changed()});
+   input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();insertItem(index+1)}
+   });
+   input.addEventListener('paste',e=>{
+    const pasted=e.clipboardData?.getData('text/plain');
+    if(!pasted||!/[\r\n]/.test(pasted))return;
+    e.preventDefault();
+    const lines=(input.value.slice(0,input.selectionStart)+pasted.replace(/(?:\r\n?|\n)+$/,'')+
+     input.value.slice(input.selectionEnd)).split(/\r\n?|\n/);
+    if(checklist.length+lines.length-1>200||lines.some(line=>line.length>500)){
+     message.textContent='Paste up to 200 items in total, with 500 characters per line.';return;
+    }
+    c.text=lines[0];
+    checklist.splice(index+1,0,...lines.slice(1).map(text=>({id:operationId(),text,done:false})));
+    paintChecks();changed();focusItem(index+lines.length-1);
+   });
+   const remove=ui.iconBtn('x',{label:'Remove checklist item',run:()=>{
+    checklist.splice(index,1);paintChecks();changed();focusItem(index);
+    F.toast('Item removed',{action:{label:'Undo',run:()=>{
+     if(!live()||!checks.isConnected)return;
+     if(checklist.length>=200){message.textContent='Use up to 200 items.';return}
+     const position=Math.min(index,checklist.length);
+     checklist.splice(position,0,c);paintChecks();changed();focusItem(position);
+    }}});
+   }});
+   checks.append(el('div',{class:'org-check-row'},checkbox,input,remove));
+  });
+  updateChecks();
+ }
  function paintLinks(){linksBox.replaceChildren();if(!links.length)linksBox.append(el('p',{class:'org-muted',text:'Link a file, note, person, event or app source.'}));for(const r of links){const label=el('span',{text:labels.get(r.app+':'+r.id)||r.app[0].toUpperCase()+r.app.slice(1)}),open=button('Open',()=>r.app==='files'?F.workspace?.openReference(r):F.nav.go(pathOf(r))),remove=ui.iconBtn('x',{label:'Remove link to '+r.app,run:()=>{links=links.filter(x=>x!==r);paintLinks();changed()}});linksBox.append(el('div',{class:'org-link'},ui.icon(r.app==='files'?'file':'open'),label,open,remove))}}
  function read(){const out={title:title.value.trim(),links:structuredClone(links)};if(kind==='notes')Object.assign(out,{text:text.value,checklist:structuredClone(checklist)});if(kind==='people')Object.assign(out,{email:email.value.trim(),phone:phone.value.trim(),organisation:organisation.value,details:text.value});if(kind==='calendar'){
    Object.assign(out,{description:description.value,allDay:allDay.checked,timezone:zone()});if(out.allDay){if(!startDate.value||!endDate.value||endDate.value<startDate.value)throw Error('Check the event dates.');out.startDate=startDate.value;out.endDate=addDays(endDate.value,1)}else{out.start=Number.isFinite(value.start)&&start.value===localInput(value.start)?value.start:parseLocal(start.value);out.end=Number.isFinite(value.end)&&end.value===localInput(value.end)?value.end:parseLocal(end.value);if(out.start===value.start&&out.end===value.end)out.timezone=value.timezone||zone();if(out.end<=out.start)throw Error('The end time must follow the start time.')}

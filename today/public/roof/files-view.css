@@ -112,3 +112,9 @@
 .ifl-files-explorer .ifx-search:focus-within { border-color: var(--tint-text); }
 .ifl-files-explorer .ifx-breadcrumbs { scroll-padding-inline: 12px; overscroll-behavior-x: contain; }
 @media (hover:hover) { .ifl-files-explorer .ifx-file:hover { background-color: var(--ifl-surface-2); } }
+
+.ifx-search { padding-inline-end:6px; max-width:420px; flex-basis:272px; }
+.ifx-type { flex:none; width:min(46%,134px); background:transparent; color:var(--ifl-muted); border:0; border-inline-start:1px solid var(--ifl-glass-line); padding-inline:8px; height:44px; font-size:14px; cursor:pointer; }
+.ifx-type[data-filtered=true] { color:var(--ifl-accent-ink,var(--tint-text)); font-weight:650; }
+.ifx-type option { color:CanvasText; background:Canvas; }
+@container inflite-files (max-width:759px) { .ifx-search { flex-basis:100%;max-width:none; } }

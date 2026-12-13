@@ -1,13 +1,14 @@
 // Private Drive transport. Only fixed same-origin endpoints are reachable;
 // names, previews and object bytes remain in the current account's memory.
-const ID = /^[A-Za-z0-9_-]{32}$/, MAX = 25 * 1024 * 1024;
+import { driveId, fileOperationId, retryMessage } from './files-metadata.js';
+export { driveId, fileOperationId };
+const MAX = 25 * 1024 * 1024;
 const abort = () => new DOMException("This file operation was released", "AbortError");
 const clean = (value, limit = 255) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, limit) : "";
 const object = value => value && typeof value === "object" && !Array.isArray(value);
 export class FilesError extends Error {
   constructor(message, status = 0) { super(message); this.name = "FilesError"; this.status = status; }
 }
-export const driveId = value => typeof value === "string" && ID.test(value);
 const leaseOf = value => ({ signal: value?.signal, current: value?.current });
 const checkedId = value => { if (!driveId(value)) throw new FilesError("That file reference is invalid.", 400); return value; };
 const checkedVersion = value => { if (!Number.isSafeInteger(value) || value < 1) throw new FilesError("That file version is invalid.", 400); return value; };
@@ -63,8 +64,7 @@ async function bounded(response, limit, task, binary = false) {
   } catch (error) { await reader.cancel().catch(() => {}); throw error; }
   finally { task.signal.removeEventListener("abort", stop); reader.releaseLock(); }
 }
-const failure = (value, status) => new FilesError(clean(value?.error, 240) || (status === 401 ? "Sign in to open your files." : "That didn’t finish. Refresh to check before trying again."), status);
-export const fileOperationId = () => crypto.randomUUID().replace(/-/g, "");
+const failure = (value, status) => new FilesError(clean(value?.error, 240) || (status === 401 ? "Sign in to open your files." : retryMessage), status);
 
 export function createDriveClient(F) {
   const owner = (F.session.view?.user?.id||F.session.user?.id), pending = new Set();

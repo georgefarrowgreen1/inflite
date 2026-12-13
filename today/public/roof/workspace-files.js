@@ -3,16 +3,16 @@
 import { loadStyles } from "./modules.js";
 
 import { createAppFilesIndex } from "./files-apps.js";
-import { fileText as text, fileQuery as queryText, normalizeWorkspaceFile, filterWorkspaceFiles } from "./files-metadata.js";
+import { fileTypes, fileText as text, fileQuery as queryText, normalizeWorkspaceFile, filterWorkspaceFiles } from "./files-metadata.js";
 export { normalizeWorkspaceFile, filterWorkspaceFiles };
-const sizeText = (n) => n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+import { formatFileSize } from "./ui.js";
 
 export function createWorkspaceFiles(F, options = {}) {
-  const { sources, load, runIntent, openApp } = options;
+  const { runIntent } = options;
   const owner = F.session.view?.user?.id, ui = F.ui, cache = new Map(), rows = new Map(), pending = new Set();
   let dead = false, handle = null, input, results, status, sourcePick, typePick, sortPick, debounce = 0, queryGen = 0, opGen = 0, q = "";
   const live = () => typeof owner === "string" && !!owner && !dead && !F.signal?.aborted && F.session.view?.user?.id === owner;
-  const owned = !options.index, index = options.index || createAppFilesIndex(F, { sources, load, runIntent, openApp, onFind: query => open(query) });
+  const owned = !options.index, index = options.index || createAppFilesIndex(F, { ...options, onFind: open });
   function sync() {
     const list = index.snapshot(), present = new Set(list.map(s => s.app)), eligible = new Set(index.retain([...rows.values()].flatMap(row => row.files))); cache.clear();
     for (const app of rows.keys()) if (!present.has(app)) rows.delete(app);
@@ -23,7 +23,6 @@ export function createWorkspaceFiles(F, options = {}) {
     }
     return list;
   }
-  const descriptors = () => sync();
   const allFiles = () => [...cache.values()].flatMap((s) => s.files || []);
   const clearSheet = () => { clearTimeout(debounce); queryGen++; handle = null; input = results = status = sourcePick = typePick = sortPick = null; };
   function close() { const h = handle; clearSheet(); h?.now?.(); }
@@ -37,7 +36,7 @@ export function createWorkspaceFiles(F, options = {}) {
     if (current() && answer?.ok === false && answer.error) F.toast?.(text(answer.error, 240));
   }
   async function addFiles() {
-    if (!live() || !descriptors().some((s) => s.app === "fitness")) return;
+    if (!live() || !sync().some((s) => s.app === "fitness")) return;
     const mine = ++opGen, current = () => live() && mine === opGen;
     close();
     try { const answer = await runIntent("fitness", "import-files", undefined, { current }); if (current() && answer?.ok === false && answer.error) F.toast(text(answer.error, 240)); }
@@ -67,7 +66,7 @@ export function createWorkspaceFiles(F, options = {}) {
     results.setAttribute("aria-busy", String(shownSources.some((s) => cache.get(s.app)?.status === "loading")));
     for (const f of filtered) {
       const row = ui.el("article", { class: "ifl-files-item", data: { file: f.id, app: f.app } });
-      const sub = [f.source || list.find((s) => s.app === f.app)?.name || f.app, sizeText(f.size)].filter(Boolean).join(" · ");
+      const sub = [f.source || list.find((s) => s.app === f.app)?.name || f.app, formatFileSize(f.size, "")].filter(Boolean).join(" · ");
       row.append(ui.row({ lead: { app: f.app }, title: f.name, sub, trail: "chevron", run: () => act(f, f.intent), label: `Open ${f.name}` }));
       if (f.downloadIntent || f.shareIntent) {
         const actions = ui.el("div", { class: "ifl-files-actions" });
@@ -98,17 +97,17 @@ export function createWorkspaceFiles(F, options = {}) {
   }
   function open(query = "") {
     if (!live()) return;
-    opGen++; close(); q = queryText(query); sync();
+    opGen++; close(); q = queryText(query);
     loadStyles("/roof/workspace-files.css").catch(() => {});
     input = ui.el("input", { type: "search", value: q, placeholder: "Search your files", maxlength: 160, "aria-label": "Search files", autocomplete: "off", on: { input: () => {
       q = queryText(input.value); queryGen++; draw(); clearTimeout(debounce); debounce = setTimeout(fetchAll, 300);
     } } });
-    const source = select("App", [["all", "All apps"], ...descriptors().map((s) => [s.app, text(s.name || s.app, 40)])], draw);
-    const type = select("Type", [["all", "All types"], ["routes", "Routes"], ["workouts", "Workouts"], ["images", "Images"], ["audio", "Audio"], ["documents", "Documents"]], draw);
+    const source = select("App", [["all", "All apps"], ...sync().map((s) => [s.app, text(s.name || s.app, 40)])], draw);
+    const type = select("Type", Object.entries(fileTypes).filter(([id])=>id!=="folder"), draw);
     const sort = select("Sort", [["recent", "Recent first"], ["name", "Name"], ["size", "Largest first"]], draw);
     sourcePick = source.querySelector("select"); typePick = type.querySelector("select"); sortPick = sort.querySelector("select");
     status = ui.el("div", { class: "ifl-files-status", "aria-live": "polite" }); results = ui.el("div", { class: "ifl-files-results" });
-    const body = ui.el("div", { class: "ifl-files" }, input, ui.el("div", { class: "ifl-files-filters" }, source, type, sort), descriptors().some((s) => s.app === "fitness") ? ui.btn("Add files to Fitness", { small: true, run: addFiles }) : null, status, results);
+    const body = ui.el("div", { class: "ifl-files" }, input, ui.el("div", { class: "ifl-files-filters" }, source, type, sort), sync().some((s) => s.app === "fitness") ? ui.btn("Add files to Fitness", { small: true, run: addFiles }) : null, status, results);
     handle = F.sheet.open({ sheet: "workspace-files", title: "Files", focus: input, body, onClose: clearSheet });
     draw(); fetchAll();
     return handle;

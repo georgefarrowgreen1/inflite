@@ -8,7 +8,7 @@ export default (M) => {
   // Search's filters, beside what's typed: who it's from, when, with files, unread. Each kept here and put into the
   // search as the operators it understands (from:, after:/before:, has:attachment, is:unread); the field holds only
   // what's typed (where those operators still work, typed by hand)
-  const SF = { from: null, to: null, date: null, files: false, unread: false, trash: false, open: null };
+  const SF = { from: null, to: null, date: null, files: false, unread: false, flagged: false, pdf: false, trash: false, open: null };
   const DATES = [
     ["today", "Today"],
     ["week", "This week"],
@@ -24,13 +24,13 @@ export default (M) => {
     return k === "month" ? `after:${first}` : k === "older" ? `before:${first}` : "";
   }
   const filtersQuery = () =>
-    [SF.from && `from:${SF.from.email}`, SF.to && `to:${SF.to.email}`, SF.date && dateOp(SF.date), SF.files && "has:attachment", SF.unread && "is:unread", SF.trash && "in:trash"]
+    [SF.from && `from:${SF.from.email}`, SF.to && `to:${SF.to.email}`, SF.date && dateOp(SF.date), SF.files && "has:attachment", SF.unread && "is:unread", SF.flagged && "is:flagged", SF.pdf && "has:pdf", SF.trash && "in:trash"]
       .filter(Boolean)
       .join(" ");
   const fullQuery = () => [els.searchInput?.value.trim(), filtersQuery()].filter(Boolean).join(" ");
-  const sfAny = () => !!(SF.from || SF.to || SF.date || SF.files || SF.unread || SF.trash);
+  const sfAny = () => !!(SF.from || SF.to || SF.date || SF.files || SF.unread || SF.flagged || SF.pdf || SF.trash);
   function clearFilters() {
-    Object.assign(SF, { from: null, to: null, date: null, files: false, unread: false, trash: false, open: null });
+    Object.assign(SF, { from: null, to: null, date: null, files: false, unread: false, flagged: false, pdf: false, trash: false, open: null });
   }
   // (a recent search, said in words: its filters by their names, then what was typed)
   function sayQuery(q) {
@@ -42,6 +42,8 @@ export default (M) => {
       else if (op === "in" && /^trash$/i.test(v)) words.push("In Trash");
       else if (op === "has" && /^attach/i.test(v)) words.push("Files");
       else if (op === "is" && /^unread$/i.test(v)) words.push("Unread");
+      else if (op === "is" && /^(flagged|starred)$/i.test(v)) words.push("Flagged");
+      else if (op === "has" && /^pdfs?$/i.test(v)) words.push("PDFs");
       else if (op === "after" || op === "before") {
         // (one of Date's answers, by its name, while it's still the same day, week or month; else the day it's from)
         const k = DATES.find(([d]) => dateOp(d) === t)?.[0];
@@ -68,6 +70,8 @@ export default (M) => {
       else if (op === "in" && /^trash$/i.test(v)) SF.trash = true;
       else if (op === "has" && /^attach/i.test(v)) SF.files = true;
       else if (op === "is" && /^unread$/i.test(v)) SF.unread = true;
+      else if (op === "is" && /^(flagged|starred)$/i.test(v)) SF.flagged = true;
+      else if (op === "has" && /^pdfs?$/i.test(v)) SF.pdf = true;
       else if (t === today) SF.date = "today";
       else if (t === week) SF.date = "week";
       else if (t === month) SF.date = "month";
@@ -189,7 +193,9 @@ export default (M) => {
     const chips = [
       [!!SF.from, chip("from", !!SF.from, SF.from ? nameOf(SF.from.email) : "From", () => (SF.from ? ((SF.from = null), (SF.open = null), filtersChanged()) : toggleOpen("from")), true)],
       [!!SF.date, chip("date", !!SF.date, SF.date ? DATES.find(([k]) => k === SF.date)[1] : "Date", () => (SF.date ? ((SF.date = null), (SF.open = null), filtersChanged()) : toggleOpen("date")), true)],
-      [SF.files, chip("files", SF.files, "Files", () => ((SF.files = !SF.files), filtersChanged()))],
+      [SF.files, chip("files", SF.files, "Files", () => ((SF.files = !SF.files), (SF.pdf = false), filtersChanged()))],
+      [SF.pdf, chip("pdf", SF.pdf, "PDFs", () => ((SF.pdf = !SF.pdf), (SF.files = false), filtersChanged()))],
+      [SF.flagged, chip("flagged", SF.flagged, "Flagged", () => ((SF.flagged = !SF.flagged), filtersChanged()))],
       [SF.unread, chip("unread", SF.unread, "Unread", () => ((SF.unread = !SF.unread), filtersChanged()))],
       // (To and In Trash: shown only while they're on, as the searches offered beside one that finds nothing put them on)
       SF.to && [true, chip("to", true, `To ${nameOf(SF.to.email)}`, () => ((SF.to = null), filtersChanged()))],
@@ -339,13 +345,13 @@ export default (M) => {
     const out = [];
     if (SF.from) {
       const first = nameOf(SF.from.email);
-      if (typed || SF.to || SF.date || SF.files || SF.unread) out.push({ icon: "person", color: "blue", label: `Everything from ${first}`, sub: "Without the other filters", patch: { to: null, date: null, files: false, unread: false }, typed: "" });
+      if (typed || SF.to || SF.date || SF.files || SF.unread || SF.flagged || SF.pdf) out.push({ icon: "person", color: "blue", label: `Everything from ${first}`, sub: "Without the other filters", patch: { to: null, date: null, files: false, unread: false, flagged: false, pdf: false }, typed: "" });
       out.push({ icon: "sent", color: "blue", label: `Sent to ${first}`, sub: "From you, to this address", patch: { from: null, to: SF.from } });
       if (SF.from.name) out.push({ icon: "search", color: "purple", label: `Mentioning “${first}”`, sub: "Anywhere in the mail", patch: { from: null }, typed: [typed, first].filter(Boolean).join(" ") });
       if (!SF.trash) out.push({ icon: "trash", color: "red", label: `From ${first}, in Trash`, patch: { trash: true } });
     } else {
       if (!SF.trash) out.push({ icon: "trash", color: "red", label: "In Trash", sub: "Deleted mail isn’t searched otherwise", patch: { trash: true } });
-      if (typed && sfAny()) out.push({ icon: "search", color: "purple", label: `Just “${typed}”`, sub: "Without the filters", patch: { to: null, date: null, files: false, unread: false, trash: false } });
+      if (typed && sfAny()) out.push({ icon: "search", color: "purple", label: `Just “${typed}”`, sub: "Without the filters", patch: { to: null, date: null, files: false, unread: false, flagged: false, pdf: false, trash: false } });
     }
     if (SF.trash) out.push({ icon: "inbox", color: "blue", label: "Not in Trash", sub: "Everywhere else", patch: { trash: false } });
     // (each one's search, as it would be with it applied)
@@ -388,7 +394,7 @@ export default (M) => {
   }
   function emptySearch() {
     const typed = els.searchInput?.value.trim() || "";
-    const onlyWho = SF.from && !typed && !SF.to && !SF.date && !SF.files && !SF.unread && !SF.trash;
+    const onlyWho = SF.from && !typed && !SF.to && !SF.date && !SF.files && !SF.unread && !SF.flagged && !SF.pdf && !SF.trash;
     const head = SF.from
       ? h("div.e-who", avatar({ name: SF.from.name, email: SF.from.email }, "e-av"), h("span.e-badge", icon("search")))
       : icon("search");

@@ -127,3 +127,13 @@
 .org-detail .org-save-state { min-block-size: 1.4em; font-variant-numeric: tabular-nums; }
 .org-detail .org-person-actions { flex-wrap: wrap; gap: 8px; }
 .org-detail .org-person-identity, .org-detail .org-link { overflow-wrap: anywhere; }
+
+.org-person-details dd.org-copyable{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.org-person-details dd.org-copyable a{min-width:0}
+.org-detail .org-contact-copy{flex:none;min-height:44px;padding:0 10px;border:0;border-radius:14px;background:transparent;color:var(--org-accent);font-size:14px;font-weight:600}
+.org-detail .org-contact-copy:hover{background:var(--ifl-glass-control)}
+.org-detail .org-contact-copy:focus-visible{outline:2px solid var(--org-accent)}
+.org-check-tools{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:14px}
+.org-check-tools button{font-size:14px;min-height:44px}
+.org-detail .org-check-row[hidden],.org-detail .org-check-tools[hidden],.org-detail .org-check-tools button[hidden],.org-detail .org-checklist:empty{display:none}
+.org textarea.org-note-body[rows="3"]{min-height:4.65em}

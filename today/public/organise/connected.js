@@ -1,11 +1,12 @@
 // Calendar-only work stays outside the first-open graph of Notes and People.
 import {addDays,localDay,pathOf,when,zone,rangeTimes} from './model.js';
 
-async function readFeeds(client,range,{current,refresh,onRefresh}){
+async function readFeeds(client,range,{current,refresh,onRefresh,onPartial}){
  const live=()=>client.live()&&current();
  const body=rangeTimes(range);
  const result=await client.request('calendar-events',{method:'POST',body,current});
  if(!live())return[];
+ if(!Array.isArray(result.events)||result.warnings?.length||result.events.length>=1000)onPartial?.();
  if(refresh){
   const stale=(result.calendars||[]).filter(c=>c.provider!=='Imported calendar'&&Date.now()-c.syncedAt>15*60000);
   if(stale.length)Promise.allSettled(stale.map(({id,version})=>client.request('calendar-refresh',{method:'POST',body:{id,version},current}))).then(()=>{if(live())onRefresh()});
@@ -37,24 +38,27 @@ export function linkedEvents(answer,reminders=[],now=Date.now()){
  return out;
 }
 
-async function readReminders(client,current){
+async function readReminders(client,current,onPartial){
  const rows=[];
  let cursor=null;
  for(let page=0;page<5;page++){
   const result=await client.request('actions',{query:{status:'open',cursor},current});
-  rows.push(...(result.actions||[]));
+  if(!Array.isArray(result.actions)){onPartial?.();break}
+  rows.push(...result.actions);
   cursor=result.cursor;
   if(!cursor)break;
  }
+ if(cursor)onPartial?.();
  return rows;
 }
 
-export async function calendarSources(F,range,{current,refresh,onRefresh}){
+export async function calendarSources(F,range,{current,refresh,onRefresh,onPartial}){
  const {createSystemClient}=await import('/roof/system-client.js');
  if(!current())return[];
+ const incomplete=()=>{onPartial?.();return []};
  const [feeds,reminders]=await Promise.all([
-  readFeeds(createSystemClient(F,{prefix:'/api/organise/'}),range,{current,refresh,onRefresh}).catch(()=>[]),
-  readReminders(createSystemClient(F),current).catch(()=>[]),
+  readFeeds(createSystemClient(F,{prefix:'/api/organise/'}),range,{current,refresh,onRefresh,onPartial}).catch(incomplete),
+  readReminders(createSystemClient(F),current,onPartial).catch(incomplete),
  ]);
  return current()?linkedEvents(F.workspace?.today?.(),reminders).concat(feeds):[];
 }

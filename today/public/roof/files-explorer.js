@@ -1,15 +1,15 @@
 // Account-bound Explorer interactions. No endpoint, storage key, app import or
 // domain calculation belongs here: an injected service resolves every action.
 import { isComposingKey } from './ui.js';
-import { createFilesView, createFileDetails, fileDetailsSignature, filesIcon, cleanFileText as clean, eligibleActions as activeActions } from './files-view.js';
+import { fileText as clean, fileType, driveId, mediaPreview, textPreview, retryMessage } from './files-metadata.js';
+import { createFilesView, createFileDetails, fileDetailsSignature, filesIcon, eligibleActions as activeActions } from './files-view.js';
 import { safeFilesLocation as filesLocation } from './files-location.js';
 export { filesLocation };
 
-const FOLDER = /^[A-Za-z0-9_-]{32}$/;
 const ACTION = /^[a-z][a-z0-9-]{0,47}$/;
 const keyOf = location => JSON.stringify(filesLocation(location));
-const folderLocation = item => item?.trashedAt ? null : item?.location ? filesLocation(item.location) : item?.kind === 'folder' && item.source?.kind === 'drive' && FOLDER.test(item.id || '') ? filesLocation({ kind: 'drive', folderId: item.id }) : null;
-const errorText = error => clean(error?.message || error?.error, 240) || 'That didn’t finish. Refresh to check before trying again.';
+const folderLocation = item => item?.trashedAt ? null : item?.location ? filesLocation(item.location) : item?.kind === 'folder' && item.source?.kind === 'drive' && driveId(item.id || '') ? filesLocation({ kind: 'drive', folderId: item.id }) : null;
+const errorText = error => clean(error?.message || error?.error, 240) || retryMessage;
 
 export function createFilesExplorer(root, F, { service, onNavigate = () => false } = {}) {
   if (!service || typeof service.browse !== 'function' || typeof service.run !== 'function') throw new TypeError('InFlite Files needs its account-owned service.');
@@ -20,7 +20,9 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
   let pendingMenu=null;let page = 0, pageCursors = [null], pageMemory = new Map();
   const live = () => !gone && !!owner && !signal?.aborted && F.session?.view?.user?.id === owner;
   const active = () => live() && visible;
-  const resource = item => active() && listing.status === 'ready' ? listing.items.find(next => next.key === item?.key && next.id === item.id && (item.version == null || next.version === item.version)) : null;
+  let type = 'all';
+  const visibleItems = () => type === 'all' ? listing.items : listing.items.filter(item=>fileType(item)===type);
+  const resource = item => active() && listing.status === 'ready' ? visibleItems().find(next => next.key === item?.key && next.id === item.id && (item.version == null || next.version === item.version)) : null;
   const transfers = () => { try { return (service.transfers?.() || []).map(transfer => ({ ...transfer, cancelable: transfer.cancelable === true && typeof service.cancelTransfer === 'function' })); } catch (_) { return []; } };
   const locations = () => { try { return service.locations?.(location) || []; } catch (_) { return []; } };
   function stopMedia(container) {
@@ -49,15 +51,17 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     if (Array.isArray(listing.breadcrumbs)) return listing.breadcrumbs;
     if (location.kind === 'apps') return [{ name: 'From apps', location: filesLocation({ kind: 'apps' }) }, ...(location.app ? [{ name: listing.name || location.app, location }] : [])];
     return [{ name: ({recent:'Recent',trash:'Trash',favourites:'Favourites'})[location.view] || 'My Drive', location: filesLocation({ kind: 'drive', view: location.view }) },
-      ...(Array.isArray(listing.ancestors) ? listing.ancestors.filter(folder => FOLDER.test(folder?.id || '')).map(folder => ({ name: folder.name, location: filesLocation({ kind: 'drive', folderId: folder.id }) })) : []),
-      ...(listing.folder && FOLDER.test(listing.folder.id || '') ? [{ name: listing.folder.name, location }] : [])];
+      ...(Array.isArray(listing.ancestors) ? listing.ancestors.filter(folder => driveId(folder?.id || '')).map(folder => ({ name: folder.name, location: filesLocation({ kind: 'drive', folderId: folder.id }) })) : []),
+      ...(listing.folder && driveId(listing.folder.id || '') ? [{ name: listing.folder.name, location }] : [])];
   }
   function parentLocation() {
     const crumbs = breadcrumbs();
     return crumbs.length > 1 ? crumbs[crumbs.length - 2].location : null;
   }
   function model() {
-    return { ...listing, selecting, selectedKeys:[...multi.keys()],bulkActions:bulkActions(),view: mode, query, sort, selection, details, preview, locations: locations(), breadcrumbs: breadcrumbs(), parentLocation: parentLocation(), transfers: transfers(),
+    const items=visibleItems(),chosen=selectedItems(items);
+    const selectedBytes=chosen.length && chosen.every(item=>item.kind!=='folder') ? chosen.reduce((total,item)=>total+item.size,0) : null;
+    return { ...listing, type, selectedBytes, unfilteredCount:listing.items.length, items, selecting, selectedKeys:[...multi.keys()],bulkActions:bulkActions(chosen),view: mode, query, sort, selection, details, preview, locations: locations(), breadcrumbs: breadcrumbs(), parentLocation: parentLocation(), transfers: transfers(),
       page: page + 1, focusKey: pageMemory.get(page)?.focusKey,
       locationName: listing.folder?.name || listing.name || (location.kind === 'apps' ? 'From apps' : ({recent:'Recent',trash:'Trash',favourites:'Favourites'})[location.view] || 'My Drive'),
       capabilities: listing.status === 'ready' ? { ...listing.capabilities, upload: listing.capabilities?.upload === true && typeof service.upload === 'function' } : {} };
@@ -98,8 +102,8 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
       const state = ['ready', 'error', 'loading'].includes(answer?.status) ? answer.status : 'ready';
       const valid = Array.isArray(answer?.items) ? answer.items.slice(0, 500).filter(item => typeof item?.key === 'string' && typeof item.name === 'string') : [];
       listing = { ...answer, status: state, items: valid, capabilities: answer?.capabilities || {} };
-      const byKey = new Map(valid.map(item => [item.key, item]));
-      for (const [key, version] of multi) if (byKey.get(key)?.version !== version) multi.delete(key);
+      const byKey = new Map(visibleItems().map(item => [item.key, item]));
+      for (const [key, version] of multi) if (!byKey.has(key) || byKey.get(key).version !== version) multi.delete(key);
       if (selection && !byKey.has(selection)) { selection = null; releasePreview(); }
       if (preview && byKey.get(preview.key)?.version !== preview.version) releasePreview();
       paint();
@@ -122,7 +126,7 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     else page--;
     actionGen++; episode++; releasePreview(); closePopups(); selection = pageMemory.get(page)?.selection || null;
     listing = { ...listing, items: [], cursor: null, status: 'loading' };
-    if (await refresh()) view.focusResource(pageMemory.get(page)?.focusKey || selection || listing.items[0]?.key);
+    if (await refresh()) view.focusResource(pageMemory.get(page)?.focusKey || selection || visibleItems()[0]?.key);
   }
   function navigate(next) {
     next = filesLocation(next);
@@ -133,7 +137,7 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
   function select(item, {multiple=false,range=false}={}) {
     const current = resource(item);
     if (!current) return;
-    if((selecting||multiple)&&current.source?.kind==='drive'){selecting=true;const rows=listing.items,anchor=[...multi.keys()].at(-1)||selection,a=rows.findIndex(value=>value.key===anchor),b=rows.findIndex(value=>value.key===current.key);if(range&&a>=0&&b>=0){for(const value of rows.slice(Math.min(a,b),Math.max(a,b)+1))if(value.source?.kind==='drive'&&multi.size<100)multi.set(value.key,value.version);}else if(multi.has(current.key))multi.delete(current.key);else if(multi.size<100)multi.set(current.key,current.version);paint();return;}
+    if((selecting||multiple)&&current.source?.kind==='drive'){selecting=true;const rows=visibleItems(),anchor=[...multi.keys()].at(-1)||selection,a=rows.findIndex(value=>value.key===anchor),b=rows.findIndex(value=>value.key===current.key);if(range&&a>=0&&b>=0){for(const value of rows.slice(Math.min(a,b),Math.max(a,b)+1))if(value.source?.kind==='drive'&&multi.size<100)multi.set(value.key,value.version);}else if(multi.has(current.key))multi.delete(current.key);else if(multi.size<100)multi.set(current.key,current.version);paint();return;}
     if (view.isCompact() && folderLocation(current)) return navigate(folderLocation(current));
     if (selection !== current.key) releasePreview();
     selection = current.key; paint();
@@ -186,19 +190,19 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
       if (answer?.ok === false) throw new Error(answer.error || 'This preview couldn’t open.');
       const blob = answer?.blob || answer?.file, type = clean(item.mime, 100).toLowerCase();
       if (!(blob instanceof Blob) || blob.size > 25 * 1024 * 1024) throw new Error('Download this file to open it.');
-      if (/^(text\/(plain|csv)|application\/json)$/.test(type)) {
+      if (textPreview(type)) {
         if (blob.size > 262144) throw new Error('This text file is too large to preview. Download it to open it.');
         const text = await blob.text();
         if (!current()) return;
         preview = { key: item.key, version: item.version, state: 'ready', kind: 'text', text };
-      } else if (/^image\/(png|jpeg|gif|webp|avif)$/.test(type) || /^audio\/(mpeg|mp4|ogg|wav|webm|aac|flac)$/.test(type)) {
+      } else if (mediaPreview(type)) {
         previewURL = URL.createObjectURL(blob.slice(0, blob.size, type));
         preview = { key: item.key, version: item.version, state: 'ready', kind: type.startsWith('image/') ? 'image' : 'audio', url: previewURL };
       } else throw new Error('Preview isn’t supported for this file. Download it to open it.');
       paint();
     } catch (error) { if (current()) { preview = { key: item.key, version: item.version, state: 'error', error: errorText(error) }; paint(); } }
   }
-  async function execute(item, action, { input, current: formCurrent = () => true } = {}) {
+  async function execute(item, action, { input, current: formCurrent = () => true, batch } = {}) {
     const currentItem = item ? resource(item) : null;
     if (!active() || item && !currentItem || !ACTION.test(action)) return { ok: false, cancelled: true };
     const mine = ++actionGen, openingEpisode = episode, appHandoff = currentItem?.source?.kind === 'app' || ['attach-mail', 'import-fitness'].includes(action);
@@ -207,7 +211,10 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     const current = () => live() && mine === actionGen && formCurrent() && !controller?.signal.aborted && (appHandoff || active() && episode === openingEpisode);
     if (appHandoff) closePopups();
     try {
-      const answer = await service.run(currentItem?.key || null, action, { input, current, signal: appHandoff ? signal : controller.signal });
+      const lease={current, signal: appHandoff ? signal : controller.signal};
+      const answer = batch
+        ? await service.batch(batch.map(({key,version})=>({key,version})),action,input,lease)
+        : await service.run(currentItem?.key || null, action, {input,...lease});
       if (!current()) return { ok: false, cancelled: true };
       return answer || { ok: true };
     } catch (error) { return current() ? { ok: false, error: errorText(error) } : { ok: false, cancelled: true }; }
@@ -273,7 +280,7 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
         if (!current()) return;
         const ancestors = [{ name: 'My Drive', id: null }, ...(answer.ancestors || []), ...(answer.folder ? [answer.folder] : [])];
         path.replaceChildren(...ancestors.map(folder => ui.el('button', { type: 'button', class: 'ifx-button', text: clean(folder.name, 100), on: { click: () => load(filesLocation({ kind: 'drive', folderId: folder.id })) } })));
-        const children = (answer.items || []).filter(folder => folder.kind === 'folder' && folder.id !== item.id && FOLDER.test(folder.id || ''));
+        const children = (answer.items || []).filter(folder => folder.kind === 'folder' && folder.id !== item.id && driveId(folder.id || ''));
         for (const folder of children) folders.append(ui.el('button', { type: 'button', class: 'ifx-action', on: { click: () => load(filesLocation({ kind: 'drive', folderId: folder.id })) } }, filesIcon('folder'), ui.el('span', { text: clean(folder.name) })));
         nextCursor = answer.cursor || null; previous.disabled = pickerPage === 0; next.disabled = !nextCursor; pager.hidden = pickerPage === 0 && !nextCursor; pageNumber.textContent = `Page ${pickerPage + 1}`;
         destinationReady = (['copy','restore'].includes(action)||item.parentId!==target.folderId||batchItems)&&item.id!==target.folderId&&!batchItems?.some(value=>value.id===target.folderId); handle.setBusy(!destinationReady);
@@ -306,26 +313,22 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     if (id === 'preview' && current.source?.kind === 'drive') {
       if(current.mime==='application/pdf'||current.mime?.startsWith('image/')){
         const mine=episode,m=await import('./files-viewer350.js');if(!active()||mine!==episode||!resource(current))return;
-        return m.openViewer(F,{item:current,items:listing.items.filter(x=>x.source?.kind==='drive'&&x.mime?.startsWith('image/')&&!x.trashedAt),service,sheet,current:()=>active()&&mine===episode});
+        return m.openViewer(F,{item:current,items:visibleItems().filter(x=>x.source?.kind==='drive'&&x.mime?.startsWith('image/')&&!x.trashedAt),service,sheet,current:()=>active()&&mine===episode});
       }return previewFile(current);
     }
     const answer = await execute(current, id,{input:{version:current.version}});
     if(active()&&answer?.ok!==false&&current.source?.kind==='drive'&&['restore','favourite'].includes(id))refresh({reset:true});
     if (active() && answer?.error) F.toast(clean(answer.error, 240));
   }
-  const selectedItems=()=>listing.items.filter(item=>multi.get(item.key)===item.version&&item.source?.kind==='drive');
-  function bulkActions(){
-    const values=selectedItems();if(!values.length)return[];
+  const selectedItems=(items=visibleItems())=>items.filter(item=>multi.has(item.key)&&multi.get(item.key)===item.version&&item.source?.kind==='drive');
+  function bulkActions(values){
+    if(!values.length)return[];
     const common=id=>values.every(item=>activeActions(item).some(action=>action.id===id));
     return [['move','Move','folder'],['copy','Copy','copy'],['trash','Move to Trash','delete'],['restore','Restore','restore'],['delete','Delete forever','delete']].filter(([id])=>common(id)).map(([id,label,icon])=>({id,label,icon}));
   }
-  async function executeBatch(values,action,input={},permitted=()=>true){
-    if(!active()||typeof service.batch!=='function')return{ok:false,error:'Batch actions are not available.'};
-    const controller=new AbortController(),mine=++actionGen,at=episode;operations.add(controller);
-    const current=()=>active()&&episode===at&&mine===actionGen&&!controller.signal.aborted&&permitted();
-    try{return await service.batch(values.map(item=>({key:item.key,version:item.version})),action,input,{signal:controller.signal,current});}
-    catch(error){return current()?{ok:false,error:errorText(error)}:{ok:false,cancelled:true};}
-    finally{operations.delete(controller);}
+  async function executeBatch(batch,action,input={},current){
+    if(!service.batch)return{ok:false,error:'Batch actions are unavailable.'};
+    return execute(null,action,{batch,input,current});
   }
   function reportBatch(answer,values,action){
     if(!active()||answer?.cancelled)return;
@@ -336,7 +339,7 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     sheet({sheet:'files-batch-results',title:'Some items need attention',body});
   }
   function bulkAction(action){
-    const values=selectedItems();if(listing.status!=='ready'||!values.length||!bulkActions().some(value=>value.id===action))return;
+    const values=selectedItems();if(listing.status!=='ready'||!values.length||!bulkActions(values).some(value=>value.id===action))return;
     if(['move','copy'].includes(action))return move(values[0],action,values);
     closePopups();let handle,pending=false;
     const words=action==='trash'?'These items and their contents will stay in Trash for 30 days.':action==='delete'?'These items and their contents will be permanently deleted. This cannot be undone.':'Restore these items to their original folders, or My Drive if those folders are gone.';
@@ -375,11 +378,24 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     uploadTarget = { folderId: location.folderId }; upload(data.files);
   }
   const view = createFilesView(root, { ui, onLocation: navigate, onBrowse: browseLocations, onUp: () => { const parent = parentLocation(); if (parent) navigate(parent); }, onSelect: select, onOpen: open, onMenu: menu, onAction: dispatch,
-    onSearch(value) { if (!active()) return; query = clean(value, 160); resetPages({ clearSelection: true }); clearTimeout(queryTimer); queryTimer = setTimeout(refresh, 250); },
+    onType(value) {
+      if (!active() || type===value) return;
+      type=value; pageMemory.clear(); multi.clear(); selection=null; selecting=false;
+      closePopups(); releasePreview(); paint();
+    },
+    onSearch(value) {
+      if (!active()) return;
+      const next=clean(value,160);
+      if (query===next) return;
+      query=next; resetPages({clearSelection:true});
+      // Invalidate the previous results before the debounce, including pending batch controls.
+      readGen++; read?.abort(); listing={...listing,status:'loading',items:[],cursor:null};
+      paint(); clearTimeout(queryTimer); queryTimer=setTimeout(refresh,250);
+    },
     onSort(value) { if (['name', 'modified', 'size'].includes(value)) { sort = value; resetPages({ clearSelection: true }); refresh(); } },
     onView(value) { if (['list', 'grid'].includes(value)) { mode = value; paint(); } },
     onToggleDetails() { const selected = listing.items.find(item => item.key === selection); if (!selected) return; if (view.isCompact()) showDetails(selected); else { details = !details; paint(); } },
-    onSelectionMode(){selecting=!selecting;multi.clear();paint();},onSelectAll(){if(!active()||listing.status!=='ready')return;selecting=true;for(const item of listing.items)if(item.source?.kind==='drive'&&multi.size<100)multi.set(item.key,item.version);paint();},onClearSelection(){multi.clear();paint();},onBulk:bulkAction,onDragStart:startDrag,onFolderDrop:folderDrop,
+    onSelectionMode(){selecting=!selecting;multi.clear();paint();},onSelectAll(){if(!active()||listing.status!=='ready')return;selecting=true;for(const item of visibleItems())if(item.source?.kind==='drive'&&multi.size<100)multi.set(item.key,item.version);paint();},onClearSelection(){multi.clear();paint();},onBulk:bulkAction,onDragStart:startDrag,onFolderDrop:folderDrop,
     onNewFolder: () => nameForm(), onUpload: chooseUpload, onDrop: drop, onRetry: () => refresh({ reset: true }), onMore: () => changePage(1), onPrevious: () => changePage(-1), onPreviewError: previewError,
     onCancelTransfer: id => { if (live()) service.cancelTransfer?.(id); },
     onNotice: async (notice, id) => {
@@ -407,8 +423,8 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
       if(order && sort!==order){sort=order;resetPages({clearSelection:true});}
     }
     visible = true; episode++;
-    if (changed) { closePopups(); location = selected; query = ''; resetPages({ clearSelection: true }); if (selected.kind === 'drive' && selected.view === 'recent') sort = 'modified'; listing = { items: [], status: 'loading', capabilities: {} }; }
-    if (typeof prefill === 'string' && clean(prefill, 160) !== query) { closePopups(); query = clean(prefill, 160); resetPages({ clearSelection: true }); }
+    if (changed) { closePopups(); location = selected; query = ''; type = 'all'; selecting=false; resetPages({ clearSelection: true }); if (selected.kind === 'drive' && selected.view === 'recent') sort = 'modified'; listing = { items: [], status: 'loading', capabilities: {} }; }
+    if (typeof prefill === 'string' && clean(prefill, 160) !== query) { closePopups(); type='all'; query = clean(prefill, 160); resetPages({ clearSelection: true }); }
     root.hidden = false; root.inert = false; view.setVisible(true); paint(); refresh(); return true;
   }
   function hide() {

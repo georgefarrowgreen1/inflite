@@ -791,3 +791,26 @@ test('Mail composer rejects excess attachments from the file picker, InFlite Fil
     await t.clean();
   } finally { await t.ctx.close(); }
 });
+
+test('Everyday Mail combines refinements, keeps quoted text and clears with Escape',async()=>{
+ const t=await open({width:390,paneWidth:390});
+ try{
+  const {page}=t;
+  await page.evaluate(()=>T.setPane(false));
+  await page.locator('.ml-row').first().waitFor();
+  await page.evaluate(()=>T.headers.at(-1).acts.find(a=>a.icon==='search').run(document.getElementById('focus')));
+  const search=page.getByRole('searchbox',{name:'Search Mail'});
+  await search.fill('"is:unread" project');
+  for(const [name,query] of [['Unread','is:unread'],['Files','is:unread has:attachment'],['PDFs','is:unread has:pdf'],['Unread','has:pdf']]){
+   const r=page.waitForRequest(req=>req.url().endsWith('/api/threads/search')&&req.postDataJSON()?.q&&!req.postDataJSON().count);
+   await page.locator('.ml-refine').getByRole('button',{name,exact:true}).click();
+   assert.equal((await r).postDataJSON().q,'"is:unread" project '+query);
+   assert.equal(await search.inputValue(),'"is:unread" project');
+  }
+  assert.equal(await page.locator('.ml-refine [aria-pressed=true]').innerText(),'PDFs');
+  if(process.env.APP_SHOTS)await page.screenshot({path:process.env.APP_SHOTS+'/mail.png'});
+  await search.press('Escape');
+  assert.ok(await search.isHidden());
+  await t.clean();
+ }finally{await t.ctx.close()}
+});

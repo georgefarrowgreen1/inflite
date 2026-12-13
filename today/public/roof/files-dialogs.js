@@ -1,11 +1,11 @@
 // Account-owned Open/Save dialogs. Bytes move only after the person's explicit
 // Open/Save action; locations, queries and filenames never enter browser history.
 import { isComposingKey, formatFileSize as fileSize } from './ui.js';
+import { fileText as text, retryMessage } from './files-metadata.js';
 const LIMIT = 25 * 1024 * 1024;
 const limit = (value, min, max) => Number.isSafeInteger(value) ? Math.max(min, Math.min(max, value)) : max;
 const submitKey = event => event.key === "Enter" && !isComposingKey(event);
 const safe = fn => { try { return !fn || fn() !== false; } catch (_) { return false; } };
-const text = (value, max = 180) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, "").slice(0, max) : "";
 export function fileAccept(value) {
   const list = typeof value === "string" ? value.split(",") : Array.isArray(value) ? value : [];
   return [...new Set(list.slice(0, 30).filter(v => typeof v === "string").map(v => v.trim().toLowerCase()).filter(v => /^\.[a-z0-9_-]{1,16}$|^[a-z0-9!#$&^_.+-]+\/(?:[a-z0-9!#$&^_.+-]+|\*)$/.test(v)))];
@@ -146,7 +146,7 @@ export function createFilesDialogs(F, { service } = {}) {
           }
         } catch (error) {
           if (!current()) return finish(null);
-          committing = false; status.textContent = text(error?.message, 240) || "That didn’t finish. Refresh to check before trying again."; ready();
+          committing = false; status.textContent = text(error?.message, 240) || retryMessage; ready();
         }
       }
       async function createFolder() {

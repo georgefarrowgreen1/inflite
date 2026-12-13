@@ -190,6 +190,19 @@ export function askOf(s) {
 }
 
 // ---- search: the tokeniser (nothing kept: no recent searches under the roof, S4-D9) ----
+// Match whole search tokens only. A quoted phrase can contain literal operators.
+export const quickSearch = [
+  ["is:unread","Unread"], ["is:flagged","Flagged"], ["has:attachment","Files"], ["has:pdf","PDFs"]
+];
+export function searchParts(query) {
+  const terms = [], filters = new Set();
+  for (const word of String(query || "").match(/[\w]+:("[^"]*"|\S+)|"[^"]*"|\S+/g) || []) {
+    const code = word.toLowerCase();
+    if (quickSearch.some(([token])=>token===code)) filters.add(code);
+    else terms.push(word);
+  }
+  return { text:terms.join(" "), filters };
+}
 export const DATES = [
   ["today", "Today"],
   ["week", "This week"],
@@ -218,6 +231,8 @@ export function sayQuery(q, people = [], now = Date.now()) {
     else if (op === "in" && /^trash$/i.test(v)) words.push("In Trash");
     else if (op === "has" && /^attach/i.test(v)) words.push("Files");
     else if (op === "is" && /^unread$/i.test(v)) words.push("Unread");
+    else if (op === "is" && /^(flagged|starred)$/i.test(v)) words.push("Flagged");
+    else if (op === "has" && /^pdfs?$/i.test(v)) words.push("PDFs");
     else if (op === "after" || op === "before") {
       const k = DATES.find(([d]) => dateOp(d, now) === t)?.[0];
       words.push(k ? DATES.find(([d]) => d === k)[1] : `${op === "before" ? "Before" : "Since"} ${new Date(v).toLocaleDateString(locale, { day: "numeric", month: "short" })}`);
@@ -229,7 +244,7 @@ export function sayQuery(q, people = [], now = Date.now()) {
 }
 // a search put back: its filters as filters (sf, as app.js's SF), the rest typed (rest)
 export function restoreQuery(q, people = [], now = Date.now()) {
-  const sf = { from: null, to: null, date: null, files: false, unread: false, trash: false, open: null };
+  const sf = { from: null, to: null, date: null, files: false, unread: false, flagged: false, pdf: false, trash: false, open: null };
   const today = dateOp("today", now), week = dateOp("week", now), month = dateOp("month", now), older = dateOp("older", now);
   const rest = q.replace(/\b(from|to|has|is|in|before|after):("[^"]*"|\S+)/gi, (t, op, v) => {
     op = op.toLowerCase();
@@ -238,6 +253,8 @@ export function restoreQuery(q, people = [], now = Date.now()) {
     else if (op === "in" && /^trash$/i.test(v)) sf.trash = true;
     else if (op === "has" && /^attach/i.test(v)) sf.files = true;
     else if (op === "is" && /^unread$/i.test(v)) sf.unread = true;
+    else if (op === "is" && /^(flagged|starred)$/i.test(v)) sf.flagged = true;
+    else if (op === "has" && /^pdfs?$/i.test(v)) sf.pdf = true;
     else if (t === today) sf.date = "today";
     else if (t === week) sf.date = "week";
     else if (t === month) sf.date = "month";
