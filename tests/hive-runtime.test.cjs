@@ -247,3 +247,53 @@ test('Hive routes, owner context, streaming and scheduling integrate in workerd 
     assert.equal((await post('/chat', { conversationId: second.id, requestId: uid(), prompt: 'No saved provider' })).value.code, 'provider_not_configured');
   });
 });
+
+test('Hive Local resolves a named town and tomorrow through workerd fetch without following redirects', async t => {
+  const { localDataRequest } = await import('../today/public/hive/roof/local-data.js');
+  const { localAppAnswer } = await import('../today/public/hive/roof/local-answers.js');
+  // Exercise the runtime's Request implementation, including redirect support.
+  // Mock only the provider on the far side of fetch.
+  const bundle = await build({ stdin: { resolveDir: path.resolve(__dirname, '..'), contents: `
+    import { localAppData } from './today/src/hive-local-data.js';
+    export default { async fetch(request) {
+      return Response.json(await localAppData(await request.json(), {signal:request.signal}));
+    }};
+  ` }, bundle:true, format:'esm', platform:'neutral', write:false });
+  const calls = [];
+  let redirect = false;
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    modules:true, script:bundle.outputFiles[0].text, compatibilityDate:'2026-10-01', cf:false,
+    outboundService: async request => {
+      const url = new URL(request.url);
+      calls.push(url.hostname);
+      if (redirect) return Response.redirect('https://other.invalid/', 302);
+      if (url.hostname === 'geocoding-api.open-meteo.com') {
+        assert.equal(url.searchParams.get('name'),'Norwich');
+        return Response.json({ results:[
+          { name:'Norwich', country:'United States', latitude:41.52, longitude:-72.07, population:39899 },
+          { name:'Norwich', country:'United Kingdom', admin1:'England', latitude:52.628, longitude:1.298, population:143135 },
+        ] });
+      }
+      assert.equal(url.hostname,'api.open-meteo.com');
+      assert.equal(url.searchParams.get('latitude'),'52.63');
+      assert.equal(url.searchParams.get('longitude'),'1.30');
+      const noon = Math.floor(Date.now()/86400000)*86400+43200;
+      return Response.json({timezone:'Europe/London',daily:{
+        time:[noon,noon+86400,noon+172800], weather_code:[0,51,51],
+        temperature_2m_max:[16,11,11], temperature_2m_min:[10,6,6],
+      }});
+    },
+  }));
+  t.after(() => mf.dispose());
+  const input = localDataRequest('What is the weather like in Norwich tomorrow');
+  const read = async body => {
+    assert.deepEqual(body,{app:'weather',place:'Norwich'});
+    const response = await mf.dispatchFetch('https://inflite.ai/hive/api/local/data',{method:'POST',body:JSON.stringify(body)});
+    return response.json();
+  };
+  const result = await localAppAnswer(input,{signal:new AbortController().signal,read});
+  assert.match(result.text,/Norwich, England, United Kingdom · Tomorrow, .*\nDrizzle with a high of 11°C and a low of 6°C/);
+  redirect = true;
+  assert.deepEqual(await read({app:'weather',place:'Norwich'}),{state:'unavailable'});
+  assert.deepEqual(calls,['geocoding-api.open-meteo.com','api.open-meteo.com','geocoding-api.open-meteo.com']);
+});

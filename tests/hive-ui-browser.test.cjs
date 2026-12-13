@@ -3279,6 +3279,7 @@ test('Hive Local confirms a bare town, recovers one lookup and retries the same 
     calls.push(body);
     if (calls.length === 1) return reply({state:'location_required'});
     if (calls.length === 2) return reply({error:'Try again'},503);
+    if (calls.length === 5) return reply({state:'unavailable'});
     return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:'2026-12-12T22:44:00Z',
       days:[{date:'2026-12-13',condition:'Light rain',highC:10,precipitationChance:80}]});
   });
@@ -3309,7 +3310,15 @@ test('Hive Local confirms a bare town, recovers one lookup and retries the same 
     await turns.nth(2).locator('[data-status=completed]').waitFor();
     assert.match(await turns.nth(2).innerText(),/Norwich · Tomorrow/);
     assert.deepEqual(calls[3],{app:'weather',place:'Norwich'});
-    assert.equal(await turns.count(),3);
+    await ask('What is the weather like in Norwich tomorrow');
+    await turns.nth(3).locator('[data-status=failed]').waitFor();
+    assert.match(await turns.nth(3).innerText(),/couldn’t load the forecast for Norwich/);
+    assert.doesNotMatch(await turns.nth(3).innerText(),/town or UK postcode/);
+    await turns.nth(3).getByRole('button',{name:'Retry locally'}).click();
+    await turns.nth(3).locator('[data-status=completed]').waitFor();
+    assert.match(await turns.nth(3).innerText(),/Norwich · Tomorrow/);
+    assert.deepEqual(calls.slice(4),[{app:'weather',place:'Norwich'},{app:'weather',place:'Norwich'}]);
+    assert.equal(await turns.count(),4);
     assert.deepEqual(await p.evaluate(()=>window.localCalls),[]);
     assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);

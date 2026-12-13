@@ -44,7 +44,7 @@ test('a postcode supplies fresh forecast evidence and a safe citation', async ()
   const send = async (input, options) => {
     const url = new URL(input);
     requests.push(url.origin);
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers.Cookie, undefined);
     assert.ok(options.signal instanceof AbortSignal);
     if (url.hostname === 'api.postcodes.io') {

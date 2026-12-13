@@ -20,8 +20,10 @@ export function weatherLocation(value) {
 }
 
 async function jsonAt(send, url, signal, limit) {
+  // This Worker's compatibility date supports manual redirects. Reject the
+  // 3xx response below without ever following it to another origin.
   const response = await send(url.href, {
-    signal, redirect: 'error', headers: { Accept: 'application/json', 'User-Agent': 'inflite.ai Hive Weather' },
+    signal, redirect: 'manual', headers: { Accept: 'application/json', 'User-Agent': 'inflite.ai Hive Weather' },
   });
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});

@@ -778,7 +778,7 @@ async function sendLocal(input, retry) {
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
       input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
       input.app && error.name === "AbortError" ? appNames[input.app] + " took too long to respond. Try again." :
-      input.app === "weather" ? "I couldn’t load the forecast in Hive. Try again or ask for a town or UK postcode." :
+      input.app === "weather" ? "I couldn’t load the forecast" + (input.place ? " for " + input.place : "") + ". Try again in a moment." :
       input.app && error.message === "unavailable" ? "I couldn’t load the " + appNames[input.app] + " summary. Please try again later." :
       input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :
       chatEngine?.explain(error) || "Hive Local could not load. Nothing was sent to Web.";
