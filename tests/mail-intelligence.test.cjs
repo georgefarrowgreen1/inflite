@@ -628,3 +628,23 @@ test('a calendar series ends on the last retained occurrence across clock change
     }
   }
 });
+
+test('Starred follow-ups only contain a latest incoming inbox reference, never a sent reply or body', async t=>{
+  const {env,sql}=mailFixture(t);
+  const {ensureSchema}=await import('../email/src/db.js');
+  const {listThreads}=await import('../email/src/threads.js');
+  await ensureSchema(env);
+  const add=sql.prepare("INSERT INTO messages(id,folder,thread_id,date,starred,subject) VALUES(?,?,?,?,?,'Club dinner')");
+  add.run('a1','inbox','a',1,1);
+  add.run('a2','sent','a',2,0);
+  add.run('b1','inbox','b',3,1);
+  add.run('b2','inbox','b',4,0);
+  add.run('b3','drafts','b',5,0);
+  add.run('c1','inbox','c',6,0);
+  add.run('d1','archive','d',7,1);
+  add.run('e1','trash','e',8,1);
+  const query=()=>listThreads(env,new URL('https://mail.test/api/threads?projection=follow-up&limit=6'));
+  assert.deepEqual((await query()).threads,[{id:'b',messageId:'b2',date:4,subject:'Club dinner'}]);
+  add.run('b4','sent','b',9,0);
+  assert.deepEqual((await query()).threads,[]);
+});
