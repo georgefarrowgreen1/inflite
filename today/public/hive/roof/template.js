@@ -68,6 +68,11 @@ export function hiveMarkup() {
       <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources.">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository.">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan.">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Brief me on today" data-local-starter hidden>${glyph("menu")}<span class="ifl-tx">Today’s brief</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="What does my day look like tomorrow?" data-local-starter hidden>${glyph("clock")}<span class="ifl-tx">Tomorrow’s brief</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Can I fit my training in tomorrow?" data-local-starter hidden>${glyph("activity")}<span class="ifl-tx">Find a training window</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Which emails need a reply?" data-local-starter hidden>${glyph("doc")}<span class="ifl-tx">Review starred mail</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="What’s the weather like tomorrow?" data-local-starter hidden>${glyph("cloud")}<span class="ifl-tx">Check the forecast</span>${glyph("chevron")}</button>
     </div>
     <div class="welcome-actions">
       <button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>
@@ -143,7 +148,7 @@ export function hiveMarkup() {
           <label class="local-pref">On-device tools<input type="checkbox" id="local-enabled" role="switch"></label>
           <label class="local-pref"><span>Download Writing in the background<small id="local-background-info">731 MB · Uses mobile data or Wi-Fi while InFlite is open.</small></span><input type="checkbox" id="local-background" role="switch" aria-label="Download Writing in the background" aria-describedby="local-background-info"></label>
           <label class="local-pref"><span>Use Writing automatically<small>Handle short writing requests on this device when installed.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
-          <label class="local-pref"><span>Check InFlite data<small>Local can check Weather, Fitness, Calendar and Markets online when you ask. Only the lookup details leave your device. Your chat stays here.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
+          <label class="local-pref"><span>Check InFlite data<small>Choose sources and optional Today checks in Settings → Hive. Only lookup details leave your device. Your chat and local drafts stay here until you share them.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
         <p class="field-help">Hive checks for unused downloads when you open it. This browser shares the files across InFlite apps and may reclaim storage.</p>

@@ -139,7 +139,7 @@ test('Hive Local chat uses one bounded prior exchange and protects the model mes
   assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
 });
 
-import { forecastDate, localDataRequest, lookupBody } from '../today/public/hive/roof/local-data.js';
+import { forecastDate, localDataRequest, lookupBody, lookupHint } from '../today/public/hive/roof/local-data.js';
 import { localAppAnswer } from '../today/public/hive/roof/local-answers.js';
 import { localAppData } from '../today/src/hive-local-data.js';
 
@@ -375,4 +375,245 @@ test('Local can use a dated forecast without presenting stale current conditions
     await assert.rejects(localAppAnswer({app:'weather',period:'now'},options), /weather/);
     assert.deepEqual(await load(current,null),{state:'unavailable'});
   }
+});
+
+test('Day briefs require a direct Local request and never create a combined server lookup', () => {
+  const today = {app:'day',period:'today'}, tomorrow = {...today,period:'tomorrow'};
+  for (const text of ['Brief me on today','Show me my day','What does my day look like?', 'Today’s brief','Give me my daily brief'])
+    assert.deepEqual(localDataRequest(text),today,text);
+  for (const text of ['Tomorrow’s brief','What’s my day looking like tomorrow?', 'Brief me on tomorrow','Give me a brief for tomorrow'])
+    assert.deepEqual(localDataRequest(text),tomorrow,text);
+  for (const text of ['Write a morning brief','Summarise my day in a message','“Brief me on today”','Give me my daily brief and book a ride',
+      'What does my day look like next week?', 'A brief history of tomorrow', 'Brief me on today without Calendar', 'What about tomorrow?'])
+    assert.equal(localDataRequest(text),null,text);
+  assert.deepEqual(localDataRequest('And tomorrow?',today),tomorrow);
+  assert.deepEqual(localDataRequest('What’s on my calendar?',tomorrow),{app:'calendar',period:'today'});
+  assert.deepEqual(localDataRequest('What is the weather like in Norwich tomorrow',today),{app:'weather',period:'tomorrow',place:'Norwich'});
+  assert.throws(()=>lookupBody(today),/assembled on this device/);
+  assert.match(lookupHint(today),/Calendar, Weather and Fitness/);
+});
+
+test('A local brief uses the selected Weather day, filters past events and identifies only timed conflicts', async t => {
+  const at = (h,m=0) => +new Date(2026,11,13,h,m);
+  const now = at(7,22);
+  t.mock.timers.enable({apis:['Date'],now});
+  const input = {app:'day',period:'today',prompt:'private'};
+  const lookups = [];
+  let verified = 0;
+  const events = [
+    {title:'Holiday',allDay:true}, {title:'Early start',start:at(6),end:now},
+    {title:'Breakfast',start:at(7),end:at(9)}, {title:'Lunch',start:at(10,30),end:at(11)},
+  ];
+  const options = {
+    signal:new AbortController().signal, units:{temp:'f'},locate:assert.fail,
+    weather:async()=>({state:'ready',place:'North Walsham',timezone:'Europe/London',fetchedAt:new Date(now-900000).toISOString(),
+      days:[{date:'2026-12-13',condition:'Light rain',highC:11,lowC:5,precipitationChance:65}]}),
+    verify:async()=>{verified++;},
+    read: async body => {
+      lookups.push(body);
+      if (body.app === 'calendar') return {state:'ready',events};
+      return {state:'ready',day:'2026-12-13',kind:'session',session:{name:'Endurance ride',secs:5400},window:{start:at(9),end:at(10,30)}};
+    },
+  };
+  const result = await localAppAnswer(input,options);
+  assert.equal(verified,1);
+  assert.deepEqual(lookups,[{app:'calendar',date:'2026-12-13',from:at(0),to:at(24)},{app:'fitness'}]);
+  assert.deepEqual(result.brief.rows.map(row=>row.app),['calendar','weather','fitness']);
+  assert.match(result.text,/Today · Sun 13 Dec[\s\S]*All day +Holiday[\s\S]*Now +Breakfast[\s\S]*10:30 +Lunch/);
+  assert.match(result.text,/Saved[\s\S]*North Walsham · Light rain[\s\S]*52°F \/ 41°F · 65% rain/);
+  assert.match(result.text,/Endurance ride · 1 h 30 min[\s\S]*09:00–10:30/);
+  assert.doesNotMatch(result.text,/private|overlaps|Early start|free/i);
+  events.push({title:'Review',start:at(9,30),end:at(10)});
+  const conflict = await localAppAnswer(input,options);
+  assert.match(conflict.text,/09:00–10:30 overlaps Review/);
+  assert.equal(conflict.brief.rows[2].conflict,true);
+  assert.equal(conflict.brief.rows[0].meta,'+1 more');
+});
+
+test('A brief respects the device date across time zones and labels incomplete or missing sources', async t => {
+  const now = +new Date(2026,11,13,23,30);
+  t.mock.timers.enable({apis:['Date'],now});
+  const input = {app:'day',period:'tomorrow'};
+  const data = {
+    weather:{state:'ready',place:'Auckland',timezone:'Pacific/Auckland',fetchedAt:new Date(now).toISOString(),
+      days:[{date:'2026-12-14',condition:'Cloudy',highC:18,lowC:10},{date:'2026-12-15',condition:'Sunny',highC:23,lowC:14}]},
+    calendar:{state:'ready',events:[],partial:true},
+    fitness:{state:'ready',kind:'session',day:'2026-12-13',session:{name:'Today ride'},next:{day:'2026-12-14',name:'Recovery'}},
+  };
+  const options = {signal:new AbortController().signal,read:async ({app})=>data[app]};
+  const result = await localAppAnswer(input,options);
+  assert.match(result.text,/Tomorrow · Mon 14 Dec[\s\S]*Partial[\s\S]*Cloudy[\s\S]*Recovery/);
+  assert.doesNotMatch(result.text,/Today ride|Sunny|No events/);
+  data.weather.timezone = 'Invalid';
+  data.fitness.next.day = '2026-12-16';
+  const missing = await localAppAnswer(input,options);
+  assert.match(missing.text,/Couldn’t check Weather/);
+  assert.doesNotMatch(missing.text,/Recovery|Today ride|rest day/);
+  data.calendar = {state:'unavailable'};
+  data.fitness = null;
+  await assert.rejects(localAppAnswer(input,options),/unavailable/);
+});
+
+test('A brief discards all results on access loss or cancellation and aborts outstanding requests', async () => {
+  const input = {app:'day',period:'today'};
+  for (const error of [Object.assign(Error('expired'),{status:401}),Object.assign(Error('changed'),{accountChanged:true}),Error('lookups')]) {
+    const controller = new AbortController();
+    const calls = [];
+    await assert.rejects(localAppAnswer(input,{signal:controller.signal,read:async ({app},signal)=>{
+      calls.push(signal);
+      if (app === 'weather') throw error;
+      return {state:'ready',events:[{title:'Private appointment',allDay:true}]};
+    }}),error);
+    assert.equal(calls.length,3);
+    assert.ok(calls.every(signal=>signal.aborted));
+  }
+  const controller = new AbortController();
+  await assert.rejects(localAppAnswer(input,{signal:controller.signal,read:async ()=>{
+    controller.abort();
+    return {state:'ready',events:[]};
+  }}),{name:'AbortError'});
+});
+
+test('Local Fitness only exposes a valid suggested workout interval for a session', async () => {
+  const start = Date.now(), end = start + 3600000;
+  const load = (best,kind='session') => localAppData({app:'fitness'},{read:async()=>({cards:{fitness:{state:'ok',kind,best}}})});
+  assert.deepEqual((await load({start,end,extra:'unrelated'})).window,{start,end});
+  for (const bad of [{start,end:start},{start:end,end:start},{start,end,poor:true},{start},{start:String(start),end},null])
+    assert.equal((await load(bad)).window,null);
+  assert.equal((await load({start,end},'rest')).window,null);
+});
+
+import {choosePriority, createDayStore, trainingOptions} from '../today/public/hive/roof/local-answers.js';
+import {dayPhase, dayItems, watchItems, changedSources} from '../today/public/hive/roof/day-insights.js';
+
+test('Local reads use fixed projections and never follow app content or forward a prompt', async()=>{
+  for (const [query,app] of [['Show my recent notes','notes'],['My contacts','people'],['My reminders','reminders'],
+    ['Show my notifications','notifications'],['My inbox','mail']]) assert.equal(localDataRequest(query).app,app);
+  for (const query of ['Write an email','Check my notes and send the latest one','Delete my contacts',
+    'Reply to my emails','“Show my reminders”','Book a ride tomorrow','Can I fit training in tomorrow and book it?'])
+    assert.equal(localDataRequest(query),null,query);
+  const draft=lookupBody({app:'mail',view:'draft',threadId:'thread',messageId:'message',prompt:'secret'});
+  assert.deepEqual(draft,{app:'mail',view:'draft',threadId:'thread',messageId:'message'});
+  for (const app of ['notes','people']) {
+    const result=await localAppData({app},{read:async request=>{
+      assert.deepEqual(JSON.parse(request.body),{kind:app,limit:6,projection:'reference'});
+      return {records:[{kind:app,title:'Lunch',id:'a',email:'hidden',text:'Do not send me'},{kind:'calendar',id:'b',title:'wrong'}]};
+    }});
+    assert.deepEqual(result.items,[{id:'a',title:'Lunch'}]);
+    await assert.rejects(localAppData({app,q:'secret'},{read:assert.fail}),{status:400});
+  }
+  const result=await localAppData({app:'reminders'},{read:async ({path,query})=>{
+    assert.equal(path,'today/system/actions');
+    assert.equal(query.get('status'),'open');
+    return {actions:[{status:'done',title:'done'},{status:'open',title:'Upcoming',dueAt:1234,notes:'Private'}]};
+  }});
+  assert.deepEqual(result.items,[{title:'Upcoming',dueAt:1234}]);
+  const signal=new AbortController().signal;
+  const blocked={signal,allowed:()=>false,read:assert.fail,notifications:assert.fail};
+  for (const app of ['weather','calendar','fitness','notes','people','mail','reminders','notifications','markets'])
+    await assert.rejects(localAppAnswer({app},blocked),/permission/);
+  const notification=await localAppAnswer({app:'notifications'},{signal,verify:async()=>true,read:assert.fail,
+    notifications:()=>({state:'ready',unread:2,apps:[{name:'Fitness',count:2,body:'secret'}]})});
+  assert.equal(notification.text,'2 unread\nFitness · 2');
+});
+
+test('A local draft requires the same starred incoming message and an installed local engine', async()=>{
+  const calls=[],item={id:'T',messageId:'M',subject:'Club dinner',snippet:'hidden'};
+  const mailbox=async()=>async path=>{
+    calls.push(path);
+    if (path.startsWith('/api/threads?')) return {projection:'follow-up',threads:[item]};
+    return {id:'M',threadId:'T',folder:'inbox',text:'Are you free?\nOn Friday someone wrote:\n> hidden',html:'hidden'};
+  };
+  const app='mail', query={app,view:'draft',threadId:'T',messageId:'M'};
+  const summary=await localAppData({app,view:'follow-up'},{mailbox});
+  assert.deepEqual(summary.items,[{id:'T',messageId:'M',title:'Club dinner'}]);
+  assert.equal(calls.length,1);
+  const signal=new AbortController().signal;
+  await assert.rejects(localAppAnswer(query,{signal,read:assert.fail}),/missing/);
+  const answer=await localAppAnswer(query,{signal,read:body=>localAppData(body,{mailbox}),run:async input=>{
+    assert.deepEqual(input,{task:'reply',text:'Are you free?'});
+    return {text:'What time?'};
+  }});
+  assert.equal(answer.reply,true);
+  assert.equal(calls.at(-1),'/api/messages/M');
+  item.messageId='new';
+  assert.deepEqual(await localAppData(query,{mailbox}),{state:'changed'});
+  assert.equal(calls.filter(path=>path.includes('messages')).length,1);
+  await assert.rejects(localAppData({...query,text:'unapproved'},{mailbox:assert.fail}),{status:400});
+  assert.throws(()=>reviewLocalAnswer('reply','Hello','I’ll confirm later'),/changed/);
+});
+
+test('The local ranker can choose only a verified, complete option', async()=>{
+  const candidates=[{title:'Private name',reason:'Schedule clear'},{title:'Other name',reason:'Urgent deadline'}];
+  const signal=new AbortController().signal;
+  const selected=await choosePriority(candidates,async input=>{
+    assert.equal(input.task,'priority');
+    assert.doesNotMatch(input.text,/name/);
+    return localCompletionResult(input.task,{message:{content:'B'},finish_reason:'length'});
+  },signal,'Morning');
+  assert.equal(selected,candidates[1]);
+  for (const text of ['C','B then A','Click this','',null])
+    assert.equal(await choosePriority(candidates,async()=>({text}),signal,'Today'),null);
+  assert.equal(await choosePriority(candidates,async()=>{throw Error('missing')},signal,'Today'),null);
+  const stop=new AbortController();
+  await assert.rejects(choosePriority(candidates,async()=>{stop.abort();return {text:'A'}},stop.signal,'Today'),{name:'AbortError'});
+});
+
+test('Availability compares exact duration and date, excludes partial calendars, all-day blocks and overlaps',()=>{
+  const range={date:'2026-12-14',from:Date.UTC(2026,11,14),to:Date.UTC(2026,11,15)};
+  const at=h=>range.from+h*3600000;
+  const fit={kind:'session',day:range.date,session:{secs:3600},windows:[8,9,10,11,23.5].map(h=>({start:at(h),end:at(h+1),pop:12,wind:8}))};
+  const cal={events:[{title:'Review',start:at(9.5),end:at(10)}]};
+  const check=c=>trainingOptions(fit,c,range,at(8.5));
+  assert.deepEqual(check(cal).options.map(w=>w.start),[at(10),at(11)]);
+  assert.match(check(cal).lines[0],/overlaps Review/);
+  for (const calendar of [null,{...cal,partial:true},{events:[{allDay:true}]}]) assert.deepEqual(check(calendar).options,[]);
+  assert.equal(trainingOptions({...fit,day:'2026-12-13'},cal,range,at(8.5)),null);
+  assert.deepEqual(localDataRequest('Can I fit my training in tomorrow?'),{app:'day',training:true,period:'tomorrow'});
+});
+
+test('One owner-scoped cache coalesces checks, verifies hits and expires or invalidates on refresh, cancellation and sign-out', async()=>{
+  const account=new AbortController(),store=createDayStore(account.signal);
+  let reads=0, checks=0, release;
+  const wait=new Promise(resolve=>{release=resolve;});
+  const opts={signal:new AbortController().signal,read:async()=>{reads++;await wait;return {state:'ready'};},verify:async()=>{checks++;}};
+  const body={app:'calendar',date:'2026-12-13'};
+  const first=store.get(body,opts), other=store.get(body,opts);
+  release(); await Promise.all([first,other]);
+  assert.equal(reads,1); assert.equal(checks,1);
+  await store.get(body,opts);
+  assert.equal(reads,1); assert.equal(checks,2);
+  await assert.rejects(store.get(body,{...opts,verify:async()=>{throw Error('session')}}),/session/);
+  await store.get(body,{...opts,refresh:true}); assert.equal(reads,2);
+  store.clear();
+  await store.get(body,opts); assert.equal(reads,3);
+  await store.get({app:'mail'},opts);await store.get({app:'mail'},opts);
+  assert.equal(reads,5);
+  const pending=store.get({app:'markets'},{...opts,read:()=>new Promise(()=>{})});
+  account.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  await assert.rejects(store.get(body,opts),{name:'AbortError'});
+});
+
+test('Today phases, six independent watch switches and same-day changes are computed from supplied facts',()=>{
+  const now=+new Date(2026,11,13,18), date='2026-12-13';
+  assert.deepEqual([8,12,18].map(h=>dayPhase(new Date(2026,11,13,h))),['Morning','Afternoon','Evening']);
+  const data={
+    calendar:{events:[{title:'Meet',start:now+500,end:now+2000},{title:'Clash',start:now+1000,end:now+1500}]},
+    weather:{place:'Norwich',days:[{date,precipitationChance:65}]}, range:{date,to:now+6*3600000},
+    fitness:{day:date,trend:{high:true,rising:true},sport:'ride',kind:'session'},mail:{items:[{title:'Hello'}]},
+    markets:{traded:true,owned:1,pct:-3},reminders:{items:[{title:'Book room',dueAt:now+60000}]},
+  };
+  const before={samePlace:true,date,rain:20};
+  assert.deepEqual(watchItems(data,{},before,now),[]);
+  for (const [key,app] of Object.entries({Ride:'weather',Clash:'calendar',Load:'fitness',Mail:'mail',Markets:'markets',Due:'reminders'})) {
+    assert.deepEqual(watchItems(data,{[key]:true},before,now).map(x=>x.app),[app]);
+  }
+  assert.deepEqual(watchItems(data,{Ride:true},{...before,samePlace:false},now),[]);
+  assert.deepEqual(watchItems({...data,markets:{...data.markets,missing:1}},{Markets:true},before,now),[]);
+  assert.deepEqual(changedSources({date,marks:{fitness:'a'}},{date,marks:{fitness:'b',mail:'c'}}),['fitness']);
+  assert.deepEqual(changedSources({date,marks:{fitness:'a'}},{date:'2026-12-14',marks:{fitness:'b'}}),[]);
+  const tomorrow={brief:{date:'2026-12-14',rows:[{app:'fitness',lines:['Recovery']}]}};
+  const items=dayItems({...data,fitness:{day:date,kind:'done'},brief:{rows:[{app:'fitness',lines:['Club ride']}]}},tomorrow,now);
+  assert.match(items.map(i=>i.title).join(' '),/Book room.*Completed · Club ride.*Tomorrow · Recovery/);
 });

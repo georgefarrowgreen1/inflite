@@ -2,6 +2,7 @@ import { ask, accountCookie, setCookies } from './account.js';
 import { askHiveAccount, fetchHiveAccount, hiveOwnerHeader, HIVE_OWNER_DOMAIN, HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER } from './hive-compat.js';
 import { bodyUpTo } from './body.js';
 import { sameOriginAPI } from '../../shared/browser-origin.js';
+import { mailJson, verifyMailSourceOwner } from './hive-workspace-context.js';
 import { localAppData } from './hive-local-data.js';
 import { hivePage } from './hive-page.js';
 import * as store from './hive-store.js';
@@ -211,7 +212,12 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
         }
         return accountData(result, limit);
       };
-      return json(await localAppData(await input(request, 1024), { read, send, signal: request.signal }));
+      const signal = request.signal;
+      const mailbox = async () => {
+        await verifyMailSourceOwner(env, owner, request, { send, signal });
+        return path => mailJson(env, request, path, { send, signal, max:262144 });
+      };
+      return json(await localAppData(await input(request, 1024), { read, send, signal, mailbox }));
     }
     if (path === '/context/resolve' && method === 'POST') {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);

@@ -18,9 +18,9 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "6.1.4";
+const BUILD = "6.2.1";
 // (what's new in it, said once it's in)
-const NEWS = "Hive Local can read the forecast for your selected Weather place.";
+const NEWS = "A day brief in Today, optional watches and locally prioritised training suggestions in Hive.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
 const OS_FILES = ["/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.36.1/store.js","/os.webmanifest"];
@@ -40,6 +40,7 @@ const IFL = (() => {
     bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2 6m2-6V5m0 6h-6"/>',
     sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     haptics: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 9v6M21 9v6"/>',
@@ -1571,6 +1572,7 @@ function forgetKept(except = null) {
         if(k.startsWith('ifl:offline:v1:')){window.dispatchEvent(new CustomEvent('inflite:purge-offline',{detail:{owner:k.slice('ifl:offline:v1:'.length)}}));try{indexedDB.deleteDatabase(k)}catch(_){}}
         localStorage.removeItem(k);
       }
+      if (k.startsWith("ifl:day-brief:1:") && (!except || k !== "ifl:day-brief:1:" + S.view?.user?.id)) localStorage.removeItem(k);
       if (k.startsWith(RESUME_PREFIX) && (!except || k !== RESUME_PREFIX + S.view?.user?.id)) localStorage.removeItem(k);
     }
   } catch {}
@@ -2045,6 +2047,7 @@ function gotCards(answer) {
   if (answer.morning) S.morning = answer.morning;
   if (answer.v !== 2) S.dayLine = null;
   keepCards(answer);
+  window.dispatchEvent(new Event('inflite:cards-ready'));
   drawCards();
   drawLine();
   drawMorning();
@@ -2167,7 +2170,23 @@ function frame() {
     if (app==="files") return (key==="sort"?["name","modified","size"]:["list","grid"]).includes(v)?v:null;
     return v;
   };
+  let dayStore;
+  const localStore = create => dayStore ||= create(ownerFrame.signal);
+  const localAllowed = key => {
+    if (F !== ownerFrame || !ownerFrame?.session.apps.hive || S.view?.user?.id !== owner) return false;
+    if (key === "rides" || key === "drafts") return preference("links",key)!==false;
+    if (key === "mail" && preference("links","mailContext")===false) return false;
+    return preference("hive",key)!==false && (["reminders","notifications"].includes(key) || !!ownerFrame.session.apps[key]);
+  };
+  const openDaySource = app => {
+    if (!localAllowed(app)) return;
+    if (app === "notifications") return openNotifications(ownerFrame);
+    if (app === "reminders") return installWorkspace().then(host=>F===ownerFrame&&host?.openReminders());
+    if (app === "rides") return ownerFrame.nav.go("/hive/#ride-watch");
+    ownerFrame.nav.go("/"+app+"/");
+  };
   F = createFrame({
+    localAllowed, localStore, openDaySource, notificationSummary:()=>bell?.summary(),
     preference,
     allows: key => preference("links",key)!==false,
     canShare: (source,target) => (target!=="hive"||source!=="mail"||preference("links","mailContext")!==false) &&
@@ -2175,7 +2194,7 @@ function frame() {
     weatherPlans: forecast => S.view?.user?.id && !S.kept && S.answer && day?.weatherPlans?.($("#today"), forecast, F, S.answer, S.view.user.id),
     settings: (app, options) => ownerFrame.nav.go("/#settings=" + app, options), root: $("#in"), header: $("#hd"), views: $("#views"), tabs,
     session: () => ({ view: S.view, hub: S.hub, roof: S.roof, apps: S.apps, links: S.links || DEFAULT_LINKS }),
-    lost: () => signedOutNow(true), checkSession, hubAgain: () => hubAgain(30e3), save, changed: () => { cardsStale = true; },
+    lost: () => signedOutNow(true), checkSession, hubAgain: () => hubAgain(30e3), save, changed: () => { cardsStale = true; dayStore?.clear(); },
     // (a thenable, read when the frame first asks for a service: so a worker let go of after the frame's made (the hub's
     // answer late) is waited for too)
     retired: { then: (ok, no) => retiredSoon().then(ok, no) }, serviceState,
@@ -2186,6 +2205,41 @@ function frame() {
     workspacePreview: OS_MODE && !["inflite.ai", "os.inflite.ai"].includes(location.hostname),
   });
   ownerFrame = F;
+  if (OS_MODE) {
+    let view;
+    const {signal} = F;
+    const invalidate = () => dayStore?.clear();
+    for (const name of ["hive-local-settings","inflite:preference"]) window.addEventListener(name,invalidate,{signal});
+    window.addEventListener("storage",e=>{
+      if (!e.key || e.key.startsWith("ifl:display:") || e.key==="inflite-hive-local-preferences") invalidate();
+    },{signal});
+    const syncDay = () => {
+      invalidate();
+      view?.abort();
+      if (signal.aborted || !ownerFrame.session.apps.hive || !S.view?.apps?.mail) return;
+      view = new AbortController();
+      const scope = AbortSignal.any([signal,view.signal]);
+      accountTasks.idle(async () => {
+        try {
+          if (scope.aborted) return;
+          const {connectorOf} = await import("/roof/connectors.js");
+          const hive = await connectorOf("hive",ownerFrame);
+          if (scope.aborted || F!==ownerFrame) return;
+          await hive?.mountDay?.($("#insights"), {
+            owner,signal:scope,localAllowed,localStore,openDaySource,preference,
+            weatherSummary:ownerFrame.dayWeather, icon:name=>ownerFrame.ui.icon(name),
+            current:()=>F===ownerFrame && on("today") && !!F.session.apps.hive && S.view?.user?.id===owner,
+            foreground:()=>F===ownerFrame && !!F.session.apps.hive && S.view?.user?.id===owner && !on("you"),
+            notify:(text,review)=>ownerFrame.toast(text,{app:"hive",action:{label:"Review",run:review}}),
+            navigate:path=>ownerFrame.nav.go(path),
+            onRoute:fn=>ownerFrame.on("route",fn),
+          });
+        } catch (e) { if (!scope.aborted) console.warn("Hive Local briefing unavailable", e.name); }
+      });
+    };
+    ownerFrame.on("apps",syncDay);
+    syncDay();
+  }
   recoverSettings(ownerFrame,owner);
   settingsHost = OS_MODE ? installWorkspace : null;
   if (OS_MODE) installWorkspace();

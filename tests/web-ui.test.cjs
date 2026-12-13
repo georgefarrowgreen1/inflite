@@ -4684,7 +4684,7 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
   const weather = resolve(__dirname, '../../georgefarrowgreen/weather');
   if (!existsSync(resolve(weather,'roof/core.js'))) return t.skip('Requires the paired Weather modules');
   const user = fixture('session').user, owner = 'hive-test-owner';
-  const apps = {hive:true, mail:true, weather:true, fitness:true, markets:true};
+  const apps = {hive:true, mail:true, calendar:true, weather:true, fitness:true, markets:true};
   const answer = {...day,at:Date.parse('2026-12-12T23:22:00Z')};
   const writes = [], checks = [];
   const {page,ctx,errors} = await open({initialPath:'/?os=1',waitForDay:false,viewApps:apps,hubApps:apps,scheme:'dark',answer,
@@ -4699,9 +4699,14 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
         const req = route.request(), path = new URL(req.url()).pathname.slice('/hive/api/'.length);
         if (req.method() !== 'GET') writes.push([path,req.postDataJSON()]);
         if (path === 'session') checks.push([req.headers()['x-hive-owner'],req.headers()['x-inflite-owner']]);
+        const data = {
+          calendar:{state:'ready',events:[{title:'Brunch',allDay:true}]},
+          fitness:{state:'ready',day:'2026-12-12',kind:'rest',next:{day:'2026-12-13',name:'Club ride',secs:7200}},
+        };
+        const lookup = path === 'local/data' && data[req.postDataJSON().app];
         const responses = {health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false},environments:{ready:true},workspaceContext:{ready:true}},
           session:{owner,signedIn:true,available:true},settings:{},repositories:{repositories:[]},environments:{ready:true,environments:[]},conversations:{conversations:[]},
-          'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},'local/data':{state:'unavailable'}};
+          'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},'local/data':lookup || {state:'unavailable'}};
         return route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json:responses[path] || {}});
       });
       await page.addInitScript(({user,at})=>{
@@ -4780,5 +4785,199 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
     assert.deepEqual(errors,[]);
     assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
     if (process.env.HIVE_WEATHER_SCREENSHOT) await page.screenshot({path:process.env.HIVE_WEATHER_SCREENSHOT,caret:'initial'});
+
+    // The combined answer must use the same tuned day as the single lookup.
+    await page.locator('#prompt').fill('Brief me on tomorrow');
+    await page.locator('#send').click();
+    const brief = page.locator('.day-brief');
+    await brief.waitFor();
+    assert.match(await brief.innerText(),/Sun 13 Dec[\s\S]*Brunch[\s\S]*North Walsham · Light Rain[\s\S]*11°C \/ 5°C[\s\S]*Club ride/);
+    assert.deepEqual(writes.map(([path,body])=>[path,body.app]).sort(),[['local/data','calendar'],['local/data','fitness']]);
+    assert.equal(writes.find(([,body])=>body.app==='calendar')[1].date,'2026-12-13');
+    assert.deepEqual(writes.find(([,body])=>body.app==='fitness')[1],{app:'fitness',date:'2026-12-13',weather:true});
+    await brief.getByRole('button',{name:/Weather/}).click();
+    await page.locator('.wx-day-top').waitFor();
+    assert.match(await page.locator('.wx-day-top').innerText(),/Light Rain[\s\S]*High 11° · Low 5°/);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
   } finally { await ctx.close(); }
+});
+
+for (const width of [320,390,1280]) test('Today Hive Local briefing is opt-in, refreshable and account-scoped at '+width, async ()=>{
+  const apps = {hive:true, mail:true,calendar:true,weather:true,fitness:true,markets:true,people:true,notes:true};
+  const user=fixture('session').user, owner='hive-test-owner', reads=[];
+  const now=Date.parse('2026-12-13T08:05:00Z');
+  let changed=false, expired=false;
+  const {page,ctx,errors}=await open({initialPath:'/?os=1',viewApps:apps,hubApps:apps,waitForDay:false,
+    width,scheme:width===390?'dark':'light',answer:{...day,at:now},
+    beforeNavigate:async page=>{
+      await page.route('**/hive/api/**',route=>{
+        const req=route.request(), path=new URL(req.url()).pathname.split('/').pop();
+        const headers={'X-Hive-Owner':owner,'Cache-Control':'no-store'};
+        if (path==='session') {
+          assert.equal(req.headers()['x-inflite-owner'],String(user.id));
+          if (expired) return route.fulfill({status:409,json:{}});
+          return route.fulfill({headers,json:{owner,available:true,signedIn:true}});
+        }
+        if (['alerts','ride-watch'].includes(path) && req.method()==='GET') return route.fulfill({headers,json:{alerts:[],watches:[]}});
+        assert.equal(path,'data');
+        assert.equal(req.headers()['x-hive-owner'],owner);
+        const body=req.postDataJSON();
+        reads.push(body);
+        const values={
+          calendar:{events:[{title:changed?'Updated review':'Team review',start:now+1800000,end:now+3600000}]},
+          weather:{place:'London',timezone:'Europe/London',fetchedAt:new Date(now).toISOString(),
+            days:[{date:'2026-12-13',condition:'Partly cloudy',highC:14,lowC:8,precipitationChance:55}]},
+          fitness:{day:'2026-12-13',kind:'session',sport:'ride',session:{name:'Endurance ride',secs:3600},
+            windows:[{start:now+7200000,end:now+10800000,pop:10,wind:11}]},
+          reminders:{items:[{title:'Return the club kit',dueAt:now+4*3600000}]},
+          markets:{owned:2,traded:true,pct:-4.8},
+        };
+        return route.fulfill({headers,json:{state:'ready',...values[body.app]}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(6500);
+    const panel=page.locator('#insights');
+    await panel.getByText('Brief me').waitFor();
+    assert.deepEqual(reads,[]);
+    await panel.getByText('Brief me').click();
+    await panel.getByText(/Endurance ride/).first().waitFor();
+    assert.deepEqual(reads.map(r=>r.app).sort(),['calendar','fitness','reminders','weather']);
+    const text=await panel.innerText();
+    assert.match(text,/Team review/);
+    assert.match(text,/London/);
+    assert.match(text,/Return the club kit/);
+    assert.match(text,/Compare departures/);
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth));
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),/Team review|Return the club kit/);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[__csp,__rejections]),[[],[]]);
+    if (process.env.DAY_BRIEF_SHOTS) await page.screenshot({path:process.env.DAY_BRIEF_SHOTS+'/today-'+width+'.png',caret:'initial'});
+    changed=true;
+    await panel.getByRole('button',{name:'Refresh',exact:true}).click();
+    await panel.getByText(/Updated review/).first().waitFor();
+    assert.doesNotMatch(await panel.innerText(),/Team review/);
+    reads.length=0;
+    await page.evaluate(async owner=>{
+      const {devicePreference}=await import('/settings-index.js');
+      devicePreference(owner,'hive','weather').set(false);
+      devicePreference(owner,'hive','monitorMarkets').set(true);
+    },user.id);
+    await panel.getByText(/Portfolio down/).first().waitFor();
+    assert.deepEqual(reads,[{app:'markets'}]);
+    expired=true;
+    await panel.locator('button.di-main').click();
+    await panel.getByRole('button',{name:'Refresh',exact:true}).click();
+    await panel.waitFor({state:'hidden'});
+    assert.equal(await panel.textContent(),'');
+    assert.deepEqual(errors,[]);
+  }finally {await ctx.close();}
+});
+
+test('Hive Local permissions and opted-in Today changes survive a return visit without saving private content',async()=>{
+  const owner=fixture('session').user.id, apps={hive:true,mail:true,fitness:true,weather:true,calendar:true,notes:true,people:true};
+  let title='Private appointment', reads=[];
+  const {page,ctx,errors}=await open({width:390,scheme:'dark',initialPath:'/?os=1#settings=hive',waitForDay:false,
+    viewApps:apps,hubApps:apps,answer:{...day,at:Date.parse('2026-12-13T08:00:00Z')},
+    beforeNavigate:async page=>{
+      await page.addInitScript(()=>localStorage.setItem('inflite-hive-local-preferences',JSON.stringify({automatic:false})));
+      await page.route('**/hive/api/**',route=>{
+        const req=route.request(),path=new URL(req.url()).pathname.split('/').pop();
+        const headers={'X-Hive-Owner':'verified','Cache-Control':'no-store'};
+        if (path==='session') return route.fulfill({headers,json:{owner:'verified',available:true,signedIn:true}});
+        if (path!=='data') return route.fulfill({headers,json:{alerts:[],watches:[]}});
+        const body=req.postDataJSON();
+        reads.push(body);
+        return route.fulfill({headers,json:body.app==='calendar'?{state:'ready',events:[{title,start:body.from+36000000,end:body.from+39600000}]}:
+          body.app==='fitness'?{state:'ready',kind:'rest',day:body.date}:{state:'ready',items:[]}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(8500);
+    const panel=page.locator('[data-panel=hive]');
+    await panel.waitFor();
+    const controls=panel.locator('[data-device=hive]');
+    assert.equal(await controls.count(),16);
+    assert.equal(await panel.locator('[data-choice=monitorMail]').isChecked(),false);
+    assert.equal(await panel.locator('[data-choice=briefing]').isChecked(),false);
+    await panel.locator('[data-choice=weather]').uncheck();
+    await panel.locator('[data-choice=briefing]').check();
+    assert.equal(await page.evaluate(owner=>localStorage.getItem('ifl:display:v2:'+owner+':hive:weather'),owner),'false');
+    assert.equal(reads.length,0);
+    await page.evaluate(()=>{location.hash=''});
+    await page.locator('#insights .di-copy').getByText(/Private appointment/).waitFor();
+    assert.deepEqual(reads.map(r=>r.app).sort(),['calendar','fitness','reminders']);
+    assert.equal(reads.find(r=>r.app==='fitness').weather,false);
+    const baseline=await page.evaluate(owner=>localStorage.getItem('ifl:day-brief:1:'+owner),owner);
+    assert.ok(baseline);
+    assert.doesNotMatch(baseline,/Private appointment/);
+    title='Moved appointment'; reads=[];
+    await page.reload();
+    await page.locator('#insights .di-copy').getByText(/Moved appointment/).waitFor();
+    await page.locator('#insights button.di-main').click();
+    await page.getByText('Changed since your last visit · Calendar',{exact:true}).waitFor();
+    await page.evaluate(()=>dispatchEvent(new Event('offline')));
+    assert.match(await page.locator('#insights').innerText(),/Offline/);
+    title='After reconnect';
+    await page.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {touch,cacheName}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      const el=document.querySelector('#insights');
+      window.autoRan=false;
+      new MutationObserver(()=>{ if (el.textContent.includes('Prioritising')) window.autoRan=true; }).observe(el,{childList:true,subtree:true});
+      dispatchEvent(new Event('online'));
+    });
+    await page.locator('#insights .di-item').getByText(/After reconnect/).waitFor();
+    assert.equal(await page.evaluate(()=>window.autoRan),false,'reconnecting respects automatic inference being off');
+    await page.evaluate(async()=>{
+      const {savePreferences}=await import('/hive/roof/local-storage.js');
+      savePreferences({enabled:true,lookups:false});
+    });
+    await page.locator('#insights').waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(owner=>localStorage.getItem('ifl:day-brief:1:'+owner),owner),null);
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+});
+
+test('Hive Local watches give a private, review-only notice in another app and leave Undo alone',async()=>{
+  const apps={hive:true,mail:true,markets:true},owner=fixture('session').user.id,requests=[];
+  const {page,ctx,errors}=await open({width:390,initialPath:'/?os=1#apps',waitForDay:false,viewApps:apps,hubApps:apps,
+    beforeNavigate:async page=>{
+      await page.addInitScript(id=>localStorage.setItem('ifl:display:v2:'+id+':hive:monitorMarkets','true'),owner);
+      await page.route('**/hive/api/**',route=>{
+        const req=route.request(), path=new URL(req.url()).pathname.split('/').pop();
+        const headers={'X-Hive-Owner':'owner'};
+        if (path==='session') return route.fulfill({headers,json:{signedIn:true,available:true,owner:'owner'}});
+        if (path!=='data') return route.fulfill({headers,json:{alerts:[],watches:[]}});
+        requests.push(req.postDataJSON());
+        return route.fulfill({headers,json:{state:'ready',traded:true,owned:1,pct:5.8}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(6000);
+    await page.waitForLoadState('networkidle');
+    const firstRead=page.waitForResponse(r=>r.url().endsWith('/hive/api/local/data'));
+    await page.evaluate(async()=>{
+      const {toast}=await import('/roof/toast.js');
+      toast('A recent change',{duration:30000,action:{label:'Undo',run(){}}});
+      dispatchEvent(new Event('online'));
+    });
+    await firstRead;
+    assert.equal(await page.locator('.ifl-toast-act').innerText(),'Undo');
+    await page.locator('.ifl-toast-act').click();
+    await page.locator('.ifl-toast').waitFor({state:'detached'});
+    await page.evaluate(()=>dispatchEvent(new Event('online')));
+    const notice=page.locator('.ifl-toast');
+    await notice.getByText(/1 item to review/).waitFor();
+    assert.doesNotMatch(await notice.innerText(),/portfolio|5\.8|markets/i);
+    await notice.getByRole('button',{name:'Review'}).click();
+    await page.locator('#insights .di-item').getByText(/Portfolio up 5.8%/).waitFor();
+    assert.ok(requests.every(q=>q.app==='markets'));
+    await page.locator('#insights').getByRole('button',{name:'Brief me',exact:true}).click();
+    await page.locator('#insights .di-copy strong').getByText(/brief/).waitFor();
+    assert.ok(requests.some(q=>q.app==='reminders'));
+    assert.deepEqual(errors,[]);
+  }finally{await ctx.close();}
 });

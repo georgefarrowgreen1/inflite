@@ -695,3 +695,42 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
   }
   .ifl-segs:has(#ifl-sec-training) { gap:0; }
 }
+
+/* InFlite 2.0 shared surfaces. A quiet border on reading surfaces leaves
+   live glass to the dock, navigation and sheets. */
+:root {
+  --ifl-row-inset:clamp(14px,4.1vw,20px);
+  --ifl-panel-radius:clamp(20px,5.8vw,28px);
+  --ifl-panel-fill:color-mix(in srgb,var(--ifl-surface,var(--glass)) 94%,transparent);
+  --ifl-panel-edge:inset 0 0 0 1px var(--ifl-glass-line,var(--line)),0 3px 12px #00000009;
+  --ifl-interaction:160ms;
+}
+:root[data-glass=off] { --ifl-panel-fill:var(--ifl-surface,var(--glass)); }
+#in :is(.ifl-list,.continuation-card,.org-today,.ride-overview section) {
+  border-radius:var(--ifl-panel-radius); background:var(--ifl-panel-fill); box-shadow:var(--ifl-panel-edge);
+}
+#in .ifl-list .ifl-list { background:transparent; box-shadow:none; }
+#in .ifl-list > .ifl-row { padding-inline:var(--ifl-row-inset); gap:12px; }
+#in .ifl-list > .ifl-row + .ifl-row::before { inset-inline:var(--ifl-row-inset); }
+#in .ifl-list > .ifl-row:has(> .ifl-lead.ic) + .ifl-row::before { inset-inline-start:calc(var(--ifl-row-inset) + 44px); }
+:is(.ifl-row,.ifl-sheet,.ifl-results) :is(.ifl-row-t,.ifl-row-s,.ifl-trail) { text-wrap:pretty; overflow-wrap:anywhere; }
+:is(.ifl-trail,.ifl-stat,.ifl-chip,.ifl-segs,.ifl-seg-sm,.tc-foot) { font-variant-numeric:tabular-nums; }
+:is(.tc-head,.org-today-head,.ifs-head,.ifh-acts) { align-items:center; }
+:is(.ifl-sheet .ifs-body,.ifl-screen) { scroll-padding-block:12px; }
+:is(.ifl-sheet,.ifl-screen) :where(button,a,input,textarea,[tabindex]):focus-visible { scroll-margin-block:12px; }
+:is(.ifl-sheet,.ifl-screen) :where(.ifl-row,.ifl-btn,.pill,.di-main,.di-controls button) {
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+@media (hover:hover) and (pointer:fine) {
+  :is(.ifl-screen,.ifl-sheet) :is(.ifl-btn,.pill,.ifs-btn,.ifl-icon-btn):enabled:hover { filter:brightness(1.08); }
+  :is(.ifl-screen,.ifl-sheet) :is(.ifl-btn,.pill,.ifs-btn,.ifl-icon-btn):enabled:focus-visible { outline-offset:3px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.di-main,.di-controls button,.di-item,.ifl-list>.ifl-row) { transition:background-color var(--ifl-interaction) ease,color var(--ifl-interaction) ease; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root { --ifl-interaction:0s; }
+  :is(.ifl-screen,.ifl-sheet) :is(.ifl-segs,.ifl-seg-sm,.ifl-row,.ifs-btn,.ifl-icon-btn,.di-main,.di-item,.di-controls button) { transition:none; }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { :root { --ifl-panel-fill:var(--ifl-surface,var(--glass)); --ifl-panel-edge:inset 0 0 0 1px var(--line); } }
+@media (forced-colors:active) { #in .ifl-list { border:1px solid CanvasText; background:Canvas; } }

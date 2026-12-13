@@ -637,6 +637,7 @@ export async function createWorkspace(F, options = {}) {
   });
   paint(); activate(F.route).catch(() => {});
   return { show, hide, update: paint, destroy, openFiles,planEvent,security:()=>security(),life:()=>lifeTools(),remembered:()=>system().then(s=>live()&&s?.devices()),
+    openReminders: () => system().then(s=>live()&&s?.openList()),
     notificationActions: note => notificationActions(note, { origin: location.origin, enabled: appOn, openApp, runIntent, current: live }),
     focus: () => { if (shown && route?.tool === "files") { const target = explorer?.focus(); if (target) return target; } const heading = root.querySelector("h1") || root; heading.tabIndex = -1; return heading; } };
 }

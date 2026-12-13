@@ -1,8 +1,8 @@
-# Hive Local 4.2.2
+# Hive Local 4.3.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
-- **Auto** uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
+- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
 - **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores attachments and cannot change app data. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
 
@@ -30,16 +30,30 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 
 | Ask in Local | What Hive reads |
 | --- | --- |
+| “Brief me on today” | Upcoming Calendar events, the Weather forecast and the Fitness plan, with a warning if a suggested workout time overlaps a timed event. |
 | “What’s the weather like tomorrow?” | The forecast for the place selected in InFlite Weather, including local adjustments. If it’s unavailable, Hive checks the first synced place online. You can specify a town, a UK postcode or your current location. |
-| “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow’s workout is only shown if the summary includes it. |
+| “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow uses a separate, date-specific Fitness read. |
 | “What’s on my calendar tomorrow?” | Event titles and times from Calendar and subscriptions for one day on this device. An incomplete schedule is labelled. |
+| “Can I fit my training in tomorrow?” | The planned duration, daylight, rain and wind at the Fitness location, and Calendar coverage. Compare departures opens the ride planner for review. |
+| “Which emails need a reply?” | Up to six starred inbox conversations where the latest message was incoming. Use **Draft locally** to read a selected short message and prepare a reply for review. |
+| “Show my notes” or “Show my contacts” | Recent note titles or contact names. |
+| “Show my reminders” | Open reminders due within two days and undated reminders. |
+| “My notifications” | Unread counts per app on this device. |
 | “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
+
+Choose **Today’s brief** or **Tomorrow’s brief** from Suggestions in Local chat, or ask “What does my day look like?” Then try “And tomorrow?” Tap any row to see the date in that app. Tap **Refresh brief** to check the same question again. If Fitness has no workout details for a date, Hive says so. If Calendar is incomplete, Hive marks it as partial. Hive never books time or moves workouts.
 
 Ask “Will it rain?” straight after a forecast to keep that day and place, or “What about tomorrow?” after a Calendar, Fitness or Weather answer. If Weather needs a location, a town name on its own stays on this device until you tap **Check Weather**. An explicit request such as “Weather in York” goes directly to Weather.
 
 Hive checks your signed-in administrator account online on each read. When Hive uses Weather’s forecast on this device, it sends only the account check. A **Saved** label and time identify older forecasts. Hive skips forecasts over an hour old.
 
-For an online data lookup, the request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats the result without an AI request. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn. Web stays separate.
+For an online data lookup, the request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats verified facts. If Writing is installed, the local model prioritises available choices on this device. A local draft includes only the selected plain-text message. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn. Web stays separate.
+
+## Today and watches
+
+Tap **Brief me** in Today for a single check. In **Settings → Hive**, turn on **Automatic day brief** for regular checks while Today is visible. Configure each source and each watch separately. While you use InFlite, the six watches can flag a worsening forecast before a ride, schedule clashes, starred mail, high and rising training load, daily portfolio moves of 3% or more, and reminders due within 24 hours. Short-term training load is an estimate from recorded workouts.
+
+Only local inference is used for ranking and drafting. Checks still need a connection to confirm the account and read app data. If you close InFlite or put it in the background, the checks pause.
 
 ## Downloads and storage
 
