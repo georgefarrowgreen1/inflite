@@ -4679,3 +4679,106 @@ test('Today only resumes an opted-in Writing download for the signed-in Hive adm
     } finally {await ctx.close();}
   }
 });
+
+test('Hive Local and the open Weather day sheet agree when the extra forecast service is unavailable', async t => {
+  const weather = resolve(__dirname, '../../georgefarrowgreen/weather');
+  if (!existsSync(resolve(weather,'roof/core.js'))) return t.skip('Requires the paired Weather modules');
+  const user = fixture('session').user, owner = 'hive-test-owner';
+  const apps = {hive:true, mail:true, weather:true, fitness:true, markets:true};
+  const answer = {...day,at:Date.parse('2026-12-12T23:22:00Z')};
+  const writes = [], checks = [];
+  const {page,ctx,errors} = await open({initialPath:'/?os=1',waitForDay:false,viewApps:apps,hubApps:apps,scheme:'dark',answer,
+    beforeNavigate:async page => {
+      await page.route(origin + '/api/weather/me',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));
+      await page.route(origin + '/weather/**', async route => {
+        const path = new URL(route.request().url()).pathname.substring('/weather/'.length);
+        if (!/^(?:roof\/)?[a-z0-9-]+\.(?:css|js)$/.test(path)) return route.fulfill({status:404,body:''});
+        return route.fulfill({path:resolve(weather,path),contentType:path.endsWith('.css')?'text/css':'text/javascript'});
+      });
+      await page.route('**/hive/api/**', route => {
+        const req = route.request(), path = new URL(req.url()).pathname.slice('/hive/api/'.length);
+        if (req.method() !== 'GET') writes.push([path,req.postDataJSON()]);
+        if (path === 'session') checks.push([req.headers()['x-hive-owner'],req.headers()['x-inflite-owner']]);
+        const responses = {health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false},environments:{ready:true},workspaceContext:{ready:true}},
+          session:{owner,signedIn:true,available:true},settings:{},repositories:{repositories:[]},environments:{ready:true,environments:[]},conversations:{conversations:[]},
+          'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},'local/data':{state:'unavailable'}};
+        return route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json:responses[path] || {}});
+      });
+      await page.addInitScript(({user,at})=>{
+        const save = (key,data) => localStorage.setItem(key,JSON.stringify(data));
+        const point = {name:'North Walsham',lat:52.82,lon:1.38};
+        save('wx:acct',{id:user.id,handle:user.handle,ver:1,snap:{places:['51.50,-0.13','52.82,1.38']}});
+        save('wx:places',[{name:'London',lat:51.5,lon:-0.13},point]);
+        save('wx:cur',1);
+        const time = ['2026-12-12','2026-12-13','2026-12-14'];
+        const hours = time.flatMap(d => Array.from({length:24},(_,i)=>d+'T'+String(i).padStart(2,'0')+':00'));
+        const j = {timezone:'Europe/London',utc_offset_seconds:0,current:{time:'2026-12-12T23:15',temperature_2m:9,weather_code:3},
+          hourly:{time:hours,temperature_2m:hours.map(()=>8),weather_code:hours.map(()=>61),precipitation_probability:hours.map(()=>65)},
+          daily:{time,temperature_2m_max:[9,10,7],temperature_2m_min:[3,5,3],weather_code:[3,61,2],precipitation_sum:[0,4.3,0],
+            precipitation_probability_max:[0,65,0],wind_gusts_10m_max:[30,32,20]}};
+        const byId={},daily={time};
+        for(const id of ['ecmwf_ifs','ukmo_seamless','gfs_seamless']) {
+          daily['temperature_2m_max_'+id]=[9,11,7]; daily['temperature_2m_min_'+id]=[3,5,3];
+          byId[id]={hiMae:1,loMae:1};
+        }
+        save('skill4:52.8,1.4',{skill:{days:8,byId}});
+        save('wx:52.8,1.4',{forecast:{at,j},models:{at,j:{daily}}});
+      },{user,at:answer.at});
+    }
+  });
+  try {
+    page.setDefaultTimeout(7500);
+    const launch = async name=>{
+      await page.locator('.ws-dock-launcher').click();
+      await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name,exact:true}).click();
+    };
+    // A page reload leaves only Weather's saved data. Check that its own
+    // tuning is used, and that the result is isolated to the active account.
+    const cold = await page.evaluate(async user => {
+      const {weatherSummary} = await import('/roof/weather-summary.js');
+      const read = id => weatherSummary(() => ({user:id, mounted:false}), new AbortController().signal);
+      const other = await read('another-user');
+      const selected = await read(user);
+      const settings = localStorage.getItem('wx:settings');
+      localStorage.setItem('wx:settings', JSON.stringify({tune:false}));
+      const untuned = await read(user);
+      if (settings == null) localStorage.removeItem('wx:settings');
+      else localStorage.setItem('wx:settings',settings);
+      return {other, selected, highWithoutTuning:untuned?.days[1]?.highC};
+    }, user.id);
+    assert.equal(cold.other,null);
+    assert.equal(cold.selected.place,'North Walsham');
+    assert.equal(Math.round(cold.selected.days[1].highC),11);
+    assert.equal(cold.highWithoutTuning,10);
+    assert.doesNotMatch(JSON.stringify(cold.selected),/52\.82|1\.38|"London"|lat[i"]|lon[g"]/);
+    await launch('Weather');
+    await page.locator('#m-weather .outlook-day').nth(1).click();
+    await page.locator('.wx-day-top').waitFor();
+    assert.match(await page.locator('.wx-day-top').innerText(),/Light Rain[\s\S]*High 11° · Low 5°/);
+    await page.keyboard.press('Escape');
+    await page.locator('.wx-day-top').waitFor({state:'hidden'});
+    // Remove the stored forecast. A successful handoff must now come
+    // from the active Weather view, even for a device-only place.
+    await page.evaluate(() => {
+      const account = JSON.parse(localStorage.getItem('wx:acct'));
+      account.snap.places = [];
+      localStorage.setItem('wx:acct', JSON.stringify(account));
+      localStorage.removeItem('wx:52.8,1.4');
+    });
+    await launch('Hive');
+    await page.locator('[data-chat-mode=local]:visible').click();
+    await page.locator('#prompt').fill('What’s the weather like tomorrow');
+    await page.locator('#prompt').blur();
+    const before = checks.length;
+    await page.locator('#send').click();
+    await page.locator('[data-device] [data-status=completed], [data-device] [data-status=failed]').waitFor();
+    const result = await page.locator('[data-device] .assistant').innerText();
+    assert.match(result,/North Walsham · Tomorrow, Sun 13 Dec[\s\S]*Light Rain.*11°C.*5°C/);
+    assert.deepEqual(checks.at(-1),[owner,String(user.id)]);
+    assert.ok(checks.length>before);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
+    if (process.env.HIVE_WEATHER_SCREENSHOT) await page.screenshot({path:process.env.HIVE_WEATHER_SCREENSHOT,caret:'initial'});
+  } finally { await ctx.close(); }
+});

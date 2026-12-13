@@ -336,7 +336,11 @@ function privateRequest({signal,timeout=120000}={}) {
 async function api(path, method = "GET", body, options = {}) {
   const epoch=state.epoch, request=privateRequest(options);
   try {
-    const response = await fetch("/hive/api/" + path, { method, credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json", "X-Inflite": "1", ...(state.owner ? { "X-Hive-Owner": state.owner } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: request.signal });
+    const headers = { "Content-Type":"application/json", "X-Inflite":"1" };
+    if (state.owner) headers["X-Hive-Owner"] = state.owner;
+    if (path === "session" && options.shellOwner) headers["X-Inflite-Owner"] = String(options.shellOwner);
+    const response = await fetch("/hive/api/" + path, { method, credentials:"same-origin", cache:"no-store", headers,
+      ...(body === undefined ? {} : { body:JSON.stringify(body) }), signal:request.signal });
     let data;
     try { data = await response.json(); }
     catch {
@@ -705,11 +709,24 @@ async function readLocalApp(input, signal, report) {
   const prefs = storage?.preferences();
   if (!prefs?.enabled) throw Error("disabled");
   if (!prefs.lookups) throw Error("lookups");
+  const ensureEnabled = () => {
+    signal.throwIfAborted();
+    const current = storage.preferences();
+    if (!current.enabled || !current.lookups) throw Error("lookups");
+  };
+  const shellOwner = fw?.session?.user?.id;
   return localAppAnswer(input, {
+    weather: shellOwner && fw.weatherSummary,
+    verify: async (_, signal, timeout) => {
+      ensureEnabled();
+      const session = await api("session", "GET", undefined, { signal, timeout, shellOwner });
+      ensureEnabled();
+      if (fw.session.user.id !== shellOwner || !session.signedIn || !session.available || session.owner !== state.owner)
+        throw Error("session");
+    },
     locate: approximateWeatherLocation, signal, report, units: input.app === "weather" ? storage.weatherUnits() : {},
     read: (body, signal, timeout) => {
-      const current = storage.preferences();
-      if (!current.enabled || !current.lookups) throw Error("lookups");
+      ensureEnabled();
       return api("local/data", "POST", body, { signal, timeout });
     },
   });
@@ -761,7 +778,8 @@ async function sendLocal(input, retry) {
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
       input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
       input.app && error.name === "AbortError" ? appNames[input.app] + " took too long to respond. Try again." :
-      input.app && error.message === "unavailable" ? appNames[input.app] + " has no reliable data right now. Please try again later." :
+      input.app === "weather" ? "I couldn’t load the forecast in Hive. Try again or ask for a town or UK postcode." :
+      input.app && error.message === "unavailable" ? "I couldn’t load the " + appNames[input.app] + " summary. Please try again later." :
       input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :
       chatEngine?.explain(error) || "Hive Local could not load. Nothing was sent to Web.";
   } finally {

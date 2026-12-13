@@ -222,6 +222,17 @@ test('Local reads only the requested app for the verified administrator, even wi
   }
 });
 
+test('Local Weather requires the selected forecast and current Hive session to have the same account', async () => {
+  const services = {account:async()=>Response.json(admin)};
+  const get = headers => hive(request('/hive/api/session',{headers}), {}, services);
+  const marker = (await get({})).headers.get('X-Hive-Owner');
+  const check = id => get({'X-Hive-Owner':marker, 'X-Inflite-Owner':id});
+  assert.equal((await check(admin.user.id)).status,200);
+  const stale = await check('previous-user');
+  assert.equal(stale.status,409);
+  assert.equal((await stale.json()).code,'session_changed');
+});
+
 test('Local Weather uses the synced place and returns a dated forecast without exposing coordinates', async () => {
   let place = null;
   const urls = [];
