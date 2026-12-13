@@ -81,11 +81,14 @@ export async function localAppData(body, { read, send, signal }) {
     state: 'ready', owned: number(data.owned), value: number(data.value), traded: data.traded === true,
     change: number(data.change), pct: number(data.pct), missing: data.leftOut?.length || 0,
   };
+  const workoutWindow = data.kind === 'session' && !data.best?.poor && Number.isSafeInteger(data.best?.start) &&
+    Number.isSafeInteger(data.best?.end) && data.best.end > data.best.start
+    ? { start:data.best.start, end:data.best.end } : null;
   const workout = value => value ? { name: label(value.name), secs: number(value.secs) } : null;
   return {
     state: 'ready', kind: data.kind, day: label(data.day), session: workout(data.session),
     next: data.next ? { ...workout(data.next), day: label(data.next.day) } : null,
-    event: label(data.event?.name), best: !data.best?.poor ? label(data.best?.span) : '',
+    event: label(data.event?.name), window: workoutWindow, best: !data.best?.poor ? label(data.best?.span) : '',
     done: data.done ? { ...workout(data.done), dist: number(data.done.dist), miles: data.units === 'imperial' } : null,
   };
 }

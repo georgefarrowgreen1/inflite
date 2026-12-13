@@ -4699,9 +4699,14 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
         const req = route.request(), path = new URL(req.url()).pathname.slice('/hive/api/'.length);
         if (req.method() !== 'GET') writes.push([path,req.postDataJSON()]);
         if (path === 'session') checks.push([req.headers()['x-hive-owner'],req.headers()['x-inflite-owner']]);
+        const data = {
+          calendar:{state:'ready',events:[{title:'Brunch',allDay:true}]},
+          fitness:{state:'ready',day:'2026-12-12',kind:'rest',next:{day:'2026-12-13',name:'Club ride',secs:7200}},
+        };
+        const lookup = path === 'local/data' && data[req.postDataJSON().app];
         const responses = {health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false},environments:{ready:true},workspaceContext:{ready:true}},
           session:{owner,signedIn:true,available:true},settings:{},repositories:{repositories:[]},environments:{ready:true,environments:[]},conversations:{conversations:[]},
-          'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},'local/data':{state:'unavailable'}};
+          'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},'local/data':lookup || {state:'unavailable'}};
         return route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json:responses[path] || {}});
       });
       await page.addInitScript(({user,at})=>{
@@ -4780,5 +4785,19 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
     assert.deepEqual(errors,[]);
     assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
     if (process.env.HIVE_WEATHER_SCREENSHOT) await page.screenshot({path:process.env.HIVE_WEATHER_SCREENSHOT,caret:'initial'});
+
+    // The combined answer must use the same tuned day as the single lookup.
+    await page.locator('#prompt').fill('Brief me on tomorrow');
+    await page.locator('#send').click();
+    const brief = page.locator('.day-brief');
+    await brief.waitFor();
+    assert.match(await brief.innerText(),/Sun 13 Dec[\s\S]*Brunch[\s\S]*North Walsham · Light Rain[\s\S]*11°C \/ 5°C[\s\S]*Club ride/);
+    assert.deepEqual(writes.map(([path,body])=>[path,body.app]).sort(),[['local/data','calendar'],['local/data','fitness']]);
+    assert.equal(writes.find(([,body])=>body.app==='calendar')[1].date,'2026-12-13');
+    await brief.getByRole('button',{name:/Weather/}).click();
+    await page.locator('.wx-day-top').waitFor();
+    assert.match(await page.locator('.wx-day-top').innerText(),/Light Rain[\s\S]*High 11° · Low 5°/);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(await page.evaluate(()=>[window.__csp,window.__rejections]),[[],[]]);
   } finally { await ctx.close(); }
 });

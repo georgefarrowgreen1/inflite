@@ -68,6 +68,9 @@ export function hiveMarkup() {
       <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources.">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository.">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan.">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Brief me on today" data-local-starter hidden>${glyph("menu")}<span class="ifl-tx">Today’s brief</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="What does my day look like tomorrow?" data-local-starter hidden>${glyph("clock")}<span class="ifl-tx">Tomorrow’s brief</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="What’s the weather like tomorrow?" data-local-starter hidden>${glyph("cloud")}<span class="ifl-tx">Check the forecast</span>${glyph("chevron")}</button>
     </div>
     <div class="welcome-actions">
       <button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>

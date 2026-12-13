@@ -3394,3 +3394,73 @@ test('Hive Local restarts a failed warm worker once and keeps partial answers ou
   } finally { await t.close(); }
   assert.deepEqual(t.security,[]);
 });
+
+for (const width of [320,390,1280]) test('Hive Local day brief opens its sources and refreshes one private turn at '+width, async () => {
+  const t = await localFixture(width), p = t.page;
+  p.setDefaultTimeout(8000);
+  const first = +new Date(2026,11,13);
+  const at = h => first + h*3600000;
+  const lookups = [];
+  let refreshed = false;
+  t.fixture.overrides.set('POST local/data', ({body,reply}) => {
+    lookups.push(body);
+    switch (body.app) {
+      case 'weather': return reply(refreshed ? {state:'unavailable'} : {
+        state:'ready',place:'North Walsham',timezone:'Europe/London',fetchedAt:'2026-12-13T07:22:00Z',
+        days:[{date:'2026-12-13',condition:'Light rain',highC:11,lowC:5,precipitationChance:65}],
+      });
+      case 'calendar': return reply({state:'ready', events:body.date === '2026-12-14' ? [] : [
+        {title:refreshed ? '<b>Review</b>' : 'Design review',start:at(9.5),end:at(10)},
+        {title:'Lunch with Alex',start:at(12.5),end:at(13.5)},
+      ]});
+      case 'fitness': return reply({state:'ready',kind:'session',day:'2026-12-13',
+        session:{name:'Endurance ride',secs:5400},window:{start:at(9),end:at(10.5)}});
+      default: return reply({},400);
+    }
+  });
+  try {
+    await p.clock.setFixedTime(new Date(at(7.5)));
+    await p.locator('[data-chat-mode=local]:visible').click();
+    if (width < 720) await p.getByRole('button',{name:'Suggestions'}).click();
+    await p.getByRole('button',{name:'Today’s brief'}).click();
+    assert.equal(await p.locator('#prompt').inputValue(),'Brief me on today');
+    assert.match(await p.locator('#composer-hint').innerText(),/Calendar, Weather and Fitness/);
+    assert.deepEqual(lookups,[]);
+    await p.locator('#send').click();
+    const card = p.locator('.day-brief'), sources = card.locator('.day-brief-source');
+    await card.waitFor();
+    assert.equal(await sources.count(),3);
+    assert.match(await card.innerText(),/Today · Sun 13 Dec[\s\S]+Design review[\s\S]+North Walsham[\s\S]+Endurance ride/);
+    assert.match(await card.locator('.overlap').innerText(),/09:00–10:30 overlaps Design review/);
+    assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth+1 && el.getBoundingClientRect().right <= innerWidth));
+    assert.deepEqual(lookups.map(b=>b.app).sort(),['calendar','fitness','weather']);
+    await p.evaluate(() => { window.briefDestinations = []; window.fixtureHiveNav.go = path => window.briefDestinations.push(path); });
+    await t.screenshot('local-day-'+width);
+    for (const source of await sources.all()) await source.click();
+    assert.deepEqual(await p.evaluate(()=>window.briefDestinations),[
+      '/calendar/#date=2026-12-13','/weather/#day=2026-12-13','/fitness/#day=2026-12-13',
+    ]);
+    refreshed = true;
+    await p.getByRole('button',{name:'Refresh brief'}).click();
+    await card.getByText('Couldn’t check Weather.').waitFor();
+    assert.equal(await p.locator('[data-device]').count(),1);
+    assert.equal(await card.locator('b').count(),0);
+    assert.match(await card.innerText(),/<b>Review<\/b>/);
+    assert.doesNotMatch(await card.innerText(),/North Walsham/);
+    assert.equal(lookups.length,6);
+    await p.locator('#prompt').fill('And tomorrow?');
+    await p.locator('#send').click();
+    const next = card.nth(1);
+    await next.waitFor();
+    assert.match(await next.innerText(),/Tomorrow · Mon 14 Dec/);
+    assert.match(await next.innerText(),/No workout details for this date/);
+    assert.doesNotMatch(await next.innerText(),/Endurance ride|overlaps|North Walsham|Lunch with Alex/);
+    await next.locator('.day-brief-source').first().click();
+    assert.equal(await p.evaluate(()=>window.briefDestinations.at(-1)),'/calendar/#date=2026-12-14');
+    assert.equal(lookups.length,9);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests),/Design review|North Walsham|Endurance ride|Brief me on today/);
+    assert.deepEqual(await p.evaluate(()=>[window.__hiveStream.requests.length,window.localCalls]),[0,[]]);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});

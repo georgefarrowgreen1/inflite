@@ -2706,3 +2706,71 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
     .hive-app .welcome .chat-segments button { padding-inline: 5px; }
   }
 }
+
+/* A single group in the Local conversation. Each row opens its source. */
+.hive-app .day-brief { max-width: 34rem; }
+.hive-app .day-brief h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+.hive-app .day-brief-list {
+  overflow: hidden;
+  border: 1px solid var(--hive-border);
+  background: var(--hive-panel);
+  box-shadow: var(--hive-inset-shadow);
+  border-radius: var(--hive-group-radius);
+}
+.hive-app .day-brief-source {
+  display: grid;
+  grid-template-columns: 28px minmax(0,1fr) 8px;
+  align-items: start;
+  column-gap: 11px;
+  row-gap: 3px;
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: start;
+  color: var(--hive-text);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.hive-app .day-brief-source + .day-brief-source { border-top: 1px solid var(--hive-line); }
+.hive-app .day-brief-source:focus-visible { outline-offset: -4px; }
+.hive-app .day-brief-source:is(:hover,:active) { background: var(--hive-control); }
+.hive-app .day-brief-source img {
+  grid-area: 1 / 1 / 3 / 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 24%;
+}
+.hive-app .day-brief-source::after {
+  content: "";
+  grid-area: 1 / 3;
+  width: 6px;
+  height: 6px;
+  align-self: center;
+  border-block-start: 1.5px solid var(--hive-muted);
+  border-inline-end: 1.5px solid var(--hive-muted);
+  transform: rotate(45deg);
+}
+.hive-app .day-brief-heading {
+  display: flex;
+  gap: 2px 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  grid-column: 2;
+  font-size: 15px;
+}
+.hive-app .day-brief-meta { color: var(--hive-muted); font-size: 12px; }
+.hive-app .day-brief-line { grid-column: 2 / -1; white-space: pre-wrap; }
+.hive-app .day-brief-line.muted { color: var(--hive-muted); }
+.hive-app .day-brief-line.overlap { color: var(--hive-accent); font-weight: 600; }

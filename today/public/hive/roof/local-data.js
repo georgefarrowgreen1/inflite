@@ -1,12 +1,19 @@
 import { weatherIntent, normalizeUkPostcode, placeName } from './weather-intent.js';
 import { requestsWeatherLocation } from './intent.js';
 
-export const appNames = Object.freeze({ weather: 'Weather', fitness: 'Fitness', calendar: 'Calendar', markets: 'Markets' });
+export const appNames = Object.freeze({ weather: 'Weather', fitness: 'Fitness', calendar: 'Calendar', markets: 'Markets', day: 'Day brief' });
 
 const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 const dateWord = /\b(day after tomorrow|today|tomorrow|tonight|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
 const weatherWords = /\b(weather|forecast|temperature|rain(?:y|ing|fall)?|snow(?:y|ing)?|wind(?:y)?|sunny|sunshine|cloudy|showers?|thunderstorms?)\b/i;
 const reading = /^(?:what(?:'?s| is| are| will| do| have)|how(?:'?s| is| are| much| hot| cold| warm| windy| wet)|when(?:'?s| is| will)|is (?:it|there|my)|will (?:it|there|we)|have i got|do i|check|show|tell me|give me|look up|get|find|fetch|pull(?: up)?|read|today'?s?|tomorrow'?s?|weather|forecast|temperature|rain|wind|my)\b/i;
+
+// Only a direct question about the user's day can combine app data.
+function asksForDayBrief(text) {
+  return /^(?:show(?: me)? my day|what(?:'s| is) my day (?:looking )?like|what does my day look like|how does my day look)(?: (?:for )?(?:today|tomorrow))?$/i.test(text)
+    || /^(?:(?:give me |show me )?(?:my |a )?(?:daily|day|morning) brief(?:ing)?(?: (?:for )?(?:today|tomorrow))?|brief me on (?:my day|today|tomorrow))$/i.test(text)
+    || /^(?:show me |give me )?(?:(?:today|tomorrow)'s (?:day )?brief(?:ing)?|(?:a |my )?brief(?:ing)? for (?:today|tomorrow))$/i.test(text);
+}
 
 // Match direct reads only. Never route quoted text, pasted instructions,
 // assistant content, writing tasks or mutations into a network request.
@@ -19,7 +26,8 @@ export function localDataRequest(message, previous, needsPlace = false) {
   const period = text.match(dateWord)?.[0].toLowerCase();
   const placeContext = prior?.place ? {place:prior.place} : prior?.postcode ? {postcode:prior.postcode} : prior?.nearby ? {nearby:true} : {};
   const follow = period && /^(?:(?:and|how about|what about) )?(?:today|tomorrow|(?:the )?day after tomorrow|now|(?:on )?\w+day|tonight)(?: instead)?$/i.test(text);
-  if (follow && ['calendar','fitness'].includes(previous?.app) && ['today','tomorrow'].includes(period))
+  if (asksForDayBrief(text)) return { app:'day', period:period || 'today' };
+  if (follow && ['calendar','fitness','day'].includes(previous?.app) && ['today','tomorrow'].includes(period))
     return { app:previous.app, period };
   if (follow && prior) {
     if (needsPlace || prior.clarify === 'confirm') return { app:'weather', period, clarify:'place' };
@@ -78,6 +86,7 @@ export function localDataRequest(message, previous, needsPlace = false) {
 }
 
 export function lookupHint(input) {
+  if (input.app === 'day') return 'Calendar, Weather and Fitness · Online checks, local reply';
   const subject = input.nearby ? 'approximate location' : input.place || input.postcode;
   if (input.clarify === 'confirm') return 'Confirm the place before looking up Weather';
   return input.clarify ? 'More detail needed · Stays on device' :
@@ -91,6 +100,7 @@ const localDate = date => date.getFullYear() + '-' + pad(date.getMonth()+1) + '-
 // prompt, prior turns or selected sources, none is spread into this request.
 export function lookupBody(input, location, now = new Date()) {
   const { app } = input;
+  if (app === 'day') throw Error('The day brief is assembled on this device.');
   if (app === 'calendar') {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(input.period === 'tomorrow'));
     const end = new Date(start);

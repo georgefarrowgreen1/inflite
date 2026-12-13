@@ -613,6 +613,9 @@ let localRun = null, chatEngine = null, activeLookup = null;
 let localEnabled = false, lookupEnabled = false;
 const localTurns = [];
 function showChatMode() {
+  for (const starter of root.querySelectorAll(".welcome [data-starter]")) {
+    starter.hidden = Object.hasOwn(starter.dataset, "localStarter") !== (chatMode === "local");
+  }
   for (const control of root.querySelectorAll("[data-chat-mode]")) {
     control.setAttribute("aria-pressed", String(control.dataset.chatMode === chatMode));
     control.disabled = !!(localRun || state.stream || state.dispatching || state.codingDispatching || weatherLocationRequest || threadSelection);
@@ -640,18 +643,50 @@ function lastVisibleTurn() {
   const web = state.messages.at(-1), last = localTurns.at(-1);
   return last && last.afterId === web?.id ? last : web;
 }
+function openLocalSource(app, date) {
+  const day = date ? (app === "calendar" ? "#date=" : "#day=") + date : "";
+  const path = "/" + app + "/" + day;
+  if (fw) fw.nav.go(path);
+  else window.location.assign(path);
+}
+function dayBriefElement(brief) {
+  const card = node("section", "day-brief");
+  card.append(node("h3", "", brief.title));
+  const list = node("div", "day-brief-list");
+  for (const row of brief.rows) {
+    const source = button("", () => openLocalSource(row.app, brief.date), "day-brief-source");
+    source.title = "Open " + appNames[row.app] + " · " + brief.title;
+    const icon = node("img");
+    icon.src = "/apps/" + row.app + ".svg";
+    icon.alt = "";
+    const heading = node("span", "day-brief-heading");
+    heading.append(node("strong", "", appNames[row.app]));
+    if (row.meta) heading.append(node("span", "day-brief-meta", row.meta));
+    source.append(icon, heading);
+    for (const [index, text] of row.lines.entries()) {
+      const line = node("span", "day-brief-line", text);
+      if (row.unavailable || (index && row.app === "weather")) line.classList.add("muted");
+      if (row.conflict && index) line.classList.add("overlap");
+      source.append(line);
+    }
+    list.append(source);
+  }
+  card.append(list);
+  return card;
+}
 function localMessageElement(turn) {
   const group = node("section", "turn");
   group.dataset.device = turn.id;
   const user = node("article", "message user");
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
-  const reading = turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
+  const reading = turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const badge = node("span", "message-status", turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
   badge.dataset.status = turn.status;
   heading.append(node("span", "assistant-label", "Hive"), badge);
   assistant.append(heading);
-  if (turn.answer) {
+  if (turn.brief) assistant.append(dayBriefElement(turn.brief));
+  else if (turn.answer) {
     const content = node("div", "message-content");
     if (turn.source && turn.answer.includes("\n")) {
       const [title, ...lines] = turn.answer.split("\n");
@@ -662,8 +697,7 @@ function localMessageElement(turn) {
   if (turn.error) assistant.append(node("p", "message-error", turn.error));
   const actions = node("div", "message-actions");
   if (turn.source) {
-    const path = "/" + turn.input.app + "/";
-    const source = button(turn.source, () => fw ? fw.nav.go(path) : window.location.assign(path), "local-source");
+    const source = button(turn.source, () => openLocalSource(turn.input.app), "local-source");
     source.setAttribute("aria-label", "Open InFlite " + turn.source);
     const icon = node("img");
     icon.alt = "";
@@ -682,7 +716,7 @@ function localMessageElement(turn) {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
   }));
-  if (turn.error) actions.append(button("Retry locally", () => {
+  if (turn.error || turn.brief) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", () => {
     if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
     chooseChatMode("local");
     void sendLocal(turn.input, turn);
@@ -724,7 +758,7 @@ async function readLocalApp(input, signal, report) {
       if (fw.session.user.id !== shellOwner || !session.signedIn || !session.available || session.owner !== state.owner)
         throw Error("session");
     },
-    locate: approximateWeatherLocation, signal, report, units: input.app === "weather" ? storage.weatherUnits() : {},
+    locate: approximateWeatherLocation, signal, report, units: ["weather","day"].includes(input.app) ? storage.weatherUnits() : {},
     read: (body, signal, timeout) => {
       ensureEnabled();
       return api("local/data", "POST", body, { signal, timeout });
@@ -742,7 +776,7 @@ async function sendLocal(input, retry) {
     $("prompt").value = "";
     saveDraft(); resizePrompt();
   }
-  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", needsPlace:false });
+  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", brief:null, needsPlace:false });
   const report = progress => {
     if (!disposed && localRun === controller && !controller.signal.aborted) {
       turn.progress = progress;
@@ -768,6 +802,7 @@ async function sendLocal(input, retry) {
     turn.answer = result.text;
     turn.review = result.review;
     turn.source = result.source;
+    turn.brief = result.brief;
     turn.needsPlace = result.needsPlace;
     turn.status = result.partial ? "partial" : "completed";
   } catch (error) {
@@ -778,6 +813,7 @@ async function sendLocal(input, retry) {
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
       input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
       input.app && error.name === "AbortError" ? appNames[input.app] + " took too long to respond. Try again." :
+      input.app === "day" ? "I couldn’t check your day. Try again in a moment." :
       input.app === "weather" ? "I couldn’t load the forecast" + (input.place ? " for " + input.place : "") + ". Try again in a moment." :
       input.app && error.message === "unavailable" ? "I couldn’t load the " + appNames[input.app] + " summary. Please try again later." :
       input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :

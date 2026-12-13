@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.2.2";
-export const NEWS = "Hive can check the forecast for a town, UK postcode or current location again.";
+export const BUILD = "4.3.0";
+export const NEWS = "Ask Hive Local for a day brief with Calendar, Weather and Fitness, including workout clashes.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

@@ -1,12 +1,16 @@
 # Hive workspace and deployment
 
-## Hive Local 4.2.2
+## Hive Local 4.3.0
 
 [Local chat](../hive/quality/local/README.md) can answer direct questions about Weather, Calendar, Fitness and Markets. The browser recognises the request, displays the app in the composer and formats the answer. The administrator-only `POST /hive/api/local/data` endpoint accepts a fixed lookup and requires the current Hive owner marker. It reads the relevant account data without a provider connection, a model download or a stored conversation. A failed lookup never falls back to Web.
 
 For an unqualified weather question, the InFlite shell can supply a read-only snapshot of the selected Weather forecast. The shell checks the active account and app availability. It returns the displayed forecast, including local adjustments, or reconstructs a recent saved forecast for a synced place with Weather’s own code. Hive checks the signed-in owner at `GET /hive/api/session` before displaying the result. No coordinates or conversation text are sent with this check.
 
 Hive uses the place’s local date at question time. It labels daily data saved for 10 minutes or longer and ignores snapshots over an hour old. A request for current conditions also requires a fresh observation. Missing data and explicit location requests use the normal online lookup. A failed session check ends the read.
+
+**Day brief** is available in Local mode. A direct request for today or tomorrow triggers parallel read-only lookups for Calendar, Weather and Fitness. The composer names those sources before Send. Each lookup keeps its existing account checks, cancellation and retry limits. The browser assembles the answer and keeps it out of Writing, Web and synced history. The API accepts only individual app requests.
+
+The device’s calendar date determines the day for all three sources. A timed appointment overlaps a suggested workout if the intervals intersect for a positive duration. All-day events, past suggestions and poor outdoor windows are excluded from this comparison. A missing or incomplete source is labelled. A sign-in change discards the entire result. The source buttons open the requested date in each app. Refreshing replaces the answer in place.
 
 ## Hive 3.0.0
 

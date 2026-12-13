@@ -1,4 +1,4 @@
-# Hive Local 4.2.2
+# Hive Local 4.3.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
@@ -30,10 +30,13 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 
 | Ask in Local | What Hive reads |
 | --- | --- |
+| “Brief me on today” | Upcoming Calendar events, the Weather forecast and the Fitness plan, with a warning if a suggested workout time overlaps a timed event. |
 | “What’s the weather like tomorrow?” | The forecast for the place selected in InFlite Weather, including local adjustments. If it’s unavailable, Hive checks the first synced place online. You can specify a town, a UK postcode or your current location. |
 | “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow’s workout is only shown if the summary includes it. |
 | “What’s on my calendar tomorrow?” | Event titles and times from Calendar and subscriptions for one day on this device. An incomplete schedule is labelled. |
 | “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
+
+Choose **Today’s brief** or **Tomorrow’s brief** from Suggestions in Local chat, or ask “What does my day look like?” Then try “And tomorrow?” Tap any row to see the date in that app. Tap **Refresh brief** to check the same question again. If Fitness has no workout details for a date, Hive says so. If Calendar is incomplete, Hive marks it as partial. Hive never books time or moves workouts.
 
 Ask “Will it rain?” straight after a forecast to keep that day and place, or “What about tomorrow?” after a Calendar, Fitness or Weather answer. If Weather needs a location, a town name on its own stays on this device until you tap **Check Weather**. An explicit request such as “Weather in York” goes directly to Weather.
 

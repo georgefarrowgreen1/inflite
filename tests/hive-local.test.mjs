@@ -139,7 +139,7 @@ test('Hive Local chat uses one bounded prior exchange and protects the model mes
   assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
 });
 
-import { forecastDate, localDataRequest, lookupBody } from '../today/public/hive/roof/local-data.js';
+import { forecastDate, localDataRequest, lookupBody, lookupHint } from '../today/public/hive/roof/local-data.js';
 import { localAppAnswer } from '../today/public/hive/roof/local-answers.js';
 import { localAppData } from '../today/src/hive-local-data.js';
 
@@ -375,4 +375,110 @@ test('Local can use a dated forecast without presenting stale current conditions
     await assert.rejects(localAppAnswer({app:'weather',period:'now'},options), /weather/);
     assert.deepEqual(await load(current,null),{state:'unavailable'});
   }
+});
+
+test('Day briefs require a direct Local request and never create a combined server lookup', () => {
+  const today = {app:'day',period:'today'}, tomorrow = {...today,period:'tomorrow'};
+  for (const text of ['Brief me on today','Show me my day','What does my day look like?', 'Today’s brief','Give me my daily brief'])
+    assert.deepEqual(localDataRequest(text),today,text);
+  for (const text of ['Tomorrow’s brief','What’s my day looking like tomorrow?', 'Brief me on tomorrow','Give me a brief for tomorrow'])
+    assert.deepEqual(localDataRequest(text),tomorrow,text);
+  for (const text of ['Write a morning brief','Summarise my day in a message','“Brief me on today”','Give me my daily brief and book a ride',
+      'What does my day look like next week?', 'A brief history of tomorrow', 'Brief me on today without Calendar', 'What about tomorrow?'])
+    assert.equal(localDataRequest(text),null,text);
+  assert.deepEqual(localDataRequest('And tomorrow?',today),tomorrow);
+  assert.deepEqual(localDataRequest('What’s on my calendar?',tomorrow),{app:'calendar',period:'today'});
+  assert.deepEqual(localDataRequest('What is the weather like in Norwich tomorrow',today),{app:'weather',period:'tomorrow',place:'Norwich'});
+  assert.throws(()=>lookupBody(today),/assembled on this device/);
+  assert.match(lookupHint(today),/Calendar, Weather and Fitness/);
+});
+
+test('A local brief uses the selected Weather day, filters past events and identifies only timed conflicts', async t => {
+  const at = (h,m=0) => +new Date(2026,11,13,h,m);
+  const now = at(7,22);
+  t.mock.timers.enable({apis:['Date'],now});
+  const input = {app:'day',period:'today',prompt:'private'};
+  const lookups = [];
+  let verified = 0;
+  const events = [
+    {title:'Holiday',allDay:true}, {title:'Early start',start:at(6),end:now},
+    {title:'Breakfast',start:at(7),end:at(9)}, {title:'Lunch',start:at(10,30),end:at(11)},
+  ];
+  const options = {
+    signal:new AbortController().signal, units:{temp:'f'},locate:assert.fail,
+    weather:async()=>({state:'ready',place:'North Walsham',timezone:'Europe/London',fetchedAt:new Date(now-900000).toISOString(),
+      days:[{date:'2026-12-13',condition:'Light rain',highC:11,lowC:5,precipitationChance:65}]}),
+    verify:async()=>{verified++;},
+    read: async body => {
+      lookups.push(body);
+      if (body.app === 'calendar') return {state:'ready',events};
+      return {state:'ready',day:'2026-12-13',kind:'session',session:{name:'Endurance ride',secs:5400},window:{start:at(9),end:at(10,30)}};
+    },
+  };
+  const result = await localAppAnswer(input,options);
+  assert.equal(verified,1);
+  assert.deepEqual(lookups,[{app:'calendar',date:'2026-12-13',from:at(0),to:at(24)},{app:'fitness'}]);
+  assert.deepEqual(result.brief.rows.map(row=>row.app),['calendar','weather','fitness']);
+  assert.match(result.text,/Today · Sun 13 Dec[\s\S]*All day +Holiday[\s\S]*Now +Breakfast[\s\S]*10:30 +Lunch/);
+  assert.match(result.text,/Saved[\s\S]*North Walsham · Light rain[\s\S]*52°F \/ 41°F · 65% rain/);
+  assert.match(result.text,/Endurance ride · 1 h 30 min[\s\S]*09:00–10:30/);
+  assert.doesNotMatch(result.text,/private|overlaps|Early start|free/i);
+  events.push({title:'Review',start:at(9,30),end:at(10)});
+  const conflict = await localAppAnswer(input,options);
+  assert.match(conflict.text,/09:00–10:30 overlaps Review/);
+  assert.equal(conflict.brief.rows[2].conflict,true);
+  assert.equal(conflict.brief.rows[0].meta,'+1 more');
+});
+
+test('A brief respects the device date across time zones and labels incomplete or missing sources', async t => {
+  const now = +new Date(2026,11,13,23,30);
+  t.mock.timers.enable({apis:['Date'],now});
+  const input = {app:'day',period:'tomorrow'};
+  const data = {
+    weather:{state:'ready',place:'Auckland',timezone:'Pacific/Auckland',fetchedAt:new Date(now).toISOString(),
+      days:[{date:'2026-12-14',condition:'Cloudy',highC:18,lowC:10},{date:'2026-12-15',condition:'Sunny',highC:23,lowC:14}]},
+    calendar:{state:'ready',events:[],partial:true},
+    fitness:{state:'ready',kind:'session',day:'2026-12-13',session:{name:'Today ride'},next:{day:'2026-12-14',name:'Recovery'}},
+  };
+  const options = {signal:new AbortController().signal,read:async ({app})=>data[app]};
+  const result = await localAppAnswer(input,options);
+  assert.match(result.text,/Tomorrow · Mon 14 Dec[\s\S]*Partial[\s\S]*Cloudy[\s\S]*Recovery/);
+  assert.doesNotMatch(result.text,/Today ride|Sunny|No events/);
+  data.weather.timezone = 'Invalid';
+  data.fitness.next.day = '2026-12-16';
+  const missing = await localAppAnswer(input,options);
+  assert.match(missing.text,/Couldn’t check Weather/);
+  assert.doesNotMatch(missing.text,/Recovery|Today ride|rest day/);
+  data.calendar = {state:'unavailable'};
+  data.fitness = null;
+  await assert.rejects(localAppAnswer(input,options),/unavailable/);
+});
+
+test('A brief discards all results on access loss or cancellation and aborts outstanding requests', async () => {
+  const input = {app:'day',period:'today'};
+  for (const error of [Object.assign(Error('expired'),{status:401}),Object.assign(Error('changed'),{accountChanged:true}),Error('lookups')]) {
+    const controller = new AbortController();
+    const calls = [];
+    await assert.rejects(localAppAnswer(input,{signal:controller.signal,read:async ({app},signal)=>{
+      calls.push(signal);
+      if (app === 'weather') throw error;
+      return {state:'ready',events:[{title:'Private appointment',allDay:true}]};
+    }}),error);
+    assert.equal(calls.length,3);
+    assert.ok(calls.every(signal=>signal.aborted));
+  }
+  const controller = new AbortController();
+  await assert.rejects(localAppAnswer(input,{signal:controller.signal,read:async ()=>{
+    controller.abort();
+    return {state:'ready',events:[]};
+  }}),{name:'AbortError'});
+});
+
+test('Local Fitness only exposes a valid suggested workout interval for a session', async () => {
+  const start = Date.now(), end = start + 3600000;
+  const load = (best,kind='session') => localAppData({app:'fitness'},{read:async()=>({cards:{fitness:{state:'ok',kind,best}}})});
+  assert.deepEqual((await load({start,end,extra:'unrelated'})).window,{start,end});
+  for (const bad of [{start,end:start},{start:end,end:start},{start,end,poor:true},{start},{start:String(start),end},null])
+    assert.equal((await load(bad)).window,null);
+  assert.equal((await load({start,end},'rest')).window,null);
 });
