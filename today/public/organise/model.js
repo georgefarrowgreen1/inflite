@@ -34,3 +34,82 @@ export function pathOf(r) {
  }
  return `/${r.app}/`;
 }
+
+export function checklistState(note) {
+ const total=note.checklist?.length ?? note.checkCount ?? 0;
+ const done=note.checklist?.filter(item=>item.done).length ?? note.doneCount ?? 0;
+ return {total,done,remaining:total-done};
+}
+
+// Same-value suggestions only. A family can legitimately share a number.
+export function matchingContacts(rows) {
+ const keys=new Map(),matches=new Map();
+ for(const row of rows) {
+  if(row.chatOnly)continue;
+  const email=row.email?.trim().toLowerCase(), phone=row.phone?.replace(/[\s().-]/g,'');
+  for(const [field,value] of [['email',email],['phone',/^\+?\d{7,15}$/.test(phone)&&phone]]){
+   if(!value)continue;
+   const key=field+':'+value,prior=keys.get(key);
+   if(!prior){keys.set(key,row);continue}
+   if(prior.id===row.id)continue;
+   for(const person of [prior,row]){
+    if(!matches.has(person.id))matches.set(person.id,new Set());
+    matches.get(person.id).add(person[field]);
+   }
+  }
+ }
+ return matches;
+}
+
+export function monthStep(day,n){
+ const d=new Date(day+'T12:00:00'), wanted=d.getDate();
+ d.setDate(1);d.setMonth(d.getMonth()+n+1);d.setDate(0);
+ d.setDate(Math.min(wanted,d.getDate()));
+ return localDay(d);
+}
+
+// The editor keeps in-progress date fields as local strings. Project them for
+// the agenda without changing the draft or a saved record it was based on.
+export function calendarDraft(v){
+ if(!v.formDraft)return v;
+ if(v.allDay){
+  if(!validCalendarDay(v.firstDay))return v;
+  const last=validCalendarDay(v.lastDay)&&v.lastDay>=v.firstDay?v.lastDay:v.firstDay;
+  return {...v,startDate:v.firstDay,endDate:addDays(last,1)};
+ }
+ const start=Date.parse(v.startLocal),end=Date.parse(v.endLocal);
+ if(!Number.isFinite(start))return v;
+ return {...v,start,end:end>start?end:start+1};
+}
+
+// Treat intervals as half-open. Reminders and expected arrivals are points,
+// while a dated booking or a timed workout actually occupies the calendar.
+const timed=v=>!v.allDay && Number.isFinite(v.start) && Number.isFinite(v.end) &&
+ v.end>v.start && !['reminders','chats'].includes(v.source?.app);
+export function overlappingEvents(rows){
+ const ids=new Set();
+ let longest;
+ for(const row of rows.filter(timed).sort((a,b)=>a.start-b.start)){
+  if(longest && row.start<longest.end){ids.add(row.id);ids.add(longest.id)}
+  if(!longest||row.end>longest.end)longest=row;
+ }
+ return ids;
+}
+export function timeOptions(rows,day,minutes,now=Date.now()){
+ if(!validCalendarDay(day)||![30,60,90].includes(minutes))return [];
+ const quarter=15*60000,length=minutes*60000;
+ const open=new Date(day+'T08:00:00').getTime(),close=Math.min(finalInstant,new Date(day+'T18:00:00').getTime());
+ const upcoming=Math.max(open,now,0),options=[];
+ const busy=rows.filter(timed).sort((a,b)=>a.start-b.start);
+ let start=open+Math.ceil((upcoming-open)/quarter)*quarter;
+ // One suggestion per gap, with several choices for a long free stretch.
+ for(const event of [...busy,{start:close,end:close}]){
+  if(event.end<=start)continue;
+  const until=Math.min(event.start,close);
+  for(let t=start;t+length<=until;t+=2*3600000)
+   options.push({start:t,end:t+length});
+  start=Math.max(start,open+Math.ceil((event.end-open)/quarter)*quarter);
+  if(start+length>close)break;
+ }
+ return options;
+}

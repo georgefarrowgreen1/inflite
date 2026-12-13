@@ -12,7 +12,7 @@
 .m-mail .ml-search { margin: 4px 0 var(--ml-gap); }
 .m-mail .ml-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--ml-gap); }
 .m-mail .ml-chips:empty { display: none; }
-.m-mail .ml-chips .ifl-chip::after { content: "✕"; margin-left: 6px; opacity: .7; }
+.m-mail .ml-chips .ifl-chip::after { position:static; content: "✕"; margin-left: 6px; opacity: .7; }
 .m-mail .ml-out { display: grid; gap: 6px; margin: 0 0 var(--ml-gap); }
 .m-mail .ml-out[hidden] { display: none; }
 .m-mail .ml-sending { border-radius: var(--ifl-radius-row, 16px); background: var(--ifl-surface-2, var(--glass-ctl)); }
@@ -127,3 +127,10 @@
 .m-mail .ml-wrap.selected .ml-row { box-shadow: inset 3px 0 var(--tint-text); }
 .m-mail .ml-search:focus-within { border-color: var(--tint-text); }
 @media (hover:hover) { .m-mail .ml-wrap:not(.selected) .ml-row:hover { background: var(--ifl-surface-2); } }
+
+/* In-place refinements use the same mailbox search as Return. */
+.m-mail .ml-refine:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 var(--ml-gap); }
+.m-mail .ml-refine button { text-align:center; flex:1 1 54px; min-height:44px; max-width:132px; padding:7px 5px; font:inherit; font-weight:580; font-size:13px; border:1px solid var(--ifl-glass-line); color:inherit; border-radius:24px; background:var(--ifl-glass-control); cursor:pointer; }
+.m-mail .ml-refine button[aria-pressed=true] { background:var(--acc-fill); color:var(--on-acc); border-color:transparent; }
+.m-mail .ml-refine button:focus-visible { outline:2px solid var(--tint-text); outline-offset:2px; }
+.m-mail .ml-chips .ifl-chip { min-height:44px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }

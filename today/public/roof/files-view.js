@@ -1,62 +1,49 @@
 // Presentational InFlite Files. Account data and all operations belong to the
 // injected controller/service. This view never imports an app or fetches a URL.
 import { formatFileSize as size, icon } from './ui.js';
+import { fileType, fileTypes, fileText as clean } from './files-metadata.js';
 // Most file controls use the same glyphs as the shell. Keep only the shapes
 // specific to Files here, and reuse a template for each frequently drawn row.
 const customPaths = {
-  folder: ['M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z'],
-  preview: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
-  audio: ['M9 18V5l10-2v13', 'M9 15c-6-2-6 7 0 4m10-6c-6-2-6 7 0 4'],
-  cloud: ['M6 19a5 5 0 1 1 1-10 6 6 0 0 1 12-1 5 5 0 0 1-1 11Z'],
-  retry: ['M20 9a8 8 0 1 0 0 6M20 3v6h-6'],
-  move: ['M3 8h7l2 2h9v10H3Z', 'M15 2v6m-3-3 3-3 3 3'],
-  copy: ['M8 8h13v13H8Z', 'M16 8V3H3v13h5'],
-  restore: ['M4 9a8 8 0 1 1 0 6M4 3v6h6']
+  __proto__:null,
+  folder: 'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+  preview: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  audio: 'M9 18V5l10-2v13M9 15c-6-2-6 7 0 4m10-6c-6-2-6 7 0 4',
+  cloud: 'M6 19a5 5 0 1 1 1-10 6 6 0 0 1 12-1 5 5 0 0 1-1 11Z',
+  copy: 'M8 8h13v13H8ZM16 8V3H3v13h5',
 };
-const sharedGlyphs = new Set(['file','image','search','grid','list','more','back','up','upload','plus','info','download','open','share','clock','check','star','chev','x','pen','trash']);
-const aliases = { apps:'grid', chevron:'chev', close:'x', edit:'pen', delete:'trash' };
+const aliases = { __proto__:null, retry:'refresh',restore:'refresh',move:'folder', rename:'pen','open-file':'open','download-file':'download','forward-file':'share', apps:'grid', chevron:'chev', close:'x', edit:'pen', delete:'trash' };
 const iconTemplates = new Map();
-const clean = (value, max = 255) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
 const actionOK = action => action && /^[a-z][a-z0-9-]{0,47}$/.test(action.id || '') && action.enabled !== false && typeof action.label === 'string';
-export { clean as cleanFileText };
 export const eligibleActions = item => Array.isArray(item?.actions) ? item.actions.filter(actionOK).slice(0, 12) : [];
-const GLYPHS = { rename: 'edit', 'open-file': 'open', 'download-file': 'download', 'forward-file': 'share' };
 let dateFormat;
 const date = value => {
   if (!Number.isFinite(value) || value < 0 || value > 864e13) return '—';
   dateFormat ||= new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   return dateFormat.format(value);
 };
-export const fileGlyph = item => item?.kind === 'folder' ? 'folder' : item?.category === 'image' || item?.mime?.startsWith('image/') ? 'image' : item?.category === 'audio' || item?.mime?.startsWith('audio/') ? 'audio' : 'file';
+const fileGlyph = item => ({folder:'folder',images:'image',audio:'audio'})[fileType(item)] || 'file';
 function fileKind(item) {
-  if (item?.kind === 'folder') return 'Folder';
-  if (item?.category === 'route' || /\.gpx$/i.test(item?.name || '')) return 'GPX route';
-  if (item?.category === 'workout' || /\.(fit|zwo)$/i.test(item?.name || '')) return 'Workout file';
-  const type = clean(item?.mime, 100).toLowerCase(), known = { 'text/plain': 'Text document', 'text/csv': 'CSV document', 'application/json': 'JSON document', 'application/pdf': 'PDF document' };
-  if (known[type]) return known[type];
-  if (fileGlyph(item) === 'image') return 'Image';
-  if (fileGlyph(item) === 'audio') return 'Audio file';
-  const extension = /\.([a-z0-9]{1,8})$/i.exec(item?.name || '')?.[1];
+  const label={folder:'Folder',routes:'GPX route',workouts:'Workout file',images:'Image',audio:'Audio file',pdf:'PDF document'}[fileType(item)]
+    || {'text/plain':'Text document','text/csv':'CSV document','application/json':'JSON document'}[item.mime];
+  if(label)return label;
+  const extension = /\.([a-z0-9]{1,8})$/i.exec(item.name)?.[1];
   return extension ? `${extension.toUpperCase()} file` : 'File';
 }
 export const fileDetailsSignature = item => item ? JSON.stringify([item.key, item.version, item.name, item.kind, item.mime, item.size, item.modifiedAt, item.sourceLabel, item.source?.kind, item.primaryAction,
   eligibleActions(item).map(action => [action.id, action.label, action.icon, !!action.destructive, !!action.primary])]) : '';
 
 export function filesIcon(name, doc = document) {
-  const requested = Object.hasOwn(GLYPHS,name) ? GLYPHS[name] : name;
-  const shared = Object.hasOwn(aliases,requested) ? aliases[requested] : requested;
-  const key = Object.hasOwn(customPaths,requested) || sharedGlyphs.has(shared) ? requested : 'file';
+  const key = aliases[name] || name;
   if (iconTemplates.has(key)) return iconTemplates.get(key).cloneNode(true);
-  let svg;
-  if (!Object.hasOwn(customPaths,key) && globalThis.document && globalThis.IFL?.glyph) svg = icon(sharedGlyphs.has(shared) ? shared : 'file').firstElementChild;
-  if (!svg) {
-    svg = doc.createElementNS('http://www.w3.org/2000/svg','svg');
-    for (const [attribute,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'})) svg.setAttribute(attribute,value);
-    for (const d of customPaths[key] || ['M6 3h8l4 4v14H6Z']) {
-      const path=doc.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',d);svg.append(path);
-    }
+  const d=customPaths[key],svg=icon(d?'file':key).firstElementChild;
+  if(!svg)return key==='file'?doc.createElementNS('http://www.w3.org/2000/svg','svg'):filesIcon('file',doc);
+  if(d){
+    const path=doc.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',d);svg.replaceChildren(path);
   }
-  svg.setAttribute('width','20');svg.setAttribute('height','20');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.setAttribute('data-icon',key);
+  svg.setAttribute('data-icon',key);
+  svg.setAttribute('aria-hidden','true');
   iconTemplates.set(key,svg);return svg.cloneNode(true);
 }
 
@@ -101,7 +88,9 @@ export function createFilesView(root, { ui, ...callbacks }) {
   const up = button('Enclosing folder', 'up', () => call('onUp'), 'ifx-icon-button');
   const breadcrumbs = el('ol', { class: 'ifx-breadcrumbs', 'aria-label': 'Folder path' });
   const query = el('input', { type: 'search', placeholder: 'Search files', maxlength: 160, autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Search files' });
-  const search = el('label', { class: 'ifx-search' }, filesIcon('search', doc), query);
+  const type = el('select', { class:'ifx-type', 'aria-label':'Filter by file type' });
+  for (const [value, text] of Object.entries(fileTypes)) type.append(el('option', { value, text }));
+  const search = el('div', { class: 'ifx-search' }, filesIcon('search', doc), query, type);
   const upload = button('Upload', 'upload', () => call('onUpload'), 'ifx-button is-primary');
   const newFolder = button('New folder', 'plus', () => call('onNewFolder'));
   const selecting = button('Select files', 'check', () => call('onSelectionMode'));
@@ -133,6 +122,7 @@ export function createFilesView(root, { ui, ...callbacks }) {
   const drop = el('div', { class: 'ifx-drop', hidden: true, 'aria-hidden': 'true' }, filesIcon('upload', doc), el('b', { text: 'Upload to this folder' }));
   root.replaceChildren(locations, main, drop);
   listen(query, 'input', () => call('onSearch', query.value));
+  listen(type, 'change', () => call('onType',type.value));
   listen(sort, 'change', () => call('onSort', sort.value));
   listen(items, 'focusin', event => {
     if (!event.target.closest?.('.ifx-file-main')) return;
@@ -166,16 +156,20 @@ export function createFilesView(root, { ui, ...callbacks }) {
     root.dataset.details = String(model.details !== false);
     list.setAttribute('aria-pressed', String(root.dataset.fileView === 'list')); grid.setAttribute('aria-pressed', String(root.dataset.fileView === 'grid'));
     details.setAttribute('aria-pressed', String(model.details !== false));
-    if (query.value !== String(model.query || '')) query.value = String(model.query || '');
+    if (query.value.trim() !== model.query) query.value = model.query || '';
     query.setAttribute('aria-label', `Search ${clean(model.locationName, 100) || 'files'}`);
+    type.value = model.type || 'all';
+    type.dataset.filtered = String(type.value !== 'all');
     sort.value = ['name', 'modified', 'size'].includes(model.sort) ? model.sort : 'name';
     upload.hidden = model.capabilities?.upload !== true; newFolder.hidden = model.capabilities?.newFolder !== true;
     up.disabled = !model.parentLocation; details.disabled = !model.selection;
     selecting.hidden=!(model.items||[]).some(item=>item.source?.kind==='drive');selecting.setAttribute('aria-pressed',String(!!model.selecting));
     selecting.setAttribute('aria-label',model.selecting?'Finish selection':'Select files');selecting.querySelector('span').textContent=model.selecting?'Done':'Select';
     bulk.hidden=!model.selecting;
-    const bulkNext=JSON.stringify([model.selectedKeys?.length||0,model.bulkActions||[]]);
-    if(bulkNext!==bulkSignature){bulkSignature=bulkNext;bulk.replaceChildren(el('span',{role:'status',text:`${model.selectedKeys?.length||0} selected`}),button('Select this page','check',()=>call('onSelectAll'),'ifx-button','Select all'),button('Clear selection','close',()=>call('onClearSelection'),'ifx-button','Clear'),...(model.bulkActions||[]).map(action=>button(action.label,action.icon||action.id,()=>call('onBulk',action.id))));}
+    const keys = new Set(model.selectedKeys);
+    const total = size(model.selectedBytes, '');
+    const bulkNext=JSON.stringify([keys.size,total,model.bulkActions||[]]);
+    if(bulkNext!==bulkSignature){bulkSignature=bulkNext;bulk.replaceChildren(el('span',{role:'status',text:`${keys.size} selected${total?' · '+total:''}`}),button('Select this page','check',()=>call('onSelectAll'),'ifx-button','Select all'),button('Clear selection','close',()=>call('onClearSelection'),'ifx-button','Clear'),...(model.bulkActions||[]).map(action=>button(action.label,action.icon||action.id,()=>call('onBulk',action.id))));}
     for(const control of [selecting,...bulk.querySelectorAll('button')])control.setAttribute('aria-disabled',String(model.status!=='ready'));
     const placeKeys = new Set(); let placePosition = locationList.firstElementChild;
     for (const location of (Array.isArray(model.locations) ? model.locations : []).slice(0, 12)) {
@@ -229,7 +223,7 @@ export function createFilesView(root, { ui, ...callbacks }) {
       record.item = item;
       const selected = model.selecting ? (model.selectedKeys || []).includes(item.key) : model.selection === item.key;
       record.node.dataset.selected = String(selected);
-      record.node.dataset.selecting=String(!!model.selecting);record.checkbox.hidden=!model.selecting||item.source?.kind!=='drive';record.checkbox.checked=(model.selectedKeys||[]).includes(item.key);record.checkbox.setAttribute('aria-disabled',String(model.status!=='ready'));record.checkbox.setAttribute('aria-label',`Include ${clean(item.name)} in selection`);record.node.draggable=model.status==='ready'&&item.source?.kind==='drive'&&!item.trashedAt;
+      record.node.dataset.selecting=String(!!model.selecting);record.checkbox.hidden=!model.selecting||item.source?.kind!=='drive';record.checkbox.checked=keys.has(item.key);record.checkbox.setAttribute('aria-disabled',String(model.status!=='ready'));record.checkbox.setAttribute('aria-label',`Include ${clean(item.name)} in selection`);record.node.draggable=model.status==='ready'&&item.source?.kind==='drive'&&!item.trashedAt;
       record.node.dataset.kind = item.kind === 'folder' ? 'folder' : 'file';
       record.node.dataset.favourite = String(!!item.favourite);
       record.name.textContent = clean(item.name); record.name.title = clean(item.name);
@@ -249,11 +243,12 @@ export function createFilesView(root, { ui, ...callbacks }) {
     if (oldActive && !oldActive.isConnected && values.length) records.get(values[Math.max(0, Math.min(oldIndex, values.length - 1))].key)?.select.focus({ preventScroll: true });
     const loading = model.status === 'loading';
     results.setAttribute('aria-busy', String(loading));
-    status.textContent = loading ? 'Loading files…' : `${values.length} ${values.length === 1 ? 'item' : 'items'}${model.page > 1 || model.cursor ? ` · Page ${model.page || 1}` : ''}`;
+    const count=type.value==='all'?(values.length===1?'item':'items'):'of '+model.unfilteredCount+' shown';
+    status.textContent = loading ? 'Loading files…' : values.length+' '+count+(model.page>1||model.cursor?' · Page '+model.page:'');
     notices.replaceChildren(...(Array.isArray(model.notices) ? model.notices : []).slice(0, 6).map(notice => el('div', { class: 'ifx-notice' }, el('p', { text: clean(notice.text, 240) }),
       ...(Array.isArray(notice.actions) ? notice.actions : []).filter(action => action.enabled !== false).slice(0, 3).map(action => button(clean(action.label, 80), action.icon || 'chevron', () => call('onNotice', notice, action.id))))));
     message.hidden = values.length > 0 && model.status !== 'error';
-    message.firstElementChild.textContent = model.status === 'error' ? clean(model.error, 240) || 'Files couldn’t be loaded. Try again.' : loading ? 'Your files will appear here.' : model.query ? `No files match “${clean(model.query, 160)}”.` : model.emptyMessage || 'This folder is empty.';
+    message.firstElementChild.textContent = model.status === 'error' ? clean(model.error, 240) || 'Files couldn’t be loaded. Try again.' : loading ? 'Your files will appear here.' : type.value!=='all' ? 'No matches. Try All types.' : model.query ? `No files match “${clean(model.query, 160)}”.` : model.emptyMessage || 'This folder is empty.';
     retry.hidden = model.status !== 'error'; headings.hidden = !values.length || root.dataset.fileView === 'grid'; pager.hidden = !model.cursor && !(model.page > 1); previous.disabled = loading || !(model.page > 1); more.disabled = loading || !model.cursor; pageNumber.textContent = `Page ${model.page || 1}`;
     inspector.hidden = model.details === false;
     const selected = values.find(item => item.key === model.selection);

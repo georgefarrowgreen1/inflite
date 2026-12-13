@@ -14,6 +14,7 @@ test('Files filtering and sorting use actual names, types, sizes and sources',as
  const {filterWorkspaceFiles:filter}=await fileModule;
  const files=[file({id:'a',name:'Résumé.pdf',source:'Maya',size:200,modifiedAt:20}),file({id:'b',app:'fitness',name:'Norwich.gpx',mime:'application/gpx+xml',size:100,modifiedAt:30}),file({id:'c',app:'fitness',name:'Endurance.fit',mime:'application/vnd.ant.fit',size:300,modifiedAt:10}),file({id:'d',app:'chats',name:'Ride.png',mime:'image/png',size:80,modifiedAt:15})];
  assert.deepEqual(filter(files,{query:'resume maya'}).map(f=>f.id),['a']);assert.deepEqual(filter(files,{type:'routes'}).map(f=>f.id),['b']);assert.deepEqual(filter(files,{type:'workouts'}).map(f=>f.id),['c']);assert.deepEqual(filter(files,{source:'chats',type:'images'}).map(f=>f.id),['d']);assert.deepEqual(filter(files,{sort:'size'}).map(f=>f.id),['c','a','b','d']);assert.deepEqual(filter(files).map(f=>f.id),['b','a','d','c']);
+ assert.deepEqual(filter(files,{type:'pdf'}).map(f=>f.id),['a']);
  const opaqueMedia=[file({id:'image',mime:'application/octet-stream',category:'image'}),file({id:'audio',mime:'application/octet-stream',category:'audio'})];assert.deepEqual(filter(opaqueMedia,{type:'images'}).map(f=>f.id),['image']);assert.deepEqual(filter(opaqueMedia,{type:'audio'}).map(f=>f.id),['audio']);
 });
 test('transient Chat metadata is reconciled on recall and conversation switch, including saved command callbacks',async()=>{

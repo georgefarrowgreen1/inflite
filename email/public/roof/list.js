@@ -18,17 +18,42 @@ export function view(el, ctx) {
   // (the rows last built for each list, by what they show: a switch back to a place whose rows haven't changed puts the
   // same rows back, none built again; the six most recent kept)
   const built = new Map();
+  let applied = "", filters = new Set(), submitted = "";
+  const together = text => [text.trim(), ...filters].filter(Boolean).join(" ");
   const field = ui.field({ type: "search", placeholder: "Search Mail", label: "Search Mail",
-    onInput: (v) => { typed = v; if (!v.trim() && store.get().query) search(""); else draw(); },
-    onEnter: (v) => search(v) });
+    onInput: (v) => { typed = v; if (!v.trim() && submitted) search(together("")); else draw(); },
+    onEnter: (v) => search(together(v)) });
   field.classList.add("ml-search");
   field.hidden = true;
-  field.input.addEventListener("blur", () => { if (!typed && !store.get().query) field.hidden = true; });
-  field.input.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
+  field.input.maxLength = 300;
+  const refinements = ui.el("div", {class:"ml-refine",role:"group","aria-label":"Narrow search",hidden:true});
+  const buttons = logic.quickSearch.map(([code,label]) => {
+    const b = ui.el("button",{type:"button",text:label,"aria-pressed":"false"});
+    b.addEventListener("click", () => {
+      const parts=logic.searchParts(together(typed));
+      if (parts.filters.has(code)) parts.filters.delete(code);
+      else {
+        if (code.startsWith("has:")) parts.filters.delete(code==="has:pdf" ? "has:attachment" : "has:pdf");
+        parts.filters.add(code);
+      }
+      search([parts.text,...parts.filters].filter(Boolean).join(" "));
+    });
+    refinements.append(b);
+    return [code,b];
+  });
+  function dismissIdle() {
+    if (!typed && !store.get().query && field.input!==doc.activeElement && !refinements.contains(doc.activeElement))
+      field.hidden=refinements.hidden=true;
+  }
+  field.input.addEventListener("focus", () => { field.hidden=false; refinements.hidden=store.get().box==="drafts"; });
+  for (const part of [field,refinements]) part.addEventListener("focusout",()=>queueMicrotask(dismissIdle));
+  // Keep the field open on touch browsers where tapping a button never focuses it.
+  refinements.addEventListener("pointerdown", e=>{ if(e.target.closest("button")) e.preventDefault(); });
+  for (const part of [field,refinements]) part.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.isComposing || event.keyCode===229) return;
     event.preventDefault();
     search("");
-    field.hidden = true;
+    field.hidden = refinements.hidden = true;
     field.input.blur();
     if (searchOpener?.isConnected) searchOpener.focus({ preventScroll: true });
   });
@@ -39,12 +64,21 @@ export function view(el, ctx) {
   const foot = ui.el("div", { class: "ml-foot" });
   const sentinel = ui.el("div", { class: "ml-end", "aria-hidden": "true" });
   const reminders = ui.el("div", {class:"ml-reminders"});
-  el.append(field, chips, box, reminders, rows, foot, sentinel);
+  el.append(field, refinements, chips, box, reminders, rows, foot, sentinel);
 
+  function adopt(value) {
+    const parts=logic.searchParts(value);
+    applied=value; filters=parts.filters;
+    field.input.value=typed=submitted=parts.text;
+    if(value) field.hidden=false;
+  }
   function search(q) {
-    q = String(q || "").trim().slice(0, 300);
-    typed = q;
-    field.input.value = q;
+    q = String(q || "").trim();
+    if (q.length>300 || (q.match(/[\w]+:("[^"]*"|\S+)|"[^"]*"|\S+/g)||[]).length>10) {
+      fw.toast("Shorten your search to 10 terms and 300 characters, including filters.");
+      return;
+    }
+    adopt(q);
     if (q === store.get().query) return draw();
     store.set({ query: q }, "search");
     actions.load();
@@ -148,10 +182,10 @@ export function view(el, ctx) {
 
   function drawRows(s) {
     const L = s.list;
-    const filter = typed.trim() && typed.trim() !== s.query ? typed.trim().toLowerCase() : "";
+    const filter = typed.trim() && typed.trim() !== submitted ? typed.trim().toLowerCase() : "";
     const list = filter ? L.rows.filter((t) => [t.subject, t.snippet, t.latest?.snippet, ...(t.people || []).flatMap((p) => [p.name, p.email])].some((x) => String(x || "").toLowerCase().includes(filter))) : L.rows;
     // (the day too: "Today" and "Yesterday" are said again after midnight even if nothing else changed)
-    const sig = JSON.stringify([logic.startOfDay(Date.now()), s.layout, s.threadId, s.lens, s.query, filter, L.followups?.length, list.length ? 0 : L.loading, L.err, list.length && list.map((t) => [t.id, t.date, t.unread, t.starred, t.snoozeUntil, t.done, t.trashed, t.count, t.subject, t.category, t.matchedFiles])]);
+    const sig = JSON.stringify([logic.startOfDay(Date.now()), s.layout, s.threadId, s.lens, s.box, s.address, s.filter, s.query, filter, L.followups?.length, list.length ? 0 : L.loading, L.err, list.length && list.map((t) => [t.id, t.date, t.unread, t.starred, t.snoozeUntil, t.done, t.trashed, t.count, t.subject, t.snippet, t.latest?.snippet, t.people, t.atts, t.category, t.matchedFiles])]);
     if (sig === shownSig) return;
     shownSig = sig;
     offSwipe.reset();
@@ -201,7 +235,9 @@ export function view(el, ctx) {
   function draw() {
     if (ctx.canRead?.() === false) return;
     const s = store.get();
-    if (field.input.value !== typed && doc.activeElement !== field.input) field.input.value = typed = s.query;
+    if (applied!==s.query) adopt(s.query || "");
+    refinements.hidden=field.hidden || s.box==="drafts";
+    for (const [code,b] of buttons) b.setAttribute("aria-pressed",String(filters.has(code)));
     const viewKey = JSON.stringify([s.box, s.lens, s.filter, s.address, s.query, typed, s.layout, s.threadId]);
     const restoreRow = viewKey === shownView ? ui.rememberVisibleRow?.(rows, ".ml-row", ({ dataset }) => dataset.thread || dataset.draft) : null;
     shownView = viewKey;
@@ -220,8 +256,9 @@ export function view(el, ctx) {
     shownView = "";
     alts = { q: null, found: null };
     shownSig = "";
-    typed = field.input.value = "";
-    field.hidden = true;
+    adopt("");
+    field.hidden = refinements.hidden = true;
+    for(const [,b] of buttons) b.setAttribute("aria-pressed","false");
     searchOpener = null;
     for (const part of [chips, box, reminders, rows, foot]) part.replaceChildren();
   }

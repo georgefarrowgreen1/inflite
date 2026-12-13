@@ -452,3 +452,24 @@ test('an opened PDF can turn pages offline without retaining private file bytes 
   await t.clean();
  }finally{await t.ctx.close()}
 });
+
+for(const width of [320,390,1440])test('Everyday Files limits bulk actions to the type on screen at '+width,async()=>{
+ const t=await open(width);
+ try{
+  const {page}=t, type=page.getByLabel('Filter by file type');
+  await type.selectOption('documents');
+  await page.getByRole('button',{name:'Select Cycling',exact:true}).waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Select files',exact:true}).click();
+  await page.getByRole('button',{name:'Select this page',exact:true}).click();
+  const count=page.locator('.ifx-bulk [role=status]');
+  await page.waitForFunction(()=>document.querySelector('.ifx-bulk [role=status]')?.textContent.startsWith('2 selected'));
+  assert.match(await count.textContent(),/2 selected · 96/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await t.clean();
+  if(process.env.APP_SHOTS&&width===390)await page.screenshot({path:process.env.APP_SHOTS+'/files.png'});
+  await type.selectOption('folder');
+  await page.getByRole('button',{name:'Select Cycling',exact:true}).waitFor();
+  assert.match(await count.textContent(),/^0 selected/);
+  assert.equal(await page.getByRole('button',{name:'Select Training notes.txt',exact:true}).count(),0);
+ }finally{await t.ctx.close()}
+});

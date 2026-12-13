@@ -1,18 +1,17 @@
 // Account-lived Files service: private Drive writes and app-owned virtual files.
 // Explorer selection is local to each reader; only safe metadata is indexed.
 import { createAppFilesIndex } from "./files-apps.js";
-import { filterWorkspaceFiles, fileText } from "./files-metadata.js";
+import { filterWorkspaceFiles, fileText, driveId, fileOperationId as operation, mediaPreview, textPreview } from "./files-metadata.js";
 import { filesLocation } from "./files-location.js";
 
-const ID = /^[A-Za-z0-9_-]{32}$/, MAX_FILE = 25 * 1024 * 1024;
-const PREVIEW = /^(?:image\/(?:png|jpeg|gif|webp|avif)|audio\/(?:mpeg|mp4|ogg|wav|webm|aac|flac)|text\/(?:plain|csv)|application\/(?:json|pdf))$/;
+const MAX_FILE = 25 * 1024 * 1024;
 const abort = () => new DOMException("This Files operation was released", "AbortError");
 const label = (id, text, icon = id, other = {}) => ({ id, label: text, icon, ...other });
 const keyOf = node => "drive:" + node.id;
 const appKey = file => `app:${file.app}:${file.id}`;
-const operation = () => crypto.randomUUID().replace(/-/g, "");
 const valid = fn => { try { return !fn || fn() !== false; } catch (_) { return false; } };
-const previewable = node => !node.trashedAt && node.status === "ready" && PREVIEW.test(node.mime) && (!/^(?:text\/|application\/json$)/.test(node.mime) || node.size <= 262144);
+const previewable = node => !node.trashedAt && node.status === "ready" &&
+  (mediaPreview(node.mime) || node.mime==="application/pdf" || textPreview(node.mime) && node.size<=262144);
 
 export function createFilesService(F, options = {}) {
   const owner = F.session.view?.user?.id, listeners = new Set(), nodes = new Map(), appRefs = new Map(), transfers = new Map(), writes = new Set(), drags = new Map();
@@ -152,7 +151,7 @@ export function createFilesService(F, options = {}) {
       return index.run(file, action, { current: () => current(lease) });
     }
     const id = typeof key === "string" && key.startsWith("drive:") ? key.slice(6) : null;
-    const node = id && ID.test(id) ? nodes.get(id) : null;
+    const node = id && driveId(id) ? nodes.get(id) : null;
     if (action !== "create-folder" && !node) return { ok: false, error: "That file is no longer available. Refresh to check." };
     if (action === "attach-mail" || action === "attach-chats" || action === "import-fitness") {
       const app = action === "attach-mail" ? "mail" : action === "attach-chats" ? "chats" : "fitness";
@@ -300,7 +299,7 @@ export function createFilesService(F, options = {}) {
   }
   async function upload(files, { folderId = null, current: accepting, replacement=null } = {}) {
     assert({ current: accepting });
-    if (folderId !== null && (typeof folderId !== "string" || !ID.test(folderId))) throw new Error("Choose a valid destination folder.");
+    if (folderId !== null && !driveId(folderId)) throw new Error("Choose a valid destination folder.");
     files = [...files];
     if (!files.length) return { queued: 0 };
     if (files.length > 100 || [...transfers.values()].filter(activeTransfer).length + files.length > 100) throw new Error("Choose up to 100 files at a time.");
@@ -341,7 +340,7 @@ export function createFilesService(F, options = {}) {
     assert(lease);
     return answer.items.filter(item => item.status === 'ready' && !item.trashedAt).map(driveResource);
   }
-  async function locate(id,lease={}){assert(lease);if(!ID.test(id||''))throw Error('That file reference is invalid.');const api=await drive(lease),item=await api.item(id,lease);assert(lease);if(item.status!=='ready'||item.trashedAt)throw Error('That file is no longer available.');return driveResource(item)}
+  async function locate(id,lease={}){assert(lease);if(!driveId(id||''))throw Error('That file reference is invalid.');const api=await drive(lease),item=await api.item(id,lease);assert(lease);if(item.status!=='ready'||item.trashedAt)throw Error('That file is no longer available.');return driveResource(item)}
   async function search(query, { includeDrive = true } = {}) {
     if (!live()) return [];
     const typed = fileText(query, 160); if (!typed) return [];
