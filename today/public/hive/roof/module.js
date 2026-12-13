@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.2.1";
-export const NEWS = "Hive Local uses the latest forecast for the place you selected in Weather.";
+export const BUILD = "4.2.2";
+export const NEWS = "Hive can check the forecast for a town, UK postcode or current location again.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

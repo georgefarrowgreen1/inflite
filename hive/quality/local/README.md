@@ -1,4 +1,4 @@
-# Hive Local 4.2.1
+# Hive Local 4.2.2
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 

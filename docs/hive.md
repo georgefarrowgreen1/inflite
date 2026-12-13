@@ -1,6 +1,6 @@
 # Hive workspace and deployment
 
-## Hive Local 4.2.1
+## Hive Local 4.2.2
 
 [Local chat](../hive/quality/local/README.md) can answer direct questions about Weather, Calendar, Fitness and Markets. The browser recognises the request, displays the app in the composer and formats the answer. The administrator-only `POST /hive/api/local/data` endpoint accepts a fixed lookup and requires the current Hive owner marker. It reads the relevant account data without a provider connection, a model download or a stored conversation. A failed lookup never falls back to Web.
 
