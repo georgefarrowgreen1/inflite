@@ -408,6 +408,7 @@ export async function createWorkspace(F, options = {}) {
   }
   async function openApp(app, destination = null, lease = {}) {
     const manifest = getWorkspaceApp(app); if (!live() || !manifest || !appOn(app)) return null;
+    if (!leaseCurrent(lease)) return null;
     const path = destination || recentApps.get(app) || manifest.href;
     const { launch, wake = false } = lease;
     F.nav.go(path, { ...launchOptions(launch), ...(wake ? { kind: "section" } : {}), resume: !destination && !wake });
@@ -431,7 +432,8 @@ export async function createWorkspace(F, options = {}) {
         poll = setTimeout(check, 50);
       };
       F.signal.addEventListener("abort", stop, { once: true }); signal?.addEventListener("abort", stop, { once: true });
-      queueProvider(app); deadline = setTimeout(stop, 8000); poll = setTimeout(check, 0);
+      deadline = setTimeout(stop, 8000); check();
+      if (!done) queueProvider(app);
     });
   }
   async function runIntent(app, intent, objectId, { current: callerCurrent = () => true, signal } = {}) {

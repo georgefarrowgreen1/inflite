@@ -65,3 +65,19 @@ test('a pre-aborted lifetime never registers timers or idle work', async t => {
   t.mock.timers.tick(10000);
   assert.equal(scope.active, false);
 });
+
+test('suspended queues resume once when visible and online, never for a released account', async t => {
+  const {onConnectionResume}=await load();
+  t.mock.timers.enable({apis:['setTimeout']});
+  const events={win:new EventTarget(),doc:new EventTarget(),network:{onLine:false}};
+  const account=new AbortController();
+  let count=0;
+  onConnectionResume(account.signal,()=>count++,events);
+  const visible=()=>events.doc.dispatchEvent(new Event('visibilitychange'));
+  visible();t.mock.timers.tick(500);assert.equal(count,0);
+  events.network.onLine=true;
+  events.doc.visibilityState='hidden';visible();t.mock.timers.tick(500);assert.equal(count,0);
+  events.doc.visibilityState='visible';visible();visible();t.mock.timers.tick(500);assert.equal(count,1);
+  events.win.dispatchEvent(new Event('online'));visible();t.mock.timers.tick(500);assert.equal(count,2);
+  account.abort();events.win.dispatchEvent(new Event('online'));assert.equal(count,2);
+});

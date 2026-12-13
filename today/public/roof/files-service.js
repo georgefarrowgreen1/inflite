@@ -1,3 +1,4 @@
+import {onConnectionResume} from './tasks.js';
 // Account-lived Files service: private Drive writes and app-owned virtual files.
 // Explorer selection is local to each reader; only safe metadata is indexed.
 import { createAppFilesIndex } from "./files-apps.js";
@@ -24,7 +25,7 @@ export function createFilesService(F, options = {}) {
   const savedRecord=r=>({kind:'upload',id:r.id,name:r.name,mime:r.file.type,file:r.file,folderId:r.folderId,operationId:r.operationId||r.id,replacement:r.replacement||null});
   const retryTransfer=(id,{explicit=true}={})=>{const r=transfers.get(id);if(!live()||!r||r.status!=='failed'||!r.file)return;r.controller=new AbortController();r.explicitRetry=explicit;r.status='queued';r.error='';transferEvent();pump()};
   const reconnect=()=>{for(const r of transfers.values())if(r.status==='failed'&&r.retryable)retryTransfer(r.id,{explicit:false});pump()};
-  if(typeof window!=='undefined')window.addEventListener('online',reconnect,{signal:F.signal});
+  onConnectionResume(F.signal,reconnect);
   const acceptsApp = (app, node) => typeof options.runIntent === "function" && !!F.session.apps?.[app] && node.kind === "file" && node.status === "ready" && !node.trashedAt && (app === "mail" ? F.session.view?.apps?.mail === true && node.size <= 20 * 1024 * 1024 : app === "chats" ? node.size <= 8 * 1024 * 1024 : app === "fitness" && /\.(fit|gpx|tcx|zwo|erg|mrc|zip)$/i.test(node.name));
   const live = () => !dead && !!owner && !F.signal.aborted && F.session.view?.user?.id === owner;
   const current = lease => live() && !lease?.signal?.aborted && valid(lease?.current);
