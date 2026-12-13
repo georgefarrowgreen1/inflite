@@ -4855,6 +4855,14 @@ for (const width of [320,390,1280]) test('Today Hive Local briefing is opt-in, r
     assert.deepEqual(errors,[]);
     assert.deepEqual(await page.evaluate(()=>[__csp,__rejections]),[[],[]]);
     if (process.env.DAY_BRIEF_SHOTS) await page.screenshot({path:process.env.DAY_BRIEF_SHOTS+'/today-'+width+'.png',caret:'initial'});
+    if (width===390) {
+      await panel.getByRole('button',{name:'Plan a ride',exact:true}).click();
+      const review=page.locator('dialog[data-sheet=local-review][open]');
+      assert.equal(await review.getByLabel('Ride date').inputValue(),'2026-12-13');
+      await review.getByRole('button',{name:/10:05–11:05/}).waitFor();
+      await page.keyboard.press('Escape');
+      await review.waitFor({state:'hidden'});
+    }
     changed=true;
     await panel.getByRole('button',{name:'Refresh',exact:true}).click();
     await panel.getByText(/Updated review/).first().waitFor();

@@ -372,7 +372,7 @@ button.dm-quiet:active { background: var(--press); }
 .di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:1px 18px}
 #insights button.di-item {font-size:14px; padding:12px 0; align-content:center; border-top:1px solid var(--line)}
 .di-controls {display:flex; flex-wrap:wrap; gap:4px 8px; padding-top:6px}
-#insights .di-plan,#insights .di-controls button {padding:8px 12px; background:var(--ifl-glass-control,var(--inset)); border-radius:999px}
+#insights button.di-plan,#insights .di-controls button {padding:8px 12px; background:var(--ifl-glass-control,var(--inset)); border-radius:999px}
 #insights .di-controls .di-tool {display:grid; place-items:center; padding:0; flex:none; width:44px; color:var(--text)}
 #insights .di-controls .di-tool:first-of-type, #insights .di-controls :not(.di-tool) + .di-tool { margin-inline-start:auto }
 .di-tool svg {width:18px;height:18px}
@@ -384,4 +384,4 @@ button.dm-quiet:active { background: var(--press); }
 @media(max-width:360px) { .di-main {column-gap:9px;padding-inline:12px}.di-cta{font-size:13px} }
 @media(hover:hover) { #insights .di-main:hover,#insights .di-controls button:hover {background:var(--press)} #insights .di-item:hover {color:var(--tint-text)} }
 @media(forced-colors:active) { #insights,.di-controls button {border:1px solid ButtonText} }
-#insights .di-plan {margin-top:8px;font-size:14px;font-weight:600;color:var(--tint-text)}
+#insights button.di-plan {margin-top:8px;font-size:14px;font-weight:600;color:var(--tint-text)}

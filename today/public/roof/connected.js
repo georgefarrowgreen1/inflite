@@ -256,7 +256,7 @@ export function review(F, host, app, spec) {
     refresh();
     return ()=>request?.abort();
   }
-  if (spec.ride)startRide('',null);
+  if (spec.ride)startRide('today',null);
   else (topics?group():messages()).catch(()=>{if(current())status.textContent='Open the source and try again.'});
   return sheet;
 }
