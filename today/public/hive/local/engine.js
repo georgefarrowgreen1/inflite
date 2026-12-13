@@ -1,6 +1,6 @@
 import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput } from "../roof/local-model.js";
 import { readWeights } from "../roof/local-weights.js";
-import { spelling, tone, passages } from "../roof/local-specialists.js";
+import { spelling, tone, passages, reviewLines } from "../roof/local-specialists.js";
 
 const silent = () => {};
 let run, busy = false;
@@ -35,12 +35,14 @@ async function load(pack) {
   await llm.loadModel([weights], { n_ctx: context, n_threads: 1, n_gpu_layers: 0, rpc_workers: 0,
     ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : {}) });
   if (embedding) return ({ task, text, query }) => {
-    if (!["highlights","search"].includes(task)) throw Error("invalid");
-    return passages(task, text, query, async input => {
+    const embed = async input => {
       const tokens = await llm.tokenize(input, { parseSpecial:false });
       if (tokens.length > context-4) throw Error("long");
       return (await llm.createEmbedding({ input })).data[0].embedding;
-    });
+    };
+    if (["topics","digest"].includes(task)) return reviewLines(task,text,embed);
+    if (!["highlights","search"].includes(task)) throw Error("invalid");
+    return passages(task,text,query,embed);
   };
   return async input => {
     const { messages, maxTokens, omitted } = await localCompletionPlan(input, context,

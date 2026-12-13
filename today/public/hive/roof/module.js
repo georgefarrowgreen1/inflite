@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.3.0";
-export const NEWS = "Compare training times with Calendar and Weather, check more apps and prepare a reply with Hive Local.";
+export const BUILD = "4.4.0";
+export const NEWS = "Review messages, follow up and plan rides across InFlite with Hive Local.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

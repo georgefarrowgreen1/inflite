@@ -137,3 +137,9 @@
 .org-check-tools button{font-size:14px;min-height:44px}
 .org-detail .org-check-row[hidden],.org-detail .org-check-tools[hidden],.org-detail .org-check-tools button[hidden],.org-detail .org-checklist:empty{display:none}
 .org textarea.org-note-body[rows="3"]{min-height:4.65em}
+
+.org .org-timeline {display:grid;gap:6px;text-align:start;width:100%;min-width:0;margin-top:16px}
+.org .org-timeline h3 {font-size:1.1em;margin:0}
+.org .org-timeline h4 {font-size:.84em;color:var(--ifl-muted);margin:12px 0 0}
+.org .org-timeline .ifl-row {border-bottom:1px solid var(--org-line);min-height:48px}
+.org .org-timeline button {max-width:100%;overflow-wrap:anywhere;justify-self:start}

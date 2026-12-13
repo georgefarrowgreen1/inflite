@@ -64,7 +64,17 @@ export function view(el, ctx) {
   const foot = ui.el("div", { class: "ml-foot" });
   const sentinel = ui.el("div", { class: "ml-end", "aria-hidden": "true" });
   const reminders = ui.el("div", {class:"ml-reminders"});
-  el.append(field, refinements, chips, box, reminders, rows, foot, sentinel);
+  const local=fw.workspace?.local;
+  const previews=()=>store.get().list.rows.filter(t=>t.unread && !t.trashed && !t.draft && t.latest?.folder!=='sent').slice(0,8).map(t=>({
+    id:t.id,item:t.latestId,title:logic.displayName(t.latest?.from||t.from)||logic.peopleLine(t),text:[t.subject,t.snippet||t.latest?.snippet].filter(Boolean).join(' · ')
+  }));
+  const review=ui.btn('Summarise unread',{small:true,run:()=>{
+    const rows=previews(),epoch=store.accessEpoch;
+    local.review({rows,current:()=>epoch===store.accessEpoch && store.get().access==='ok' && ctx.canRead?.()!==false && JSON.stringify(rows)===JSON.stringify(previews())});
+  }});
+  review.classList.add('ci-unread');
+  review.hidden=true;
+  el.append(field, refinements, chips, review, box, reminders, rows, foot, sentinel);
 
   function adopt(value) {
     const parts=logic.searchParts(value);
@@ -243,6 +253,7 @@ export function view(el, ctx) {
     shownView = viewKey;
     const due = !s.query && s.lens === "people" && !s.box && !s.address ? s.list.followups || [] : [];
     reminders.replaceChildren(...(due.length ? [ui.label("Waiting for a reply"),ui.list(due.map(r=>ui.row({title:r.subject || "No subject",sub:"Follow-up due",trail:"chevron",run:()=>open(r.thread_id)})))] : []));
+    review.hidden=!local?.enabled() || !!s.box || !!s.query || !!typed || !previews().length;
     drawChips(s);
     drawOutbox(s);
     drawRows(s);
@@ -251,6 +262,7 @@ export function view(el, ctx) {
   const offs = ["list", "query", "lens", "filter", "address", "box", "counts", "outbox", "offline", "layout", "threadId", "access"].map((k) => store.on(k, () => draw()));
 
   function clear() {
+    review.hidden=true;
     offSwipe.reset();
     built.clear();
     shownView = "";

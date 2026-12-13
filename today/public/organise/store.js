@@ -1,13 +1,15 @@
+import {onConnectionResume} from '/roof/tasks.js';
 import {createSystemClient,operationId} from '/roof/system-client.js';
 import {openOfflineStore} from '/roof/offline-store.js';
 // Encrypted, acknowledged per-record drafts. An uncertain request keeps its exact
 // operation until acknowledged; newer typing follows it at the returned version.
+const rejected=p=>p?.state==='failed' && p.status>=400 && p.status<500 && ![408,429].includes(p.status);
 export async function createStore(F,kind){
- const client=createSystemClient(F,{prefix:'/api/organise/'}),items=new Map(),pending=new Map(),forms=new Map(),acknowledged=new WeakMap(),listeners=new Set();let local=null,running=false,serial=Promise.resolve(),sequence=0;
+ const client=createSystemClient(F,{prefix:'/api/organise/'}),items=new Map(),pending=new Map(),forms=new Map(),acknowledged=new WeakMap(),listeners=new Set();let local=null,running=false,again=false,serial=Promise.resolve(),sequence=0;
  const pendingBases=new Map(),recordBases=new WeakMap();
  const live=client.live,emit=()=>{if(live())for(const fn of listeners)fn()},clone=v=>structuredClone(v);
  const newerDraft='A newer draft was kept in another tab. Keep this edit open or copy it before reopening the item.';
- try{local=await openOfflineStore(client.owner,{signal:F.signal});for(const v of await local.list('organise-'+kind))pending.set(v.id,{...v,state:v.state==='conflict'?'conflict':'queued'});for(const v of await local.list('organise-form-'+kind))forms.set(v.recordId,v)}catch(_){}
+ try{local=await openOfflineStore(client.owner,{signal:F.signal});for(const v of await local.list('organise-'+kind))pending.set(v.id,{...v,state:v.state==='conflict'||rejected(v)?v.state:'queued'});for(const v of await local.list('organise-form-'+kind))forms.set(v.recordId,v)}catch(_){}
  if(!live()){local?.close();throw new DOMException('Released','AbortError')}
  function project(value){
   if(kind!=='notes')return value;
@@ -68,7 +70,7 @@ export async function createStore(F,kind){
   // queues this save. Only inherit the version from that same local operation.
   const previous=pending.get(id)?.operation;
   return commit(async()=>{const old=pending.get(id),base=previous?.version===version?acknowledged.get(previous):null,p={...old,id,kind:'organise-'+kind,version:old?.version??base??version,value:clone(value),deleted,revision:(old?.revision||0)+1,updatedAt:Date.now(),state:old?.state==='conflict'?'conflict':'queued',error:old?.state==='conflict'?old.error:'',operation:old?.operation||null,unpersisted:false};
-   if(old?.state==='failed'&&old.status>=400&&old.status<500&&![408,429].includes(old.status))p.operation=null;
+   if(rejected(old))p.operation=null;
    if(!await persist(p,old??null)){
     pending.set(id,{...p,state:'conflict',error:newerDraft,unpersisted:true});emit();throw Error(newerDraft);
    }
@@ -79,7 +81,10 @@ export async function createStore(F,kind){
    }return view(id);
   });
  }
- async function pump(){if(running||!live()||navigator.onLine===false)return;running=true;
+ async function pump(){
+  if(!live()||navigator.onLine===false)return;
+  if(running){again=true;return}
+  running=true;again=false;
   try{for(const [id] of pending){while(live()&&navigator.onLine!==false){let p=pending.get(id);if(!p||p.state!=='queued')break;
    try{
     const op=await commit(async()=>{
@@ -133,7 +138,7 @@ export async function createStore(F,kind){
     }).catch(()=>false);
     if(!retryLatest)break;
    }
-  }}}finally{running=false;emit()}
+  }}}finally{running=false;emit();if(again)queueMicrotask(pump)}
  }
  async function retry(id){await commit(async()=>{const p=pending.get(id);if(!p||p.state==='conflict')return;await replacePending(p,{...p,state:'queued',error:''});emit()});pump()}
  async function discard(id,held){await commit(async()=>{
@@ -151,7 +156,7 @@ export async function createStore(F,kind){
   await discard(id,held);
   return fresh;
  }
- const online=()=>{for(const p of pending.values())if(p.state==='failed'&&(!p.status||p.status>=500||[408,429].includes(p.status)))retry(p.id).catch(()=>{});pump()};window.addEventListener('online',online,{signal:F.signal});
+ const online=()=>{for(const p of pending.values())if(p.state==='failed'&&!rejected(p))retry(p.id).catch(()=>{});pump()};onConnectionResume(F.signal,online);
  F.signal.addEventListener('abort',()=>{local?.close();items.clear();pending.clear();pendingBases.clear();forms.clear();listeners.clear()},{once:true});queueMicrotask(pump);
  async function keepForm(id,value,version){
   return commit(async()=>{

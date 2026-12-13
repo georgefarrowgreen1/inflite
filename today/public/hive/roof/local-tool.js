@@ -454,3 +454,34 @@ export function createLocalChat() {
   }
   return { run, release, explain: error => errors[error.message] || errors.engine };
 }
+
+// A brief, isolated selection. Reuse the installed Search & highlights
+// weights and the same cross-tab lock. Never start a download here.
+export async function selectLocalLines(task,text,signal) {
+  signal.throwIfAborted();
+  if (!preferences().enabled || !preferences().lookups || !window.caches || !navigator.locks ||
+      !['digest','topics'].includes(task) || !text || text.length>maxInput) return null;
+  const pack=packs.meaning;
+  if (!await entry(pack)) {
+    // A device with just Writing installed can still rank a preview. As
+    // with Today, accept one selection, never model-authored commitments.
+    if (task!=='digest' || !await entry(model)) return null;
+    signal.throwIfAborted();
+    const input=text.split('\n').slice(0,8).map((line,i)=>String.fromCharCode(65+i)+') '+line.slice(0,140)).join('\n');
+    const chat=createLocalChat();
+    try { return (await chat.run({task:'priority',text:input},signal)).text; }
+    finally {chat.release()}
+  }
+  return exclusive(pack,async()=>{
+    signal.throwIfAborted();
+    const engine=new Worker('/hive/local/engine.js',{type:'module'});
+    try {
+      await exchange(engine,{load:pack.id},'ready',signal);
+      signal.throwIfAborted();
+      return (await exchange(engine,{task,text},'result',signal)).text;
+    } catch (error) {
+      if (error.message==='integrity') await removed(pack);
+      throw error;
+    } finally { engine.terminate(); }
+  });
+}

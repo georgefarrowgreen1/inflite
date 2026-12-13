@@ -4,7 +4,7 @@ const hour = 3600000;
 const clock = time => new Date(time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const watches = ['Ride','Clash','Mail','Load','Markets','Due'];
 const sources = ['calendar','weather','fitness'];
-const names = {calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
+const names = {chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
 export function dayPhase(now) {
   const h = new Date(now).getHours();
   return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
@@ -63,10 +63,19 @@ export function dayItems(data, tomorrow, now) {
     if (row && !row.unavailable) {
       const time = plan?.options?.[0];
       const done = fitness.kind==='done';
-      add('fitness',(done?'Completed · ':'') + row.lines[0] + (time?' · '+clock(time.start):''),
+      add('fitness',(done?'Completed · ':'') + row.lines[0],
         done?'Completed workout':time?'Upcoming outdoor session at '+clock(time.start):'Training plan for today',
-        {compare:!!time && fitness.sport==='ride'});
+        {meta:time?'Planned session':''});
     }
+  }
+  for (const row of data.mail?.items?.slice(0,3)||[]) {
+    if (/^[\w-]{1,40}$/.test(row.id||''))add('mail',row.title,'Starred conversation with an incoming message last',
+      {meta:'May need a reply',thread:row.id});
+  }
+  if (data.chatUnread>0) add('chats',data.chatUnread+(data.chatUnread===1?' unread message':' unread messages'),'Unread conversations');
+  if (plan?.options?.length && fitness?.kind==='session') {
+    const first=plan.options[0];
+    add('fitness',first.title,'Training window without a calendar clash',{meta:'Suggested departure',compare:true});
   }
   const forecast = brief?.rows.find(r=>r.app==='weather');
   if (forecast && !forecast.unavailable) {
@@ -105,7 +114,7 @@ export function changedSources(before, after) {
 
 // One session proof per refresh, shared by all its reads. Even a saved Weather
 // observation needs a matching shell identity. The server rechecks every POST.
-function verifiedReads(owner,signal) {
+export function verifiedReads(owner,signal) {
   const denied = () => Object.assign(Error('session'),{accountChanged:true});
   const proof = (async()=>{
     const response = await fetch('/hive/api/session',{cache:'no-store',credentials:'same-origin',
@@ -186,7 +195,7 @@ export function mountDayInsights(root, host) {
     const copy = element('span','di-copy');
     const topic = expanded ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
     const sub = last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
-    copy.append(element('span','di-label',sub),element('strong','',last && expanded ? (last.full ? phase+' brief' : 'For review') : last?.items[0]?.title || state || phase+' brief'));
+    copy.append(element('span','di-label',sub),element('strong','',last && expanded ? (last.full ? phase+' brief' : 'For review') : (last?.items[0]?.thread?'Mail may need a reply':last?.items[0]?.title) || state || phase+' brief'));
     const button=action('',()=>{
       if (!last) {
         if (flight) { stop(); paint(); return; }
@@ -205,7 +214,9 @@ export function mountDayInsights(root, host) {
       for (const item of last.items) {
         const target = action('',()=>{
           if (!localAllowed(item.app)) return;
-          if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
+          if (item.thread) navigate('/mail/#thread='+item.thread);
+          else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
+          else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
           else openDaySource(item.app);
         },'di-item');
         target.append(element('span','di-label',[names[item.app],item.meta,item.watch?'Watch':'',last.ranked && item===last.items[0]?'Priority':''].filter(Boolean).join(' · ')),
@@ -213,6 +224,8 @@ export function mountDayInsights(root, host) {
         list.append(target);
       }
       if (last.items.length) panel.append(list);
+      if(host.planRide && localAllowed('rides') && localAllowed('fitness'))
+        panel.append(action('Plan a ride',host.planRide,'di-plan'));
       const footer = element('div','di-controls');
       if (!last.full) footer.append(action('Brief me',()=>{ if (!flight) { requested=true; refresh(true); } }));
       else if (last.items.some(i=>i.compare)) footer.append(action('Compare departures',()=>openDaySource('rides')));
@@ -288,7 +301,8 @@ export function mountDayInsights(root, host) {
       collect('today'),full && phase==='Evening'?collect('tomorrow'):null,extra('reminders'),extra('mail'),extra('markets'),
     ]);
     scope.throwIfAborted();
-    Object.assign(data,{reminders,mail,markets});
+    const unread = full && localAllowed('chats') && host.chatUnread?.();
+    Object.assign(data,{reminders,mail,markets,chatUnread:Number.isSafeInteger(unread)?unread:0});
     const after = await snapshot(data,owner);
     scope.throwIfAborted();
     if (!canCheck() || !permitted()) return;
@@ -319,7 +333,12 @@ export function mountDayInsights(root, host) {
     }
     watched=pendingForecast=null;
     if (alerts.length) { noticeKey=alerts.map(i=>i.app).sort().join(','); noticeAt=now; }
-    const items = [...alerts,...(full ? dayItems(data,tomorrow,now).filter(i=>!alerts.some(a=>a.app===i.app && a.title===i.title)) : [])];
+    // A subject belongs in an expanded brief only after the user has
+    // opted in to Replies to review. The background prompt stays generic.
+    const details=full ? dayItems(data,tomorrow,now) : [];
+    const visible=alerts.filter(a=>a.app!=='mail' || !details.some(i=>i.thread));
+    const items=[...visible,...details.filter(i=>i.reason!=='Completed workout' &&
+      !visible.some(a=>a.app===i.app && (a.title===i.title || i.app==='reminders')))];
     let installed=false;
     try { installed=!!(window.caches && await storage.entry(pack)); } catch {}
     scope.throwIfAborted();
@@ -334,8 +353,7 @@ export function mountDayInsights(root, host) {
     if (!items.length && !full && !partial) { last=null; expanded=false; return; }
     if (!items.length && partial) throw Error('incomplete');
     if (!items.length) {
-      last=null;
-      throw Error('nothing');
+      last=null;expanded=false;throw Error('nothing');
     }
     last={items,at,partial,changed,installed,full,ranked:false};
     // Show the verified facts first, even during cold model startup.
@@ -400,6 +418,20 @@ export function mountDayInsights(root, host) {
     if (reviewOnOpen) { expanded=true; reviewOnOpen=false; }
     refresh();
   };
+  // Refresh an open brief after an acknowledged change. Do not read
+  // additional sources just because an unrelated app is in use.
+  let update;
+  const changed=event=>{
+    if(event.detail && (event.detail.kind!=='calendar' || event.detail.owner!==owner))return;
+    if(!active() || !last?.full) return;
+    stop(); store?.clear();
+    last.items=last.items.filter(i=>!['reminders','mail','calendar','fitness'].includes(i.app));
+    paint('Updating…');
+    clearTimeout(update);
+    update=setTimeout(()=>{if(active() && last?.full)refresh(false,true)},350);
+  };
+  for(const name of ['inflite:reminders-change','inflite:organise-change'])window.addEventListener(name,changed,{signal});
+  signal.addEventListener('abort',()=>clearTimeout(update),{once:true});
   const reset = ()=>{ clear(); enter(); };
   const off=host.onRoute(enter);
   signal.addEventListener('abort',off,{once:true});

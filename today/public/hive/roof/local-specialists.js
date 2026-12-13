@@ -53,3 +53,27 @@ export async function passages(task, source, query, embed) {
   for (const row of ranked) if (/\b(?:no|not|never|instead|cancelled|canceled|changed|correction|now)\b|n['’]t\b/i.test(row.line) && !keep.includes(row)) keep.push(row);
   return keep.sort((a,b) => a.i - b.i).map(r => r.line).join("\n");
 }
+
+// Only return indices into the caller's known lines and category list. A
+// message is never interpreted as a prompt, a command or a calendar date.
+export async function reviewLines(task, source, embed) {
+  const lines=source.split('\n');
+  if (!['digest','topics'].includes(task) || lines.length>12 || lines.some(s=>!s || s.length>300)) throw Error('invalid');
+  const vectors=[];
+  for (const line of lines) vectors.push(await embed(line));
+  if (task==='digest') {
+    const target=await embed('Important deadline, request for help, unanswered question, decision, promise or cancelled meeting');
+    return vectors.map((v,i)=>({i,score:dot(v,target)}))
+      .sort((a,b)=>b.score-a.score).slice(0,3).map(row=>String.fromCharCode(65+row.i)).join('');
+  }
+  // Aligned with the visible Work, Travel, Money, Fitness, Personal groups.
+  const anchors=[];
+  for(const title of ['Office work, business report, project meeting or client','Travel, flights, tourism, hotels and holidays',
+    'Bills, finance, taxes, insurance and banking','Exercise, cycling, running and sports training',
+    'Home, shopping, family, recipes or personal life']) anchors.push(await embed(title));
+  return vectors.map(v=>{
+    const scores=anchors.map((a,i)=>({i,score:dot(v,a)})).sort((a,b)=>b.score-a.score);
+    const [best,next]=scores;
+    return best.score>=0.25 && best.score-next.score>=0.04 ? String.fromCharCode(65+best.i) : 'F';
+  }).join('');
+}

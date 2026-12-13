@@ -34,11 +34,13 @@ export async function createWorkspace(F, options = {}) {
   const recentApps = new Map();
   const background = F.ui.el("div", { hidden: true, inert: true, "aria-hidden": "true" });
   options.dockRoot?.append(background);
+  let calendarStore;
   const organiseStores=new Map();
   const organiseStore = kind => {
     if (!['notes','people','calendar'].includes(kind) || !live()) return Promise.reject(new Error('This account was released'));
     if (!organiseStores.has(kind)) {
-      const load = import('/organise/releases/4.37.1/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+      const load = import('/organise/releases/4.38.1/store.js').then(m => live() ? m.createStore(F,kind) : null).then(store => {
+        if(kind==="calendar" && live())calendarStore=store;
         if (store && live()) F.systemTasks?.register?.(store,{signal:F.signal});
         return store;
       }).catch(error => { organiseStores.delete(kind); throw error; });
@@ -136,10 +138,83 @@ export async function createWorkspace(F, options = {}) {
     const opened = await openApp(app, format({ app }), { ...lease, wake: true });
     return opened && lease.current() ? runIntent(app, "handoff", token, lease) : { ok: false, cancelled: true };
   } });
+  // Bound to a visible source for the entire review, including the dynamic
+  // import. App providers retain their own unlock and access checks.
+  const allowed = key => live() && appOn('hive') && F.localAllowed?.(key)===true;
+  const reviewChecks=new Set();
+  function localReview(app,spec={}) {
+    const origin=F.route, current=()=>live() && F.route===origin && allowed(app==='today'?'rides':app)
+      && (app==='today' ? origin.tab==='today' || origin.tab==='workspace'&&!origin.tool :
+        app==='files' ? origin.tool==='files' : origin.app===app && handles.get(app)?.fw.visible());
+    if (!current()) return F.toast('Check Hive Local permissions in Settings.');
+    const host={
+      current,allowed,open:openSource,
+      subscribe(fn){reviewChecks.add(fn);const off=F.on('route',fn);return ()=>{off();reviewChecks.delete(fn)}},
+      async route(signal) {
+        const valid=()=>current() && !signal.aborted && allowed('fitness');
+        if(!valid())return null;
+        const handle=backgroundHandle('fitness');
+        await loadApp('fitness',handle,{current:valid,signal});
+        if(!valid())return null;
+        const provider=providers.get('fitness')?.provider;
+        const route=provider?.savedRoute ? await provider.savedRoute() : snapshots.get('fitness')?.route;
+        return valid() && provider===providers.get('fitness')?.provider ? route : null;
+      },
+      viewRoute:id=>current() && allowed('fitness') && runIntent('fitness','view-route',id),
+      async pendingEvents(signal){
+        if(calendarStore?.pending().length || calendarStore?.localForms().length)return true;
+        const {pendingCalendar}=await import('./offline-store.js');
+        return current() && allowed('calendar') && pendingCalendar(owner,signal);
+      },
+      remind:(source,title)=>system().then(s=>current() && allowed('reminders') && allowed('drafts') &&
+        s?.capture(source,{initial:{title:title.slice(0,160)},current})),
+      plan:spec=>planEvent(spec,()=>current() && allowed('calendar') && allowed('drafts')).catch(()=>{
+        if(current())F.toast('Couldn’t keep this calendar draft. Check device storage.');
+      })
+    };
+    return import('./connected.js').then(m=>{
+      if(current())return m.review(F,host,app,spec);
+    }).catch(()=>{if(current())F.toast('Hive Local could not open. Please try again.')});
+  }
+  function contactMail(email,lease) {
+    const origin=F.route, {el}=F.ui;
+    let sheet, unlocked=()=>true;
+    const valid=()=>live() && appOn('mail') && appOn('people') && origin===F.route && origin.app==='people' &&
+      lease.current() && !sheet?.closed && unlocked();
+    if(!valid() || !/^[^\s<>@]+@[^\s<>@]+$/.test(email) || email.length>160)return;
+    const status=el('p',{class:'ci-muted',role:'status',text:'Checking Mail…'});
+    const body=el('div',{class:'ci-body'},status);
+    const check=()=>{if(!valid()){body.replaceChildren();sheet.now()}};
+    const off=F.on('route',check);
+    reviewChecks.add(check);
+    sheet=F.sheet.open({sheet:'contact-mail',title:'Recent mail',body,onClose(){
+      reviewChecks.delete(check);off();body.replaceChildren();
+    }});
+    (async()=>{
+      const handle=backgroundHandle('mail');
+      await loadApp('mail',handle,{current:valid});
+      const provider=providers.get('mail')?.provider;
+      if(!valid())return;
+      const rows=await provider?.contact?.(email,()=>valid() && provider===providers.get('mail')?.provider);
+      if(!valid())return;
+      if(!rows){status.textContent='Open Mail and unlock your inbox first.';return}
+      const session=provider.mailSession();
+      unlocked=()=>session && provider===providers.get('mail')?.provider && provider.mailSession()===session;
+      if(!valid())return check();
+      status.textContent=rows.length?email:'No recent conversations with '+email;
+      for(const row of rows)body.append(F.ui.row({title:row.title,
+        sub:[row.files?'Attachments':'Mail',Number.isFinite(row.at)&&new Date(row.at).toLocaleDateString()].filter(Boolean).join(' · '),
+        trail:'chevron',run:()=>{if(valid()){sheet.now();openSource({app:'mail',id:row.id})}}}));
+    })().catch(()=>{if(valid())status.textContent='Mail could not be checked. Try again when connected.'});
+  }
   function capability(app, signal) {
     const usable = () => live() && appOn(app) && !signal.aborted;
     return Object.freeze({
       enabled: true,
+      ...(['mail','chats','notes'].includes(app) && appOn('hive') && {
+        local:Object.freeze({enabled:()=>usable() && allowed(app),review:spec=>usable() && localReview(app,spec)})
+      }),
+      ...(app==='people' && appOn('mail') && {contactMail}),
       ...(app === "calendar" && { async watchesCalendarEvent(id) {
         const hive = await startHiveShell();
         return usable() && hive?.matchesCalendarEvent(id);
@@ -167,7 +242,7 @@ export async function createWorkspace(F, options = {}) {
         const entry = { provider, signal, epoch: 0 }; providers.set(app, entry); refreshProvider(app);
         return () => { if (providers.get(app) === entry) { providers.delete(app); snapshots.delete(app); paint(); } };
       },
-      changed: () => { if (usable()) { queueProvider(app); if (app === "hive") hiveActivity.refresh(); } },
+      changed: () => { if (usable()) { for(const check of reviewChecks)check(); queueProvider(app); if (app === "hive") hiveActivity.refresh(); } },
       context: Object.freeze({ get: () => EMPTY_CONTEXT, capture: () => usable, subscribe: () => () => {}, update: () => false }),
     });
   }
@@ -339,7 +414,7 @@ export async function createWorkspace(F, options = {}) {
     if(!valid())return {status:'disabled',entries:[]};
     if (isRecordApp(app)) {
       const store = await organiseStores.get(app);
-      return searchRecords(F, app, query, { signal: lease.signal, current: valid }, store);
+      return searchRecords(F, app, query, { signal: lease.signal, current: valid, range:lease.range }, store);
     }
     const handle=backgroundHandle(app);
     await loadApp(app,handle,lease);if(!valid())return {status:'error',entries:[]};
@@ -480,7 +555,7 @@ export async function createWorkspace(F, options = {}) {
   function loadExplorer() {
     if (!explorerLoad) explorerLoad = Promise.all([import("./files-explorer.js"), loadStyles("/roof/files-view.css")]).then(([m]) => {
       if (!live()) return null;
-      explorer = m.createFilesExplorer(view.slots.files, F, { service: files, onNavigate: next => navigateFiles(next) });
+      explorer = m.createFilesExplorer(view.slots.files, F, { service: files, topics:appOn("hive")?spec=>localReview("files",spec):null, onNavigate: next => navigateFiles(next) });
       explorer.hide(); return explorer;
     }).catch(error => { explorerLoad = null; throw error; });
     return explorerLoad;
@@ -610,8 +685,8 @@ export async function createWorkspace(F, options = {}) {
     offs.push(F.search.provide({
       id: 'discover-' + app, group: REGISTRY[app]?.name || 'Files', order: 22, scope: 'account',
       async search(query, lease) {
-        if (query.trim().length < 2 || !live() || app !== 'files' && !appOn(app)) return [];
-        return live() ? discover(F, { app, query, lease, files, searchApp, openApp, openSource, runIntent }) : [];
+        if ((!lease.range && query.trim().length < 2) || !live() || app !== 'files' && !appOn(app)) return [];
+        return live() ? discover(F, { app, query, lease, files, searchApp, openApp, openSource, runIntent, remind:source=>system().then(s=>live()&&s?.capture(source)) }) : [];
       }
     }));
   }
@@ -639,6 +714,8 @@ export async function createWorkspace(F, options = {}) {
   });
   paint(); activate(F.route).catch(() => {});
   return { show, hide, update: paint, destroy, openFiles,planEvent,security:()=>security(),life:()=>lifeTools(),remembered:()=>system().then(s=>live()&&s?.devices()),
+    chatUnread:()=>snapshots.has('chats') ? (snapshots.get('chats')?.unread ?? 0) : null,
+    planRide:()=>localReview("today",{ride:true}),
     openReminders: () => system().then(s=>live()&&s?.openList()),
     notificationActions: note => notificationActions(note, { origin: location.origin, enabled: appOn, openApp, runIntent, current: live }),
     focus: () => { if (shown && route?.tool === "files") { const target = explorer?.focus(); if (target) return target; } const heading = root.querySelector("h1") || root; heading.tabIndex = -1; return heading; } };

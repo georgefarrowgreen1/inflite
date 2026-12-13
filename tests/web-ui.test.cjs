@@ -4849,6 +4849,7 @@ for (const width of [320,390,1280]) test('Today Hive Local briefing is opt-in, r
     assert.match(text,/London/);
     assert.match(text,/Return the club kit/);
     assert.match(text,/Compare departures/);
+    assert.ok(await panel.getByRole('button',{name:'Plan a ride',exact:true}).isVisible());
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth));
     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),/Team review|Return the club kit/);
     assert.deepEqual(errors,[]);
@@ -4877,7 +4878,7 @@ for (const width of [320,390,1280]) test('Today Hive Local briefing is opt-in, r
 
 test('Hive Local permissions and opted-in Today changes survive a return visit without saving private content',async()=>{
   const owner=fixture('session').user.id, apps={hive:true,mail:true,fitness:true,weather:true,calendar:true,notes:true,people:true};
-  let title='Private appointment', reads=[];
+  let title='Private appointment', reads=[], pending=true;
   const {page,ctx,errors}=await open({width:390,scheme:'dark',initialPath:'/?os=1#settings=hive',waitForDay:false,
     viewApps:apps,hubApps:apps,answer:{...day,at:Date.parse('2026-12-13T08:00:00Z')},
     beforeNavigate:async page=>{
@@ -4889,6 +4890,7 @@ test('Hive Local permissions and opted-in Today changes survive a return visit w
         if (path!=='data') return route.fulfill({headers,json:{alerts:[],watches:[]}});
         const body=req.postDataJSON();
         reads.push(body);
+        if (body.app==='mail') return route.fulfill({headers,json:{state:'ready',items:pending?[{id:'mail-a',title:'Review a private proposal'}]:[]}});
         return route.fulfill({headers,json:body.app==='calendar'?{state:'ready',events:[{title,start:body.from+36000000,end:body.from+39600000}]}:
           body.app==='fitness'?{state:'ready',kind:'rest',day:body.date}:{state:'ready',items:[]}});
       });
@@ -4898,7 +4900,8 @@ test('Hive Local permissions and opted-in Today changes survive a return visit w
     const panel=page.locator('[data-panel=hive]');
     await panel.waitFor();
     const controls=panel.locator('[data-device=hive]');
-    assert.equal(await controls.count(),16);
+    assert.equal(await controls.count(),18);
+    for (const app of ['chats','files'])assert.equal(await panel.locator('[data-choice='+app+']').count(),1);
     assert.equal(await panel.locator('[data-choice=monitorMail]').isChecked(),false);
     assert.equal(await panel.locator('[data-choice=briefing]').isChecked(),false);
     await panel.locator('[data-choice=weather]').uncheck();
@@ -4931,6 +4934,25 @@ test('Hive Local permissions and opted-in Today changes survive a return visit w
     });
     await page.locator('#insights .di-item').getByText(/After reconnect/).waitFor();
     assert.equal(await page.evaluate(()=>window.autoRan),false,'reconnecting respects automatic inference being off');
+    assert.ok(!reads.some(q=>q.app==='mail'));
+    await page.evaluate(async owner=>{
+      const {devicePreference}=await import('/settings-index.js');
+      devicePreference(owner,'hive','monitorMail').set(true);
+    },owner);
+    const details=page.locator('#insights button.di-main[aria-expanded=false]');
+    await details.waitFor();
+    assert.doesNotMatch(await details.innerText(),/private proposal/);
+    assert.ok(reads.some(q=>q.app==='mail' && q.view==='follow-up'));
+    await details.click();
+    const action=page.locator('#insights .di-item').getByText('Review a private proposal');
+    await action.waitFor();
+    assert.doesNotMatch(await page.evaluate(owner=>localStorage.getItem('ifl:day-brief:1:'+owner),owner),/private proposal/);
+    pending=false; reads=[];
+    await page.evaluate(()=>dispatchEvent(new Event('inflite:reminders-change')));
+    await action.waitFor({state:'hidden'});
+    await page.locator('#insights .di-item').getByText(/After reconnect/).waitFor();
+    assert.ok(reads.some(q=>q.app==='mail'));
+    assert.equal(await action.count(),0,'resolved mail is gone on refresh');
     await page.evaluate(async()=>{
       const {savePreferences}=await import('/hive/roof/local-storage.js');
       savePreferences({enabled:true,lookups:false});

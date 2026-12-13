@@ -46,7 +46,9 @@ export function createStore(init = {}) {
   const deep = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, freeze(v)]));
   let s = Object.freeze(deep({ ...initial(), ...init }));
   const subs = new Map();
-  let pending = null, why = null;
+  // Access transitions cannot be coalesced like a paint. A lock followed
+  // immediately by an unlock still invalidates all previous private reads.
+  let pending = null, why = null, accessEpoch = 1;
   const emit = () => {
     const keys = pending;
     pending = null;
@@ -58,9 +60,11 @@ export function createStore(init = {}) {
   };
   return {
     get: () => s,
+    get accessEpoch() { return accessEpoch; },
     set(patch = {}, w = null) {
       const changed = Object.keys(patch).filter((k) => KEYS.includes(k) && !Object.is(s[k], patch[k]));
       if (!changed.length) return s;
+      if (changed.includes("access") && patch.access!=="ok") accessEpoch++;
       const next = { ...s };
       for (const k of changed) next[k] = freeze(patch[k]);
       s = Object.freeze(next);

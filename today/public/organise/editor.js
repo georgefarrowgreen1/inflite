@@ -308,12 +308,52 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
   for(const r of refs)linked.append(button(labels.get(r.app+':'+r.id)||r.app[0].toUpperCase()+r.app.slice(1),()=>r.app==='files'?F.workspace?.openReference(r):F.nav.go(pathOf(r))));
   profile.append(linked);
  }
+ // Show explicit links and reverse links together. Only the Mail button
+ // asks the unlocked mailbox for conversations with an exact participant.
+ let reverse=[],incomplete=false;
+ function timeline() {
+  const values=new Map();
+  const add=(ref,title,at,detail)=>{
+   const key=ref.app+':'+ref.id;
+   const label=title||labels.get(key)||({chats:'Conversation',files:'Linked file',mail:'Conversation',notes:'Linked note',calendar:'Linked event'})[ref.app]||ref.app;
+   values.set(key,{...ref,label,at,detail});
+  };
+  for (const ref of links)add(ref,ref.app==='chats'&&friendFor?.(ref.id)?.name);
+  for (const record of reverse){
+   const at=record.kind==='calendar'?(record.allDay?+new Date(record.startDate+'T00:00:00'):record.start):record.updatedAt;
+   add({app:record.kind,id:record.id},record.title,at,record.allDay?'All day':'');
+  }
+  const panel=el('section',{class:'org-timeline'},el('h3',{text:'Together'}));
+  const group=(name,rows)=>{
+   if(!rows.length)return;
+   panel.append(el('h4',{text:name}));
+   for(const row of rows){
+    const kind=({mail:'Mail',chats:'Chats',calendar:'Calendar',notes:'Notes',files:'Files'})[row.app]||row.app;
+    const at=Number.isFinite(row.at)?new Date(row.at).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',
+      ...(!row.detail && row.app==='calendar'?{hour:'2-digit',minute:'2-digit'}:{})}):'';
+    panel.append(ui.row({title:row.label,sub:[kind,at,row.detail].filter(Boolean).join(' · '),trail:'chevron',
+     run:()=>{if(live())row.app==='files'?F.workspace?.openReference({app:'files',id:row.id}):F.nav.go(pathOf(row))}}));
+   }
+  };
+  const rows=[...values.values()],today=+new Date(localDay()+'T00:00:00');
+  const future=v=>v.app==='calendar' && v.at>=(v.detail?today:Date.now());
+  group('Coming up',rows.filter(future).sort((a,b)=>a.at-b.at));
+  group('Notes and past events',rows.filter(r=>r.at && !future(r)).sort((a,b)=>b.at-a.at));
+  group('Linked items',rows.filter(r=>!r.at));
+  if(incomplete)panel.append(el('p',{class:'org-muted',text:'Some notes or events could not be checked.'}));
+  const address=email.value.trim();
+  if (address && F.workspace?.contactMail) {
+   const mail=button('Recent mail',()=>F.workspace.contactMail(address,{current:()=>live()&&panel.isConnected&&!profile.hidden&&email.value.trim()===address}));
+   panel.append(mail);
+  }
+  if(panel.childElementCount>1)profile.append(panel);
+ }
  function renderContact(){
   const ref=links.find(r=>r.app==='chats');
   profileHandle=ref&&friendFor?.(ref.id)?.handle;
   renderPersonProfile(profile,F,{value:read(),handle:profileHandle,saveState:saved,edit:{label:'Edit contact',run:()=>setEditing(true)},
    chat:ref?()=>F.nav.go(pathOf(ref)):null});
-  renderLinks(links.filter(r=>r!==ref));
+  timeline();
  }
  function setEditing(edit){
   form.hidden=!edit;profile.hidden=edit;saveButton.hidden=!edit;
@@ -344,14 +384,13 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  }
  if(kind!=='notes')setEditing(!editorBase.version||dirty);else profile.hidden=true;
  if(kind==='people'&&editorBase.version){
-  const related=el('section',{class:'org-related',hidden:true},el('h3',{text:'Related notes and events'}));
-  detail.insertBefore(related,extra);
   const c=createSystemClient(F,{prefix:'/api/organise/'});
-  Promise.all(['notes','calendar'].map(app=>c.request('list',{method:'POST',body:{kind:app,related:{app:'people',id},limit:12}}).then(r=>r.records))).then(groups=>{
+  Promise.allSettled(['notes','calendar'].map(app=>c.request('list',{method:'POST',body:{kind:app,related:{app:'people',id},limit:12}}))).then(results=>{
    if(!live())return;
-   const rows=groups.flat();related.hidden=!rows.length;
-   for(const v of rows)related.append(button(v.title,()=>F.nav.go('/'+v.kind+'/#item='+v.id)));
-  }).catch(()=>{if(live()){related.hidden=false;related.append(el('p',{class:'org-muted',text:'Related items couldn’t load.'}));}});
+   incomplete=results.some(r=>r.status==='rejected'||r.value.cursor);
+   reverse=results.flatMap(r=>r.value?.records||[]);
+   if(!profile.hidden){profile.querySelector('.org-timeline')?.remove();timeline()}
+  });
  }
 status();queueMicrotask(()=>{if(live()&&F.workspace?.active()&&!form.hidden&&(!value.version||kind!=='notes')){title.focus({preventScroll:true});if(kind==='notes'&&title.value==='Untitled note')title.select()}});
  return{status,close,flush,dirty:()=>dirty,refreshFriend(){

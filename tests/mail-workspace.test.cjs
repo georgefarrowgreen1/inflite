@@ -286,3 +286,35 @@ test('a delayed Hive action import rechecks its account, presentation and select
   t.workspace.destroy();
  }
 });
+
+test('People only receives metadata about exact Mail participants, including direct recipients',async()=>{
+  const email='alex@example.test';
+  const t=fixture({api:{search:async q=>{
+    assert.deepEqual(q,{q:email,view:'all'});
+    return {threads:[
+      {id:'sender',subject:'Trip',from:{email:email.toUpperCase()},snippet:'private words'},
+      {id:'different',from:{name:'Alex',email:'another@example.test'},subject:email},
+      {id:'recipient',latest:{to:[{email}]},hasAttachments:true},
+      {id:'gone',people:[{email}],trashed:true},
+      {id:'private',latest:{bcc:[{email}]}},
+    ]};
+  }}});
+  const rows=await t.state.provider.contact(email.toUpperCase(),()=>true);
+  assert.deepEqual(rows.map(r=>r.id),['sender','recipient']);
+  assert.doesNotMatch(JSON.stringify(rows),/private words|example.test/);
+  assert.equal(rows[1].files,true);
+  t.store.set({access:'locked'});
+  assert.equal(t.state.provider.mailSession(),false);
+  assert.equal(await t.state.provider.contact(email,()=>true),null);
+  t.workspace.destroy();
+});
+test('locking Mail while an exact contact search is in flight drops the results',async()=>{
+  const gate=deferred(),started=deferred();
+  const t=fixture({api:{search:()=>{started.resolve();return gate.promise}}});
+  const flight=t.state.provider.contact('alex@example.test',()=>true);
+  await started.promise;
+  t.store.set({access:'locked'});t.store.set({access:'ok'});
+  gate.resolve({threads:[{id:'a',subject:'Hidden',from:{email:'alex@example.test'}}]});
+  assert.equal(await flight,null);
+  t.workspace.destroy();
+});

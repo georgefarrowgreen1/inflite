@@ -226,6 +226,7 @@ export function createFrame(opts = {}) {
     route: null,
     preference: opts.preference,
     allows: opts.allows,
+    localAllowed: opts.localAllowed,
     canShare: opts.canShare,
     continuationTarget: () => opts.resume?.targetFor(reopenRoute(F.route), { y: scrollY, state: H.state }),
     signal: lifetime.signal,
