@@ -3,7 +3,7 @@ import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
 export const BUILD = "4.3.0";
-export const NEWS = "Ask Hive Local for a day brief with Calendar, Weather and Fitness, including workout clashes.";
+export const NEWS = "Compare training times with Calendar and Weather, check more apps and prepare a reply with Hive Local.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

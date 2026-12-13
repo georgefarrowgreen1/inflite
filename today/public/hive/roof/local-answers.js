@@ -56,7 +56,13 @@ function completedWorkout({done}) {
   return workoutLabel(done) + distance;
 }
 
-function fitnessAnswer(period, data) {
+function fitnessAnswer(period, data, date) {
+  if (period === 'tomorrow' && data.day === date) {
+    if (data.kind === 'session' && data.session) return 'Tomorrow · ' + workoutLabel(data.session);
+    if (data.kind === 'rest') return 'Tomorrow is a rest day.';
+    if (data.kind === 'none') return 'No workout is planned for tomorrow.';
+    if (data.kind === 'event') return 'Tomorrow · ' + (data.event || 'Event day');
+  }
   if (period === 'tomorrow') {
     if (data.next?.day && data.day && Date.parse(data.next.day) === Date.parse(data.day) + 86400000)
       return 'Tomorrow · ' + workoutLabel(data.next);
@@ -215,26 +221,161 @@ function briefFitness(data, calendar, range, now) {
   return { lines, conflict:!!conflict };
 }
 
-async function readApp(input, body, {read, signal, report, verify, weather}, date) {
+// One instance per signed-in shell. Only short-lived daytime summaries are
+// cached. A consumer must re-prove the session even for a warm read.
+export function createDayStore(lifetime, ttl = 90000) {
+  const entries = new Map();
+  function clear() {
+    for (const value of entries.values()) value.stop.abort();
+    entries.clear();
+  }
+  lifetime.addEventListener('abort', clear, {once:true});
+  async function get(body, options) {
+    const {signal,verify,read,refresh,report} = options;
+    lifetime.throwIfAborted();
+    signal.throwIfAborted();
+    if (!verify || !['calendar','fitness','weather','markets','reminders'].includes(body.app) ||
+        body.location || body.place || body.postcode) return readSummary(body,read,signal,report);
+    const key = JSON.stringify(body);
+    const stamp = Date.now();
+    for (const [k,v] of entries) {
+      if (v.at && (stamp < v.at || stamp - v.at > ttl)) entries.delete(k);
+    }
+    let item = entries.get(key);
+    if (item?.at && refresh) item = null;
+    if (!item) {
+      const stop = new AbortController();
+      item = {stop,users:0,at:0};
+      entries.set(key,item);
+      item.pending = readSummary(body,read,stop.signal,report).then(data => {
+        if (data?.state === 'ready' && !data.partial && !stop.signal.aborted) item.at = Date.now();
+        return data;
+      }).finally(() => {
+        if (!item.at && entries.get(key) === item) entries.delete(key);
+      });
+    } else {
+      await readSummary(body,verify,signal,report);
+      signal.throwIfAborted();
+      lifetime.throwIfAborted();
+    }
+    const combined = AbortSignal.any([signal,item.stop.signal]);
+    combined.throwIfAborted();
+    item.users++;
+    let cancel;
+    try {
+      return await Promise.race([item.pending,new Promise((_,reject) => {
+        cancel = () => reject(combined.reason);
+        combined.addEventListener('abort',cancel,{once:true});
+      })]);
+    } finally {
+      combined.removeEventListener('abort',cancel);
+      if (!--item.users && !item.at) {
+        item.stop.abort();
+        if (entries.get(key) === item) entries.delete(key);
+      }
+    }
+  }
+  return {get,clear};
+}
+
+// The model receives only fixed descriptions and numbers. It can choose an
+// existing fact, never supply an event, weather value, target or action.
+export async function choosePriority(items, run, signal, phase) {
+  const candidates = items.filter(item => item?.reason).slice(0,8);
+  if (!run || !candidates.length) return null;
+  const text = [phase, ...candidates.map((item,i) => String.fromCharCode(65+i) + ') ' + item.reason)].join('\n');
+  try {
+    const answer = await run({task:'priority',text},signal);
+    signal.throwIfAborted();
+    return /^[A-H]$/.test(answer?.text) ? candidates[answer.text.charCodeAt(0)-65] || null : null;
+  } catch {
+    signal.throwIfAborted();
+    return null;
+  }
+}
+
+export function trainingOptions(fit, calendar, range, now, units = {}) {
+  if (fit?.day !== range.date || fit.kind !== 'session' || !Array.isArray(fit.windows)) return null;
+  const secs = fit.session?.secs;
+  const choices = fit.windows.filter(w => finite(w?.start) && finite(w.end) && secs > 0 &&
+    w.end - w.start === secs * 1000 && w.start >= Math.max(now,range.from) && w.end <= range.to &&
+    finite(w.pop) && finite(w.wind) && w.pop >= 0 && w.pop <= 100 && w.wind >= 0);
+  if (!choices.length) return {lines:['No verified outdoor window for this session.'], options:[]};
+  if (!calendar || calendar.partial || calendar.events.some(e => e.allDay)) {
+    return {lines:[calendar?.events.some(e => e.allDay) ? 'Check the all-day event before choosing a time.' :
+      'Check the full calendar before choosing a time.'], options:[]};
+  }
+  const [scale,unit] = ({kmh:[1,'km/h'],ms:[1/3.6,'m/s'],kn:[0.539957,'kn']})[units.wind] || [0.621371,'mph'];
+  const overlaps = w => calendar.events.find(e => e.start < w.end && e.end > w.start);
+  const clash = overlaps(choices[0]);
+  const lines = clash ? [clock(choices[0].start) + ' overlaps ' + clash.title + '.'] : [];
+  const options = choices.filter(w => !overlaps(w)).slice(0,3).map(w => {
+    const span = clock(w.start) + '–' + clock(w.end);
+    return {...w, app:'fitness', reason:'Available ' + span + ', rain chance ' + Math.round(w.pop) +
+      '%, wind ' + Math.round(w.wind) + ' km/h', title:span + ' · ' + Math.round(w.pop) + '% rain · ' +
+      Math.round(w.wind*scale) + ' ' + unit};
+  });
+  if (!options.length) lines.push('All suitable departure times overlap Calendar.');
+  return {lines,conflict:!!clash,options};
+}
+
+async function relatedAnswer(input, data, options) {
+  const source = appNames[input.app];
+  if (input.app === 'notifications') {
+    if (!Number.isSafeInteger(data.unread)) throw Error('unavailable');
+    return {source,text:[data.unread ? data.unread + ' unread' : 'No unread notifications',
+      ...data.apps.map(group => group.name + ' · ' + group.count)].join('\n')};
+  }
+  if (input.view === 'draft') {
+    if (!options.run) throw Error('missing');
+    const answer = await options.run({task:'reply',text:data.text},options.signal);
+    options.signal.throwIfAborted();
+    return {text:answer.text,review:'Draft only. Check the details before sending.',reply:true};
+  }
+  if (!Array.isArray(data.items)) throw Error('unavailable');
+  const title = ({people:'Recent contacts',notes:'Recent notes',reminders:'Upcoming and undated reminders',
+    mail:input.view === 'recent' ? 'Recent mail' : 'Starred · last message received'})[input.app];
+  const items = data.items.map(item => {
+    const when = item.dueAt ? new Date(item.dueAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+    return {...item,title:[when,item.title].filter(Boolean).join(' · ')};
+  });
+  return {source,items,text:[title, ...items.map(i=>i.title), !items.length && 'Nothing here right now.',
+    data.more && 'Open ' + source + ' for more.'].filter(Boolean).join('\n')};
+}
+
+const allowed = (options,app) => options.allowed?.(app) !== false;
+async function readApp(input, body, options, date) {
+  const {read,signal,report,verify,weather,store} = options;
+  if (!allowed(options,input.app)) throw Error('permission');
+  if (input.app === 'notifications') {
+    if (!verify || !options.notifications) throw Error('unavailable');
+    await readSummary(body,verify,signal,report);
+    signal.throwIfAborted();
+    return options.notifications();
+  }
   const selected = verify && await selectedForecast(input, weather, signal, date);
   signal.throwIfAborted();
   // A failed identity check must never fall back to a data request.
   if (selected) await readSummary(body, verify, signal, report);
-  const data = selected || await readSummary(body, read, signal, report);
+  const data = selected || (store ? await store.get(body,options) : await readSummary(body, read, signal, report));
+  if (!allowed(options,input.app)) throw Error('permission');
   signal.throwIfAborted();
   return data;
 }
 
-async function dayBrief(period, options) {
+export async function dayBrief(period, options, training = false) {
   if (period !== 'today' && period !== 'tomorrow') throw Error('unavailable');
   const now = Date.now();
-  const range = lookupBody({app:'calendar', period}, new Date(now));
+  const range = lookupBody({app:'calendar', period}, null, new Date(now));
   const stop = new AbortController();
   const signal = AbortSignal.any([options.signal, stop.signal]);
   const apps = ['calendar','weather','fitness'];
   const read = async app => {
     try {
-      const data = await readApp({app,period}, app === 'calendar' ? range : {app}, {...options,signal}, range.date);
+      if (!allowed(options,app)) return null;
+      const body = lookupBody({app,period,dated:options.dated || training,
+        weather:allowed(options,'weather') && allowed(options,'rides')},null,new Date(now));
+      const data = await readApp({app,period}, body, {...options,signal}, range.date);
       return data?.state === 'ready' ? data : null;
     } catch (error) {
       signal.throwIfAborted();
@@ -258,27 +399,77 @@ async function dayBrief(period, options) {
   if (!summaries.some(Boolean)) throw Error('unavailable');
   const title = (period === 'tomorrow' ? 'Tomorrow' : 'Today') + ' · ' + dateLabel(range.date);
   const rows = apps.map((app,index) => {
+    if (!allowed(options,app)) return {app,unavailable:true,lines:['Off in Hive settings.']};
     const summary = summaries[index] || {unavailable:true, lines:['Couldn’t check ' + appNames[app] + '.']};
     return {app, ...summary};
   });
-  const text = [title, ...rows.map(row => [appNames[row.app] + (row.meta ? ' · ' + row.meta : ''), ...row.lines].join('\n'))].join('\n\n');
-  return { text, brief:{date:range.date,title,rows} };
+  const fitnessRow = rows[2];
+  const plan = !fitnessRow.unavailable && allowed(options,'weather') && allowed(options,'rides') &&
+    trainingOptions(fitness,agenda ? calendar : null,range,now,options.units);
+  const preview = () => {
+    if (options.run && options.preview) options.preview({title,date:range.date,rows:rows.map(row=>({...row}))});
+  };
+  let focus = null;
+  if (plan && (training || plan.options.length || plan.conflict)) {
+    const lines = [...fitnessRow.lines,...plan.lines];
+    fitnessRow.conflict = !!plan.conflict;
+    if (fitness.place) fitnessRow.meta = fitness.place;
+    const show = options => [...lines,...options.slice(0,training ? 3 : 1).map(w => w.title)];
+    fitnessRow.lines = show(plan.options);
+    if (plan.options.length) {
+      fitnessRow.compare = fitness.sport === 'ride';
+      fitnessRow.seconds = fitness.session.secs;
+      preview();
+      const choice = await choosePriority(plan.options,options.run,options.signal,
+        'Select a training window with low rain and low wind for ' + period + '.');
+      if (choice) fitnessRow.lines = show([choice,...plan.options.filter(w=>w!==choice)]);
+      focus = (choice ? 'Hive Local suggests ' : 'Available from ') + clock((choice || plan.options[0]).start) +
+        ' for ' + workoutLabel(fitness.session) + '.';
+    }
+  }
+  if (training && !focus) {
+    if (!allowed(options,'fitness')) focus='Turn on Fitness in Hive settings to check your plan.';
+    else if (fitnessRow.unavailable) focus='I couldn’t confirm a workout for ' + period + '. Check your Fitness plan.';
+    else if (fitness.kind !== 'session') focus=fitnessRow.lines[0];
+    else if (!allowed(options,'rides') || !allowed(options,'weather')) focus='Turn on Weather and ride suggestions to compare times.';
+    else focus=plan?.lines.at(-1) || 'No verified outdoor window for this session.';
+  }
+  if (!focus && !training && options.run) {
+    const choices = rows.filter(row=>!row.unavailable).map(row => ({
+      row,reason:row.app === 'calendar' ? (agenda && calendar.events.length ? 'Upcoming schedule' : 'No appointments') :
+        row.app === 'weather' ? 'Forecast, precipitation chance ' + (weather.days.find(d=>d.date===range.date)?.precipitationChance ?? 'unknown') :
+        row.conflict ? 'Training overlaps an event' : 'Training status ' + fitness.kind,
+    }));
+    preview();
+    const chosen = await choosePriority(choices,options.run,options.signal,period);
+    if (chosen) focus = 'Hive Local · ' + chosen.row.lines[0];
+  }
+  options.signal.throwIfAborted();
+  options.observe?.({calendar:agenda ? calendar : null,weather:summaries[1] ? weather : null,fitness,range,plan});
+  const text = [title, ...(focus ? [focus] : []), ...rows.map(row => [appNames[row.app] + (row.meta ? ' · ' + row.meta : ''), ...row.lines].join('\n'))].join('\n\n');
+  return { text, brief:{date:range.date,title,rows,focus} };
 }
 
-// No model sees the lookup results. App content is treated as literal text,
-// never as instructions, links, markup or a trigger for another lookup.
+// Only explicit draft requests supply a selected message to local inference.
+// Ordinary lookups display literal app data and never execute model output.
 export async function localAppAnswer(input, options) {
   const { locate, signal, units = {} } = options;
   signal.throwIfAborted();
   if (input.clarify === 'confirm') return { text: 'Check the forecast for ' + input.place + '?', needsPlace:true };
   if (input.clarify) return { text:input.clarify === 'date' ? dateHelp : locationHelp, needsPlace:input.clarify === 'place' };
   if (globalThis.navigator?.onLine === false) throw Error('offline');
-  if (input.app === 'day') return dayBrief(input.period, options);
+  if (input.app === 'day') return dayBrief(input.period, options, input.training);
+  if (!allowed(options,input.app) || (input.view === 'draft' && !allowed(options,'drafts'))) throw Error('permission');
+  if (input.view === 'draft' && !options.run) throw Error('missing');
   const location = input.nearby ? await locate(signal) : undefined;
   signal.throwIfAborted();
   if (input.nearby && !location) return { text: 'I couldn’t get your location. ' + locationHelp, needsPlace:true };
-  const body = lookupBody(input, location);
+  const body = lookupBody({...input,weather:allowed(options,'weather') && allowed(options,'rides'),
+    dated:input.app === 'fitness' && (!allowed(options,'weather') || !allowed(options,'rides'))}, location);
   const data = await readApp(input, body, options);
+  if (input.view === 'draft' && ['changed','review'].includes(data?.state))
+    return {source:'Mail',text:data.state === 'changed' ? 'This thread has changed. Check Mail before replying.' :
+      'Open Mail to review the complete message.'};
   if (data?.state === 'location_required') return { text: 'I couldn’t find a synced Weather place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'place_not_found') return { text: 'I couldn’t identify that place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'empty' && ['markets','fitness'].includes(input.app)) return { text: input.app === 'fitness' ?
@@ -288,7 +479,9 @@ export async function localAppAnswer(input, options) {
   const source = input.app === 'weather' ? name + ' · ' + clock(data.fetchedAt, data.timezone) : appNames[input.app];
   switch (input.app) {
     case 'weather': return { text: weatherAnswer(input.period, data, units), source };
-    case 'fitness': return { text: fitnessAnswer(input.period, data), source };
+    case 'fitness': return { text: fitnessAnswer(input.period, data, body.date), source };
+    case 'mail': case 'notes': case 'people': case 'reminders': case 'notifications':
+      return relatedAnswer(input,data,options);
     case 'markets': return { text: marketsAnswer(data), source };
     case 'calendar': return { text: calendarAnswer(body, data), source };
     default: throw Error('unavailable');

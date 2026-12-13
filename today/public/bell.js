@@ -702,6 +702,16 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     gone = true; removeEventListener("online",seen); clearInterval(tick); for (const fin of [...pending]) fin(null); sw?.removeEventListener?.("message", heard); document.removeEventListener("visibilitychange", seen); removeEventListener("storage", changed); F.signal?.removeEventListener?.("abort", destroy); reset(); h?.now();
   }
   return {
+    summary() {
+      if (!owned() || unavailable || !epoch) return null;
+      const counts = new Map();
+      const active = list.filter(activeUnread);
+      for (const item of active) {
+        const name = appName(item);
+        counts.set(name,(counts.get(name) || 0) + 1);
+      }
+      return {state:'ready',unread:active.length,apps:Array.from(counts,([name,count])=>({name,count}))};
+    },
     open, refresh, epoch: () => owned() ? epoch : null,
     destroy,
   };

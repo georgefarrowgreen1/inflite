@@ -169,7 +169,7 @@ function isRideRequest() {
   return /^(?:(?:please|can you|could you)\s+)*(?:plan(?:\s+and\s+watch)?|watch|schedule|reschedule|move|fit)\s+(?:(?:me|in|a|an|my|this|the|next|solo|long|weekend|training|bike|bicycle|cycling|endurance|one|two|three|four|hours?|hrs?|minutes?|mins?|\d+(?:\.\d+)?)[\s-]+){0,9}(?:ride|cycle)\b/i.test(prompt) ||
     /^(?:(?:please|can you|could you)\s+)*find\s+(?:a|the)\s+(?:dry|drier|safer|better|best)\s+(?:window|time|departure)\s+for\s+(?:my|this|the)\s+(?:(?:long|next|weekend|planned|endurance|training)\s+){0,4}ride\b/i.test(prompt);
 }
-async function openRideWatch(trigger, prompt = "") {
+async function openRideWatch(trigger, prompt = "", localPlan = false) {
   if (!state.privateReady || !state.owner || disposed || sheets.top()?.el.id === "ride-watch-dialog") return;
   const ctrl = new AbortController(), body = $("ride-watch-body");
   let cleanup, createdId;
@@ -183,7 +183,7 @@ async function openRideWatch(trigger, prompt = "") {
   try {
     const { mountRideWatch } = await import("../roof/ride-watch.js");
     if (ctrl.signal.aborted || disposed || handle.closed) return;
-    const attachToConversation = !!prompt.trim() && state.health?.thread?.receiptsReady === true;
+    const attachToConversation = !localPlan && !!prompt.trim() && state.health?.thread?.receiptsReady === true;
     cleanup = mountRideWatch({ body, api, signal:ctrl.signal, prompt, go(path) {
       handle.now(); if (fw) fw.nav.go(path); else window.location.assign(path);
     }, ...(attachToConversation ? {
@@ -644,6 +644,8 @@ function lastVisibleTurn() {
   return last && last.afterId === web?.id ? last : web;
 }
 function openLocalSource(app, date) {
+  if (app === "notifications" || app === "reminders") return fw?.openDaySource?.(app);
+
   const day = date ? (app === "calendar" ? "#date=" : "#day=") + date : "";
   const path = "/" + app + "/" + day;
   if (fw) fw.nav.go(path);
@@ -652,6 +654,7 @@ function openLocalSource(app, date) {
 function dayBriefElement(brief) {
   const card = node("section", "day-brief");
   card.append(node("h3", "", brief.title));
+  if (brief.focus) card.append(node("p","local-focus",brief.focus));
   const list = node("div", "day-brief-list");
   for (const row of brief.rows) {
     const source = button("", () => openLocalSource(row.app, brief.date), "day-brief-source");
@@ -666,12 +669,20 @@ function dayBriefElement(brief) {
     for (const [index, text] of row.lines.entries()) {
       const line = node("span", "day-brief-line", text);
       if (row.unavailable || (index && row.app === "weather")) line.classList.add("muted");
-      if (row.conflict && index) line.classList.add("overlap");
+      if (row.conflict && index === 1) line.classList.add("overlap");
       source.append(line);
     }
     list.append(source);
   }
   card.append(list);
+  if (brief.rows.some(r=>r.compare) && fw?.localAllowed?.("rides") !== false) {
+    const compare = button("Compare departures", () => {
+      const row = brief.rows.find(r=>r.compare);
+      if (fw?.localAllowed?.("rides") === false) return;
+      openRideWatch(compare, brief.date+" "+Math.round(row.seconds/60)+" minutes", true);
+    }, "local-source");
+    card.append(compare);
+  }
   return card;
 }
 function localMessageElement(turn) {
@@ -688,7 +699,30 @@ function localMessageElement(turn) {
   if (turn.brief) assistant.append(dayBriefElement(turn.brief));
   else if (turn.answer) {
     const content = node("div", "message-content");
-    if (turn.source && turn.answer.includes("\n")) {
+    if (turn.items?.length) {
+      const app = turn.input.app;
+      content.append(node("strong","",turn.answer.split("\n")[0]));
+      const list = node("div","local-references");
+      for (const item of turn.items) {
+        const row = node("div","local-reference");
+        const open = () => {
+          if (!item.id) return openLocalSource(app);
+          const path = "/" + app + "/#" + (app === "mail" ? "thread=" : "item=") + encodeURIComponent(item.id);
+          if (fw) fw.nav.go(path); else window.location.assign(path);
+        };
+        row.append(button(item.title,open));
+        if (app === "mail" && item.messageId && fw?.localAllowed?.("drafts") !== false) {
+          row.append(button("Draft locally", async event => {
+            if (localRun || state.stream || !localTurns.includes(turn)) return;
+            if (!localWriter) return showPanel("local",event.currentTarget,"",null,true);
+            chooseChatMode("local");
+            await sendLocal({app,view:"draft",threadId:item.id,messageId:item.messageId},null,"Draft a reply to “" + item.title + "”");
+          },"local-source"));
+        }
+        list.append(row);
+      }
+      content.append(list);
+    } else if (turn.source && turn.answer.includes("\n")) {
       const [title, ...lines] = turn.answer.split("\n");
       content.append(node("strong", "", title), "\n" + lines.join("\n"));
     } else content.textContent = turn.answer;
@@ -701,9 +735,17 @@ function localMessageElement(turn) {
     source.setAttribute("aria-label", "Open InFlite " + turn.source);
     const icon = node("img");
     icon.alt = "";
-    icon.src = "/apps/" + turn.input.app + ".svg";
+    icon.src = ["notifications","reminders"].includes(turn.input.app) ? "/hive.svg" : "/apps/" + turn.input.app + ".svg";
     source.prepend(icon);
     actions.append(source);
+  }
+  if (turn.reply && fw?.workspace?.handoffs) {
+    actions.append(button("Review reply in Mail",event=>busy(event.currentTarget,async()=>{
+      if (!localTurns.includes(turn) || fw.localAllowed?.("mail") === false || fw.localAllowed?.("drafts") === false) return;
+      const {threadId,messageId} = turn.input;
+      const result = await fw.workspace.handoffs.send("mail","mail-reply",{threadId,messageId,text:turn.answer});
+      if (result?.ok === false || result === false) toast("Open Mail to review the draft.");
+    })));
   }
   if (turn.needsPlace && turn.input.clarify === "confirm") {
     actions.append(button("Check Weather", () => {
@@ -716,7 +758,7 @@ function localMessageElement(turn) {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
   }));
-  if (turn.error || turn.brief) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", () => {
+  if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", () => {
     if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
     chooseChatMode("local");
     void sendLocal(turn.input, turn);
@@ -730,6 +772,7 @@ function paintLocal(turn, latest = false) {
   const container = $("messages");
   const scroll = latest || isAtLatest(container);
   const current = container.querySelector('[data-device="' + turn.id + '"]');
+  if (!localTurns.includes(turn)) return;
   if (current) current.replaceWith(localMessageElement(turn));
   else {
     container.querySelector(".welcome, .empty-conversation")?.remove();
@@ -737,8 +780,8 @@ function paintLocal(turn, latest = false) {
   }
   if (scroll) jumpToLatest(); else updateLatestControl();
 }
-async function readLocalApp(input, signal, report) {
-  const [storage, { localAppAnswer }] = await Promise.all([routingPreferences, import("../roof/local-answers.js")]);
+async function readLocalApp(input, signal, report, refresh, preview) {
+  const [storage, { localAppAnswer, createDayStore }] = await Promise.all([routingPreferences, import("../roof/local-answers.js")]);
   signal.throwIfAborted();
   const prefs = storage?.preferences();
   if (!prefs?.enabled) throw Error("disabled");
@@ -751,6 +794,15 @@ async function readLocalApp(input, signal, report) {
   const shellOwner = fw?.session?.user?.id;
   return localAppAnswer(input, {
     weather: shellOwner && fw.weatherSummary,
+    dated:true, refresh, preview, store:fw?.localStore?.(createDayStore), allowed:fw?.localAllowed,
+    notifications:fw?.notificationSummary,
+    run: localWriter && (chatMode === "local" || automaticWriting) ? async (task,scope) => {
+      const { createLocalChat } = await import("../roof/local-tool.js");
+      ensureEnabled();
+      scope.throwIfAborted();
+      chatEngine ??= createLocalChat();
+      return chatEngine.run(task,scope,report);
+    } : null,
     verify: async (_, signal, timeout) => {
       ensureEnabled();
       const session = await api("session", "GET", undefined, { signal, timeout, shellOwner });
@@ -765,18 +817,17 @@ async function readLocalApp(input, signal, report) {
     },
   });
 }
-async function sendLocal(input, retry) {
+async function sendLocal(input, retry, actionPrompt) {
   if (!state.privateReady || !state.owner || localRun || state.stream || threadSelection || disposed) return;
   const controller = localRun = new AbortController();
   if (input.app) activeLookup = controller;
-  const turn = retry || { id:uuid(), prompt:$("prompt").value.trim(), input, afterId:state.messages.at(-1)?.id };
+  const turn = retry || { id:uuid(), prompt:actionPrompt || $("prompt").value.trim(), input, afterId:state.messages.at(-1)?.id };
   if (!retry) {
     localTurns.push(turn);
     if (!state.activeId) $("conversation-title").textContent = "Local chat";
-    $("prompt").value = "";
-    saveDraft(); resizePrompt();
+    if (!actionPrompt) { $("prompt").value = ""; saveDraft(); resizePrompt(); }
   }
-  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", brief:null, needsPlace:false });
+  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
   const report = progress => {
     if (!disposed && localRun === controller && !controller.signal.aborted) {
       turn.progress = progress;
@@ -786,7 +837,11 @@ async function sendLocal(input, retry) {
   paintLocal(turn, !retry); updateComposer();
   try {
     let result;
-    if (input.app) result = await readLocalApp(input, controller.signal, report);
+    if (input.app) result = await readLocalApp(input, controller.signal, report, !!retry, brief => {
+      if (controller.signal.aborted || localRun !== controller) return;
+      turn.brief = brief;
+      report("Prioritising on this device…");
+    });
     else if (input.instant) {
       if (!(await routingPreferences)?.preferences().enabled) throw Error("disabled");
       const answer = builtIn(input);
@@ -803,12 +858,18 @@ async function sendLocal(input, retry) {
     turn.review = result.review;
     turn.source = result.source;
     turn.brief = result.brief;
+    turn.items = result.items;
+    turn.reply = result.reply;
     turn.needsPlace = result.needsPlace;
     turn.status = result.partial ? "partial" : "completed";
   } catch (error) {
+    turn.brief = null;
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
+      error.message === "permission" ? "This source is off in Settings → Hive." :
+      error.message === "missing" ? "Install Writing in Hive Local to prepare a reply." :
+      input.view === "draft" ? "I couldn’t verify a local draft. Open Mail to review this thread." :
       error.message === "lookups" ? "Turn on Check InFlite data in Hive Local to use this lookup." :
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
       input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
@@ -861,9 +922,22 @@ function refreshLocalSettings() {
   });
   void refreshWriting();
 }
-listen(window, "hive-local-settings", refreshLocalSettings);
+function clearAppResults() {
+  activeLookup?.abort();
+  for (let i=localTurns.length-1;i>=0;i--) if (localTurns[i].input.app) localTurns.splice(i,1);
+  if (state.privateReady && !disposed) renderMessages();
+}
+fw?.on?.("apps", () => {
+  if (activeLookup || localTurns.some(turn=>turn.input.app)) clearAppResults();
+});
+listen(window, "inflite:preference", event=>{
+  if (["links","hive"].includes(event.detail?.app)) clearAppResults();
+});
+listen(window, "hive-local-settings", () => { clearAppResults(); refreshLocalSettings(); });
 listen(window, "storage", event => {
-  if (!event.key || event.key === "inflite-hive-local-preferences") refreshLocalSettings();
+  if (!event.key || event.key === "inflite-hive-local-preferences" || /^ifl:display:v2:.*:(links|hive):/.test(event.key)) {
+    clearAppResults(); refreshLocalSettings();
+  }
 });
 listen(window, "focus", refreshWriting);
 
@@ -876,9 +950,11 @@ function localRequest() {
   const direct = chatMode === "local";
   const previous = lastVisibleTurn();
   const completed = previous?.status === "completed" ? previous : null;
-  if (direct) {
+  if (direct || (!state.context.length && !state.workspaceContext.length && !state.codingContinuation && !state.codingRestart)) {
     const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
-    if (lookup) return lookup;
+    if (lookup && (direct || lookup.app === "day" || ["notifications","reminders","mail","people","notes"].includes(lookup.app))) return lookup;
+  }
+  if (direct) {
     if (message && message.length <= 1200) {
       const route = routeLocal("auto", message);
       if (["calculate","dates"].includes(route.task)) return { ...route, instant:true };

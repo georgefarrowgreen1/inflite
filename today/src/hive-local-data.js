@@ -68,12 +68,64 @@ async function calendar(body, read) {
   return { state: 'ready', events: events.slice(0, 20), partial: partial || events.length > 20 };
 }
 
-export async function localAppData(body, { read, send, signal }) {
+const validId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+async function mailData(body, mailbox) {
+  const draft = keys(body,'app','view','threadId','messageId') && body.view === 'draft' &&
+    validId(body.threadId) && validId(body.messageId);
+  if (!draft && !(keys(body,'app','view') && ['recent','follow-up'].includes(body.view))) invalid();
+  const get = await mailbox();
+  const projection = body.view === 'recent' ? 'reference' : 'follow-up';
+  const result = await get('/api/threads?projection=' + projection + '&limit=6');
+  if (result.projection !== projection || !Array.isArray(result.threads)) return unavailable;
+  const items = result.threads.slice(0,6).filter(t => validId(t?.id) &&
+    (projection === 'reference' || validId(t.messageId))).map(t => ({
+      id:t.id, title:label(t.subject) || 'No subject', ...(projection === 'reference' ? {} : {messageId:t.messageId}),
+    }));
+  if (!draft) return {state:'ready',items};
+  // Re-check the latest incoming ID. A reply in another tab invalidates selection.
+  if (!items.some(t => t.id === body.threadId && t.messageId === body.messageId)) return {state:'changed'};
+  const message = await get('/api/messages/' + body.messageId);
+  if (message?.id !== body.messageId || message?.threadId !== body.threadId ||
+      message.folder !== 'inbox' || typeof message.text !== 'string') return unavailable;
+  const text = message.text.split(/\n(?:On .+ wrote:|>+|-- ?\r?\n)/i)[0].trim();
+  if (!text || text.length > 1000) return {state:'review'};
+  return {state:'ready',text};
+}
+
+async function organisation(body, read) {
+  if (!keys(body,'app')) invalid();
+  if (body.app === 'reminders') {
+    const result = await read({path:'today/system/actions',query:new URLSearchParams({view:'today',status:'open'})},512*1024);
+    if (!Array.isArray(result?.actions)) return unavailable;
+    const items = result.actions.filter(r => r?.status === 'open' && label(r.title)).slice(0,12)
+      .map(r => ({title:label(r.title),dueAt:number(r.dueAt)}));
+    return {state:'ready',items,more:!!result.more};
+  }
+  const result = await read({path:'today/organise/list',method:'POST',
+    body:JSON.stringify({kind:body.app,limit:6,projection:'reference'})},65536);
+  if (!Array.isArray(result?.records)) return unavailable;
+  const items = result.records.filter(r => r?.kind === body.app && validId(r.id)).slice(0,6)
+    .map(r => ({id:r.id,title:label(r.title) || 'Untitled'}));
+  return {state:'ready',items,more:!!result.cursor};
+}
+
+export async function localAppData(body, { read, send, signal, mailbox }) {
+  if (!body || typeof body !== 'object') invalid();
   const { app } = body;
-  const card = async () => (await read({ path: 'today/cards', query: new URLSearchParams({ only: app }) }, 65536))?.cards?.[app];
+  if (app === 'mail') return mailData(body, mailbox);
+  if (['people','notes','reminders'].includes(app)) return organisation(body, read);
+  const query = new URLSearchParams({only:app});
+  const dated = app === 'fitness' && keys(body,'app','date','weather');
+  if (dated) {
+    if (typeof body.weather !== 'boolean' || typeof body.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(body.date) ||
+        !Number.isFinite(Date.parse(body.date)) || Math.abs(Date.parse(body.date)-Date.now()) > 2*864e5) invalid();
+    query.set('date',body.date);
+    if (!body.weather) query.set('weather','off');
+  }
+  const card = async () => (await read({ path: 'today/cards', query }, 65536))?.cards?.[app];
   if (app === 'weather') return weather(body, card, { send, signal });
   if (app === 'calendar') return calendar(body, read);
-  if (!['fitness', 'markets'].includes(app) || !keys(body, 'app')) invalid();
+  if (!['fitness', 'markets'].includes(app) || (!dated && !keys(body, 'app'))) invalid();
   const data = await card();
   if (data?.state === 'empty') return { state: 'empty' };
   if (data?.state !== 'ok') return unavailable;
@@ -84,11 +136,17 @@ export async function localAppData(body, { read, send, signal }) {
   const workoutWindow = data.kind === 'session' && !data.best?.poor && Number.isSafeInteger(data.best?.start) &&
     Number.isSafeInteger(data.best?.end) && data.best.end > data.best.start
     ? { start:data.best.start, end:data.best.end } : null;
+  const windows = dated && body.weather && Array.isArray(data.windows) ? data.windows.filter(w =>
+    Number.isSafeInteger(w?.start) && Number.isSafeInteger(w.end) && w.end > w.start && w.end-w.start <= 21600000 &&
+    w.end-w.start === data.session?.secs * 1000 && w.pop >= 0 && w.pop <= 100 && w.wind >= 0).slice(0,24)
+    .map(w => ({start:w.start,end:w.end,pop:number(w.pop),wind:number(w.wind)})) : [];
   const workout = value => value ? { name: label(value.name), secs: number(value.secs) } : null;
   return {
     state: 'ready', kind: data.kind, day: label(data.day), session: workout(data.session),
+    ...(dated ? { windows, place:body.weather ? label(data.place) : '', sport:['ride','run'].includes(data.session?.sport) ? data.session.sport : '',
+      trend:data.trend ? {high:data.trend.high === true,rising:data.trend.rising === true} : null } : {}),
     next: data.next ? { ...workout(data.next), day: label(data.next.day) } : null,
-    event: label(data.event?.name), window: workoutWindow, best: !data.best?.poor ? label(data.best?.span) : '',
+    event: label(data.event?.name), window: dated ? null : workoutWindow, best: !dated && !data.best?.poor ? label(data.best?.span) : '',
     done: data.done ? { ...workout(data.done), dist: number(data.done.dist), miles: data.units === 'imperial' } : null,
   };
 }

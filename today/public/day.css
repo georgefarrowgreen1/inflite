@@ -347,3 +347,40 @@ button.dm-quiet:active { background: var(--press); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root dialog.ifl-sheet[data-sheet=ride-review] { background: var(--ifl-surface); }
 }
+
+/* The briefing has one entry point. Its content takes space only on request. */
+#insights {
+  grid-column: 1/-1; min-width: 0; border-radius: var(--ifl-panel-radius,24px);
+  background: var(--ifl-panel-fill,var(--glass)); color: var(--text);
+  box-shadow: var(--ifl-panel-edge,var(--edge)); font-variant-numeric: tabular-nums;
+}
+#insights[hidden] { display:none; }
+#insights :is(.di-main,.di-item,.di-controls button) {
+  min-height:44px; min-width:0; max-width:100%; border:none; color:inherit; background:transparent;
+  cursor:pointer; text-align:start; font:inherit; overflow-wrap:anywhere;
+}
+.di-main {
+  width:100%; display:grid; grid-template-columns:28px minmax(0,1fr) auto;
+  align-items:center; gap:12px; padding:13px var(--ifl-row-inset,16px); border-radius:inherit;
+}
+.di-primary {border-radius:inherit}
+.di-copy,.di-item {display:grid; gap:3px; line-height:1.4}
+.di-copy strong {font-size:15px; font-weight:620; letter-spacing:-.012em; text-wrap:pretty}
+.di-label {font-size:12px; font-weight:560; color:var(--text-2)}
+.di-cta,#insights .di-controls button {font-size:14px; font-weight:600; color:var(--tint-text)}
+.di-panel {padding:0 var(--ifl-row-inset,16px) 12px}
+.di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:1px 18px}
+#insights button.di-item {font-size:14px; padding:12px 0; align-content:center; border-top:1px solid var(--line)}
+.di-controls {display:flex; flex-wrap:wrap; gap:4px 8px; padding-top:6px}
+#insights .di-controls button {padding:8px 12px; background:var(--ifl-glass-control,var(--inset)); border-radius:999px}
+#insights .di-controls .di-tool {display:grid; place-items:center; padding:0; flex:none; width:44px; color:var(--text)}
+#insights .di-controls .di-tool:first-of-type, #insights .di-controls :not(.di-tool) + .di-tool { margin-inline-start:auto }
+.di-tool svg {width:18px;height:18px}
+.di-controls {align-items:center}
+#insights .di-controls > :not(.di-tool) { flex:0 1 auto; max-width:calc(100% - 104px) }
+.di-changes,.di-note {font-size:13px; line-height:1.45; margin:8px 0; color:var(--text-2)}
+.di-changes {margin:0 0 12px; color:var(--text)}
+@media(max-width:1099px) { #insights {margin-bottom:14px} }
+@media(max-width:360px) { .di-main {column-gap:9px;padding-inline:12px}.di-cta{font-size:13px} }
+@media(hover:hover) { #insights .di-main:hover,#insights .di-controls button:hover {background:var(--press)} #insights .di-item:hover {color:var(--tint-text)} }
+@media(forced-colors:active) { #insights,.di-controls button {border:1px solid ButtonText} }

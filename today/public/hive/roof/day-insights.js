@@ -1,0 +1,416 @@
+// Today owns the lifetime. Private cards and ranking never leave this frame.
+// Store only day-scoped change digests and two forecast readings. No titles or IDs.
+const hour = 3600000;
+const clock = time => new Date(time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const watches = ['Ride','Clash','Mail','Load','Markets','Due'];
+const sources = ['calendar','weather','fitness'];
+const names = {calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
+export function dayPhase(now) {
+  const h = new Date(now).getHours();
+  return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
+}
+
+export function watchItems({calendar,fitness,range,plan,weather,mail,markets,reminders}, watch, before, now) {
+  const result = [];
+  const add = (app,title,reason) => result.push({app,title,reason,watch:true});
+  const upcoming = calendar?.events.filter(e=>!e.allDay && e.end>now).sort((a,b)=>a.start-b.start) || [];
+  if (watch.Clash) {
+    const hit = upcoming.find((e,i)=>upcoming[i+1]?.start < e.end);
+    if (hit) add('calendar',hit.title + ' overlaps ' + upcoming[upcoming.indexOf(hit)+1].title,'Two meetings overlap');
+    if (plan?.conflict) add('fitness','Training at ' + plan.lines[0],'Training clashes with a meeting');
+  }
+  const day = weather?.days?.find(d=>d.date===range?.date);
+  if (watch.Ride && (!fitness?.place || fitness.place === weather?.place) && fitness?.day===range?.date && fitness?.sport==='ride' && fitness?.kind==='session' &&
+      day && before?.date===range.date && before.samePlace === true &&
+      (Number.isFinite(before.rain) && Number.isFinite(day.precipitationChance) && day.precipitationChance >= before.rain+20 ||
+       Number.isFinite(before.gust) && Number.isFinite(day.gustKmh) && day.gustKmh >= before.gust+10)) {
+    add('weather','The forecast in ' + weather.place + ' has worsened. Check conditions before riding.','Weather worsening before a planned ride');
+  }
+  if (watch.Mail && mail?.items?.length) {
+    const n = mail.items.length;
+    add('mail', n + (n===6?'+':'') + (n===1?' starred thread may need a reply':' starred threads may need a reply'),
+      'Starred mail might need a reply');
+  }
+  if (watch.Load && fitness?.trend?.high && fitness.trend.rising)
+    add('fitness','Training load is high and rising. Review recovery in Fitness.','High and rising training load');
+  if (watch.Markets && markets?.traded && !markets.missing && markets.owned>0 &&
+      Number.isFinite(markets.pct) && Math.abs(markets.pct)>=3)
+    add('markets','Portfolio ' + (markets.pct>0?'up ':'down ') + Math.abs(markets.pct).toFixed(1) + '% today','Large portfolio movement');
+  if (watch.Due) {
+    const due = reminders?.items?.filter(r=>Number.isFinite(r.dueAt) && r.dueAt<=now+24*hour).sort((a,b)=>a.dueAt-b.dueAt)[0];
+    if (due) add('reminders',(due.dueAt<now?'Overdue':'Due ' + new Date(due.dueAt).toLocaleString('en-GB',
+      {weekday:'short',hour:'2-digit',minute:'2-digit'})) + ' · ' + due.title,
+      due.dueAt<now?'Overdue reminder':'Deadline in ' + Math.ceil((due.dueAt-now)/60000) + ' minutes');
+  }
+  return result;
+}
+
+export function dayItems(data, tomorrow, now) {
+  const {calendar,fitness,range,plan,brief,reminders} = data;
+  const items = [];
+  const add = (app,title,reason,extra={}) => items.push({app,title,reason,...extra});
+  const evening = dayPhase(now)==='Evening';
+  const events = calendar?.events || [];
+  const next = events.find(e=>!e.allDay && e.end>now);
+  if (next) add('calendar',(next.start<now?'Now':clock(next.start)) + ' · ' + next.title,
+    'Meeting in ' + Math.max(0,Math.round((next.start-now)/60000)) + ' minutes');
+  else if (events.some(e=>e.allDay)) add('calendar','All day · ' + events.find(e=>e.allDay).title,'All-day commitment');
+  else if (calendar && !calendar.partial) add('calendar',events.length?'No more calendar events today':'No events scheduled today','Calendar clear');
+  const due = reminders?.items?.filter(item=>item.dueAt && item.dueAt<range?.to) || [];
+  if (due.length) add('reminders',due.length+' still due · '+due[0].title,'Outstanding commitments due today');
+  if (fitness && fitness.day===range?.date) {
+    const row = brief?.rows.find(r=>r.app==='fitness');
+    if (row && !row.unavailable) {
+      const time = plan?.options?.[0];
+      const done = fitness.kind==='done';
+      add('fitness',(done?'Completed · ':'') + row.lines[0] + (time?' · '+clock(time.start):''),
+        done?'Completed workout':time?'Upcoming outdoor session at '+clock(time.start):'Training plan for today',
+        {compare:!!time && fitness.sport==='ride'});
+    }
+  }
+  const forecast = brief?.rows.find(r=>r.app==='weather');
+  if (forecast && !forecast.unavailable) {
+    const day = data.weather.days.find(d=>d.date===range.date);
+    add('weather',forecast.lines.join(' · '),'Forecast with precipitation chance ' + (day.precipitationChance ?? 'unknown'),
+      {meta:forecast.meta});
+  }
+  if (evening && tomorrow?.brief) {
+    for (const row of tomorrow.brief.rows.filter(r=>!r.unavailable)) {
+      add(row.app,'Tomorrow · ' + row.lines[0], 'Prepare for tomorrow’s ' + names[row.app], {date:tomorrow.brief.date});
+    }
+  }
+  return items;
+}
+
+async function snapshot(data, owner) {
+  const {range,calendar,weather,fitness,reminders,markets,mail} = data;
+  const day = weather?.days?.find(d=>d.date===range?.date);
+  const values = {calendar:calendar?.events,fitness:fitness && [fitness.day,fitness.kind,fitness.session,fitness.done],
+    weather:day && [weather.place,day.condition,day.highC,day.lowC,day.precipitationChance,day.gustKmh],
+    reminders:reminders?.items,mail:mail?.items,markets:markets && markets.traded && Math.round(markets.pct)};
+  const marks = {};
+  const hash = async value => {
+    const bytes = new TextEncoder().encode(JSON.stringify([owner,range?.date,value]));
+    const digest = await crypto.subtle.digest('SHA-256',bytes);
+    return Array.from(new Uint8Array(digest,0,12),b=>b.toString(16).padStart(2,'0')).join('');
+  };
+  for (const [key,value] of Object.entries(values)) if (value!=null) marks[key] = await hash(value);
+  return {date:range?.date,expires:range?.to,marks,rain:day?.precipitationChance,gust:day?.gustKmh,place:day && await hash(weather.place)};
+}
+
+export function changedSources(before, after) {
+  if (!before || !after.date || before.date!==after.date) return [];
+  return Object.keys(after.marks).filter(k=>before.marks?.[k] && before.marks[k]!==after.marks[k]);
+}
+
+// One session proof per refresh, shared by all its reads. Even a saved Weather
+// observation needs a matching shell identity. The server rechecks every POST.
+function verifiedReads(owner,signal) {
+  const denied = () => Object.assign(Error('session'),{accountChanged:true});
+  const proof = (async()=>{
+    const response = await fetch('/hive/api/session',{cache:'no-store',credentials:'same-origin',
+      headers:{'X-Inflite':'1','X-Inflite-Owner':String(owner)},signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
+    if (!response.ok) throw [401,403,409].includes(response.status)?denied():Error('offline');
+    const value = await response.json();
+    if (!value.signedIn || !value.available || !value.owner || value.owner!==response.headers.get('X-Hive-Owner')) throw denied();
+    return value.owner;
+  })();
+  return {verify:()=>proof,async read(body,scope,timeout) {
+    const id = await proof;
+    const response = await fetch('/hive/api/local/data',{cache:'no-store',credentials:'same-origin',method:'POST',
+      headers:{'Content-Type':'application/json','X-Inflite':'1','X-Hive-Owner':id},body:JSON.stringify(body),
+      signal:AbortSignal.any([scope,AbortSignal.timeout(timeout)])});
+    if ([401,403,409].includes(response.status)) throw denied();
+    if (!response.ok) throw Object.assign(Error('source'),{status:response.status});
+    if (response.headers.get('X-Hive-Owner')!==id) throw denied();
+    return response.json();
+  }};
+}
+
+function element(tag,cls,text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+function action(text,fn,cls) {
+  const button = element('button',cls,text);
+  button.type = 'button';
+  button.addEventListener('click',fn);
+  return button;
+}
+
+export function mountDayInsights(root, host) {
+  const {owner,signal,preference,navigate,localAllowed,openDaySource} = host;
+  const pref = key=>preference('hive',key)===true;
+  const storageKey = 'ifl:day-brief:1:' + owner;
+  const foreground = ()=>!signal.aborted && host.foreground() && document.visibilityState !== 'hidden';
+  const active = ()=>foreground() && host.current();
+  const watching = ()=>watches.some(k=>pref('monitor'+k));
+  const canCheck = ()=>active() || foreground() && watching();
+  let notice, noticeAt=0, noticeKey='', watched, pendingForecast, reviewOnOpen=false;
+  let last, baseline, previous, model, store, flight, expanded=false, timer, requested=false;
+  let lastCheck=0, previousRank='', previousChoice;
+  function loadBaseline() {
+    try {
+      const value=JSON.parse(localStorage.getItem(storageKey));
+      if (value?.expires > Date.now() && value.expires-Date.now()<=25*hour) return value;
+      localStorage.removeItem(storageKey);
+    } catch {}
+    return null;
+  }
+  function stop() {
+    clearTimeout(timer);
+    flight?.abort();
+    flight = null;
+    model?.release();
+    model = null;
+  }
+  function clear() {
+    stop();
+    last=baseline=previous=previousChoice=null;
+    notice?.close(); notice=null; watched=pendingForecast=null; noticeAt=0; noticeKey=''; reviewOnOpen=false;
+    lastCheck=0; requested=false; expanded=false; previousRank='';
+    store?.clear();
+    try { localStorage.removeItem(storageKey); } catch {}
+    root.replaceChildren();
+    root.hidden=true;
+  }
+  function paint(state='') {
+    if (!active()) return;
+    const old = root.contains(document.activeElement) ? [...root.querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    const phase = dayPhase(Date.now());
+    const primary = element('div','di-primary');
+    const icon = element('img');
+    icon.src='/hive.svg'; icon.alt=''; icon.width=28; icon.height=28;
+    const copy = element('span','di-copy');
+    const topic = expanded ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
+    const sub = last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
+    copy.append(element('span','di-label',sub),element('strong','',last && expanded ? (last.full ? phase+' brief' : 'For review') : last?.items[0]?.title || state || phase+' brief'));
+    const button=action('',()=>{
+      if (!last) {
+        if (flight) { stop(); paint(); return; }
+        requested=true; expanded=true; refresh(true);
+      } else { expanded=!expanded; paint(); }
+    },'di-main');
+    if (last) button.setAttribute('aria-expanded',String(expanded));
+    button.append(icon,copy,element('span','di-cta',last?(expanded?'Close':last.changed.length?last.changed.length+' changed':'Details'):flight?'Stop':'Brief me'));
+    primary.append(button);
+    root.replaceChildren(primary);
+    root.hidden=false;
+    if (last && expanded) {
+      const panel = element('div','di-panel');
+      if (last.changed.length) panel.append(element('p','di-changes','Changed since your last visit · ' + last.changed.map(k=>names[k]).join(', ')));
+      const list = element('div','di-list');
+      for (const item of last.items) {
+        const target = action('',()=>{
+          if (!localAllowed(item.app)) return;
+          if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
+          else openDaySource(item.app);
+        },'di-item');
+        target.append(element('span','di-label',[names[item.app],item.meta,item.watch?'Watch':'',last.ranked && item===last.items[0]?'Priority':''].filter(Boolean).join(' · ')),
+          element('span','',item.title));
+        list.append(target);
+      }
+      if (last.items.length) panel.append(list);
+      const footer = element('div','di-controls');
+      if (!last.full) footer.append(action('Brief me',()=>{ if (!flight) { requested=true; refresh(true); } }));
+      else if (last.items.some(i=>i.compare)) footer.append(action('Compare departures',()=>openDaySource('rides')));
+      else if (!last.installed) footer.append(action('Set up Writing',()=>navigate('/#settings=hive-local')));
+      const tool = (title,icon,fn) => {
+        const button=action('',fn,'di-tool');
+        button.setAttribute('aria-label',title);
+        button.title=title;
+        button.append(host.icon(icon));
+        return button;
+      };
+      footer.append(tool(flight?'Stop':'Refresh',flight?'x':'refresh',()=>{ if (flight) { stop(); paint(); } else refresh(true); }),
+        tool('Settings','sliders',()=>navigate('/#settings=hive')));
+      panel.append(footer);
+      if (last.partial) panel.append(element('p','di-note','Some checks were unavailable. Open the source apps for full details.'));
+      if (last.items.some(i=>i.app==='mail')) panel.append(element('p','di-note','Ask Hive Local “Which emails need a reply?” to review starred conversations and prepare a draft.'));
+      root.append(panel);
+    }
+    if (old>=0) root.querySelectorAll('button')[old]?.focus({preventScroll:true});
+  }
+
+  async function load(scope,manual,watch,full,force) {
+    const [{createDayStore,dayBrief,choosePriority},{model:pack},storage,{lookupBody}] = await Promise.all([
+      import('./local-answers.js'),import('./local-model.js'),
+      import('./local-storage.js'),import('./local-data.js'),
+    ]);
+    scope.throwIfAborted();
+    const permitted = ()=>storage.preferences().enabled && storage.preferences().lookups;
+    if (!permitted() || !canCheck()) return clear();
+    store = host.localStore(createDayStore);
+    const api = verifiedReads(owner,scope);
+    await api.verify();
+    scope.throwIfAborted();
+    const wanted = new Set();
+    if (full) for (const app of [...sources,'reminders']) wanted.add(app);
+    if (watch.Clash) wanted.add('calendar');
+    if ((watch.Ride || watch.Clash) && localAllowed('rides') && localAllowed('fitness')) {
+      wanted.add('fitness'); wanted.add('weather');
+    }
+    if (watch.Load) wanted.add('fitness');
+    if (watch.Mail) wanted.add('mail');
+    if (watch.Due) wanted.add('reminders');
+    if (watch.Markets) wanted.add('markets');
+    const enabled = app=>localAllowed(app) && (app==='rides'?full||watch.Clash||watch.Ride:wanted.has(app));
+    const now=Date.now(), phase=dayPhase(now);
+    const options = {...api,store,signal:scope,units:storage.weatherUnits(),dated:true,refresh:force,allowed:enabled,
+      weather:host.weatherSummary};
+    let partial=false;
+    const check = async fn=>{
+      try { return await fn(); }
+      catch (e) {
+        scope.throwIfAborted();
+        if (e.accountChanged || [401,403,409].includes(e.status) || e.message==='session') throw e;
+        partial=true;
+        return null;
+      }
+    };
+    const collect = async (period)=>{
+      const page={range:lookupBody({app:'calendar',period},null,new Date(now))};
+      if (!sources.some(enabled)) return page;
+      const answer=await check(()=>dayBrief(period,{...options,observe:value=>Object.assign(page,value)}));
+      page.brief=answer?.brief;
+      if (answer?.brief.rows.some(r=>enabled(r.app)&&(r.unavailable||r.meta==='Partial'))) partial=true;
+      return page;
+    };
+    const extra = async app=>{
+      if (!enabled(app)) return null;
+      const data=await check(()=>store.get(app==='mail'?{app,view:'follow-up'}:{app},options));
+      if (data?.state!=='ready') { partial=true; return null; }
+      return data;
+    };
+    const [data,tomorrow,reminders,mail,markets]=await Promise.all([
+      collect('today'),full && phase==='Evening'?collect('tomorrow'):null,extra('reminders'),extra('mail'),extra('markets'),
+    ]);
+    scope.throwIfAborted();
+    Object.assign(data,{reminders,mail,markets});
+    const after = await snapshot(data,owner);
+    scope.throwIfAborted();
+    if (!canCheck() || !permitted()) return;
+    if (baseline===undefined) baseline=loadBaseline();
+    const before = previous || baseline;
+    // Preserve the original comparison through Review, even if the first
+    // two forecasts were collected while another app was open.
+    const priorWeather=pendingForecast || watched || before;
+    const alerts=watchItems(data,watch,priorWeather && {...priorWeather,samePlace:!!after.place && priorWeather.place===after.place},now);
+    // A quiet prompt while another app is open. Never interrupt a draft,
+    // cover an Undo action or reveal a subject, event or account value.
+    if (!active()) {
+      if (after.place) {
+        pendingForecast=alerts.some(item=>item.app==='weather') ? priorWeather : null;
+        watched=after;
+      }
+      const key=alerts.map(i=>i.app).sort().join(',');
+      if (alerts.length && (key!==noticeKey || now-noticeAt>4*hour) &&
+          !document.querySelector('.ifl-toast,dialog[open],input:focus,textarea:focus,[contenteditable]:focus')) {
+        noticeKey=key; noticeAt=now;
+        notice=host.notify('Hive Local · ' + alerts.length + (alerts.length===1?' item':' items') + ' to review',()=>{
+          if (!foreground()) return;
+          reviewOnOpen=true;
+          host.navigate('/');
+        });
+      }
+      return;
+    }
+    watched=pendingForecast=null;
+    if (alerts.length) { noticeKey=alerts.map(i=>i.app).sort().join(','); noticeAt=now; }
+    const items = [...alerts,...(full ? dayItems(data,tomorrow,now).filter(i=>!alerts.some(a=>a.app===i.app && a.title===i.title)) : [])];
+    let installed=false;
+    try { installed=!!(window.caches && await storage.entry(pack)); } catch {}
+    scope.throwIfAborted();
+    if (!canCheck() || !permitted()) return;
+    if (before && after.date===before.date) after.marks={...before.marks,...after.marks};
+    if (Object.keys(after.marks).length) {
+      previous=after;
+      try { localStorage.setItem(storageKey,JSON.stringify(after)); } catch {}
+    }
+    const changed=changedSources(baseline,after);
+    const at=lastCheck=Date.now();
+    if (!items.length && !full && !partial) { last=null; expanded=false; return; }
+    if (!items.length && partial) throw Error('incomplete');
+    if (!items.length) {
+      last=null;
+      throw Error('nothing');
+    }
+    last={items,at,partial,changed,installed,full,ranked:false};
+    // Show the verified facts first, even during cold model startup.
+    if (!installed || !items.length || (!manual && !storage.preferences().automatic)) return;
+    const rankKey=JSON.stringify([phase,...items.map(i=>i.reason)]);
+    let best;
+    if (!manual && rankKey===previousRank) best=items[previousChoice];
+    else {
+      paint('Prioritising…');
+      const {createLocalChat}=await import('./local-tool.js');
+      scope.throwIfAborted();
+      model ||= createLocalChat();
+      best=await choosePriority(items,(task,s)=>model.run(task,s),scope,phase);
+      if (best) { previousRank=rankKey; previousChoice=items.indexOf(best); }
+    }
+    if (best && active() && permitted() && !scope.aborted) {
+      last.items=[best,...items.filter(i=>i!==best)];
+      last.ranked=true;
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (canCheck()) timer=setTimeout(()=>refresh(false),300000);
+  }
+  async function refresh(manual=false,force=manual) {
+    if (!canCheck() || flight) return;
+    let prefs;
+    try { prefs=JSON.parse(localStorage.getItem('inflite-hive-local-preferences')); } catch {}
+    if (prefs?.enabled===false || prefs?.lookups===false) return clear();
+    const watch = Object.fromEntries(watches.map(k=>[k,pref('monitor'+k)]));
+    const full = active() && (requested || pref('briefing'));
+    if (!full && !Object.values(watch).some(Boolean)) return paint();
+    if (!force && Date.now()>=lastCheck && Date.now()-lastCheck<90000 && lastCheck && dayPhase(lastCheck)===dayPhase(Date.now())) {
+      paint(); schedule(); return;
+    }
+    if (navigator.onLine===false) return paint('Offline');
+    const controller=flight=new AbortController();
+    paint('Checking…');
+    let error='';
+    try { await load(controller.signal,manual,watch,full,force); }
+    catch (e) {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      if (e.accountChanged || e.message==='session') { clear(); return; }
+      error=e.message==='nothing'?'No more items today':last?'Saved · retry':'Couldn’t check your day';
+    } finally {
+      if (flight===controller) {
+        flight=null; paint(error);
+        if (pref('briefing') || Object.values(watch).some(Boolean)) schedule();
+      }
+    }
+  }
+  const enter = ()=>{
+    if (!active()) {
+      stop(); root.hidden=true; root.replaceChildren();
+      last=null; lastCheck=0; baseline=previous || undefined; requested=false; expanded=false;
+      if (canCheck()) timer=setTimeout(()=>refresh(),30000);
+      return;
+    }
+    notice?.close(); notice=null;
+    if (reviewOnOpen) { expanded=true; reviewOnOpen=false; }
+    refresh();
+  };
+  const reset = ()=>{ clear(); enter(); };
+  const off=host.onRoute(enter);
+  signal.addEventListener('abort',off,{once:true});
+  document.addEventListener('visibilitychange',enter,{signal});
+  window.addEventListener('online',()=>refresh(false,true),{signal});
+  window.addEventListener('offline',()=>{stop();paint('Offline');},{signal});
+  window.addEventListener('inflite:cards-ready',()=>{if(active() && (pref('briefing')||watching()))refresh();},{signal});
+  window.addEventListener('inflite:preference',event=>{if (['hive','links'].includes(event.detail?.app)) reset();},{signal});
+  window.addEventListener('storage',event=>{if(!event.key || event.key.startsWith('ifl:display:v2:'+owner+':') ||
+    event.key==='inflite-hive-local-preferences') reset();},{signal});
+  for (const name of ['hive-local-settings','hive-local-catalog']) window.addEventListener(name,reset,{signal});
+  signal.addEventListener('abort',clear,{once:true});
+  enter();
+}

@@ -3464,3 +3464,67 @@ for (const width of [320,390,1280]) test('Hive Local day brief opens its sources
   } finally { await t.close(); }
   assert.deepEqual(t.security,[]);
 });
+
+test('Hive Local ranks checked training windows and drafts only a selected starred message',async()=>{
+  const t=await localFixture(390,true),p=t.page, reads=[];
+  p.setDefaultTimeout(6500);
+  const now=+new Date(2026,11,13,8);
+  const at=h=>+new Date(2026,11,14,h);
+  t.fixture.overrides.set('POST local/data',({reply,body})=>{
+    reads.push(body);
+    if (body.app==='mail') return reply(body.view==='draft'?{state:'ready',text:'Are you free for dinner?'}:
+      {state:'ready',items:[{id:'mt',messageId:'mm',title:'Club dinner'}]});
+    if (body.app==='calendar') return reply({state:'ready',events:[{title:'Private event',start:at(9),end:at(10)}]});
+    if (body.app==='weather') return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:new Date(now).toISOString(),
+      days:[{date:'2026-12-14',condition:'Clear',highC:12,lowC:5}]});
+    return reply({state:'ready',day:body.date,kind:'session',sport:'ride',session:{name:'Tempo',secs:3600},
+      windows:[9,10,12].map(h=>({start:at(h),end:at(h+1),wind:18,pop:10}))});
+  });
+  try {
+    await p.clock.setFixedTime(new Date(now));
+    await p.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      const original=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(m){
+        if (!m.task) return original.call(this,m);
+        window.localCalls.push([this.url,m]);
+        if (m.task==='priority') window.finishRanking=()=>this.onmessage({data:{type:'result',text:'B'}});
+        else this.onmessage({data:{type:'result',text:'Thanks for asking. Where is dinner?'}});
+      };
+      dispatchEvent(new Event('hive-local-catalog'));
+    });
+    await p.locator('[data-chat-mode=local]:visible').click();
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    const prompt=p.locator('#prompt'),send=p.locator('#send');
+    await prompt.fill('Can I fit my training in tomorrow?');
+    await send.click();
+    await p.locator('.day-brief').waitFor();
+    await p.waitForFunction(()=>!!window.finishRanking);
+    assert.match(await p.locator('.day-brief').innerText(),/10:00–11:00/);
+    assert.doesNotMatch(await p.locator('.day-brief').innerText(),/Hive Local suggests/);
+    await p.evaluate(()=>window.finishRanking());
+    await p.locator('[data-device] [data-status=completed]').waitFor();
+    const text=await p.locator('.day-brief').innerText();
+    assert.match(text,/Hive Local suggests 12:00/);
+    assert.match(text,/09:00 overlaps Private event/);
+    assert.match(text,/Compare departures/);
+    assert.equal(reads.find(b=>b.app==='fitness').date,'2026-12-14');
+    await t.screenshot('hive-training-options');
+    await prompt.fill('Which emails need a reply?'); await send.click();
+    await p.getByText('Club dinner',{exact:true}).waitFor();
+    assert.deepEqual(reads.at(-1),{app:'mail',view:'follow-up'});
+    await prompt.fill('Keep this unsent');
+    await p.getByText('Draft locally',{exact:true}).click();
+    await p.getByText('Thanks for asking. Where is dinner?',{exact:true}).waitFor();
+    assert.equal(await prompt.inputValue(),'Keep this unsent');
+    assert.deepEqual(reads.at(-1),{app:'mail',view:'draft',threadId:'mt',messageId:'mm'});
+    const calls=await p.evaluate(()=>window.localCalls.map(c=>c[1]).filter(c=>c.task));
+    assert.deepEqual(calls.map(c=>c.task),['priority','reply']);
+    assert.doesNotMatch(calls[0].text,/Private event|Norwich|Tempo|09:00/);
+    assert.equal(calls[1].text,'Are you free for dinner?');
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});

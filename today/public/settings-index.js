@@ -54,6 +54,24 @@ export const DEVICE = Object.freeze({
   notes:{layout:["Notes layout",{list:"List",grid:"Grid"}]},
   people:{friends:["Show Chat friends",true,"Include Chat friends in your contacts on this device."]},
   files:{view:["Default layout",{list:"List",grid:"Grid"}],sort:["Sort by",{name:"Name",modified:"Modified",size:"Size"}]},
+  hive:{
+    briefing:["Automatic day brief",false,"Refresh on this device while Today is open. Hive Local prioritises your day with the installed Writing pack."],
+    monitorRide:["Ride weather",false,"When the forecast worsens before an available training window."],
+    monitorClash:["Schedule clashes",false,"Overlapping meetings and training windows."],
+    monitorMail:["Replies to review",false,"Starred inbox threads with an incoming message last. Select a message before drafting."],
+    monitorLoad:["Training load",false,"High and rising short-term training load."],
+    monitorMarkets:["Portfolio movement",false,"When the portfolio moves by 3% or more today."],
+    monitorDue:["Commitments",false,"Overdue reminders and deadlines in the next 24 hours."],
+    calendar:["Calendar",true,"Event titles and times."],
+    weather:["Weather",true,"Forecasts and training conditions."],
+    fitness:["Fitness",true,"Sessions and training load."],
+    markets:["Markets",true,"Portfolio totals and daily movement."],
+    notes:["Notes",true,"Recent titles only."],
+    people:["People",true,"Recent contact names only."],
+    reminders:["Reminders",true,"Upcoming titles and dates."],
+    mail:["Mail",true,"Subjects and a chosen message for a local draft."],
+    notifications:["Notifications",true,"Unread counts by app on this device."],
+  },
   links:{
     rides:["Ride suggestions",true,"Compare planned rides with the forecast.","fitness"],
     events:["Calendar forecasts",true,"Check the weather for events on request.","calendar"],
@@ -100,7 +118,7 @@ export function devicePreference(owner,app,key) {
     set(value){
       if(!valid(value)) throw TypeError("Invalid preference");
       localStorage.setItem(storageKey,JSON.stringify(value));
-      window.dispatchEvent(new CustomEvent("inflite:preference",{detail:{app,key}}));
+      window.dispatchEvent(new CustomEvent("inflite:preference",{detail:{app,key,owner}}));
     }
   };
 }

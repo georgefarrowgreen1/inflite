@@ -261,6 +261,15 @@ export function createFrame(opts = {}) {
     // (v is Weather's flag (stage 1's argument, alone from a host before stages 2–4), apps the new map, each ANDed with
     // hub; the host changes what session() says too. Apps turned off are let go of, the shown one with D14's bounce once
     // nothing is unsaved (s24 §7); apps turned on get their search provider)
+    async dayWeather(signal) {
+      const context = () => !gone && isOn("hive") && isOn("weather")
+        ? {user:sess().view?.user?.id,mounted:!!mods.weather?.instance} : null;
+      const user = context()?.user;
+      if (!user || signal.aborted) return null;
+      const {weatherSummary} = await import("./weather-summary.js");
+      if (context()?.user !== user || signal.aborted) return null;
+      return weatherSummary(context,signal);
+    },
     setRoof(v, apps) {
       if (gone) return;
       const s = sess(), now = apps && typeof apps === "object" ? appsOf({ ...s, apps }) : v === undefined ? s.apps : { ...lastApps, weather: !!(s.hub && v) }, was = lastApps;
@@ -751,14 +760,17 @@ export function createFrame(opts = {}) {
     }
     return {
       ...(app === "hive" ? {
+        localAllowed: key => live() && isOn('hive') && opts.localAllowed?.(key) !== false,
+        localStore: create => live() && isOn('hive') ? opts.localStore?.(create) : null,
+        notificationSummary: () => live() && isOn('hive') && (mine() || m.host?.visible) ? opts.notificationSummary?.() : null,
+        openDaySource: app => {
+          if (live() && isOn('hive') && (mine() || m.host?.visible) && ['notifications','reminders'].includes(app))
+            return opts.openDaySource?.(app);
+        },
         async weatherSummary(signal) {
-          const context = () => live() && isOn("hive") && isOn("weather") && (mine() || m.host?.visible)
-            ? { user: sess().view?.user?.id, mounted: !!mods.weather?.instance } : null;
-          const user = context()?.user;
-          if (!user || signal.aborted) return null;
-          const { weatherSummary } = await import("./weather-summary.js");
-          if (context()?.user !== user || signal.aborted) return null;
-          return weatherSummary(context, signal);
+          const visible = () => live() && (mine() || m.host?.visible);
+          const value = visible() && await F.dayWeather(signal);
+          return visible() ? value : null;
         },
       } : {}),
       ...(app === "weather" && opts.weatherPlans ? {

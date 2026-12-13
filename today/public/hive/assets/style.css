@@ -2774,3 +2774,18 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .day-brief-line { grid-column: 2 / -1; white-space: pre-wrap; }
 .hive-app .day-brief-line.muted { color: var(--hive-muted); }
 .hive-app .day-brief-line.overlap { color: var(--hive-accent); font-weight: 600; }
+
+.hive-app .local-focus { margin:0 0 12px; font-weight:560; line-height:1.45; overflow-wrap:anywhere; }
+.hive-app .local-references {
+  display:grid; margin-top:10px; border-radius:var(--hive-group-radius); background:var(--hive-panel);
+  border:1px solid var(--hive-border); padding:2px 14px; max-width:34rem; white-space:normal;
+}
+.hive-app .local-reference { display:flex; flex-wrap:wrap; align-items:center; min-width:0; gap:0 10px; padding-block:4px; }
+.hive-app .local-reference + .local-reference {border-top:1px solid var(--hive-line)}
+.hive-app .local-reference button:first-child {
+  background:none; box-shadow:none; border:0; color:var(--hive-text); font-size:15px; font-weight:500;
+  flex:1 1 13rem; min-width:0; text-align:start; padding:8px 0; border-radius:0; overflow-wrap:anywhere;
+}
+.hive-app .local-reference button,.hive-app .day-brief > button { min-height:44px; white-space:normal; }
+.hive-app .local-reference button:hover {text-decoration:underline; text-underline-offset:3px}
+.hive-app .day-brief > button { margin-top:8px }
