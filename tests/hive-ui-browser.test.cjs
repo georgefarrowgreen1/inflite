@@ -571,7 +571,12 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
     assert.ok(restingBottom <= (await dock.boundingBox()).y, 'the resting composer clears the dock');
     await prompt.fill('First line\nSecond line\nThird line');
     assert.ok((await prompt.boundingBox()).height > 44, 'longer drafts can still expand');
-    await prompt.fill('An unfinished question');
+    await prompt.fill('An unfinished question '.repeat(4));
+    assert.ok((await prompt.boundingBox()).height > 44, 'soft wrapping expands without explicit line breaks');
+    // Wide system fonts can wrap the same sentence at 390px. Check the
+    // return to a single row with a short draft on all supported fonts.
+    const draft = 'Unsent question';
+    await prompt.fill(draft);
     await checkLine();
     await page.evaluate(() => {
       // Opening a keyboard can change the layout viewport without changing the physical screen.
@@ -618,7 +623,7 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
     // WebKit restores dvh on a later frame than the dock's visibility change.
     await page.waitForFunction(resting => Math.abs(document.querySelector('#composer').getBoundingClientRect().bottom - resting) <= 1,
       restingBottom, { timeout: 2000 });
-    assert.equal(await prompt.inputValue(), 'An unfinished question');
+    assert.equal(await prompt.inputValue(), draft);
   } finally { await t.close(); }
 });
 
