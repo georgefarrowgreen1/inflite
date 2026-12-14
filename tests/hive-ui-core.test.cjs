@@ -94,7 +94,7 @@ test('page loads the shared appearance before the UI and has unique labelled con
   assert.match(page, /viewport-fit=cover/);
 });
 
-test('Hive client has no private-content browser persistence or executable HTML sinks', () => {
+test('Hive client has no direct storage access or executable HTML sinks', () => {
   const script = readFileSync(resolve(__dirname, '../today/public/hive/assets/app.js'), 'utf8');
   assert.doesNotMatch(script, /\b(?:localStorage|sessionStorage|indexedDB)\b/);
   assert.doesNotMatch(script, /\.(?:innerHTML|outerHTML|insertAdjacentHTML)\s*[=(]/);

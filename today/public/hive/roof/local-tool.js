@@ -25,7 +25,25 @@ const reviews = {
 };
 const available = Object.values(packs);
 
-export function mountLocalTool(root, { signal, session, draft, confirmRemove, openApp, request = "", manage = false }) {
+// Today, the editor and chat each have a client. The model lock serialises
+// inference, but it doesn't cover idle workers, each of which holds the model.
+let idleWorker;
+function beginWork(release) {
+  if (idleWorker && idleWorker !== release) idleWorker();
+  idleWorker = null;
+}
+function keepWarm(release) {
+  if (document.hidden) return release();
+  beginWork(release);
+  idleWorker = release;
+  return setTimeout(release, 90000);
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) idleWorker?.(); });
+  window.addEventListener("pagehide", () => idleWorker?.());
+}
+
+export function mountLocalTool(root, { signal, session, draft, resume, onDraft, confirmRemove, openApp, request = "", manage = false }) {
   const el = id => root.querySelector("#local-" + id);
   const text = el("text"), output = el("output"), mode = el("mode"), query = el("query");
   const listen = (target, event, action) => target.addEventListener(event, action, { signal });
@@ -55,6 +73,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
       : states.writing?.ready ? "Installed on this device." : "Waiting to download · 731 MB";
   }
   function release() {
+    if (idleWorker === release) idleWorker = null;
     clearTimeout(idle);
     engine?.terminate();
     engine = loaded = null;
@@ -187,6 +206,9 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     el("result").hidden = false;
   }
   async function generate(pack, input, abort) {
+    await rememberEditor();
+    abort.throwIfAborted();
+    beginWork(release);
     clearTimeout(idle);
     if (!await entry(pack)) throw Error("missing");
     abort.throwIfAborted();
@@ -203,7 +225,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     abort.throwIfAborted();
     const review = pack === model ? reviewLocalAnswer(input.task, input.text, result.text) : reviews[input.task];
     show({ result:result.text, review });
-    idle = setTimeout(release, 90000);
+    idle = keepWarm(release);
   }
   async function act(kind, pack, input) {
     if (phase !== "idle" || signal.aborted) return;
@@ -313,11 +335,15 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
   listen(el("back"), "click", () => {
     pending = afterInstall = null; status(""); update();
   });
+  function rememberEditor() {
+    return onDraft?.(text.value || query.value ? { text:text.value.slice(0,12000), query:query.value, task:mode.value } : null);
+  }
   for (const field of [text, query, mode]) listen(field, field === mode ? "change" : "input", () => {
+    void rememberEditor();
     clearResult(); update();
   });
   listen(el("examples"), "click", event => {
-    if (event.target.dataset.example) { text.value = event.target.dataset.example; clearResult(); update(); }
+    if (event.target.dataset.example) { text.value = event.target.dataset.example; void rememberEditor(); clearResult(); update(); }
   });
   listen(output, "input", () => {
     el("copy").disabled = !output.value.trim();
@@ -328,9 +354,9 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     text.value = output.value;
     query.value = "";
     mode.value = "rewrite";
-    clearResult(); update(); mode.focus();
+    void rememberEditor(); clearResult(); update(); mode.focus();
   });
-  listen(el("draft"), "click", () => { text.value = draft(); clearResult(); update(); text.focus(); });
+  listen(el("draft"), "click", () => { text.value = draft(); void rememberEditor(); clearResult(); update(); text.focus(); });
   listen(el("stop"), "click", () => operation?.abort());
   listen(el("install"), "click", () => {
     if (pending) void act("install", pending, afterInstall);
@@ -378,6 +404,14 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
     if (signal.aborted) return;
     phase = "idle";
     if (!el("status").classList.contains("local-error")) status("");
+    if (prefs.enabled && resume) {
+      mode.value = resume.task;
+      text.value = resume.text;
+      query.value = resume.query;
+      status("Your local draft was restored.");
+      update();
+      return;
+    }
     if (prefs.enabled && request) {
       if (typeof request === "string") text.value = request;
       else { mode.value = request.task; text.value = request.text; }
@@ -392,6 +426,7 @@ export function mountLocalTool(root, { signal, session, draft, confirmRemove, op
 export function createLocalChat() {
   let engine, idle;
   function release() {
+    if (idleWorker === release) idleWorker = null;
     clearTimeout(idle);
     engine?.terminate();
     engine = null;
@@ -408,6 +443,7 @@ export function createLocalChat() {
     }
     if (!window.isSecureContext || !window.Worker || !navigator.locks || !window.caches || !window.WebAssembly) throw Error("engine");
     return exclusive(model, async () => {
+      beginWork(release);
       clearTimeout(idle);
       try {
         signal.throwIfAborted();
@@ -435,7 +471,7 @@ export function createLocalChat() {
         }
         signal.throwIfAborted();
         const review = reviewLocalAnswer(input.task, input.text, result.text);
-        idle = setTimeout(release, 90000);
+        idle = keepWarm(release);
         const notes = [
           result.partial && "Partial reply. Ask for a shorter answer.",
           result.omitted && "The previous exchange was too long to include.",

@@ -138,7 +138,7 @@ export function hiveMarkup() {
           <button id="local-open" type="button" class="primary-button" hidden></button>
           <p class="field-help" id="local-review"></p>
         </div>
-        <p class="field-help local-privacy">${glyph("device")}<span>This sheet clears when you close it. Your original draft stays in the composer. No cloud fallback.</span></p>
+        <p class="field-help local-privacy">${glyph("device")}<span>This tab can restore local drafts for 30 minutes. Closing this sheet clears its text. No cloud fallback.</span></p>
       </section>
       <section id="local-disabled" hidden><p>On-device tools are off in this browser.</p><button id="local-enable" type="button" class="primary-button">Turn on Hive Local</button></section>
       <section id="local-library" hidden>

@@ -32,8 +32,9 @@ async function load(pack) {
   llm.setCompat({ wasm: base + "compat.wasm" });
   const embedding = pack.id === "meaning";
   const context = embedding ? 512 : 768;
+  // Keep temporary prompt buffers small on phones without cutting the context.
   await llm.loadModel([weights], { n_ctx: context, n_threads: 1, n_gpu_layers: 0, rpc_workers: 0,
-    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : {}) });
+    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) });
   if (embedding) return ({ task, text, query }) => {
     const embed = async input => {
       const tokens = await llm.tokenize(input, { parseSpecial:false });
