@@ -464,8 +464,13 @@ test('the Hive wallpaper keeps its full page height and colour when the keyboard
     // Android's resize-content mode also shortens CSS viewport units.
     await page.setViewportSize({ width: 390, height: 440 });
     await page.evaluate(() => resizeHiveViewport(440));
+    let previousGround;
     for (const mode of ['still', 'plain']) {
       await page.evaluate(async mode => (await import('/roof/wallpaper.js')).setWallpaper(mode), mode);
+      // Even reduced motion leaves a short colour transition. WebKit can
+      // advance the canvas and the document on different animation frames.
+      await page.waitForFunction(() => [document.documentElement, document.querySelector('body > .sky')]
+        .every(el => !el.getAnimations().some(a => a.transitionProperty === 'background-color')));
       const paint = await sky.evaluate(el => ({
         height: el.getBoundingClientRect().height,
         ground: getComputedStyle(el).backgroundColor,
@@ -474,6 +479,8 @@ test('the Hive wallpaper keeps its full page height and colour when the keyboard
       assert.ok(restingHeight >= 843 && Math.abs(paint.height - restingHeight) < 1, JSON.stringify({ mode, restingHeight, paint }));
       assert.notEqual(paint.ground, 'rgba(0, 0, 0, 0)');
       assert.equal(paint.page, paint.ground);
+      if (mode === 'plain') assert.notEqual(paint.ground, previousGround);
+      previousGround = paint.ground;
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => resizeHiveViewport(innerHeight));
@@ -3641,7 +3648,7 @@ test('Hive Local restarts a failed warm worker once and keeps partial answers ou
   assert.deepEqual(t.security,[]);
 });
 
-for (const width of [320,390,1280]) test('Hive Local day brief opens its sources and refreshes one private turn at '+width, async () => {
+async function localDayBriefFlow(width, capture) {
   const t = await localFixture(width), p = t.page;
   p.setDefaultTimeout(8000);
   const first = +new Date(2026,11,13);
@@ -3681,7 +3688,7 @@ for (const width of [320,390,1280]) test('Hive Local day brief opens its sources
     assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth+1 && el.getBoundingClientRect().right <= innerWidth));
     assert.deepEqual(lookups.map(b=>b.app).sort(),['calendar','fitness','weather']);
     await p.evaluate(() => { window.briefDestinations = []; window.fixtureHiveNav.go = path => window.briefDestinations.push(path); });
-    await t.screenshot('local-day-'+width);
+    if (capture) await t.screenshot('local-day-'+width);
     for (const source of await sources.all()) await source.click();
     assert.deepEqual(await p.evaluate(()=>window.briefDestinations),[
       '/calendar/#date=2026-12-13','/weather/#day=2026-12-13','/fitness/#day=2026-12-13',
@@ -3708,8 +3715,20 @@ for (const width of [320,390,1280]) test('Hive Local day brief opens its sources
     assert.deepEqual(await p.evaluate(()=>[window.__hiveStream.requests.length,window.localCalls]),[0,[]]);
     assert.deepEqual(t.errors,[]);
   } finally { await t.close(); }
-  assert.deepEqual(t.security,[]);
-});
+  return t.security;
+}
+
+// Like the download checks, keep WebKit's injected screenshot style out
+// of the strict CSP run. Exercise the same brief in both contexts.
+for (const width of [320,390,1280]) {
+  const separateScreenshots = process.env.WEB_UI_BROWSER === 'webkit' && !!process.env.HIVE_UI_SCREENSHOTS;
+  test('Hive Local day brief opens its sources and refreshes one private turn at '+width, async () => {
+    assert.deepEqual(await localDayBriefFlow(width, !separateScreenshots), []);
+  });
+  if (separateScreenshots) test('Hive Local WebKit day brief screenshots at '+width, async () => {
+    await localDayBriefFlow(width, true);
+  });
+}
 
 test('Hive Local ranks checked training windows and drafts only a selected starred message',async()=>{
   const t=await localFixture(390,true),p=t.page, reads=[];
