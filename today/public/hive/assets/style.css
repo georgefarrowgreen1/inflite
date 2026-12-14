@@ -1882,8 +1882,13 @@ html.ifl-fill #in[data-hive-keyboard]:has(> #views > #m-hive:not([hidden])) {
 .hive-app.hive-keyboard #conversation-main,
 #in[data-hive-keyboard] #m-hive #conversation-main { padding-block-end: 0; }
 html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #hd > .ifl-hd { flex: none; }
-html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #views { flex: 1; min-height: 0; }
-html.ifl-fill #in > #views > #m-hive { box-sizing: border-box; height: 100%; padding-block-end: 0; }
+/* The connection notice shares the available space with Hive. Reserve
+   its measured height so the composer never slips behind the app dock. */
+html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #views {
+  display:flex; flex-direction:column; flex:1; min-height:0;
+}
+html.ifl-fill #views:has(> #m-hive:not([hidden])) > .ws-connection { flex:none; }
+html.ifl-fill #in > #views > #m-hive { box-sizing: border-box; flex:1; min-height:0; padding-block-end: 0; }
 .hive-app.hive-native:not(.hive-native-content) {
   height: 100%; min-height: 0; flex: 1; width: 100%; max-width: none;
   background: transparent; isolation: auto; padding: 0; margin: 0;
@@ -2810,3 +2815,13 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-share[open] > summary::after { content:"−"; }
 .hive-app .local-match { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
 .hive-app .local-match .local-action-button:first-child { flex:1 1 100%; }
+.hive-app .local-action .local-confirm {
+  color:var(--hive-surface); background:var(--hive-accent); font-weight:700; text-align:center;
+}
+.hive-app .local-confirm + .local-action-button { text-align:center; background:transparent; }
+.hive-app .local-action[aria-busy=true] { opacity:.75; }
+.hive-app .local-action ul { padding-inline-start:22px; margin:0; list-style:square; }
+.hive-app .local-action-status { color:var(--hive-danger); }
+.hive-app .local-summary + .local-summary { border-top:1px solid var(--hive-line); padding-top:8px; }
+.hive-app .local-summary button { padding:0; background:transparent; }
+.hive-app .local-summary .local-action-body { line-height:1.5; }

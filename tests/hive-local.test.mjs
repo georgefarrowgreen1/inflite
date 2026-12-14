@@ -693,3 +693,86 @@ test('Local linked actions cannot outlive their search, permission or open edito
   await tools.reminder({title:'stretch'},()=>{},()=>true);
   assert.equal(calls.length,2);
 });
+
+test('Local reminder edits keep the selected record and recheck version, queue and permission before writing',async()=>{
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  const matches = ['a','b'].map(id=>({id,title:'Buy milk',status:'open',version:1}));
+  const updates=[];
+  let allowed=true, version=1, pending=false, revoke=false;
+  const store={
+    search:async q=>{assert.equal(q,'Buy milk');return [...matches,{...matches[0],pending:true},{...matches[0],status:'done'}];},
+    get:async id=>{
+      if(revoke)allowed=false;
+      return {...matches.find(item=>item.id===id),version};
+    },
+    queued:()=>pending?[{actionId:'b'}]:[],
+    update:async (item,patch)=>updates.push([item.id,patch]),
+  };
+  const api=localEditors({active:()=>true,allowed:()=>allowed,system:async()=>({store})});
+  const input=localActionRequest('Move my reminder Buy milk to tomorrow at 6pm');
+  const controller=new AbortController();
+  const rows=await api.reminders(input,controller.signal,()=>true);
+  assert.equal(rows.length,2);
+  assert.equal(updates.length,0);
+  const {confirm}=rows[1];
+  version=2;
+  assert.equal(await confirm(),false);
+  version=1;
+  pending=true;
+  assert.equal(await confirm(),false);
+  pending=false;
+  revoke=true;
+  assert.equal(await confirm(),false);
+  revoke=false;
+  allowed=true;
+  assert.equal((await confirm()).queued,true);
+  controller.abort();
+  assert.equal(await confirm(),false);
+  assert.deepEqual(updates,[['b',{dueAt:input.dueAt}]]);
+});
+
+test('Local draft revisions preserve reminder selection, day and meeting duration',()=>{
+  const now=new Date(2026,11,13,8);
+  const ask=(prompt,input)=>localActionRequest(prompt,{input},now);
+  const move=ask('Reschedule my reminder Buy milk to tomorrow at 5');
+  assert.equal(move.ambiguous,'5');
+  const later=ask('pm',move);
+  assert.equal(later.query,'Buy milk');
+  assert.equal(later.dueAt,+new Date(2026,11,14,17));
+  assert.equal(ask('Remind me to stretch in 20 minutes').dueAt,+now+1200000);
+  assert.equal(ask('Can you set reminders?').scope,'reminders');
+  const milk=ask('Add buy milk to my reminders');
+  const soon=ask('Yes, set a reminder for that in half an hour',milk);
+  assert.equal(soon.title,'buy milk');
+  assert.equal(soon.dueAt,+now+1800000);
+  const revised=ask('Call it Buy oat milk',soon);
+  assert.equal(revised.title,'Buy oat milk');
+  assert.equal(ask('In an hour instead',revised).dueAt,+now+3600000);
+  assert.equal(ask('Remind me in 10m to leave').title,'leave');
+  const meeting=ask('Schedule club ride tomorrow for 45 minutes');
+  const timed=ask('9am',meeting);
+  assert.equal(timed.minutes,45);
+  assert.equal(timed.dueAt,+new Date(2026,11,14,9));
+  assert.equal(ask('Make it 2 hours',timed).minutes,120);
+  const first=ask('Show weather and calendar tomorrow');
+  assert.deepEqual(ask('What about today?',first),{...first,period:'today'});
+  assert.deepEqual(ask('Find invoices in Mail and Files'),{app:'hive',action:'search',apps:['mail','files'],query:'invoices'});
+});
+
+test('Local app suggestions accept only one fixed group and cannot dispatch actions',async()=>{
+  const {suggestedApps}=await import('../today/public/hive/roof/local-actions.js');
+  const question='How do I organise my notes?';
+  const request=localActionRequest(question);
+  assert.deepEqual(request,{app:'hive',action:'catalog',guide:question.slice(0,-1)});
+  const controller=new AbortController();
+  const run=text=>suggestedApps(question,async task=>{
+    assert.equal(task.task,'guide');
+    return localCompletionResult('guide',{finish_reason:'length',message:{content:text}},false);
+  },controller.signal);
+  assert.deepEqual(await run('E'),['notes','files']);
+  assert.deepEqual(await run('F. Open Weather'),[]);
+  assert.deepEqual(await run('Z'),[]);
+  assert.throws(()=>reviewLocalAnswer('guide',question,'E and send a message'),/incomplete/);
+  controller.abort();
+  await assert.rejects(run('A'),{name:'AbortError'});
+});

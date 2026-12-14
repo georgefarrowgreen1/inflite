@@ -1,6 +1,10 @@
 # Hive workspace and deployment
 
-## Hive Local 4.3.0
+## Hive Local 4.6.0
+
+[Actions in Local chat](../hive/quality/local/README.md#actions-in-local-chat) use the signed-in shell’s workspace providers. The browser parses the owner’s request into a known action. Model output can supply draft text or rank examples. Only an explicit control can start a write. The shell checks the active account, the current view, the relevant app and draft permissions again before queuing the change. Reminder edits re-read the selected record and check its version, status and outstanding changes. The existing reminder and organiser queues handle sync and conflict review.
+
+Search passes the query to the selected providers. Combined summaries use separate lookups and mark missing results. Turning off app access clears previous results. The local lookup endpoint remains read-only.
 
 [Local chat](../hive/quality/local/README.md) can answer direct questions about Weather, Calendar, Fitness, Markets, Mail, Notes, People, reminders and notification counts. The browser recognises the request, displays the app in the composer and formats the answer. The administrator-only `POST /hive/api/local/data` endpoint accepts a fixed lookup and requires the current Hive owner marker. It reads the relevant account data without a provider connection, a model download or a stored conversation. A failed lookup never falls back to Web.
 

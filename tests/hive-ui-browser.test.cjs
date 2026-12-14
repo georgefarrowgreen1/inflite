@@ -3434,6 +3434,14 @@ test('Hive Local reads tomorrow’s forecast and app summaries without sending c
     assert.equal(await p.locator('.message-content b').count(), 0);
     assert.match(await ask('How is my portfolio doing?', 4), /£2,050.30[\s\S]*Up £50.30.*2.52%[\s\S]*excluded/);
     assert.deepEqual(lookups.map(r => r.app), ['weather', 'weather', 'fitness', 'calendar', 'markets']);
+    await ask('Show my weather and calendar tomorrow',5);
+    const summary = p.locator('[data-device]').last().locator('.local-summary');
+    assert.equal(await summary.count(),2);
+    assert.match(await summary.first().innerText(),/Rain showers/);
+    assert.match(await summary.last().innerText(),/<b>Review<\/b>/);
+    assert.equal(await summary.locator('b').count(),0);
+    assert.deepEqual(lookups.slice(5).map(r=>r.app).sort(),['calendar','weather']);
+    assert.doesNotMatch(JSON.stringify(lookups),/Show my weather/);
     assert.deepEqual(await p.evaluate(() => window.localCalls), []);
     assert.equal(await p.evaluate(() => window.__hiveStream.requests.length), 0);
     assert.doesNotMatch(JSON.stringify(t.fixture.requests), /weather like|my workout|my calendar|my portfolio|Endurance ride|<b>Review/);
@@ -3833,6 +3841,8 @@ test('Hive Local reviews app drafts, queries one provider, and invalidates resul
     assert.equal(await p.evaluate(()=>window.__picked),undefined);
     await row.click();
     assert.equal(await p.evaluate(()=>window.__picked),true);
+    const combined=await send('Find invoice in Notes and Files');
+    assert.equal(await combined.locator('.local-match').count(),2);
     await p.evaluate(()=>{
       window.__picked=false;
       window.__block='files';

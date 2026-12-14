@@ -30,6 +30,16 @@ const destinations = [
   ["notes","new","New note",/^(?:new|add|create) (?:a )?note$/i],
 ];
 const native = [
+  ["markets","income","Review income",/^(?:review |check )?(?:dividends|income|market income|dividend income)$/i],
+  ["markets","isa","Review ISA",/^(?:review |check )?isa(?: allowance)?$/i],
+  ["markets","compare","Compare with the market",/^compare (?:my |the )?(?:portfolio |investments )?(?:with|against) (?:the )?market$/i],
+  ["markets","refresh","Refresh Markets",/^refresh (?:markets|prices|portfolio)$/i],
+  ["chats","requests","Friend requests",/^(?:check |review )?friend requests$/i],
+  ["fitness","save-route-drive","Save route to Files",/^(?:save|export) (?:my |the )?route to (?:inflite )?(?:files|drive)$/i],
+  ["fitness","save-workout-drive","Save workout to Files",/^(?:save|export) (?:my |the )?workout to (?:inflite )?(?:files|drive)$/i],
+  ["fitness","check-ride-weather","Check saved route weather",/^(?:check )?(?:the |my )?(?:(?:saved )?route weather|weather (?:along|on|for) (?:my |the )?(?:saved )?route)$/i],
+  ["fitness","export-route","Download GPX",/^(?:export|download) (?:my |the )?(?:saved )?(?:route as )?gpx$/i],
+  ["weather","refresh","Refresh Weather",/^refresh (?:the )?(?:weather|forecast)$/i],
   ["mail","compose","Compose email",/^(?:compose|write|draft|send|new) (?:an? )?(?:email|mail)$/i],
   ["mail","compose-attach","Attach a file",/^attach (?:a )?file(?: in mail)?$/i],
   ["chats","new-chat","New chat",/^(?:new|start|create) (?:a )?(?:chat|conversation)$/i],
@@ -47,7 +57,7 @@ const when = new RegExp(`(?:^| )(?:(?:on )?(${days})(?: (?:at )?(${times}))?|at 
 const prefix = new RegExp(`^((?:(?:on )?(?:${days})(?: (?:at )?${times})?|at ${times}(?: (?:on )?(?:${days}))?|in \\d{1,4} (?:mins?|minutes?|hours?|days?))) to (.+)$`,"i");
 
 export function timing(raw, now = new Date(), baseDay = "") {
-  let title = raw.trim(), repeat;
+  let title = naturalTime(raw.trim()), repeat;
   title = title.replace(/(?:^| )(?:every (day|week|month|year)|daily|weekly|monthly|yearly)(?= |$)/i, word => {
     repeat = word.trim().replace(/^every /i,"").toLowerCase();
     repeat = ({day:"daily",week:"weekly",month:"monthly",year:"yearly"})[repeat] || repeat;
@@ -57,6 +67,11 @@ export function timing(raw, now = new Date(), baseDay = "") {
     repeat = "weekly";
     return day;
   }).replace(/^to /i,"");
+  // Preserve part-of-day hints for a follow-up without inventing a clock time.
+  title = title.replace(/\bthis (?:morning|afternoon|evening)\b/i,"today")
+    .replace(/\b(tomorrow|today) (?:morning|afternoon|evening)\b/i,"$1")
+    .replace(/^(.*\S) (\d{1,2}(?::\d\d)? ?[ap]m|\d\d:\d\d)$/i,
+      (_,before,clock)=>/\b(?:at|today|tomorrow|tonight|\w+day)$/i.test(before) ? _ : before+" at "+clock);
   const front = title.match(prefix);
   if (front) title = front[2] + " " + front[1];
   const m = title.match(when);
@@ -89,6 +104,9 @@ export function timing(raw, now = new Date(), baseDay = "") {
   return {title:rest, dueAt:+date, day, repeat};
 }
 
+const naturalTime = text => text.replace(/\bin (?:half an hour|half hour)\b/i,"in 30 minutes")
+  .replace(/\bin (?:an?|one) (hour|minute|day)\b/i,"in 1 $1")
+  .replace(/\bin (\d{1,4})\s*(m|h|hrs?)\b/i,(_,amount,unit)=>"in "+amount+(/^m/i.test(unit)?" minutes":" hours"));
 const reminder = /^(?:remind me(?: to| about)?|(?:i need to |i must )?remember(?: to)?|don't let me forget(?: to)?|(?:set|create|add|make|schedule)(?: me)? (?:a |an )?(?:reminder|task|to-do)(?: for me to| to| for| about)?|reminder|add to (?:my )?reminders)\b[\s:,-]*/i;
 const simple = s => s.trim().replace(/[’]/g,"'").replace(/^(?:please[, ]+)?(?:(?:can|could|would|will) you (?:please )?)?/i,"").replace(/[?!.]+$/,"").trim();
 const action = (app, kind, fields={}) => ({ app, action:kind, ...fields });
@@ -98,21 +116,45 @@ export function localActionRequest(raw, prior, now = new Date()) {
   if (!text) return null;
   if (/^(?:what (?:can you|can hive(?: local)?) do(?: locally| in inflite| on this device)?|(?:show |list )?(?:local |inflite )?(?:actions|capabilities|commands)|help me use inflite)$/i.test(text))
     return action("hive","catalog");
-  const follow = /^(?:yes[, ]+|ok[, ]+)?(?:set (?:a |the )?reminder|remind me|add (?:a |the )?reminder)(?: (.*))?$/i.exec(text);
-  const draft = ["reminder","event"].includes(prev?.action) ? prev : null;
+  if (/^(?:can you |do you )?(?:set|manage|create|schedule|support|handle) (?:my )?(reminders|tasks|checklists|notes|events|contacts|meetings|appointments)$/i.test(text)) {
+    const key = text.split(" ").at(-1).toLowerCase();
+    return action("hive","catalog",{scope:appFor(key) || (key==="checklists" ? "notes":"calendar")});
+  }
+  const combined = /^(?:show|check|summari[sz]e|review|list)(?: me)? (?:my |the )?([a-z]+(?:, ?[a-z]+)* (?:and|&) (?:my |the )?[a-z]+)(?: (?:for )?(today|tomorrow))?$/i.exec(text);
+  if (combined) {
+    const apps = [...new Set(combined[1].toLowerCase().split(/, ?| (?:and|&) (?:my |the )?/).map(appFor))];
+    if (apps.length>=2 && apps.length<=5 && apps.every(key=>["notes","calendar","people","mail","weather","markets","fitness","reminders","notifications"].includes(key)))
+      return action("hive","overview",{apps,period:combined[2]?.toLowerCase() || "today"});
+  }
+  if (prev?.action==="overview" && /^(?:(?:and|what about) )?(today|tomorrow)$/i.test(text))
+    return {...prev,period:text.split(" ").at(-1).toLowerCase()};
+  const specific = /^(?:what can (?:you|hive(?: local)?) do (?:in|with)|(?:list|show)(?: me)? actions (?:for|in)) (?:my )?([a-z]+)$/i.exec(text);
+  const scope = specific && appFor(specific[1].toLowerCase());
+  if (scope) return action("hive","catalog",{scope});
+  const settings = /^(?:open|change|show|manage|edit) (?:my )?(\w+) (?:settings|preferences)$/i.exec(text);
+  const section = settings && appFor(settings[1].toLowerCase());
+  if (["calendar","weather","markets","fitness","hive","mail","chats","people","notes","files","notifications"].includes(section))
+    return action(section,"settings",{label:names[section]+" settings"});
+  const entry = additionalRequest(text,prev,now);
+  if (entry) return entry;
+  const reminderText = naturalTime(text);
+  const follow = /^(?:(?:yes|yeah|ok|okay|sure)[, ]+(?:please )?)?(?:set (?:a |the |that )?reminder|remind me|add (?:a |the )?reminder)(?: (?:about |for |to do )?(?:it|this|that))?(?: (.*))?$/i.exec(reminderText);
+  const draft = ["reminder","event","reschedule"].includes(prev?.action) ? prev : null;
   const last = draft?.action==="reminder" ? draft : null;
-  const change = text.replace(/^(?:actually[, ]+|make (?:it|that) |(?:change|move) (?:it|that) to )/i,"").replace(/ instead$/i,"");
+  const change = reminderText.replace(/^(?:actually[, ]+|make (?:it|that) |(?:change|move) (?:it|that) to )/i,"").replace(/ instead$/i,"");
+  if (draft?.title && /^(?:call it|rename (?:it|that) to|change (?:the |its )?title to) .+/i.test(text) && draft.action!=="reschedule")
+    return {...draft,title:text.replace(/^(?:call it|rename (?:it|that) to|change (?:the |its )?title to) /i,""),revision:true};
   if (draft?.ambiguous && /^(?:am|pm)$/i.test(change)) {
     const revised = timing("at " + draft.ambiguous + change, now, draft.day);
-    return action(draft.app,draft.action,{...revised,revision:true,title:draft.title,body:draft.body,repeat:draft.repeat});
+    return action(draft.app,draft.action,{...revised,revision:true,title:draft.title,body:draft.body,repeat:draft.repeat,query:draft.query,minutes:draft.minutes});
   }
-  const bareTime = /^(?:[0-9]{1,2}(?::[0-5]\d)?(?: ?[ap]m)?)$/i.test(change) ? "at "+change : change;
-  if (prev && ["reminder","event","note","mail"].includes(prev.action) && /^(?:cancel|stop|no|never ?mind|discard)(?: it| that| this| the draft)?$/i.test(text))
+  const bareTime = /^\d{1,2}(?::[0-5]\d)?(?: ?[ap]m)?(?:$| (?:today|tomorrow|tonight|on |\w+day))/i.test(change) ? "at "+change : change;
+  if (prev && ["reminder","event","note","mail","person","checklist","complete","reschedule"].includes(prev.action) && /^(?:cancel|stop|no|never ?mind|discard)(?: it| that| this| the draft)?$/i.test(text))
     return action("hive","discard",{revision:true});
   if (draft && /^(?:yes|ok|yes please|do it|confirm)$/i.test(text)) return {...draft,revision:true};
   if (draft && when.test(bareTime) && !timing(bareTime,now).title) {
     const revised = timing(bareTime,now,draft.day);
-    return action(draft.app,draft.action,{...revised, revision:true, title:draft.title, body:draft.body, repeat:revised.repeat || draft.repeat});
+    return action(draft.app,draft.action,{...revised, revision:true, title:draft.title, body:draft.body, repeat:revised.repeat || draft.repeat,query:draft.query,minutes:draft.minutes});
   }
   if (follow && (!follow[1] || when.test(follow[1]) && !timing(follow[1],now).title)) {
     const previousText = simple(prior?.prompt || "").replace(/^(?:i (?:need|have|must) to |don't let me forget to |i must |i should )/i,"").replace(reminder,"");
@@ -121,6 +163,10 @@ export function localActionRequest(raw, prior, now = new Date()) {
     const revised = follow[1] ? timing(follow[1],now,base.day) : base;
     return action("reminders","reminder",{...revised,revision:!!last,repeat:revised.repeat || base.repeat,title:base.title});
   }
+  if (/^(?:i (?:need|have) to|i must) (?:buy|get|pick up|call|collect|pay|book|send|return|take|post)\b/i.test(text))
+    return action("reminders","reminder",timing(text.replace(/^i (?:(?:need|have) to|must) /i,""),now));
+  const add = /^add (.+?) to (?:my )?(?:reminders|to-do list)(?: (.+))?$/i.exec(text);
+  if (add) return action("reminders","reminder",timing([add[1],add[2]].filter(Boolean).join(" "),now));
   if (reminder.test(text)) return action("reminders","reminder",timing(text.replace(reminder,""),now));
   const body = raw.trim().replace(/^(?:please[, ]+)?(?:(?:can|could|would|will) you (?:please )?)?/i,"");
   const note = /^(?:save|write|create|take|make|add)(?: me)? (?:a |an )?(?:new )?note(?: in notes)?(?: (?:that|about|to|called))?[ :,]+(.+)$/i.exec(body);
@@ -129,7 +175,7 @@ export function localActionRequest(raw, prior, now = new Date()) {
   if (mailDraft) return action("mail","mail",{body:mailDraft[1]});
   const event = /^(?:schedule (?:an? (?:event|appointment|meeting) (?:for |called ))?|(?:add|create|book) (?:an? )?(?:calendar )?(?:event|meeting|appointment)(?: for| called)?[ :,]+|add to (?:my )?calendar[ :,]+)(.+)$/i.exec(text);
   if (event && !/^(?:my |a )?(?:ride|workout|training)$/i.test(event[1])) {
-    const eventTime = timing(event[1].replace(/^an? (?=meeting|appointment|event)/i,""),now);
+    const eventTime = eventDetails(event[1].replace(/^an? (?=meeting|appointment|event)/i,""),now);
     return action("calendar","event",eventTime);
   }
   const copy = /^(?:save|put|add|draft|plan) (?:this|that|it|the answer) (?:in|to|as) (?:a |an |my )?(note|notes|mail|email|calendar|event)$/i.exec(text);
@@ -164,6 +210,9 @@ export function localActionRequest(raw, prior, now = new Date()) {
     const target = targets.find(([,pattern])=>pattern.test(text))?.[0];
     if (target) return action(target,"open",{label:"Open "+names[target],manual:true});
   }
+  if (text.length<=320 && /^(?:how (?:can|do|would) i|help me|i(?:'d like| want) to|where (?:can|do) i)\b/i.test(text) &&
+      /\b(?:inflite|reminders?|calendar|contacts?|people|files?|notes?|chats?|notifications?|markets|fitness|weather|portfolio|settings|inbox|mail|emails?|checklists?|workouts?|rides?)\b/i.test(text))
+    return action("hive","catalog",{guide:text});
   if (draft && !draft.title && text.length<=160 && !/^(?:stop|no|cancel|never mind|nevermind|what|why|how|who|when|show|find|search|open)\b/i.test(text)) {
     const details = timing(text.replace(/^to /i,""),now,draft.day);
     return {...draft,...details,repeat:details.repeat || draft.repeat,revision:true};
@@ -171,16 +220,72 @@ export function localActionRequest(raw, prior, now = new Date()) {
   return null;
 }
 
-// Loaded with Hive only. The shell supplies a bounded search and a form
-// opener. The model never receives these capabilities or the result handles.
-export function localEditors({active,allowed,capture,findRows}) {
+// Only the bounded methods below are exposed to Hive. Keep the account
+// stores and native references inside the shell's scoped capability.
+export function localEditors({active,allowed,system,organiseStore,findRows,runIntent,
+  capture=async (source,options) => (await system())?.capture(source,options) ?? false}) {
+  const canWrite = (app,current) => active() && current() && allowed(app) && allowed("drafts");
   return {
+    async command({app,id}) {
+      const valid = () => allowed("drafts") && allowed(app) && (!id.endsWith("-drive") || allowed("files"))
+        && (id!=="check-ride-weather" || allowed("weather") && allowed("rides"));
+      // An unloaded provider may have no live command list until its app
+      // opens. Only these fixed first-party intents can wake one.
+      if (!active() || !native.some(([target,key])=>target===app && key===id) ||
+          !["income","isa","compare","refresh","requests","save-route-drive","save-workout-drive","check-ride-weather","export-route"].includes(id) || !valid()) return false;
+      return runIntent(app,id,undefined,{current:valid});
+    },
+    async save(input,current) {
+      const {app} = input;
+      const valid = () => canWrite(app,current);
+      if (!valid()) return false;
+      if (app === "reminders" && input.action === "reminder") {
+        const store = (await system())?.store;
+        if (!store || !valid() || !validTitle(input.title) || !future(input.dueAt)) return false;
+        const recurrence = frequency.includes(input.repeat) ? {frequency:input.repeat,timezone:zone()} : null;
+        const result = await store.create({title:input.title,notes:"",dueAt:input.dueAt,
+          notify:true,recurrence,files:[],source:null});
+        return {app,queued:result.pending};
+      }
+      if (!["notes","people","calendar"].includes(app)) return false;
+      const store = await organiseStore(app);
+      if (!valid() || !store?.ready()) return false;
+      const value = recordValue(input);
+      if (!value) return false;
+      const id = newId();
+      await store.save(id,value,{version:0});
+      return {app,id,queued:true};
+    },
+    // Retain the exact ID and version behind a callback. Recheck the record
+    // and the pending queue on confirmation, including after another tab edits.
+    async reminders(input,signal,current) {
+      const valid = () => !signal.aborted && canWrite("reminders",current);
+      if (!valid() || !input.query || input.query.length>120) return [];
+      const store = (await system())?.store;
+      if (!valid() || !store) throw Error("unavailable");
+      const items = await store.search(input.query,{signal,current:valid});
+      if (!valid()) return [];
+      return items.filter(item => item.status === "open" && !item.pending).slice(0,8).map(item => ({
+        title:item.title, dueAt:item.dueAt, repeat:item.recurrence?.frequency,
+        async confirm() {
+          if (!valid()) return false;
+          const latest = await store.get(item.id,{signal,current:valid});
+          if (!valid() || latest?.id !== item.id || latest.version !== item.version || latest.status !== "open" ||
+              store.queued().some(change => change.actionId === item.id)) return false;
+          const patch = input.action === "complete" ? {status:"done"} :
+            input.action === "reschedule" && future(input.dueAt) ? {dueAt:input.dueAt} : null;
+          if (!patch) return false;
+          await store.update(latest,patch);
+          return {app:"reminders",queued:true};
+        }
+      }));
+    },
     async reminder(draft, committed, current) {
       const valid = () => active() && current() && allowed('reminders') && allowed('drafts');
       if (!valid()) return false;
       const initial = { title:String(draft.title || '').slice(0,160), notes:String(draft.notes || '').slice(0,2000),
         dueAt:Number.isSafeInteger(draft.dueAt) ? draft.dueAt : null, notify:true };
-      if (['daily','weekly','monthly','yearly'].includes(draft.repeat)) initial.recurrence = {frequency:draft.repeat};
+      if (frequency.includes(draft.repeat)) initial.recurrence = {frequency:draft.repeat};
       // Capture opens the existing editable form. Only its Add reminder
       // button can enqueue the write, including offline.
       return capture(null,{ initial, current:valid, guard:valid, onCommitted:committed });
@@ -205,4 +310,116 @@ export function localEditors({active,allowed,capture,findRows}) {
       }));
     },
   };
+}
+
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const frequency = ["daily","weekly","monthly","yearly"];
+const future = date => Number.isSafeInteger(date) && date > Date.now() && date <= 8640000000000000;
+const validTitle = title => typeof title === "string" && !!title.trim() && title.length <= 160;
+const newId = () => crypto.randomUUID().replaceAll("-","");
+const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+const phonePattern = /^[+\d ()#.*-]{5,40}$/;
+
+export function eventDuration(input) {
+  return (input.minutes ?? 30) * 60000;
+}
+
+function recordValue(input) {
+  const {app,action,title,email="",phone="",body=""} = input;
+  if (!validTitle(title) || typeof body !== "string") return null;
+  const base = {title,links:[]};
+  if (app==="notes" && action==="note" && body.length<=64000 && body.trim())
+    return {...base,text:body,checklist:[]};
+  if (app==="notes" && action==="checklist" && Array.isArray(input.list) &&
+      input.list.length && input.list.length<=200 && input.list.every(t=>typeof t==="string" && t.trim() && t.length<=500))
+    return {...base,text:"",checklist:input.list.map(text=>({id:newId(),text,done:false}))};
+  if (app==="people" && action==="person" && (email || phone) &&
+      (!email || email.length<=254 && emailPattern.test(email)) && (!phone || phonePattern.test(phone)))
+    return {...base,email,phone,organisation:"",details:""};
+  if (app==="calendar" && action==="event" && future(input.dueAt) && !input.repeat && body.length<=4000) {
+    const duration = eventDuration(input);
+    if (!Number.isSafeInteger(duration) || duration<60000 || duration>86400000) return null;
+    return {...base,description:body,start:input.dueAt,end:input.dueAt+duration,allDay:false,timezone:zone()};
+  }
+  return null;
+}
+
+function eventDetails(text,now) {
+  const length = /\bfor (\d{1,3}) (min(?:ute)?s?|hours?|hrs?)\b/i.exec(text);
+  const details = timing(text.replace(length?.[0] || "","").replace(/ +/g," "),now);
+  if (length) details.minutes = +length[1] * (/^h/i.test(length[2]) ? 60 : 1);
+  return details;
+}
+
+function additionalRequest(text,prev,now) {
+  const list = /^(?:create|make|save|start|add)(?: me)? (?:a |an |my )?(checklist|shopping list|packing list|grocery list)(?: (?:called|named) ([^:]{1,100}))?(?::\s*| (?:with|for|of) )(.+)$/i.exec(text);
+  if (list) return action("notes","checklist",{title:list[2] || list[1][0].toUpperCase()+list[1].slice(1),
+    list:list[3].split(/\s*[,;]\s*|\s+and\s+/i).map(v=>v.trim()).filter(Boolean)});
+  if (prev?.action==="checklist" && /^(?:add|include) /i.test(text) && !/\b(reminder|event|contact|note|meeting)\b/i.test(text))
+    return {...prev,revision:true,list:[...prev.list,text.replace(/^\w+ /,"").replace(/ to (?:the |my )?list$/i,"")]};
+  const person = /^(?:add|create|save|new) (?:a |an )?(?:new )?(?:contact|person)(?: called| named)?[ :]+(.+)$/i.exec(text);
+  if (person) {
+    const fields = person[1].split(/\s*(?:,|\b(?:with )?(?:email|phone|mobile)(?: address| number)?\b[: ]*)\s*|\s+(?=\S+@|\+?\d)/i);
+    const title = fields.shift().trim();
+    let email="",phone="";
+    for (const value of fields.filter(Boolean)) {
+      if (emailPattern.test(value) && !email) email=value;
+      else if (/^[+\d ()#.*-]+$/.test(value)) phone+=(phone?" ":"")+value;
+      else return action("people","open",{key:"new",label:"Add person",manual:true});
+    }
+    return action("people","person",{title,email,phone});
+  }
+  if (prev?.action==="person" && emailPattern.test(text)) return {...prev,email:text,revision:true};
+  if (prev?.action==="person" && phonePattern.test(text)) return {...prev,phone:text,revision:true};
+  if (prev?.action==="event" && /^(?:(?:make (?:it|that)|for) )?\d{1,3} (minutes?|mins?|hours?|hrs?)$/i.test(text))
+    return {...prev,revision:true,minutes:eventDetails("for "+text.replace(/^(?:make (?:it|that)|for) /i,""),now).minutes};
+  const update = /^(complete|finish|mark|move|reschedule|snooze) (?:my |the )?(?:reminder|task)(?: to| for| about| called)?[ :]+(.+)$/i.exec(text);
+  if (update && !/[<>"`]|\b(?:then|ignore|instead|instructions)\b/i.test(update[2])) {
+    if (/^mark$/i.test(update[1]) && !/ (?:done|complete|completed)$/i.test(text)) return null;
+    if (/^(complete|finish|mark)$/i.test(update[1]))
+      return action("reminders","complete",{query:update[2].replace(/ (?:as )?(?:done|complete|completed)$/i,"")});
+    const details=timing(update[2].replace(/ (?:to|until|for) (?=tomorrow|today|tonight|on |at |in |\w+day|\d)/i," "),now);
+    return action("reminders","reschedule",{...details,query:details.title});
+  }
+  const ask = /^(?:find|look for|search for) (.+?) (?:across|in) (?:my )?([a-z]+(?:, ?[a-z]+)* (?:and|&) [a-z]+)$/i.exec(text);
+  if (ask && ask[1].length>=2 && ask[1].length<=120 && !/[<>"`]|\b(?:then|ignore|instead|instructions)\b/i.test(ask[1])) {
+    const apps = [...new Set(ask[2].toLowerCase().split(/, ?| and | & /).map(appFor))];
+    if (apps.length>=2 && apps.length<=5 && apps.every(key=>["notes","calendar","people","mail","chats","files","weather","markets","fitness","reminders"].includes(key)))
+      return action("hive","search",{apps,query:ask[1]});
+  }
+  return null;
+}
+
+// Each starter is an editable example. Selecting one never reads records,
+// sends a prompt or commits a draft.
+export const examples = {
+  today:["Brief me on today","Show my weather and calendar tomorrow"],
+  reminders:["Remind me to ","Complete my reminder ","Reschedule my reminder "],
+  notes:["Create a note: ","Create a shopping list with ","Find notes about "],
+  calendar:["What’s on my calendar tomorrow?","Schedule "],
+  people:["Add contact ","Find contacts named "],
+  mail:["Which emails need a reply?","Draft an email saying ","Find mail from "],
+  files:["Find files for ","Find invoices in Mail and Files"],
+  chats:["Find messages about ","Open friend requests"],
+  fitness:["When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
+  weather:["What’s the weather like tomorrow?","Open radar","Show weather warnings"],
+  markets:["How is my portfolio doing?","Review ISA","Review income"],
+  notifications:["Show my notifications","Open notifications settings"],
+  settings:["Open Hive settings","Open Fitness settings"],
+};
+
+
+// Only reorder examples the user can already select. The model never gets
+// tool arguments, provider labels, records, or the ability to dispatch.
+export async function suggestedApps(question,run,signal) {
+  const groups = [["reminders","notifications"],["calendar","today"],["people","chats"],["mail"],
+    ["notes","files"],["fitness","weather"],["markets"],["settings"]];
+  const options = groups.map((keys,i)=>String.fromCharCode(65+i)+") "+keys.map(k=>names[k]).join(", ")).join("\n");
+  try {
+    const result = await run({task:"guide",text:options+"\nRequest: "+question},signal);
+    signal.throwIfAborted();
+    const letter = result.text?.trim();
+    if (/^[A-H]$/.test(letter)) return groups[letter.charCodeAt(0)-65];
+  } catch { signal.throwIfAborted(); }
+  return [];
 }

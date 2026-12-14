@@ -5125,10 +5125,31 @@ test('Everyday Calendar withholds suggested times while a calendar is incomplete
  }finally{await ctx.close()}
 });
 
-test('Hive Local prepares a real reminder in the shell without a model or a Web turn', async () => {
+for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in chat and uses the real app queues' :
+  'Hive Local prepares a real reminder in the shell without a model or a Web turn', async () => {
   const owner = 'fixture-hive-owner', writes = [];
-  const apps = {hive:true,mail:true,fitness:true,weather:true,markets:true,notes:true,calendar:true};
+  const apps = {hive:true,mail:true,fitness:true,weather:true,markets:true,notes:true,calendar:true,people:true};
+  const saves=[], matches=['a','b'].map(c=>({id:c.repeat(32),version:1,title:'buy milk '+c,status:'open',dueAt:day.at}));
   const {page,ctx,errors} = await open({initialPath:'/?os=1',scheme:'dark',viewApps:apps,hubApps:apps,
+    intercept:async(route,{url,request})=>{
+      if (!inline) return false;
+      if (url.pathname==='/api/system/actions' && request.method()==='POST') {
+        const body=request.postDataJSON();
+        saves.push(body);
+        await route.fulfill({json:{action:{...body,id:'b'.repeat(32),version:1,status:'open'}}});
+      } else if (url.pathname==='/api/system/search') {
+        await route.fulfill({json:{actions:matches}});
+      } else if (url.pathname==='/api/system/action') {
+        if (request.method()==='PATCH') saves.push(request.postDataJSON());
+        const id=request.method()==='PATCH'?request.postDataJSON().id:url.searchParams.get('id');
+        await route.fulfill({json:{action:matches.find(item=>item.id===id)}});
+      } else if (url.pathname==='/api/organise/record' && request.method()==='PUT') {
+        const body=request.postDataJSON();
+        saves.push(body);
+        await route.fulfill({json:{record:{id:body.id,kind:body.kind,...body.value,version:1}}});
+      } else return false;
+      return true;
+    },
     beforeNavigate:async page=>{
       await page.route('**/hive/api/**',route=>{
         const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
@@ -5158,12 +5179,82 @@ test('Hive Local prepares a real reminder in the shell without a model or a Web 
     const review = page.getByRole('button',{name:'Review reminder'});
     assert.equal(await review.count(),1);
     assert.equal(await page.getByLabel('Reminder title').count(),0);
+    if (inline) {
+      const confirm=async (label,endpoint)=>{
+        const turn=page.locator('[data-device]').last();
+        const response=page.waitForResponse(r=>r.url().endsWith(endpoint) && r.request().method()!=='GET');
+        const count=saves.length;
+        await turn.getByRole('button',{name:label,exact:true}).evaluate(button=>{button.click();button.click()});
+        await response;
+        await turn.getByText(/Queued in/).waitFor();
+        assert.equal(saves.length,count+1);
+        return saves.at(-1);
+      };
+      assert.deepEqual(saves,[]);
+      if (process.env.HIVE_CONFIRM_SHOT) await page.screenshot({path:process.env.HIVE_CONFIRM_SHOT});
+      const milk=await confirm('Add reminder','/api/system/actions');
+      assert.equal(milk.title,'buy milk');
+      assert.equal(milk.notify,true);
+      assert.equal(new Date(milk.dueAt).getUTCHours(),18);
+      await send('Create a shopping list with cheese, milk and bread');
+      const list=await confirm('Save checklist','/api/organise/record');
+      assert.equal(list.kind,'notes');
+      assert.deepEqual(list.value.checklist.map(item=>item.text),['cheese','milk','bread']);
+      await send('Add contact Alex Smith');
+      await send('alex@example.org');
+      const contact=await confirm('Add contact','/api/organise/record');
+      assert.equal(contact.kind,'people');
+      assert.equal(contact.value.email,'alex@example.org');
+      await send('Schedule team lunch tomorrow at noon for 45 minutes');
+      const event=await confirm('Add event','/api/organise/record');
+      assert.equal(event.kind,'calendar');
+      assert.equal(event.value.end-event.value.start,45*60000);
+      await send('Create a note: Remember the milk!');
+      const note=await confirm('Save note','/api/organise/record');
+      assert.equal(note.value.text,'Remember the milk!');
+      await send('Complete my reminder buy milk');
+      assert.equal(await page.locator('.local-match').count(),2);
+      const selected=page.locator('.local-match button').first();
+      const response=page.waitForResponse(r=>r.url().endsWith('/api/system/action') && r.request().method()==='PATCH');
+      await selected.click();
+      await response;
+      assert.equal(saves.at(-1).id,matches[0].id);
+      assert.equal(saves.at(-1).status,'done');
+      assert.equal(saves.length,6);
+      await send('Reschedule my reminder buy milk to tomorrow at 8am');
+      const move=page.locator('[data-device]').last().getByRole('button',{name:/Move .*buy milk b/});
+      const moved=page.waitForResponse(r=>r.url().endsWith('/api/system/action') && r.request().method()==='PATCH');
+      await move.click();
+      await moved;
+      assert.equal(saves.at(-1).id,matches[1].id);
+      assert.equal(new Date(saves.at(-1).dueAt).getUTCHours(),8);
+      assert.equal(saves.at(-1).status,undefined);
+      await ctx.setOffline(true);
+      await page.waitForFunction(()=>!navigator.onLine);
+      await page.locator('.ws-connection').filter({hasText:'Current content available'}).waitFor();
+      await send('Remind me to stretch in 20 minutes');
+      const composer=await page.locator('.hive-app .composer').boundingBox();
+      assert.ok(composer.y+composer.height <= (await page.locator('.ws-dock').boundingBox()).y);
+      if (process.env.HIVE_OFFLINE_SHOT) await page.screenshot({path:process.env.HIVE_OFFLINE_SHOT});
+      const last=page.locator('[data-device]').last();
+      await last.getByRole('button',{name:'Add reminder',exact:true}).click();
+      await last.getByText(/Queued in Reminders/).waitFor();
+      assert.equal(saves.length,7);
+      const reconnect=page.waitForResponse(r=>r.url().endsWith('/api/system/actions') && r.request().method()==='POST');
+      await ctx.setOffline(false);
+      await reconnect;
+      assert.equal(saves.length,8);
+      assert.equal(saves.at(-1).title,'stretch');
+      assert.deepEqual(writes,[]);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.env.HIVE_REMINDER_SHOT) await page.screenshot({path:process.env.HIVE_REMINDER_SHOT});
     await review.click();
     await page.getByLabel('Reminder title').waitFor();
     assert.equal(await page.getByLabel('Reminder title').inputValue(),'buy milk');
     assert.match(await page.getByLabel('Reminder date').inputValue(),/T18:00/);
-    await page.getByRole('button',{name:'Add reminder',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Add reminder',exact:true}).click();
     await page.getByText(/Added to the reminder queue/).waitFor();
     assert.equal(await review.count(),0);
     await send('What can you do?');
