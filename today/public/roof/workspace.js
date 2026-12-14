@@ -209,8 +209,20 @@ export async function createWorkspace(F, options = {}) {
   }
   function capability(app, signal) {
     const usable = () => live() && appOn(app) && !signal.aborted;
+    const active = () => usable() && F.route?.app === app && handles.get(app)?.fw.visible();
+    const editors = async () => (await import('../hive/roof/local-actions.js')).localEditors({
+      active, allowed,
+      capture:async (source,options) => (await system())?.capture(source,options) ?? false,
+      findRows:async (app,query,lease,remind) => app === 'reminders' ? (await system())?.search(query,lease)
+        : discover(F,{app,query,lease,files,searchApp,openApp,openSource,runIntent,remind}),
+    });
     return Object.freeze({
       enabled: true,
+      ...(app === 'hive' && {localTools:Object.freeze({
+        commands:() => active() && commands ? commands.forHive(key => usable() && allowed('drafts') && allowed(key)) : [],
+        editors,
+        openFiles:() => active() && allowed('files') && openFiles(),
+      })}),
       ...(['mail','chats','notes'].includes(app) && appOn('hive') && {
         local:Object.freeze({enabled:()=>usable() && allowed(app),review:spec=>usable() && localReview(app,spec)})
       }),
@@ -232,11 +244,11 @@ export async function createWorkspace(F, options = {}) {
       life:Object.freeze({share:ref=>lifeTools().then(v=>live()&&v?.share(ref)),calendars:()=>lifeTools().then(v=>live()&&v?.calendars())}),
       today:()=>usable()?options.day?.():null,
       openReference:source=>usable()?openSource(source):false,
-      actions:Object.freeze({capture(ref={}){const active=()=>usable()&&F.route?.app===app&&handles.get(app)?.fw.visible();if(!active())return Promise.resolve(false);const source={app,...(typeof ref.id==='string'?{id:ref.id}:{}),...(typeof ref.item==='string'?{item:ref.item}:{})};return system().then(s=>active()&&s?.capture(source,{current:active}))}}),
+      actions:Object.freeze({capture(ref={}){if(!active())return Promise.resolve(false);const source={app,...(typeof ref.id==='string'?{id:ref.id}:{}),...(typeof ref.item==='string'?{item:ref.item}:{})};return system().then(s=>active()&&s?.capture(source,{current:active}))}}),
       drafts:Object.freeze({device:()=>{try{return usable()?localStorage.getItem('ifl:device:'+owner):null}catch(_){return null}}}),
-      handoffs: handoffs.forApp(app, { signal, current: usable, active: () => usable() && F.route?.app === app && handles.get(app)?.fw.visible() }),
+      handoffs: handoffs.forApp(app, { signal, current: usable, active }),
       get files() { return usable() ? dialogs?.forApp(app, { current: usable, signal }) || null : null; },
-      active: () => usable() && document.visibilityState === "visible" && !!handles.get(app)?.fw.visible() && F.route?.kind === "app" && F.route.app === app,
+      active: () => !!active() && document.visibilityState === "visible" && F.route.kind === "app",
       provide(provider) {
         if (!usable() || !provider || typeof provider.snapshot !== "function" || typeof provider.run !== "function") return () => {};
         const entry = { provider, signal, epoch: 0 }; providers.set(app, entry); refreshProvider(app);
@@ -666,7 +678,7 @@ export async function createWorkspace(F, options = {}) {
   dialogs = { forApp(app, requester = {}) {
     const api = {};
     for (const method of ["open", "save", "fromDrop"]) api[method] = async (...args) => {
-      const valid = () => live() && !requester.signal?.aborted && guarded(() => !requester.current || requester.current(), false);
+      const valid = () => leaseCurrent(requester);
       if (!valid()) return null;
       dialogLoad ||= Promise.all([import("./files-dialogs.js"), loadStyles("/roof/files-dialogs.css")]).then(([m]) => {
         if (live()) dialogInstance ||= m.createFilesDialogs(F, { service: files });
@@ -686,7 +698,7 @@ export async function createWorkspace(F, options = {}) {
       id: 'discover-' + app, group: REGISTRY[app]?.name || 'Files', order: 22, scope: 'account',
       async search(query, lease) {
         if ((!lease.range && query.trim().length < 2) || !live() || app !== 'files' && !appOn(app)) return [];
-        return live() ? discover(F, { app, query, lease, files, searchApp, openApp, openSource, runIntent, remind:source=>system().then(s=>live()&&s?.capture(source)) }) : [];
+        return discover(F, { app, query, lease, files, searchApp, openApp, openSource, runIntent, remind:source=>system().then(s=>live()&&s?.capture(source)) });
       }
     }));
   }

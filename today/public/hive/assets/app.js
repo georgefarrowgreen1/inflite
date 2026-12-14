@@ -1,3 +1,4 @@
+import { localActionRequest, names as localAppNames } from "../roof/local-actions.js";
 /* Hive client. Server ownership is checked on every response, including every
    stream. Only the bounded Hive Local checkpoint can survive a page reload. */
 import { localRecovery } from "../roof/local-recovery.js";
@@ -743,6 +744,144 @@ function dayBriefElement(brief) {
   }
   return card;
 }
+const isDraft = input => ["reminder","event","note","mail","command"].includes(input.action);
+function localActionAllowed(input) {
+  const allowed = key => fw?.localAllowed?.(key) !== false;
+  return (["today","settings","hive"].includes(input.app) || allowed(input.app)) &&
+    (!isDraft(input) || allowed("drafts"));
+}
+async function prepareLocalAction(input, signal, turn) {
+  const prefs = (await routingPreferences)?.preferences();
+  signal.throwIfAborted();
+  if (!prefs?.enabled) throw Error("disabled");
+  if (!localActionAllowed(input)) throw Error("permission");
+  if (input.action === "discard") return {text:"I’ve dismissed the draft in Hive."};
+  if (input.manual) return {text:"You can finish this in " + localAppNames[input.app] + ". I haven’t changed anything."};
+  if (input.action === "search") {
+    if (!prefs.lookups) throw Error("lookups");
+    const editors = await fw?.workspace?.localTools?.editors();
+    const matches = await editors?.find(input.app, input.query, signal, () => lookupEnabled && localTurns.includes(turn));
+    if (!matches) throw Error("unavailable");
+    return {text:matches.length ? "From " + localAppNames[input.app] : "No matches available in " + localAppNames[input.app] + ".", matches};
+  }
+  if (input.action === "catalog") return {text:"I can look up your day, check a forecast, find records and prepare drafts. Choose an app or try “Remind me to buy milk tomorrow at 6pm”."};
+  if (input.action === "reminder" || input.action === "event") {
+    if (!input.title) return {text:input.action === "event" ? "What’s the event called?" : "What should I remind you about?"};
+    if (input.title.length>160) return {text:"The editor accepts titles up to 160 characters. Try a shorter title."};
+    if (input.invalid) return {text:"That time doesn’t exist on this date. Choose another time."};
+    if (input.ambiguous) return {text:"Did you mean " + input.ambiguous + "am or " + input.ambiguous + "pm?"};
+    if (input.dueAt && input.dueAt <= Date.now()) return {text:"That time has passed. What time works instead?"};
+    if (!input.dueAt) return {text:"What time" + (input.day ? " " + input.day : "") + "? You can also choose in the editor."};
+  }
+  return {text:isDraft(input) && input.action !== "command" ? "Ready to review in " + localAppNames[input.app] + "." : input.label};
+}
+function localActionCard(turn) {
+  const input = turn.input, tools = fw?.workspace?.localTools, owner = state.owner, epoch = state.epoch;
+  const card = node("section","local-action"), status = node("div","local-action-status");
+  status.setAttribute("role","status");
+  const current = () => visible() && state.privateReady && owner === state.owner && epoch === state.epoch &&
+    localEnabled && localTurns.includes(turn) && !turn.committed && !turn.replaced && localActionAllowed(input);
+  if (turn.committed) {
+    card.append(node("span","","Added to the reminder queue. Check Reminders for sync status."));
+    return card;
+  }
+  const control = (label, run) => button(label,async event => {
+    const target = event.currentTarget;
+    if (!current() || localRun || state.stream || card.getAttribute("aria-busy")==="true") return;
+    target.disabled = true;
+    card.setAttribute("aria-busy","true");
+    status.textContent = "";
+    try {
+      const result = await run();
+      if (result === false || result?.ok === false) throw Error("unavailable");
+    } catch {
+      if (current()) status.textContent = "That couldn’t open. Check app access and try again.";
+    } finally {
+      target.disabled = false;
+      card.removeAttribute("aria-busy");
+    }
+  },"local-action-button");
+  const open = (app,key) => {
+    if (!localActionAllowed({app})) return false;
+    if (app === "reminders" || app === "notifications") return fw?.openDaySource ? fw.openDaySource(app) : false;
+    if (app === "files") return tools ? tools.openFiles() : false;
+    const path = app === "today" ? "/" : app === "settings" ? "/#settings" : "/" + app + "/" + (key ? "#" + key : "");
+    if (fw) return fw.nav.go(path);
+    window.location.assign(path);
+  };
+  if (input.action === "catalog") {
+    const choices = node("div","local-choices");
+    const search = node("input");
+    search.type = "search";
+    search.placeholder = "Find an app or action";
+    search.setAttribute("aria-label",search.placeholder);
+    const filter = () => {
+      const q = search.value.trim().toLowerCase();
+      choices.replaceChildren();
+      const matches = label => label.toLowerCase().includes(q);
+      for (const item of tools?.commands() || []) {
+        const label = localAppNames[item.app] + " · " + item.title;
+        if (matches(label) && localActionAllowed({app:item.app,action:"command"})) choices.append(control(label,item.run));
+      }
+      for (const [app,name] of Object.entries(localAppNames)) {
+        if (app !== "hive" && matches("Open " + name) && localActionAllowed({app})) choices.append(control("Open " + name,()=>open(app)));
+      }
+      if (!choices.childElementCount) choices.append(node("span","","No matching actions."));
+    };
+    search.addEventListener("input",filter);
+    filter();
+    card.append(search,choices);
+  } else if (input.action === "search") {
+    for (const item of turn.matches || []) {
+      const link = control(item.title,()=>lookupEnabled && item.run());
+      if (item.sub) link.append(node("small","",item.sub));
+      const row = node("div","local-match");
+      row.append(link);
+      if (item.reply) row.append(control("Reply",()=>lookupEnabled && item.reply()));
+      if (item.remind) row.append(control("Remind me",()=>lookupEnabled && item.remind()));
+      card.append(row);
+    }
+    if (!turn.matches?.length) card.append(control("Open " + localAppNames[input.app],()=>open(input.app)));
+  } else if (input.action === "command" || input.action === "open") {
+    card.append(control(input.label,()=>{
+      if (input.action === "open") return open(input.app,input.key);
+      const command = tools?.commands().find(item => item.app === input.app && item.id === input.id);
+      return command ? command.run() : false;
+    }));
+  } else {
+    const reminder = input.action === "reminder", event = input.action === "event";
+    const timed = input.dueAt > Date.now();
+    card.append(node("small","",({reminder:"Reminder",event:"Calendar event",mail:"Email draft",note:"Note"})[input.action]));
+    if (input.title) card.append(node("strong","",input.title));
+    if (input.body) card.append(node("div","local-action-body",input.body));
+    const when = timed ? new Date(input.dueAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : input.day;
+    const detail = [when, timed && event && "30 min",input.repeat].filter(Boolean).join(" · ");
+    if (detail) card.append(node("span","",detail));
+    const review = async () => {
+      if (input.dueAt && input.dueAt <= Date.now()) {
+        status.textContent = "That time has passed. Reply with a new time.";
+        return;
+      }
+      if (reminder) return tools ? (await tools.editors()).reminder(input,()=>{
+        if (!localTurns.includes(turn)) return;
+        turn.committed = true;
+        paintLocal(turn);
+      },current) : false;
+      const handoffs = fw?.workspace?.handoffs;
+      if (!handoffs) return false;
+      const title = (input.title || input.body || "Hive draft").split("\n")[0].slice(0,160);
+      if (event) return handoffs.send("calendar","event-draft",{title,description:input.body || "",
+        ...(timed ? {start:input.dueAt,end:input.dueAt+1800000,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone} : {})});
+      if (input.app === "notes") return handoffs.send("notes","note-draft",{title,text:input.body});
+      return handoffs.send("mail","text",{subject:"Hive draft",text:input.body});
+    };
+    if (!(input.title?.length>160) && !input.invalid && !input.ambiguous && (!input.dueAt || timed) && (input.title || input.body)) {
+      card.append(control(reminder ? "Review reminder" : "Review in " + localAppNames[input.app],review));
+    }
+  }
+  card.append(status);
+  return card;
+}
 function localMessageElement(turn) {
   const group = node("section", "turn");
   group.dataset.device = turn.id;
@@ -750,7 +889,7 @@ function localMessageElement(turn) {
   const user = node("article", "message user");
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
-  const reading = turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
+  const reading = turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const badge = node("span", "message-status", turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
   badge.dataset.status = turn.status;
   heading.append(node("span", "assistant-label", "Hive"), badge);
@@ -784,8 +923,13 @@ function localMessageElement(turn) {
     } else if (turn.source && turn.answer.includes("\n")) {
       const [title, ...lines] = turn.answer.split("\n");
       content.append(node("strong", "", title), "\n" + lines.join("\n"));
-    } else content.textContent = turn.answer;
+    } else if (!turn.input.app) renderAnswer(content,turn.answer,[]);
+    else if (turn.committed || ["command","open"].includes(turn.input.action) && !turn.input.manual) content.hidden = true;
+    else content.textContent = turn.answer;
     assistant.append(content);
+  }
+  if (turn.input.action && turn.input.action !== "discard" && turn.status === "completed") {
+    if (!turn.replaced) assistant.append(localActionCard(turn));
   }
   if (turn.error) assistant.append(node("p", "message-error", turn.error));
   const actions = node("div", "message-actions");
@@ -813,10 +957,24 @@ function localMessageElement(turn) {
       const { clarify, ...confirmed } = turn.input;
       void sendLocal(confirmed, turn);
     }));
-  } else if (turn.answer) actions.append(button("Copy answer", async () => {
+  } else if (turn.answer && !turn.input.action) actions.append(button("Copy answer", async () => {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
   }));
+  if (turn.status === "completed" && !turn.input.app && turn.answer && fw?.workspace?.handoffs) {
+    const options = node("details","local-share"), links = node("div","message-actions");
+    options.append(node("summary","","Use answer"),links);
+    for (const [app,label,max] of [["notes","Save to Notes",64000],["mail","Draft in Mail",16000],["calendar","Plan in Calendar",4000]]) {
+      const draft = {app,action:app==="calendar" ? "event" : app==="notes" ? "note" : "mail",body:turn.answer,title:turn.prompt.slice(0,150)};
+      if (turn.answer.length > max || !localActionAllowed(draft)) continue;
+      links.append(button(label,()=>{
+        if (!localTurns.includes(turn) || !visible() || !localEnabled || !localActionAllowed(draft)) return;
+        chooseChatMode("local");
+        void sendLocal(draft,null,label);
+      }));
+    }
+    if (links.childElementCount) actions.append(options);
+  }
   if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", async () => {
     if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
     chooseChatMode("local");
@@ -913,7 +1071,8 @@ async function sendLocal(input, retry, actionPrompt) {
       controller.signal.throwIfAborted();
     }
     let result;
-    if (input.app) result = await readLocalApp(input, controller.signal, report, !!retry, brief => {
+    if (input.action) result = await prepareLocalAction(input,controller.signal,turn);
+    else if (input.app) result = await readLocalApp(input, controller.signal, report, !!retry, brief => {
       if (controller.signal.aborted || localRun !== controller) return;
       turn.brief = brief;
       report("Prioritising on this device…");
@@ -935,6 +1094,14 @@ async function sendLocal(input, retry, actionPrompt) {
     turn.source = result.source;
     turn.brief = result.brief;
     turn.items = result.items;
+    turn.matches = result.matches;
+    if (input.revision && !retry) {
+      const previous = localTurns.at(-2);
+      if (previous && (previous.input.action === input.action || input.action === "discard") && !previous.committed) {
+        previous.replaced = true;
+        paintLocal(previous);
+      }
+    }
     turn.reply = result.reply;
     turn.needsPlace = result.needsPlace;
     turn.status = result.partial ? "partial" : "completed";
@@ -948,6 +1115,7 @@ async function sendLocal(input, retry, actionPrompt) {
       input.view === "draft" ? "I couldn’t verify a local draft. Open Mail to review this thread." :
       error.message === "lookups" ? "Turn on Check InFlite data in Hive Local to use this lookup." :
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
+      input.action ? "I couldn’t open " + localAppNames[input.app] + ". Try again in InFlite." :
       input.app && (error.message === "offline" || navigator.onLine === false) ? "You’re offline. Reconnect to check " + appNames[input.app] + "." :
       input.app && error.name === "AbortError" ? appNames[input.app] + " took too long to respond. Try again." :
       input.app === "day" ? "I couldn’t check your day. Try again in a moment." :
@@ -1034,6 +1202,11 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
   const direct = chatMode === "local";
   const completed = previous?.status === "completed" ? previous : null;
   if (direct || (!state.context.length && !state.workspaceContext.length && !state.codingContinuation && !state.codingRestart)) {
+    const prior = localTurns.includes(completed) && !completed.committed && !completed.replaced ? completed : null;
+    const action = localActionRequest(message,prior);
+    const automatic = localEnabled && !$("fitness-consent").checked && !/^write /i.test(message) &&
+      ["reminder","event","note","discard"].includes(action?.action);
+    if (action && (direct || automatic)) return action;
     const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
     if (lookup && (direct || lookup.app === "day" || ["notifications","reminders","mail","people","notes"].includes(lookup.app))) return lookup;
   }
@@ -1056,6 +1229,7 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
     || /^calculate\s+[-+]?\d/i.test(message) ? message : null;
 }
 function needsLocalSetup(input) {
+  if (input.action && input.action !== "search") return !localEnabled;
   return input.app ? !lookupEnabled : input.instant ? !localEnabled : !localWriter;
 }
 function updateComposer() {
@@ -1123,6 +1297,9 @@ function updateComposer() {
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
   $("composer-hint").textContent = recoveryHint && hasPrompt && onDevice && !setupLocal ? recoveryHint :
     tooLong ? "Local supports up to 1,200 characters." :
+    request?.action ? (setupLocal ? (request.action === "search" ? "Enable InFlite data in Hive Local." : "Turn on on-device tools in Hive Local.") :
+      request.action === "search" ? "Search " + localAppNames[request.app] + " · Only the search terms are shared" :
+      "On this device · " + (isDraft(request) ? "Review in " + localAppNames[request.app] : "App actions")) :
     request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
     request?.instant ? (setupLocal ? "Turn on on-device tools in Hive Local." : "On this device · No download needed") :
     setupLocal && !hasPrompt && lookupEnabled ? "Ask about InFlite data, or set up Writing to chat." :

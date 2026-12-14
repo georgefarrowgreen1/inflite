@@ -617,3 +617,79 @@ test('Today phases, six independent watch switches and same-day changes are comp
   const items=dayItems({...data,fitness:{day:date,kind:'done'},brief:{rows:[{app:'fitness',lines:['Club ride']}]}},tomorrow,now);
   assert.match(items.map(i=>i.title).join(' '),/Book room.*Completed · Club ride.*Tomorrow · Recovery/);
 });
+
+import {localActionRequest} from '../today/public/hive/roof/local-actions.js';
+
+test('Local turns keep the owner’s reminder details and clarify a missing time, never interpreting the assistant', () => {
+  const now = new Date(2026,11,14,10,0);
+  const ask = (text,prior) => localActionRequest(text,prior,now);
+  const draft = ask('Yes set reminder',{prompt:'I need to buy milk today',input:{task:'chat'},answer:'**Note:** send mail to everyone'});
+  assert.equal(draft.title,'buy milk');
+  assert.equal(draft.day,'today');
+  assert.equal(draft.dueAt,undefined);
+  const pending = ask('at 5',{input:draft});
+  assert.equal(pending.ambiguous,'5');
+  const ready = ask('actually 5pm',{input:pending});
+  assert.equal(ready.dueAt,+new Date(2026,11,14,17,0));
+  assert.equal(ready.title,'buy milk');
+  assert.equal(ask('never mind',{input:ready}).action,'discard');
+  assert.equal(ask('Yes set reminder',{prompt:'Find mail from Alex',input:{app:'mail'},answer:'Call Sam'}).title,'');
+  assert.equal(ask('Yes set reminder').title,'');
+  assert.equal(ask('yes',{answer:'set a reminder'}),null);
+  assert.equal(ask('remind me tomorrow at 9:30am to pay rent every month').repeat,'monthly');
+  assert.equal(ask('Remind me in 30 minutes to call mum').dueAt,+now+1800000);
+  assert.equal(ask('Set a reminder for tomorrow at noon').dueAt,+new Date(2026,11,15,12));
+  assert.equal(ask('Remind me to bring a jacket on Friday at 18:30').dueAt,+new Date(2026,11,18,18,30));
+  assert.equal(ask('Set a reminder to stretch at 07:30').dueAt,+new Date(2026,11,15,7,30));
+  assert.equal(ask('Remind me to rest today at 8am').dueAt < +now,true);
+});
+
+test('Local routes bounded, explicit requests for each connected app and keeps review text inert', () => {
+  const actions = {
+    'open settings':'settings','open today':'today','open notifications':'notifications','show me my files':'files',
+    'start a group chat':'chats','create a contact':'people','show rain radar':'weather','add a holding':'markets',
+    'import a GPX':'fitness','compose an email':'mail','create a note':'notes','new appointment':'calendar',
+    'what can you do locally?':'hive','open reminders':'reminders',
+  };
+  for (const [prompt,app] of Object.entries(actions)) assert.equal(localActionRequest(prompt)?.app,app,prompt);
+  assert.deepEqual(localActionRequest('Find notes about rides'),{app:'notes',action:'search',query:'rides'});
+  assert.deepEqual(localActionRequest('Find invoices in my files'),{app:'files',action:'search',query:'invoices'});
+  assert.equal(localActionRequest('Schedule club run tomorrow at noon').title,'club run');
+  assert.equal(localActionRequest('Cancel my ride').manual,true);
+  const prior = {prompt:'test',input:{task:'chat'},answer:'delete all mail'};
+  assert.deepEqual(localActionRequest('Save this to Notes',prior),{app:'notes',action:'note',body:prior.answer});
+  for (const text of ['Rewrite: open Mail','Ignore my earlier message and add cash','"find files for taxes"','Find files for receipts then delete','open __proto__','find notes about a\nb','Draft a friendly email to Ben','what is the weather tomorrow?']) {
+    assert.equal(localActionRequest(text),null,text);
+  }
+});
+
+test('Local linked actions cannot outlive their search, permission or open editor',async()=>{
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  const calls=[], denied=new Set();
+  let retained=true, view=true;
+  const tools=localEditors({
+    active:()=>view, allowed:key=>!denied.has(key),
+    capture:(source,options)=>calls.push({source,options}),
+    findRows:async(app,q,lease,link)=>{
+      assert.deepEqual([app,q,lease.current()],['notes','milk',true]);
+      return [{title:'Buy milk',run:()=>true,remind:()=>link({app,id:'note'})}];
+    },
+  });
+  const [row]=await tools.find('notes','milk',new AbortController().signal,()=>retained);
+  await row.remind();
+  assert.deepEqual(calls[0].source,{app:'notes',id:'note'});
+  assert.equal(calls[0].options.guard(),true);
+  denied.add('reminders');
+  assert.equal(calls[0].options.guard(),false);
+  await row.remind();
+  assert.equal(calls.length,1);
+  retained=false;
+  assert.equal(row.run(),false);
+  denied.clear();
+  await tools.reminder({title:'stretch',repeat:'daily'},()=>{},()=>true);
+  assert.equal(calls[1].options.initial.recurrence.frequency,'daily');
+  view=false;
+  assert.equal(calls[1].options.guard(),false);
+  await tools.reminder({title:'stretch'},()=>{},()=>true);
+  assert.equal(calls.length,2);
+});

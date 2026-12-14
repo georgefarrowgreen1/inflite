@@ -76,7 +76,9 @@ function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
       window.fixtureHiveNav = fw.nav;
       fw.sheet = createSheets(fw);
       ${withHandoffs ? `window.__runHandoffs = []; fw.toast = message => { window.__toast = message; };
-        fw.workspace = { active: () => true, changed() {}, provide: provider => { window.__workspaceRun=provider.run; return () => {}; },
+        fw.localAllowed = app => window.__block !== app;
+        fw.workspace = { localTools:{commands:()=>[],editors:()=>({find:async (app,q)=>{window.__find=[app,q];return [{title:"Invoice.pdf",sub:"Files",run:()=>window.__picked=true}]}})},
+          active: () => true, changed() {}, provide: provider => { window.__workspaceRun=provider.run; return () => {}; },
           handoffs: { take: token => token === "race" ? {kind:"race-question"} : null, send: async (app, kind, payload) => { window.__runHandoffs.push({ app, kind, payload }); return { ok: true }; } } };` : ''}
       const hive = mount(root, fw);
       window.fixtureHiveBusy = () => hive.busy();
@@ -3790,6 +3792,58 @@ test('Hive Local ranks checked training windows and drafts only a selected starr
     assert.doesNotMatch(calls[0].text,/Private event|Norwich|Tempo|09:00/);
     assert.equal(calls[1].text,'Are you free for dinner?');
     assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('Hive Local reviews app drafts, queries one provider, and invalidates results on permission changes',async()=>{
+  const t=await open({native:true,mobile:true,width:320,height:844,wallpaper:true,shellLayout:true,handoffs:true,fixture:{connected:false}});
+  const p=t.page;
+  try {
+    p.setDefaultTimeout(6000);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const send = async prompt=>{
+      const n = await p.locator('[data-device]').count();
+      await p.locator('#prompt').fill(prompt);
+      await p.locator('#send').click();
+      const turn = p.locator('[data-device]').nth(n);
+      await turn.locator('[data-status=completed]').waitFor();
+      return turn;
+    };
+    for (const [q,app,kind,key,value] of [
+      ['Create a note: Milk and bread!','notes','note-draft','text','Milk and bread!'],
+      ['Draft an email saying See you soon.','mail','text','text','See you soon.'],
+      ['Schedule club ride tomorrow at 18:00','calendar','event-draft','title','club ride'],
+    ]) {
+      const turn=await send(q);
+      const count=await p.evaluate(()=>window.__runHandoffs.length);
+      await turn.getByRole('button',{name:/Review in/}).click();
+      const entries=await p.evaluate(()=>window.__runHandoffs);
+      assert.equal(entries.length,count+1);
+      assert.equal(entries.at(-1).app,app);
+      assert.equal(entries.at(-1).kind,kind);
+      const payload=entries.at(-1).payload;
+      assert.equal(payload[key],value);
+      if(app==='calendar')assert.equal(payload.end-payload.start,1800000);
+    }
+    const found=await send('Find files for invoice');
+    const row=found.getByRole('button',{name:/Invoice.pdf/});
+    await row.waitFor();
+    assert.deepEqual(await p.evaluate(()=>window.__find),['files','invoice']);
+    assert.equal(await p.evaluate(()=>window.__picked),undefined);
+    await row.click();
+    assert.equal(await p.evaluate(()=>window.__picked),true);
+    await p.evaluate(()=>{
+      window.__picked=false;
+      window.__block='files';
+      window.dispatchEvent(new CustomEvent('inflite:preference',{detail:{app:'hive'}}));
+    });
+    assert.equal(await p.locator('.local-action').count(),0);
+    await p.locator('#prompt').fill('Find files for secret');
+    await p.locator('#send').click();
+    await p.locator('[data-status=failed]').waitFor();
+    assert.deepEqual(await p.evaluate(()=>window.__find),['files','invoice']);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });

@@ -5124,3 +5124,52 @@ test('Everyday Calendar withholds suggested times while a calendar is incomplete
   assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 });
+
+test('Hive Local prepares a real reminder in the shell without a model or a Web turn', async () => {
+  const owner = 'fixture-hive-owner', writes = [];
+  const apps = {hive:true,mail:true,fitness:true,weather:true,markets:true,notes:true,calendar:true};
+  const {page,ctx,errors} = await open({initialPath:'/?os=1',scheme:'dark',viewApps:apps,hubApps:apps,
+    beforeNavigate:async page=>{
+      await page.route('**/hive/api/**',route=>{
+        const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
+        if (route.request().method() !== 'GET') writes.push(path);
+        const responses = {
+          health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false}},
+          session:{owner,signedIn:true,available:true},repositories:{repositories:[]},environments:{environments:[]},
+          conversations:{conversations:[]},'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},
+        };
+        return route.fulfill({headers:{'X-Hive-Owner':owner},json:responses[path] || {}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(7000);
+    await page.locator('.ws-dock-launcher').click();
+    await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
+    await page.locator('[data-chat-mode=local]:visible').click();
+    const send = async prompt=>{
+      await page.locator('#prompt').fill(prompt);
+      await page.locator('#prompt').blur();
+      await page.locator('#send').click();
+      await page.locator('[data-device]').filter({hasText:prompt}).last().locator('[data-status=completed]').waitFor();
+    };
+    await send('Remind me to buy milk tomorrow');
+    await send('Yes set reminder');
+    await send('6pm');
+    const review = page.getByRole('button',{name:'Review reminder'});
+    assert.equal(await review.count(),1);
+    assert.equal(await page.getByLabel('Reminder title').count(),0);
+    if (process.env.HIVE_REMINDER_SHOT) await page.screenshot({path:process.env.HIVE_REMINDER_SHOT});
+    await review.click();
+    await page.getByLabel('Reminder title').waitFor();
+    assert.equal(await page.getByLabel('Reminder title').inputValue(),'buy milk');
+    assert.match(await page.getByLabel('Reminder date').inputValue(),/T18:00/);
+    await page.getByRole('button',{name:'Add reminder',exact:true}).click();
+    await page.getByText(/Added to the reminder queue/).waitFor();
+    assert.equal(await review.count(),0);
+    await send('What can you do?');
+    await page.getByLabel('Find an app or action').fill('holding');
+    await page.locator('.local-choices').getByText('Markets · Add a holding').waitFor();
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+});
