@@ -218,7 +218,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
         return path => mailJson(env, request, path, { send, signal, max:262144 });
       };
       const performance = async () => {
-        const result=await account(env, request, {path:"today/hive-ride/performance",query:new URLSearchParams({race:"1"}),
+        const result=await account(env, request, {path:"today/hive-ride/performance",query:new URLSearchParams({race:"1",week:"1"}),
           headers:{"X-Inflite-Ride-Owner":owner},timeout:6000});
         if (result) rememberCookies(result);
         if (!result?.ok) {

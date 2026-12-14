@@ -3,8 +3,11 @@ import { commitments } from "./local-intelligence.js";
 
 const day=86400000;
 const encode=text=>new TextEncoder().encode(text);
-const prefix="ifl:hive:memory:1:";
-export function memoryVault(owner, current, keyFor=browserKey, storage=globalThis.localStorage) {
+export function memoryVault(owner,current,keyFor,storage) {
+  return encryptedRows("ifl:hive:memory:1:",owner,current,keyFor,storage);
+}
+
+export function encryptedRows(prefix,owner,current,keyFor=browserKey,storage=globalThis.localStorage) {
   const scope=async()=>{
     if (!owner || !current()) throw Error("session");
     const digest=await crypto.subtle.digest("SHA-256",encode(prefix+owner));
@@ -29,6 +32,7 @@ export function memoryVault(owner, current, keyFor=browserKey, storage=globalThi
       if (!current()) throw Error("session");
       const now=Date.now();
       let keep=rows.filter(r=>r.until>now && r.id!==change?.remove);
+      if (change?.mutate) keep=change.mutate(keep,now);
       if (change?.add) {
         const fact=change.add.trim();
         if (!fact || fact.length>280 || ![1,7,30,90].includes(change.days)) throw Error("invalid");
@@ -40,6 +44,7 @@ export function memoryVault(owner, current, keyFor=browserKey, storage=globalThi
         const iv=crypto.getRandomValues(new Uint8Array(12));
         const cipher=await crypto.subtle.encrypt(settings(iv),key,encode(JSON.stringify(keep)));
         if (!current() || storage.getItem(name)!==saved) throw Error("changed");
+        if (cipher.byteLength>47000) throw Error("full");
         if (keep.length) storage.setItem(name,btoa(String.fromCharCode(...iv,...new Uint8Array(cipher))));
         else storage.removeItem(name);
       }

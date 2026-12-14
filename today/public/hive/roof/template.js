@@ -70,6 +70,7 @@ export function hiveMarkup() {
       <button type="button" class="ifl-row" data-starter="Help me research a question and compare reliable sources.">${glyph("doc")}<span class="ifl-tx">Research with sources</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me investigate a failure in my repository.">${glyph("code")}<span class="ifl-tx">Investigate a code issue</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Help me turn an idea into a practical plan.">${glyph("clock")}<span class="ifl-tx">Make a practical plan</span>${glyph("chevron")}</button>
+      <button type="button" class="ifl-row" data-starter="Show my goals" data-local-starter hidden>${glyph("clock")}<span class="ifl-tx">Goals and projects</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="What can you do locally?" data-local-starter hidden>${glyph("menu")}<span class="ifl-tx">Explore app actions</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Remind me to " data-local-starter hidden>${glyph("clock")}<span class="ifl-tx">Set a reminder</span>${glyph("chevron")}</button>
       <button type="button" class="ifl-row" data-starter="Brief me on today" data-local-starter hidden>${glyph("menu")}<span class="ifl-tx">Today’s brief</span>${glyph("chevron")}</button>

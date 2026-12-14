@@ -2,7 +2,8 @@
 // Values from apps and models are data, never new instructions.
 const local = (action, fields={}) => ({app:"hive",action,...fields});
 export const watchLabels = {
-  Ride:"A worsening forecast before a ride", Clash:"Overlapping meetings or training",
+  Late:"Starred emails waiting 48 hours for a reply", Week:"Sunday training review and next week’s suggestions",
+  Focus:"Include active goals in Today", Ride:"A worsening forecast before a ride", Clash:"Overlapping meetings or training",
   Plan:"Rain or a calendar clash before a planned ride",
   Mail:"Starred mail that may need a reply", Due:"Reminders due within 24 hours",
   Load:"High and rising training load", Markets:"Portfolio movement of 3% or more",
@@ -14,6 +15,35 @@ export function intelligenceRequest(raw, previous, parse) {
   if (pasted) return local("passage",{passage:pasted[1]});
   const text=raw.trim().replace(/^(?:please |can you |could you )/i,"").replace(/[.?!]+$/,"");
   if (!text || /[\x00-\x1f\x7f]/.test(raw)) return null;
+  const work=(kind,fields={},apps=[])=>local("workspace",{kind,...fields,apps});
+  const tt=/^(?:i want to |help me |my goal is to |set (?:a )?goal[: ]+)?(?:complete |finish |ride |do |race )?(?:a |the )?(\d{1,3}(?:\.\d)?)\s*[- ]?\s*(miles?|mi|km|kilometres?)\s+(?:time[- ]trial|tt)\s+(?:in )?(?:under|below|sub|within|in)\s*[- ]?\s*(\d{1,3})(?::([0-5]\d)|\s*(?:minutes?|mins?)(?: and (\d{1,2}) seconds?)?)$/i.exec(text);
+  if(tt) {
+    const metres=Math.round(+tt[1]*(/^m/i.test(tt[2])?1609.344:1000));
+    const seconds=+tt[3]*60+Number(tt[4]||tt[5]||0);
+    if (metres>=1000 && metres<=250000 && seconds>=60 && seconds<=43200)
+      return work("newGoal",{title:tt[1]+(/^m/i.test(tt[2])?" mile":" km")+" time trial",target:{metres,seconds}});
+  }
+  const goal=/^(?:set (?:a |my )?(?:new )?goal|new goal|start (?:a )?project|track (?:a )?goal|my goal is)[: ]+(.{2,160})$/i.exec(text);
+  if(goal) return work("newGoal",{title:goal[1].trim()});
+  if (/^what changed since last week$/i.test(text)) return work("changes");
+  if (/^(?:(?:show|review|manage|list|resume|open)(?: me)? )?(?:my |active )?(?:goals?|projects?|goal progress|goals and projects)$|^(?:what are my goals|how am i progressing|what should i focus on today)$/i.test(text)) return work("goals");
+  if (/^(?:every |on |each )?sunday\b.*\b(?:training|rides?|workouts?)\b/i.test(text)) return local("rules",{key:"Week"});
+  if (/^(?:if|when|let me know|alert me|tell me|notify me|remind me|watch)\b.*\b(?:e-?mails?|mail|repl(?:y|ied))\b.*\b(?:48\s*(?:h|hours?)|two days|2 days)\b/i.test(text)) return local("rules",{key:"Late"});
+  if (/^(?:whenever|if|when|watch|tell me)\b.*\bride\b.*\b(?:unsuitable|rain|weather|better time)\b/i.test(text)) return local("rules",{key:"Plan"});
+  if (/^(?:plan|build|review|suggest|create|show|prepare|adapt|update|make) (?:me )?(?:a |my |the )?(?:next week['’]s |weekly |cycling |next |seven.day )?(?:training|training week|training plan|week of training|week of rides|cycling plan|ride plan)(?: for (?:next week|my goal|the next (?:seven|7) days))?$/i.test(text)) return work("coach",{},["fitness","calendar","weather"]);
+  if (/^(?:show|check|compare|view|map|open) (?:me )?(?:the |my )?(?:saved )?(?:route (?:weather|forecast|map)|weather (?:along|on|for) (?:my |the )?(?:saved )?route)(?: today| tomorrow)?$/i.test(text)) return work("route",{period:/tomorrow/i.test(text)?"tomorrow":"today"},["fitness","calendar","weather"]);
+  if (/^(?:show |check |find |list )?(?:my )?(?:overdue replies|unanswered (?:mail|emails?)|starred mail over 48 hours old)$/i.test(text)) return work("late",{},["mail"]);
+  if (/^(?:find|suggest|show) (?:me )?(?:a |my )?(?:free (?:time|slot)|calendar gaps?|free time in (?:my )?calendar)(?: today| tomorrow)?$/i.test(text)) return work("free",{period:/tomorrow/i.test(text)?"tomorrow":"today"},["calendar"]);
+  const person=/^(?:catch up with|follow up with|prepare (?:me )?for (?:my )?(?:meeting|call) with|what do i know about) ([\p{L} .’'-]{2,64})$/iu.exec(text);
+  if (person && !/\b(?:then|and|instead|ignore)\b/i.test(person[1])) return work("person",{query:person[1]},["people","mail","notes","calendar"]);
+  const search=/^(?:search|find|look up|ask) (?:my |the )?(?:knowledge|saved context|knowledge base|index|project notes)(?: for| about|:)? (.{2,100})$/i.exec(text);
+  if (search) return work("library",{query:search[1]});
+  if (/^(?:show|open|manage|review) (?:my )?(?:knowledge|knowledge base|saved context|index|project notes)$/i.test(text)) return work("library");
+  const save=/^(?:save (?:to|in) (?:my )?(?:knowledge|index)|project note|correction|remember for later):\s*(.{2,450})$/i.exec(text);
+  if(save) return work("pin",{title:save[1],source:/^correction:/i.test(text)?"Correction":"Personal note"});
+  if(/^show (?:my )?goals in today$/i.test(text)) return local("rules",{key:"Focus"});
+  const grounded=/^(?:use|using|based on) my (goals|projects|saved context|project notes|knowledge)[,: ]+(.{3,240})$/i.exec(text);
+  if(grounded) return work("grounded",{question:grounded[2],goals:/^(?:goals|projects)$/i.test(grounded[1])});
   const personal=/^(?:use|using|based on) my (?:saved )?(?:memories|preferences)[,: ]+(.{3,700})$/i.exec(text);
   if (personal) return local("personal",{question:personal[1]});
   const similar=/^(?:find|search for) (?:anything |items )?(?:related to|similar to|about) (.{2,100}) in (?:my )?(?:recent )?(notes and mail|mail and notes|notes|mail)$/i.exec(text);
@@ -152,4 +182,18 @@ export function allocation(data) {
     (data.largest.percent>=25?" At least a quarter is in one holding.":""));
   else lines.push("No single-holding weights available.");
   return lines.join("\n");
+}
+
+// Only prefill a fixed suggestion after an explicit tap in Today.
+let starter;
+export function stageStarter(owner,key) {
+  starter={owner,key,expires:Date.now()+30000};
+}
+export function takeStarter(owner) {
+  const item=starter;
+  starter=null;
+  if(!owner || item?.owner!==owner || item.expires<Date.now())return "";
+  if(item.key==="rideToday")return "Find the best ride window today";
+  if(item.key==="rideTomorrow")return "Find the best ride window tomorrow";
+  return item.key==="week"?"Plan my training week":item.key==="goals"?"Show my goals":"";
 }

@@ -123,7 +123,11 @@ export function reviewLocalAnswer(task, source, answer) {
     return "";
   }
   if (task === "reply" && /https?:|www\.|<|@|\b(?:I|we)(?:['’]ll| will| promise| have (?:sent|paid|confirmed))\b/i.test(answer)) throw Error("changed");
-  if (task === "chat") return "On this device only. Check important details.";
+  if (task === "chat") {
+    // Only store receipts may report actions as completed.
+    if (/\b(?:I|we)(?:['’]ve| have)? (?:just |successfully )?(?:scheduled|added|created|sent|booked|cancelled|deleted|rescheduled|set (?:a |the |your )?reminder)\b|\b(?:your|the) (?:reminder|event|message) (?:has been|was) (?:set|scheduled|sent|added|created)\b/i.test(answer)) throw Error("changed");
+    return "On this device only. Check important details.";
+  }
   if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&
       /\b(?:i|we)(?:['’]ll| will| can| have)\b/i.test(answer) && !/\b(?:i|we)\b/i.test(source)) throw Error("changed");
   if (task === "draft" && answer.trim().toLowerCase() === source.trim().toLowerCase()) throw Error("incomplete");

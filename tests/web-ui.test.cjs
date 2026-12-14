@@ -4908,7 +4908,8 @@ test('Hive Local permissions and opted-in Today changes survive a return visit w
     const panel=page.locator('[data-panel=hive]');
     await panel.waitFor();
     const controls=panel.locator('[data-device=hive]');
-    assert.equal(await controls.count(),19);
+    assert.equal(await controls.count(),22);
+    for (const watch of ['Week','Focus','Late']) assert.equal(await panel.locator('[data-choice=monitor'+watch+']').isChecked(),false);
     assert.equal(await panel.locator('[data-choice=monitorPlan]').isChecked(),false);
     for (const app of ['chats','files'])assert.equal(await panel.locator('[data-choice='+app+']').count(),1);
     assert.equal(await panel.locator('[data-choice=monitorMail]').isChecked(),false);
@@ -5130,6 +5131,7 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
   'Hive Local prepares a real reminder in the shell without a model or a Web turn', async () => {
   const owner = 'fixture-hive-owner', writes = [];
   const apps = {hive:true,mail:true,fitness:true,weather:true,markets:true,notes:true,calendar:true,people:true};
+  let clash=false;
   const saves=[], matches=['a','b'].map(c=>({id:c.repeat(32),version:1,title:'buy milk '+c,status:'open',dueAt:day.at}));
   const {page,ctx,errors} = await open({initialPath:'/?os=1',scheme:'dark',viewApps:apps,hubApps:apps,
     intercept:async(route,{url,request})=>{
@@ -5154,6 +5156,9 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
     beforeNavigate:async page=>{
       await page.route('**/hive/api/**',route=>{
         const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
+        if (inline && path==='local/data' && route.request().postDataJSON().app==='calendar') {
+          return route.fulfill({headers:{'X-Hive-Owner':owner},json:{state:'ready',events:clash?[{allDay:true,title:'Holiday'}]:[]}});
+        }
         if (route.request().method() !== 'GET') writes.push(path);
         const responses = {
           health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false}},
@@ -5268,6 +5273,27 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
         await page.locator('.ifl-toast').waitFor({state:'detached',timeout:9000});
         await page.screenshot({path:process.env.HIVE_DOC_SHOT});
       }
+      await send('Find free time tomorrow');
+      const slot=page.locator('[data-device]').last();
+      await slot.getByLabel('Calendar title').fill('Focused work');
+      await slot.getByRole('button',{name:'Review event'}).click();
+      const eventCard=page.locator('[data-device]').last();
+      clash=true;
+      await eventCard.getByRole('button',{name:'Add event',exact:true}).click();
+      await eventCard.getByText(/Availability or conditions changed/).waitFor();
+      assert.equal(saves.length,8);
+      clash=false;
+      const reviewed=await confirm('Add event','/api/organise/record');
+      assert.equal(reviewed.value.title,'Focused work');
+      await send('I want to complete a 10-mile time trial in under 22 minutes');
+      await eventCard.getByLabel('Power (W)').fill('300');
+      if(process.env.HIVE6_SHOTS) {
+        await page.locator('.ifl-toast').waitFor({state:'detached',timeout:9000});
+        await eventCard.locator('.h6-panel').scrollIntoViewIfNeeded();
+        await page.screenshot({path:process.env.HIVE6_SHOTS+'/hive6-trial-shell.png'});
+      }
+      await eventCard.getByRole('button',{name:'Save goal'}).click();
+      await eventCard.getByText('Update progress').waitFor();
       await send('Whenever rain is forecast before a ride suggest an alternative');
       await page.locator('[data-device]').last().getByRole('button',{name:'Turn on',exact:true}).click();
       await page.waitForFunction(()=>Object.entries(localStorage).some(([k,v])=>k.endsWith(':hive:monitorPlan')&&v==='true'));

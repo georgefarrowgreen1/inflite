@@ -2844,3 +2844,37 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app #local-dictate[aria-pressed="true"] { color:var(--hive-danger); }
 
 .hive-app .local-action-status.local-progress { color:inherit; font-size:.9em; line-height:1.45; }
+
+/* Goals and interactive reviews stay within the conversation column. */
+.hive-app .local-action.h6-card { width:100%; max-width:34rem; gap:12px; padding:16px; }
+.hive-app :is(.h6-panel,.h6-chart,.h6-field,.h6-readout) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0; overflow-wrap:anywhere;
+}
+.hive-app .h6-panel { font-size:15px; line-height:1.44; font-variant-numeric:tabular-nums; }
+.hive-app .h6-panel + .h6-panel { border-top:1px solid var(--hive-line); padding-top:14px; }
+.hive-app .h6-panel .h6-label { font-size:13px; font-weight:600; color:var(--hive-muted); }
+.hive-app .h6-title { font-size:18px; line-height:1.3; letter-spacing:-.025em; white-space:pre-line; }
+.hive-app .h6-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:8px; }
+.hive-app .h6-field { font-size:13px; font-weight:550; color:var(--hive-muted); }
+.hive-app .h6-readout { padding:14px; border-radius:16px; background:var(--hive-inset); gap:4px; }
+.hive-app .h6-number { font-size:clamp(24px,5vw,30px); letter-spacing:-.035em; color:var(--hive-accent); }
+.hive-app .h6-details { min-width:0; color:var(--hive-text); }
+.hive-app .h6-details > summary { color:var(--hive-accent); cursor:pointer; min-height:44px; padding-block:11px; font-weight:600; }
+.hive-app .h6-details > p { color:var(--hive-muted); font-size:14px; margin:0 0 8px; }
+.hive-app .h6-details > :not(summary) { width:100%; margin-bottom:8px; }
+.hive-app :is(.h6-details,.h6-field) :is(input,textarea,select) {
+  display:block; width:100%; max-width:100%; min-width:0; min-height:44px; background:var(--hive-field);
+  border:1px solid var(--hive-line); border-radius:13px; padding:9px; font:inherit; font-size:16px;
+  color:var(--hive-text); accent-color:var(--hive-accent); box-sizing:border-box;
+}
+.hive-app .h6-field textarea { min-height:120px; resize:vertical; }
+.hive-app .h6-bar { width:100%; height:8px; appearance:none; border:0; border-radius:8px; overflow:hidden; background:var(--hive-field); accent-color:var(--hive-accent); }
+.hive-app .h6-bar::-webkit-progress-bar { background:var(--hive-field); }
+.hive-app .h6-bar::-webkit-progress-value { background:var(--hive-accent); border-radius:8px; }
+.hive-app .h6-bar::-moz-progress-bar { background:var(--hive-accent); }
+.hive-app .h6-chart .h6-bar:nth-of-type(even) { opacity:.58; }
+.hive-app .h6-panel .ride-line-map { width:100%; max-height:230px; color:var(--hive-accent); background:var(--hive-inset); border-radius:16px; }
+
+/* Keep the bottom edge available to the focused editor on a short viewport. */
+.hive-app:has(.h6-card :focus) .jump-to-latest { visibility:hidden; }
+.hive-app .h6-card :is(input,select,textarea,button,summary) { scroll-margin-block:56px; }

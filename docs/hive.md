@@ -1,5 +1,11 @@
 # Hive workspace and deployment
 
+## Hive Local 6.0.0
+
+[Goals, saved sources and training plans](../hive/quality/local/README.md#try-hive-local-6) run in the same conversation. The goal book uses account-scoped authenticated encryption in the browser. The app loads the card and planning modules on demand. The local data endpoint accepts fixed views for weekly Fitness aggregates and overdue starred inbox threads. Calendar writes require a reviewed draft and a fresh check of the selected slot. Today watches run while the app is visible.
+
+Deploy the account service with optional weekly aggregates before releasing the shell. Mail filters waiting threads before the result limit. Hive checks dates again on receipt.
+
 ## Hive Local 5.0.0
 
 [Local capabilities and examples](../hive/quality/local/README.md#try-hive-local-5) cover approved preferences, action plans, exercise windows, document and commitment review, title search and voice. The browser loads the private helpers and PDF text reader on demand. Model and document results cannot enter the action parser as commands. Users explicitly select a result to prepare a draft.

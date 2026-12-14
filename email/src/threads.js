@@ -136,14 +136,15 @@ export async function listThreads(env, url) {
   // A starred thread may need a reply if the newest visible message is
   // incoming. A draft does not mean the conversation has been answered.
   if (url.searchParams.get("projection") === "follow-up") {
+    const cutoff=url.searchParams.get("waiting")==="48" ? Date.now()-48*3600000 : Number.MAX_SAFE_INTEGER;
     const { results } = await env.DB.prepare(`WITH visible AS (
       SELECT thread_id,id,subject,date,folder,
         MAX(starred) OVER (PARTITION BY thread_id) AS important,
         ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY date DESC,id DESC) AS position
       FROM messages WHERE folder IN ('inbox','sent','archive') AND thread_id IS NOT NULL
     ) SELECT thread_id AS id,id AS messageId,subject,date FROM visible
-      WHERE position=1 AND important=1 AND folder='inbox' ORDER BY date DESC,id LIMIT ?1`)
-      .bind(Math.min(limit, 8)).all();
+      WHERE position=1 AND important=1 AND folder='inbox' AND date<=?2 ORDER BY date DESC,id LIMIT ?1`)
+      .bind(Math.min(limit, 8),cutoff).all();
     return { projection: "follow-up", threads: results.map(row => ({ ...row, subject: cleanSubject(row.subject) || "(No Subject)" })) };
   }
   // The source picker deliberately reads only thread titles, IDs and dates.

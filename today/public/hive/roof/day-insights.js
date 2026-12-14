@@ -1,10 +1,11 @@
 // Today owns the lifetime. Private cards and ranking never leave this frame.
 // Store only day-scoped change digests and two forecast readings. No titles or IDs.
+import {stageStarter,deviceBudget} from "./local-intelligence.js";
 const hour = 3600000;
 const clock = time => new Date(time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-const watches = ['Ride','Clash','Mail','Load','Markets','Due','Plan'];
+const watches = ['Ride','Clash','Mail','Load','Markets','Due','Plan','Week','Late','Focus'];
 const sources = ['calendar','weather','fitness'];
-const names = {chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
+const names = {hive:'Hive',chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
 export function dayPhase(now) {
   const h = new Date(now).getHours();
   return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
@@ -29,8 +30,12 @@ export function watchItems({calendar,fitness,range,plan,weather,mail,markets,rem
   if (watch.Plan && fitness?.day===range?.date && fitness.kind==="session" && fitness.sport==="ride" && calendar && !calendar.partial &&
       (!fitness.place || fitness.place===weather?.place) && plan?.options?.length) {
     const rain=day?.precipitationChance;
-    const free=plan.options.find(w=>plan.conflict || (rain>=50 && w.pop<rain));
-    if (free) result.push({app:"fitness",watch:true,date:range.date,title:range.date+" · "+(plan.conflict?"Training clash":"Rain possible")+
+    const gust=day?.gustKmh;
+    const free=plan.options.find(w=>plan.conflict || (rain>=50 && w.pop<rain) ||
+      (gust>=40 && Number.isFinite(w.wind) && w.wind<25));
+    if (free) result.push({app:"fitness",watch:true,date:range.date,
+      starter:range.from>now?"rideTomorrow":"rideToday",
+      title:range.date+" · "+(plan.conflict?"Training clash":rain>=50?"Rain possible":"Strong gusts possible")+
       ". Alternative · "+free.title,reason:"Check ride timing before rescheduling"});
   }
   if (watch.Mail && mail?.items?.length) {
@@ -162,7 +167,7 @@ export function mountDayInsights(root, host) {
   const storageKey = 'ifl:day-brief:1:' + owner;
   const foreground = ()=>!signal.aborted && host.foreground() && document.visibilityState !== 'hidden';
   const active = ()=>foreground() && host.current();
-  const watching = ()=>watches.some(k=>pref('monitor'+k));
+  const watching = ()=>watches.some(k=>k!=='Focus' && (k!=='Week'||new Date().getDay()===0) && pref('monitor'+k));
   const canCheck = ()=>active() || foreground() && watching();
   let notice, noticeAt=0, noticeKey='', watched, pendingForecast, reviewOnOpen=false;
   let last, baseline, previous, model, store, flight, expanded=false, timer, requested=false;
@@ -221,7 +226,17 @@ export function mountDayInsights(root, host) {
       for (const item of last.items) {
         const target = action('',()=>{
           if (!localAllowed(item.app)) return;
-          if (item.thread) navigate('/mail/#thread='+item.thread);
+          if (item.starter) {
+            if(item.date) {
+              const current=new Date();
+              const shift=Number(item.starter==="rideTomorrow");
+              current.setDate(current.getDate()+shift);
+              const key=[current.getFullYear(),String(current.getMonth()+1).padStart(2,"0"),String(current.getDate()).padStart(2,"0")].join("-");
+              if(key!==item.date || !localAllowed("rides"))return refresh(true);
+            }
+            stageStarter(last.marker,item.starter);
+            navigate("/hive/");
+          } else if (item.thread) navigate('/mail/#thread='+item.thread);
           else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
           else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
           else openDaySource(item.app);
@@ -264,9 +279,10 @@ export function mountDayInsights(root, host) {
     if (!permitted() || !canCheck()) return clear();
     store = host.localStore(createDayStore);
     const api = verifiedReads(owner,scope);
-    await api.verify();
+    const marker=await api.verify();
     scope.throwIfAborted();
     const wanted = new Set();
+    const sunday=watch.Week && new Date().getDay()===0 && localAllowed('fitness');
     if (full) for (const app of [...sources,'reminders']) wanted.add(app);
     if (watch.Clash || watch.Plan) wanted.add('calendar');
     if ((watch.Ride || watch.Clash || watch.Plan) && localAllowed('rides') && localAllowed('fitness')) {
@@ -304,8 +320,14 @@ export function mountDayInsights(root, host) {
       if (data?.state!=='ready') { partial=true; return null; }
       return data;
     };
-    const [data,tomorrow,reminders,mail,markets]=await Promise.all([
+    const [data,tomorrow,reminders,mail,markets,late,week,goals]=await Promise.all([
       collect('today'),(full && phase==='Evening' || watch.Plan)?collect('tomorrow'):null,extra('reminders'),extra('mail'),extra('markets'),
+      watch.Late && localAllowed("mail") ? check(()=>api.read({app:"mail",view:"waiting"},scope,12000)):null,
+      sunday ? check(()=>api.read({app:"fitness",view:"performance",date:lookupBody({app:'calendar'}).date},scope,14000)):null,
+      watch.Focus && active() ? check(async()=>{
+        const {goalBook}=await import("./local-goals.js");
+        return goalBook(marker,()=>active() && permitted() && !scope.aborted).read();
+      }):null,
     ]);
     scope.throwIfAborted();
     const unread = full && localAllowed('chats') && host.chatUnread?.();
@@ -320,6 +342,15 @@ export function mountDayInsights(root, host) {
     const priorWeather=pendingForecast || watched || before;
     const alerts=watchItems(data,watch,priorWeather && {...priorWeather,samePlace:!!after.place && priorWeather.place===after.place},now);
     if (watch.Plan && tomorrow) alerts.push(...watchItems(tomorrow,{Plan:true},null,now));
+    if (late?.items?.length) alerts.unshift({app:"mail",watch:true,title:late.items.length+" starred "+(late.items.length===1?"thread":"threads")+" waiting over 48 hours",reason:"Reply overdue",thread:late.items[0].id});
+    if (week?.state==="ready") {
+      const {weeklyReview}=await import("./local-goals.js");
+      scope.throwIfAborted();
+      const summary=weeklyReview(week);
+      if(summary) alerts.push({app:"hive",watch:true,title:summary,reason:"Sunday review",starter:"week"});
+    }
+    for(const goal of (goals||[]).filter(g=>g.kind==="goal" && g.progress<100).slice(0,2))
+      alerts.push({app:"hive",title:goal.title+" · "+goal.progress+"%",reason:"Active personal goal",starter:"goals"});
     // A quiet prompt while another app is open. Never interrupt a draft,
     // cover an Undo action or reveal a subject, event or account value.
     if (!active()) {
@@ -344,7 +375,7 @@ export function mountDayInsights(root, host) {
     // A subject belongs in an expanded brief only after the user has
     // opted in to Replies to review. The background prompt stays generic.
     const details=full ? dayItems(data,tomorrow,now) : [];
-    const visible=alerts.filter(a=>a.app!=='mail' || !details.some(i=>i.thread));
+    const visible=alerts.filter(a=>a.thread || a.app!=='mail' || !details.some(i=>i.thread));
     const items=[...visible,...details.filter(i=>i.reason!=='Completed workout' &&
       !visible.some(a=>a.app===i.app && (a.title===i.title || i.app==='reminders')))];
     let installed=false;
@@ -363,9 +394,12 @@ export function mountDayInsights(root, host) {
     if (!items.length) {
       last=null;expanded=false;throw Error('nothing');
     }
-    last={items,at,partial,changed,installed,full,ranked:false};
+    last={items,at,partial,changed,installed,full,ranked:false,marker};
     // Show the verified facts first, even during cold model startup.
     if (!installed || !items.length || (!manual && !storage.preferences().automatic)) return;
+    const limits=await deviceBudget();
+    if(!manual && limits.low)return;
+    scope.throwIfAborted();
     const rankKey=JSON.stringify([phase,...items.map(i=>i.reason)]);
     let best;
     if (!manual && rankKey===previousRank) best=items[previousChoice];
@@ -374,7 +408,7 @@ export function mountDayInsights(root, host) {
       const {createLocalChat}=await import('./local-tool.js');
       scope.throwIfAborted();
       model ||= createLocalChat();
-      best=await choosePriority(items,(task,s)=>model.run(task,s),scope,phase);
+      best=await choosePriority(items,(task,s)=>model.run({...task,idle:limits.idle},s),scope,phase);
       if (best) { previousRank=rankKey; previousChoice=items.indexOf(best); }
     }
     if (best && active() && permitted() && !scope.aborted) {
@@ -394,6 +428,7 @@ export function mountDayInsights(root, host) {
     if (prefs?.enabled===false || prefs?.lookups===false) return clear();
     const watch = Object.fromEntries(watches.map(k=>[k,pref('monitor'+k)]));
     const full = active() && (requested || pref('briefing'));
+    if(new Date().getDay()!==0)watch.Week=false;
     if (!full && !Object.values(watch).some(Boolean)) return paint();
     if (!force && Date.now()>=lastCheck && Date.now()-lastCheck<90000 && lastCheck && dayPhase(lastCheck)===dayPhase(Date.now())) {
       paint(); schedule(); return;
@@ -448,7 +483,7 @@ export function mountDayInsights(root, host) {
   window.addEventListener('offline',()=>{stop();paint('Offline');},{signal});
   window.addEventListener('inflite:cards-ready',()=>{if(active() && (pref('briefing')||watching()))refresh();},{signal});
   window.addEventListener('inflite:preference',event=>{if (['hive','links'].includes(event.detail?.app)) reset();},{signal});
-  window.addEventListener('storage',event=>{if(!event.key || event.key.startsWith('ifl:display:v2:'+owner+':') ||
+  window.addEventListener('storage',event=>{if(!event.key || event.key.startsWith('ifl:hive:goals:1:') || event.key.startsWith('ifl:display:v2:'+owner+':') ||
     event.key==='inflite-hive-local-preferences') reset();},{signal});
   for (const name of ['hive-local-settings','hive-local-catalog']) window.addEventListener(name,reset,{signal});
   signal.addEventListener('abort',clear,{once:true});

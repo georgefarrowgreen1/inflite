@@ -72,15 +72,20 @@ const validId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value
 async function mailData(body, mailbox) {
   const draft = keys(body,'app','view','threadId','messageId') && body.view === 'draft' &&
     validId(body.threadId) && validId(body.messageId);
-  if (!draft && !(keys(body,'app','view') && ['recent','follow-up'].includes(body.view))) invalid();
+  if (!draft && !(keys(body,'app','view') && ['recent','follow-up','waiting'].includes(body.view))) invalid();
   const get = await mailbox();
   const projection = body.view === 'recent' ? 'reference' : 'follow-up';
-  const result = await get('/api/threads?projection=' + projection + '&limit=6');
+  const waiting=body.view==='waiting';
+  const result = await get('/api/threads?projection=' + projection + '&limit=6'+(waiting?'&waiting=48':''));
   if (result.projection !== projection || !Array.isArray(result.threads)) return unavailable;
   const items = result.threads.slice(0,6).filter(t => validId(t?.id) &&
     (projection === 'reference' || validId(t.messageId))).map(t => ({
       id:t.id, title:label(t.subject) || 'No subject', ...(projection === 'reference' ? {} : {messageId:t.messageId}),
     }));
+  if(waiting) {
+    const before=Date.now()-48*3600000;
+    return {state:'ready',items:items.filter(r=>result.threads.some(t=>t.id===r.id && Number.isSafeInteger(t.date) && t.date>0 && t.date<=before))};
+  }
   if (!draft) return {state:'ready',items};
   // Re-check the latest incoming ID. A reply in another tab invalidates selection.
   if (!items.some(t => t.id === body.threadId && t.messageId === body.messageId)) return {state:'changed'};
@@ -142,7 +147,9 @@ export async function localAppData(body, { read, send, signal, mailbox, performa
     const statsFor=r=>({rides:number(r?.rides),hours:number(r?.hours),best20minWatts:number(r?.best20minWatts),
       estimatedCriticalPowerW:number(r?.estimatedCriticalPowerW),ridesWithPower:number(r?.ridesWithPower),
       confidence:label(r?.confidence),steadyWattsPerBpm:number(r?.steadyWattsPerBpm)});
-    return {state:'ready',truncated:stats.truncated===true,trend:{high:fit?.trend?.high===true,rising:fit?.trend?.rising===true},
+    return {state:'ready',truncated:stats.truncated===true,ftpWatts:number(stats.ftpWatts),
+      week:stats.week?{recent:statsFor(stats.week.recent),previous:statsFor(stats.week.previous)}:null,
+      loadKnown:typeof fit?.trend?.high==='boolean',trend:{high:fit?.trend?.high===true,rising:fit?.trend?.rising===true},
       history:stats.history.filter(w=>[30,60,90].includes(w?.days)).slice(0,3).map(w=>({days:w.days,recent:statsFor(w.recent),previous:statsFor(w.previous)})),
       syncedTimeTrials:(Array.isArray(stats.syncedTimeTrials)?stats.syncedTimeTrials:[]).slice(0,3).map(r=>({
         startUTC:label(r?.startUTC),distanceMetres:number(r?.distanceMetres),goalSeconds:number(r?.goalSeconds),
