@@ -1,10 +1,34 @@
-# Hive Local 5.0.0
+# Hive Local 6.0.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
 - **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
 - **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
+
+## Try Hive Local 6
+
+| Ask Hive | What to expect |
+| --- | --- |
+| “Set a goal: Finish my portfolio” or “Start a project: Spring series” | Review a title, save it, set progress, undo the last edit or review a reminder. |
+| “I want to complete a 10-mile time trial in under 22 minutes” | Adjust power, total mass and CdA. Save the goal, then choose **Review training and power** to compare recorded rides, matching time trials and the estimated finish. **Log estimate** keeps a dated snapshot. |
+| “Plan my training week” | Review up to four suggestions for the next seven days. Fitness provides training load and recent rides. Hive checks Calendar, projected workouts and the daily Weather forecast. Review an individual event and press **Add event** to queue it. |
+| “Show my route forecast tomorrow” | Review the saved Fitness route, available departure times and route weather. Continue in Ride Watch to manage a plan. |
+| “Find free time tomorrow” | Edit the proposed Calendar title, time or duration. Hive checks availability again before saving. A partial calendar or an all-day event blocks a suggestion. |
+| “Project note: Entries close on Friday” or “Correction: Entries close on Thursday” | Check the excerpt and any suggested project link before saving. Edit or remove an outdated entry from **Show my knowledge**. |
+| “Search my knowledge for entries” or “Using my goals, what should I prepare for the time trial?” | Review matches from approved, encrypted excerpts. Installed Meaning can rank them. Installed Writing can draft an answer to an explicit question with the sources shown. On low battery Hive can show the evidence directly. |
+| “What changed since last week?” | See goals and saved excerpts updated on this device in the last seven days. |
+| “Follow up with Alex” | Review matches across People, Calendar, Notes and Mail, then prepare a reminder. Check identities before acting. |
+| “Explain my portfolio” or “Review my cycling performance” | Change a hypothetical movement in the largest holding or compare the last 30, 60 or 90 days with the preceding period. Scenarios leave recorded values unchanged. |
+| “Show overdue replies” | Up to six starred threads whose latest visible message is incoming, in the inbox and at least 48 hours old. |
+
+**Settings → Hive** includes Goals in Today, Ride alternatives, Waiting for a reply and Sunday training review. Each is optional. Checks use permitted InFlite data while the app is open and visible. Today can show an alert or prefill a question when tapped. Opening a suggestion never submits a message. There is no closed-browser scheduler. A missing source can prevent a check.
+
+Each browser keeps up to 12 goals and 40 approved excerpts, subject to a storage limit, encrypted separately for the signed-in account. Entries expire a year after editing and are pruned on access. Only the latest 12 progress entries are kept per goal. Removing a goal removes its linked excerpts. Clearing site data removes local storage. These records do not sync. Local app queries use the signed-in InFlite services. Local inference uses the browser. **Review in Web** copies only the current question to an unsent draft for review.
+
+The time trial estimate assumes steady power on a flat course in still air. Use Race Centre for course-specific pacing. Fitness projects at most six days ahead. Provisional days need manual checking. Data coverage counts available inputs, including daily Calendar, Weather and Fitness checks, ride history and training load. It does not predict the likelihood of hitting a target.
+
+## Conversation recovery
 
 If the previous exchange leaves too little space, Hive keeps your new question intact and tells you it left out the earlier turn. A reply that reaches the generation limit is labelled **Partial** and excluded from follow-ups. Incomplete writing edits are discarded. If a previously loaded model fails, Hive tries one fresh worker on the same device. Stop cancels the current attempt.
 

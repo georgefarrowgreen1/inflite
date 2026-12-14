@@ -33,7 +33,7 @@ function span(start, end, tz) { return when(start, tz, true) + ' – ' + when(en
 const goodCoord = xy => Array.isArray(xy) && xy.length === 2 && xy.every(Number.isFinite) && Math.abs(xy[0]) <= 180 && Math.abs(xy[1]) <= 90;
 
 // Render the user's own geometry without disclosing the route to a tile server.
-function routeMap(route) {
+export function routeMap(route) {
   const line = (route.line || []).filter(goodCoord);
   if (line.length < 2) return null;
   const pins = (route.pins || []).filter(p => goodCoord([p.lon, p.lat]));

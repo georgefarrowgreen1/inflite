@@ -3925,3 +3925,98 @@ test('Hive Local 5 remembers on approval, ranks ride slots and opens individual 
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
+
+for(const width of [320,390,1190]) test('Hive 6 keeps goals private, reviews training and links context at '+width,async()=>{
+  const t=await localFixture(width,true),p=t.page,reads=[];
+  t.fixture.overrides.set('POST local/data',({body,reply})=>{
+    reads.push(body);
+    if(body.app==='calendar')return reply({state:'ready',events:[{title:'Call',start:body.from+7*3600000,end:body.from+9*3600000}]});
+    if(body.app==='weather')return reply({state:'ready',place:'Norwich',days:Array.from({length:7},(_,i)=>({date:'2026-12-'+(15+i),precipitationChance:i===2?80:10,gustKmh:18,condition:'Cloudy'}))});
+    if(body.app==='fitness' && body.weather===false)return reply({state:'ready',kind:'none'});
+    if(body.app==='fitness')return reply({state:'ready',loadKnown:true,trend:{high:false},week:{recent:{rides:3,hours:5},previous:{rides:2,hours:4}},history:[{days:30,recent:{rides:12,hours:20,estimatedCriticalPowerW:260},previous:{rides:9,hours:16}}]});
+    if(body.app==='markets')return reply({state:'ready',owned:3,value:5000,largest:{name:'Example',percent:40}});
+    if(body.app==='mail')return reply({state:'ready',items:[{title:'Travel arrangements',id:'thread'}]});
+    return reply({},400);
+  });
+  t.fixture.overrides.set('POST ride-watch/preview',({reply})=>reply({state:'ready',route:{name:'Norfolk loop',line:[[1,52],[1.5,52.5],[1.7,52.4]]},choices:[{start:Date.now()+600000,end:Date.now()+4200000,rainChance:10,gust:18,daylight:true}]}));
+  try {
+    p.setDefaultTimeout(6000);
+    await p.clock.setFixedTime(new Date(2026,11,14,8));
+    const turns=p.locator('[data-device]');
+    const last=turns.last();
+    const click=name=>last.getByRole('button',{name,exact:true}).first().click();
+    const ask=async text=>{
+      const n=await turns.count();
+      await p.locator('#prompt').fill(text);
+      await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();
+    };
+    const shot=async name=>{
+      assert.ok(await last.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'no overflow at '+width+' in '+name);
+      if(width===390 && process.env.HIVE6_SHOTS)await p.screenshot({path:join(process.env.HIVE6_SHOTS,'hive6-'+name+'.png')});
+    };
+    await ask('I want to complete a 10-mile time trial in under 22 minutes.');
+    await last.getByText(/km\/h · target 22:00/).waitFor();
+    assert.equal(reads.length,0);
+    assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('ifl:hive:goals:'))),false);
+    await last.getByLabel('Total kg').fill('82.5');
+    await last.getByLabel('CdA (m²)').fill('0.246');
+    await shot('target');
+    await click('Save goal');
+    await last.getByText('Update progress').waitFor();
+    await last.getByText('Update progress').click();
+    await last.getByLabel('Progress (%)').fill('30');
+    await last.getByLabel('What changed?').fill('Aero bars fitted');
+    await click('Save changes');
+    await last.getByText(/Goal · 30%/).waitFor();
+    await ask('Project note: Club event closes Friday');
+    await last.getByLabel('Link to a goal').selectOption({index:1});
+    await click('Save context');
+    await last.getByText('Edit excerpt').waitFor();
+    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Club event|Aero bars|mile time trial/);
+    await ask('Using my goals, what about the time trial?');
+    await last.getByText('Saved sources · 2').waitFor();
+    assert.match(await last.innerText(),/Aero bars fitted/);
+    await ask('Show my goals');
+    await last.getByText('Linked context · 1').waitFor();
+    await shot('goals');
+    await click('Review training and power');
+    await last.getByText('Training plan',{exact:true}).waitFor();
+    assert.equal(reads.filter(r=>r.app==='calendar').length,7);
+    assert.match(await last.innerText(),/Indoor · Tempo/);
+    assert.equal(await last.getByLabel('Total kg').inputValue(),'82.5');
+    assert.equal(await last.getByLabel('CdA (m²)').inputValue(),'0.246');
+    await last.getByText('Data coverage · 22 of 23 checks').waitFor();
+    await last.getByLabel('Power (W)').fill('300');
+    await click('Log estimate');
+    await last.getByText('Progress history').click();
+    await last.getByText(/at 300 W/).waitFor();
+    await click('Review training and power');
+    await last.getByText(/Choose a time/).first().click();
+    assert.equal(await last.getByLabel('Power (W)').inputValue(),'300');
+    assert.match(await last.getByLabel('Available starts').first().innerText(),/09:00/);
+    await shot('week');
+    await click('Review event');
+    await last.getByText('Edit event').click();
+    await last.getByLabel('Edit title').fill('Test ride');
+    await click('Review changes');
+    await last.getByText('Test ride',{exact:true}).waitFor();
+    await ask('Find free time tomorrow');
+    await last.getByLabel('Calendar title').waitFor();
+    await ask('Explain my portfolio');
+    await last.getByText(/100\.00/).waitFor();
+    await last.getByRole('slider').fill('10');
+    await last.getByText(/200\.00/).waitFor();
+    await shot('market');
+    await ask('Show my route forecast tomorrow');
+    await last.locator('svg.ride-line-map').waitFor();
+    await shot('route');
+    await ask('Show overdue replies');
+    await last.getByText('Travel arrangements').waitFor();
+    await ask('Search my knowledge for club');
+    await last.getByText('Club event closes Friday',{exact:true}).waitFor();
+    assert.doesNotMatch(JSON.stringify(reads),/Club event|Test ride|Aero bars|mile time trial/);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});

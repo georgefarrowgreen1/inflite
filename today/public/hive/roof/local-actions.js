@@ -153,6 +153,7 @@ export function localActionRequest(raw, prior, now = new Date()) {
     return action("hive","discard",{revision:true});
   if (draft && /^(?:yes|ok|yes please|do it|confirm)$/i.test(text)) return {...draft,revision:true};
   if (draft && when.test(bareTime) && !timing(bareTime,now).title) {
+    if(draft.rideCheck || draft.checkDate) return {...draft,revision:true,lockedTime:true};
     const revised = timing(bareTime,now,draft.day);
     return action(draft.app,draft.action,{...revised,apps:draft.apps, revision:true, title:draft.title, body:draft.body, repeat:revised.repeat || draft.repeat,query:draft.query,minutes:draft.minutes});
   }
@@ -256,6 +257,9 @@ export function localEditors({active,allowed,system,organiseStore,findRows,runIn
       if (!valid() || !store?.ready()) return false;
       const value = recordValue(input);
       if (!value) return false;
+      // A first approval may still be in the local queue when the server is checked.
+      if(input.checkDate && app==="calendar" && store.pending?.().some(e=>
+        !e.deleted && (e.allDay || (value.start<e.end && value.end>e.start))))return false;
       const id = newId();
       await store.save(id,value,{version:0});
       return {app,id,queued:true};
@@ -397,16 +401,16 @@ function additionalRequest(text,prev,now) {
 // Each starter is an editable example. Selecting one never reads records,
 // sends a prompt or commits a draft.
 export const examples = {
-  hive:["Show my memories","Using my preferences, ","Find items related to travel in Notes and Mail","Remember that ","Show automations","Review a document","Compare two PDFs","Review commitments: "],
+  hive:["Show my goals","Set a goal: ","Show my knowledge","Search my knowledge for ","Show my goals in Today","Show my memories","Using my preferences, ","Find items related to travel in Notes and Mail","Remember that ","Show automations","Review a document","Compare two PDFs","Review commitments: "],
   today:["Brief me on today","Show my weather and calendar tomorrow"],
   reminders:["Remind me to ","Complete my reminder ","Reschedule my reminder "],
   notes:["Create a note: ","Create a shopping list with ","Find notes about "],
-  calendar:["What’s on my calendar tomorrow?","Schedule "],
-  people:["Add contact ","Find contacts named "],
-  mail:["Review my commitments","Which emails need a reply?","Draft an email saying ","Find mail from "],
+  calendar:["Find free time tomorrow","What’s on my calendar tomorrow?","Schedule "],
+  people:["Follow up with ","Add contact ","Find contacts named "],
+  mail:["Show overdue replies","Review my commitments","Which emails need a reply?","Draft an email saying ","Find mail from "],
   files:["Find files for ","Find invoices in Mail and Files"],
   chats:["Find messages about ","Open friend requests"],
-  fitness:["Find the best ride window tomorrow","Review my cycling performance","When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
+  fitness:["I want to complete a 10-mile time trial in under 22 minutes","Plan my training week","Show my route forecast tomorrow","Find the best ride window tomorrow","Review my cycling performance","When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
   weather:["What’s the weather like tomorrow?","Open radar","Show weather warnings"],
   markets:["Explain my portfolio","How is my portfolio doing?","Review ISA","Review income"],
   notifications:["Show my notifications","Open notifications settings"],

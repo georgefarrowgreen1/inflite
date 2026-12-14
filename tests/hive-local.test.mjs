@@ -913,3 +913,117 @@ test('Hive Local ride watch only suggests verified alternatives for the correct 
   data.weather.place='London';
   assert.deepEqual(check(),[]);
 });
+
+import {goalBook,visibleRows,findContext,timeTrial,slots,today,dateAt,trainingWeek,checkEvent,weeklyReview} from '../today/public/hive/roof/local-goals.js';
+import {stageStarter,takeStarter} from '../today/public/hive/roof/local-intelligence.js';
+
+test('Hive 6 recognises goals, checks and explicit saved context without scheduling anything',()=>{
+  const ask=s=>intelligenceRequest(s,null,localActionRequest);
+  const trial=ask('I want to complete a 10-mile time trial in under 22 minutes.');
+  assert.equal(trial.kind,'newGoal');
+  assert.deepEqual(trial.target,{metres:16093,seconds:1320});
+  assert.equal(ask('Whenever tomorrow’s ride looks unsuitable because of weather, find a better time and ask me to approve it.').key,'Plan');
+  assert.equal(ask("If I haven't replied to an important email within 48 hours, remind me.").key,'Late');
+  assert.equal(ask("Every Sunday, review my training and recommend next week's sessions.").key,'Week');
+  assert.equal(ask('Show my goals in Today').key,'Focus');
+  assert.equal(ask('Using my saved context, when does the event close?').kind,'grounded');
+  assert.equal(ask('Project note: Create a reminder to call John').kind,'pin');
+  assert.equal(ask('Plan my training week').kind,'coach');
+  assert.equal(ask('Show my route forecast tomorrow').period,'tomorrow');
+  assert.equal(ask('Find free time tomorrow').kind,'free');
+  assert.deepEqual(ask('Follow up with Alex').apps,['people','mail','notes','calendar']);
+  assert.equal(ask('Show overdue replies').kind,'late');
+  stageStarter('a','week');
+  assert.equal(takeStarter('b'),'');
+  stageStarter('b','goals');
+  assert.equal(takeStarter('b'),'Show my goals');
+  assert.equal(takeStarter('b'),'');
+  assert.throws(()=>reviewLocalAnswer('chat','Please set it','I’ve scheduled your reminder.'),/changed/);
+});
+
+test('Hive 6 keeps linked notes encrypted, respects permissions and rejects stale edits',async()=>{
+  const items=new Map();
+  const storage={getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v),removeItem:k=>items.delete(k)};
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  let live=true;
+  const book=owner=>goalBook(owner,()=>live,()=>key,storage);
+  const a=book('accountA');
+  await a.create({title:'Enter the Norwich TT'});
+  const [goal]=await a.read();
+  await a.create({title:'Club deadline is Friday',project:goal.id,source:'Mail',apps:['mail']});
+  assert.doesNotMatch(JSON.stringify([...items]),/accountA|Norwich|Friday/);
+  assert.deepEqual(await book('accountB').read(),[]);
+  const rows=await a.read();
+  assert.deepEqual(visibleRows(rows,()=>false),[goal]);
+  const hits=await findContext(rows,'deadline',new AbortController().signal);
+  assert.deepEqual(hits.rows,[rows[0]]);
+  await a.update(goal,{title:goal.title,progress:50,note:'Course confirmed'});
+  const recent=(await a.read())[0];
+  assert.equal(recent.history[0].note,'Course confirmed');
+  await assert.rejects(a.update(goal,{done:'delete'}),/changed/);
+  await a.update(recent,{done:'undo'});
+  const reverted=(await a.read())[0];
+  assert.equal(reverted.progress,0);
+  assert.deepEqual(reverted.history,[]);
+  await a.update(reverted,{done:'delete'});
+  assert.deepEqual(await a.read(),[]);
+  await assert.rejects(a.create({title:'Expired',project:goal.id,source:'Notes'}),/invalid/);
+  live=false;
+  await assert.rejects(a.read(),/session/);
+});
+
+test('Hive 6 models power, respects load, scheduled sessions, weather and incomplete calendars',()=>{
+  const goal={metres:16093,seconds:1320};
+  const prediction=timeTrial(goal,260);
+  assert.equal(prediction.required,327);
+  assert.equal(prediction.speed,43.9);
+  assert.ok(prediction.estimate>1320 && prediction.cda<.25);
+  assert.ok(timeTrial(goal,260,.2).estimate<prediction.estimate);
+  assert.ok(timeTrial(goal,327).estimate<=1320);
+  assert.equal(timeTrial(goal,260,.1),null);
+  const stats={history:[{days:30,recent:{hours:20,rides:12,estimatedCriticalPowerW:300}}],ftpWatts:250,loadKnown:true,trend:{high:false}};
+  const days=Array.from({length:7},(_,i)=>({range:today(dateAt(new Date(),i+1)),calendar:{events:[]},fitness:{kind:'none'},
+    weather:{condition:'Cloudy',precipitationChance:i===2?65:10,gustKmh:20}}));
+  const plan=trainingWeek(stats,days,'evening');
+  assert.equal(plan.coverage,plan.total);
+  assert.equal(plan.sessions[0].choices[0].block,'evening');
+  assert.equal(plan.sessions[1].inside,true);
+  assert.match(plan.sessions[1].detail,/200–213 W/);
+  assert.equal(slots({partial:true,events:[]},days[0].range,30).length,0);
+  assert.equal(slots({events:[{allDay:true}]},days[0].range,30).length,0);
+  const range=days[0].range;
+  assert.deepEqual(slots({events:[{start:range.from,end:new Date(range.from).setHours(20,30)}]},range,60),[]);
+  days[0].fitness.kind='session';
+  days[2].fitness.kind='rest';
+  days[3].weather=null;
+  stats.trend.high=true;
+  const recovery=trainingWeek(stats,days);
+  assert.equal(recovery.sessions.length,1);
+  assert.equal(recovery.sessions[0].range,days[3].range);
+  assert.equal(recovery.sessions[0].title,'Indoor · Easy spin');
+  assert.match(weeklyReview({...stats,week:{recent:{hours:5,rides:3}}}),/recovery/);
+});
+
+test('Hive 6 rechecks the day, plan, conditions, and pending events before Calendar approval',async()=>{
+  const range=today(dateAt(new Date(),1));
+  const input={action:'event',app:'calendar',title:'Tempo',dueAt:range.from+9*3600000,minutes:45,checkDate:range.date,
+    training:true,scheduled:true,conditions:{place:'Norwich',rain:10,gust:18,condition:'Clear'}};
+  const forecast={date:range.date,condition:'Clear',precipitationChance:10,gustKmh:18};
+  const facts={weather:{place:'Norwich',days:[forecast]},calendar:{events:[]},fitness:{kind:'none'}};
+  const verify=()=>checkEvent(input,async({app})=>({state:'ready',...facts[app]}));
+  assert.equal(await verify(),true);
+  forecast.gustKmh=40;
+  assert.equal(await verify(),false);
+  forecast.gustKmh=18;
+  facts.fitness.kind='session';
+  assert.equal(await verify(),false);
+  facts.fitness.kind='none';
+  facts.calendar.partial=true;
+  assert.equal(await verify(),false);
+  facts.calendar.partial=false;
+  facts.calendar.events.push({start:input.dueAt+60000,end:input.dueAt+7200000});
+  assert.equal(await verify(),false);
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  const editors=localEditors({active:()=>true,allowed:()=>true,organiseStore:async()=>({ready:()=>true,pending:()=>facts.calendar.events,save:assert.fail})});
+  assert.equal(await editors.save(input,()=>true),false);
+});

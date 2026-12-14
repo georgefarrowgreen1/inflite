@@ -56,6 +56,9 @@ export const DEVICE = Object.freeze({
   files:{view:["Default layout",{list:"List",grid:"Grid"}],sort:["Sort by",{name:"Name",modified:"Modified",size:"Size"}]},
   hive:{
     briefing:["Automatic day brief",false,"Refresh on this device while Today is open. Hive Local prioritises your day with the installed Writing pack."],
+    monitorFocus:["Goals in Today",false,"Show active goals and recent progress from this device."],
+    monitorLate:["Waiting for a reply",false,"Flag starred mail still awaiting a reply after 48 hours."],
+    monitorWeek:["Sunday training review",false,"Compare the last seven days with the previous seven and suggest next week’s training on Sundays."],
     monitorPlan:["Ride alternatives",false,"Suggest a free, lower-risk time when rain or an overlapping appointment affects a ride today or tomorrow."],
     monitorRide:["Ride weather",false,"When the forecast worsens before an available training window."],
     monitorClash:["Schedule clashes",false,"Overlapping meetings and training windows."],

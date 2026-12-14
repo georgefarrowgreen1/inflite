@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "5.0.1";
-export const NEWS = "Hive Local adds preferences, plans and file review. The composer follows the keyboard with Reduce Motion on.";
+export const BUILD = "6.0.0";
+export const NEWS = "Track goals, connect saved context, review a training week and plan around your calendar in Hive Local.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

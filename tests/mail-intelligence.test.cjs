@@ -647,4 +647,11 @@ test('Starred follow-ups only contain a latest incoming inbox reference, never a
   assert.deepEqual((await query()).threads,[{id:'b',messageId:'b2',date:4,subject:'Club dinner'}]);
   add.run('b4','sent','b',9,0);
   assert.deepEqual((await query()).threads,[]);
+  const now=Date.now();
+  add.run('f1','inbox','f',now-49*3600000,1);
+  add.run('g1','inbox','g',now-50*3600000,1);
+  add.run('g2','sent','g',now-2,0);
+  add.run('h1','inbox','h',now-47*3600000,1);
+  const late=await listThreads(env,new URL('https://mail.test/api/threads?projection=follow-up&waiting=48&limit=1'));
+  assert.deepEqual(late.threads.map(t=>t.id),['f']);
 });
