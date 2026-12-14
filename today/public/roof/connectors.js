@@ -35,7 +35,7 @@ export const STATIC = Object.freeze({
   chats: staticApp("chats", { sections: [],
     shares: { cards: "Waiting messages and letters in flight", notifications: "Messages and arriving letters", screens: "Chats · Friends" } }),
   fitness: staticApp("fitness", {
-    shares: { cards: "Sessions and rides", notifications: "Your daily session", actions: "Open or send a session", screens: "Today · Training · Activities · Routes · Progress" },
+    shares: { cards: "Sessions and rides", notifications: "Your daily session", actions: "Open or send a session", screens: "Today · Training · Activities · Social · Routes · Progress" },
     mini: (a) => { const c = a?.cards?.fitness; return c && Number.isFinite(Number(c.ctl)) ? { kind: "num", num: String(Math.round(Number(c.ctl))), label: "Fitness" } : null; } }),
   markets: staticApp("markets", {
     shares: { cards: "Your holdings today", notifications: "Price alerts", screens: "Today · Holdings · News" },
