@@ -35,12 +35,12 @@ test('catalogue v1 exposes all nine first-party panes without an isolation claim
 test('saved routes admit only curated internal sections and bounded object references', async () => {
   const { safeWorkspaceRoute } = await catalogModule;
   for (const [app, route] of [
-    ['fitness', '/fitness/#routes'], ['fitness', '/fitness/#day=2026-11-10'], ['fitness', '/fitness/#act=ride_12-a'],
+    ['fitness', '/fitness/#routes'], ['fitness', '/fitness/#feed'], ['fitness', '/fitness/#you'], ['fitness', '/fitness/#today'], ['fitness', '/fitness/#activities'], ['fitness', '/fitness/#day=2026-11-10'], ['fitness', '/fitness/#act=ride_12-a'],
     ['weather', '/weather/#radar'], ['weather', '/weather/#day=2028-02-29'],
     ['markets', '/markets/#s=TSCO.L'], ['markets', '/markets/#s=^GSPC'], ['markets', '/markets/#s=GBPUSD=X'],
     ['chats', '/chats/#open=friend-123'], ['mail', '/mail/#thread=thread_9'],
   ]) assert.equal(safeWorkspaceRoute(app, route), route, route);
-  assert.equal(safeWorkspaceRoute('fitness', '/fitness/'), '/fitness/#today');
+  assert.equal(safeWorkspaceRoute('fitness', '/fitness/'), '/fitness/#feed');
   assert.equal(safeWorkspaceRoute('weather', '/weather/'), '/weather/#now');
 });
 
@@ -106,7 +106,7 @@ test('restoring saved metadata filters malformed records and fixes missing activ
     { ...valid, id: '__proto__' }, { ...valid, name: '' }, { ...valid, panes: [pane('weather', '/weather/?auth=secret')] },
     valid, { ...valid, name: 'Duplicate should not replace first' }, { ...valid, id: 'two', panes: [pane('files')] },
   ], auth: 'secret' }, 'a', 42);
-  assert.deepEqual(restored, { version: 2, userId: 'a', activeId: 'one', workspaces: [{ id: 'one', name: 'One', panes: [{ id: 'fitness', app: 'fitness', route: '/fitness/#today' }], activePane: 'fitness', layout: { mode: 'tile', windows: { fitness: { x: .025, y: .025, w: .65, h: .8, minimized: false } }, order: ['fitness'] }, updatedAt: 42 }] });
+  assert.deepEqual(restored, { version: 2, userId: 'a', activeId: 'one', workspaces: [{ id: 'one', name: 'One', panes: [{ id: 'fitness', app: 'fitness', route: '/fitness/#feed' }], activePane: 'fitness', layout: { mode: 'tile', windows: { fitness: { x: .025, y: .025, w: .65, h: .8, minimized: false } }, order: ['fitness'] }, updatedAt: 42 }] });
 });
 
 test('foreign account, unsupported version, malformed or excessive storage safely starts fresh', async () => {

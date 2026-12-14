@@ -129,7 +129,7 @@ test('natural Open my ride and Open Markets commands use real workspace/app navi
 
 test('notification targets accept exact curated app references and reject injected/auth/share paths', async () => {
   const { notificationTarget } = await api;
-  for (const [app, url] of [['chat', '/chats/#open=friend_12'], ['mail', '/mail/#thread=t-9'], ['fitness', '/fitness/#today'], ['fitness', '/fitness/#day=2026-11-11'], ['markets', '/markets/#s=TSCO.L'], ['weather', '/weather/#days']]) assert.ok(notificationTarget({ app, url }, ORIGIN), url);
+  for (const [app, url] of [['chat', '/chats/#open=friend_12'], ['mail', '/mail/#thread=t-9'], ['fitness', '/fitness/#today'], ['fitness', '/fitness/#feed'], ['fitness', '/fitness/#you'], ['fitness', '/fitness/#activities'], ['fitness', '/fitness/#day=2026-11-11'], ['markets', '/markets/#s=TSCO.L'], ['weather', '/weather/#days']]) assert.ok(notificationTarget({ app, url }, ORIGIN), url);
   for (const url of ['https://os.inflite.ai/chats/#open=a', '//evil.test/chats/#open=a', '/chats/?code=secret#open=a', '/chats/#share=payload', '/chats/in/', '/chats/#open=a%2Fb', '/chats/#open=a\\b', '/chats/#open=a\nb', '/chats/#open=' + 'a'.repeat(41), '/chats/#settings', '/chats/#unknown', '/chats/#chats=a&b', '/fitness/#day=2026-02-31', '/fitness/#unknown', '/fitness/#today=bad&arg', '/fitness/../fitness/#today']) {
     const app = url.startsWith('/fitness') ? 'fitness' : 'chats';
     assert.equal(notificationTarget({ app, url }, ORIGIN), null, url);

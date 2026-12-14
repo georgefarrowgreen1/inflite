@@ -13,7 +13,7 @@ export const WORKSPACE_APPS = Object.freeze([
   app("calendar", "/calendar/#week", ["view", "local-search", "save-to-files"]),
   app("notes", "/notes/#all", ["view", "local-search", "save-to-files"]),
   app("people", "/people/#contacts", ["view", "local-search"]),
-  app("fitness", "/fitness/#today", ["view", "local-search", "share-on-request", "open-from-files", "save-to-files"]),
+  app("fitness", "/fitness/#feed", ["view", "local-search", "share-on-request", "open-from-files", "save-to-files"]),
   app("weather", "/weather/#now", ["view", "local-search", "location-on-request"]),
   app("markets", "/markets/#today", ["view", "local-search"]),
   app("chats", "/chats/", ["view", "encrypted-messaging"]),
@@ -28,7 +28,7 @@ export function getWorkspaceApp(id) {
 export const sections = Object.freeze({
   hive: ["conversations", "tasks", "environments", "briefs", "settings"],
   calendar: ["week", "agenda"], notes: ["all"], people: ["contacts"],
-  fitness: REGISTRY.fitness.sections.map(([id])=>id),
+  fitness: [...new Set([...REGISTRY.fitness.sections.map(([id]) => id), ...REGISTRY.fitness.stay])],
   weather: ["now", "days", "radar", "warnings"],
   markets: ["today", "holdings", "news"],
   chats: ["chats", "friends"],
@@ -49,6 +49,7 @@ export function safeWorkspaceRoute(id, route) {
   if (!route.startsWith(base + "#")) return null;
   const hash = route.slice(base.length + 1), at = hash.indexOf("="), key = at < 0 ? hash : hash.slice(0, at), value = at < 0 ? null : hash.slice(at + 1);
   if (["calendar", "notes", "people"].includes(id) && key === "item" && /^[a-f0-9]{32}$/.test(value || "")) return route;
+  if (id === "fitness" && hash === "social") return a.href;
   if (value === null && sections[id].includes(key)) return route;
   if (id === "hive" && (key === "runs" || key === "tasks") && hiveRunReference(value)) return route;
   if (id === "hive" && ["conversations", "tasks", "briefs"].includes(key) && (key === "conversations" ? hiveReference(value) : objectId(value || ""))) return route;

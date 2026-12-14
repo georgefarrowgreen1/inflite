@@ -206,7 +206,6 @@ export function notificationTarget(note, origin = globalThis.location?.origin) {
   // must match an exact reference before they gain an app action.
   const hash = u.hash.slice(1), expected = route.key + (route.arg ? "=" + route.arg : "");
   if (hash && hash !== expected) return null;
-  const allowed = new Set(REGISTRY[app].sections.map(([key]) => key));
   let objectId = null;
   if (route.key === "open" && app === "chats" || route.key === "thread" && app === "mail") {
     if (!OBJECT.test(route.arg || "")) return null;
@@ -215,7 +214,8 @@ export function notificationTarget(note, origin = globalThis.location?.origin) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(route.arg || "") || !Number.isFinite(Date.parse(route.arg + "T12:00:00Z")) || new Date(route.arg + "T12:00:00Z").toISOString().slice(0, 10) !== route.arg) return null;
   } else if (app === "markets" && route.key === "s") {
     if (!/^[A-Za-z^][A-Za-z0-9.^=-]{0,39}$/.test(route.arg || "")) return null;
-  } else if (!allowed.has(route.key) || route.arg) return null;
+  } else if (route.arg || !(REGISTRY[app].sections.some(([id]) => id === route.key) ||
+    app === "fitness" && REGISTRY.fitness.stay.includes(route.key))) return null;
   return Object.freeze({ app, path: u.pathname + u.hash, key: route.key, objectId });
 }
 

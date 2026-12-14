@@ -42,8 +42,9 @@ export const REGISTRY = fz({
     entry: "/fitness/roof/fitness.js",
     connector: "/fitness/roof/connector.js",
     css: fz(["/fitness/roof/fitness.css", "/fitness/roof/fxviews.css"]),
-    sections: secs([["today", "Today"], ["training", "Training"], ["activities", "Activities"], ["social", "Social"], ["routes", "Routes"], ["progress", "Progress"]]),
-    aliases: fz({ plan: "today", day: "today", offer: "today", settings: "today", act: "activities" }),
+    sections: secs([["feed", "Feed"], ["routes", "Routes"], ["you", "You"]]),
+    aliases: fz({ social: "feed", today: "you", training: "you", activities: "you", progress: "you", plan: "you", day: "you", offer: "you", settings: "you", act: "you" }),
+    stay: fz(["you", "today", "training", "activities", "progress"]),
   }),
   mail: fz({
     app: "mail",
@@ -211,6 +212,8 @@ export function format(route) {
   const fits = hasKey && sectionOf(route.key) === section;
   const key = fits ? route.key : section;
   const a = fits || !hasKey ? (r.app === "weather" ? arg1 : r.app === "hive" ? ({ conversations: hiveReference, runs: hiveRunReference, tasks: hiveTaskReference })[key] || argOf : argOf)(route.arg) : null;
+  // Personal screens have their own bookmarkable paths and share one top-level tab.
+  if (app === "fitness" && key === "you" && r.stay.includes(a) && a !== "you") return r.path + "#" + a;
   if (a) return `${r.path}#${key}=${a}`;
   return key === ids[0] ? r.path : `${r.path}#${key}`;
 }

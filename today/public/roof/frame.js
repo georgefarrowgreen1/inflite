@@ -570,7 +570,8 @@ export function createFrame(opts = {}) {
   // D6: once a deep link is shown, the address is the section's own (no query, no sheet key)
   function tidy(r) {
     if (REGISTRY[r.app]?.stay?.includes(r.key)) return;
-    const p = format({ app: r.app, section: r.section });
+    const page = r.app === "fitness" && r.section === "you" ? (r.key === "act" ? "activities" : "today") : null;
+    const p = format({ app: r.app, section: r.section, arg: page });
     const address = new URL(p, L.href);
     if (opts.workspacePreview) address.searchParams.set("os", "1");
     if (address.href === L.href && r.key === r.section) return;
