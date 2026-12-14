@@ -1,8 +1,8 @@
-# Hive Local 6.0.0
+# Hive Local 6.0.1
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
-- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
+- **Auto** keeps day planning and supported Mail, Notes, People, Chats, Files, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
 - **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
 
@@ -106,11 +106,20 @@ App searches share your search terms with the named apps and may need a connecti
 | “What’s my workout today?” | The current Fitness summary, including a suggested time when available. Tomorrow uses a separate, date-specific Fitness read. |
 | “What’s on my calendar tomorrow?” | Event titles and times from Calendar and subscriptions for one day on this device. An incomplete schedule is labelled. |
 | “Can I fit my training in tomorrow?” | The planned duration, daylight, rain and wind at the Fitness location, and Calendar coverage. Compare departures opens the ride planner for review. |
-| “Which emails need a reply?” | Up to six starred inbox conversations where the latest message was incoming. Use **Draft locally** to read a selected short message and prepare a reply for review. |
-| “Show my notes” or “Show my contacts” | Recent note titles or contact names. |
+| “Do I have any emails that need attention?” | The latest 30 active inbox previews. Questions, requests, possible deadlines, stars and unread status help rank the results. |
+| “Which emails need a reply?” | Questions and requests in recent previews. The reason, sender and excerpt appear together. Use **Show more** to continue through the results, six at a time. |
+| “Show my starred emails” | Up to six starred inbox conversations where the latest message was incoming. |
+| “Any emails from Alex?” or “Find emails about club rides” | Searches sender names and addresses, or subjects and preview text. Mail receives the search terms. |
+| “Check my unread chats” or “Show my recent files” | Unread direct chat counts by sender or the names and modification dates of up to eight recent Drive files. To check a document’s contents, ask to review a document and choose the file. |
+| “What needs my attention today?” | Available Mail, Calendar, reminder and notification summaries from the sources you allow. |
+| “Show my notes” or “Show my contacts” | Recent note titles or contact names. Choose **Read here** for the saved details. |
 | “Show my reminders” | Open reminders due within two days and undated reminders. |
 | “My notifications” | Unread counts per app on this device. |
 | “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
+
+Try “What have you found?” to see the checked results again. “Read the first one” opens a selected message, note or contact in chat. “What did Alex say?” asks for a message by sender. When two results match, choose a number. Hive rechecks the latest incoming message before reading it. It leaves read status unchanged. A message is limited to 6,000 characters of plain text. HTML-only messages are marked partial. Choose **Draft locally** for a short, complete message and review the proposed reply before sending in Mail.
+
+Inbox priority is an estimate from subjects and short previews. It can miss an important request. Hive skips snoozed threads and conversations whose latest visible message was sent or archived. A general Local chat response cannot run an app action. Changes still require approval. The current chat keeps checked records in memory and clears them when app permissions change.
 
 Choose **Today’s brief** or **Tomorrow’s brief** from Suggestions in Local chat, or ask “What does my day look like?” Then try “And tomorrow?” Tap any row to see the date in that app. Tap **Refresh brief** to check the same question again. If Fitness has no workout details for a date, Hive says so. If Calendar is incomplete, Hive marks it as partial. The day brief leaves your schedule unchanged.
 

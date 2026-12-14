@@ -3794,7 +3794,7 @@ test('Hive Local ranks checked training windows and drafts only a selected starr
     assert.match(text,/Compare departures/);
     assert.equal(reads.find(b=>b.app==='fitness').date,'2026-12-14');
     await t.screenshot('hive-training-options');
-    await prompt.fill('Which emails need a reply?'); await send.click();
+    await prompt.fill('Show my starred emails'); await send.click();
     await p.getByText('Club dinner',{exact:true}).waitFor();
     assert.deepEqual(reads.at(-1),{app:'mail',view:'follow-up'});
     await prompt.fill('Keep this unsent');
@@ -4023,6 +4023,68 @@ for(const width of [320,390,1190]) test('Hive 6 keeps goals private, reviews tra
     await ask('Search my knowledge for club');
     await last.getByText('Club event closes Friday',{exact:true}).waitFor();
     assert.doesNotMatch(JSON.stringify(reads),/Club event|Test ride|Aero bars|mile time trial/);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+for(const width of [320,390,1190]) test('Hive Local shows inbox evidence and answers follow-ups without invented actions at '+width,async()=>{
+  const t=await localFixture(width,true),p=t.page,reads=[];
+  const received=Date.now()-4500000;
+  t.fixture.overrides.set('POST local/data',({reply,body})=>{
+    reads.push(body);
+    if(body.app==='notes')return reply(body.view==='detail'?{state:'ready',title:'List',text:'Fruit and vegetables'}:{state:'ready',items:[{id:'N',title:'List'}]});
+    if(body.app==='calendar')return reply({state:'ready',events:[{title:'Sprint planning',start:body.from+36000000,end:body.from+39600000}]});
+    if(body.app==='chats')return reply({state:'ready',items:[{title:'Mia',count:2}]});
+    if(body.app!=='mail')return reply({},400);
+    const item={id:'A',messageId:'M',sender:'Alex Morgan',address:'alex@example.org',title:'Saturday club ride',unread:true,date:received,excerpt:'Can you confirm by Friday whether you’re joining us?'};
+    if(body.view==='unread')return reply({state:'ready',items:Array.from({length:9},(_,i)=>({...item,id:'a'+i,messageId:'m'+i,title:'Club update '+(i+1)}))});
+    if(body.view==='message')return reply({state:'ready',item,text:'Can you confirm by Friday whether you’re joining us? Meet at 09:30.'});
+    return reply({state:'ready',items:[
+      {id:'B',messageId:'B1',sender:'Shop',title:'Your receipt',unread:false,date:received,excerpt:'Order received.'},
+      item,{id:'C',messageId:'C1',sender:'Sam Turner',title:'Autumn routes',unread:true,date:received-3900000,excerpt:'I have attached the updated GPX.'}]});
+  });
+  try {
+    p.setDefaultTimeout(6500);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const turns=p.locator('[data-device]'),last=turns.last();
+    const ask=async text=>{
+      const n=await turns.count();
+      await p.locator('#prompt').fill(text);await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();
+      return last.locator('.message.assistant').innerText();
+    };
+    for(const message of ['Do I have any emails that need attention','Yes','What have you found?']){
+      const text=await ask(message);
+      assert.match(text,/Alex Morgan/);
+      assert.match(text,/confirm by Friday/);
+      assert.match(text,/Sam Turner/);
+      assert.doesNotMatch(text,/saved|reminder|receipt|I.ll check/i);
+      assert.equal(await last.locator('.local-mail-item').count(),2);
+      assert.ok(await last.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+    assert.deepEqual(reads,[{app:'mail',view:'attention'}]);
+    if(width===390 && process.env.HIVE6_SHOTS)await p.screenshot({path:join(process.env.HIVE6_SHOTS,'hive-mail.png')});
+    assert.match(await ask('Read the first one'),/Meet at 09:30/);
+    assert.deepEqual(reads.at(-1),{app:'mail',view:'message',threadId:'A',messageId:'M'});
+    assert.match(await ask('When is it due?'),/by Friday/);
+    assert.match(await ask('Which emails need a reply?'),/Friday/);
+    assert.equal(reads.at(-1).view,'replies');
+    assert.doesNotMatch(await last.innerText(),/Sam Turner/);
+    assert.match(await ask('What did Alex say?'),/Meet at 09:30/);
+    assert.match(await ask('Show my unread emails'),/Club update 6/);
+    const count=reads.length;
+    assert.match(await ask('Show more'),/Club update 9/);
+    assert.doesNotMatch(await last.innerText(),/Club update 6/);
+    assert.equal(reads.length,count);
+    assert.match(await ask('Show my recent notes'),/List/);
+    assert.match(await ask('Read it'),/Fruit and vegetables/);
+    assert.match(await ask('Do I have any meetings tomorrow?'),/Sprint planning/);
+    assert.match(await ask('What did you find?'),/Sprint planning/);
+    assert.match(await ask('Read the first one'),/Sprint planning/);
+    assert.match(await ask('Do I have any unread chats?'),/Mia · 2 unread/);
+    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Sam Turner|GPX|confirm by Friday|Sprint planning/);
+    assert.deepEqual(await p.evaluate(()=>window.localCalls),[]);
     assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}

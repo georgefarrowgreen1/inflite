@@ -281,3 +281,43 @@ test('Local Weather uses the synced place and returns a dated forecast without e
   assert.equal(urls[0].searchParams.get('latitude'),'52.63');
   assert.equal(urls[0].searchParams.get('longitude'),'1.30');
 });
+
+test('Local Mail checks the owner and returns selected HTML mail as partial text with no Web call',async()=>{
+  const calls=[],account=async()=>Response.json(admin);
+  let mailOwner='owner';
+  const env={MAIL:{fetch:async req=>{
+    const {pathname,searchParams}=new URL(req.url);
+    calls.push(pathname);
+    const item={id:'thread',messageId:'item',subject:'Ride',sender:'Alex',date:Date.now(),excerpt:'Please confirm.'};
+    if(pathname==='/api/session')return Response.json({access:'ok',user:{id:mailOwner}});
+    if(pathname==='/api/threads/search'){
+      assert.equal(req.method,'POST');
+      assert.equal(searchParams.size,0);
+      assert.deepEqual(await req.json(),{projection:'inbox-check',limit:30,view:'sender',q:'Alex'});
+      return Response.json({projection:'inbox-check',threads:[item]});
+    }
+    if(pathname==='/api/threads'){
+      assert.equal(searchParams.get('thread'),item.id);
+      return Response.json({projection:'inbox-check',threads:[item]});
+    }
+    assert.equal(pathname,'/api/messages/item');
+    return Response.json({id:'item',folder:'inbox',threadId:'thread',text:'',
+      html:'<style>hidden</style><p>Meet at 09:30.</p><img src="hidden">',attachments:[{filename:'hidden'}]});
+  }}};
+  const deps={account,send:async()=>assert.fail('No hosted inference')};
+  const marker=(await hive(request('/hive/api/session'),env,deps)).headers.get('X-Hive-Owner');
+  const lookup=body=>hive(request('/hive/api/local/data',{method:'POST',headers:{'X-Hive-Owner':marker},body}),env,deps);
+  const result=await lookup({app:'mail',view:'sender',query:'Alex'});
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).items[0].sender,'Alex');
+  const selection={app:'mail',view:'message',threadId:'thread',messageId:'item'};
+  const message=await lookup(selection);
+  assert.match(message.headers.get('cache-control'),/no-store/);
+  const details=await message.json();
+  assert.equal(details.text,'Meet at 09:30.');
+  assert.equal(details.partial,true);
+  assert.doesNotMatch(JSON.stringify(details),/hidden/);
+  mailOwner='another';
+  assert.equal((await lookup(selection)).status,409);
+  assert.deepEqual(calls,['/api/session','/api/threads/search','/api/session','/api/threads','/api/messages/item','/api/session']);
+});

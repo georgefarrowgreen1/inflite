@@ -78,6 +78,7 @@ export function searchParams(b) {
   const sp = new URLSearchParams();
   if (q) sp.set("q", q);
   if (b.projection === "reference") sp.set("projection", "reference");
+  if (b.projection === "inbox-check") sp.set("projection", "inbox-check");
   for (const k of ["view", "category", "address"]) if (typeof b[k] === "string" && b[k]) sp.set(k, b[k].slice(0, 320));
   if (typeof b.before === "string" && /^-?\d{1,16}:[\w-]{1,128}$/.test(b.before)) sp.set("before", b.before);
   else if (Number.isFinite(Number(b.before)) && Number(b.before) > 0) sp.set("before", String(Number(b.before)));

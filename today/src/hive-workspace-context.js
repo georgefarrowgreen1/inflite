@@ -82,9 +82,9 @@ export async function mailJson(env, request, path, { send = fetch, signal, max =
   }
 }
 
-function plainMessage(message) {
+export function plainMessage(message) {
   if (typeof message.text === 'string' && message.text.trim()) return clean(message.text, MAX_MESSAGE_TEXT + 1);
-  // Text for the model only. Never inject email HTML into the Hive page or load
+  // Plain text only. Never inject email HTML into the Hive page or load
   // images/attachments. HTML-only messages are conservatively marked partial.
   const html = clean(message.html, 120000).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '').replace(/<[^>]*>/g, ' ');
   return clean(html.replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&').replace(/\s+/g, ' '), MAX_MESSAGE_TEXT + 1) || clean(message.snippet, MAX_MESSAGE_TEXT);

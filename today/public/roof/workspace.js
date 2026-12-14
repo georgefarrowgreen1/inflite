@@ -221,6 +221,15 @@ export async function createWorkspace(F, options = {}) {
         commands:() => active() && commands ? commands.forHive(key => usable() && allowed('drafts') && allowed(key)) : [],
         editors,
         openFiles:() => active() && allowed('files') && openFiles(),
+        recentFiles:async scope=>{
+          const current=()=>active() && allowed('files') && !scope.aborted;
+          if(!current())throw Error('permission');
+          const page=await files.browse({kind:'drive',view:'recent'},{sort:'modified',signal:scope,current});
+          if(!current())throw Error('permission');
+          if(page.status!=='ready')throw Error('unavailable');
+          return page.items.filter(f=>!f.trashedAt && f.status==='ready').slice(0,8)
+            .map(f=>({title:f.name,at:f.modifiedAt}));
+        },
       })}),
       ...(['mail','chats','notes'].includes(app) && appOn('hive') && {
         local:Object.freeze({enabled:()=>usable() && allowed(app),review:spec=>usable() && localReview(app,spec)})

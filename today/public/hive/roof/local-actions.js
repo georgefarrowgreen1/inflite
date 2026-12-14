@@ -123,7 +123,7 @@ export function localActionRequest(raw, prior, now = new Date()) {
   const combined = /^(?:show|check|summari[sz]e|review|list)(?: me)? (?:my |the )?([a-z]+(?:, ?[a-z]+)* (?:and|&) (?:my |the )?[a-z]+)(?: (?:for )?(today|tomorrow))?$/i.exec(text);
   if (combined) {
     const apps = [...new Set(combined[1].toLowerCase().split(/, ?| (?:and|&) (?:my |the )?/).map(appFor))];
-    if (apps.length>=2 && apps.length<=5 && apps.every(key=>["notes","calendar","people","mail","weather","markets","fitness","reminders","notifications"].includes(key)))
+    if (apps.length>=2 && apps.length<=5 && apps.every(key=>["notes","calendar","people","mail","weather","markets","fitness","reminders","notifications","chats","files"].includes(key)))
       return action("hive","overview",{apps,period:combined[2]?.toLowerCase() || "today"});
   }
   if (prev?.action==="overview" && /^(?:(?:and|what about) )?(today|tomorrow)$/i.test(text))
@@ -313,6 +313,8 @@ export function localEditors({active,allowed,system,organiseStore,findRows,runIn
       if (!current()) return [];
       return (rows || []).filter(row => row.title && typeof row.run === 'function').slice(0,8).map(row => ({
         title:row.title, sub:row.sub, run:() => current() && row.run(),
+        ...(["notes","people"].includes(target) && row.detail && row.key?.startsWith("/"+target+"/#item=") &&
+          /^[\w-]{1,64}$/.test(row.key.split("=")[1]) && {id:row.key.split("=")[1]}),
         ...(canDraft() && row.reply && {reply:() => canDraft() && row.reply()}),
         ...(canDraft() && allowed('reminders') && row.remind && {remind:() => canDraft() && row.remind()}),
       }));
@@ -407,9 +409,9 @@ export const examples = {
   notes:["Create a note: ","Create a shopping list with ","Find notes about "],
   calendar:["Find free time tomorrow","What’s on my calendar tomorrow?","Schedule "],
   people:["Follow up with ","Add contact ","Find contacts named "],
-  mail:["Show overdue replies","Review my commitments","Which emails need a reply?","Draft an email saying ","Find mail from "],
-  files:["Find files for ","Find invoices in Mail and Files"],
-  chats:["Find messages about ","Open friend requests"],
+  mail:["Which emails need attention?","Show overdue replies","Review my commitments","Which emails need a reply?","Draft an email saying ","Find mail from "],
+  files:["Show recent files","Find files for ","Find invoices in Mail and Files"],
+  chats:["Show unread chats","Find messages about ","Open friend requests"],
   fitness:["I want to complete a 10-mile time trial in under 22 minutes","Plan my training week","Show my route forecast tomorrow","Find the best ride window tomorrow","Review my cycling performance","When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
   weather:["What’s the weather like tomorrow?","Open radar","Show weather warnings"],
   markets:["Explain my portfolio","How is my portfolio doing?","Review ISA","Review income"],

@@ -5365,3 +5365,61 @@ test('Hive 6 Today checks use only opted-in sources and tapping a goal prefills 
     assert.deepEqual(errors,[]);
   } finally {await ctx.close();}
 });
+
+test('Hive Local shows the selected Mail message and recent Drive files inside the signed-in shell',async()=>{
+  const owner='local-inbox-owner',apps={hive:true,mail:true,notes:true,calendar:true,people:true};
+  const reads=[],writes=[],time=Date.now()-7200000;
+  const {page,ctx,errors}=await open({width:390,scheme:'dark',initialPath:'/?os=1',viewApps:apps,hubApps:apps,
+    intercept:async(route,{url})=>{
+      if(url.pathname!=='/api/files/list')return false;
+      await route.fulfill({json:{items:[{id:'F'.repeat(32),parentId:null,name:'April club rides.pdf',kind:'file',status:'ready',
+        version:1,size:1350,mime:'application/pdf',createdAt:time,modifiedAt:time}],folder:null,ancestors:[],cursor:null,revision:1,
+        usage:{used:1350,reserved:0,limit:1000000,nodes:1,nodeLimit:32,fileLimit:100000}}});
+      return true;
+    },
+    beforeNavigate:async p=>p.route('**/hive/api/**',route=>{
+      const req=route.request(),path=new URL(req.url()).pathname.slice('/hive/api/'.length);
+      const reply=json=>route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json});
+      if(path==='local/data'){
+        const data=req.postDataJSON();
+        reads.push(data);
+        const item={id:'A',messageId:'msg1',sender:'Alex Morgan',title:'Saturday club ride',date:time,
+          excerpt:'Can you confirm by Friday whether you’re joining us?',unread:true};
+        if(data.view==='message')return reply({state:'ready',item,text:'Can you confirm by Friday whether you’re joining us? Meet at 09:30 by the station.'});
+        return reply({state:'ready',items:[item,{id:'B',messageId:'msg2',title:'Autumn routes',sender:'Sam Turner',date:time-7200000,
+          unread:true,excerpt:'I’ve attached the updated GPX.'},{id:'C',messageId:'msg3',title:'Receipt',sender:'Shop',date:time-360000,unread:false}]});
+      }
+      if(req.method()!=='GET')writes.push(path);
+      return reply(({
+        health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false}},
+        session:{owner,signedIn:true,available:true},repositories:{repositories:[]},environments:{environments:[]},
+        conversations:{conversations:[]},'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},
+      })[path]||{});
+    })});
+  try {
+    page.setDefaultTimeout(6500);
+    await page.locator('.ws-dock-launcher').click();
+    await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
+    await page.locator('[data-chat-mode=local]:visible').click();
+    const send=async text=>{
+      await page.locator('#prompt').fill(text);
+      await page.locator('#prompt').blur();
+      await page.locator('#send').click();
+      await page.locator('[data-device]').filter({hasText:text}).last().locator('[data-status=completed]').waitFor();
+    };
+    await send('Do I have any emails that need attention?');
+    const last=page.locator('[data-device]').last();
+    assert.equal(await last.locator('.local-mail-item').count(),2);
+    if(process.env.HIVE6_SHOTS){
+      await page.waitForTimeout(400);
+      await page.screenshot({path:process.env.HIVE6_SHOTS+'/hive-mail-shell.png'});
+    }
+    await last.getByRole('button',{name:'Read here ›',exact:true}).first().click();
+    await last.getByText(/Meet at 09:30/).waitFor();
+    assert.deepEqual(reads,[{app:'mail',view:'attention'},{app:'mail',view:'message',threadId:'A',messageId:'msg1'}]);
+    await send('Show my recent files');
+    assert.match(await last.innerText(),/April club rides.pdf/);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
+});

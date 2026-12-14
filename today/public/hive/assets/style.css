@@ -2878,3 +2878,21 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 /* Keep the bottom edge available to the focused editor on a short viewport. */
 .hive-app:has(.h6-card :focus) .jump-to-latest { visibility:hidden; }
 .hive-app .h6-card :is(input,select,textarea,button,summary) { scroll-margin-block:56px; }
+.hive-app .local-reference.local-mail-item {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding-block:9px;
+  line-height:1.4; white-space:normal;
+}
+.hive-app .local-mail-item .local-mail-read:first-child {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:5px; width:100%; padding-block:8px 0;
+  line-height:1.4; justify-items:stretch; font-weight:400;
+}
+.hive-app .local-mail-read .local-mail-meta { display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:14px; }
+.hive-app .local-mail-meta small { white-space:nowrap; font-size:12px; color:var(--hive-muted); }
+.hive-app .local-mail-title { font-size:17px; letter-spacing:-.02em; }
+.hive-app .local-mail-reason { color:var(--hive-accent); font-size:13px; font-weight:600; }
+.hive-app .local-mail-excerpt { color:var(--hive-text); font-weight:400; }
+.hive-app .local-reference .local-mail-read:hover { text-decoration:none; }
+.hive-app .local-mail-actions { display:flex; align-items:center; gap:4px 8px; flex-wrap:wrap; margin-top:6px; }
+.hive-app .local-mail-actions .local-mail-more:first-child { flex:1 0 auto; font-weight:600; color:var(--hive-accent); }
+.hive-app .local-mail-actions .local-source { font-size:14px; }
+.hive-app .local-mail-meta strong { min-width:0; overflow-wrap:anywhere; }

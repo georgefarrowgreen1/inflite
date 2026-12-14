@@ -655,3 +655,55 @@ test('Starred follow-ups only contain a latest incoming inbox reference, never a
   const late=await listThreads(env,new URL('https://mail.test/api/threads?projection=follow-up&waiting=48&limit=1'));
   assert.deepEqual(late.threads.map(t=>t.id),['f']);
 });
+
+test('Hive inbox review ranks requests, reads only the chosen message and drops superseded mail', async t => {
+  const {env,sql}=mailFixture(t);
+  const {ensureSchema}=await import('../email/src/db.js');
+  const {listThreads}=await import('../email/src/threads.js');
+  const {searchParams}=await import('../email/src/connect.js');
+  const {localAppData}=await import('../today/src/hive-local-data.js');
+  const {inboxReview}=await import('../today/public/hive/roof/local-answers.js');
+  await ensureSchema(env);
+  const add=sql.prepare('INSERT INTO messages(id,folder,thread_id,date,starred,unread,subject,snippet,from_name,from_email) VALUES(?,?,?,?,?,?,?,?,?,?)');
+  const now=Date.now();
+  const mail=(id,folder,thread,offset,starred=0,unread=0,title='Other',snippet='For information',name='Ben')=>
+    add.run(id,folder,thread,now+offset,starred,unread,title,snippet,name,'sender@example.org');
+  mail('old','inbox','A',-4,1,1,'Not current');
+  mail('M','inbox','A',-3,0,1,'Club ride','Can you confirm by Friday?','Alex Morgan');
+  mail('draft','drafts','A',-2);
+  mail('new','inbox','B',-1,0,1,'Routes','New GPX attached.');
+  mail('read','inbox','C',0);
+  mail('waiting','inbox','D',1,1,1);
+  mail('reply','sent','D',2);
+  for(const folder of ['archive','spam','trash'])mail(folder,folder,folder,3,1,1);
+  mail('snoozed','inbox','E',4,1,1);
+  sql.prepare("UPDATE messages SET snooze_until=? WHERE id='snoozed'").run(now+3600000);
+  const bodies=[];
+  const mailbox=async()=>async(path,search)=>{
+    if(path.startsWith('/api/messages/')){
+      bodies.push(path);
+      return {id:'M',threadId:'A',folder:'inbox',text:'Meet at 09:30.',html:'excluded'};
+    }
+    return listThreads(env,new URL('https://mail.test'+(search?'/api/threads?'+searchParams(search):path)));
+  };
+  const check=(view,args={})=>localAppData({app:'mail',view,...args},{mailbox});
+  const data=await check('attention');
+  assert.deepEqual(data.items.map(i=>i.messageId),['read','new','M']);
+  const review=inboxReview({view:'attention'},data);
+  assert.deepEqual(review.items.map(i=>i.messageId),['M','new']);
+  assert.match(review.items[0].reason,/Starred.*deadline.*Request.*Unread/);
+  assert.deepEqual((await check('sender',{query:'alex'})).items.map(i=>i.id),['A']);
+  assert.deepEqual((await check('topic',{query:'GPX'})).items.map(i=>i.id),['B']);
+  assert.deepEqual((await check('unread')).items.map(i=>i.id),['B','A']);
+  assert.deepEqual((await check('topic',{query:'Not current'})).items,[]);
+  await assert.rejects(check('attention',{prompt:'unnecessary'}));
+  assert.deepEqual(bodies,[]);
+  const chosen={threadId:'A',messageId:'M'};
+  const message=await check('message',chosen);
+  assert.equal(message.text,'Meet at 09:30.');
+  assert.doesNotMatch(JSON.stringify(message),/excluded/);
+  assert.equal(sql.prepare("SELECT unread FROM messages WHERE id='M'").get().unread,1);
+  mail('later','sent','A',5);
+  assert.deepEqual(await check('message',chosen),{state:'changed'});
+  assert.deepEqual(bodies,['/api/messages/M']);
+});

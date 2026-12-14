@@ -197,3 +197,12 @@ export function takeStarter(owner) {
   if(item.key==="rideTomorrow")return "Find the best ride window tomorrow";
   return item.key==="week"?"Plan my training week":item.key==="goals"?"Show my goals":"";
 }
+
+// Keep summaries extractive. Nothing quoted from another app is interpreted
+// as an instruction, and every highlighted phrase is in the checked text.
+export function checkedHighlights(text) {
+  const sentences=String(text).split(/(?<=[.!?])\s+|\n+/).map(line=>line.trim()).filter(Boolean);
+  const important=sentences.filter(line=>/\?|\b(?:due|deadline|before|by|confirm|please|action|need to|request|unread|tomorrow|today|\d\d?:\d\d)\b/i.test(line));
+  const picks=[...new Set([sentences[0],...important,...sentences].filter(Boolean))].slice(0,4);
+  return picks.map(line=>line.length>260?line.slice(0,259)+'…':line).join('\n');
+}

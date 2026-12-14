@@ -1,5 +1,5 @@
 import { localActionRequest, eventDuration, examples, suggestedApps, names as localAppNames } from "../roof/local-actions.js";
-import { takeStarter, intelligenceRequest, deviceBudget, commitments, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
+import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
 /* Hive client. Server ownership is checked on every response, including every
    stream. Approved preferences and bounded checkpoints are encrypted separately. */
 import { localRecovery } from "../roof/local-recovery.js";
@@ -8,7 +8,7 @@ import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
 import { routeLocal, builtIn } from "../roof/local-router.js";
-import { appNames, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
+import { appNames, directRead, resultFollowUp, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
 export function safeUrl(value) {
@@ -707,6 +707,7 @@ function lastVisibleTurn() {
   return last && last.afterId === web?.id ? last : web;
 }
 function openLocalSource(app, date) {
+  if(app==="files")return fw?.workspace?.localTools?.openFiles();
   if (app === "notifications" || app === "reminders") return fw?.openDaySource?.(app);
 
   const day = date ? (app === "calendar" ? "#date=" : "#day=") + date : "";
@@ -758,7 +759,7 @@ function localActionAllowed(input) {
   if ((input.rideCheck || input.action==="ridePlan" || input.kind==="route") && !allowed("rides")) return false;
   if (input.id==="check-ride-weather" && (!allowed("weather") || !allowed("rides"))) return false;
   if (["save-route-drive","save-workout-drive","import-drive","compose-attach"].includes(input.id) && !allowed("files")) return false;
-  const accessible = app => ["today","settings","hive"].includes(app) || allowed(app);
+  const accessible = app => ["today","settings","hive"].includes(app) || (app==="day" ? ["weather","calendar","fitness"].some(allowed) : allowed(app));
   return (!input.apps || input.apps.every(allowed)) && (!input.scope || accessible(input.scope)) && accessible(input.app) &&
     (!isDraft(input) || allowed("drafts"));
 }
@@ -931,6 +932,52 @@ async function prepareLocalAction(input, signal, turn) {
   if (!prefs?.enabled) throw Error("disabled");
   if (!localActionAllowed(input)) throw Error("permission");
   if (readsRecords(input) && !prefs.lookups) throw Error("lookups");
+  if(input.action==="evidence") {
+    const last=localTurns.find(t=>t.id===input.ref);
+    if(last && (readsRecords(last.input) || !last.input.action || last.source) && (!prefs.lookups || !lookupEnabled))
+      throw Error("lookups");
+    if(!last || last.status!=="completed" || last.replaced || !localActionAllowed(last.input))
+      return {text:"I don’t have a verified result for that. Tell me which app or item to check."};
+    if(last.committed)return {text:"Queued in "+localAppNames[last.input.app]+". Check the app for sync status."};
+    if(isDraft(last.input) || last.input.action==="plan")return {text:"The draft is waiting for your approval. Nothing has been submitted from it."};
+    if(input.more && Array.isArray(last.remaining)){
+      const items=last.remaining.slice(0,6);
+      const title=items.length?"More from that inbox check":"No more matches in the previews I checked.";
+      return {source:last.source,items,remaining:last.remaining.slice(6),text:[title,...items.map(i=>[i.sender,i.title,i.reason,i.excerpt].filter(Boolean).join(" · "))].join("\n")};
+    }
+    if(input.ambiguous)return {text:"Which one do you mean? Give me its number in the list.",items:last.items,source:last.source};
+    if(input.summary && last.answer)return {text:checkedHighlights(last.answer),source:last.source};
+    const rows=last.items || last.matches || last.summaries || last.lines;
+    if(input.index!=null && rows){
+      const item=rows[input.index];
+      return {text:item?[item.title,item.text,item.sub].filter(v=>typeof v==="string").join("\n")||"Only a reference is available.":"There’s no result at that position."};
+    }
+    if(input.question && last.answer) {
+      const evidence=last.answer;
+      if(last.lines && input.question==="how many are there")return {text:last.lines.length+" in the results shown.",source:last.source};
+      if(last.items?.some(i=>i.sender) && /^(?:which are unread|which need a reply|what (?:needs|requires) a reply)$/.test(input.question)) {
+        const unread=input.question.includes("unread");
+        const items=last.items.filter(i=>unread?i.unread:/Request|Question/.test(i.reason));
+        const label=unread?"Unread in the results shown":"Requests or questions in the previews shown";
+        return {text:items.length?[label,...items.map(i=>i.sender+" · "+i.title+" · "+i.excerpt)].join("\n"):"No matches in the results shown.",items,source:last.source};
+      }
+      if(input.question.startsWith("who ") && last.items?.some(i=>i.sender))
+        return {text:last.items.map(i=>[i.sender,i.address].filter(Boolean).join(" · ")).join("\n"),source:last.source};
+      if(input.question.startsWith("how many") && last.items) {
+        const total=input.question.includes("unread")?last.items.filter(i=>i.unread).length:last.items.length;
+        if(!input.question.includes("unread") || last.items.every(i=>typeof i.unread==="boolean"))
+          return {text:total+" in the results shown.",source:last.source};
+      }
+      const asks=commitments(evidence).filter(r=>r.kind!=="Promise" || r.due!=="No clear date");
+      if(asks.length && !/else/.test(input.question))
+        return {text:["From the result above",...asks.map(r=>r.text)].join("\n"),source:last.source};
+    }
+    if(last.items || last.brief || last.lines)return {text:last.answer,items:last.items,remaining:last.remaining,lines:last.lines,brief:last.brief,source:last.source,review:last.review};
+    const lines=(rows||last.extra?.rows||last.extra?.matches||last.extra?.threads||last.extra?.related||last.extra?.items||[])
+      .map(item=>[item.app && localAppNames[item.app],item.title,item.text,item.sub].filter(v=>typeof v==="string").join(" · ")).filter(Boolean);
+    for(const d of last.extra?.plan?.sessions||[])lines.push(d.range.date+" · "+d.title+" · "+d.minutes+" min");
+    return {text:[last.answer,...lines].filter(Boolean).join("\n")||"There’s no verified result to show yet.",source:last.source};
+  }
   const extra=await prepareIntelligence(input,signal,turn);
   if(extra) return {text:extra.text,extra};
   if (input.action === "discard") return {text:"I’ve dismissed the draft in Hive."};
@@ -939,7 +986,7 @@ async function prepareLocalAction(input, signal, turn) {
     if (!prefs.lookups) throw Error("lookups");
     if (input.action==="overview") {
       const results = await Promise.allSettled(input.apps.map(app=>
-        readLocalApp({app,period:input.period,...(app==="mail" ? {view:"recent"} : {})},signal,()=>{},false)));
+        readLocalApp({app,period:input.period,...(app==="mail" ? {view:input.attention?"attention":"inbox"} : {})},signal,()=>{},false)));
       signal.throwIfAborted();
       if (!localActionAllowed(input) || !localTurns.includes(turn)) throw Error("permission");
       const summaries = results.map((result,index)=>({
@@ -1337,6 +1384,11 @@ function localActionCard(turn) {
       if (item.sub || input.apps) link.append(node("small","",item.sub || localAppNames[item.app]));
       const row = node("div","local-match");
       row.append(link);
+      if(item.id && ["notes","people"].includes(item.app))row.append(control("Read here",async()=>{
+        if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(input))return;
+        chooseChatMode("local");
+        await sendLocal({app:item.app,view:"detail",id:item.id},null,"Read "+item.title);
+      }));
       if (["notes","mail","people","files","calendar","chats"].includes(item.app)) row.append(pin(item.title,localAppNames[item.app],[item.app]));
       if (item.reply) row.append(control("Reply",()=>lookupEnabled && item.reply()));
       if (item.remind) row.append(control("Remind me",()=>lookupEnabled && item.remind()));
@@ -1478,8 +1530,31 @@ function localMessageElement(turn) {
           const path = "/" + app + "/#" + (app === "mail" ? "thread=" : "item=") + encodeURIComponent(item.id);
           if (fw) fw.nav.go(path); else window.location.assign(path);
         };
-        row.append(button(item.title,open));
-        if (app === "mail" && item.messageId && fw?.localAllowed?.("drafts") !== false) {
+        const inbox=app==="mail" && typeof item.sender==="string";
+        const canRead=item.id && (app==="mail" && item.messageId || ["notes","people"].includes(app));
+        const detail=async()=>{
+          if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(turn.input))return;
+          const request=app==="mail"?{app,view:"message",threadId:item.id,messageId:item.messageId}:{app,view:"detail",id:item.id};
+          chooseChatMode("local");
+          await sendLocal(request,null,"Read "+item.title);
+        };
+        if(inbox) {
+          row.classList.add("local-mail-item");
+          const main=button("",detail,"local-mail-read");
+          const meta=node("span","local-mail-meta");
+          meta.append(node("strong","",item.sender),node("small","",item.when));
+          main.append(meta,node("strong","local-mail-title",item.title));
+          if(item.reason)main.append(node("span","local-mail-reason",item.reason));
+          if(item.excerpt)main.append(node("span","local-mail-excerpt",item.excerpt));
+          const actions=node("div","local-mail-actions");
+          actions.append(button("Read here ›",detail,"local-mail-more"),button("Open in Mail",open,"local-source"));
+          row.append(main,actions);
+        } else {
+          row.append(button(item.title,canRead?detail:open));
+          if(canRead)row.append(button("Read here",detail,"local-source"));
+        }
+        if (canRead && !inbox)row.append(button("Open in "+localAppNames[app],open,"local-source"));
+        if (!inbox && app === "mail" && item.messageId && fw?.localAllowed?.("drafts") !== false) {
           row.append(button("Draft locally", async event => {
             if (localRun || state.stream || !localTurns.includes(turn)) return;
             if (!localWriter) return showPanel("local",event.currentTarget,"",null,true);
@@ -1498,7 +1573,7 @@ function localMessageElement(turn) {
     else content.textContent = turn.answer;
     assistant.append(content);
   }
-  if (turn.input.action && turn.input.action !== "discard" && turn.status === "completed") {
+  if (turn.input.action && !["discard","evidence"].includes(turn.input.action) && turn.status === "completed") {
     if (!turn.replaced) assistant.append(localActionCard(turn));
   }
   if (turn.error) assistant.append(node("p", "message-error", turn.error));
@@ -1508,9 +1583,26 @@ function localMessageElement(turn) {
     source.setAttribute("aria-label", "Open InFlite " + turn.source);
     const icon = node("img");
     icon.alt = "";
-    icon.src = ["notifications","reminders"].includes(turn.input.app) ? "/hive.svg" : "/apps/" + turn.input.app + ".svg";
+    const iconName=turn.input.app==="chats"?"chat":turn.input.app;
+    icon.src = ["notifications","reminders"].includes(iconName) ? "/hive.svg" : "/apps/" + iconName + ".svg";
     source.prepend(icon);
     actions.append(source);
+  }
+  if (turn.remaining?.length && turn.status==="completed") {
+    actions.append(button("Show more ("+turn.remaining.length+")",async()=>{
+      if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(turn.input))return;
+      chooseChatMode("local");
+      await sendLocal({app:"mail",action:"evidence",ref:turn.id,more:true},null,"Show more");
+    }));
+  }
+  if (turn.input.view==="message" && !turn.reply && turn.status==="completed" && fw?.localAllowed?.("drafts")!==false && turn.answer.includes("\n")) {
+    actions.append(button("Draft locally",async event=>{
+      if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(turn.input))return;
+      if(!localWriter)return showPanel("local",event.currentTarget,"",null,true);
+      const {threadId,messageId}=turn.input;
+      chooseChatMode("local");
+      await sendLocal({app:"mail",view:"message",threadId,messageId,reply:true},null,"Draft a reply");
+    }));
   }
   if (turn.reply && fw?.workspace?.handoffs) {
     actions.append(button("Review reply in Mail",event=>busy(event.currentTarget,async()=>{
@@ -1599,7 +1691,16 @@ function paintLocal(turn, latest = false) {
     container.querySelector(".welcome, .empty-conversation")?.remove();
     container.insertBefore(localMessageElement(turn), $("thread-runs") || $("coding-runs"));
   }
-  if (scroll) jumpToLatest(); else updateLatestControl();
+  if (scroll) {
+    jumpToLatest();
+    // Start long app answers at the first result rather than the last card.
+    if(turn.status==="completed" && turn===localTurns.at(-1) && (turn.items?.length || turn.input.view==="message" || turn.input.view==="detail")){
+      const body=container.querySelector('[data-device="'+turn.id+'"] .message.assistant');
+      if(body && body.clientHeight>container.clientHeight)
+        container.scrollTop+=body.getBoundingClientRect().top-container.getBoundingClientRect().top-8;
+      updateLatestControl();
+    }
+  } else updateLatestControl();
 }
 async function readLocalApp(input, signal, report, refresh, preview, observe) {
   const [storage, { localAppAnswer, createDayStore }] = await Promise.all([routingPreferences, import("../roof/local-answers.js")]);
@@ -1613,6 +1714,13 @@ async function readLocalApp(input, signal, report, refresh, preview, observe) {
     if (!current.enabled || !current.lookups) throw Error("lookups");
   };
   const shellOwner = fw?.session?.user?.id;
+  if(input.app==="files"){
+    if(!fw?.workspace?.localTools?.recentFiles || !localActionAllowed(input))throw Error("permission");
+    const files=await fw.workspace.localTools.recentFiles(signal);
+    ensureEnabled();
+    const items=files.map(f=>({title:f.title+(f.at?" · "+shortDate(f.at):"")}));
+    return {source:"Files",items,review:items.length?"File names and dates only. Ask to review a document to choose its contents.":undefined,text:[items.length?"Recent files":"No recent files.",...items.map(f=>f.title)].join("\n")};
+  }
   return localAppAnswer(input, {
     weather: shellOwner && fw.weatherSummary,
     dated:true, refresh, preview, observe, store:fw?.localStore?.(createDayStore), allowed:fw?.localAllowed,
@@ -1688,11 +1796,13 @@ async function sendLocal(input, retry, actionPrompt) {
       result = await chatEngine.run({...input,idle:limits.idle}, controller.signal, report);
     }
     controller.signal.throwIfAborted();
-    turn.answer = result.text;
+    turn.answer = input.summary && !input.action ? checkedHighlights(result.text) : result.text;
     turn.review = result.review;
     turn.source = result.source;
     turn.brief = result.brief;
     turn.items = result.items;
+    turn.lines = result.lines;
+    turn.remaining = result.remaining;
     turn.matches = result.matches;
     turn.summaries = result.summaries;
     turn.suggested = result.suggested;
@@ -1711,6 +1821,7 @@ async function sendLocal(input, retry, actionPrompt) {
     turn.brief = null;
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
+      error.message === "unverified" ? "I don’t have a confirmed result. Ask me to check an app directly. Changes need your approval in a preview." :
       error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
       error.message === "permission" ? "This source is off in Settings → Hive." :
       error.message === "missing" ? "Install Writing in Hive Local to prepare a reply." :
@@ -1812,10 +1923,23 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
   const completed = previous?.status === "completed" ? previous : null;
   if (direct || (!state.context.length && !state.workspaceContext.length && !state.codingContinuation && !state.codingRestart)) {
     const prior = localTurns.includes(completed) && !completed.saving && !completed.committed && !completed.replaced ? completed : null;
+    const evidence=resultFollowUp(message,localTurns.includes(completed)?completed:null);
+    if(evidence && (direct || localEnabled && !$("fitness-consent").checked && localTurns.includes(completed)))return evidence;
+    const request=directRead(message);
+    if(request && (direct || localEnabled && !$("fitness-consent").checked)) {
+      if(request.attention) {
+        request.apps=request.apps.filter(app=>localActionAllowed({app}));
+        if(!request.apps.length)return {app:"hive",action:"evidence"};
+      }
+      const standard=localDataRequest(message,completed?.input,completed?.needsPlace);
+      if(request.app==="files" || request.app==="chats")return request;
+      if(request.app==="mail" || request.attention || !standard)return request;
+      if(standard.app===request.app)return standard;
+    }
     const intent = intelligenceRequest(message,prior?.input,localActionRequest);
     const action = intent || localActionRequest(message,prior);
     const automatic = localEnabled && !$("fitness-consent").checked && !/^write /i.test(message) &&
-      ["reminder","event","note","discard","checklist","person","remember","memory","personal","plan","workspace","rules","allocation","performance","related","documents","passage","commitments","ridePlan"].includes(action?.action);
+      ["overview","reminder","event","note","discard","checklist","person","remember","memory","personal","plan","workspace","rules","allocation","performance","related","documents","passage","commitments","ridePlan"].includes(action?.action);
     if (action && (direct || automatic)) return action;
     const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
     if (lookup && (direct || lookup.app === "day" || ["notifications","reminders","mail","people","notes"].includes(lookup.app))) return lookup;
@@ -1911,6 +2035,7 @@ function updateComposer() {
     tooLong ? "Local supports up to 1,200 characters." :
     request?.action ? (setupLocal ? (readsRecords(request) ? "Enable InFlite data in Hive Local." : "Turn on on-device tools in Hive Local.") :
       request.kind==="person" ? targetNames(request)+" · Search by name" :
+      request.action==="evidence" ? "From this conversation · On this device" :
       request.action==="workspace" && readsRecords(request) ? targetNames(request)+" · Online check, local review" :
       request.action==="workspace" ? "On this device · Encrypted when saved" :
       request.action==="related" ? targetNames(request)+" · Recent titles, local search" :

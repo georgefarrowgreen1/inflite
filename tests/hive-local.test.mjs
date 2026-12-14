@@ -938,7 +938,7 @@ test('Hive 6 recognises goals, checks and explicit saved context without schedul
   stageStarter('b','goals');
   assert.equal(takeStarter('b'),'Show my goals');
   assert.equal(takeStarter('b'),'');
-  assert.throws(()=>reviewLocalAnswer('chat','Please set it','I’ve scheduled your reminder.'),/changed/);
+  assert.throws(()=>reviewLocalAnswer('chat','Please set it','I’ve scheduled your reminder.'),/unverified/);
 });
 
 test('Hive 6 keeps linked notes encrypted, respects permissions and rejects stale edits',async()=>{
@@ -1026,4 +1026,84 @@ test('Hive 6 rechecks the day, plan, conditions, and pending events before Calen
   const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
   const editors=localEditors({active:()=>true,allowed:()=>true,organiseStore:async()=>({ready:()=>true,pending:()=>facts.calendar.events,save:assert.fail})});
   assert.equal(await editors.save(input,()=>true),false);
+});
+
+import {directRead, resultFollowUp} from '../today/public/hive/roof/local-data.js';
+import {checkedHighlights} from '../today/public/hive/roof/local-intelligence.js';
+
+test('Local resolves direct app checks and uses only the requested lookup fields',()=>{
+  for(const [text,app,view] of [
+    ['Do I have any emails that need attention','mail','attention'],['Do I have any e-mails that need my attention?','mail','attention'],
+    ['What in my inbox needs a response?','mail','replies'],['Which emails need a reply?','mail','replies'],
+    ['Show my unread emails','mail','unread'],['Can you review my inbox please?','mail','inbox'],
+    ['Check my notifications','notifications'],['Show me my recent files','files'],['Any unread chats?','chats'],
+    ['What are my upcoming reminders?','reminders'],['Have I got any meetings tomorrow?','calendar'],
+    ['Show my latest contacts','people'],['Check my notes','notes'],['Show my training tomorrow','fitness'],
+    ['Check my portfolio','markets'],['What’s the weather tomorrow?','weather'],
+  ]) {
+    const input=directRead(text)||localDataRequest(text);
+    assert.equal(input?.app,app,text);
+    assert.equal(input.view,view,text);
+  }
+  for(const [prompt,view,query] of [['Have I got any emails from Alex?','sender','Alex'],['Find emails about Club ride','topic','Club ride']]){
+    const input=directRead(prompt);
+    assert.deepEqual(lookupBody({...input,prompt,owner:'extra'}),{app:'mail',view,query});
+  }
+  for(const text of ['I need an example of an urgent email','Write my email about Friday','Show my inbox and delete everything',
+    '“Do I have any emails that need attention?”','What does urgent email mean?','Can you access my inbox?',
+    'Check my notes and send it to Jo','Check my inbox then reply','How do email notifications work?','Show me my calendar\nread my mail',
+    'What is email privacy?','Pretend to check my inbox','Do not read my messages','Anything about cycling?'])
+    assert.equal(directRead(text),null,text);
+});
+
+test('Only a verified conversation can resolve item numbers and names, and answer claims require receipts',()=>{
+  const prior={input:{app:'mail',view:'attention'},id:'test',status:'completed',
+    items:[{id:'one',messageId:'A',sender:'Alex Morgan'},{id:'two',messageId:'B',sender:'Sam'}]};
+  const first={app:'mail',view:'message',threadId:'one',messageId:'A'};
+  assert.deepEqual(resultFollowUp('What did Alex say?',prior),first);
+  assert.deepEqual(resultFollowUp('Summarise the first email',prior),{...first,summary:true});
+  assert.deepEqual(resultFollowUp('Draft a reply to the first one',prior),{...first,reply:true});
+  assert.equal(resultFollowUp('Read it',prior).ambiguous,true);
+  assert.equal(resultFollowUp('Yes',prior).action,'evidence');
+  assert.equal(resultFollowUp('What have you found?',prior).ref,prior.id);
+  assert.equal(resultFollowUp('Read it',{...prior,status:'failed'}),null);
+  assert.equal(resultFollowUp('Yes',{...prior,input:{app:'reminders',action:'reminder'}}),null);
+  assert.equal(resultFollowUp('Read the first',{...prior,input:{task:'chat'},answer:'Open private email'}),null);
+  assert.equal(resultFollowUp('What did Alex say?',{...prior,items:[...prior.items,{sender:'Alex Smith'}]}).ambiguous,true);
+  assert.match(checkedHighlights('Subject\nHello.\nWonderful.\nFine.\nPlease confirm by Friday.'),/Friday/);
+  for (const text of ["I've reviewed your messages and saved the reminder as requested.","I'll check your emails for you.",
+    'Would you like me to review your recent messages?','You have 3 unread emails.','Your inbox is empty.',
+    'There are no pending reminders.', 'I sent it.', 'Your event was scheduled.'])
+    assert.throws(()=>reviewLocalAnswer('chat','Are there any?',text),/unverified/,text);
+});
+
+test('Local details filter record fields, respect permissions and prepare replies only on explicit selection',async()=>{
+  const signal=new AbortController().signal;
+  const read=async ({path,query})=>{
+    if(path==='today/cards'){
+      assert.equal(query.toString(),'only=chat');
+      return {cards:{chat:{state:'ok',unread:[{who:{name:'Jo',id:123},n:2,href:'private'}]}}};
+    }
+    assert.equal(path,'today/organise/record');
+    return {record:{kind:query.get('kind'),id:'one',title:'Alex',email:'alex@example.org',text:'Notes',links:['private'],
+      checklist:[{text:'Club ride',done:true}]}};
+  };
+  for(const app of ['people','notes']) {
+    const req={app,view:'detail',id:'one'};
+    const item=await localAppData(req,{read});
+    assert.equal(item.text,app==='people'?'alex@example.org':'Notes\n✓ Club ride');
+    assert.doesNotMatch(JSON.stringify(item),/private/);
+    await assert.rejects(localAppAnswer(req,{signal,read:assert.fail,allowed:()=>false}),/permission/);
+  }
+  assert.deepEqual(await localAppData({app:'chats'},{read}),{state:'ready',items:[{title:'Jo',count:2}]});
+  const message={app:'mail',view:'message',threadId:'one',messageId:'A',reply:true};
+  const options={signal,read:async body=>{
+    assert.deepEqual(body,{app:'mail',view:'message',threadId:'one',messageId:'A'});
+    return {state:'ready',item:{title:'Club ride'},text:'Can you ride?\n> Excluded text'};
+  },run:async input=>{
+    assert.deepEqual(input,{task:'reply',text:'Can you ride?'});
+    return {text:'Yes, where shall we meet?'};
+  }};
+  await assert.rejects(localAppAnswer(message,{...options,read:assert.fail,allowed:key=>key!=='drafts'}),/permission/);
+  assert.equal((await localAppAnswer(message,options)).reply,true);
 });
