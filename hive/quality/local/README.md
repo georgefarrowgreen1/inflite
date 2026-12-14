@@ -1,9 +1,9 @@
-# Hive Local 4.6.0
+# Hive Local 5.0.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
-- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
-- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores attachments. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
+- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
+- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
 
 If the previous exchange leaves too little space, Hive keeps your new question intact and tells you it left out the earlier turn. A reply that reaches the generation limit is labelled **Partial** and excluded from follow-ups. Incomplete writing edits are discarded. If a previously loaded model fails, Hive tries one fresh worker on the same device. Stop cancels the current attempt.
@@ -27,6 +27,29 @@ The browser chooses the relevant tools for each request. Each downloadable capab
 The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
 
 Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. The writing model has no access to app controls. Opening a suggested app requires a separate tap.
+
+## Try Hive Local 5
+
+Select **Local** and ask “What can you do?” to browse editable examples. Live app reads need your signed-in InFlite account and the relevant permissions. A model can rank a short list or draft text. Only a reviewed action can write to an app.
+
+| Try this | What happens |
+| --- | --- |
+| “Remember that I prefer morning rides” | Choose 1, 7, 30 or 90 days and tap **Save memory**. Ask “Show my memories” to remove a preference or clear them all. |
+| “Using my preferences, suggest a training routine” | Writing uses at most four recent preferences, up to 90 characters each. Check the result against your current plan. |
+| “Find the best ride window tomorrow and add it to Calendar” | Hive checks the planned ride, weather windows and Calendar. A saved time preference can reorder available slots. Pick a time, review the event and confirm. Hive checks the slot again before saving. |
+| “Create a note about race kit then remind me to pack tonight” | Review up to four drafts separately. Saving one never approves the others. An unsent reminder can be removed from the queue until syncing starts. |
+| “Find items related to travel in Notes and Mail” | The installed Search and highlights pack can match recent titles by meaning. Keyword matches are available without the pack. Open a result to check the source. |
+| “Review my commitments” | Select a starred thread. Hive checks the latest incoming message for possible promises, questions and requests. You can also paste text after “Review commitments”. Unclear dates and owners need your review. |
+| “Review a document” or “Compare two PDFs” | Pick text PDFs, TXT, Markdown or CSV files from this device. Check invoice details, action items and exact line differences against the originals. Scanned images need a text layer. |
+| “Review my 60 day cycling performance” | Compare 30, 60 or 90 days with the preceding period. Power and efficiency need recorded measurements. An actual race time is compared only with a prediction saved before the race. |
+| “Explain my portfolio” | Review changes, movers and the largest holding as a share of the portfolio including cash. Stale or missing prices suppress the single-holding weight. |
+| “Show automations” | Manage suggested checks, including ride alternatives. Each setting is optional. No watch sends messages or changes your schedule. |
+
+Approved preferences stay in this browser under an account-specific name, encrypted with AES-GCM using the browser key. They persist across visits until removed or expired. Expired rows are filtered and cleared on access. You can keep up to 24 preferences. Forgetting a preference leaves the original conversation text visible for this session.
+
+Voice entry requires a browser with installed on-device British English recognition. It fills the composer for review. Read aloud needs a local English voice. Hive does not select a remote speech service. Your keyboard's own voice feature has separate privacy settings.
+
+File review reads up to 30,000 characters per file. The usual limits are 15 MiB and 20 pages. Smaller devices or a low battery reduce that to 5 MiB and six pages, shorten the model idle timer and reduce the number of titles ranked. A low battery also pauses optional similarity ranking. Files stay in the browser and a partial review is labelled.
 
 ## Actions in Local chat
 
@@ -75,7 +98,7 @@ For an online data lookup, the request carries the app name and only the needed 
 
 ## Today and watches
 
-Tap **Brief me** in Today for a single check. In **Settings → Hive**, turn on **Automatic day brief** for regular checks while Today is visible. Configure each source and each watch separately. While you use InFlite, the six watches can flag a worsening forecast before a ride, schedule clashes, starred mail, high and rising training load, daily portfolio moves of 3% or more, and reminders due within 24 hours. Short-term training load is an estimate from recorded workouts.
+Tap **Brief me** in Today for a single check. In **Settings → Hive**, turn on **Automatic day brief** for regular checks while Today is visible. Configure each source and each watch separately. While you use InFlite, the seven watches can suggest an alternative ride window for today or tomorrow and flag a worsening forecast before a ride, schedule clashes, starred mail, high and rising training load, daily portfolio moves of 3% or more, and reminders due within 24 hours. Short-term training load is an estimate from recorded workouts.
 
 Only local inference is used for ranking and drafting. Checks still need a connection to confirm the account and read app data. If you close InFlite or put it in the background, the checks pause.
 

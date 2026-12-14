@@ -4,7 +4,7 @@ const slot = "ifl:hive:resume:v1";
 const lifetime = 30 * 60 * 1000;
 const encoder = new TextEncoder();
 
-async function browserKey() {
+export async function browserKey() {
   const candidate = await crypto.subtle.generateKey({ name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]);
   return new Promise((resolve, reject) => {
     const open = indexedDB.open(slot, 1);

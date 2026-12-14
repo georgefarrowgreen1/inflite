@@ -217,7 +217,18 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
         await verifyMailSourceOwner(env, owner, request, { send, signal });
         return path => mailJson(env, request, path, { send, signal, max:262144 });
       };
-      return json(await localAppData(await input(request, 1024), { read, send, signal, mailbox }));
+      const performance = async () => {
+        const result=await account(env, request, {path:"today/hive-ride/performance",query:new URLSearchParams({race:"1"}),
+          headers:{"X-Inflite-Ride-Owner":owner},timeout:6000});
+        if (result) rememberCookies(result);
+        if (!result?.ok) {
+          await result?.body?.cancel().catch(()=>{});
+          if ([401,403,409].includes(result?.status)) fail("session_changed","Reopen Hive to confirm your account.",409);
+          return null;
+        }
+        return accountData(result,16384);
+      };
+      return json(await localAppData(await input(request, 1024), { read, send, signal, mailbox, performance }));
     }
     if (path === '/context/resolve' && method === 'POST') {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);

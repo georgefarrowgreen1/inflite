@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.6.0";
-export const NEWS = "Confirm reminders, notes, contacts and events in chat. Search and check several apps together.";
+export const BUILD = "5.0.0";
+export const NEWS = "Plan linked actions, review files, remember preferences and explore training and portfolio insights on this device.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

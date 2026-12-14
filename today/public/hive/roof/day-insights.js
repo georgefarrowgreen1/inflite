@@ -2,7 +2,7 @@
 // Store only day-scoped change digests and two forecast readings. No titles or IDs.
 const hour = 3600000;
 const clock = time => new Date(time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-const watches = ['Ride','Clash','Mail','Load','Markets','Due'];
+const watches = ['Ride','Clash','Mail','Load','Markets','Due','Plan'];
 const sources = ['calendar','weather','fitness'];
 const names = {chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
 export function dayPhase(now) {
@@ -25,6 +25,13 @@ export function watchItems({calendar,fitness,range,plan,weather,mail,markets,rem
       (Number.isFinite(before.rain) && Number.isFinite(day.precipitationChance) && day.precipitationChance >= before.rain+20 ||
        Number.isFinite(before.gust) && Number.isFinite(day.gustKmh) && day.gustKmh >= before.gust+10)) {
     add('weather','The forecast in ' + weather.place + ' has worsened. Check conditions before riding.','Weather worsening before a planned ride');
+  }
+  if (watch.Plan && fitness?.day===range?.date && fitness.kind==="session" && fitness.sport==="ride" && calendar && !calendar.partial &&
+      (!fitness.place || fitness.place===weather?.place) && plan?.options?.length) {
+    const rain=day?.precipitationChance;
+    const free=plan.options.find(w=>plan.conflict || (rain>=50 && w.pop<rain));
+    if (free) result.push({app:"fitness",watch:true,date:range.date,title:range.date+" · "+(plan.conflict?"Training clash":"Rain possible")+
+      ". Alternative · "+free.title,reason:"Check ride timing before rescheduling"});
   }
   if (watch.Mail && mail?.items?.length) {
     const n = mail.items.length;
@@ -261,15 +268,15 @@ export function mountDayInsights(root, host) {
     scope.throwIfAborted();
     const wanted = new Set();
     if (full) for (const app of [...sources,'reminders']) wanted.add(app);
-    if (watch.Clash) wanted.add('calendar');
-    if ((watch.Ride || watch.Clash) && localAllowed('rides') && localAllowed('fitness')) {
+    if (watch.Clash || watch.Plan) wanted.add('calendar');
+    if ((watch.Ride || watch.Clash || watch.Plan) && localAllowed('rides') && localAllowed('fitness')) {
       wanted.add('fitness'); wanted.add('weather');
     }
     if (watch.Load) wanted.add('fitness');
     if (watch.Mail) wanted.add('mail');
     if (watch.Due) wanted.add('reminders');
     if (watch.Markets) wanted.add('markets');
-    const enabled = app=>localAllowed(app) && (app==='rides'?full||watch.Clash||watch.Ride:wanted.has(app));
+    const enabled = app=>localAllowed(app) && (app==='rides'?full||watch.Clash||watch.Ride||watch.Plan:wanted.has(app));
     const now=Date.now(), phase=dayPhase(now);
     const options = {...api,store,signal:scope,units:storage.weatherUnits(),dated:true,refresh:force,allowed:enabled,
       weather:host.weatherSummary};
@@ -298,7 +305,7 @@ export function mountDayInsights(root, host) {
       return data;
     };
     const [data,tomorrow,reminders,mail,markets]=await Promise.all([
-      collect('today'),full && phase==='Evening'?collect('tomorrow'):null,extra('reminders'),extra('mail'),extra('markets'),
+      collect('today'),(full && phase==='Evening' || watch.Plan)?collect('tomorrow'):null,extra('reminders'),extra('mail'),extra('markets'),
     ]);
     scope.throwIfAborted();
     const unread = full && localAllowed('chats') && host.chatUnread?.();
@@ -312,6 +319,7 @@ export function mountDayInsights(root, host) {
     // two forecasts were collected while another app was open.
     const priorWeather=pendingForecast || watched || before;
     const alerts=watchItems(data,watch,priorWeather && {...priorWeather,samePlace:!!after.place && priorWeather.place===after.place},now);
+    if (watch.Plan && tomorrow) alerts.push(...watchItems(tomorrow,{Plan:true},null,now));
     // A quiet prompt while another app is open. Never interrupt a draft,
     // cover an Undo action or reveal a subject, event or account value.
     if (!active()) {

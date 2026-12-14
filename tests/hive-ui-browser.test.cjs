@@ -3857,3 +3857,71 @@ test('Hive Local reviews app drafts, queries one provider, and invalidates resul
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
+
+test('Hive Local 5 remembers on approval, ranks ride slots and opens individual plan steps without a Web turn',async()=>{
+  const t=await localFixture(390), p=t.page;
+  const date='2026-12-14', at=h=>+new Date(2026,11,14,h);
+  const calls=[];
+  t.fixture.overrides.set('POST local/data',({body,reply})=>{
+    calls.push(body);
+    if(body.app==='calendar')return reply({state:'ready',events:[{title:'Meeting',start:at(7),end:at(8)}]});
+    if(body.app==='weather')return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:'2026-12-13T08:00:00Z',days:[{date,condition:'Rain',highC:10,precipitationChance:60}]});
+    if(body.app==='markets' && body.view==='allocation')return reply({state:'ready',owned:2,value:1000,largest:{name:'Sample',percent:75}});
+    if(body.app==='fitness' && body.view==='performance')return reply({state:'ready',history:[{days:30,recent:{rides:5},previous:{rides:4}}]});
+    if(body.app==='notes')return reply({state:'ready',items:[{id:'abc',title:'Travel checklist'}]});
+    if(body.app==='fitness')return reply({state:'ready',day:date,sport:'ride',kind:'session',place:'Norwich',session:{name:'Club ride',secs:3600},
+      windows:[7,14,9].map(h=>({start:at(h),end:at(h+1),pop:10,wind:11}))});
+    if(body.app==='mail')return reply(body.view==='draft'?{state:'ready',text:"I’ll bring the tickets by Friday. Can you confirm the venue?"}:
+      {state:'ready',items:[{id:'thread',messageId:'message',title:'Travel plans'}]});
+    return reply({},400);
+  });
+  try {
+    p.setDefaultTimeout(5500);
+    await p.clock.setFixedTime(new Date(2026,11,13,8));
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const turns=p.locator('[data-device]');
+    async function ask(q) {
+      const n=await turns.count();
+      await p.locator('#prompt').fill(q);await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();return turns.nth(n);
+    }
+    const memory=await ask('Remember that I prefer morning rides');
+    assert.equal(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('ifl:hive:memory:'))),false);
+    await memory.locator('select').selectOption('7');
+    await memory.getByText('Save memory',{exact:true}).click();
+    await turns.nth(1).getByText('Forget',{exact:true}).waitFor();
+    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/morning rides/);
+    const ride=await ask('Find the best ride window tomorrow and add it to Calendar');
+    assert.match(await ride.innerText(),/saved morning preference/);
+    assert.match(await ride.locator('.local-action-button').first().innerText(),/09:00/);
+    assert.doesNotMatch(await ride.innerText(),/07:00.*rain/);
+    if (process.env.HIVE_PLAN_SHOT)await p.screenshot({path:process.env.HIVE_PLAN_SHOT});
+    await ride.locator('.local-action-button').first().click();
+    await turns.nth(3).getByText('Club ride',{exact:true}).waitFor();
+    const plan=await ask('Create a note: milk and bread then remind me to buy eggs tomorrow at noon');
+    await plan.getByText('Review step 2').click();
+    await turns.nth(5).getByText('buy eggs',{exact:true}).waitFor();
+    const mail=await ask('Review my commitments');
+    await mail.getByText('Travel plans').click();
+    await turns.nth(7).getByText('Promise',{exact:true}).waitFor();
+    assert.match(await turns.nth(7).innerText(),/Owner unclear/);
+    const review=await ask('Compare two documents');
+    await review.locator('input[type=file]').setInputFiles(['40','60'].map(n=>({name:n+'.txt',mimeType:'text/plain',buffer:Buffer.from('Total GBP '+n+'\n<em>Invoice</em>')})));
+    await review.getByText('Only in 40.txt').waitFor();
+    assert.equal(await review.locator('em').count(),0);
+    const list=await ask('Show my memories');
+    await list.getByText('Forget',{exact:true}).click();
+    await list.getByText(/No saved memories/).waitFor();
+    const performance=await ask('Review my cycling performance');
+    assert.match(await performance.innerText(),/Rides · 5/);
+    const markets=await ask('Explain my portfolio');
+    assert.match(await markets.innerText(),/Sample accounts for 75%/);
+    const related=await ask('Find items related to travel in Notes and Mail');
+    assert.match(await related.innerText(),/Travel checklist/);
+    assert.match(await related.innerText(),/Travel plans/);
+    assert.doesNotMatch(JSON.stringify(calls),/morning rides|Invoice|eggs|tickets|Club ride|travel/i);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});

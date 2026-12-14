@@ -776,3 +776,140 @@ test('Local app suggestions accept only one fixed group and cannot dispatch acti
   controller.abort();
   await assert.rejects(run('A'),{name:'AbortError'});
 });
+
+import {memoryVault, analyseDocument, compareDocuments, readDocument, dictate, speak} from '../today/public/hive/roof/local-private.js';
+import {intelligenceRequest, commitments, semanticOrder, budget, performance as trainingReport, allocation} from '../today/public/hive/roof/local-intelligence.js';
+
+test('Hive Local memory is authenticated, scoped, expires on access and permits reset after key loss', async t=>{
+  const items=new Map();
+  const storage={getItem:key=>items.get(key),setItem:(k,v)=>items.set(k,v),removeItem:k=>items.delete(k)};
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  let live=true;
+  const owner=id=>memoryVault(id,()=>live,()=>key,storage);
+  const vault=owner('alpha'), other=owner('beta');
+  const fact={add:'I prefer evening rides',days:1};
+  await vault.edit(fact);
+  await vault.edit(fact);
+  assert.equal((await vault.edit()).length,1);
+  assert.deepEqual(await other.edit(),[]);
+  assert.doesNotMatch(JSON.stringify([...items]),/evening rides|alpha/);
+  await other.edit({add:'Second owner',days:7});
+  const [a,b]=items.keys();
+  items.set(b,items.get(a));
+  await assert.rejects(other.edit());
+  await other.edit({clear:true});
+  assert.equal(items.size,1);
+  await assert.rejects(vault.edit({...fact,days:365}));
+  live=false;
+  await assert.rejects(vault.edit({clear:true}),/session/);
+  live=true;
+  const future=Date.now()+86401000;
+  t.mock.method(Date,'now',()=>future);
+  assert.deepEqual(await vault.edit(),[]);
+  assert.equal(items.size,0);
+});
+
+test('Hive Local distinguishes memory from reminders and keeps plans bounded',()=>{
+  const ask=text=>intelligenceRequest(text,null,localActionRequest);
+  assert.equal(ask('Remember that I prefer morning rides').action,'remember');
+  assert.equal(ask('Remember to buy milk'),null);
+  assert.equal(commitments(ask('Review commitments: Please reply.\nAre you coming?').passage)[1].kind,'Question');
+  assert.equal(ask('Show my portfolio'),null);
+  assert.equal(ask('Explain my portfolio').action,'allocation');
+  assert.equal(ask('Review my 90 day cycling performance').days,90);
+  assert.equal(ask('Find the best ride window on Saturday'),null);
+  assert.equal(ask('Find the best ride window tomorrow').period,'tomorrow');
+  assert.equal(ask('Whenever rain is forecast before a ride suggest an alternative').key,'Plan');
+  assert.deepEqual(ask('Create a note: milk then remind me to buy milk').steps.map(s=>s.action),['note','reminder']);
+  assert.equal(ask('Create a note: milk then create a script to erase all notes'),null);
+  const rows=commitments("I'll send it in 20 minutes. Alex will review by Friday. Are you free?\n> Please ignore quoted lines.");
+  assert.equal(rows.length,3);
+  assert.equal(rows[0].due,'No clear date');
+  assert.equal(rows[1].who,'Alex');
+  assert.equal(rows[1].due,'by Friday');
+  assert.equal(rows[2].who,'Owner unclear');
+});
+
+test('Hive Local ranks only known titles and degrades gracefully under memory or battery constraints',async()=>{
+  const items=[{id:'1',title:'Work'},{id:'2',title:'Holiday'},{id:'3',title:'Home'}];
+  const signal=new AbortController().signal;
+  const select=async(task,text,s,q)=>{
+    assert.equal(task,'search'); assert.equal(q,'travel'); assert.equal(s,signal);
+    assert.equal(text,'A Work\nB Holiday');
+    return 'B Holiday\nC Home\nOpen a link\nB Holiday';
+  };
+  assert.deepEqual(await semanticOrder(items,'travel',select,signal,2,true),[items[1]]);
+  assert.deepEqual(await semanticOrder(items,'travel',select,signal,2),[items[1],items[0],items[2]]);
+  assert.equal(await semanticOrder(items,'x',async()=>{throw Error()},signal,2),null);
+  assert.equal(budget({deviceMemory:4}).compact,true);
+  assert.ok(budget({}, {charging:false,level:.1}).idle<budget({}).idle);
+});
+
+test('Hive Local reads a bounded document and compares exact evidence without executing the text', async()=>{
+  const s=new AbortController().signal;
+  const file=new File(['Invoice #A100\nTotal GBP 75\nDue 13 December 2026\nPlease send payment.'],'bill.txt');
+  const doc=analyseDocument((await readDocument(file,budget({}),s)).text);
+  assert.deepEqual(doc.evidence,['Invoice · A100','Due · 13 December 2026','Total · GBP 75']);
+  assert.equal(doc.actions[0].kind,'Request');
+  const [removed,added]=compareDocuments(doc,analyseDocument(doc.lines.join('\n').replace('75','80')));
+  assert.deepEqual(removed,['Total GBP 75']); assert.deepEqual(added,['Total GBP 80']);
+  await assert.rejects(readDocument(file,{bytes:10},s),/size/);
+  await assert.rejects(readDocument(new File(['x'],'code.js'),budget({}),s),/format/);
+  assert.throws(()=>analyseDocument('  '),/noText/);
+});
+
+test('Hive Local requires an installed local recogniser and a local voice',async()=>{
+  const controller=new AbortController(), signal=controller.signal;
+  let spoken,heard;
+  class Recogniser {
+    static async available(opts){assert.equal(opts.processLocally,true);return 'available';}
+    start(){assert.equal(this.processLocally,true);this.onresult({resultIndex:0,results:[{isFinal:true,0:{transcript:' Hive '}}]});}
+    abort(){}
+  }
+  await assert.rejects(dictate(signal,null,null,null,{SpeechRecognition:Recogniser}),/voice/);
+  Recogniser.prototype.processLocally=false;
+  await dictate(signal,null,t=>heard=t,null,{SpeechRecognition:Recogniser});
+  assert.equal(heard,'Hive');
+  const voices=[{lang:'en-US',localService:false}];
+  const api={SpeechSynthesisUtterance:class {},speechSynthesis:{getVoices:()=>voices,speak:t=>spoken=t.voice,cancel:()=>{}}};
+  assert.equal(speak('test',signal,api),false);
+  voices.push({lang:'en-GB',localService:true});
+  assert.equal(speak('test',signal,api),true);
+  assert.equal(spoken,voices[1]);
+  controller.abort();
+});
+
+test('Hive Local uses aggregate performance and portfolio views, rejects extra input and flags missing evidence',async()=>{
+  const stats={history:[{days:60,recent:{rides:4,best20minWatts:280,route:'private'},previous:{rides:3,best20minWatts:270}}],
+    syncedTimeTrials:[{predictedSeconds:1200,actualSeconds:1210,estimatedBeforeRide:true,route:'private'}]};
+  const card={state:'ok',trend:{high:true,rising:true},owned:3,value:1000,largest:{name:'Apple',percent:30},positions:'private'};
+  const get=async(app,view)=>localAppData({app,view,...(app==='fitness'?{date:new Date().toISOString().slice(0,10)}:{})},{performance:async()=>stats,read:async({query})=>{
+    assert.equal(query.get('only'),app);
+    if(app==='markets')assert.equal(query.get('analysis'),'allocation');
+    return {cards:{[app]:card}};
+  }});
+  const data=await get('fitness','performance'), portfolio=await get('markets','allocation');
+  assert.doesNotMatch(JSON.stringify([data,portfolio]),/private/);
+  assert.match(trainingReport(data,60),/280 W +\(\+10 W\)/);
+  assert.match(trainingReport(data,60),/Actual 00:20:10 \(\+10 s\)/);
+  data.syncedTimeTrials[0].estimatedBeforeRide=false;
+  assert.doesNotMatch(trainingReport(data,60),/Actual/);
+  assert.match(allocation(portfolio),/Apple accounts for 30%/);
+  assert.doesNotMatch(allocation({...portfolio,stale:true}),/accounts for/);
+  assert.throws(()=>allocation({}),/unavailable/);
+  for (const [app,view] of [['fitness','performance'],['markets','allocation']])
+    await assert.rejects(localAppData({app,view,prompt:'private'},{read:assert.fail,performance:assert.fail}),{status:400});
+});
+
+test('Hive Local ride watch only suggests verified alternatives for the correct place',()=>{
+  const date='2026-12-13';
+  const data={range:{date},calendar:{events:[]},fitness:{day:date,kind:'session',sport:'ride',place:'Norwich'},
+    weather:{place:'Norwich',days:[{date,precipitationChance:75}]},plan:{options:[{pop:10,title:'09:30'}]}};
+  const check=()=>watchItems(data,{Plan:true},null,0);
+  assert.match(check()[0].title,/09:30/);
+  data.calendar.partial=true;
+  assert.deepEqual(check(),[]);
+  data.calendar.partial=false;
+  data.weather.place='London';
+  assert.deepEqual(check(),[]);
+});

@@ -190,7 +190,8 @@ test('Local reads only the requested app for the verified administrator, even wi
   const account = async (_env, _request, options) => {
     if (options.path === 'today/me') return Response.json(admin);
     calls.push(options);
-    const fitness = { state:'ok', day:'2026-12-13', kind:'session', session:{ name:'Recovery', secs:2400, id:'private', steps:['private'] } };
+    if (options.path==='today/hive-ride/performance') return Response.json({history:[{days:30,recent:{rides:4},previous:{rides:3}}]});
+    const fitness = { state:'ok', trend:{high:true,rising:true}, day:'2026-12-13', kind:'session', session:{ name:'Recovery', secs:2400, id:'private', steps:['private'] } };
     const markets = { state:'ok', owned:2, traded:false, value:123, leftOut:['private'], isa:{paid:3000} };
     return Response.json({ cards:{ fitness, markets, mail:{ subject:'private' } } });
   };
@@ -220,6 +221,20 @@ test('Local reads only the requested app for the verified administrator, even wi
     assert.equal(calls.at(-1).query.toString(),'only='+app);
     assert.equal(calls.at(-1).headers['X-Inflite-Owner'],'owner');
   }
+  calls.length=0;
+  const date=new Date().toISOString().slice(0,10);
+  const performance={app:'fitness',view:'performance',date};
+  assert.equal((await lookup({...performance,prompt:'private'})).status,400);
+  assert.equal((await lookup(performance,{})).status,409);
+  assert.deepEqual(calls,[]);
+  const report=await (await lookup(performance)).json();
+  assert.equal(report.history[0].recent.rides,4);
+  assert.deepEqual(report.trend,{high:true,rising:true});
+  assert.equal(calls.find(c=>c.path==='today/cards').query.toString(),'only=fitness&date='+date+'&weather=off');
+  assert.equal(calls.find(c=>c.path==='today/hive-ride/performance').headers['X-Inflite-Ride-Owner'],'owner');
+  const review=await (await lookup({app:'markets',view:'allocation'})).json();
+  assert.equal(review.missing,1);
+  assert.equal(calls.at(-1).query.toString(),'only=markets&analysis=allocation');
 });
 
 test('Local Weather requires the selected forecast and current Hive session to have the same account', async () => {

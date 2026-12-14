@@ -2825,3 +2825,16 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-summary + .local-summary { border-top:1px solid var(--hive-line); padding-top:8px; }
 .hive-app .local-summary button { padding:0; background:transparent; }
 .hive-app .local-summary .local-action-body { line-height:1.5; }
+
+/* Local review controls use the same glass surface as action confirmations. */
+.hive-app .local-action select {
+  width:100%; min-width:0; min-height:44px; padding:0 12px; font:inherit;
+  color:inherit; background:var(--hive-surface); border:1px solid var(--hive-line); border-radius:14px;
+}
+.hive-app .local-summary { min-width:0; display:grid; gap:6px; overflow-wrap:anywhere; }
+.hive-app .local-summary .local-action-button { min-height:44px; padding-inline:8px; text-align:start; }
+.hive-app .local-document { display:grid; min-width:0; gap:8px; overflow-wrap:anywhere; }
+.hive-app .local-document:empty,.hive-app .local-action:empty,.hive-app .local-file[hidden] { display:none; }
+.hive-app #local-dictate[aria-pressed="true"] { color:var(--hive-danger); }
+
+.hive-app .local-action-status.local-progress { color:inherit; font-size:.9em; line-height:1.45; }

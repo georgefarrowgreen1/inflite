@@ -763,6 +763,13 @@ export function createFrame(opts = {}) {
     return {
       ...(app === "hive" ? {
         localAllowed: key => live() && isOn('hive') && opts.localAllowed?.(key) !== false,
+        readPdfText: async (file,pages,signal) => {
+          const {pdfReader}=await import("./files-viewer350.js");
+          const {readPdfText}=await pdfReader();
+          if (!live() || !(mine() || m.host?.visible) || signal.aborted) throw Error("session");
+          return readPdfText(file,pages,signal);
+        },
+        hiveWatch: (key,value) => live() && (mine() || m.host?.visible) ? opts.hiveWatch?.(key,value) : undefined,
         localStore: create => live() && isOn('hive') ? opts.localStore?.(create) : null,
         notificationSummary: () => live() && isOn('hive') && (mine() || m.host?.visible) ? opts.notificationSummary?.() : null,
         openDaySource: app => {
