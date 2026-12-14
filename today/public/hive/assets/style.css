@@ -1611,6 +1611,12 @@ html[data-midnight-lava] .hive-app .hive-sky canvas {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* The shell's reduced-motion duration still starts a height transition
+     for a frame. Keyboard layout must follow the visual viewport immediately. */
+  html.ifl-fill #in:has(> #views > #m-hive:not([hidden])),
+  .hive-app {
+    transition: none !important;
+  }
   .hive-app * {
     scroll-behavior: auto !important;
     animation: none !important;
