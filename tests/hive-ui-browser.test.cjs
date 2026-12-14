@@ -571,7 +571,12 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
     assert.ok(restingBottom <= (await dock.boundingBox()).y, 'the resting composer clears the dock');
     await prompt.fill('First line\nSecond line\nThird line');
     assert.ok((await prompt.boundingBox()).height > 44, 'longer drafts can still expand');
-    await prompt.fill('An unfinished question');
+    await prompt.fill('An unfinished question '.repeat(4));
+    assert.ok((await prompt.boundingBox()).height > 44, 'soft wrapping expands without explicit line breaks');
+    // Wide system fonts can wrap the same sentence at 390px. Check the
+    // return to a single row with a short draft on all supported fonts.
+    const draft = 'Unsent question';
+    await prompt.fill(draft);
     await checkLine();
     await page.evaluate(() => {
       // Opening a keyboard can change the layout viewport without changing the physical screen.
@@ -618,7 +623,7 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
     // WebKit restores dvh on a later frame than the dock's visibility change.
     await page.waitForFunction(resting => Math.abs(document.querySelector('#composer').getBoundingClientRect().bottom - resting) <= 1,
       restingBottom, { timeout: 2000 });
-    assert.equal(await prompt.inputValue(), 'An unfinished question');
+    assert.equal(await prompt.inputValue(), draft);
   } finally { await t.close(); }
 });
 
@@ -3160,7 +3165,7 @@ test('Hive Local downloads over 4G without extra prompts and cleans up unused to
     });
     const sheet=await openNativeTool(t,'local');
     await p.locator('#local-manage').click();
-    assert.ok(await p.locator('[data-pack=tone][data-operation=remove]').isVisible());
+    await p.locator('[data-pack=tone][data-operation=remove]').waitFor({state:'visible',timeout:4000});
     await p.locator('#local-cleanup').check();
     await p.locator('[data-pack=meaning]').click();
     assert.ok(await p.locator('#local-install').isEnabled());
@@ -3171,8 +3176,8 @@ test('Hive Local downloads over 4G without extra prompts and cleans up unused to
     await closeTool(sheet);
     const reopened=await openNativeTool(t,'local');
     await p.locator('#local-manage').click();
-    assert.ok(await p.locator('[data-pack=tone][data-operation=get]').isVisible());
-    assert.ok(await p.locator('[data-pack=spelling][data-operation=remove]').isVisible());
+    await p.locator('[data-pack=tone][data-operation=get]').waitFor({state:'visible',timeout:4000});
+    await p.locator('[data-pack=spelling][data-operation=remove]').waitFor({state:'visible',timeout:4000});
     await p.locator('#local-enabled').uncheck();
     await p.locator('#local-home').click();
     assert.ok(await p.locator('#local-enable').isVisible());
@@ -3226,7 +3231,9 @@ test('Hive Local background writing survives sheet close and stops on pause, off
     assert.equal(await p.evaluate(()=>window.downloads.length),0);
     await box.check();
     await p.locator('[data-pack=writing][data-operation=pause]').waitFor({timeout:4000});
-    assert.match(await p.locator('#local-background-info').innerText(),/32%/);
+    // Pause appears as soon as the transfer is queued. Wait for the
+    // worker's progress message to reach the management sheet as well.
+    await p.locator('#local-background-info').filter({hasText:/32%/}).waitFor({timeout:4000});
     await closeTool(sheet);
     assert.deepEqual(await p.evaluate(()=>window.downloads.map(w=>[w.path,w.id,!!w.stopped])),[['/hive/local/download.js','writing',false]]);
     await manage();

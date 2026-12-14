@@ -5316,3 +5316,52 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
     assert.deepEqual(errors,[]);
   } finally { await ctx.close(); }
 });
+
+test('Hive 6 Today checks use only opted-in sources and tapping a goal prefills a private draft',async()=>{
+  const apps={hive:true,mail:true,fitness:true,calendar:true,weather:true};
+  const reads=[],writes=[],owner='hive-today-account';
+  const {page,ctx,errors}=await open({width:390,scheme:'dark',initialPath:'/?os=1#settings=hive',waitForDay:false,
+    viewApps:apps,hubApps:apps,answer:{...day,at:Date.parse('2026-12-13T12:00:00Z')},
+    beforeNavigate:async page=>{
+      await page.addInitScript(()=>localStorage.setItem('inflite-hive-local-preferences',JSON.stringify({automatic:false})));
+      await page.route('**/hive/api/**',route=>{
+        const req=route.request(),path=new URL(req.url()).pathname.slice('/hive/api/'.length);
+        const reply=json=>route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json});
+        if(path==='local/data'){
+          const data=req.postDataJSON();
+          reads.push(data);
+          if(data.app==='fitness')return reply({state:'ready',week:{recent:{rides:3,hours:4},previous:{rides:2,hours:3}}});
+          return reply({state:'ready',items:[{id:'mail-a',title:'Private subject'}]});
+        }
+        if(req.method()!=='GET')writes.push(path);
+        return reply(({
+          health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false}},
+          session:{owner,signedIn:true,available:true},repositories:{repositories:[]},environments:{environments:[]},
+          conversations:{conversations:[]},'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},
+        })[path]||{});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(9000);
+    const panel=page.locator('[data-panel=hive]');
+    await panel.waitFor();
+    await page.evaluate(async owner=>{
+      const {goalBook}=await import('/hive/roof/local-goals.js');
+      await goalBook(owner,()=>true).create({title:'An encrypted goal'});
+    },owner);
+    for(const watch of ['Focus','Week','Late'])await panel.locator('[data-choice=monitor'+watch+']').check();
+    await page.evaluate(()=>{location.hash=''});
+    await page.locator('#insights .di-copy').getByText('Mail may need a reply').waitFor();
+    await page.locator('#insights button.di-main').click();
+    const cards=page.locator('#insights .di-item');
+    await cards.getByText(/waiting over 48 hours/).waitFor();
+    await cards.getByText(/3 rides · 4 h in 7 days/).waitFor();
+    assert.deepEqual(reads.map(r=>r.app+' '+r.view).sort(),['fitness performance','mail waiting']);
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/encrypted goal|Private subject/);
+    await cards.getByText(/An encrypted goal/).click();
+    await page.waitForFunction(()=>document.querySelector('#prompt')?.value==='Show my goals');
+    assert.equal(await page.locator('.hive-app [data-device]').count(),0);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
+});
