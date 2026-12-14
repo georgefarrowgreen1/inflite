@@ -67,11 +67,11 @@ test('reopening a native app resumes its last native section and preserves its o
   const t = await open(); try {
     await t.page.locator('.ws-dock-button[aria-label="Fitness"]').click(); await waitNative(t);
     await t.page.getByRole('textbox', {name:'fitness draft',exact:true}).fill('native draft');
-    await t.page.evaluate(() => T.stats.fitness.fw.nav.section('activities'));
-    await t.page.waitForFunction(() => T.F.route.app === 'fitness' && T.F.route.key === 'activities');
+    await t.page.evaluate(() => T.stats.fitness.fw.nav.section('you'));
+    await t.page.waitForFunction(() => T.F.route.app === 'fitness' && T.F.route.key === 'you');
     await t.page.locator('.ws-dock-button[aria-label="Weather"]').click(); await waitNative(t,'weather');
     await t.page.locator('.ws-dock-button[aria-label="Fitness"]').click(); await waitNative(t);
-    assert.equal(await t.page.evaluate(() => T.F.route.key),'activities');
+    assert.equal(await t.page.evaluate(() => T.F.route.key),'you');
     assert.equal(await t.page.getByRole('textbox', {name:'fitness draft',exact:true}).inputValue(),'native draft');
     assert.equal(await t.page.evaluate(() => T.stats.fitness.mounts),1); await t.clean();
   } finally { await t.ctx.close(); }
