@@ -42,7 +42,7 @@ export const REGISTRY = fz({
     entry: "/fitness/roof/fitness.js",
     connector: "/fitness/roof/connector.js",
     css: fz(["/fitness/roof/fitness.css", "/fitness/roof/fxviews.css"]),
-    sections: secs([["today", "Today"], ["training", "Training"], ["activities", "Activities"], ["routes", "Routes"], ["progress", "Progress"]]),
+    sections: secs([["today", "Today"], ["training", "Training"], ["activities", "Activities"], ["social", "Social"], ["routes", "Routes"], ["progress", "Progress"]]),
     aliases: fz({ plan: "today", day: "today", offer: "today", settings: "today", act: "activities" }),
   }),
   mail: fz({
