@@ -146,7 +146,7 @@ export function localActionRequest(raw, prior, now = new Date()) {
     return {...draft,title:text.replace(/^(?:call it|rename (?:it|that) to|change (?:the |its )?title to) /i,""),revision:true};
   if (draft?.ambiguous && /^(?:am|pm)$/i.test(change)) {
     const revised = timing("at " + draft.ambiguous + change, now, draft.day);
-    return action(draft.app,draft.action,{...revised,revision:true,title:draft.title,body:draft.body,repeat:draft.repeat,query:draft.query,minutes:draft.minutes});
+    return action(draft.app,draft.action,{...revised,apps:draft.apps,revision:true,title:draft.title,body:draft.body,repeat:draft.repeat,query:draft.query,minutes:draft.minutes});
   }
   const bareTime = /^\d{1,2}(?::[0-5]\d)?(?: ?[ap]m)?(?:$| (?:today|tomorrow|tonight|on |\w+day))/i.test(change) ? "at "+change : change;
   if (prev && ["reminder","event","note","mail","person","checklist","complete","reschedule"].includes(prev.action) && /^(?:cancel|stop|no|never ?mind|discard)(?: it| that| this| the draft)?$/i.test(text))
@@ -154,7 +154,7 @@ export function localActionRequest(raw, prior, now = new Date()) {
   if (draft && /^(?:yes|ok|yes please|do it|confirm)$/i.test(text)) return {...draft,revision:true};
   if (draft && when.test(bareTime) && !timing(bareTime,now).title) {
     const revised = timing(bareTime,now,draft.day);
-    return action(draft.app,draft.action,{...revised, revision:true, title:draft.title, body:draft.body, repeat:revised.repeat || draft.repeat,query:draft.query,minutes:draft.minutes});
+    return action(draft.app,draft.action,{...revised,apps:draft.apps, revision:true, title:draft.title, body:draft.body, repeat:revised.repeat || draft.repeat,query:draft.query,minutes:draft.minutes});
   }
   if (follow && (!follow[1] || when.test(follow[1]) && !timing(follow[1],now).title)) {
     const previousText = simple(prior?.prompt || "").replace(/^(?:i (?:need|have|must) to |don't let me forget to |i must |i should )/i,"").replace(reminder,"");
@@ -245,7 +245,11 @@ export function localEditors({active,allowed,system,organiseStore,findRows,runIn
         const recurrence = frequency.includes(input.repeat) ? {frequency:input.repeat,timezone:zone()} : null;
         const result = await store.create({title:input.title,notes:"",dueAt:input.dueAt,
           notify:true,recurrence,files:[],source:null});
-        return {app,queued:result.pending};
+        const pending=()=>store.queued().some(item=>item.id===result.id && item.state==="queued" && item.type==="create");
+        return {app,queued:result.pending,pending,async undo(){
+          if (!active() || !allowed(app) || !allowed("drafts") || !pending()) return false;
+          return store.discard(result.id);
+        }};
       }
       if (!["notes","people","calendar"].includes(app)) return false;
       const store = await organiseStore(app);
@@ -393,17 +397,18 @@ function additionalRequest(text,prev,now) {
 // Each starter is an editable example. Selecting one never reads records,
 // sends a prompt or commits a draft.
 export const examples = {
+  hive:["Show my memories","Using my preferences, ","Find items related to travel in Notes and Mail","Remember that ","Show automations","Review a document","Compare two PDFs","Review commitments: "],
   today:["Brief me on today","Show my weather and calendar tomorrow"],
   reminders:["Remind me to ","Complete my reminder ","Reschedule my reminder "],
   notes:["Create a note: ","Create a shopping list with ","Find notes about "],
   calendar:["What’s on my calendar tomorrow?","Schedule "],
   people:["Add contact ","Find contacts named "],
-  mail:["Which emails need a reply?","Draft an email saying ","Find mail from "],
+  mail:["Review my commitments","Which emails need a reply?","Draft an email saying ","Find mail from "],
   files:["Find files for ","Find invoices in Mail and Files"],
   chats:["Find messages about ","Open friend requests"],
-  fitness:["When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
+  fitness:["Find the best ride window tomorrow","Review my cycling performance","When can I ride tomorrow?","Open Race Centre","Check my saved route weather"],
   weather:["What’s the weather like tomorrow?","Open radar","Show weather warnings"],
-  markets:["How is my portfolio doing?","Review ISA","Review income"],
+  markets:["Explain my portfolio","How is my portfolio doing?","Review ISA","Review income"],
   notifications:["Show my notifications","Open notifications settings"],
   settings:["Open Hive settings","Open Fitness settings"],
 };

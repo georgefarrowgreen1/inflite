@@ -1,6 +1,10 @@
 # Hive workspace and deployment
 
-## Hive Local 4.6.0
+## Hive Local 5.0.0
+
+[Local capabilities and examples](../hive/quality/local/README.md#try-hive-local-5) cover approved preferences, action plans, exercise windows, document and commitment review, title search and voice. The browser loads the private helpers and PDF text reader on demand. Model and document results cannot enter the action parser as commands. Users explicitly select a result to prepare a draft.
+
+The performance lookup reads the account’s cycling summary and dated Fitness card with weather disabled. The portfolio lookup asks the companion account service for a single Markets card with `analysis=allocation`. Deploy the companion projection before the shell for holding weights. An older account service can still return the portfolio total and movers. Neither lookup sends chat history to an inference provider.
 
 [Actions in Local chat](../hive/quality/local/README.md#actions-in-local-chat) use the signed-in shell’s workspace providers. The browser parses the owner’s request into a known action. Model output can supply draft text or rank examples. Only an explicit control can start a write. The shell checks the active account, the current view, the relevant app and draft permissions again before queuing the change. Reminder edits re-read the selected record and check its version, status and outstanding changes. The existing reminder and organiser queues handle sync and conflict review.
 

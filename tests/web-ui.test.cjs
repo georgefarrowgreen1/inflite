@@ -20,7 +20,7 @@ before(async () => {
       const file = resolve(publicDir, '.' + (path === '/' ? '/index.html' : path));
       if (!file.startsWith(publicDir + '/')) throw new Error('outside public');
       const body = await readFile(file);
-      const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' }[extname(file)] || 'application/octet-stream';
+      const type = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' }[extname(file)] || 'application/octet-stream';
       const headers = { 'Content-Type': type };
       if (extname(file) === '.html') {
         const policy = await readFile(resolve(publicDir, '_headers'), 'utf8');
@@ -4908,7 +4908,8 @@ test('Hive Local permissions and opted-in Today changes survive a return visit w
     const panel=page.locator('[data-panel=hive]');
     await panel.waitFor();
     const controls=panel.locator('[data-device=hive]');
-    assert.equal(await controls.count(),18);
+    assert.equal(await controls.count(),19);
+    assert.equal(await panel.locator('[data-choice=monitorPlan]').isChecked(),false);
     for (const app of ['chats','files'])assert.equal(await panel.locator('[data-choice='+app+']').count(),1);
     assert.equal(await panel.locator('[data-choice=monitorMail]').isChecked(),false);
     assert.equal(await panel.locator('[data-choice=briefing]').isChecked(),false);
@@ -5240,11 +5241,36 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
       await last.getByRole('button',{name:'Add reminder',exact:true}).click();
       await last.getByText(/Queued in Reminders/).waitFor();
       assert.equal(saves.length,7);
+      await send('Remind me to undo this in an hour');
+      const queued=page.locator('[data-device]').last();
+      await queued.getByRole('button',{name:'Add reminder',exact:true}).click();
+      await queued.getByText('Undo queued reminder').click();
+      await queued.getByText('Removed from the reminder queue.').waitFor();
       const reconnect=page.waitForResponse(r=>r.url().endsWith('/api/system/actions') && r.request().method()==='POST');
       await ctx.setOffline(false);
       await reconnect;
       assert.equal(saves.length,8);
       assert.equal(saves.at(-1).title,'stretch');
+      await send('Review a document');
+      const stream='BT /F1 14 Tf 10 150 Td (Invoice 123 Total GBP 45) Tj ET';
+      const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream'];
+      let pdf='%PDF-1.4\n';const offsets=[];
+      for(const [i,value] of objects.entries()){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+value+'\nendobj\n';}
+      const xref=pdf.length;
+      pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('');
+      pdf+='trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+      const file=page.locator('[data-device]').last();
+      await file.locator('input[type=file]').setInputFiles({name:'Bill.pdf',mimeType:'application/pdf',buffer:Buffer.from(pdf)});
+      await file.getByText(/Total · GBP 45/).waitFor();
+      if (process.env.HIVE_DOC_SHOT) {
+        await page.locator('.ifl-toast').waitFor({state:'detached',timeout:9000});
+        await page.screenshot({path:process.env.HIVE_DOC_SHOT});
+      }
+      await send('Whenever rain is forecast before a ride suggest an alternative');
+      await page.locator('[data-device]').last().getByRole('button',{name:'Turn on',exact:true}).click();
+      await page.waitForFunction(()=>Object.entries(localStorage).some(([k,v])=>k.endsWith(':hive:monitorPlan')&&v==='true'));
       assert.deepEqual(writes,[]);
       assert.deepEqual(errors,[]);
       return;

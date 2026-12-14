@@ -1,5 +1,6 @@
 // Hive uses the same glyph paths as the InFlite header.
 const glyphPaths = {
+  mic: '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/>',
   device: '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2 6m2-6V5m0 6h-6"/>',
@@ -55,6 +56,7 @@ export function hiveMarkup() {
   <label class="sr-only" for="prompt">Message Hive</label><textarea id="prompt" rows="2" maxlength="12000" placeholder="Message Hive…" autocomplete="off"></textarea>
   <div class="composer-bottom"><div class="composer-controls">
     <button id="composer-options" type="button" class="quiet-button composer-options" data-open="task-options" aria-haspopup="dialog" aria-label="Conversation context">${glyph("plus")}<span id="composer-context-label">Context</span></button>
+    <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
   </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p><button id="background-answer" class="text-button" type="button" hidden>${glyph("clock")}Run in background</button><button id="parallel-research" class="text-button" type="button" hidden>Research in parallel</button><button id="connect-provider" class="text-button" type="button" data-open="settings" hidden>Connect provider</button><p id="coding-feedback" class="field-feedback" role="status"></p></div>
 </form></main>

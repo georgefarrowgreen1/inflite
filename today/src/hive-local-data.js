@@ -109,20 +109,45 @@ async function organisation(body, read) {
   return {state:'ready',items,more:!!result.cursor};
 }
 
-export async function localAppData(body, { read, send, signal, mailbox }) {
+export async function localAppData(body, { read, send, signal, mailbox, performance }) {
   if (!body || typeof body !== 'object') invalid();
   const { app } = body;
   if (app === 'mail') return mailData(body, mailbox);
   if (['people','notes','reminders'].includes(app)) return organisation(body, read);
   const query = new URLSearchParams({only:app});
+  const report = app === 'fitness' && keys(body,'app','date','view') && body.view==='performance';
   const dated = app === 'fitness' && keys(body,'app','date','weather');
-  if (dated) {
-    if (typeof body.weather !== 'boolean' || typeof body.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(body.date) ||
+  if (dated || report) {
+    if ((dated && typeof body.weather !== 'boolean') || typeof body.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(body.date) ||
         !Number.isFinite(Date.parse(body.date)) || Date.parse(body.date)<Date.now()-2*864e5 || Date.parse(body.date)>Date.now()+7*864e5) invalid();
     query.set('date',body.date);
     if (!body.weather) query.set('weather','off');
   }
   const card = async () => (await read({ path: 'today/cards', query }, 65536))?.cards?.[app];
+  if (keys(body,'app','view') && app==='markets' && body.view==='allocation') {
+    query.set('analysis','allocation');
+    const data=await card();
+    if (data?.state==='empty') return {state:'ready',owned:0};
+    if (data?.state!=='ok') return unavailable;
+    const mover=r=>r && {name:label(r.name),change:number(r.change)};
+    const percent=number(data.largest?.percent);
+    return {state:'ready',owned:number(data.owned),value:number(data.value),traded:data.traded===true,
+      change:number(data.change),pct:number(data.pct),top:mover(data.top),low:mover(data.low),
+      stale:!!data.stale,missing:data.leftOut?.length||0,
+      largest:percent>0 && percent<=100 && label(data.largest.name) ? {name:label(data.largest.name),percent}:null};
+  }
+  if (report) {
+    const [stats,fit]=await Promise.all([performance(),card()]);
+    if (!Array.isArray(stats?.history)) return unavailable;
+    const statsFor=r=>({rides:number(r?.rides),hours:number(r?.hours),best20minWatts:number(r?.best20minWatts),
+      estimatedCriticalPowerW:number(r?.estimatedCriticalPowerW),ridesWithPower:number(r?.ridesWithPower),
+      confidence:label(r?.confidence),steadyWattsPerBpm:number(r?.steadyWattsPerBpm)});
+    return {state:'ready',truncated:stats.truncated===true,trend:{high:fit?.trend?.high===true,rising:fit?.trend?.rising===true},
+      history:stats.history.filter(w=>[30,60,90].includes(w?.days)).slice(0,3).map(w=>({days:w.days,recent:statsFor(w.recent),previous:statsFor(w.previous)})),
+      syncedTimeTrials:(Array.isArray(stats.syncedTimeTrials)?stats.syncedTimeTrials:[]).slice(0,3).map(r=>({
+        startUTC:label(r?.startUTC),distanceMetres:number(r?.distanceMetres),goalSeconds:number(r?.goalSeconds),
+        predictedSeconds:number(r?.predictedSeconds),actualSeconds:number(r?.actualSeconds),estimatedBeforeRide:r?.estimatedBeforeRide===true}))};
+  }
   if (app === 'weather') return weather(body, card, { send, signal });
   if (app === 'calendar') return calendar(body, read);
   if (!['fitness', 'markets'].includes(app) || (!dated && !keys(body, 'app'))) invalid();

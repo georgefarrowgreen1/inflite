@@ -22,14 +22,14 @@ export async function createActionsStore(F,client,{activity,onSaved,onReview}={}
   }}finally{running=false;emit()}
  }
  async function enqueue(type,body,action){
-  if(!live())throw new DOMException('Released','AbortError');if(!store)throw Error('This browser could not keep the reminder safely. Try again before closing this page.');
-  if(action?.pending)throw Error('Let the pending change finish before editing this reminder.');
+  if(!live())throw new DOMException('Released','AbortError');if(!store)throw Error('Reminder storage unavailable.');
+  if(action?.pending)throw Error('Wait for the pending reminder change.');
   const presented=F.route,id=operationId(),intent={id,kind:'action',type,body,operationId:id,actionId:action?.id||null,version:action?.version||null,createdAt:Date.now(),state:'queued',error:''};
   // Serialize acknowledgement against other local edits and sign-out.
   serial=serial.catch(()=>{}).then(async()=>{await store.put(intent);if(live()){pending.set(id,intent);presentations.set(id,presented);emit();note(intent)}});await serial;if(!live())throw new DOMException('Released','AbortError');pump();return {pending:true,id:action?.id||id};
  }
- async function retry(id,{version,body}={}){const intent=pending.get(id);if(!live()||!intent||!['failed','conflict'].includes(intent.state))return;const next={...intent,state:'queued',error:'',...(version?{version,operationId:operationId()}:{}),...(body?{body,operationId:operationId()}:{})};await store?.put(next);if(live()&&pending.get(id)===intent){pending.set(id,next);emit();pump()}}
- async function discard(id){const intent=pending.get(id);if(!live()||!intent||intent.state==='running')return;await store?.remove(id);if(live()){pending.delete(id);emit()}}
+ async function retry(id,{version,body}={}){const intent=pending.get(id);if(!live()||!intent||!['failed','conflict'].includes(intent.state))return;const next={...intent,state:'queued',error:'',...(version?{version,operationId:operationId()}:{}),...(body?{body,operationId:operationId()}:{})};await store?.put(next);if(live()&&pending.get(id)===intent&&intent.state!=='removing'){pending.set(id,next);emit();pump()}}
+ async function discard(id){const intent=pending.get(id),state=intent?.state;if(!live()||!['queued','failed','conflict'].includes(state))return;intent.state='removing';try{await store.remove(id)}catch(e){intent.state=state;throw e}if(live()){pending.delete(id);presentations.delete(id);emit();return true}}
  const online=()=>{for(const i of pending.values())if(i.state==='failed'&&(!i.statusCode||[408,502,503].includes(i.statusCode))){i.state='queued';i.error=''}pump()};window.addEventListener('online',online,{signal:F.signal});
  F.signal.addEventListener('abort',()=>{gone=true;store?.close();items.clear();pending.clear();listeners.clear()},{once:true});queueMicrotask(pump);
  return {load,get,snapshot,create:body=>enqueue('create',body),update:(action,patch)=>enqueue('update',patch,action),retry,discard,

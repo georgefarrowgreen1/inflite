@@ -32,11 +32,11 @@ function beginWork(release) {
   if (idleWorker && idleWorker !== release) idleWorker();
   idleWorker = null;
 }
-function keepWarm(release) {
+function keepWarm(release,delay=90000) {
   if (document.hidden) return release();
   beginWork(release);
   idleWorker = release;
-  return setTimeout(release, 90000);
+  return setTimeout(release, delay);
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.hidden) idleWorker?.(); });
@@ -471,7 +471,7 @@ export function createLocalChat() {
         }
         signal.throwIfAborted();
         const review = reviewLocalAnswer(input.task, input.text, result.text);
-        idle = keepWarm(release);
+        idle = keepWarm(release,input.idle);
         const notes = [
           result.partial && "Partial reply. Ask for a shorter answer.",
           result.omitted && "The previous exchange was too long to include.",
@@ -493,10 +493,10 @@ export function createLocalChat() {
 
 // A brief, isolated selection. Reuse the installed Search & highlights
 // weights and the same cross-tab lock. Never start a download here.
-export async function selectLocalLines(task,text,signal) {
+export async function selectLocalLines(task,text,signal,query) {
   signal.throwIfAborted();
   if (!preferences().enabled || !preferences().lookups || !window.caches || !navigator.locks ||
-      !['digest','topics'].includes(task) || !text || text.length>maxInput) return null;
+      !['digest','topics','search','highlights'].includes(task) || !text || text.length>maxInput) return null;
   const pack=packs.meaning;
   if (!await entry(pack)) {
     // A device with just Writing installed can still rank a preview. As
@@ -510,11 +510,12 @@ export async function selectLocalLines(task,text,signal) {
   }
   return exclusive(pack,async()=>{
     signal.throwIfAborted();
+    beginWork();
     const engine=new Worker('/hive/local/engine.js',{type:'module'});
     try {
       await exchange(engine,{load:pack.id},'ready',signal);
       signal.throwIfAborted();
-      return (await exchange(engine,{task,text},'result',signal)).text;
+      return (await exchange(engine,{task,text,query},'result',signal)).text;
     } catch (error) {
       if (error.message==='integrity') await removed(pack);
       throw error;

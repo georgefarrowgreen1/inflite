@@ -59,3 +59,38 @@ export function openDocument({ blob, ui, sheet, current, close, stage, controls,
     Promise.resolve(loading?.destroy()).catch(()=>{});
   }};
 }
+
+// Text layer only. Keep the same restricted PDF engine as Files. Never
+// render embedded forms, external links, attachments or document scripts.
+export async function readPdfText(file, maxPages, signal) {
+  const data=new Uint8Array(await file.arrayBuffer());
+  signal.throwIfAborted();
+  engine.GlobalWorkerOptions.workerSrc='/roof/vendor/pdfjs/pdf.worker.mjs';
+  const job=engine.getDocument({data,isEvalSupported:false,enableXfa:false,useWasm:false,disableFontFace:true,
+    useWorkerFetch:false,isOffscreenCanvasSupported:false,isImageDecoderSupported:false,maxImageSize:4000000});
+  const stop=()=>{void job.destroy().catch(()=>{});};
+  job.onPassword=stop;
+  signal.addEventListener("abort",stop,{once:true});
+  try {
+    const pdf=await job.promise;
+    let text="";
+    for(let i=1;i<=Math.min(maxPages,pdf.numPages);i++) {
+      signal.throwIfAborted();
+      const page=await pdf.getPage(i);
+      const stream=page.streamTextContent().getReader();
+      try {
+        while (text.length<30000) {
+          const chunk=await stream.read();
+          if (chunk.done) break;
+          for (const item of chunk.value.items) {
+            if (item.str) text+=item.str+(item.hasEOL?"\n":" ");
+            if (text.length>=30000) break;
+          }
+        }
+      } finally {await stream.cancel().catch(()=>{});page.cleanup();}
+      if (text.length>=30000) return {text:text.slice(0,30000),partial:true};
+      text+="\n";
+    }
+    return {text,partial:pdf.numPages>maxPages};
+  } finally {signal.removeEventListener("abort",stop);stop();}
+}
