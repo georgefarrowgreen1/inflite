@@ -1,5 +1,5 @@
 // Owner-fenced private JSON. This module contains no app content or global cache.
-export const operationId=()=>crypto.randomUUID().replace(/-/g,'');
+export const operationId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 export function createSystemClient(F,{prefix='/api/system/',ownerHeader='X-Inflite-Owner',responseLimit=512*1024}={}){
  const owner=(F.session.view?.user?.id||F.session.user?.id);
  const live=()=>!!owner&&!F.signal.aborted&&(F.session.view?.user?.id||F.session.user?.id)===owner;
@@ -27,3 +27,22 @@ export async function planCalendarDraft(F, organiseStore, current, { title, desc
     F.nav.go('/calendar/#item=' + id);
     return true;
   }
+
+export const isRecordApp = app => ['people', 'notes', 'calendar'].includes(app);
+
+// A read-only account request. Typing never starts an editor, offline journal or write pump.
+export async function searchRecords(F, app, q, lease, store) {
+  if (!isRecordApp(app) || !lease.current()) return { status: 'disabled', entries: [] };
+  const client = createSystemClient(F, { prefix: '/api/organise/' });
+  const { records } = await client.request('list', { method: 'POST', body: { kind: app, q, limit: 20, ...(app==='calendar' && lease.range) }, ...lease });
+  const entries = records.flatMap(record => {
+    const local = store?.view(record.id);
+    const item = local?.pending ? local : record;
+    if (item.deleted || item.kind !== app || !/^[a-f0-9]{32}$/.test(item.id)) return [];
+    const time = app==='calendar' && (item.allDay ? item.startDate+' · All day' :
+      Number.isFinite(item.start) && new Date(item.start).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}));
+    const sub = [time,item.matchPreview || item.preview].filter(Boolean).join(' · ');
+    return [{ title: item.title, sub, recordId: item.id }];
+  });
+  return { status: 'ready', entries };
+}

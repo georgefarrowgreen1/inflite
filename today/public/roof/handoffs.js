@@ -42,9 +42,9 @@ export function createHandoffs(F, { available, deliver, now = Date.now, timeoutM
           const parse = app === "hive" || target === "hive" ? (await import("../hive/roof/handoffs.js")).handoffPayload : handoffPayload;
           if (!ready()) return { ok: false, cancelled: true };
           const payload = parse(app, target, kind, value);
-          if (!payload) return { ok: false, error: "That app cannot use this item." };
-          r = record = { token: crypto.randomUUID(), app, source: requester, target, kind, payload, controller: new AbortController(), expires: now() + 60000 };
-          const result = await Promise.race([Promise.resolve().then(() => deliver(target, r.token, { signal: r.controller.signal, current: () => valid(r) })), new Promise(resolve => { timer = setTimeout(() => { r.controller.abort(); resolve({ ok: false, error: "The app timed out. Try again." }); }, timeoutMs); })]);
+          if (!payload) return { ok: false, error: "Unsupported item." };
+          r = record = { token: crypto.getRandomValues(new Uint32Array(4)).join("-"), app, source: requester, target, kind, payload, controller: new AbortController(), expires: now() + 60000 };
+          const result = await Promise.race([Promise.resolve().then(() => deliver(target, r.token, { signal: r.controller.signal, current: () => valid(r) })), new Promise(resolve => { timer = setTimeout(() => { r.controller.abort(); resolve({ ok: false, error: "Timed out. Try again." }); }, timeoutMs); })]);
           return live() && !r.controller.signal.aborted ? result : { ok: false, cancelled: true };
         } catch { return { ok: false, error: "Couldn’t finish. Try again." }; }
         finally { clearTimeout(timer); if (r) { r.controller.abort(); if (record === r) record = null; } }

@@ -434,3 +434,10 @@ export const PICTURES = /^image\/(png|jpeg|gif|webp|avif|heic|bmp)$/;
 
 // a thread id as an address may carry it (receive.js: crypto.randomUUID(); the router's [\w-]{1,40})
 export const idOk = (id) => typeof id === "string" && /^[\w-]{1,64}$/.test(id);
+
+// Match the address, never the display name or quoted body text.
+export function hasParticipant(thread,address) {
+  if (!address || thread.trashed || thread.draft) return false;
+  return [thread.from,...(thread.people||[]),...(thread.latest?.to||[]),...(thread.latest?.cc||[])]
+    .some(person=>person?.email?.toLowerCase()===address);
+}

@@ -79,6 +79,8 @@ function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
         fw.workspace = { active: () => true, changed() {}, provide: provider => { window.__workspaceRun=provider.run; return () => {}; },
           handoffs: { take: token => token === "race" ? {kind:"race-question"} : null, send: async (app, kind, payload) => { window.__runHandoffs.push({ app, kind, payload }); return { ok: true }; } } };` : ''}
       const hive = mount(root, fw);
+      window.fixtureHiveBusy = () => hive.busy();
+      window.fixtureHiveFlush = () => hive.flush();
       window.fixtureHiveSettings = page => hive.settingsPanel(fw, () => true, page);
       async function show(key, arg) {
         fw.sheet.closeAll();
@@ -2713,7 +2715,11 @@ test('Race Centre opens an editable question with no consent or automatic submis
 async function localFixture(width, connected = false) {
   const t = await open({ native: true, wallpaper: true, shellLayout: true, width, height: 844,
     mobile: width < 600, fixture: { connected } });
-  await t.page.evaluate(async () => {
+  await installFakeWorker(t.page);
+  return t;
+}
+async function installFakeWorker(page) {
+  await page.evaluate(async () => {
     const { packs } = await import('/hive/roof/local-model.js');
     const { cacheName, touch } = await import('/hive/roof/local-storage.js');
     window.localCalls = [];
@@ -2733,8 +2739,221 @@ async function localFixture(width, connected = false) {
       }
     };
   });
-  return t;
 }
+
+async function reloadHive(page) {
+  await page.reload();
+  await page.locator('[data-hive-ready="true"]').waitFor();
+}
+async function enableWriting(page) {
+  await page.evaluate(async () => {
+    const {model} = await import('/hive/roof/local-model.js');
+    const {cacheName,touch} = await import('/hive/roof/local-storage.js');
+    await touch(model,await caches.open(cacheName(model)));
+    dispatchEvent(new Event('hive-local-catalog'));
+  });
+  await page.locator('[data-chat-mode=local]:visible').click();
+  await page.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+}
+
+test('Hive Local recovery keeps the latest draft private, bound to the account and clearable', async () => {
+  const t=await localFixture(390,true), p=t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const text='Private 🐝 draft\n  with spaces ';
+    await p.locator('#prompt').fill('older edit');
+    await p.locator('#prompt').fill(text);
+    assert.equal(await p.evaluate(async()=> (await window.fixtureHiveFlush()).lost),1);
+    const saved=await p.evaluate(()=>[sessionStorage.getItem('ifl:hive:resume:v1'),JSON.stringify(localStorage)]);
+    assert.ok(saved[0]);
+    assert.doesNotMatch(JSON.stringify(saved),/Private|older edit|draft|with spaces/);
+    await p.evaluate(()=>localStorage.setItem('inflite-hive-chat-mode','web'));
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),text);
+    assert.equal(await p.locator('[data-chat-mode=local]:visible').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    await p.locator('#prompt').fill('');
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
+    await p.locator('#prompt').fill('Web draft must not be saved here');
+    await p.evaluate(()=>window.fixtureHiveFlush());
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    await p.locator('#prompt').fill(text);
+    await p.evaluate(()=>window.fixtureHiveFlush());
+    t.fixture.owner='owner-b';
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local recovery handles Auto, honours the original thread and expires after 30 minutes',async()=>{
+  const t=await open({native:true,conversation:'alpha',width:390,height:844,mobile:true}),p=t.page;
+  p.setDefaultTimeout(7000);
+  try {
+    await enableWriting(p);
+    await p.locator('[data-chat-mode=auto]:visible').click();
+    const draft='Make this friendlier: Please confirm the new time.';
+    await p.locator('#prompt').fill(draft);
+    assert.equal(await p.locator('#send').textContent(),'Local');
+    // Do not call flush before the reload. The browser can discard a page
+    // without giving the framework a chance to finish its own cleanup.
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),draft);
+    assert.equal(await p.locator('[data-chat-mode=local]:visible').getAttribute('aria-pressed'),'true');
+    await p.goto(ORIGIN+'/hive?conversation=beta');
+    await p.locator('[data-hive-ready="true"]').waitFor();
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.doesNotMatch(await p.locator('#messages').innerText(),/confirm the new time/);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    await p.locator('#prompt').fill('Expires soon');
+    await p.evaluate(()=>window.fixtureHiveFlush());
+    await p.addInitScript(()=>{
+      const now=Date.now.bind(Date);
+      Date.now=()=>now()+31*60*1000;
+    });
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local recovery cannot bring back a stopped request or a disabled local draft',async()=>{
+  const t=await localFixture(390,true),p=t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await enableWriting(p);
+    await p.locator('#prompt').fill('Wait here');
+    await p.locator('#send').click();
+    await p.waitForFunction(()=>!!window.finishLocal);
+    await p.locator('#stop-response').click();
+    await p.locator('[data-device] [data-status=cancelled]').waitFor();
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.locator('[data-device]').count(),0);
+    await p.locator('#prompt').fill('Private local text');
+    await p.evaluate(async()=>{
+      const {savePreferences,preferences}=await import('/hive/roof/local-storage.js');
+      savePreferences({...preferences(),enabled:false});
+    });
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+for (const next of ['', 'A newer idea']) test('Hive Local recovery protects a running request from updates and restores it on reload'+(next?' alongside another draft':''),async()=>{
+  const t=await localFixture(390,true),p=t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await enableWriting(p);
+    await p.locator('#prompt').fill('Wait here');
+    await p.locator('#send').click();
+    await p.waitForFunction(()=>!!window.finishLocal);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.evaluate(()=>window.fixtureHiveBusy()),true);
+    assert.equal(await p.evaluate(async()=> (await window.fixtureHiveFlush()).lost),1);
+    if (next) {
+      await p.locator('#prompt').fill(next);
+      await p.evaluate(()=>window.fixtureHiveFlush());
+    }
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),next || 'Wait here');
+    assert.equal(await p.locator('[data-device] [data-status=running]').count(),0);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests),/Wait here|A newer idea/);
+    if (next) {
+      assert.equal(await p.locator('[data-device] .user').innerText(),'Wait here');
+      await installFakeWorker(p);
+      // Even if the browser reclaimed the pack with the discarded page,
+      // opening setup must not lose either text or submit a paid request.
+      await p.evaluate(async()=>{
+        await caches.delete('inflite-hive-weights');
+        dispatchEvent(new Event('hive-local-catalog'));
+      });
+      await p.waitForFunction(()=>document.querySelector('#send').textContent==='Set up');
+      await p.getByRole('button',{name:'Retry locally'}).click();
+      await p.locator('#local-library').waitFor();
+      await closeTool(p.locator('#local-dialog[open]'));
+      assert.equal(await p.locator('#prompt').inputValue(),next);
+      assert.equal(await p.evaluate(()=>window.localCalls.length),0);
+      await enableWriting(p);
+      await p.getByRole('button',{name:'Retry locally'}).click();
+      await p.waitForFunction(()=>!!window.finishLocal);
+      await p.evaluate(()=>window.finishLocal());
+      await p.locator('[data-device] [data-status=completed]').waitFor();
+      assert.equal(await p.locator('#prompt').inputValue(),next);
+      assert.equal(await p.evaluate(()=>window.localCalls.filter(([,v])=>v.text==='Wait here').length),1);
+      await p.evaluate(()=>window.fixtureHiveFlush());
+      await reloadHive(p);
+      assert.match(await p.locator('[data-device]').innerText(),/Late output/);
+      assert.equal(await p.locator('#prompt').inputValue(),next);
+    }
+    await p.getByRole('button',{name:'New conversation',exact:true}).first().click();
+    await reloadHive(p);
+    assert.equal(await p.locator('#prompt').inputValue(),'');
+    assert.equal(await p.locator('[data-device]').count(),0);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local recovery restores the editor without auto-running a tool and forgets it on close',async()=>{
+  const t=await localFixture(390,true),p=t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await openNativeTool(t,'local');
+    await p.locator('#local-mode').selectOption('calculate');
+    await p.locator('#local-text').fill('501 + 99');
+    await p.evaluate(()=>window.fixtureHiveFlush());
+    await reloadHive(p);
+    await p.locator('#local-text').waitFor();
+    assert.equal(await p.locator('#local-text').inputValue(),'501 + 99');
+    assert.equal(await p.locator('#local-mode').inputValue(),'calculate');
+    assert.equal(await p.locator('#local-output').inputValue(),'');
+    await closeTool(p.locator('#local-dialog[open]'));
+    await reloadHive(p);
+    assert.equal(await p.locator('#local-dialog[open]').count(),0);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local recovery lets a request finish with unavailable browser storage and releases idle writers',async()=>{
+  const t=await localFixture(390,true),p=t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    await enableWriting(p);
+    await p.evaluate(()=>{
+      Object.defineProperty(window,'indexedDB',{value:undefined});
+      window.workers=[];
+      window.Worker=class extends window.Worker {constructor(url){super(url);window.workers.push(this);}};
+    });
+    await p.locator('#prompt').fill('Short question');
+    await p.locator('#send').click();
+    await p.waitForFunction(()=>!!document.querySelector('[data-device] [data-status=completed]')&&!window.fixtureHiveBusy());
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.deepEqual(await p.evaluate(async()=>{
+      const {createLocalChat}=await import('/hive/roof/local-tool.js');
+      const another=createLocalChat();
+      await another.run({task:'chat',text:'Another question'},new AbortController().signal);
+      const active=window.workers.map(w=>!w.terminated);
+      window.dispatchEvent(new Event('pagehide'));
+      return [active,window.workers.map(w=>!w.terminated)];
+    }),[[false,true],[false,false]]);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security,[]);
+});
 
 // A WebKit screenshot inserts a temporary inline style. Run the identical
 // flow in a fresh context for artifacts so the CSP check stays strict.
@@ -2818,6 +3037,33 @@ test('Hive Local resumes a verified prefix and rejects invalid downloads and alt
     const hash = buildSync({ stdin:{contents:"export { sha256 } from '@noble/hashes/sha2.js';", resolveDir:__dirname},
       bundle:true, format:'esm', platform:'browser', write:false }).outputFiles[0].text;
     await page.route('**/assets/hive-local/*/hash.js', route => route.fulfill({contentType:'text/javascript', body:hash}));
+    // Exercise the real range interface used by the Writing worker with
+    // tiny synthetic data, including an alteration after initial verification.
+    const ranges = await page.evaluate(async size => {
+      const {readWeights}=await import('/hive/roof/local-weights.js');
+      const {cacheName,part,touch}=await import('/hive/roof/local-storage.js');
+      const data = new Uint8Array(size);
+      data.set([1,2,3,4,5], size-5);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+      const pack = {id:'writing',bytes:size,sha256:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')};
+      const cache = await caches.open(cacheName(pack));
+      try {
+        await cache.put(part(pack,0),new Response(data.subarray(0,size-3)));
+        await cache.put(part(pack,size-3),new Response(data.subarray(size-3)));
+        await touch(pack,cache);
+        const weights = await readWeights(pack);
+        const read = async (start,end) => Array.from(new Uint8Array(await weights.slice(start,end).arrayBuffer()));
+        const result = [weights.size,await read(size-5,size-1),await read(size-1,size+5)];
+        const full = await new Response(weights.stream()).arrayBuffer();
+        result.push(Array.from(new Uint8Array(full).slice(-5)));
+        await cache.put(part(pack,0),new Response(new Uint8Array(size-3)));
+        try { await read(0,5); } catch (error) { result.push(error.message); }
+        await cache.delete(part(pack,0));
+        try { await read(0,5); } catch (error) { result.push(error.message); }
+        return result;
+      } finally { await caches.delete(cacheName(pack)); }
+    },size);
+    assert.deepEqual(ranges,[size,[1,2,3,4],[5],[1,2,3,4,5],'integrity','missing']);
     const out = await page.evaluate(async ({size,digest}) => {
       const { installWeights, readWeights } = await import('/hive/roof/local-weights.js');
       const {cacheName, cacheKey, stateOf, part} = await import('/hive/roof/local-storage.js');

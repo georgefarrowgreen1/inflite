@@ -42,7 +42,7 @@ async function calendar(body, read) {
   const { from, to, date } = body;
   const hour = 3600000;
   if (!keys(body, 'app', 'from', 'to', 'date') || !Number.isSafeInteger(from) || !Number.isSafeInteger(to) ||
-      from < Date.now() - 26 * hour || from > Date.now() + 26 * hour || to - from < 23 * hour || to - from > 25 * hour ||
+      from < Date.now() - 26 * hour || from > Date.now() + 7 * 24 * hour || to - from < 23 * hour || to - from > 25 * hour ||
       typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
       Math.abs(Date.parse(date) - from) > 14 * hour) invalid();
   const tomorrow = new Date(Date.parse(date) + 24 * hour).toISOString().slice(0, 10);
@@ -118,7 +118,7 @@ export async function localAppData(body, { read, send, signal, mailbox }) {
   const dated = app === 'fitness' && keys(body,'app','date','weather');
   if (dated) {
     if (typeof body.weather !== 'boolean' || typeof body.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(body.date) ||
-        !Number.isFinite(Date.parse(body.date)) || Math.abs(Date.parse(body.date)-Date.now()) > 2*864e5) invalid();
+        !Number.isFinite(Date.parse(body.date)) || Date.parse(body.date)<Date.now()-2*864e5 || Date.parse(body.date)>Date.now()+7*864e5) invalid();
     query.set('date',body.date);
     if (!body.weather) query.set('weather','off');
   }
@@ -143,7 +143,7 @@ export async function localAppData(body, { read, send, signal, mailbox }) {
   const workout = value => value ? { name: label(value.name), secs: number(value.secs) } : null;
   return {
     state: 'ready', kind: data.kind, day: label(data.day), session: workout(data.session),
-    ...(dated ? { windows, place:body.weather ? label(data.place) : '', sport:['ride','run'].includes(data.session?.sport) ? data.session.sport : '',
+    ...(dated ? { windows, ...(typeof data.hard==='boolean' && {hard:data.hard}), place:body.weather ? label(data.place) : '', sport:['ride','run'].includes(data.session?.sport) ? data.session.sport : '',
       trend:data.trend ? {high:data.trend.high === true,rising:data.trend.rising === true} : null } : {}),
     next: data.next ? { ...workout(data.next), day: label(data.next.day) } : null,
     event: label(data.event?.name), window: dated ? null : workoutWindow, best: !dated && !data.best?.poor ? label(data.best?.span) : '',

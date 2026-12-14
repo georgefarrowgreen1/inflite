@@ -26,7 +26,7 @@ import { isComposingKey } from './ui.js';
 import { REGISTRY, ownPath, parse } from "./router.js";
 
 const SLOW = 300, MAX = 20, RECENT = "ifl:recent", KEEP = 8, RECENT_SHOWN = 5;
-export function collect(providers, q, update, { slow = SLOW,signal,current } = {}) {
+export function collect(providers, q, update, { slow = SLOW,signal,current,range } = {}) {
   const ps = [...providers].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || String(a.id).localeCompare(String(b.id)));
   const got = new Map();
   let shown = false, left = ps.length;
@@ -42,7 +42,7 @@ export function collect(providers, q, update, { slow = SLOW,signal,current } = {
     const t = setTimeout(() => { if (!shown) fire(); }, slow);
     for (const p of ps) {
       let r;
-      try { r = p.search(q, { signal, current }); } catch (_) { r = []; }
+      try { r = p.search(q, { signal, current, ...(range && {range}) }); } catch (_) { r = []; }
       Promise.resolve(r).then(clean, () => []).then((list) => {
         got.set(p, list);
         left--;

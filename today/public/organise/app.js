@@ -27,6 +27,11 @@ export async function mountApp(root,F,kind){
  const actions=el('div',{class:'org-library-head'},caption,createButton),searchBox=el('label',{class:'org-search-box'},ui.icon('search'),search);
  const noteTools=kind==='notes'?el('div',{class:'org-library-options'},ui.seg([['all','All notes'],['lists','Checklists'],['open','Open']],noteFilter,value=>{noteFilter=value;paint()},{label:'Notes collection'}),ui.iconBtn('grid',{label:'Switch notes layout',run:()=>{noteView=noteView==='list'?'grid':'list';root.dataset.notesView=noteView;paint()}})):null;
  const peopleTools=kind==='people'?el('div',{class:'org-library-options'},ui.seg([['all','All'],['chat','Chat'],['matches','Duplicates']],peopleFilter,value=>{peopleFilter=value;paint()},{label:'Filter contacts'})):null;
+ const topics=kind==='notes'&&F.workspace?.local?ui.btn('Topics',{small:true,run:()=>{
+  const items=currentRows().filter(v=>v.id&&v.title).map(v=>({title:v.title,open:()=>live()&&F.nav.go('/notes/#item='+v.id)}));
+  F.workspace.local.review({items,current:()=>live()&&shown});
+ }}):null;
+ if(topics)caption.append(topics);
  const chatStatus=kind==='people'?el('p',{class:'org-muted',hidden:true}):null;
  const sidebar=el('section',{class:'org-browser'},actions,searchBox,status,retry,chatStatus,list,more);retry.hidden=true;actions.hidden=searchBox.hidden=kind!=='calendar';if(noteTools||peopleTools)sidebar.insertBefore(noteTools||peopleTools,searchBox);
  const weekStrip=el('nav',{class:'org-week-strip','aria-label':'Choose a date'}),monthTitle=el('h2'),monthGrid=el('div',{class:'org-month-grid'});
@@ -149,6 +154,7 @@ export async function mountApp(root,F,kind){
   status.textContent=error||(loading&&!loaded?'Opening…':store.pending().some(v=>v.state==='conflict')?'A change needs review. Open the marked item.':!store.ready()?'Private device storage is unavailable. Editing is paused.':'');
   status.dataset.tone=error?'error':'';more.hidden=!cursor;more.disabled=loading;retry.hidden=!error;retry.disabled=loading;
   const allRows=currentRows();
+  if(topics)topics.hidden=!allRows.length||!F.workspace.local.enabled();
   const clashes=kind==='calendar'?overlappingEvents(allRows):null;
   let rows=allRows;if(kind==='calendar'){
    findTime.disabled=loading||checkingFeeds||!!editorId;

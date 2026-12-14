@@ -1,3 +1,4 @@
+import {onConnectionResume} from './tasks.js';
 import {createSystemClient} from './system-client.js';
 import {openOfflineStore} from './offline-store.js';
 // Today layout is a versioned intent, never a blind offline replay. A conflicting
@@ -102,7 +103,7 @@ export async function createOfflinePrefs(F,{owner,root,cloud,apply,ack}={}){
  }
  if(pending){sequence=persisted=1;apply(pending.value);paint();queueMicrotask(pump)}
  F.systemTasks?.register?.({async flush(){await serial;return {lost:pending&&persisted!==sequence?1:0}}},{signal:F.signal});
- window.addEventListener('online',pump,{signal:F.signal});
+ onConnectionResume(F.signal,pump);
  function change(value,expected=pending?.expected||base){
   if(!live())return;
   reviewSheet?.now();

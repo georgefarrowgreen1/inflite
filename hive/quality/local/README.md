@@ -1,4 +1,4 @@
-# Hive Local 4.3.0
+# Hive Local 4.4.1
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
@@ -8,7 +8,11 @@ Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title.
 
 If the previous exchange leaves too little space, Hive keeps your new question intact and tells you it left out the earlier turn. A reply that reaches the generation limit is labelled **Partial** and excluded from follow-ups. Incomplete writing edits are discarded. If a previously loaded model fails, Hive tries one fresh worker on the same device. Stop cancels the current attempt.
 
-Local turns are held in memory until you change conversations, start a new one, reload or sign out. Copy anything you need to keep. To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
+Hive waits for local generation before applying page updates. If the browser reloads the page, Hive can restore your local draft, the last pending request and text in the local editor for up to 30 minutes in the same tab, account and conversation. If you already started a second message, the pending one appears above it with **Retry locally**. Hive waits for you to resend it. The latest completed on-device reply can also be restored when it used only local messages. Copy anything you want to keep longer.
+
+The tab stores one encrypted checkpoint. Its non-extractable encryption key stays in this browser. Web drafts, attachments, app results and retrieved context stay out of the checkpoint. Starting another conversation, changing accounts, disabling local tools or signing out clears it. Recovery depends on browser storage being available.
+
+To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
 
 A rule-based router chooses one bounded tool for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
 

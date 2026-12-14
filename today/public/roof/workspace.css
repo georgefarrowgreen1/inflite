@@ -387,3 +387,28 @@ html.ifl-os::view-transition-old(inflite-dock) { display: none; }
   .ifl-workspace .ws-dock-button[aria-current], .ws-launcher [aria-current] { background: Highlight; color: HighlightText; box-shadow: none; }
   .ifl-workspace .ws-dock-launcher { background: ButtonFace; box-shadow: none; }
 }
+
+/* Local review sheets share the shell's colours and dynamic type. */
+.ci-body,.ci-stack,.ci-block,.ci-reply,.ci-source {display:grid;min-width:0;gap:12px;overflow-wrap:anywhere}
+.ci-body {padding:0 4px 18px;color:var(--ifl-text);line-height:1.45}
+.ci-body :is(p,h3) {margin:0}
+.ci-body h3 {display:flex;align-items:center;gap:8px;font-size:1em;font-weight:650}
+.ci-muted {color:var(--ifl-muted);font-size:.87em}
+.ci-summary,.ci-field {display:grid;gap:10px;line-height:1.5}
+.ci-stack[hidden],.ci-body[hidden] {display:none}
+.ci-field input {width:100%;font-size:16px}
+.ci-summary:empty,.ci-buttons:empty {display:none}
+.ci-block {padding:14px 16px;border-radius:20px;background:var(--ifl-surface-2);border:1px solid var(--ifl-line);gap:8px}
+.ci-block summary {font-weight:600;padding:8px 0;cursor:pointer}
+.ci-block .ifl-btn {justify-self:start;white-space:normal;text-align:start}
+.ci-block .ci-source+.ci-source {border-top:1px solid var(--ifl-line);padding-top:14px}
+.ci-source {padding:8px 0;gap:5px}
+.ci-buttons,.ci-day {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ci-day {justify-content:space-between;font-weight:600}
+.ci-body :is(input,select,textarea) {border-radius:16px;padding:12px;background:var(--ifl-surface);color:inherit;border:1px solid var(--ifl-line);font:inherit;min-width:0;max-width:100%;box-sizing:border-box}
+.ci-body textarea {width:100%;resize:vertical;min-height:96px;font-size:max(16px,1em)}
+.ci-body .ifl-btn {min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.ci-body .ifl-btn[aria-pressed=true] {color:var(--ifl-accent-ink);box-shadow:inset 0 0 0 2px currentColor}
+.ci-unread:not([hidden]) {margin-block:4px 12px;min-height:44px}
+.ci-unread[hidden] {display:none!important}
+.m-mail .mr-context-actions {display:flex;flex-wrap:wrap;gap:8px}

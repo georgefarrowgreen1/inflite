@@ -1,6 +1,7 @@
 // Loaded on the first typed query. Opening Search can focus the field synchronously.
 import { REGISTRY } from "./router.js";
 import { collect, match, rank } from "./search.js";
+import { interpretSearch } from "./search-intent.js";
 const SHOW = 3;
 // (and more ways in, as you type)
 const ALSO = [["Rain radar", "weather", "/weather/#radar"], ["16-day forecast", "weather", "/weather/#days"], ["Add a friend", "chats", "/chats/#add"], ["Friend requests", "chats", "/chats/#requests"]];
@@ -62,8 +63,16 @@ export function showResults({ groups: source, settled }, context, list, status, 
   status.textContent = settled && !groups.length ? `Nothing for “${query}”` : "";
 }
 
-
 export function createQuery(F, yours, providers) {
   const apps = appsProvider(F, yours);
-  return (query, update, lease) => collect([apps, ...providers].filter(p => p.id !== "mail" || yours("mail")), query, update, lease);
+  return (query, update, lease) => {
+    const list = [apps,...providers].filter(p => p.id !== "mail" || yours("mail"));
+    const intent = interpretSearch(query);
+    if (intent) {
+      const id = intent.app==='reminders' ? 'reminders350' : 'discover-'+intent.app;
+      const scoped = list.filter(p=>p.id===id);
+      return collect(scoped,intent.q,update,{...lease,range:intent.range});
+    }
+    return collect(list,query,update,lease);
+  };
 }

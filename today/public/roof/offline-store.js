@@ -93,3 +93,17 @@ export async function openOfflineStore(owner,{signal}={}){
   };
  }catch(error){close();throw error}
 }
+
+// A read-only count also catches a pending edit in another tab or a previous
+// session. No editor, decryption or retry of pending operations is needed.
+export async function pendingCalendar(owner,signal) {
+ if(!/^[\w-]{1,100}$/.test(owner))return true;
+ let db;
+ try {
+  if(!localStorage.getItem(PREFIX+owner))return false;
+  db=await openDatabase(PREFIX+owner,signal);
+  const index=db.transaction('work').objectStore('work').index('kind');
+  const counts=await Promise.all(['organise-calendar','organise-form-calendar'].map(key=>req(index.count(key))));
+  return counts.some(n=>n>0);
+ }catch{return true}finally{db?.close()}
+}

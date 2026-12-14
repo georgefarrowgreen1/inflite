@@ -1,5 +1,6 @@
-/* Hive client. Private content lives only in this page's memory; server ownership
-   is checked on every response, including every new streaming response. */
+/* Hive client. Server ownership is checked on every response, including every
+   stream. Only the bounded Hive Local checkpoint can survive a page reload. */
+import { localRecovery } from "../roof/local-recovery.js";
 import { createSheets } from "../../roof/sheet.js";
 import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
@@ -612,6 +613,60 @@ let chatMode = "auto", automaticWriting = false, modeChosen = false;
 let localRun = null, chatEngine = null, activeLookup = null;
 let localEnabled = false, lookupEnabled = false;
 const localTurns = [];
+const localResume = localRecovery();
+let restored, localDraft = "", recentRequest, editorDraft, recoveryHint = "";
+function checkpoint() {
+  if (!localEnabled || !state.privateReady || disposed) return;
+  return localResume.save(state.owner, localDraft || recentRequest || editorDraft ? {
+    thread:state.activeId, draft:localDraft, recent:recentRequest, editor:editorDraft,
+  } : null);
+}
+function checkpointDraft() {
+  if (!localEnabled || !state.privateReady) return;
+  const value = $("prompt").value;
+  const draft = value && (chatMode === "local" || localRequest() !== null) ? value : "";
+  if (draft === localDraft) return;
+  restored = null;
+  recoveryHint = "";
+  localDraft = draft;
+  void checkpoint();
+}
+function forgetCheckpoint() {
+  localDraft = "";
+  recoveryHint = "";
+  restored = recentRequest = editorDraft = null;
+  localResume.clear();
+}
+function recoverLocal() {
+  if (!restored || restored.thread !== state.activeId) return;
+  const {draft, recent, editor} = restored;
+  restored = null;
+  if (!localEnabled || localRun || localTurns.length || $("prompt").value) return;
+  editorDraft = editor;
+  localDraft = draft;
+  if (recent && !recent.answer && !draft) {
+    localDraft = recent.prompt;
+    recoveryHint = recent.status === "completed" || recent.status === "partial"
+      ? "Question restored. Earlier context wasn’t saved."
+      : "Request restored. Send again to retry locally.";
+  } else if (recent) {
+    recentRequest = recent;
+    localTurns.push({ ...recent, fromComposer:true, canRestoreAnswer:!!recent.answer, id:uuid(), afterId:state.messages.at(-1)?.id, input:{},
+      status:recent.answer ? recent.status : "interrupted",
+      error:recent.answer ? "" : "Request restored. Review before retrying." });
+    if (!state.activeId) $("conversation-title").textContent = "Local chat";
+  }
+  if (localDraft) {
+    // A recovered request must never fall through to Web, even if the
+    // device has since evicted the model or the default mode changed.
+    chatMode = "local";
+    $("prompt").value = localDraft;
+    saveDraft(); resizePrompt();
+  }
+}
+function reopenEditor() {
+  if (editorDraft && !sheets.top() && !disposed && visible()) void showPanel("local");
+}
 function showChatMode() {
   for (const starter of root.querySelectorAll(".welcome [data-starter]")) {
     starter.hidden = Object.hasOwn(starter.dataset, "localStarter") !== (chatMode === "local");
@@ -627,13 +682,16 @@ function chooseChatMode(mode) {
   modeChosen = true;
   void routingPreferences.then(storage => storage?.saveChatMode(mode));
   if (mode === "web") chatEngine?.release();
+  if (mode === "local" && localEnabled) localResume.prepare();
+  checkpointDraft();
   updateComposer();
 }
 listen(root, "click", event => {
   const control = event.target.closest?.("[data-chat-mode]");
   if (control && !control.disabled) chooseChatMode(control.dataset.chatMode);
 });
-function clearLocalTurns() {
+function clearLocalTurns(nextId) {
+  if (!restored || restored.thread !== nextId) forgetCheckpoint();
   localRun?.abort();
   localRun = activeLookup = null;
   chatEngine?.release();
@@ -688,6 +746,7 @@ function dayBriefElement(brief) {
 function localMessageElement(turn) {
   const group = node("section", "turn");
   group.dataset.device = turn.id;
+  if (turn.status === "running") group.setAttribute("aria-busy", "true");
   const user = node("article", "message user");
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
@@ -758,10 +817,16 @@ function localMessageElement(turn) {
     try { await navigator.clipboard.writeText(turn.answer); toast("Answer copied."); }
     catch { toast("Select the answer to copy it."); }
   }));
-  if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", () => {
+  if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", async () => {
     if (localRun || state.stream || state.dispatching || threadSelection || !localTurns.includes(turn)) return;
     chooseChatMode("local");
-    void sendLocal(turn.input, turn);
+    if (turn.status === "interrupted") {
+      if (!localWriter) await refreshWriting();
+      if (localRun || disposed || !localTurns.includes(turn)) return;
+      const request = localRequest(turn.prompt, null);
+      if (!request || typeof request === "string" || needsLocalSetup(request)) return showPanel("local", null, "", null, true);
+      void sendLocal(request, turn);
+    } else void sendLocal(turn.input, turn);
   }));
   if (turn.review) assistant.append(node("p", "field-help", turn.review));
   if (actions.childElementCount) assistant.append(actions);
@@ -822,10 +887,14 @@ async function sendLocal(input, retry, actionPrompt) {
   const controller = localRun = new AbortController();
   if (input.app) activeLookup = controller;
   const turn = retry || { id:uuid(), prompt:actionPrompt || $("prompt").value.trim(), input, afterId:state.messages.at(-1)?.id };
+  if (!retry || turn.status === "interrupted") {
+    turn.canRestoreAnswer = !input.app && (!input.previous || !!lastVisibleTurn()?.canRestoreAnswer);
+  }
   if (!retry) {
+    turn.fromComposer = !actionPrompt;
     localTurns.push(turn);
     if (!state.activeId) $("conversation-title").textContent = "Local chat";
-    if (!actionPrompt) { $("prompt").value = ""; saveDraft(); resizePrompt(); }
+    if (!actionPrompt) { recoveryHint = ""; $("prompt").value = localDraft = ""; saveDraft(); resizePrompt(); }
   }
   Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
   const report = progress => {
@@ -836,6 +905,13 @@ async function sendLocal(input, retry, actionPrompt) {
   };
   paintLocal(turn, !retry); updateComposer();
   try {
+    if (turn.fromComposer) {
+      // Never store the routed input. It may contain app data, previous
+      // answers or other context that the user did not type.
+      recentRequest = { prompt:turn.prompt };
+      await checkpoint();
+      controller.signal.throwIfAborted();
+    }
     let result;
     if (input.app) result = await readLocalApp(input, controller.signal, report, !!retry, brief => {
       if (controller.signal.aborted || localRun !== controller) return;
@@ -882,6 +958,13 @@ async function sendLocal(input, retry, actionPrompt) {
   } finally {
     if (!disposed && localRun === controller) {
       localRun = activeLookup = null;
+      if (turn.fromComposer && recentRequest?.prompt === turn.prompt) {
+        if (turn.answer && turn.canRestoreAnswer) {
+          recentRequest = { prompt:turn.prompt, answer:turn.answer, status:turn.status, review:turn.review };
+        } else if (turn.status === "cancelled" || (input.app && turn.answer)) recentRequest = null;
+        else recentRequest = { prompt:turn.prompt, status:turn.status };
+        void checkpoint();
+      }
       paintLocal(turn); updateComposer();
       $("toast").textContent = turn.status === "partial" ? "Partial reply. Ask for a shorter answer." :
         turn.answer ? "Local answer ready." : turn.error;
@@ -917,6 +1000,8 @@ function refreshLocalSettings() {
     const prefs = storage?.preferences();
     localEnabled = !!prefs?.enabled;
     lookupEnabled = localEnabled && prefs.lookups;
+    if (!localEnabled) forgetCheckpoint();
+    else checkpointDraft();
     if (!lookupEnabled) activeLookup?.abort();
     updateComposer();
   });
@@ -943,12 +1028,10 @@ listen(window, "focus", refreshWriting);
 
 // Explicit local commands are intercepted before context lookup, coding,
 // background dispatch or provider setup. Never reroute them on failure.
-function localRequest() {
-  const message = $("prompt").value.trim();
+function localRequest(message = $("prompt").value.trim(), previous = recoveryHint ? null : lastVisibleTurn()) {
   if (/^\/local(?:\s|$)/i.test(message)) return message.slice(6).trim();
   if (chatMode === "web") return null;
   const direct = chatMode === "local";
-  const previous = lastVisibleTurn();
   const completed = previous?.status === "completed" ? previous : null;
   if (direct || (!state.context.length && !state.workspaceContext.length && !state.codingContinuation && !state.codingRestart)) {
     const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
@@ -1038,7 +1121,8 @@ function updateComposer() {
   const needsProvider = state.privateReady && state.health?.storage?.ready && (!state.health.provider?.keySaved || state.health.provider?.decryptable === false);
   $("connect-provider").hidden = local || !needsProvider || ride;
   $("connect-provider").textContent = state.health?.provider?.keySaved ? "Check provider connection" : "Connect provider";
-  $("composer-hint").textContent = tooLong ? "Local supports up to 1,200 characters." :
+  $("composer-hint").textContent = recoveryHint && hasPrompt && onDevice && !setupLocal ? recoveryHint :
+    tooLong ? "Local supports up to 1,200 characters." :
     request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
     request?.instant ? (setupLocal ? "Turn on on-device tools in Hive Local." : "On this device · No download needed") :
     setupLocal && !hasPrompt && lookupEnabled ? "Ask about InFlite data, or set up Writing to chat." :
@@ -1311,7 +1395,7 @@ async function selectConversation(id, { preserveDraft = false, pendingResult } =
         if (entry.kind === "ride_receipt" && entry.receipt) threadView.receipts.set(entry.id, entry.receipt);
       }
     }
-    if (state.activeId !== id) clearLocalTurns();
+    if (state.activeId !== id) clearLocalTurns(id);
     state.conversation = result.conversation; state.activeId = id; state.messages = result.messages || [];
     if (pendingResult) {
       const index = state.messages.findIndex(message => message.id === pendingResult.id);
@@ -1328,7 +1412,7 @@ async function selectConversation(id, { preserveDraft = false, pendingResult } =
     $("archive-conversation").textContent = state.conversation.archived ? "Restore conversation" : "Archive";
     $("thread-summary").hidden = !state.conversation.summary; $("thread-summary-text").textContent = state.conversation.summary || "";
     state.messagePage = { hasMore: !!result.hasMore, nextBeforeId: result.nextBeforeId }; $("older-history").hidden = !state.messagePage.hasMore;
-    state.workspaceContext = []; restoreDraft(id); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(id); $("conversation-status").textContent = "";
+    state.workspaceContext = []; restoreDraft(id); recoverLocal(); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(id); $("conversation-status").textContent = "";
     if (threadView && [...threadView.background.values()].some(run => run.active)) void refreshThreadView();
     await Promise.allSettled([observeCodingRuns({ restore: !snapshot }), loadWorkspaceContext(id, generation)]);
   } catch (error) { if (threadSelection === request && generation === state.navigation && !error.accountChanged) {
@@ -1342,7 +1426,9 @@ async function selectConversation(id, { preserveDraft = false, pendingResult } =
     if (state.activeId) { void refreshThreadView(); await observeCodingRuns({ restore: false }); }
   } }
 }
-function newConversation() { clearLocalTurns(); sheets.closeAll(); cancelThreadSelection(); clearThreadView(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
+function newConversation() {
+  if (localDraft && !state.activeId) $("prompt").value = "";
+  clearLocalTurns(); sheets.closeAll(); cancelThreadSelection(); clearThreadView(); $("conversation-status").replaceChildren(); feedback("coding-feedback", ""); saveDraft(); detachCodingObserver(); state.codingRuns = []; state.codingContinuation = null; state.codingRestart = null; state.codingLoadError = ""; state.codingLoading = false; state.navigation++; state.activeId = null; state.conversation = null; state.messages = []; state.messagePage = {}; state.context = []; state.workspaceContext = []; $("conversation-title").textContent = "New conversation"; $("conversation-menu").hidden = true; $("thread-summary").hidden = true; $("older-history").hidden = true; restoreDraft(null); renderMessages(); renderThreads(); updateComposer(); replaceConversationUrl(null); navigation(false); $("prompt").focus(); }
 async function loadOlderMessages(control) {
   await busy(control, async () => {
     const id = state.activeId, generation = state.navigation, before = state.messagePage.nextBeforeId;
@@ -1928,13 +2014,22 @@ async function showPanel(name, trigger, request = "", settingsHost = null, downl
     chatEngine?.release();
     const local = new AbortController();
     const host = settingsHost || identityHost();
-    const sheet = openDialog("local", trigger, { framework: host, onClose: () => local.abort() });
+    let leaving = false;
+    const sheet = openDialog("local", trigger, { framework: host, onClose: () => {
+      local.abort();
+      if (!leaving && editorDraft) { editorDraft = null; void checkpoint(); }
+    } });
     if (!sheet || sheet.closed) return;
-    window.addEventListener("pagehide", () => sheet.now(), { once: true, signal: local.signal });
+    window.addEventListener("pagehide", () => { leaving = true; sheet.now(); }, { once: true, signal: local.signal });
     try {
       const { mountLocalTool } = await import("../roof/local-tool.js");
       if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner)
         mountLocalTool($("local-tool"), {
+          resume:editorDraft, onDraft(value) {
+            if (local.signal.aborted || epoch !== state.epoch || !localEnabled) return;
+            editorDraft = value;
+            return checkpoint();
+          },
           signal: local.signal, session: lifetime.signal, request, manage: downloads || !!settingsHost, draft: () => $("prompt").value,
           confirmRemove: title => confirmAction(host, "Remove " + title + " from this browser? You can download it again later."),
           openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
@@ -2977,9 +3072,18 @@ async function bootstrap() {
     const prefs = storage?.preferences();
     localEnabled = !!prefs?.enabled;
     lookupEnabled = localEnabled && prefs.lookups;
+    const saved = localEnabled && await localResume.read(state.owner);
+    if (disposed || state.epoch !== epoch) return;
+    if (!localEnabled) forgetCheckpoint();
+    if (saved) {
+      const target = fw ? route?.arg : new URL(location.href).searchParams.get("conversation");
+      if (target && target !== saved.thread) forgetCheckpoint();
+      else { restored = saved; recoverLocal(); }
+    }
     window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
       state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); updateComposer();
+      if (!fw) reopenEditor();
       if (!fw && location.hash === "#ride-watch") await openRideWatch();
       if (!fw && location.hash === "#follow-through") await openFollowThrough();
       return;
@@ -2996,6 +3100,7 @@ async function bootstrap() {
     if (run) openRunTimeline(run);
     if (!fw && location.hash === "#ride-watch") await openRideWatch();
     if (!fw && location.hash === "#follow-through") await openFollowThrough();
+    if (!fw) reopenEditor();
     await history;
   } catch (error) { if (!error.accountChanged) { $("session-notice").textContent = errorText(error); const retry = button("Try again", () => bootstrap()); $("session-notice").append(node("br"), retry); } }
 }
@@ -3006,7 +3111,7 @@ async function verifyVisibleSession() {
     try {
       await (fw ? api("session", "GET", undefined, { timeout: 15000 }) : refreshHealth());
       root.classList.remove("session-degraded");
-      if (state.privateReady && state.owner) { root.classList.remove("session-check"); void loadRunTimeline(); void refreshThreadView(); if (!state.codingObserver && !threadSelection) await observeCodingRuns(); }
+      if (state.privateReady && state.owner) { root.classList.remove("session-check"); reopenEditor(); void loadRunTimeline(); void refreshThreadView(); if (!state.codingObserver && !threadSelection) await observeCodingRuns(); }
       else if (state.owner) await bootstrap();
     } catch (error) {
       if (!error.accountChanged) {
@@ -3079,7 +3184,14 @@ function init() {
     renderContextChips(); fillEnvironmentChoices(); updateComposer(); saveDraft();
     if (repositoryReview) void resolveReviewRepository(repositoryReview);
   });
-  $("prompt").addEventListener("input", () => { $("fitness-consent").checked = false; saveDraft(); resizePrompt(); updateComposer(); }); $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey && (event.ctrlKey || event.metaKey || !matchMedia("(pointer:coarse)").matches)) { event.preventDefault(); if (!$("send").disabled) $("composer").requestSubmit(); } });
+  $("prompt").addEventListener("focus", () => {
+    if (state.privateReady && localEnabled && chatMode === "local") localResume.prepare();
+  });
+  $("prompt").addEventListener("input", () => {
+    $("fitness-consent").checked = false;
+    saveDraft(); checkpointDraft(); resizePrompt(); updateComposer();
+  });
+  $("prompt").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing && !event.shiftKey && (event.ctrlKey || event.metaKey || !matchMedia("(pointer:coarse)").matches)) { event.preventDefault(); if (!$("send").disabled) $("composer").requestSubmit(); } });
   $("composer").addEventListener("submit", event => sendMessage(event)); $("stop-response").addEventListener("click", stopResponse);
   $("upgrade-storage").addEventListener("click", e => busy(e.currentTarget, async () => { await api("setup", "POST", { confirm: true }); await bootstrap(); toast("Workspace storage is ready."); }));
   $("provider-model").addEventListener("change", () => { $("custom-model-label").hidden = $("provider-model").value !== "custom"; updateModelHelp(); }); $("provider-custom-model").addEventListener("input", updateModelHelp);
@@ -3155,9 +3267,9 @@ function updateNativeHeader() {
   });
 }
 function hasDraft() {
-  return dirtyForms.size > 0 || !!$("prompt")?.value.trim() || !!$("provider-key")?.value || !!$("github-token")?.value || [...state.drafts.values()].some(draft => draft.prompt?.trim());
+  return !!editorDraft || dirtyForms.size > 0 || !!$("prompt")?.value.trim() || !!$("provider-key")?.value || !!$("github-token")?.value || [...state.drafts.values()].some(draft => draft.prompt?.trim());
 }
-function isBusy() { return !disposed && (hasDraft() || !!state.stream || state.dispatching || state.codingDispatching || state.contextPending || all(".busy-label").length > 0); }
+function isBusy() { return !disposed && (hasDraft() || !!localRun || !!localResume.pending || !!state.stream || state.dispatching || state.codingDispatching || state.contextPending || all(".busy-label").length > 0); }
 const fileMetadata = (value, kind) => ({
   id: "hive:" + kind + ":" + value.id, app: "hive", name: titleFilename(value.title),
   mime: "text/markdown", category: "document", objectId: kind + ":" + value.id,
@@ -3184,7 +3296,7 @@ const ready = init();
 function attachWorkspace() {
   if (disposed || !fw?.workspace || providerOff) return;
   providerOff = fw.workspace.provide({
-  snapshot: () => ({ status: state.privateReady ? "ready" : "loading", availability: { local: false, draft: hasDraft(), saving: !!state.stream || state.dispatching || state.codingDispatching, pending: 0 },
+  snapshot: () => ({ status: state.privateReady ? "ready" : "loading", availability: { local: false, draft: hasDraft(), saving: !!localRun || !!state.stream || state.dispatching || state.codingDispatching, pending: 0 },
     actions: [{ id: "new", label: "New conversation", enabled: state.privateReady }, { id: "local", label: "Hive Local", enabled: state.privateReady }, { id: "tasks", label: "Coding tasks", enabled: state.privateReady }, { id: "environments", label: "Cloud environments", enabled: state.privateReady }], files: workspaceFiles() }),
   run: workspaceRun,
   search: async (query, lease = {}) => ({ status: disposed || lease.signal?.aborted ? "error" : "ready", entries: disposed || lease.signal?.aborted ? [] : state.conversations.filter(value => String(value.title).toLowerCase().includes(String(query).toLowerCase())).slice(0, 8).map(value => ({ title: value.title, sub: modeNames[value.mode] || "Hive", path: fw.nav.href("conversations", value.id) })) }),
@@ -3222,6 +3334,8 @@ return {
         await openRideWatch(); return;
       } else if (key === "conversations") {
         if (id && id !== state.activeId) await selectConversation(id);
+        else if (!id && restored) forgetCheckpoint();
+        if (generation === routeEpoch) reopenEditor();
       } else if (key === "runs") {
         const run = runFromReference(id);
         if (run && state.health?.runs?.ready) openRunTimeline(run);
@@ -3259,7 +3373,11 @@ return {
     catch (error) { if (current() && !error.accountChanged) actionableError(error, "provider-feedback"); }
   },
   busy: isBusy,
-  flush: async () => { saveDraft(); return { lost: hasDraft() ? 1 : 0 }; },
+  async flush() {
+    saveDraft();
+    await localResume.pending;
+    return { lost: hasDraft() || localRun ? 1 : 0 };
+  },
   sendable: () => null,
   workspace: attachWorkspace,
   onIntent: workspaceRun,

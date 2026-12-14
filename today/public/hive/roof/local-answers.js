@@ -181,7 +181,7 @@ function briefCalendar(data, now) {
   return { meta, lines };
 }
 
-function briefWeather(data, date, units) {
+export function briefWeather(data, date, units) {
   if (!Array.isArray(data?.days)) return null;
   const day = data.days.find(day => day?.date === date);
   if (!data?.place || !data.timezone || !finite(Date.parse(data.fetchedAt)) ||
@@ -344,7 +344,7 @@ async function relatedAnswer(input, data, options) {
 }
 
 const allowed = (options,app) => options.allowed?.(app) !== false;
-async function readApp(input, body, options, date) {
+export async function readApp(input, body, options, date) {
   const {read,signal,report,verify,weather,store} = options;
   if (!allowed(options,input.app)) throw Error('permission');
   if (input.app === 'notifications') {

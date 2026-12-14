@@ -96,6 +96,8 @@ export function createFilesView(root, { ui, ...callbacks }) {
   const selecting = button('Select files', 'check', () => call('onSelectionMode'));
   const bulk = el('div', {class:'ifx-bulk',role:'group','aria-label':'Selected files',hidden:true});
   let bulkSignature='';
+  const topics=button('Topics','folder',()=>call('onTopics'),'ifx-button');
+  topics.hidden=true;
   const sort = el('select', { 'aria-label': 'Sort files' });
   for (const [value, label] of [['name', 'Name'], ['modified', 'Newest'], ['size', 'Largest']]) sort.append(el('option', { value, text: label }));
   const list = button('List view', 'list', () => call('onView', 'list'), 'ifx-icon-button');
@@ -103,7 +105,7 @@ export function createFilesView(root, { ui, ...callbacks }) {
   const details = button('File details', 'info', () => call('onToggleDetails'), 'ifx-icon-button ifx-details-toggle');
   const views = el('div', { class: 'ifx-view-options', role: 'group', 'aria-label': 'File view' }, list, grid);
   const toolbar = el('header', { class: 'ifx-toolbar' }, el('div', { class: 'ifx-path' }, browse, up, breadcrumbs), search,
-    el('div', { class: 'ifx-tools' }, upload, newFolder, selecting, el('label', { class: 'ifx-sort' }, el('span', { class: 'ifx-sr-only', text: 'Sort files' }), sort), views, details),bulk);
+    el('div', { class: 'ifx-tools' }, upload, newFolder, selecting, topics, el('label', { class: 'ifx-sort' }, el('span', { class: 'ifx-sr-only', text: 'Sort files' }), sort), views, details),bulk);
   const status = el('p', { class: 'ifx-status', role: 'status', 'aria-live': 'polite' });
   const notices = el('div', { class: 'ifx-notices' });
   const retry = button('Try again', 'retry', () => call('onRetry'));
@@ -163,6 +165,7 @@ export function createFilesView(root, { ui, ...callbacks }) {
     sort.value = ['name', 'modified', 'size'].includes(model.sort) ? model.sort : 'name';
     upload.hidden = model.capabilities?.upload !== true; newFolder.hidden = model.capabilities?.newFolder !== true;
     up.disabled = !model.parentLocation; details.disabled = !model.selection;
+    topics.hidden=!callbacks.onTopics || model.selecting || !(model.items||[]).some(item=>item.kind==='file' && item.source?.kind==='drive');
     selecting.hidden=!(model.items||[]).some(item=>item.source?.kind==='drive');selecting.setAttribute('aria-pressed',String(!!model.selecting));
     selecting.setAttribute('aria-label',model.selecting?'Finish selection':'Select files');selecting.querySelector('span').textContent=model.selecting?'Done':'Select';
     bulk.hidden=!model.selecting;

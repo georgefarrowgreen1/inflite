@@ -394,7 +394,9 @@ export function view(el, ctx) {
           E("h2", { class: "mr-subject", text: t.subject || "(No Subject)" }),
           showStatus ? E("p", { class: "mr-meta", text: status }) : null),
         E("div", { class: "mr-bar", role: "group", "aria-label": "File conversation" }, leadButton, later, more)),
-      canAskHive ? E("div", { class: "mr-context-actions" }, ui.btn("Ask Hive about this conversation", { small: true, act: "ask-hive", run: async () => {
+      canAskHive ? E("div", { class: "mr-context-actions" },
+        fw.workspace?.local?.enabled() ? ui.btn("Review locally",{small:true,run:()=>localReview(t)}) : null,
+        ui.btn("Ask Hive about this conversation", { small: true, act: "ask-hive", run: async () => {
         const selected = cur;
         try { await ctx.open.hive?.(t); } catch (error) { if (cur === selected && ctx.canRead?.() !== false) fw.toast(error.message || "Hive could not open. Try again."); }
       } })) : null,
@@ -406,6 +408,18 @@ export function view(el, ctx) {
       t.snoozeUntil ? E("p", { class: "mr-later" }, ctx.icon("later"), E("span", { text: `Comes back ${logic.fmtWhen?.(t.snoozeUntil) || ""}` }),
         ui.btn("Bring Back Now", { small: true, act: "unsnooze", run: () => ctx.actions.act([t.id], "unsnooze") })) : null,
     ].filter(Boolean));
+  }
+  async function localReview(t) {
+    const view=cur,local=fw.workspace?.local,epoch=store.accessEpoch;
+    const current=()=>cur===view && epoch===store.accessEpoch && store.get().access==='ok' && ctx.canRead?.()!==false &&
+      store.get().thread?.t?.id===t.id && replyMessage(store.get().thread.t)?.id===replyMessage(t)?.id;
+    if (!current() || !local?.enabled()) return;
+    try {
+      const m=await target(t);
+      if (!current() || !m || m.id!==replyMessage(t)?.id || ['drafts','trash'].includes(m.folder)) return;
+      local.review({single:true,current,rows:[{id:t.id,item:m.id,title:logic.displayName(m.from)||'Mail',
+        text:[t.subject,m.snippet].filter(Boolean).join(' · ')}],insert:text=>current() && view.insertReply?.(text,m.id)});
+    } catch {if(current())fw.toast('Open the message and try again.')}
   }
   function paintFoot(t) {
     const newest = replyMessage(t);
@@ -441,6 +455,10 @@ export function view(el, ctx) {
       }
     };
     const view = cur;
+    view.insertReply=(text,id)=>{
+      if (busy || f.value || !f.isConnected || replyTo?.id!==id) return false;
+      f.value=text; f.dispatchEvent(new Event('input',{bubbles:true})); return true;
+    };
     view.updateReplyTarget = message => {
       if (!message || (replyTo && (busy || f.value))) return;
       replyTo = message;

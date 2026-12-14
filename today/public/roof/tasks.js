@@ -39,3 +39,27 @@ export function createTaskScope(signal) {
     dispose,
   };
 }
+
+// Mobile browsers can suspend the page before the online event. Give each
+// producer one wake-up on return. It still owns its journal and retry policy.
+export function onConnectionResume(signal, wake, {win=globalThis.window,doc=globalThis.document,network=globalThis.navigator}={}) {
+  if (!win || signal.aborted) return;
+  let timer, last = -Infinity;
+  const resume = event => {
+    if (event.type==='pageshow' && !event.persisted || network?.onLine===false) return;
+    const online = event.type==='online';
+    if (!online && (doc?.visibilityState==='hidden' || performance.now()-last<1000)) return;
+    clearTimeout(timer);
+    const run=()=>{
+      if (signal.aborted || network?.onLine===false || !online && doc?.visibilityState==='hidden') return;
+      last=performance.now();
+      wake();
+    };
+    if (online) run();
+    else timer=setTimeout(run,150);
+  };
+  win.addEventListener('online',resume,{signal});
+  win.addEventListener('pageshow',resume,{signal});
+  doc?.addEventListener('visibilitychange',resume,{signal});
+  signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+}

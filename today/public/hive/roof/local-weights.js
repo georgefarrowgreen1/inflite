@@ -8,15 +8,16 @@ function verify(pack, hash) {
 
 // Re-hash the contiguous prefix on resume. Only persist whole chunks and
 // never trust an offset or checksum supplied by the page or download host.
-async function prefix(pack, cache, hash, parts) {
+async function prefix(pack, cache, hash, collect) {
   let offset = 0;
   while (offset < pack.bytes) {
     const saved = await cache.match(part(pack, offset));
     if (!saved) break;
     const blob = await saved.blob();
     if (blob.size !== Math.min(chunkSize(pack), pack.bytes - offset)) throw Error("integrity");
-    hash.update(new Uint8Array(await blob.arrayBuffer()));
-    parts?.push(blob);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    hash.update(bytes);
+    if (collect) await collect(blob, bytes);
     offset += blob.size;
   }
   return offset;
@@ -80,16 +81,70 @@ export async function installWeights(pack, progress) {
   await touch(pack, cache);
 }
 
+// Wllama 4 reads GGUF ranges via slice().arrayBuffer() in both its JSPI
+// and compat workers. Keep just one chunk hot instead of pinning a second
+// full model in the browser while WASM holds its working copy. Every chunk
+// read from cache must still match the bytes of the verified full file.
+async function digest(bytes) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
+function weightRanges(pack, cache, hashes) {
+  const size = chunkSize(pack);
+  let lastIndex, lastBytes;
+  async function chunk(index) {
+    if (index === lastIndex) return lastBytes;
+    const response = await cache.match(part(pack, index * size));
+    if (!response) throw Error("missing");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length !== Math.min(size, pack.bytes-index*size)) throw Error("integrity");
+    const hash = await digest(bytes);
+    if (!hash.every((byte,i) => byte === hashes[index][i])) throw Error("integrity");
+    lastIndex = index;
+    lastBytes = bytes;
+    return bytes;
+  }
+  return {
+    size:pack.bytes,
+    // The synchronous WASM file loader consumes a stream instead of ranges.
+    stream() {
+      let index = 0;
+      return new ReadableStream({
+        async pull(controller) {
+          if (index === hashes.length) return controller.close();
+          controller.enqueue((await chunk(index++)).slice());
+        },
+      });
+    },
+    slice(start=0, end=pack.bytes) {
+      end = Math.min(pack.bytes, end);
+      return { async arrayBuffer() {
+        const output = new Uint8Array(Math.max(0,end-start));
+        for (let offset=start; offset<end;) {
+          const bytes = await chunk(Math.floor(offset/size));
+          const from = offset % size, count = Math.min(end-offset, bytes.length-from);
+          output.set(bytes.subarray(from, from+count), offset-start);
+          offset += count;
+        }
+        return output.buffer;
+      }};
+    },
+  };
+}
+
 export async function readWeights(pack) {
   const cache = await caches.open(cacheName(pack));
   if (!await cache.match(cacheKey(pack))) throw Error("missing");
   const hash = sha256.create(), parts = [];
-  const saved = await prefix(pack, cache, hash, parts);
+  const paged = pack.id === "writing" && !!crypto.subtle;
+  const saved = await prefix(pack, cache, hash, async (blob, bytes) => {
+    parts.push(paged ? await digest(bytes) : blob);
+  });
   if (saved !== pack.bytes) {
     await invalidate(pack, cache, saved);
     throw Error("missing");
   }
   verify(pack, hash);
   await touch(pack, cache);
+  if (paged) return weightRanges(pack, cache, parts);
   return new Blob(parts, { type: "application/octet-stream" });
 }

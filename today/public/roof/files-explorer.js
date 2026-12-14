@@ -11,7 +11,7 @@ const keyOf = location => JSON.stringify(filesLocation(location));
 const folderLocation = item => item?.trashedAt ? null : item?.location ? filesLocation(item.location) : item?.kind === 'folder' && item.source?.kind === 'drive' && driveId(item.id || '') ? filesLocation({ kind: 'drive', folderId: item.id }) : null;
 const errorText = error => clean(error?.message || error?.error, 240) || retryMessage;
 
-export function createFilesExplorer(root, F, { service, onNavigate = () => false } = {}) {
+export function createFilesExplorer(root, F, { service, topics, onNavigate = () => false } = {}) {
   if (!service || typeof service.browse !== 'function' || typeof service.run !== 'function') throw new TypeError('InFlite Files needs its account-owned service.');
   const multi = new Map(); let selecting = false;
   const ui = F.ui, owner = F.session?.view?.user?.id, signal = F.signal, popups = new Set(), operations = new Set();
@@ -378,6 +378,10 @@ export function createFilesExplorer(root, F, { service, onNavigate = () => false
     uploadTarget = { folderId: location.folderId }; upload(data.files);
   }
   const view = createFilesView(root, { ui, onLocation: navigate, onBrowse: browseLocations, onUp: () => { const parent = parentLocation(); if (parent) navigate(parent); }, onSelect: select, onOpen: open, onMenu: menu, onAction: dispatch,
+    onTopics:topics && (()=>{
+      const source=listing;
+      topics({current:()=>active() && source===listing,items:visibleItems().filter(i=>i.kind==='file' && i.source?.kind==='drive').map(i=>({title:i.name,open:()=>select(i)}))});
+    }),
     onType(value) {
       if (!active() || type===value) return;
       type=value; pageMemory.clear(); multi.clear(); selection=null; selecting=false;

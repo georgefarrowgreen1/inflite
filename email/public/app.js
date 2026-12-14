@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.28.1";
+  const BUILD = "2.29.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Combine unread, flagged and attachment filters in Mail search.";
+  const NEWS = "Review conversations and prepare replies on this device.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

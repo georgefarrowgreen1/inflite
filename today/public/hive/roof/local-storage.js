@@ -77,8 +77,8 @@ export async function install(pack, abort, progress) {
   } finally { downloader.terminate(); }
 }
 
-// Persist only a choice from this fixed list. Conversation content stays
-// in memory and is never accepted as a preference.
+// Persist only a choice from this fixed list. Conversation content is
+// never accepted as a preference.
 const modeKey = "inflite-hive-chat-mode";
 export function savedChatMode() {
   try {
