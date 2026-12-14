@@ -1,9 +1,9 @@
-# Hive Local 4.4.1
+# Hive Local 4.6.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
-- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
-- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores attachments and cannot change app data. A failure stays on the device. Check important details.
+- **Auto** keeps day planning and direct Notes, People, Mail, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
+- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores attachments. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
 
 If the previous exchange leaves too little space, Hive keeps your new question intact and tells you it left out the earlier turn. A reply that reaches the generation limit is labelled **Partial** and excluded from follow-ups. Incomplete writing edits are discarded. If a previously loaded model fails, Hive tries one fresh worker on the same device. Stop cancels the current attempt.
@@ -14,7 +14,7 @@ The tab stores one encrypted checkpoint. Its non-extractable encryption key stay
 
 To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
 
-A rule-based router chooses one bounded tool for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
+The browser chooses the relevant tools for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
 
 | Capability | On-device implementation | Optional data |
 | --- | --- | ---: |
@@ -26,7 +26,27 @@ A rule-based router chooses one bounded tool for each request. Each downloadable
 
 The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
 
-Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. Local tools never send mail, make calendar entries or edit app data. Opening a suggested app requires a separate tap.
+Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. The writing model has no access to app controls. Opening a suggested app requires a separate tap.
+
+## Actions in Local chat
+
+In the signed-in InFlite app, choose **Local** and ask “What can you do?” or “What can you do in Fitness?” Search the list by app or action. Selecting an example puts editable text in the composer. If Writing is installed, it can use your help question to rank groups of suggestions. Core actions work without that download.
+
+| Try this | What happens |
+| --- | --- |
+| “Remind me to buy milk tomorrow” → “Yes set reminder” → “6pm” | Check the title and local date and time. Tap **Add reminder** or **Review reminder** to edit it first. |
+| “Reschedule my reminder buy milk to Friday at 5” | Reply “pm”, then tap the specific reminder to move it. |
+| “Complete my reminder buy milk” | Select the matching open reminder to mark it done. |
+| “Schedule team lunch tomorrow at noon for 45 minutes” | Review the start time and duration, then tap **Add event**. The default duration is 30 minutes. Recurring events need separate setup in Calendar. |
+| “Create a shopping list with bread, milk and pears” → “Add apples” | Check the items and save a checklist in Notes. |
+| “Add contact Alex Smith” | Supply a phone number or email address and tap **Add contact**. |
+| “Find invoices in Mail and Files” | Check matches in both apps. Open a result to review it. |
+| “Show my weather and calendar tomorrow” | See a separate summary for each source. |
+| “Draft an email saying I can meet at noon” | Check the text, choose the recipient and send in Mail. |
+
+Hive shows the proposed change first. Reply “never mind” to dismiss a pending draft. A **Queued** message means the app has accepted the change on this device. Check the destination app for sync status. If you lose connectivity while Hive is open, you can still queue a reminder. Notification delivery also depends on your reminder and device settings.
+
+App searches share your search terms with the named apps and may need a connection. Confirmed changes sync through your account. Local chat stays out of Web. Access to each app and its actions depends on your permissions. Some operations, including sending messages and managing holdings, still need you to finish in the app.
 
 ## InFlite data
 
@@ -45,7 +65,7 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 | “My notifications” | Unread counts per app on this device. |
 | “How’s my portfolio doing?” | The Markets summary in GBP. The answer flags holdings without prices. |
 
-Choose **Today’s brief** or **Tomorrow’s brief** from Suggestions in Local chat, or ask “What does my day look like?” Then try “And tomorrow?” Tap any row to see the date in that app. Tap **Refresh brief** to check the same question again. If Fitness has no workout details for a date, Hive says so. If Calendar is incomplete, Hive marks it as partial. Hive never books time or moves workouts.
+Choose **Today’s brief** or **Tomorrow’s brief** from Suggestions in Local chat, or ask “What does my day look like?” Then try “And tomorrow?” Tap any row to see the date in that app. Tap **Refresh brief** to check the same question again. If Fitness has no workout details for a date, Hive says so. If Calendar is incomplete, Hive marks it as partial. The day brief leaves your schedule unchanged.
 
 Ask “Will it rain?” straight after a forecast to keep that day and place, or “What about tomorrow?” after a Calendar, Fitness or Weather answer. If Weather needs a location, a town name on its own stays on this device until you tap **Check Weather**. An explicit request such as “Weather in York” goes directly to Weather.
 

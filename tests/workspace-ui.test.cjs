@@ -140,13 +140,13 @@ test('buttons, links, Back, sections and header updates remain owned by their at
     await page.getByRole('button', { name: 'weather navigate' }).click();
     await page.waitForFunction(() => work.views.weather.route?.section === 'days');
     await page.getByRole('link', { name: 'fitness link' }).click();
-    await page.waitForFunction(() => work.views.fitness.route?.section === 'activities');
+    await page.waitForFunction(() => work.views.fitness.route?.key === 'activities' && work.views.fitness.route.section === 'you');
     await page.getByRole('button', { name: 'weather section' }).click();
     await page.waitForFunction(() => work.views.weather.route?.section === 'radar');
     await page.getByRole('button', { name: 'fitness back' }).click();
     const state = await page.evaluate(() => ({ global: work.F.route.kind, globalTab: work.F.route.tab, url: location.pathname + location.hash, weather: work.views.weather.route.section, fitness: work.views.fitness.route.section, hooks: work.hooks, headers: [work.views.weather.header.title, work.views.fitness.header.title] }));
     assert.equal(state.global, 'tab'); assert.equal(state.globalTab, 'today'); assert.equal(state.url, '/');
-    assert.equal(state.weather, 'radar'); assert.equal(state.fitness, 'activities');
+    assert.equal(state.weather, 'radar'); assert.equal(state.fitness, 'you');
     assert.ok(state.hooks.fitness.some(([kind]) => kind === 'navigate')); assert.ok(state.hooks.fitness.some(([kind]) => kind === 'back'));
     assert.deepEqual(state.headers, ['weather radar', 'fitness activities']);
     await clean();
@@ -159,7 +159,7 @@ test('the newest pane route owns a delayed import without affecting another visi
     await page.evaluate(() => { work.attach('weather'); work.first = work.show('weather').catch(() => false); });
     await page.waitForFunction(() => work.stats.weather.importStarted);
     await page.evaluate(async () => { await work.show('fitness'); work.latest = work.show('weather', '/weather/#days').catch(() => false); work.gates.import.resolve(); await Promise.all([work.first, work.latest]); });
-    assert.deepEqual(await page.evaluate(() => ({ weather: work.stats.weather.shows, fitness: work.stats.fitness.shows, mounts: work.stats.weather.mounts, route: work.views.weather.route.section, global: work.F.route.tab })), { weather: ['days'], fitness: ['today'], mounts: 1, route: 'days', global: 'today' });
+    assert.deepEqual(await page.evaluate(() => ({ weather: work.stats.weather.shows, fitness: work.stats.fitness.shows, mounts: work.stats.weather.mounts, route: work.views.weather.route.section, global: work.F.route.tab })), { weather: ['days'], fitness: ['feed'], mounts: 1, route: 'days', global: 'today' });
     await clean();
   } finally { await ctx.close(); }
 });

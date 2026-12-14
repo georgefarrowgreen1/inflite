@@ -1882,8 +1882,13 @@ html.ifl-fill #in[data-hive-keyboard]:has(> #views > #m-hive:not([hidden])) {
 .hive-app.hive-keyboard #conversation-main,
 #in[data-hive-keyboard] #m-hive #conversation-main { padding-block-end: 0; }
 html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #hd > .ifl-hd { flex: none; }
-html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #views { flex: 1; min-height: 0; }
-html.ifl-fill #in > #views > #m-hive { box-sizing: border-box; height: 100%; padding-block-end: 0; }
+/* The connection notice shares the available space with Hive. Reserve
+   its measured height so the composer never slips behind the app dock. */
+html.ifl-fill #in:has(> #views > #m-hive:not([hidden])) > #views {
+  display:flex; flex-direction:column; flex:1; min-height:0;
+}
+html.ifl-fill #views:has(> #m-hive:not([hidden])) > .ws-connection { flex:none; }
+html.ifl-fill #in > #views > #m-hive { box-sizing: border-box; flex:1; min-height:0; padding-block-end: 0; }
 .hive-app.hive-native:not(.hive-native-content) {
   height: 100%; min-height: 0; flex: 1; width: 100%; max-width: none;
   background: transparent; isolation: auto; padding: 0; margin: 0;
@@ -2789,3 +2794,34 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-reference button,.hive-app .day-brief > button { min-height:44px; white-space:normal; }
 .hive-app .local-reference button:hover {text-decoration:underline; text-underline-offset:3px}
 .hive-app .day-brief > button { margin-top:8px }
+
+.hive-app .local-action {
+  display:grid; gap:8px; padding:14px; min-width:0; width:min(100%,32rem); box-sizing:border-box;
+  margin:10px 0; color:var(--hive-text); background:var(--hive-surface);
+  border:1px solid var(--hive-line); border-radius:20px; overflow-wrap:anywhere;
+}
+.hive-app .local-action small,.hive-app .local-action span { display:block; color:var(--hive-muted); font-size:.9rem; }
+.hive-app .local-action-body { white-space:pre-wrap; max-height:12rem; overflow:auto; }
+.hive-app .local-action-button {
+  min-height:44px; min-width:0; border:0; border-radius:14px; padding:10px 14px; white-space:normal;
+  background:var(--hive-field); color:var(--hive-accent); text-align:start; font-weight:600; overflow-wrap:anywhere;
+}
+.hive-app .local-action-button small { margin-top:4px; font-weight:400; }
+.hive-app .local-choices { display:grid; gap:4px; max-height:min(35dvh,18rem); overflow:auto; }
+.hive-app .local-action input { width:100%; min-width:0; min-height:44px; font-size:16px; }
+.hive-app .local-action-status:empty { display:none; }
+.hive-app .local-share > summary { display:flex; align-items:center; min-height:44px; cursor:pointer; font-weight:600; color:var(--hive-muted); }
+.hive-app .local-share > summary::after { content:"＋"; margin-inline-start:5px; }
+.hive-app .local-share[open] > summary::after { content:"−"; }
+.hive-app .local-match { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+.hive-app .local-match .local-action-button:first-child { flex:1 1 100%; }
+.hive-app .local-action .local-confirm {
+  color:var(--hive-surface); background:var(--hive-accent); font-weight:700; text-align:center;
+}
+.hive-app .local-confirm + .local-action-button { text-align:center; background:transparent; }
+.hive-app .local-action[aria-busy=true] { opacity:.75; }
+.hive-app .local-action ul { padding-inline-start:22px; margin:0; list-style:square; }
+.hive-app .local-action-status { color:var(--hive-danger); }
+.hive-app .local-summary + .local-summary { border-top:1px solid var(--hive-line); padding-top:8px; }
+.hive-app .local-summary button { padding:0; background:transparent; }
+.hive-app .local-summary .local-action-body { line-height:1.5; }

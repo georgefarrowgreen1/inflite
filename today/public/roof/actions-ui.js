@@ -31,7 +31,7 @@ export function createActionsUI(F,{store,files,openSource,client}){
   h=F.sheet.open({sheet:'action-files',title:'Attach from Files',body:el('div',{class:'system350'},q,el('div',{class:'s350-toolbar'},up,crumb),status,list,more,done),onClose(){gen++;clearTimeout(timer);resolve(null)}});
   done.disabled=!selected.size;read();return result;
  }
- function form(item=null,{source=null,intent=null,initial=null,onCommitted=null}={}){
+ function form(item=null,{source=null,intent=null,initial=null,onCommitted=null,guard=live}={}){
   item=item||initial;
   if(!live())return null;const title=el('input',{type:'text',maxlength:160,value:item?.title||DEFAULT[source?.app]||'','aria-label':'Reminder title',autocomplete:'off'}),notes=el('textarea',{maxlength:2000,rows:3,'aria-label':'Reminder notes',value:item?.notes||''}),date=el('input',{type:'datetime-local',value:localDate(item?.dueAt),'aria-label':'Reminder date'}),notify=el('input',{type:'checkbox',checked:item?.notify!==false,'aria-label':'Notify on registered devices'}),error=el('p',{role:'status',class:'s350-error',hidden:true}),attachments=el('div',{class:'s350-file-chips'});
   notes.value=item?.notes||'';
@@ -42,7 +42,7 @@ export function createActionsUI(F,{store,files,openSource,client}){
   const pick=button('Attach a file',async()=>{try{const chosen=await attach(refs,current);if(current()&&chosen){refs=chosen;paintFiles()}}catch(e){if(current())showError(error,e)}});
   const body=el('form',{class:'system350 s350-form'},field('Title',title),source||item?.source?el('p',{class:'s350-muted',text:'Linked to '+NAME[(source||item.source).app]+'. Your title and notes appear in Today.'}):null,field('Notes',notes),field('Remind me',date),field('Repeat',repeat),el('label',{class:'s350-choice'},notify,el('span',{text:'Notify on devices with Today notifications enabled'})),el('p',{class:'s350-muted',text:'Device alerts follow quiet hours and the next reminder check.'}),attachments,pick,error);
   body.addEventListener('submit',e=>{e.preventDefault();save()});
-  async function save(){if(!current()||saving)return;const name=title.value.trim();if(!name){error.textContent='Give the reminder a title.';error.hidden=false;title.focus();return}
+  async function save(){if(!current()||saving)return;if(!guard())return F.toast('Reopen this reminder in Hive.');const name=title.value.trim();if(!name){error.textContent='Give the reminder a title.';error.hidden=false;title.focus();return}
    const at=date.value?new Date(date.value).getTime():null;if(at!==null&&!Number.isFinite(at)){error.textContent='Choose a valid date.';error.hidden=false;return}
    if(repeat.value&&!at){error.textContent='Choose a date before setting a repeat.';error.hidden=false;date.focus();return}
    const value={recurrence:repeat.value?{frequency:repeat.value,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}:null,title:name,notes:notes.value.trim(),dueAt:at,notify:notify.checked,files:refs.map(({id,version})=>({id,version})),...(!item?.version?{source:source||item?.source||null}:{})};saving=true;h.setBusy(true);error.hidden=true;

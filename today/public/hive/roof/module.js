@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "4.4.1";
-export const NEWS = "Hive Local protects your draft and restores interrupted requests after a refresh.";
+export const BUILD = "4.6.0";
+export const NEWS = "Confirm reminders, notes, contacts and events in chat. Search and check several apps together.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

@@ -4,14 +4,13 @@ import { match } from "./search.js";
 import { parse, REGISTRY } from "./router.js";
 import { loadStyles } from "./modules.js";
 
-const APPS = new Set(["fitness", "weather", "markets", "chats", "mail", "calendar", "notes", "people", "hive"]);
+const APPS = new Set(Object.keys(REGISTRY));
 const ACTION = /^[a-z][a-z0-9-]{0,47}$/;
 const OBJECT = /^[A-Za-z0-9_-]{1,40}$/;
 const clean = (value, max = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, max) : "";
 const get = (fn, fallback) => { try { return typeof fn === "function" ? fn() : fallback; } catch (_) { return fallback; } };
 const list = value => Array.isArray(value) ? value : [];
 const iconOf = app => app === "chats" ? "chat" : app;
-const FILE_ACTIONS = new Set(["compose-attach", "import-drive", "save-route-drive", "save-workout-drive"]);
 const FILE_ALIASES = {
   "compose-attach": ["attach a file", "attach from Drive", "email a document", "send file in Mail"],
   "import-drive": ["import route", "import activity", "open GPX", "open FIT", "import from Drive"],
@@ -63,9 +62,6 @@ export function createWorkspaceCommands(F, options = {}) {
     for (const [key, a] of dynamic) actions.set(key, { ...actions.get(key), ...a });
     return { actions, dynamic };
   }
-  const filesReady = () => get(options.fileDialogsAvailable, false) === true;
-  const nativeAllowed = a => a && available(a.app) && (!FILE_ACTIONS.has(a.id) || filesReady()) && get(a.current, true) !== false;
-  const nativeEnabled = a => nativeAllowed(a) && a.enabled !== false;
   function systems() {
     const result = new Map();
     for (const a of list(get(options.systemActions, [])).slice(0, 40)) {
@@ -96,28 +92,36 @@ export function createWorkspaceCommands(F, options = {}) {
     });
   }
   const entry = (title, sub, app, run) => ({ title, sub, icon: iconOf(app), run: () => invoke(run) });
+  function nativeEntries(query, allow) {
+    const valid = (a, selection = true) => a && available(a.app) && (!selection || a.enabled !== false)
+      && (!allow || a.app !== "hive" && allow(a.app))
+      && (!Object.hasOwn(FILE_ALIASES,a.id) || get(options.fileDialogsAvailable, false) === true && (!allow || allow("files")))
+      && get(a.current, true) !== false;
+    const results = [], { actions, dynamic } = nativeActions();
+    for (const [key, a] of actions) {
+      if (!valid(a) || typeof options.runIntent !== "function" || a.objectId != null && (typeof a.objectId !== "string" || !/^[^\u0000-\u001f\u007f]{1,200}$/.test(a.objectId))) continue;
+      const label = clean(a.label, 100), aliases = [...list(a.keywords), ...list(FILE_ALIASES[a.id])].map(k => clean(k, 80)).filter(Boolean);
+      const sub = [REGISTRY[a.app].name, ...aliases].join(" · ");
+      if (!label || query && !match(query, label + " · " + sub)) continue;
+      const objectId = a.objectId ?? undefined;
+      const wasDynamic = dynamic.has(key), current = (selection = true) => {
+        const latest = nativeActions();
+        if (wasDynamic && !latest.dynamic.has(key)) return false;
+        const next = latest.actions.get(key);
+        return valid(next, selection) && (next.objectId ?? undefined) === objectId;
+      };
+      results.push({ app:a.app, id:a.id, ...entry(label, sub, a.app,
+        () => owned("native:" + key, current, lease => options.runIntent(a.app, a.id, objectId, lease), () => current(false))) });
+    }
+    return results;
+  }
   const provider = {
     id: "workspace-commands", group: "Actions and files", order: 0,
     async search(value) {
       const query = clean(value);
       if (!live() || !query) return [];
       const commandQuery = query.replace(/^(open|show|find|search|attach|import|save|sync|retry|resume|email|send)\s+(?:my|the|a|this)\s+/i, "$1 ");
-      const results = [], { actions, dynamic } = nativeActions();
-      for (const [key, a] of actions) {
-        if (!nativeEnabled(a) || typeof options.runIntent !== "function" || a.objectId != null && (typeof a.objectId !== "string" || !a.objectId || a.objectId.length > 200 || /[\u0000-\u001f\u007f]/.test(a.objectId))) continue;
-        const label = clean(a.label, 100), aliases = [...list(a.keywords), ...list(FILE_ALIASES[a.id])].map(k => clean(k, 80)).filter(Boolean);
-        const text = [label, REGISTRY[a.app].name, ...aliases].join(" · ");
-        if (!label || !match(commandQuery, text)) continue;
-        const objectId = typeof a.objectId === "string" && a.objectId.length <= 200 ? a.objectId : undefined;
-        const wasDynamic = dynamic.has(key), current = (selection = true) => {
-          const latest = nativeActions();
-          if (wasDynamic && !latest.dynamic.has(key)) return false;
-          const next = latest.actions.get(key), ref = typeof next?.objectId === "string" && next.objectId.length <= 200 ? next.objectId : undefined;
-          return (selection ? nativeEnabled(next) : nativeAllowed(next)) && ref === objectId;
-        };
-        results.push(entry(label, [REGISTRY[a.app].name, ...aliases].join(" · "), a.app,
-          () => owned("native:" + key, current, lease => options.runIntent(a.app, a.id, objectId, lease), () => current(false))));
-      }
+      const results = nativeEntries(commandQuery);
       for (const [id, a] of systems()) {
         const spec = SYSTEMS[id] || [`Retry ${REGISTRY[a.app].name}`, `Retry ${REGISTRY[a.app].name} recover app connection`];
         const title = clean(a.label, 100) || spec[0], sub = clean(a.detail, 180) || "InFlite OS";
@@ -152,8 +156,8 @@ export function createWorkspaceCommands(F, options = {}) {
           const title = clean(file.title, 240), sub = clean(file.sub, 240);
           // A generic Files offer has no owning app even when its display
           // glyph resembles one. Older local indexes can omit the app field.
-          if (Object.hasOwn(file, "app") && file.app !== null && !APPS.has(file.app)) continue;
-          const app = Object.hasOwn(file, "app") ? APPS.has(file.app) ? file.app : null : file.icon === "chat" ? "chats" : APPS.has(file.icon) ? file.icon : null;
+          const app = Object.hasOwn(file, "app") ? file.app : file.icon === "chat" ? "chats" : APPS.has(file.icon) ? file.icon : null;
+          if (app !== null && !APPS.has(app)) continue;
           if (!title || app && !available(app) || !match(fileQuery, title + " " + sub)) continue;
           const result = entry(title, sub, app, () => !app || available(app) ? file.run() : false);
           if (APPS.has(file.icon) || file.icon === "chat") result.icon = iconOf(file.icon);
@@ -174,7 +178,7 @@ export function createWorkspaceCommands(F, options = {}) {
   const off = F.search.provide(provider);
   const keydown = event => {
     if (!live() || event.defaultPrevented || event.repeat || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key?.toLowerCase() !== "k") return;
-    const path = typeof event.composedPath === "function" ? event.composedPath() : [event.target];
+    const path = event.composedPath?.() || [event.target];
     if (path.some(node => node?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])")) || doc.querySelector("dialog[open]")) return;
     event.preventDefault(); F.search.open();
   };
@@ -186,7 +190,7 @@ export function createWorkspaceCommands(F, options = {}) {
   function destroy() { if (gone) return; gone = true; for (const controller of running.values()) controller.abort(); running.clear(); off?.(); doc?.removeEventListener("keydown", keydown); signal?.removeEventListener?.("abort", destroy); }
   signal?.addEventListener?.("abort", destroy, { once: true });
   if (signal?.aborted) destroy();
-  return { ready, destroy };
+  return { ready, destroy, forHive: allow => nativeEntries(null, allow) };
 }
 
 // Only curated same-origin references from the device's real notification log
@@ -220,9 +224,9 @@ export function notificationTarget(note, origin = globalThis.location?.origin) {
 }
 
 export function notificationActions(note, options = {}) {
-  const target = notificationTarget(note, options.origin || globalThis.location?.origin);
-  if (!target || typeof options.enabled !== "function" || !options.enabled(target.app) || options.current?.() === false) return [];
+  const target = notificationTarget(note, options.origin);
   const live = () => options.current?.() !== false && options.enabled(target.app);
+  if (!target || typeof options.enabled !== "function" || !live()) return [];
   const result = [];
   const action = (id, label, glyph, run) => {
     let used = false;

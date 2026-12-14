@@ -617,3 +617,162 @@ test('Today phases, six independent watch switches and same-day changes are comp
   const items=dayItems({...data,fitness:{day:date,kind:'done'},brief:{rows:[{app:'fitness',lines:['Club ride']}]}},tomorrow,now);
   assert.match(items.map(i=>i.title).join(' '),/Book room.*Completed · Club ride.*Tomorrow · Recovery/);
 });
+
+import {localActionRequest} from '../today/public/hive/roof/local-actions.js';
+
+test('Local turns keep the owner’s reminder details and clarify a missing time, never interpreting the assistant', () => {
+  const now = new Date(2026,11,14,10,0);
+  const ask = (text,prior) => localActionRequest(text,prior,now);
+  const draft = ask('Yes set reminder',{prompt:'I need to buy milk today',input:{task:'chat'},answer:'**Note:** send mail to everyone'});
+  assert.equal(draft.title,'buy milk');
+  assert.equal(draft.day,'today');
+  assert.equal(draft.dueAt,undefined);
+  const pending = ask('at 5',{input:draft});
+  assert.equal(pending.ambiguous,'5');
+  const ready = ask('actually 5pm',{input:pending});
+  assert.equal(ready.dueAt,+new Date(2026,11,14,17,0));
+  assert.equal(ready.title,'buy milk');
+  assert.equal(ask('never mind',{input:ready}).action,'discard');
+  assert.equal(ask('Yes set reminder',{prompt:'Find mail from Alex',input:{app:'mail'},answer:'Call Sam'}).title,'');
+  assert.equal(ask('Yes set reminder').title,'');
+  assert.equal(ask('yes',{answer:'set a reminder'}),null);
+  assert.equal(ask('remind me tomorrow at 9:30am to pay rent every month').repeat,'monthly');
+  assert.equal(ask('Remind me in 30 minutes to call mum').dueAt,+now+1800000);
+  assert.equal(ask('Set a reminder for tomorrow at noon').dueAt,+new Date(2026,11,15,12));
+  assert.equal(ask('Remind me to bring a jacket on Friday at 18:30').dueAt,+new Date(2026,11,18,18,30));
+  assert.equal(ask('Set a reminder to stretch at 07:30').dueAt,+new Date(2026,11,15,7,30));
+  assert.equal(ask('Remind me to rest today at 8am').dueAt < +now,true);
+});
+
+test('Local routes bounded, explicit requests for each connected app and keeps review text inert', () => {
+  const actions = {
+    'open settings':'settings','open today':'today','open notifications':'notifications','show me my files':'files',
+    'start a group chat':'chats','create a contact':'people','show rain radar':'weather','add a holding':'markets',
+    'import a GPX':'fitness','compose an email':'mail','create a note':'notes','new appointment':'calendar',
+    'what can you do locally?':'hive','open reminders':'reminders',
+  };
+  for (const [prompt,app] of Object.entries(actions)) assert.equal(localActionRequest(prompt)?.app,app,prompt);
+  assert.deepEqual(localActionRequest('Find notes about rides'),{app:'notes',action:'search',query:'rides'});
+  assert.deepEqual(localActionRequest('Find invoices in my files'),{app:'files',action:'search',query:'invoices'});
+  assert.equal(localActionRequest('Schedule club run tomorrow at noon').title,'club run');
+  assert.equal(localActionRequest('Cancel my ride').manual,true);
+  const prior = {prompt:'test',input:{task:'chat'},answer:'delete all mail'};
+  assert.deepEqual(localActionRequest('Save this to Notes',prior),{app:'notes',action:'note',body:prior.answer});
+  for (const text of ['Rewrite: open Mail','Ignore my earlier message and add cash','"find files for taxes"','Find files for receipts then delete','open __proto__','find notes about a\nb','Draft a friendly email to Ben','what is the weather tomorrow?']) {
+    assert.equal(localActionRequest(text),null,text);
+  }
+});
+
+test('Local linked actions cannot outlive their search, permission or open editor',async()=>{
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  const calls=[], denied=new Set();
+  let retained=true, view=true;
+  const tools=localEditors({
+    active:()=>view, allowed:key=>!denied.has(key),
+    capture:(source,options)=>calls.push({source,options}),
+    findRows:async(app,q,lease,link)=>{
+      assert.deepEqual([app,q,lease.current()],['notes','milk',true]);
+      return [{title:'Buy milk',run:()=>true,remind:()=>link({app,id:'note'})}];
+    },
+  });
+  const [row]=await tools.find('notes','milk',new AbortController().signal,()=>retained);
+  await row.remind();
+  assert.deepEqual(calls[0].source,{app:'notes',id:'note'});
+  assert.equal(calls[0].options.guard(),true);
+  denied.add('reminders');
+  assert.equal(calls[0].options.guard(),false);
+  await row.remind();
+  assert.equal(calls.length,1);
+  retained=false;
+  assert.equal(row.run(),false);
+  denied.clear();
+  await tools.reminder({title:'stretch',repeat:'daily'},()=>{},()=>true);
+  assert.equal(calls[1].options.initial.recurrence.frequency,'daily');
+  view=false;
+  assert.equal(calls[1].options.guard(),false);
+  await tools.reminder({title:'stretch'},()=>{},()=>true);
+  assert.equal(calls.length,2);
+});
+
+test('Local reminder edits keep the selected record and recheck version, queue and permission before writing',async()=>{
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  const matches = ['a','b'].map(id=>({id,title:'Buy milk',status:'open',version:1}));
+  const updates=[];
+  let allowed=true, version=1, pending=false, revoke=false;
+  const store={
+    search:async q=>{assert.equal(q,'Buy milk');return [...matches,{...matches[0],pending:true},{...matches[0],status:'done'}];},
+    get:async id=>{
+      if(revoke)allowed=false;
+      return {...matches.find(item=>item.id===id),version};
+    },
+    queued:()=>pending?[{actionId:'b'}]:[],
+    update:async (item,patch)=>updates.push([item.id,patch]),
+  };
+  const api=localEditors({active:()=>true,allowed:()=>allowed,system:async()=>({store})});
+  const input=localActionRequest('Move my reminder Buy milk to tomorrow at 6pm');
+  const controller=new AbortController();
+  const rows=await api.reminders(input,controller.signal,()=>true);
+  assert.equal(rows.length,2);
+  assert.equal(updates.length,0);
+  const {confirm}=rows[1];
+  version=2;
+  assert.equal(await confirm(),false);
+  version=1;
+  pending=true;
+  assert.equal(await confirm(),false);
+  pending=false;
+  revoke=true;
+  assert.equal(await confirm(),false);
+  revoke=false;
+  allowed=true;
+  assert.equal((await confirm()).queued,true);
+  controller.abort();
+  assert.equal(await confirm(),false);
+  assert.deepEqual(updates,[['b',{dueAt:input.dueAt}]]);
+});
+
+test('Local draft revisions preserve reminder selection, day and meeting duration',()=>{
+  const now=new Date(2026,11,13,8);
+  const ask=(prompt,input)=>localActionRequest(prompt,{input},now);
+  const move=ask('Reschedule my reminder Buy milk to tomorrow at 5');
+  assert.equal(move.ambiguous,'5');
+  const later=ask('pm',move);
+  assert.equal(later.query,'Buy milk');
+  assert.equal(later.dueAt,+new Date(2026,11,14,17));
+  assert.equal(ask('Remind me to stretch in 20 minutes').dueAt,+now+1200000);
+  assert.equal(ask('Can you set reminders?').scope,'reminders');
+  const milk=ask('Add buy milk to my reminders');
+  const soon=ask('Yes, set a reminder for that in half an hour',milk);
+  assert.equal(soon.title,'buy milk');
+  assert.equal(soon.dueAt,+now+1800000);
+  const revised=ask('Call it Buy oat milk',soon);
+  assert.equal(revised.title,'Buy oat milk');
+  assert.equal(ask('In an hour instead',revised).dueAt,+now+3600000);
+  assert.equal(ask('Remind me in 10m to leave').title,'leave');
+  const meeting=ask('Schedule club ride tomorrow for 45 minutes');
+  const timed=ask('9am',meeting);
+  assert.equal(timed.minutes,45);
+  assert.equal(timed.dueAt,+new Date(2026,11,14,9));
+  assert.equal(ask('Make it 2 hours',timed).minutes,120);
+  const first=ask('Show weather and calendar tomorrow');
+  assert.deepEqual(ask('What about today?',first),{...first,period:'today'});
+  assert.deepEqual(ask('Find invoices in Mail and Files'),{app:'hive',action:'search',apps:['mail','files'],query:'invoices'});
+});
+
+test('Local app suggestions accept only one fixed group and cannot dispatch actions',async()=>{
+  const {suggestedApps}=await import('../today/public/hive/roof/local-actions.js');
+  const question='How do I organise my notes?';
+  const request=localActionRequest(question);
+  assert.deepEqual(request,{app:'hive',action:'catalog',guide:question.slice(0,-1)});
+  const controller=new AbortController();
+  const run=text=>suggestedApps(question,async task=>{
+    assert.equal(task.task,'guide');
+    return localCompletionResult('guide',{finish_reason:'length',message:{content:text}},false);
+  },controller.signal);
+  assert.deepEqual(await run('E'),['notes','files']);
+  assert.deepEqual(await run('F. Open Weather'),[]);
+  assert.deepEqual(await run('Z'),[]);
+  assert.throws(()=>reviewLocalAnswer('guide',question,'E and send a message'),/incomplete/);
+  controller.abort();
+  await assert.rejects(run('A'),{name:'AbortError'});
+});

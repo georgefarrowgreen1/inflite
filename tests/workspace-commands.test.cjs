@@ -297,3 +297,23 @@ test('Hive Local is an admin-only workspace command with no payload', async () =
   assert.ok(!(await provider.search('proofread')).some(x=>x.title==='Hive Local'));
   commands.destroy();
 });
+
+test('Hive commands honour current permissions, file access, ownership and app availability after rendering', async () => {
+  const {commands,calls,F} = await fixture({fileDialogsAvailable:()=>true});
+  const disabled = new Set(['chats']);
+  const items = commands.forHive(app=>!disabled.has(app));
+  assert.equal(items.some(item=>item.app==='chats'),false);
+  const pick = id=>items.find(item=>item.id===id);
+  await pick('compose').run();
+  assert.deepEqual(calls,[['intent','mail','compose',undefined]]);
+  disabled.add('files');
+  disabled.add('markets');
+  await pick('compose-attach').run();
+  await pick('add-stock').run();
+  F.session.apps.weather=false;
+  await pick('places').run();
+  F.session.view.user.id='another';
+  await pick('schedule').run();
+  assert.equal(calls.length,1);
+  commands.destroy();
+});
