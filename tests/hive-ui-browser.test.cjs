@@ -3165,7 +3165,7 @@ test('Hive Local downloads over 4G without extra prompts and cleans up unused to
     });
     const sheet=await openNativeTool(t,'local');
     await p.locator('#local-manage').click();
-    assert.ok(await p.locator('[data-pack=tone][data-operation=remove]').isVisible());
+    await p.locator('[data-pack=tone][data-operation=remove]').waitFor({state:'visible',timeout:4000});
     await p.locator('#local-cleanup').check();
     await p.locator('[data-pack=meaning]').click();
     assert.ok(await p.locator('#local-install').isEnabled());
@@ -3176,8 +3176,8 @@ test('Hive Local downloads over 4G without extra prompts and cleans up unused to
     await closeTool(sheet);
     const reopened=await openNativeTool(t,'local');
     await p.locator('#local-manage').click();
-    assert.ok(await p.locator('[data-pack=tone][data-operation=get]').isVisible());
-    assert.ok(await p.locator('[data-pack=spelling][data-operation=remove]').isVisible());
+    await p.locator('[data-pack=tone][data-operation=get]').waitFor({state:'visible',timeout:4000});
+    await p.locator('[data-pack=spelling][data-operation=remove]').waitFor({state:'visible',timeout:4000});
     await p.locator('#local-enabled').uncheck();
     await p.locator('#local-home').click();
     assert.ok(await p.locator('#local-enable').isVisible());
@@ -3231,7 +3231,9 @@ test('Hive Local background writing survives sheet close and stops on pause, off
     assert.equal(await p.evaluate(()=>window.downloads.length),0);
     await box.check();
     await p.locator('[data-pack=writing][data-operation=pause]').waitFor({timeout:4000});
-    assert.match(await p.locator('#local-background-info').innerText(),/32%/);
+    // Pause appears as soon as the transfer is queued. Wait for the
+    // worker's progress message to reach the management sheet as well.
+    await p.locator('#local-background-info').filter({hasText:/32%/}).waitFor({timeout:4000});
     await closeTool(sheet);
     assert.deepEqual(await p.evaluate(()=>window.downloads.map(w=>[w.path,w.id,!!w.stopped])),[['/hive/local/download.js','writing',false]]);
     await manage();
