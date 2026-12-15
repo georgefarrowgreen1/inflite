@@ -1173,7 +1173,7 @@ test('Hive 7 editors preserve note links and stop stale edits or unsaved forms',
   assert.equal(saves.length,1);
 });
 
-import {buildGrounding, insightPrompt, marketMovement} from '../today/public/hive/roof/local-insights.js';
+import {buildGrounding, insightPrompt, marketMovement} from '../today/public/hive/roof/local-data.js';
 import {checkedInsight} from '../today/public/hive/roof/local-model.js';
 
 test('Local explains a portfolio move using the same checked movers and correct signs',async()=>{
