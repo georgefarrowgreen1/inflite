@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "7.0.0";
-export const NEWS = "Run routines, compare ride windows and review changes across InFlite in Hive Local.";
+export const BUILD = "7.5.0";
+export const NEWS = "Start with shortcuts for each mode, keep more of your conversation in view and tuck history away on larger screens.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

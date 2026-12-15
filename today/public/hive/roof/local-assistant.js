@@ -181,6 +181,7 @@ function review(o,parent,label,summary,apply,{send=false}={}) {
 function draw(o) {
   const {input,extra:x,card,control,open,next,fw,status}=o;
   card.classList.add("h7");
+  card.dataset.kind=input.kind;
   o.canWrite=()=>o.current() && fw?.localAllowed?.("drafts")!==false;
   const {kind}=input;
   if(x.at)card.append(el("small","Checked "+stamp(x.at)));

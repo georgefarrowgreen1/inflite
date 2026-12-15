@@ -744,6 +744,16 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
     assert.equal(await page.locator('#hd h1:visible').count(), 1);
     assert.equal(await page.locator('#composer:visible').count(), 1);
     assert.equal(await page.locator('.turn:visible').count(), 1);
+    const answer = page.locator('.turn:visible');
+    assert.ok(await answer.getByRole('button', {name:'Copy answer'}).isVisible());
+    const options = answer.getByText('Use answer', {exact:true});
+    assert.equal(await answer.getByText('Save to Notes').isVisible(), false);
+    await options.click();
+    for (const name of ['Draft in Mail', 'Save to Notes', 'Plan in Calendar']) {
+      assert.ok(await answer.getByRole('button', {name}).isVisible());
+    }
+    await options.click();
+    assert.deepEqual(writes, []);
     await page.locator('#hd').getByRole('button', { name: 'Hive tools' }).waitFor();
     await page.locator('#prompt').fill('How did my heart rate compare on my last ride?');
     await page.locator('#prompt').blur();
@@ -5364,6 +5374,74 @@ test('Hive 6 Today checks use only opted-in sources and tapping a goal prefills 
     assert.deepEqual(writes,[]);
     assert.deepEqual(errors,[]);
   } finally {await ctx.close();}
+});
+
+test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as history moves', async () => {
+  const owner = 'layout-owner', apps = {hive:true, mail:true}, calls = [];
+  const {page, ctx, errors} = await open({
+    width:1440, scheme:'light', initialPath:'/?os=1', viewApps:apps, hubApps:apps,
+    beforeNavigate:async p => p.route('**/hive/api/**', route => {
+      const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
+      if (route.request().method() !== 'GET') calls.push(path);
+      const json = ({
+        health:{owner, storage:{ready:true, schemaVersion:16}, provider:{keySaved:false}, github:{}, coding:{ready:false}},
+        session:{owner, signedIn:true, available:true}, repositories:{repositories:[]}, environments:{environments:[]},
+        conversations:{conversations:[{id:'ride',title:'Weekend routes',mode:'research',created_at:Date.now()}]},
+        'coding/inbox':{runs:[]}, runs:{runs:[]}, alerts:{alerts:[]},
+      })[path] || {};
+      return route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json});
+    }),
+  });
+  try {
+    page.setDefaultTimeout(7000);
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('.ws-dock-launcher').click();
+    await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
+    const starter = page.getByRole('button',{name:'Review my inbox'});
+    await page.locator('[data-chat-mode=local]:visible').click();
+    await page.locator('#sidebar-slot').getByText('Weekend routes').waitFor();
+    const composer = page.locator('#composer'), prompt = page.locator('#prompt');
+    const wide = await composer.boundingBox();
+    assert.ok(wide.width > 760 && wide.height <= 90, JSON.stringify(wide));
+    assert.ok((await prompt.boundingBox()).width > 540);
+    const first = page.getByRole('button',{name:'Today’s brief'});
+    assert.equal((await first.boundingBox()).y,(await starter.boundingBox()).y);
+    await page.getByRole('button',{name:'Hide history'}).click();
+    assert.equal(await page.locator('#sidebar-slot').isVisible(), false);
+    assert.ok((await composer.boundingBox()).width > wide.width + 90);
+    await page.locator('#hd').getByRole('button',{name:'Find a conversation'}).click();
+    assert.ok(await page.locator('#conversation-search').evaluate(el => el === document.activeElement));
+    await page.locator('#conversation-search').blur();
+    for (const [width, height] of [[390,844],[320,685],[320,568]]) {
+      await page.setViewportSize({width,height});
+      await page.locator('#navigation-slot #hive-sidebar').waitFor({state:'attached'});
+      const bounds = await composer.boundingBox(), input = await prompt.boundingBox();
+      const send = await page.locator('#send').boundingBox(), tile = await starter.boundingBox();
+      assert.ok(bounds.width >= width-36 && bounds.x >= 0 && bounds.x+bounds.width <= width);
+      assert.ok(Math.abs(input.y-send.y) < 2 && input.x+input.width < send.x);
+      assert.ok(tile.y > (await first.boundingBox()).y && tile.y+tile.height < bounds.y);
+      assert.ok(await page.locator('#messages').evaluate(el =>
+        el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1),String(width));
+    }
+    const suggestions = page.getByRole('button',{name:'Suggestions'});
+    await suggestions.click();
+    await page.getByRole('button',{name:'Calendar clashes'}).scrollIntoViewIfNeeded();
+    const bar = await suggestions.boundingBox();
+    assert.ok(bar.y >= (await page.locator('#messages').boundingBox()).y - 1);
+    assert.ok(await page.locator('.welcome-stage').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await suggestions.click();
+    await starter.click();
+    const text = await prompt.inputValue();
+    assert.equal(text,'Do I have any emails that need attention?');
+    await prompt.blur();
+    await page.setViewportSize({width:1440,height:900});
+    await page.locator('#sidebar-slot #hive-sidebar').waitFor();
+    await page.getByRole('button',{name:'Hide history'}).click();
+    await page.getByRole('button',{name:'Show history'}).click();
+    assert.equal(await prompt.inputValue(), text);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
 });
 
 test('Hive Local shows the selected Mail message and recent Drive files inside the signed-in shell',async()=>{

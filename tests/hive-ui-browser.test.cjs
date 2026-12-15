@@ -2678,16 +2678,24 @@ test('follow-through project briefs show the available baseline and use the late
   } finally { await t.close(); }
 });
 
-test('mobile Hive keeps new-conversation suggestions in one accessible row', async () => {
+test('mobile Hive keeps mode controls in one row and shows useful starters without opening Suggestions', async () => {
   const t = await open({ native: true, shellLayout: true, wallpaper: true, mobile: true, width: 390, height: 844 });
   try {
     const { page } = t;
     const welcome = page.locator('.welcome'), suggestions = welcome.getByRole('button', { name: 'Suggestions' });
     const starters = welcome.locator('[data-starter]');
     assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
-    assert.equal(await starters.first().isVisible(), false);
-    const bounds = await welcome.boundingBox();
-    assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the collapsed welcome takes one touch target');
+    const extras = welcome.locator('#hive-more');
+    assert.equal(await extras.isVisible(), false);
+    assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
+    const bounds = await welcome.locator('.welcome-bar').boundingBox();
+    assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the controls take one touch target');
+    await suggestions.click();
+    assert.equal(await extras.isVisible(), true);
+    await extras.getByRole('button', {name: 'Draft an email'}).focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await extras.isVisible(), false);
+    assert.ok(await suggestions.evaluate(el => el === document.activeElement));
 
     await suggestions.focus();
     await page.keyboard.press('Enter');
@@ -2701,7 +2709,10 @@ test('mobile Hive keeps new-conversation suggestions in one accessible row', asy
     assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
 
     await page.setViewportSize({ width: 1100, height: 844 });
-    assert.equal(await suggestions.isVisible(), false);
+    assert.equal(await suggestions.isVisible(), true);
+    const draft = await page.locator('#prompt').inputValue();
+    await starters.nth(1).click();
+    assert.equal(await page.locator('#prompt').inputValue(), draft);
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
     assert.equal(await welcome.getByRole('button', { name: 'Recent runs' }).isVisible(), true);
     assert.deepEqual(t.errors, []);
