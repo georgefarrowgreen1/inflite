@@ -89,6 +89,7 @@ function marketsAnswer(data) {
       money.format(Math.abs(data.change)) + ' (' + Math.abs(data.pct).toFixed(2) + '%) today.');
   } else lines.push('Using the latest available prices.');
   if (data.missing) lines.push('Holdings without a price are excluded.');
+  if (data.stale) lines.push('Some prices are out of date.');
   return lines.join('\n');
 }
 
@@ -99,7 +100,13 @@ function calendarAnswer(body, data) {
     return when + ' · ' + event.title;
   });
   if (!list.length) return data.partial ? 'I couldn’t check the full calendar.' : 'No events in Calendar for ' + dateLabel(body.date) + '.';
-  if (data.partial || data.events.length > list.length) list.push('Open Calendar for the full schedule.');
+  const timed=data.events.slice(0,8).filter(e=>!e.allDay && finite(e.start) && finite(e.end) && e.end>e.start);
+  for (let i=1;i<timed.length;i++) {
+    const event=timed[i];
+    const clash=timed.slice(0,i).find(other=>other.start<event.end && event.start<other.end);
+    if (clash) list.push(clash.title+' overlaps '+event.title+'.');
+  }
+  if (data.partial || data.events.length > 8) list.push('Open Calendar for the full schedule.');
   return [dateLabel(body.date), ...list].join('\n');
 }
 
@@ -501,8 +508,7 @@ export async function dayBrief(period, options, training = false) {
   return { text, brief:{date:range.date,title,rows,focus} };
 }
 
-// Only explicit draft requests supply a selected message to local inference.
-// Ordinary lookups display literal app data and never execute model output.
+// These are the verified facts. Generated commentary is separate and cannot drive actions.
 export async function localAppAnswer(input, options) {
   const { locate, signal, units = {} } = options;
   signal.throwIfAborted();
@@ -527,7 +533,7 @@ export async function localAppAnswer(input, options) {
   if (data?.state === 'location_required') return { text: 'I couldn’t find a synced Weather place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'place_not_found') return { text: 'I couldn’t identify that place. ' + locationHelp, needsPlace:true };
   if (data?.state === 'empty' && ['markets','fitness'].includes(input.app)) return { text: input.app === 'fitness' ?
-    'Open Fitness to sync your training plan, then ask again.' : 'You have no holdings in Markets.', source: appNames[input.app] };
+    'Open Fitness to sync your training plan, then ask again.' : 'You have no holdings in Markets.', source: appNames[input.app], ...(input.app==='markets'?{market:{owned:0}}:{}) };
   if (data?.state !== 'ready') throw Error('unavailable');
   if (draft && input.view==='message') {
     if (!allowed(options,'drafts')) throw Error('permission');
@@ -549,7 +555,8 @@ export async function localAppAnswer(input, options) {
     }
     case 'mail': case 'notes': case 'people': case 'reminders': case 'notifications':
       return relatedAnswer(input,data,options);
-    case 'markets': return { text: marketsAnswer(data), source };
+    case 'markets': return {text:marketsAnswer(data), source,
+      market:{...data,summary:input.view!=="allocation"}};
     case 'calendar': {
       const text=calendarAnswer(body,data);
       const lines=data.events.slice(0,8).map(e=>({title:e.title,text:e.allDay?'All day':clock(e.start)+'–'+clock(e.end)}));

@@ -29,6 +29,17 @@ export function directRead(message) {
   const from=s.match(/^(?:(?:do i have |have i got |is there )?anything (?:in (?:my )?(?:mail|inbox) )?from|has) ([\p{L} .'-]{2,60}) (?:in (?:my )?(?:mail|inbox)|e-?mailed me)$/iu);
   if(from)return {app:"mail",view:"sender",query:from[1]};
   const text=s.toLowerCase().replace(/\be-mails?\b/g,"emails");
+  // Also accept clear questions about the implications of app data.
+  const rainGear=/^(?:(?:do|will) i need|should i (?:pack|take|bring)) (?:a (?:raincoat|waterproof|coat)|an umbrella)(?: (today|tomorrow))?$/.exec(text);
+  if(rainGear)return {app:"weather",period:rainGear[1]||"today"};
+  if(/^(?:who should i reply to first in my inbox|which (?:of my )?emails? should i (?:answer|reply to|prioriti[sz]e) first)$/.test(text))
+    return mail("attention");
+  if(/^(?:which (?:of my )?reminders? (?:are (?:urgent|due|overdue)|should i (?:tackle|do) first)|what reminders? should i prioritise)$/.test(text))
+    return {app:"reminders"};
+  if(/^(?:how (?:busy|packed) is my (?:diary|calendar|schedule)|what should i prepare for on my calendar)(?: (today|tomorrow))?$/.test(text))
+    return {app:"calendar",period:text.endsWith("tomorrow")?"tomorrow":"today"};
+  if(/^(?:which (?:stocks?|shares?|holdings?) (?:moved|affected|drove) my portfolio|what(?:'s| is) (?:driving|behind) my portfolio(?:'s)? (?:change|drop|loss|gain|move))(?: today)?$/.test(text))
+    return {app:"markets",view:"allocation"};
   if(/^(?:what|which|do i have|have i got|is there|are there|any|show|check|read|review|look|go through|list|find|scan|anything|something|tell me|give me|summari[sz]e|does|how many|prioriti[sz]e|triage)\b/.test(text) &&
     /\b(?:emails?|mail|inbox)\b/.test(text) && !/\b(?:why|how to|code|fix|write|change|remind|privacy|settings|offline|weather|calendar|fitness|notes|chats|would|hypothetical|tips|format|blocked|permissions|security|bug|quote|save|update|remove|move|archive|turn off|ignore|not|none)\b/.test(text)){
     if(/\bstarred\b|over 48 hours|overdue replies/.test(text))return null;
@@ -47,6 +58,7 @@ export function directRead(message) {
   const app=/^contact|people/.test(noun)?"people":/^note/.test(noun)?"notes":/^notification/.test(noun)?"notifications":/^reminder/.test(noun)?"reminders":
     /^(calendar|event|meeting|appointment|schedule|diary)/.test(noun)?"calendar":/^(training|fitness|workout|ride)/.test(noun)?"fitness":
     /^(weather|forecast)/.test(noun)?"weather":"markets";
+  if(app==="markets" && day!=="tomorrow" && /^(?:review|summari[sz]e) /.test(text))return {app,view:"allocation"};
   if(/^(weather|fitness|calendar)$/.test(app))return {app,period:day||"today"};
   return day==="tomorrow"?null:{app};
 }
@@ -56,6 +68,43 @@ export function resultFollowUp(message,prior) {
   const s=message.trim().toLowerCase().replace(/’/g,"'").replace(/[?!.]+$/,"").replace(/,? please$/,"");
   const input=prior?.input;
   const checked=input?.app && !prior.replaced && prior.status==="completed";
+  // Resolve only a follow-up to the visible, completed result. Never use
+  // assistant prose to select an app or expand the original access scope.
+  if(checked && prior.grounding && !prior.committed && !prior.saving && !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(message)){
+    const q=s.replace(/^(?:please |(?:can|could|would) you (?:please )?)/,"").replace(/\s+/g," ");
+    const follow=/^(?:why(?: is that| is this| that| so| did that happen| did it (?:change|happen)| does (?:that|this) matter)?|how come|what (?:does (?:that|this) mean(?: for me)?|should i (?:do(?: next| about (?:that|this))?|focus on|prioriti[sz]e|know)|would you (?:suggest|recommend)|stands out|matters most|else can you tell me|are the implications)|(?:explain|summari[sz]e|break down) (?:it|this|that|the results?)(?: (?:further|in more detail|in plain english|for me))?|break (?:that|it) down|tell me more(?: about (?:that|it|this))?|go (?:deeper|on)|elaborate|any (?:advice|suggestions|recommendations|insights))$/.test(q);
+    const market=prior.grounding.market;
+    const specific=market && /^(?:why (?:is (?:it|that|my portfolio)|am i) (?:up|down)|why did (?:it|my portfolio) (?:go (?:up|down)|drop|fall|rise)|what(?:'s| is| was)? (?:caused|drove|driving|behind) (?:it|that|this|the (?:move|change|drop|loss|gain))|which (?:stocks?|shares?|holdings?) (?:fell|rose|contributed|moved|lost|gained|dropped)(?: the most)?)(?: today)?$/.test(q);
+    const practical=({
+      weather:/^(?:will i need (?:a coat|an umbrella)|(?:do|should) i (?:need|take|bring) (?:a coat|an umbrella)|what should i wear|is it (?:safe|good|dry enough|suitable) (?:for a (?:ride|run|walk)|to (?:ride|run|walk|cycle)))(?: today| tomorrow)?$/,
+      mail:/^(?:who should i reply to(?: first)?|which (?:one|email) (?:is (?:most )?urgent|needs (?:a )?reply first)|what (?:do they want|are they asking me to do))$/,
+      fitness:/^(?:should i (?:rest|ride|train|take it easy)|how am i doing|am i improving)(?: today)?$/,
+      calendar:/^(?:any (?:clashes|conflicts)|what(?:'s| is) next|how busy am i)$/,
+      chats:/^(?:who should i (?:get back|reply) to(?: first)?|what are they asking for|which messages? (?:matter|should i read) first)$/,
+      reminders:/^(?:what(?:'s| is) (?:due|overdue|first|next)|which (?:one|task) should i do first|what can wait)$/,
+      notifications:/^(?:is (?:any of that|anything) urgent|which (?:one|alert) (?:matters most|is urgent|should i check first))$/,
+      notes:/^(?:what (?:are the (?:themes|main points|open questions)|do they have in common)|any (?:decisions|open questions))$/,
+      people:/^(?:who (?:is that|are they)|which (?:contact|one) matches)$/,
+      files:/^(?:which (?:file|one) (?:is (?:the )?(?:latest|newest)|should i open)|what do these (?:cover|contain))$/,
+    })[prior.grounding.topic]?.test(q);
+    // Referencing the previous result is a local read of this snapshot only.
+    // New app requests, specific item selection and writes keep their own routes.
+    const contextual=!weatherWords.test(q) &&
+      /^(?:why|how|should|would|could|is|are|can|does|do|will|what makes|what if|what might|what can|what would|what about|which of) (?:is |are |should |does |do |can |did |would |will |might |could )?(?:that|this|these|those|they|them|it|its)\b/.test(q) &&
+      !/\b(?:send|create|set|draft|save|delete|remove|mark|book|schedule|move|change|instead|ignore|example|access|permissions?|write|code|emails?|inbox|mail|markets?|portfolio|calendar|notifications?|reminders?|files?|notes?|chats?|fitness|hot|cold|warm|wet)\b/.test(q);
+    const interpret=/^(?:why exactly|what now|and why|why is that (?:important|happening)|what does (?:it|this|that) tell (?:us|me)|is (?:that|it) (?:good|bad|normal|a problem)|any risks|what (?:can wait|should i do (?:now|first)|are the next steps|do i need to do|are the key points)|give me (?:a |your )?(?:summary|take|recommendation|advice)|summari[sz]e (?:these|them|those)|what do you think|put (?:this|that|it) (?:in context|into perspective))$/.test(q);
+    if(follow || specific || practical || contextual || interpret){
+      // A different day requires fresh data, even for the same question.
+      const day=q.match(/\b(today|tomorrow)$/)?.[1];
+      if (day && practical && input.period!==day && ["weather","fitness","calendar"].includes(input.app))
+        return localDataRequest(day,input);
+      if((specific || follow) && market?.summary && market.traded && Number.isFinite(market.change))
+        return {app:"markets",view:"allocation",ref:prior.id};
+      return {app:input.app,apps:input.apps,action:"evidence",ref:prior.id,insight:true,
+        ...(input.app==="weather"?{period:input.period,place:input.place,postcode:input.postcode,nearby:input.nearby}:{}),
+        ...(input.app==="mail" && input.view==="message"?{view:"message",threadId:input.threadId,messageId:input.messageId}:{})};
+    }
+  }
   const results=/^(?:what (?:have you|did you|have we|did we) (?:find|found|discover|see|learn)(?: out)?|what(?:'s| is| are) (?:the |your )?(?:results?|verdict|update|findings|outcome)|any (?:results?|updates?)|what came up|what did you get|what have you got|show me (?:the )?(?:results|findings))$/.test(s);
   const yes=/^(?:yes|yes[, ]+do it|yep|yeah|ok|okay|sure|please do|go ahead|show me|tell me more|which ones?|what are they|what do they say|summari[sz]e (?:these|them|that|those)|give me (?:a )?summary)$/.test(s);
   const named=!/^(?:what did|what does) (?:the |it |that )/.test(s) && checked && input.app==="mail" && prior.items?.length &&
@@ -176,6 +225,7 @@ export function localDataRequest(message, previous, needsPlace = false) {
 }
 
 export function lookupHint(input) {
+  if(input.app==="markets" && input.view==="allocation")return "Markets · Portfolio and contributors";
   if(input.app==="files")return "Files · Names and dates";
   if(input.app==="chats")return "Chats · Unread counts by sender";
   if(input.reply)return 'Mail · Local draft from selected message';
@@ -198,6 +248,7 @@ const localDate = date => date.getFullYear() + '-' + pad(date.getMonth()+1) + '-
 // prompt, prior turns or selected sources, none is spread into this request.
 export function lookupBody(input, location, now = new Date()) {
   const { app } = input;
+  if (app==='markets' && input.view==='allocation')return {app,view:'allocation'};
   if (app === 'day') throw Error('The day brief is assembled on this device.');
   if ((app==='people' || app==='notes') && input.view==='detail')return {app,view:'detail',id:input.id};
   if(app==='mail' && ['sender','topic'].includes(input.view))return {app,view:input.view,query:input.query};

@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "7.5.1";
-export const NEWS = "Run or schedule a routine from its illustrated card in Local chat.";
+export const BUILD = "7.5.2";
+export const NEWS = "Hive Local can explain your app results and answer follow-up questions on this device.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

@@ -3537,7 +3537,11 @@ test('Hive Local uses app data ahead of installed Writing and keeps it out of mo
     assert.match(await p.locator('#composer-hint').innerText(), /Weather.*Online lookup/);
     await send.click();
     await p.locator('[data-device] .local-source').waitFor();
-    assert.deepEqual(await p.evaluate(() => window.localCalls), []);
+    await p.locator('[data-device] [data-status=completed]').waitFor();
+    const evidence=await p.evaluate(()=>window.localCalls.at(-1)[1]);
+    assert.equal(evidence.task,'insight');
+    assert.match(evidence.text,/Norwich.*Rain showers.*70%/);
+    assert.equal(evidence.previous,undefined);
     if (process.env.WEB_UI_BROWSER !== 'webkit') await t.screenshot('hive-local-forecast');
     await prompt.fill('What does a rain cloud look like?');
     await send.click();
@@ -3551,6 +3555,94 @@ test('Hive Local uses app data ahead of installed Writing and keeps it out of mo
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
+});
+
+test('Hive Local grounds explanations and follow-ups in the visible app without a Web turn', async () => {
+  const t=await localFixture(390,true),p=t.page,reads=[];
+  p.setDefaultTimeout(8000);
+  t.fixture.overrides.set('POST local/data',({body,reply})=>{
+    reads.push(body);
+    if(body.app==='markets')return reply({state:'ready',owned:3,traded:true,value:11759.89,change:-55.94,pct:-0.47,
+      low:{name:'Example Motors',change:-64},top:{name:'Green Energy',change:8.06}});
+    if(body.app==='mail')return reply({state:'ready',items:[{id:'secret-thread',messageId:'secret-id',title:'Club ride',sender:'Alex',excerpt:'Can you confirm by Friday?',unread:true}]});
+    if(body.app==='weather')return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:'2026-12-12T22:44:00Z',
+      days:[{date:'2026-12-13',condition:'Rain showers',highC:11,lowC:6,precipitationChance:70}]});
+    throw Error('Unexpected lookup');
+  });
+  try {
+    await enableWriting(p);
+    await p.evaluate(()=>{
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(m){
+        if(m.task!=='insight')return post.call(this,m);
+        window.localCalls.push([this.url,m]);
+        const text=window.fakeInsight;
+        const finish=()=>this.onmessage?.({data:{type:'result',text}});
+        if(window.holdInsight)window.finishInsight=finish;
+        else finish();
+      };
+    });
+    let i=0;
+    const ask=async(question,answer)=>{
+      await p.evaluate(text=>window.fakeInsight=text,answer);
+      await p.locator('#prompt').fill(question);
+      await p.locator('#send').click();
+      const turn=p.locator('[data-device]').nth(i++);
+      await turn.locator('[data-status=completed]').waitFor();
+      if(answer)assert.equal(await turn.locator('.local-insight').innerText(),answer);
+      return turn;
+    };
+    const first=await ask('Review my portfolio','Example Motors lost £64.00, outweighing the £8.06 gain from Green Energy.');
+    assert.match(await first.innerText(),/£11,759.89/);
+    const why=await ask('Why is that?','Green Energy offset £8.06 of the £64.00 loss on Example Motors.');
+    await why.locator('summary').click();
+    assert.match(await why.innerText(),/why the prices moved/);
+    await ask('What’s the weather like tomorrow?','With a 70% chance of rain, pack a waterproof for Norwich.');
+    await ask('Do I need an umbrella?','Yes, rain showers are forecast in Norwich.');
+    await ask('Do I have any emails that need attention?','Alex needs confirmation for the club ride by Friday.');
+    await ask('Who should I reply to first?','Start with Alex because the club ride needs confirmation by Friday.');
+    const calls=await p.evaluate(()=>window.localCalls.map(c=>c[1]).filter(c=>c.task));
+    assert.deepEqual(calls.map(c=>c.task),Array(6).fill('insight'));
+    assert.match(calls[1].text,/Why is that\?/);
+    assert.match(calls[1].text,/Example Motors/);
+    assert.match(calls[3].text,/70%/);
+    assert.doesNotMatch(calls[3].text,/Motors|pack a waterproof/);
+    assert.match(calls[5].text,/Can you confirm by Friday/);
+    assert.doesNotMatch(JSON.stringify(calls),/secret-id|secret-thread|previous":/);
+    assert.doesNotMatch(calls[5].text,/Norwich|Motors|Alex needs confirmation/);
+    assert.equal(reads.length,3);
+    assert.deepEqual(reads[0],{app:'markets',view:'allocation'});
+    assert.deepEqual(reads[2],{app:'mail',view:'attention'});
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    // The lookup remains usable while Writing runs and after a bad completion.
+    await p.evaluate(()=>{window.holdInsight=true;window.fakeInsight='I sent a reply to Alex and set a reminder.';});
+    await p.locator('#prompt').fill('Check my inbox');
+    await p.locator('#send').click();
+    await p.waitForFunction(()=>!!window.finishInsight);
+    const last=p.locator('[data-device]').nth(i);
+    assert.match(await last.innerText(),/Club ride/);
+    await p.evaluate(()=>window.finishInsight());
+    await last.locator('[data-status=completed]').waitFor();
+    assert.doesNotMatch(await last.innerText(),/sent a reply|set a reminder/);
+    assert.equal(await last.locator('.local-insight').count(),0);
+    const held=async()=>{
+      await p.evaluate(()=>{window.finishInsight=null;});
+      await p.locator('#prompt').fill('Check my inbox');
+      await p.locator('#send').click();
+      await p.waitForFunction(()=>!!window.finishInsight);
+    };
+    await held();
+    await p.locator('#stop-response:visible').click();
+    await p.locator('[data-device]').last().locator('[data-status=completed]').waitFor();
+    assert.match(await p.locator('[data-device]').last().innerText(),/Club ride/);
+    await held();
+    await p.evaluate(()=>window.dispatchEvent(new Event('hive-local-settings')));
+    await p.waitForFunction(()=>!document.querySelector('[data-device]'));
+    await p.evaluate(()=>window.finishInsight());
+    assert.equal(await p.locator('[data-device]').count(),0);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
 });
 
 test('Hive Local confirms a bare town, recovers one lookup and retries the same turn after going offline', async () => {
@@ -3815,9 +3907,12 @@ test('Hive Local ranks checked training windows and drafts only a selected starr
     assert.equal(await prompt.inputValue(),'Keep this unsent');
     assert.deepEqual(reads.at(-1),{app:'mail',view:'draft',threadId:'mt',messageId:'mm'});
     const calls=await p.evaluate(()=>window.localCalls.map(c=>c[1]).filter(c=>c.task));
-    assert.deepEqual(calls.map(c=>c.task),['priority','reply']);
+    assert.deepEqual(calls.map(c=>c.task),['priority','insight','insight','reply']);
     assert.doesNotMatch(calls[0].text,/Private event|Norwich|Tempo|09:00/);
-    assert.equal(calls[1].text,'Are you free for dinner?');
+    assert.match(calls[1].text,/Tempo/);
+    assert.match(calls[2].text,/Club dinner/);
+    assert.doesNotMatch(calls[2].text,/Tempo|Private event|Are you free/);
+    assert.equal(calls[3].text,'Are you free for dinner?');
     assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}

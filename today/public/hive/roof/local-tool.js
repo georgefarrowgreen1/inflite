@@ -1,4 +1,4 @@
-import { packs, model, maxInput, sizeOf, reviewLocalAnswer, usesWasm } from "./local-model.js";
+import { packs, model, maxInput, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
 import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
 
@@ -470,6 +470,11 @@ export function createLocalChat() {
           result = await exchange(engine, input, "result", signal);
         }
         signal.throwIfAborted();
+        if (input.task==="insight") {
+          // Rejected commentary does not invalidate a healthy, loaded model.
+          idle = keepWarm(release,input.idle);
+          return {text:checkedInsight(input.text,result.text)};
+        }
         const review = reviewLocalAnswer(input.task, input.text, result.text);
         idle = keepWarm(release,input.idle);
         const notes = [

@@ -84,7 +84,10 @@ export async function plan(input,ctx) {
   if(kind==="race")return weekend(ctx);
   const spec=recipe.apps.filter(app=>input.apps.includes(app) && ctx.allowed(app));
   const steps=spec.map(app=>({app,name:app[0].toUpperCase()+app.slice(1),run:()=>ctx.read({app,...(app==="mail"?{view:"attention"}:{period:"today"})})}));
-  if(kind==="markets" && spec.includes("markets"))steps.push({app:"markets",name:"Exposure",run:async()=>({text:allocation(await ctx.data({app:"markets",view:"allocation"}))})});
+  if(kind==="markets" && spec.includes("markets"))steps[0].run=async()=>{
+    const market=await ctx.data({app:"markets",view:"allocation"});
+    return {text:allocation(market),market};
+  };
   const checks=await gather(steps,ctx.signal);
   const skipped=recipe.apps.filter(a=>!spec.includes(a));
   const count=checks.filter(c=>c.checked).length;
