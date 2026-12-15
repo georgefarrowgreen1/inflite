@@ -1,4 +1,3 @@
-import { buildGrounding, insightPrompt } from "../roof/local-insights.js";
 import { localActionRequest, eventDuration, examples, suggestedApps, names as localAppNames } from "../roof/local-actions.js";
 import { assistant as assistantStep, capabilityRequest, workflows } from "../roof/local-capabilities.js";
 import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
@@ -10,7 +9,7 @@ import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
 import { routeLocal, builtIn } from "../roof/local-router.js";
-import { appNames, directRead, resultFollowUp, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
+import { appNames, buildGrounding, insightPrompt, directRead, resultFollowUp, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
 export function safeUrl(value) {

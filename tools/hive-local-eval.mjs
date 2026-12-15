@@ -5,7 +5,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { buildGrounding, insightPrompt } from '../today/public/hive/roof/local-insights.js';
+import { buildGrounding, insightPrompt } from '../today/public/hive/roof/local-data.js';
 import { inboxReview } from '../today/public/hive/roof/local-answers.js';
 import { localTasks, localCompletionPlan, localCompletionResult, checkedInsight } from '../today/public/hive/roof/local-model.js';
 
