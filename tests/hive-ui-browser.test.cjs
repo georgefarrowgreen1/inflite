@@ -2738,9 +2738,9 @@ test('Race Centre opens an editable question with no consent or automatic submis
 });
 
 // The browser suite uses synthetic input and a disconnected provider.
-async function localFixture(width, connected = false) {
+async function localFixture(width, connected = false, handoffs = false) {
   const t = await open({ native: true, wallpaper: true, shellLayout: true, width, height: 844,
-    mobile: width < 600, fixture: { connected } });
+    mobile: width < 600, handoffs, fixture: { connected } });
   await installFakeWorker(t.page);
   return t;
 }
@@ -4311,4 +4311,86 @@ for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, rank
     assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
+});
+
+test('Hive Local combines visible results and revises the answer as the conversation evolves',async()=>{
+  const t=await localFixture(390,true,true),p=t.page,reads=[];
+  p.setDefaultTimeout(10000);
+  t.fixture.overrides.set('POST local/data',({body,reply})=>{
+    reads.push(body);
+    if(body.app==='calendar') return reply({state:'ready',events:[{title:'Club meeting',allDay:true}]});
+    if(body.app==='weather') return reply({state:'ready',place:'Norwich',timezone:'Europe/London',fetchedAt:'2026-12-12T22:44:00Z',
+      days:[{date:'2026-12-12',condition:'Overcast',highC:7,lowC:1},{date:'2026-12-13',condition:'Rain showers',highC:11,lowC:6,precipitationChance:70}]});
+    if(body.app==='mail')return reply({state:'ready',items:[{id:'not-shared',messageId:'hidden-id',title:'Club ride',sender:'Alex',excerpt:'Can you confirm by Friday?',unread:true}]});
+    throw Error('Unexpected lookup');
+  });
+  try {
+    await enableWriting(p);
+    await p.evaluate(()=>{
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(m){
+        if(m.task!=='insight')return post.call(this,m);
+        window.localCalls.push([this.url,m]);
+        const finish=()=>this.onmessage({data:{type:'result',text:window.fakeInsight}});
+        if(window.holdInsight)window.finishInsight=finish;
+        else finish();
+      };
+    });
+    let i=0;
+    const ask=async(question,answer,hold=false)=>{
+      await p.evaluate(([text,hold])=>{window.fakeInsight=text;window.holdInsight=hold;},[answer,hold]);
+      await p.locator('#prompt').fill(question);
+      await p.locator('#send').click();
+      const turn=p.locator('[data-device]').nth(i++);
+      if(hold){
+        await p.waitForFunction(()=>window.finishInsight!==undefined);
+        assert.match(await turn.innerText(),/Club meeting/);
+        assert.match(await turn.innerText(),/Rain showers/);
+        await p.evaluate(()=>window.finishInsight());
+      }
+      await turn.locator('[data-status=completed]').waitFor();
+      if(answer)assert.equal(await turn.locator('.local-insight').innerText(),answer);
+      return turn;
+    };
+    const last=()=>p.evaluate(()=>window.localCalls.map(c=>c[1]).filter(c=>c.task).at(-1));
+    await ask('Review my inbox','Alex needs confirmation by Friday.');
+    await ask('What’s the weather like in Norwich tomorrow?','Pack a waterproof for the rain showers.');
+    const joint=await ask('How does that fit with my calendar?','The rain could affect your trip to the club meeting.',true);
+    assert.deepEqual(reads.map(r=>r.app),['mail','weather','calendar']);
+    assert.match((await last()).text,/Rain showers/);
+    assert.match((await last()).text,/Club meeting/);
+    assert.doesNotMatch((await last()).text,/Alex|hidden-id|waterproof/);
+    assert.equal(await joint.locator('details.local-evidence').getAttribute('open'),null);
+    await joint.locator('summary').click();
+    assert.equal(await joint.locator('.local-summary').count(),2);
+    assert.match(await joint.innerText(),/Norwich/);
+    await ask('I only have 45 minutes','Allow extra time for rain on the way to the meeting.');
+    await ask('What if I walk instead?','Take a rain jacket for the walk to the club meeting.');
+    const follow=await last();
+    assert.match(follow.text,/45 minutes/);
+    assert.match(follow.text,/What if I walk instead/);
+    assert.match(follow.text,/Rain showers/);
+    assert.doesNotMatch(follow.text,/extra time|waterproof|Alex/);
+    assert.equal(reads.length,3);
+    await ask('What about today instead?','It is overcast for the club meeting.');
+    assert.deepEqual(reads.slice(3).map(r=>r.app).sort(),['calendar','weather']);
+    assert.equal(reads.findLast(r=>r.app==='weather').place,'Norwich');
+    assert.doesNotMatch((await last()).text,/Rain showers/);
+    await ask('What does a rain cloud look like?');
+    assert.equal((await last()).task,'chat');
+    assert.equal((await last()).previous,undefined);
+    const fresh=await ask('Given my calendar and the weather tomorrow, should I walk?','Expect rain on the walk to the club meeting.');
+    assert.equal(await fresh.locator('summary').count(),1);
+    assert.doesNotMatch((await last()).text,/45 minutes|Alex/);
+    assert.deepEqual(reads.slice(5).map(r=>r.app).sort(),['calendar','weather']);
+    await p.evaluate(()=>window.__block='calendar');
+    await p.locator('#prompt').fill('Why is that?');
+    await p.locator('#send').click();
+    await p.locator('[data-device]').last().locator('[data-status=failed]').waitFor();
+    assert.equal(reads.length,7);
+    assert.doesNotMatch(JSON.stringify(reads),/45 minutes|Club meeting|should I walk|check my|forecast/i);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+  assert.deepEqual(t.security,[]);
 });

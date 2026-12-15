@@ -1,10 +1,26 @@
-# Hive Local 6.0.1
+# Hive Local 7.6.0
 
 Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
 
 - **Auto** keeps day planning and supported Mail, Notes, People, Chats, Files, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
-- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. The model can use one short preceding exchange. Calculations, extracting dates from text and direct InFlite lookups work without Writing. App results stay outside model history. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
+- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. Ordinary chat can use one short preceding exchange. For questions about InFlite data, Hive can also use checked results from the current chat. Calculations, extracting dates from text and direct InFlite lookups work without Writing. Only the local Writing model receives excerpts for these explanations. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 - **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
+
+## Conversations with InFlite data
+
+With **Check InFlite data** enabled, try these in the same Local chat.
+
+| Ask Hive | What to expect |
+| --- | --- |
+| “What’s the weather like in Norwich tomorrow?” | A forecast with the date and location. |
+| “How does that fit with my calendar?” | Hive keeps the Norwich forecast, checks Calendar for tomorrow and weighs both together. Expand the app names to see the results. |
+| “I only have 45 minutes.” | The local writer can adapt its suggestion to the time limit. This step reuses the checked results. |
+| “What about today instead?” | Hive checks the new date and keeps Norwich as the location. |
+| “Look at my inbox and reminders. What should I prioritise?” | A new question with its own sources. Mail uses the leading request to reduce the chance of mixing up senders and deadlines. |
+
+“Put those together” combines the two most recent distinct app results. “Factor in my reminders” includes the named app. Hive looks back through at most eight consecutive checked turns in the current chat, with up to five apps per answer. A new topic, draft, failed check or Web turn breaks that sequence. An explicit date change refreshes date-specific checks. Ask an app directly for a fresh result if its contents have changed.
+
+App lookups can use the network. The model runs on the device and receives short excerpts, the current question and up to two earlier requests. Generated answers never serve as evidence for later answers. If Writing is unavailable, a check fails or a suggestion fails validation, the results remain available for review. Always check the source before relying on a suggestion.
 
 ## Try Hive Local 6
 
@@ -179,6 +195,7 @@ With project dependencies and Playwright browsers installed, pass a local GGUF f
 ```sh
 node tools/hive-local-eval.mjs /path/to/LFM2.5-1.2B-Instruct-Q4_K_M.gguf chromium 50
 node tools/hive-local-eval.mjs /path/to/LFM2.5-1.2B-Instruct-Q4_K_M.gguf webkit 20
+node tools/hive-local-eval.mjs /path/to/LFM2.5-1.2B-Instruct-Q4_K_M.gguf chromium insights hive
 ```
 
 The script verifies the file, serves it over loopback, loads wllama 4.0.0 with a 768-token context and takes the browser offline before running any input. Temperature is zero and thinking is disabled. It prints JSON lines with raw answers and timings. The benchmark uses fixed caps of 20, 56, 48, 20 and 12 tokens for title, summary, proofreading, deadline and app respectively. The interactive editor reserves extra room for longer corrections and rejects unfinished output.

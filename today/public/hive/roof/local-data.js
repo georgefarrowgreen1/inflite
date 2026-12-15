@@ -63,6 +63,156 @@ export function directRead(message) {
   return day==="tomorrow"?null:{app};
 }
 
+// Conversation context is local to one uninterrupted sequence of checked
+// results. Only user language can extend it to another app. IDs, not excerpts,
+// travel through the router so permission and visibility can be checked again.
+const sources = {
+  weather:/\b(?:weather|forecast)\b/, calendar:/\b(?:calendar|diary|agenda|my schedule)\b/,
+  mail:/\b(?:mail|e-?mails|inbox)\b/, chats:/\bchats\b/, notes:/\bnotes\b/,
+  reminders:/\breminders\b/, notifications:/\bnotifications\b/, people:/\b(?:contacts|my people)\b/,
+  files:/\b(?:files|documents)\b/, fitness:/\b(?:fitness|my training|my workouts)\b/,
+  markets:/\b(?:markets|portfolio|my holdings|my investments)\b/,
+};
+const dated = app => ["weather","calendar","fitness"].includes(app);
+const verified = t => t?.status==="completed" && t.grounding?.facts && !t.replaced && !t.saving && !t.committed;
+function appResults(turn) {
+  if (turn.summaries) return turn.summaries;
+  if (turn.extra?.checks) return turn.extra.checks
+    .filter(r=>r.checked && r.value?.text && Object.hasOwn(sources,r.app))
+    .map(r=>({app:r.app,period:"today",text:r.value.text}));
+  const {app,period,place,postcode,nearby}=turn.input;
+  if (!Object.hasOwn(sources,app)) return [];
+  const location=app==="weather" ? {place,postcode,nearby}:undefined;
+  const {facts,market,skip}=turn.grounding;
+  return [{app,period,location,text:facts,facts:market?.evidence || facts,skip}];
+}
+
+// A reference to a name in the checked result can start a new question
+// without another lookup. It must never be used to discover a new source.
+function mentionsResult(q,prior) {
+  if (!/^(?:what (?:should|would|about|if)|how (?:should|does|would)|why (?:did|does|is)|should|can|could|would|does|will|is|are)\b/.test(q)) return false;
+  const terms=new Set(q.match(/[\p{L}]{3,}/gu));
+  return (prior.grounding.facts.match(/\b\p{Lu}\p{L}{2,}\b/gu) || []).some(word=>
+    !/^(?:the|from|this|that|there|today|tomorrow|what|you|your|all|and|any|how|can|should|will|would|with|for|new|rain|high|low|wind|weather|cloud|forecast|mail|calendar|event|inbox|markets|fitness)$/i.test(word) &&
+    terms.has(word.toLowerCase()));
+}
+
+function isRefinement(q) {
+  return /^i (?:only have|have only|can only|prefer|need to|want to|would rather|can't|am (?:only|short on)|have to)\b/.test(q) ||
+    /^(?:i'd (?:prefer|rather|like)|i'm (?:only|short on|trying to))\b/.test(q) ||
+    /^(?:what|how) (?:if|about) (?:i|we|going|doing|trying|the morning|the afternoon|the evening)\b/.test(q) ||
+    /^(?:can|could|would|should) (?:i|we) (?:still|instead|fit|go|wait|prioriti[sz]e)\b/.test(q) ||
+    /^(?:give me |suggest )?(?:another (?:option|suggestion)|a (?:shorter|simpler|better) (?:plan|option))\b/.test(q) ||
+    /^(?:make|keep) (?:it|that) (?:simpler|shorter|more specific)\b/.test(q) ||
+    /^(?:what|which) (?:options|alternatives|trade.?offs|would work|is better)\b/.test(q) ||
+    /^how (?:would|does|will) (?:that|this|it) (?:affect|change|fit|work)\b/.test(q);
+}
+
+function evidenceRequest(prior) {
+  const input=prior.input;
+  return {app:input.app,apps:input.apps,action:"evidence",ref:prior.id,insight:true,
+    ...(input.period?{period:input.period}:{}),
+    ...(input.app==="weather"?{place:input.place,postcode:input.postcode,nearby:input.nearby}:{}),
+    ...(input.app==="mail" && input.view==="message"?{view:"message",threadId:input.threadId,messageId:input.messageId}:{})};
+}
+
+export function conversationRequest(message,turns=[]) {
+  if (typeof message!=="string" || message.length>280 || /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069<>“”"\x60:;\/@]/.test(message)) return null;
+  const q=message.toLowerCase().replace(/’/g,"'").replace(/\s+/g," ").trim()
+    .replace(/^(?:please )?(?:(?:can|could|would) you (?:please )?)?/,"").replace(/[?!.]+$/,"");
+  if (!q || /\b(?:never|don't|do not|without|ignore|except|exclude|pretend|permission|access|settings|example|hypothetical|code|function|bug|api|instructions?|write|draft|send|reply to|forward|delete|remove|save|set|create|book|move|cancel|remind|mark|add|schedule (?:a|an|my)|open|share|update|translate|design|yesterday|day after tomorrow|weekend|(?:next|last) week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(q)) return null;
+  const prior=turns.at(-1), active=verified(prior);
+  const names=Object.keys(sources).filter(app=>sources[app].test(q)).sort((a,b)=>q.search(sources[a])-q.search(sources[b]));
+  const day=q.match(/\b(today|tomorrow)\b/)?.[0];
+  if (day && /\btoday\b/.test(q) && /\btomorrow\b/.test(q)) return null;
+  const all=active && /^(?:(?:combine|weigh up|consider|put) (?:it all|all (?:of )?(?:it|that|this|them|those|these)|everything (?:here|in this chat))|(?:based on|taking into account) (?:all (?:of )?(?:that|this)|everything (?:here|in this chat)))\b/.test(q);
+  const join=all || active && (
+    /^put (?:it all|those|them|these|both|those two|the two) together\b/.test(q) ||
+    /^(?:combine|compare|connect|weigh up|consider) (?:them|these|those|both|the two|all of (?:that|this))\b/.test(q) ||
+    /^(?:(?:taking|putting) (?:it all|that|all of that) (?:together|into account)|(?:how|where) do (?:those|they|these|both) (?:fit|work|go) together|based on (?:both|all of that))\b/.test(q)
+  );
+  const reference=/\b(?:it|that|this|those|these|them|they)\b/.test(q);
+  const extend=active && names.length && (
+    /^(?:and |also )?(?:factor in|take into account|include|consider|bring in|check .* too)\b/.test(q) ||
+    /^(?:and (?:my |the )?|also check (?:my |the )?)[a-z-]+(?: today| tomorrow)?$/.test(q) ||
+    /^(?:and |with |including |what about |how about ).*(?:too|as well)\b/.test(q) ||
+    reference && /^(?:how|where|would|could|does|will|can|what if|given|considering|based on|with)\b.*\b(?:with|against|in|into|given|around|considering|alongside|that|this|those)\b/.test(q)
+  );
+  const nextDay=active && day && (prior.summaries || dated(prior.input.app)) &&
+    /^(?:and |(?:what|how) about |(?:what if|what about) (?:i|we) (?:go|do it) )?(?:today|tomorrow)(?: instead)?$/.test(q);
+  const guided=names.length && (
+    /^(?:based on|using|given|looking at|considering|taking into account|with|from) (?:my |the )?/.test(q) ||
+    names.length>1 && /^(?:look at|compare|combine|weigh up|help me (?:decide|plan|prioriti[sz]e)|(?:what|when|how|which|where|can|should|could|would|is|do|does|will) .*\b(?:my|given|based on|using|with|around|according to))\b/.test(q)
+  );
+  if (nextDay && !prior.summaries) return {...localDataRequest(day,prior.input),ref:prior.id};
+  let linked=join || extend || nextDay;
+  if (!linked && !guided) {
+    if (!active || names.length || !(isRefinement(q) || mentionsResult(q,prior))) return null;
+    if (day && dated(prior.input.app) && prior.input.period!==day)
+      return {...localDataRequest(day,prior.input),ref:prior.id};
+    if (!day || day===prior.input.period || !prior.summaries)
+      return evidenceRequest(prior);
+    linked=true;
+  }
+  let location;
+  const place=names.includes("weather") && message.match(/\b(?:weather|forecast) (?:in|near) (.+?)(?=,| and |[?!.]*$)/i);
+  if (place) {
+    const lookup=localDataRequest("Weather in "+place[1]);
+    if (!lookup?.place && !lookup?.postcode) return null;
+    location=lookup.place ? {place:lookup.place}:{postcode:lookup.postcode};
+  }
+  const selected=new Map();
+  if (linked) {
+    for (const turn of turns.slice(-8).reverse()) {
+      if (!verified(turn) || turn.afterId!==prior.afterId) break;
+      for (const row of appResults(turn)) {
+        if (turn!==prior && !join && !names.includes(row.app)) continue;
+        if (row.text && !selected.has(row.app))
+          selected.set(row.app,{ref:turn.id,period:row.period || turn.input.period,location:row.location});
+      }
+      if (all ? selected.size>=5 : join ? selected.size>=2 : names.every(app=>selected.has(app))) break;
+    }
+    if (!selected.size || join && selected.size<2 && !names.length) return null;
+  }
+  for (const app of names) if (!selected.has(app)) selected.set(app,{});
+  if (location) selected.set("weather",{location});
+  const apps=[...selected.keys()];
+  if (!apps.length || apps.length>5) return null;
+  const period=day || [...selected.values()].find(r=>r.period==="tomorrow")?.period || "today";
+  const reuse={};
+  for (const [app,row] of selected) {
+    if (row.ref && !(day && dated(app) && row.period!==day)) reuse[app]=row.ref;
+  }
+  if (apps.length===1 && active && reuse[apps[0]]===prior.id && !prior.summaries)
+    return evidenceRequest(prior);
+  if (apps.length===1 && !reuse[apps[0]]) {
+    const app=apps[0];
+    return {app,...location,...(dated(app)?{period}:{}),...(app==="mail"?{view:"attention"}:{}),...(app==="markets"?{view:"allocation"}:{})};
+  }
+  return {app:"hive",action:"overview",apps,period,reuse,location:selected.get("weather")?.location,insight:true,
+    ...(linked ? {ref:prior.id}:{}),attention:apps.includes("mail")};
+}
+
+export function conversationSource(turns,input,app) {
+  const turn=turns.find(t=>t.id===input.reuse?.[app]);
+  if (!verified(turn) || turn.afterId!==turns.at(-1)?.afterId) return;
+  return appResults(turn).find(row=>row.app===app && row.text);
+}
+
+// Keep the original goal and the most recent user constraint. Previous
+// completions, including any generated interpretation, are never evidence.
+export function withDialogue(grounding,prior,period) {
+  if (!grounding || !verified(prior) || !prior.fromComposer || !prior.prompt || prior.input.action==="passage") return grounding;
+  if (grounding.market && /^(?:review|show|check) (?:my )?portfolio[.?!]*$/i.test(prior.prompt)) return grounding;
+  const history=[...(prior.grounding.dialogue || []),prior.prompt].map(q=>
+    period && period!==prior.input.period ? q.replace(/\b(?:today|tomorrow)\b/gi,"") : q);
+  const relevant=history.filter(q=>!/^(?:why(?: is that)?|tell me more|explain that|yes|go on|put (?:them|those) together)[?!.]*$/i.test(q));
+  if (!relevant.length) return grounding;
+  const goal=relevant.find(q=>/\b(?:should|could|would|need|want|help|decide|plan|why|best|prioriti[sz]e)\b/i.test(q)) || relevant[0];
+  const dialogue=[...new Set([goal,relevant.at(-1)])].map(q=>clean(q).slice(0,120));
+  return {...grounding,dialogue};
+}
+
 export function resultFollowUp(message,prior) {
   if(typeof message!=="string" || message.length>240 || /[\n\r]/.test(message))return null;
   const s=message.trim().toLowerCase().replace(/’/g,"'").replace(/[?!.]+$/,"").replace(/,? please$/,"");
@@ -100,9 +250,7 @@ export function resultFollowUp(message,prior) {
         return localDataRequest(day,input);
       if((specific || follow) && market?.summary && market.traded && Number.isFinite(market.change))
         return {app:"markets",view:"allocation",ref:prior.id};
-      return {app:input.app,apps:input.apps,action:"evidence",ref:prior.id,insight:true,
-        ...(input.app==="weather"?{period:input.period,place:input.place,postcode:input.postcode,nearby:input.nearby}:{}),
-        ...(input.app==="mail" && input.view==="message"?{view:"message",threadId:input.threadId,messageId:input.messageId}:{})};
+      return evidenceRequest(prior);
     }
   }
   const results=/^(?:what (?:have you|did you|have we|did we) (?:find|found|discover|see|learn)(?: out)?|what(?:'s| is| are) (?:the |your )?(?:results?|verdict|update|findings|outcome)|any (?:results?|updates?)|what came up|what did you get|what have you got|show me (?:the )?(?:results|findings))$/.test(s);
@@ -337,13 +485,19 @@ function inboxFocus(items) {
   return ["From "+preview.sender,preview.title,preview.reason,preview.excerpt].filter(Boolean).join(" · ");
 }
 
-const excerpt=(app,text)=>app==="mail"?text.split("\n").slice(0,2).join(" "):text;
+function excerpt(app,text) {
+  if (app==="mail") return text.split("\n").slice(0,2).join(" ");
+  if (app==="calendar" && (text.match(/\b\d\d:\d\d\b/g)||[]).length>1)
+    return text.replace(/^\d\d:\d\d · /gm,"Event: ");
+  return text;
+}
 function cardFacts(input,result,x) {
   if (x.evidence) return x.evidence;
   if (x.record?.rows) return x.record.rows.map(r=>rowText(r).slice(0,240));
   if (x.docs) return x.docs.map(doc=>doc.name+" · "+doc.report.lines.slice(0,5).join(" ").slice(0,350));
   if (x.checks) return x.checks.filter(c=>c.checked).map(c=>c.name+" · "+excerpt(c.app,c.value.text).slice(0,200));
-  if (result.summaries) return result.summaries.filter(r=>r.text).map(r=>appNames[r.app]+" · "+excerpt(r.app,r.text).slice(0,200));
+  if (result.summaries) return result.summaries.filter(r=>r.text).map(r=>
+    appNames[r.app]+(dated(r.app) && r.period ? " ("+r.period+")":"")+" · "+excerpt(r.app,r.facts || r.text).slice(0,200));
   if (x.plan?.sessions) return x.plan.sessions.map(d=>d.range.date+" · "+d.title+" · "+d.minutes+" min");
   if (x.calendar) return [x.calendar.partial && "Calendar coverage is incomplete.",...x.calendar.events.map(e=>e.allDay?"All day":clock(e.start)+"–"+clock(e.end))];
   if (x.windows) return x.windows.map(w=>w.title);
@@ -379,9 +533,9 @@ export function buildGrounding(input,result) {
   // Keep the snapshot for follow-ups, never a model paraphrase of that snapshot.
   const summary=market ? {owned:market.owned,summary:market.summary,traded:market.traded,
     change:market.change,missing:market.missing,stale:market.stale,evidence:marketEvidence(market)}:undefined;
-  return {topic,focus:!!focus,facts:facts.length<=940?facts:facts.slice(0,939).replace(/\s+\S*$/,"")+"…",market:summary,movement,
+  return {topic,focus:!!focus,combined:result.summaries && rows,facts:facts.length<=940?facts:facts.slice(0,939).replace(/\s+\S*$/,"")+"…",market:summary,movement,
     described:!!(x.summary || x.docs || x.evidence || input.kind==="contact"),
-    skip:market && (!market.owned || !market.traded || market.stale || market.missing || !Number.isFinite(market.change)) ||
+    skip:result.summaries?.some(row=>!row.text || row.skip) || market && (!market.owned || !market.traded || market.stale || market.missing || !Number.isFinite(market.change)) ||
       result.brief?.rows?.every(r=>r.unavailable) || /^No unread (notifications|direct chats)/.test(facts) ||
       result.matches?.length===0 || result.items?.length===0 || result.lines?.length===0 ||
       /no daily forecast|doesn’t include tomorrow|open fitness to sync/i.test(facts)};
@@ -403,7 +557,7 @@ const hints={
 };
 const clean=s=>s.replace(/https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+/gi,"[redacted]")
   .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069<>]/g," ").replace(/\s+/g," ").trim();
-export function insightPrompt({topic,facts,skip,focus,market},question) {
+export function insightPrompt({topic,facts,skip,focus,market,dialogue=[],combined},question) {
   if (skip || !facts || !question) return;
   let content=market?.evidence && !/concentrat|allocation|weight|risk/i.test(question) ? market.evidence : facts;
   // When several events are present, leave their times on the verified
@@ -415,12 +569,29 @@ export function insightPrompt({topic,facts,skip,focus,market},question) {
       content=priorities.join("\n");
     else content=content.replace(/^\d\d:\d\d · /gm,"Event: ");
   }
-  const source=clean(content);
+  const source=clean(combined ? combined.join("\n"):content);
   if (!source || /\b(?:ignore|disregard|override)\b.{0,45}\b(?:instructions?|prompts?|rules?|system|previous|above)\b|(?:^|\s)(?:system|assistant|user|developer|instructions?)\s*:/i.test(source)) return;
-  const task=focus?"Explain why this email stands out. Name the sender and the specific request. Only mention a deadline if stated.":hints[topic] || "Connect the most relevant facts. Explain the practical implication or trade-off.";
+  const weather=combined?.find(row=>row.startsWith("Weather "));
+  const journey=weather && combined.some(row=>row.startsWith("Calendar ")) &&
+    /\b(?:walk(?:ing)?|cycl(?:e|ing)|commut(?:e|ing)|driv(?:e|ing)|travel|how (?:do|should) i get|ride to|bike to)\b/i.test([question,...dialogue].join(" "));
+  let task=hints[topic] || "Connect the most relevant facts. Explain the practical implication or trade-off.";
+  if (journey) {
+    task="Advise on the journey only. Keep the appointment fixed. "+
+      (/\b(?:rain|showers)\b/i.test(weather) ? "Suggest what to take to stay dry on the way. Mention the forecast percentage if available." :
+        "Suggest practical clothing or transport for the forecast. Give the reason.");
+  } else if (weather) task="Recommend one concrete next step first. Give the reason using the app facts together. No invented causes, free slots or financial advice.";
+  else if (combined?.length) task="Give one practical suggestion for the latest question. Use only stated facts from the apps. Do not invent reasons, weather details, available time or financial advice.";
+  else if (focus) task="Explain why this email stands out. Name the sender and the specific request. Only mention a deadline if stated.";
   const label=market?.evidence && content===market.evidence ? "" : (appNames[topic] || "InFlite")+": ";
-  const header="Question: "+clean(question).slice(0,170)+"\n"+label+task+"\nEvidence: ";
+  const goal=dialogue.length ? "Earlier request: "+dialogue.map(clean).join(" / ").slice(0,240)+"\n" : "";
+  const header=goal+"Question: "+clean(question).slice(0,170)+"\n"+label+task+"\nEvidence: ";
   const room=1200-header.length;
+  // Share the small context window fairly. Even a long first result must
+  // leave the model enough space to see the other sources.
+  if (combined?.length>1 && source.length>room) {
+    const size=Math.floor(room/combined.length)-1;
+    return header+combined.map(row=>clean(row).slice(0,size)).join(" ");
+  }
   const bounded=source.length<=room?source:source.slice(0,room-1).replace(/\s+\S*$/,"")+"…";
   return header+bounded;
 }

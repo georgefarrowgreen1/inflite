@@ -132,6 +132,20 @@ function reviewInsight(source,answer) {
   // A lookup is never a reply draft or another question for the user.
   if (plain.includes("?") || /^(?:hello|hi |dear |thanks |thank you|best regards)/i.test(plain)) throw Error("unverified");
   if (plain.length>480 || /https?:|www\.|[<>@]|\b(?:i|we|hive)\b|\b(?:would you like|shall i|let me|you've|you have (?:already |just )?(?:sent|saved|created)|has been (?:sent|saved|set|booked|changed)|in[ -]?flite can|ignore (?:the|all|previous)|system prompt|click|password|verification code)\b/i.test(plain)) throw Error("unverified");
+  // Joint answers still have to satisfy each app's boundaries. A start
+  // time is not proof of a free slot, nor is a rain chance a severity.
+  if (/\bWeather (?:\(\w+\) )?·/.test(source)) {
+    for (const [detail] of plain.matchAll(/\b(?:light(?:er)?|heavy|heavier|torrential|moderate|severe) (?:rain|showers|snow|winds?)\b/gi))
+      if (!source.toLowerCase().includes(detail.toLowerCase())) throw Error("unverified");
+  }
+  if (parts[0].includes("Advise on the journey only.") &&
+      /\b(?:skip|avoid|miss|postpone|delay|cancel|reschedule|move|change|stay home|stay in|not (?:go|attend)|don't (?:go|attend))\b(?! (?:walking|cycling|driving|riding|the rain|getting wet)\b)/i.test(plain))
+    throw Error("unverified");
+  if (/\bCalendar (?:\(\w+\) )?·/.test(source) &&
+      /\b(?:(?:free|available|open) (?:at|until|after|before|from|slot|window)|no (?:conflicts|clashes)|(?:you(?:'re| are)|calendar is) free)\b/i.test(plain))
+    throw Error("unverified");
+  if (/\bMarkets ·/.test(source) && /\b(?:buy|sell|invest|hold off|earnings|sentiment|volatility|inflation|profit warning|share price)\b/i.test(plain))
+    throw Error("unverified");
   if (parts[0].includes("\nMarkets:") || /^Portfolio (?:up|down|unchanged)\b/.test(source)) {
     if (/\b(?:buy|sell|invest|hold off|rates|earnings|sentiment|volatility|inflation|politics|economic|profit warning|results announcement|share price|sector|investors)\b/i.test(plain) ||
         !/[£%]/.test(plain)) throw Error("unverified");
@@ -148,7 +162,7 @@ function reviewInsight(source,answer) {
     }
   }
   if (/\b(?:reply|e-?mail|message|reminder|event|task|meeting|note|workout|appointment|file|contact|ride) (?:has been|was|is now|is) (?:set|scheduled|sent|added|created|saved|cancelled|deleted|updated|moved|booked)\b|\b(?:sent|saved|scheduled|booked|added|deleted|created) (?:a |your |the )?(?:reminder|message|reply|event|meeting|appointment)\b/i.test(plain)) throw Error("unverified");
-  if (parts[0].includes("\nCalendar:") && (/\b(?:calendar|schedule|app|someone) will\b/i.test(plain) ||
+  if ((parts[0].includes("\nCalendar:") || /\bCalendar (?:\(\w+\) )?·/.test(source)) && (/\b(?:calendar|schedule|app|someone) will\b/i.test(plain) ||
       /\b(?:overlap|overlaps|clash|clashes|conflict|conflicts|back.to.back)\b/i.test(plain) && !/\boverlaps\b/i.test(source)))
     throw Error("unverified");
   const terms=source.toLowerCase().match(/[\p{L}\d]{3,}/gu) || [];
@@ -161,7 +175,11 @@ function reviewInsight(source,answer) {
   }
   const values=t=>t.toLowerCase().match(/(?:[£$€]-?|-)?\d+(?:[.,:]\d+)*(?:%|\s?(?:°[fc]|am|pm|km\/h|mph|km|kg|mi|w)\b)?|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|yesterday|noon|midnight)\b/g)||[];
   const known=new Set(values(source).map(v=>v.replace(/\s/g,"")));
-  if (values(plain).some(v=>!known.has(v.replace(/\s/g,"")))) throw Error("changed");
+  // The user can set a time budget. Allow the same duration back, never
+  // repurpose the number as a percentage, price or clock time.
+  const durations=parts[0].toLowerCase().match(/\b\d+ (?:minutes?|hours?|mins?)\b/g) || [];
+  const claims=plain.toLowerCase().replace(/\b\d+ (?:minutes?|hours?|mins?)\b/g,d=>durations.includes(d)?"":d);
+  if (values(claims).some(v=>!known.has(v.replace(/\s/g,"")))) throw Error("changed");
   return "";
 }
 
