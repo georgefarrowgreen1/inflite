@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.29.2";
+  const BUILD = "2.29.3";
   // (what's new in it, said once it's in)
-  const NEWS = "Hive Local can flag starred conversations waiting 48 hours for a reply.";
+  const NEWS = "Check your inbox and read selected messages in Hive Local without marking them as read.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

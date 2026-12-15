@@ -319,8 +319,55 @@ export function trainingOptions(fit, calendar, range, now, units = {}) {
   return {lines,conflict:!!clash,options};
 }
 
+// Prioritise direct asks in the quoted preview. The inbox stays read-only,
+// and neither the subject nor message content can trigger another tool.
+export function inboxReview(input,data) {
+  const source="Mail";
+  const when=date=>Number.isSafeInteger(date) && date>0 && date<8640000000000000 ?
+    new Date(date).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  if(input.view==="message") {
+    if(!data.item)throw Error("unavailable");
+    const {title,sender,address,date}=data.item;
+    return {source,text:[title,[sender,address!==sender && address,when(date)].filter(Boolean).join(" · "),
+      data.text||"This message has no readable text.",data.partial && "Partial message · Open Mail for the original."].filter(Boolean).join("\n\n")};
+  }
+  if(!Array.isArray(data.items))throw Error("unavailable");
+  const ranked=data.items.map(item=>{
+    const excerpt=(item.excerpt||"").replace(/\s+/g," ").trim();
+    const sample=item.title+" "+excerpt;
+    const reason=[];
+    let score=0;
+    if(item.starred){reason.push("Starred");score+=4;}
+    if(/\b(?:deadline|overdue|due (?:by|on|today|tomorrow)|by (?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|tomorrow|noon|\d{1,2})|expires? (?:on|in|today|tomorrow))\b/i.test(sample)){
+      reason.push("Possible deadline");score+=4;
+    }
+    if(/\b(?:action required|approval needed|requires? (?:your )?(?:approval|action)|please (?:reply|respond|review|confirm|send|approve|check|sign|pay)|(?:can|could|would|will) you|let me know|awaiting (?:your )?(?:reply|response)|rsvp)\b/i.test(sample)){
+      reason.push("Request");score+=3;
+    } else if(/\?(?:\s|$)/.test(sample) && !/unsubscribe/i.test(sample)){reason.push("Question");score+=2;}
+    if(item.unread){reason.push("Unread");score++;}
+    return {...item,when:when(item.date),excerpt,reason:reason.join(" · "),score};
+  });
+  const replies=input.view==="replies";
+  const focus=input.view==="attention" || replies;
+  const hits=focus?ranked.filter(r=>replies?/Request|Question/.test(r.reason):r.score>0).sort((a,b)=>b.score-a.score):ranked;
+  const items=hits.slice(0,6);
+  const n=hits.length, count=ranked.length;
+  let title;
+  if (!count) title=focus?"No active inbox threads to review.":"No matching inbox messages.";
+  else if (!n) title=replies ? "No direct requests or questions found in these previews." :
+    "I found no requests, stars or unread mail in these previews.";
+  else if (focus) title=(n===1?"One email":n+" emails")+(replies?" may need a reply.":" may need your attention.");
+  else title=(count===30?"At least ":"")+count+(input.view==="unread"?" unread":" matching")+(count===1?" inbox message.":" inbox messages.");
+  const review=count?[focus?"Checked "+count+" inbox previews.":"Latest incoming messages.",n>items.length?"Showing "+items.length+" of "+n+".":"","Nothing was marked as read."].filter(Boolean).join(" "):"";
+  return {source,items,remaining:hits.slice(6),review,text:[title,...items.map((item,i)=>[i+1+". "+item.sender,item.title,item.reason,item.excerpt].filter(Boolean).join(" · "))].join("\n")};
+}
+
 async function relatedAnswer(input, data, options) {
   const source = appNames[input.app];
+  if(input.view==="detail" && ["notes","people"].includes(input.app))
+    return {source,text:[data.title,data.text||"No further details saved."].join("\n")};
+  if(input.app==="mail" && ["attention","replies","unread","inbox","message","sender","topic"].includes(input.view))
+    return inboxReview(input,data);
   if (input.app === 'notifications') {
     if (!Number.isSafeInteger(data.unread)) throw Error('unavailable');
     return {source,text:[data.unread ? data.unread + ' unread' : 'No unread notifications',
@@ -459,14 +506,17 @@ export async function localAppAnswer(input, options) {
   if (input.clarify) return { text:input.clarify === 'date' ? dateHelp : locationHelp, needsPlace:input.clarify === 'place' };
   if (globalThis.navigator?.onLine === false) throw Error('offline');
   if (input.app === 'day') return dayBrief(input.period, options, input.training);
-  if (!allowed(options,input.app) || (input.view === 'draft' && !allowed(options,'drafts'))) throw Error('permission');
-  if (input.view === 'draft' && !options.run) throw Error('missing');
+  const draft=input.app==='mail' && (input.view==='draft' || input.reply);
+  if (!allowed(options,input.app) || (draft && !allowed(options,'drafts'))) throw Error('permission');
+  if (draft && !options.run) throw Error('missing');
   const location = input.nearby ? await locate(signal) : undefined;
   signal.throwIfAborted();
   if (input.nearby && !location) return { text: 'I couldn’t get your location. ' + locationHelp, needsPlace:true };
   const body = lookupBody({...input,weather:allowed(options,'weather') && allowed(options,'rides'),
     dated:input.app === 'fitness' && (!allowed(options,'weather') || !allowed(options,'rides'))}, location);
   const data = await readApp(input, body, options);
+  if(input.app==="mail" && input.view==="message" && data?.state==="changed")
+    return {source:"Mail",text:"That conversation has changed. Check your inbox again for the latest message."};
   if (input.view === 'draft' && ['changed','review'].includes(data?.state))
     return {source:'Mail',text:data.state === 'changed' ? 'This thread has changed. Check Mail before replying.' :
       'Open Mail to review the complete message.'};
@@ -475,15 +525,32 @@ export async function localAppAnswer(input, options) {
   if (data?.state === 'empty' && ['markets','fitness'].includes(input.app)) return { text: input.app === 'fitness' ?
     'Open Fitness to sync your training plan, then ask again.' : 'You have no holdings in Markets.', source: appNames[input.app] };
   if (data?.state !== 'ready') throw Error('unavailable');
+  if (draft && input.view==='message') {
+    if (!allowed(options,'drafts')) throw Error('permission');
+    const text=data.text?.split(/\n(?:On .+ wrote:|>+|-- ?\r?\n)/i)[0].trim();
+    if (data.partial || !text || text.length>1000) return {source:'Mail',text:'Review the complete message before drafting a reply. It is too long or incomplete here.'};
+    return relatedAnswer({app:'mail',view:'draft'},{text},options);
+  }
   const name = data.device ? (data.saved ? 'Weather · Saved' : 'Weather') : 'Weather · Open-Meteo';
   const source = input.app === 'weather' ? name + ' · ' + clock(data.fetchedAt, data.timezone) : appNames[input.app];
   switch (input.app) {
     case 'weather': return { text: weatherAnswer(input.period, data, units), source };
     case 'fitness': return { text: fitnessAnswer(input.period, data, body.date), source };
+    case 'chats': {
+      if(!Array.isArray(data.items))throw Error('unavailable');
+      const total=data.items.reduce((sum,item)=>sum+item.count,0);
+      const lines=data.items.map(r=>({title:r.title+' · '+r.count+' unread'}));
+      return {source,text:[total?total+' unread in the chats shown':'No unread direct chats.',...lines.map(r=>r.title)].join("\n"),
+        review:total?'Unread counts by sender. Message contents weren’t opened.':undefined};
+    }
     case 'mail': case 'notes': case 'people': case 'reminders': case 'notifications':
       return relatedAnswer(input,data,options);
     case 'markets': return { text: marketsAnswer(data), source };
-    case 'calendar': return { text: calendarAnswer(body, data), source };
+    case 'calendar': {
+      const text=calendarAnswer(body,data);
+      const lines=data.events.slice(0,8).map(e=>({title:e.title,text:e.allDay?'All day':clock(e.start)+'–'+clock(e.end)}));
+      return {text,source,lines};
+    }
     default: throw Error('unavailable');
   }
 }

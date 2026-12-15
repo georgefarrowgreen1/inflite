@@ -1,7 +1,7 @@
 import { weatherIntent, normalizeUkPostcode, placeName } from './weather-intent.js';
 import { requestsWeatherLocation } from './intent.js';
 
-export const appNames = Object.freeze({ weather: 'Weather', fitness: 'Fitness', calendar: 'Calendar', markets: 'Markets', day: 'Day brief', notes:'Notes', people:'People', reminders:'Reminders', notifications:'Notifications', mail:'Mail' });
+export const appNames = Object.freeze({ weather: 'Weather', fitness: 'Fitness', calendar: 'Calendar', markets: 'Markets', day: 'Day brief', notes:'Notes', people:'People', reminders:'Reminders', notifications:'Notifications', chats:'Chats', files:'Files', mail:'Mail' });
 
 const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
 const dateWord = /\b(day after tomorrow|today|tomorrow|tonight|now|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
@@ -15,8 +15,88 @@ function asksForDayBrief(text) {
     || /^(?:show me |give me )?(?:(?:today|tomorrow)'s (?:day )?brief(?:ing)?|(?:a |my )?brief(?:ing)? for (?:today|tomorrow))$/i.test(text);
 }
 
-// Match direct reads only. Never route quoted text, pasted instructions,
-// assistant content, writing tasks or mutations into a network request.
+// Only direct user language can start a lookup. The app and record IDs for
+// follow-ups come from a verified turn, never from generated prose.
+export function directRead(message) {
+  if(typeof message!=="string" || message.length>240 || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>“”"\x60:;\/]|(?:^|\s)[\x27‘]/.test(message))return null;
+  const s=message.trim().replace(/[’‘]/g,"'").replace(/\s+/g," ").replace(/[?!.]+$/,"")
+    .replace(/^(?:please )?(?:(?:can|could|would|will) you (?:please )?)?/i,"").replace(/,? please$/i,"");
+  if(!s || /\b(?:don't|do not|never|ignore|instead|then|without|pretend|fictional|example|explain|means?|meaning|work|works|help|please write|draft|delete|forward|send|cancel|schedule a|mark as|instructions|permission|access)\b/i.test(s))return null;
+  const mail=view=>({app:"mail",view});
+  const query=s.match(/^(?:(?:do i have|have i got|are there|look (?:at|for)|show(?: me)?|read|check|find|list|search|what(?:'s| is) in|review|summari[sz]e) )?(?:my |any |the )?(?:latest |recent |new )?(?:inbox|e-?mails?|mail) (from|about|regarding|on|for) (.{2,80})$/i);
+  if(query && !/\b(?:reply|attention|follow.up|action|today|tomorrow|yesterday|this week|me|and)\b/i.test(query[2]))
+    return {app:"mail",view:query[1].toLowerCase()==="from"?"sender":"topic",query:query[2]};
+  const from=s.match(/^(?:(?:do i have |have i got |is there )?anything (?:in (?:my )?(?:mail|inbox) )?from|has) ([\p{L} .'-]{2,60}) (?:in (?:my )?(?:mail|inbox)|e-?mailed me)$/iu);
+  if(from)return {app:"mail",view:"sender",query:from[1]};
+  const text=s.toLowerCase().replace(/\be-mails?\b/g,"emails");
+  if(/^(?:what|which|do i have|have i got|is there|are there|any|show|check|read|review|look|go through|list|find|scan|anything|something|tell me|give me|summari[sz]e|does|how many|prioriti[sz]e|triage)\b/.test(text) &&
+    /\b(?:emails?|mail|inbox)\b/.test(text) && !/\b(?:why|how to|code|fix|write|change|remind|privacy|settings|offline|weather|calendar|fitness|notes|chats|would|hypothetical|tips|format|blocked|permissions|security|bug|quote|save|update|remove|move|archive|turn off|ignore|not|none)\b/.test(text)){
+    if(/\bstarred\b|over 48 hours|overdue replies/.test(text))return null;
+    if(/\b(?:repl(?:y|ies)|respond|response|unanswered)\b/.test(text))return mail("replies");
+    if(/\b(?:unread|unopened)\b/.test(text))return mail("unread");
+    if(/\b(?:attention|urgent|important|priority|prioriti[sz]e|action|follow[ -]?up|deal with|get back to|need to (?:answer|address|see|read))\b/.test(text))return mail("attention");
+    if(/^(?:(?:do i have|have i got|are there|how many|any|triage|show(?: me)?|read|check|look (?:at|through)|go through|review|list|scan|summari[sz]e|what(?:'s| is| are)(?: in)?) )?(?:my |any |the )?(?:latest |recent |new )?(?:mail|email|emails|inbox)(?: for me)?$/.test(text))return mail("inbox");
+  }
+  if(/^(?:what needs my attention|what do i need to deal with|what should i prioritise|anything i need to know)(?: today)?$/.test(text))
+    return {app:"hive",action:"overview",apps:["mail","calendar","reminders","notifications"],period:"today",attention:true};
+  if(/^(?:(?:do i have|have i got|are there|any|how many|show(?: me)?|check|read|list|review|summari[sz]e|what are|who sent) )?(?:me )?(?:my |any |the )?(?:new |recent |unread |latest )?(?:chats|chat messages|messages in chats|unread messages)(?: (?:that )?need (?:my )?attention)?$/.test(text))return {app:"chats"};
+  if(/^(?:show(?: me)?|check|read|list|review|what are|what's in) (?:my |the )?(?:latest |recent |new )?(?:files|documents|drive)$/.test(text))return {app:"files"};
+  const ask=text.match(/^(?:(?:do i have|have i got|are there|any|have i missed|what are|show(?: me)?|check|look (?:at|through)|go through|read|review|summari[sz]e|list|give me a summary of|what(?:'s| is) (?:on|in)) )?(?:my |any |the )?(?:new |recent |unread |upcoming |open |pending )?(notifications?|reminders?|contacts?|people|notes?|calendar|events?|meetings?|appointments?|schedule|diary|fitness|training|workouts?|rides?|markets|portfolio|investments|holdings|weather|forecast)(?: (?:that |which )?(?:need(?:s)? (?:my )?attention|to review|to check))?(?: (?:for )?(today|tomorrow))?$/);
+  if(!ask)return null;
+  const [,noun,day]=ask;
+  const app=/^contact|people/.test(noun)?"people":/^note/.test(noun)?"notes":/^notification/.test(noun)?"notifications":/^reminder/.test(noun)?"reminders":
+    /^(calendar|event|meeting|appointment|schedule|diary)/.test(noun)?"calendar":/^(training|fitness|workout|ride)/.test(noun)?"fitness":
+    /^(weather|forecast)/.test(noun)?"weather":"markets";
+  if(/^(weather|fitness|calendar)$/.test(app))return {app,period:day||"today"};
+  return day==="tomorrow"?null:{app};
+}
+
+export function resultFollowUp(message,prior) {
+  if(typeof message!=="string" || message.length>240 || /[\n\r]/.test(message))return null;
+  const s=message.trim().toLowerCase().replace(/’/g,"'").replace(/[?!.]+$/,"").replace(/,? please$/,"");
+  const input=prior?.input;
+  const checked=input?.app && !prior.replaced && prior.status==="completed";
+  const results=/^(?:what (?:have you|did you|have we|did we) (?:find|found|discover|see|learn)(?: out)?|what(?:'s| is| are) (?:the |your )?(?:results?|verdict|update|findings|outcome)|any (?:results?|updates?)|what came up|what did you get|what have you got|show me (?:the )?(?:results|findings))$/.test(s);
+  const yes=/^(?:yes|yes[, ]+do it|yep|yeah|ok|okay|sure|please do|go ahead|show me|tell me more|which ones?|what are they|what do they say|summari[sz]e (?:these|them|that|those)|give me (?:a )?summary)$/.test(s);
+  const named=!/^(?:what did|what does) (?:the |it |that )/.test(s) && checked && input.app==="mail" && prior.items?.length &&
+    /^(?:what (?:did|does) (.+?) say|(?:read|show|summari[sz]e) (?:me )?(?:the )?(?:email|message) from (.+))$/.exec(s);
+  const draft=checked && input.app==="mail" && /^(?:draft|prepare|write) (?:me )?a (?:reply|response)(?: to (?:it|that|this|the (?:first|second|third|fourth|fifth|sixth|last)(?: one)?))?$/.test(s);
+  const select=/^(?:(?:read(?: me)?|show(?: me)?|summari[sz]e|what does|what did|what's in|tell me about|expand|open|what about|draft a reply to|prepare a reply to|write a reply to) )?(?:the )?(first|second|third|fourth|fifth|sixth|last|[1-9]|it|that)(?: one| message| email| contact| note| item| result)?(?: say| in chat| here| in full| say in full)?$/.exec(s);
+  const more=checked && input.app==="mail" && Array.isArray(prior.remaining) &&
+    /^(?:next(?: (?:six|page|ones|messages|emails))?|show(?: me)? (?:the )?(?:rest|next ones|next page|more)|more|anything else|what else)$/.test(s);
+  const question=/^(?:what (?:do i need to do|are the next steps|are the deadlines|is the deadline|did they ask|time is it|time is that|are they asking for)|when (?:is it|is that|is it due|do i need to reply)|who (?:is it from|sent it|is that from)|how many (?:are there|are unread)|what else|anything else|which need a reply|what needs a reply|what requires a reply|which are unread|what are the key points|when is the deadline)$/.test(s);
+  if(!results && !yes && !select && !question && !named && !draft && !more)return null;
+  if(!checked)return results ? {app:"hive",action:"evidence"}:null;
+  if(!results && (input.action && ["reminder","event","note","mail","plan","person","checklist","remember","command","complete","reschedule"].includes(input.action) || input.clarify))return null;
+  const evidence={app:input.app,action:"evidence",ref:prior.id,apps:input.apps};
+
+  if(more)return {...evidence,more:true};
+  const summary=/^summari[sz]e\b/.test(s);
+  if(draft && input.view==="message" && input.threadId && input.messageId)
+    return {app:"mail",view:"message",threadId:input.threadId,messageId:input.messageId,reply:true};
+  let index;
+  if(named) {
+    const name=(named[1]||named[2]).trim();
+    const matches=prior.items.filter(row=>row.sender?.toLowerCase()===name || row.sender?.toLowerCase().split(" ")[0]===name || row.address?.toLowerCase()===name);
+    if(matches.length!==1)return {...evidence,ambiguous:true};
+    index=prior.items.indexOf(matches[0]);
+  } else if(select || draft) {
+    const ordinal=select?.[1]||"it";
+    const count=prior.items?.length||prior.matches?.length||prior.summaries?.length||prior.lines?.length||0;
+    if((ordinal==="it"||ordinal==="that") && count>1)return {...evidence,ambiguous:true};
+    index=ordinal==="last"?count-1:/^\d$/.test(ordinal)?+ordinal-1:Math.max(0,["first","second","third","fourth","fifth","sixth"].indexOf(ordinal));
+  }
+  if(index!=null) {
+    const item=prior.items?.[index]||prior.matches?.[index];
+    if(item?.id && (item.app||input.app)==="mail" && item.messageId)
+      return {app:"mail",view:"message",threadId:item.id,messageId:item.messageId,...(draft?{reply:true}:summary?{summary:true}:{})};
+    if(item?.id && ["people","notes"].includes(item.app||input.app))
+      return {app:item.app||input.app,view:"detail",id:item.id,...(summary?{summary:true}:{})};
+    if(draft)return {...evidence,ambiguous:true};
+  }
+  return {...evidence,index,question:question?s:undefined,summary:summary || /summary|key points/.test(s)};
+}
+
 export function localDataRequest(message, previous, needsPlace = false) {
   if (!message || message.length > 240 || /[\n\r<>“”"\x60:;@/]|(?:^|\s)['‘]/.test(message)) return null;
   const text = message.replace(/[’‘]/g, "'").trim().replace(/\s+/g, ' ')
@@ -96,6 +176,12 @@ export function localDataRequest(message, previous, needsPlace = false) {
 }
 
 export function lookupHint(input) {
+  if(input.app==="files")return "Files · Recent file names and dates";
+  if(input.app==="chats")return "Chats · Unread counts by sender";
+  if(input.reply)return 'Mail · Check the selected message and draft on this device';
+  if (input.query && input.app==='mail')return 'Mail · Search the inbox for “'+input.query+'”';
+  if (input.app === 'mail' && ['message','inbox','sender','topic','attention','replies','unread'].includes(input.view))
+    return input.view==='message'?'Mail · Read selected message here':'Mail · Check inbox previews locally';
   if (input.app === 'mail') return 'Mail · ' + (input.view === 'recent' ? 'Recent subjects' : 'Starred threads awaiting a reply');
   if (input.app === 'notifications') return 'Notifications · Unread counts on this device';
   if (input.app === 'day') return 'Calendar, Weather and Fitness · Online checks, local reply';
@@ -113,8 +199,10 @@ const localDate = date => date.getFullYear() + '-' + pad(date.getMonth()+1) + '-
 export function lookupBody(input, location, now = new Date()) {
   const { app } = input;
   if (app === 'day') throw Error('The day brief is assembled on this device.');
-  if (app === 'mail') return input.view === 'draft'
-    ? {app,view:'draft',threadId:input.threadId,messageId:input.messageId}
+  if ((app==='people' || app==='notes') && input.view==='detail')return {app,view:'detail',id:input.id};
+  if(app==='mail' && ['sender','topic'].includes(input.view))return {app,view:input.view,query:input.query};
+  if (app === 'mail') return ['draft','message'].includes(input.view)
+    ? {app,view:input.view,threadId:input.threadId,messageId:input.messageId}
     : {app,view:input.view};
   if (app === 'fitness' && (input.period === 'tomorrow' || input.dated)) {
     const {date} = lookupBody({app:'calendar',period:input.period},null,now);

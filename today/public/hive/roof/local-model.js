@@ -124,8 +124,16 @@ export function reviewLocalAnswer(task, source, answer) {
   }
   if (task === "reply" && /https?:|www\.|<|@|\b(?:I|we)(?:['’]ll| will| promise| have (?:sent|paid|confirmed))\b/i.test(answer)) throw Error("changed");
   if (task === "chat") {
-    // Only store receipts may report actions as completed.
-    if (/\b(?:I|we)(?:['’]ve| have)? (?:just |successfully )?(?:scheduled|added|created|sent|booked|cancelled|deleted|rescheduled|set (?:a |the |your )?reminder)\b|\b(?:your|the) (?:reminder|event|message) (?:has been|was) (?:set|scheduled|sent|added|created)\b/i.test(answer)) throw Error("changed");
+    // Only direct app results and queue receipts may report reads or writes.
+    const words=answer.replace(/[’]/g,"'").replace(/[*_`]/g,"").replace(/\s+/g," ");
+    const claim=/\b(?:i|we|hive)(?:'ve|'ll|'m|'re| have| has| am| are| will| can)? (?:now |already |just |successfully |go ahead and )?(?:checked|reviewed|accessed|looked (?:at|through)|read|searched|scanned|found|retrieved|saved|added|updated|deleted|sent|scheduled|booked|created|moved|marked|cleared|cancelled|canceled|set up|set|rescheduled|modified)\b/i;
+    const promise=/\b(?:i|we)(?:'ll|'m|'re| am| are| will) (?:now |just |go ahead and )?(?:check|review|look|access|search|scan|save|send|schedule|create|set|cancel|notify|remind|monitor|update|add|fetch|retrieve)\w*\b/i;
+    const offer=/\b(?:would you like me to|shall i|i can|let me) (?:check|review|look (?:at|through)|access|scan|search|read|save|monitor) (?:your|the) (?:recent |latest |unread )?(?:messages?|e-?mails?|inbox|calendar|notes?|reminders?|files?|contacts?|notifications?|workouts?|portfolio)\b/i;
+    const completed=/\b(?:reminder|event|message|ride|task|e-?mail|note|appointment|file|contact|workout|calendar) (?:has been|was|is now|is) (?:set|scheduled|sent|added|created|saved|cancelled|deleted|updated|moved)\b/i;
+    const invented=/\b(?:you (?:have|have got|received)|you've got|there (?:are|is)|i found) (?:no |an? |one |two |three |\d+ |some |several |any )?(?:new |unread |upcoming |pending |urgent |missed |open )*(?:e-?mails?|messages?|reminders?|meetings?|appointments?|notifications?|calendar events?|workouts?)\b|\byour (?:inbox|calendar|schedule|portfolio|next (?:event|meeting|workout)) (?:shows?|is|has|contains?)\b/i;
+    if(promise.test(words) || offer.test(words) || completed.test(words) || invented.test(words) ||
+      claim.test(words) && /\b(?:your|inflite|inbox|e-?mails?|messages?|appointments?|calendar|reminders?|tasks?|notes?|workouts?|rides?|portfolio|notifications?|contacts?|files?|events?|that for you|it for you)\b/i.test(words))throw Error("unverified");
+    if (/\b(?:I|we)(?:['’]ve| have)? (?:just |successfully )?(?:scheduled|added|created|sent|booked|cancelled|deleted|rescheduled|set (?:a |the |your )?reminder)\b|\b(?:your|the) (?:reminder|event|message) (?:has been|was) (?:set|scheduled|sent|added|created)\b/i.test(answer)) throw Error("unverified");
     return "On this device only. Check important details.";
   }
   if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&

@@ -215,7 +215,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       const signal = request.signal;
       const mailbox = async () => {
         await verifyMailSourceOwner(env, owner, request, { send, signal });
-        return path => mailJson(env, request, path, { send, signal, max:262144 });
+        return (path,threadSearch) => mailJson(env, request, path, { send, signal, max:262144,threadSearch });
       };
       const performance = async () => {
         const result=await account(env, request, {path:"today/hive-ride/performance",query:new URLSearchParams({race:"1",week:"1"}),

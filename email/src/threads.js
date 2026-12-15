@@ -133,6 +133,33 @@ export async function listThreads(env, url) {
   const counting = url.searchParams.get("count") === "1";
   const before = url.searchParams.get("before");
   const limit = Math.max(1, Math.min(Math.floor(Number(url.searchParams.get("limit"))) || 40, 100));
+  // A dedicated read-only inbox projection. Apply search after choosing the
+  // latest message so an old question cannot outrank a newer sent reply.
+  if (url.searchParams.get("projection") === "inbox-check") {
+    const q=(url.searchParams.get("q")||"").trim().slice(0,80);
+    const view=url.searchParams.get("view");
+    const thread=url.searchParams.get("thread")||"";
+    const sender = view === "sender" ? q : "";
+    const topic = view === "topic" ? q : "";
+    // Walk the inbox date index and probe the thread index for each candidate.
+    // Avoid sorting every folder just to read the newest few conversations.
+    const { results } = await env.DB.prepare(`
+      SELECT m.thread_id AS id, m.id AS messageId, m.date, m.subject,
+        m.from_name AS sender, m.from_email AS address, substr(m.snippet,1,300) AS excerpt, m.unread,
+        EXISTS (SELECT 1 FROM messages s WHERE s.thread_id=m.thread_id AND s.starred=1
+          AND s.folder IN ('inbox','sent','archive')) AS important
+      FROM messages m
+      WHERE m.folder='inbox' AND m.thread_id IS NOT NULL AND (?='' OR m.thread_id=?)
+        AND (?=0 OR m.unread=1)
+        AND (?='' OR instr(lower(coalesce(m.from_name,'')||' '||coalesce(m.from_email,'')),lower(?))>0)
+        AND (?='' OR instr(lower(coalesce(m.subject,'')||' '||coalesce(m.snippet,'')),lower(?))>0)
+        AND NOT EXISTS (SELECT 1 FROM messages r WHERE r.thread_id=m.thread_id
+          AND r.folder IN ('inbox','sent','archive')
+          AND (r.date>m.date OR (r.date=m.date AND r.id>m.id) OR r.snooze_until>?))
+      ORDER BY m.date DESC, m.id DESC LIMIT ?`)
+      .bind(thread, thread, view === "unread" ? 1 : 0, sender, sender, topic, topic, Date.now(), Math.min(30, limit)).all();
+    return { projection:"inbox-check", threads:results.map(row=>({...row, subject:cleanSubject(row.subject)||"(No Subject)"})) };
+  }
   // A starred thread may need a reply if the newest visible message is
   // incoming. A draft does not mean the conversation has been answered.
   if (url.searchParams.get("projection") === "follow-up") {

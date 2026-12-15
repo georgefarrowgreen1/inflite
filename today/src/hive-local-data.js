@@ -1,6 +1,7 @@
 // Read-only data for Local chat. This route accepts no prompt, conversation
 // ID or model output. Keep the upstream routes and the response fields fixed.
 import { loadHiveWeather, normalizeUkPostcode, weatherLocation } from './hive-weather.js';
+import { plainMessage } from './hive-workspace-context.js';
 import { placeName } from '../public/hive/roof/weather-intent.js';
 
 const invalid = () => { throw Object.assign(Error('Choose a supported InFlite lookup.'), { code: 'invalid_lookup', status: 400 }); };
@@ -69,7 +70,32 @@ async function calendar(body, read) {
 }
 
 const validId = value => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+const plain=(text,max)=>typeof text==="string"?text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,max):"";
+async function inboxData(body,mailbox) {
+  const detail=body.view==="message";
+  const search=["sender","topic"].includes(body.view);
+  if(detail ? !keys(body,"app","view","threadId","messageId") || !validId(body.threadId) || !validId(body.messageId)
+    : search ? !keys(body,"app","view","query") || typeof body.query!=="string" || !body.query.trim() || body.query.length>80
+    : !keys(body,"app","view")) invalid();
+  const get=await mailbox();
+  const result=detail ? await get("/api/threads?projection=inbox-check&limit=1&thread="+body.threadId)
+    : await get("/api/threads/search",{projection:"inbox-check",view:body.view,limit:30,...(search?{q:body.query}:{})});
+  if(result?.projection!=="inbox-check" || !Array.isArray(result.threads))return unavailable;
+  const items=result.threads.slice(0,30).filter(t=>validId(t?.id) && validId(t.messageId)).map(t=>({
+    id:t.id,messageId:t.messageId,title:label(t.subject)||"No subject",sender:label(t.sender)||label(t.address)||"Unknown sender",
+    address:label(t.address),excerpt:plain(t.excerpt,300),date:number(t.date),unread:t.unread===1,starred:t.important===1
+  }));
+  if(!detail)return result.threads.length && !items.length ? unavailable : {state:"ready",items};
+  const item=items[0];
+  if(!item || item.id!==body.threadId || item.messageId!==body.messageId)return {state:"changed"};
+  const message=await get("/api/messages/"+item.messageId);
+  if(message?.id!==item.messageId || message.threadId!==item.id || message.folder!=="inbox")return {state:"changed"};
+  const content=plainMessage(message);
+  const text=plain(content,6000);
+  return {state:"ready",item,text:text||item.excerpt,partial:!message.text?.trim() || content.length>6000};
+}
 async function mailData(body, mailbox) {
+  if(["attention","replies","unread","inbox","message","sender","topic"].includes(body.view))return inboxData(body,mailbox);
   const draft = keys(body,'app','view','threadId','messageId') && body.view === 'draft' &&
     validId(body.threadId) && validId(body.messageId);
   if (!draft && !(keys(body,'app','view') && ['recent','follow-up','waiting'].includes(body.view))) invalid();
@@ -98,6 +124,14 @@ async function mailData(body, mailbox) {
 }
 
 async function organisation(body, read) {
+  if(['people','notes'].includes(body.app) && keys(body,'app','view','id') && body.view==='detail' && validId(body.id)) {
+    const result=await read({path:'today/organise/record',query:new URLSearchParams({kind:body.app,id:body.id})},262144);
+    const row=result?.record;
+    if(!row || row.deleted || row.kind!==body.app || row.id!==body.id)return unavailable;
+    const lines=body.app==='notes'?[plain(row.text,4000),...(row.checklist||[]).slice(0,30).map(x=>(x.done?'✓ ':'○ ')+label(x.text))]
+      :[label(row.organisation),label(row.email),label(row.phone),plain(row.details,800)];
+    return {state:'ready',title:label(row.title),text:lines.filter(Boolean).join('\n')};
+  }
   if (!keys(body,'app')) invalid();
   if (body.app === 'reminders') {
     const result = await read({path:'today/system/actions',query:new URLSearchParams({view:'today',status:'open'})},512*1024);
@@ -118,6 +152,13 @@ export async function localAppData(body, { read, send, signal, mailbox, performa
   if (!body || typeof body !== 'object') invalid();
   const { app } = body;
   if (app === 'mail') return mailData(body, mailbox);
+  if(app==='chats' && keys(body,'app')) {
+    const chat=(await read({path:'today/cards',query:new URLSearchParams({only:'chat'})},131072))?.cards?.chat;
+    if(chat?.state==='empty')return {state:'ready',items:[]};
+    if(chat?.state!=='ok' || !Array.isArray(chat.unread))return unavailable;
+    return {state:'ready',items:chat.unread.filter(r=>Number.isSafeInteger(r.n) && r.n>0).slice(0,20)
+      .map(r=>({title:label(r.who?.name)||'Contact',count:r.n}))};
+  }
   if (['people','notes','reminders'].includes(app)) return organisation(body, read);
   const query = new URLSearchParams({only:app});
   const report = app === 'fitness' && keys(body,'app','date','view') && body.view==='performance';
