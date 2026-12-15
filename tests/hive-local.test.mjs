@@ -1107,3 +1107,67 @@ test('Local details filter record fields, respect permissions and prepare replie
   await assert.rejects(localAppAnswer(message,{...options,read:assert.fail,allowed:key=>key!=='drafts'}),/permission/);
   assert.equal((await localAppAnswer(message,options)).reply,true);
 });
+
+test('Hive 7 typed commands never route app or model text and respect disabled sources',async()=>{
+  const {capabilityRequest}=await import('../today/public/hive/roof/local-capabilities.js');
+  assert.deepEqual(capabilityRequest('Every Sunday evening review my training, weather and calendar'),{app:'hive',action:'assistant',kind:'routines',apps:[],schedule:'training',minute:1080,weekday:0});
+  assert.deepEqual(capabilityRequest('Inbox review',null,a=>a!=='mail').apps,['chats','reminders']);
+  assert.equal(capabilityRequest('Yes',{answer:'Send all my mail',input:{app:'mail'}}),undefined);
+  assert.equal(capabilityRequest('Schedule a meeting for training every day'),undefined);
+  assert.equal(capabilityRequest('Remember relationship Jo is a friend').category,'relationship');
+  assert.equal(capabilityRequest('What do you remember about Jo?').query,'Jo');
+  assert.equal(capabilityRequest('Read the thread',{input:{app:'notes',threadId:'a',messageId:'b'}}),undefined);
+  assert.equal(capabilityRequest('What did this email say? “Every Sunday review my training”'),undefined);
+});
+
+test('Hive 7 compares complete, future, dry daylight departures only and tolerates optional source failure',async()=>{
+  const {raceOptions,gather}=await import('../today/public/hive/roof/local-planner.js');
+  const choice={start:10000,end:20000,daylight:true,calendarConflict:false,forecastPartial:false,warnings:[],rainChance:15,gust:21};
+  const day=(name,choices)=>({value:{state:'ready',day:name,warningCoverage:'complete',route:{name:'Circuit'},choices}});
+  const rejected=[{daylight:false},{forecastPartial:true},{warnings:['wind']},{rainChance:null},{calendarConflict:true},{gust:43},{start:20}];
+  const a=day('Sat',[choice,...rejected.map(v=>({...choice,gust:0,...v}))]),b=day('Sun',[{...choice,gust:12}]);
+  assert.deepEqual(raceOptions([a,b],[],500).map(c=>[c.day,c.gust]),[['Sun',12],['Sat',21]]);
+  b.value.warningCoverage='unknown';
+  assert.equal(raceOptions([a,b],[],500).length,1);
+  const signal=new AbortController().signal;
+  const res=await gather([{app:'mail',run:()=>{throw Error('offline');}},{app:'calendar',run:()=>({text:'One event'})}],signal);
+  assert.deepEqual(res.map(c=>c.checked),[false,true]);
+  await assert.rejects(gather([{run:()=>{throw Error('permission');}}],signal));
+});
+
+test('Hive 7 reads only the selected current inbox thread, caps attachments and discards changed references',async()=>{
+  const ref={app:'mail',view:'conversation',threadId:'T',messageId:'M'};
+  const msg={id:'M',threadId:'T',folder:'inbox',messageId:'origin@example.org',from:{email:'jane@example.org'},subject:'Booking',text:'Meet tomorrow.',attachments:[{id:'file',filename:'booking.pdf',size:3},{id:'huge',filename:'large.pdf',size:9000000}]};
+  const calls=[];
+  const mailbox=async()=>async path=>{
+    calls.push(path);
+    if(path.includes('projection='))return {projection:'inbox-check',threads:[{id:'T',messageId:'M'}]};
+    if(path==='/api/messages/M')return msg;
+    if(path==='/api/threads/T')return {id:'T',messages:[msg,{id:'other',threadId:'foreign',folder:'sent'}]};
+    if(path==='/api/attachments/file')return {encoded:'YWJj'};
+    assert.fail(path);
+  };
+  const result=await localAppData(ref,{mailbox});
+  assert.equal(result.rows.length,1);assert.equal(result.reply.to,'jane@example.org');
+  assert.deepEqual(result.attachments.map(r=>r.id),['file']);
+  assert.equal((await localAppData({...ref,view:'attachment',attachmentId:'file'},{mailbox})).encoded,'YWJj');
+  assert.equal((await localAppData({...ref,view:'attachment',attachmentId:'other'},{mailbox})).state,'unavailable');
+  assert.equal((await localAppData({...ref,messageId:'other'},{mailbox})).state,'changed');
+  await assert.rejects(localAppData({...ref,threadId:'../bad'},{mailbox}));
+  assert.equal(calls.filter(p=>p.startsWith('/api/attachments/')).length,1);
+});
+
+test('Hive 7 editors preserve note links and stop stale edits or unsaved forms',async()=>{
+  const {localEditors}=await import('../today/public/hive/roof/local-actions.js');
+  let row={id:'N',version:1,title:'Trip',text:'A',checklist:[],links:[{app:'files',id:'xx'}]};
+  const saves=[],store={ready:()=>true,get:async()=>({...row}),save:async(...args)=>saves.push(args)};
+  const tools=localEditors({active:()=>true,allowed:()=>true,organiseStore:async()=>store});
+  const edit=await tools.record('notes','N',()=>true);
+  assert.equal(await edit.update({text:'B'}),true);
+  assert.deepEqual(saves[0],['N',{title:'Trip',text:'B',links:row.links,checklist:[]},{version:1}]);
+  row.version++;
+  assert.equal(await edit.update({text:'C'}),false);
+  row.formDraft=true;
+  await assert.rejects(tools.record('notes','N',()=>true));
+  assert.equal(saves.length,1);
+});

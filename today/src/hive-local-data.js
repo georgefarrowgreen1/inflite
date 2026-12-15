@@ -62,7 +62,7 @@ async function calendar(body, read) {
     if (item?.allDay && item.startDate < tomorrow && item.endDate > date) {
       events.push({ title, allDay: true });
     } else if (item?.allDay === false && Number.isFinite(item.start) && Number.isFinite(item.end) && item.start < to && item.end > from) {
-      events.push({ title, start: item.start, end: item.end });
+      events.push({ title, start: item.start, end: item.end, ...(records?.includes(item) && validId(item.id) && {id:item.id}) });
     } else if (item?.allDay !== true) partial = true;
   }
   events.sort((a,b) => (a.start ?? 0) - (b.start ?? 0));
@@ -94,7 +94,44 @@ async function inboxData(body,mailbox) {
   const text=plain(content,6000);
   return {state:"ready",item,text:text||item.excerpt,partial:!message.text?.trim() || content.length>6000};
 }
+// Explicitly selected inbox thread only. Conversation text cannot supply another reference.
+async function conversation(body,mailbox) {
+  const file=body.view==='attachment';
+  if(!keys(body,'app','view','threadId','messageId',...(file?['attachmentId']:[])) ||
+    !validId(body.threadId) || !validId(body.messageId) || (file && !validId(body.attachmentId)))invalid();
+  const get=await mailbox();
+  const latest=await get('/api/threads?projection=inbox-check&limit=1&thread='+body.threadId);
+  const item=latest?.threads?.[0];
+  if(item?.id!==body.threadId || item.messageId!==body.messageId)return {state:'changed'};
+  const selected=await get('/api/messages/'+body.messageId);
+  if(selected?.id!==body.messageId || selected.threadId!==body.threadId || selected.folder!=='inbox')return {state:'changed'};
+  const attachments=(selected.attachments||[]).filter(a=>validId(a?.id) && /\.(txt|csv|md|pdf)$/i.test(a.filename)
+    && Number.isSafeInteger(a.size) && a.size>0 && a.size<=2*1024*1024).slice(0,8)
+    .map(a=>({id:a.id,name:label(a.filename),size:a.size}));
+  if(file) {
+    const ref=attachments.find(a=>a.id===body.attachmentId);
+    if(!ref)return unavailable;
+    const {encoded}=await get('/api/attachments/'+ref.id);
+    return {state:'ready',ref,encoded};
+  }
+  const thread=await get('/api/threads/'+body.threadId);
+  if(!Array.isArray(thread?.messages) || (thread.id && thread.id!==body.threadId))return unavailable;
+  const messages=thread.messages.filter(m=>validId(m?.id) && m.threadId===body.threadId && ['inbox','archive','sent'].includes(m.folder))
+    .sort((a,b)=>Number(b.date)-Number(a.date));
+  if(messages[0]?.id!==selected.id)return {state:'changed'};
+  const rows=await Promise.all(messages.slice(0,6).map(async m=>{
+    const detail=m.id===selected.id ? selected : await get('/api/messages/'+m.id);
+    if(detail.id!==m.id || detail.threadId!==selected.threadId || detail.folder!==m.folder)invalid();
+    return {sender:label(detail.from?.email),text:plain(plainMessage(detail),2000)};
+  }));
+  const recipient=selected.replyTo || selected.from?.email;
+  const reply=typeof recipient==='string' && /^[^\s,;<>@]+@[^\s,;<>@]+$/.test(recipient) && selected.messageId &&
+    !/[\r\n]/.test(selected.messageId) ? {to:recipient,subject:('Re: '+label(selected.subject).replace(/^(re:\s*)+/i,'')).trim(),inReplyTo:selected.messageId} : null;
+  return {state:'ready',rows,attachments,reply,total:messages.length};
+}
+
 async function mailData(body, mailbox) {
+  if(['conversation','attachment'].includes(body.view))return conversation(body,mailbox);
   if(["attention","replies","unread","inbox","message","sender","topic"].includes(body.view))return inboxData(body,mailbox);
   const draft = keys(body,'app','view','threadId','messageId') && body.view === 'draft' &&
     validId(body.threadId) && validId(body.messageId);
@@ -157,7 +194,7 @@ export async function localAppData(body, { read, send, signal, mailbox, performa
     if(chat?.state==='empty')return {state:'ready',items:[]};
     if(chat?.state!=='ok' || !Array.isArray(chat.unread))return unavailable;
     return {state:'ready',items:chat.unread.filter(r=>Number.isSafeInteger(r.n) && r.n>0).slice(0,20)
-      .map(r=>({title:label(r.who?.name)||'Contact',count:r.n}))};
+      .map(r=>({title:label(r.who?.name)||'Contact',count:r.n,...(validId(r.who?.id)?{id:r.who.id}:{})}))};
   }
   if (['people','notes','reminders'].includes(app)) return organisation(body, read);
   const query = new URLSearchParams({only:app});

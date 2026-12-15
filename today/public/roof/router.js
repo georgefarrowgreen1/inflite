@@ -7,7 +7,7 @@ export const REGISTRY = fz({
     entry: "/hive/roof/module.js", connector: "/hive/roof/connector.js",
     css: fz(["/hive/assets/style.css"]),
     sections: secs([["conversations", "Conversations"]]),
-    aliases: fz({new: "conversations", tasks: "conversations", runs: "conversations", environments: "conversations", briefs: "conversations", settings: "conversations", "ride-watch": "conversations", "follow-through": "conversations"}),
+    aliases: fz({new: "conversations", tasks: "conversations", runs: "conversations", environments: "conversations", briefs: "conversations", settings: "conversations", "ride-watch": "conversations", "follow-through": "conversations", "routine-morning":"conversations", "routine-inbox":"conversations", "routine-training":"conversations", "routine-markets":"conversations", "routine-race":"conversations"}),
     stay: fz(["conversations", "tasks", "briefs", "runs", "environments", "settings"]),
   }),
   calendar: Object.freeze({app:"calendar", name: "Calendar", path: "/calendar/", entry: "/calendar/roof/releases/4.38.1/calendar.js", connector: "/calendar/roof/releases/4.38.1/connector.js", css: fz(["/organise/releases/4.38.1/organise.css"]), sections: secs([["week", "Week"], ["agenda", "Month"]]), aliases: fz({item:"week",new:"week",date:"week"}), stay:fz(["item","date"])}),

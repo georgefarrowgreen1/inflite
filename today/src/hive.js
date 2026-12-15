@@ -200,6 +200,18 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     if (!url.pathname.startsWith('/hive/api/')) return json({ error: 'Hive route not found.', code: 'not_found' }, 404);
     const path = url.pathname.slice('/hive/api'.length), method = request.method;
     if (path === '/session' && method === 'GET') return json({ owner: ownerMarker, signedIn: true, available: true });
+    if (path === '/local/routines' && method === 'POST') {
+      if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed','Reopen Hive to confirm your account.',409);
+      const result=await account(env,request,{path:'today/hive-routines',method:'POST',
+        headers:{'X-Inflite-Ride-Owner':owner},body:JSON.stringify(await input(request,2048)),timeout:8000});
+      if(result) rememberCookies(result);
+      if(!result?.ok) {
+        result?.body?.cancel().catch(()=>{});
+        if(result?.status===409) fail('changed','Review your routines again.',409);
+        fail('unavailable','Could not verify the routine. Refresh your schedules.',503);
+      }
+      return json(await accountData(result,16384));
+    }
     if (path === '/local/data' && method === 'POST') {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
       const read = async (options, limit) => {

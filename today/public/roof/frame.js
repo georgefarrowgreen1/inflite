@@ -771,6 +771,7 @@ export function createFrame(opts = {}) {
         },
         hiveWatch: (key,value) => live() && (mine() || m.host?.visible) ? opts.hiveWatch?.(key,value) : undefined,
         localStore: create => live() && isOn('hive') ? opts.localStore?.(create) : null,
+        hiveTools: () => live() && isOn('hive') && (mine() || m.host?.visible) ? opts.hiveTools?.() : null,
         notificationSummary: () => live() && isOn('hive') && (mine() || m.host?.visible) ? opts.notificationSummary?.() : null,
         openDaySource: app => {
           if (live() && isOn('hive') && (mine() || m.host?.visible) && ['notifications','reminders'].includes(app))

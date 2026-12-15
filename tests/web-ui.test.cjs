@@ -5385,6 +5385,7 @@ test('Hive Local shows the selected Mail message and recent Drive files inside t
         reads.push(data);
         const item={id:'A',messageId:'msg1',sender:'Alex Morgan',title:'Saturday club ride',date:time,
           excerpt:'Can you confirm by Friday whether you’re joining us?',unread:true};
+        if(data.view==='conversation')return reply({state:'ready',rows:[{sender:'alex@example.org',text:'Meet at the station.'}],total:1,attachments:[],reply:{to:'alex@example.org',subject:'Re: club ride',inReplyTo:'source@example.org'}});
         if(data.view==='message')return reply({state:'ready',item,text:'Can you confirm by Friday whether you’re joining us? Meet at 09:30 by the station.'});
         return reply({state:'ready',items:[item,{id:'B',messageId:'msg2',title:'Autumn routes',sender:'Sam Turner',date:time-7200000,
           unread:true,excerpt:'I’ve attached the updated GPX.'},{id:'C',messageId:'msg3',title:'Receipt',sender:'Shop',date:time-360000,unread:false}]});
@@ -5417,6 +5418,31 @@ test('Hive Local shows the selected Mail message and recent Drive files inside t
     await last.getByRole('button',{name:'Read here ›',exact:true}).first().click();
     await last.getByText(/Meet at 09:30/).waitFor();
     assert.deepEqual(reads,[{app:'mail',view:'attention'},{app:'mail',view:'message',threadId:'A',messageId:'msg1'}]);
+    const outbound=[];
+    await page.route('**/mail/roof/api.js',async route=>{
+      const src=await readFile(resolve(publicDir,'../../email/public/roof/api.js'),'utf8');
+      await route.fulfill({contentType:'application/javascript',body:src.replaceAll('base = MAIL,','base = location.origin,')});
+    });
+    await page.route('**/api/drafts',async route=>{
+      const draft=route.request().postDataJSON();outbound.push(draft);
+      await route.fulfill({json:{ok:true,id:draft.id,revision:'rev1'}});
+    });
+    await page.route('**/api/send',async route=>{
+      outbound.push(route.request().postDataJSON());
+      await route.fulfill({json:{ok:true,id:'sent-id'}});
+    });
+    await last.getByRole('button',{name:'Read thread & reply',exact:true}).click();
+    await last.getByLabel('Message',{exact:true}).fill('See you there');
+    await last.getByRole('button',{name:'Review send',exact:true}).click();
+    assert.deepEqual(outbound,[]);
+    await last.getByRole('button',{name:'Confirm send',exact:true}).click();
+    await last.getByText(/Mail confirmed the send/).waitFor();
+    assert.equal(outbound.length,2);
+    assert.ok(outbound[0].accountOwner);
+    assert.equal(outbound[0].accountOwner,outbound[1].accountOwner);
+    assert.deepEqual(outbound[0].to,['alex@example.org']);
+    assert.equal(outbound[1].draftRevision,'rev1');
+    assert.equal(outbound[1].draftId,outbound[0].id);
     await send('Show my recent files');
     assert.match(await last.innerText(),/April club rides.pdf/);
     assert.deepEqual(writes,[]);

@@ -2896,3 +2896,23 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-mail-actions .local-mail-more:first-child { flex:1 0 auto; font-weight:600; color:var(--hive-accent); }
 .hive-app .local-mail-actions .local-source { font-size:14px; }
 .hive-app .local-mail-meta strong { min-width:0; overflow-wrap:anywhere; }
+
+/* Conversation tools share the transcript's width and typography. */
+.hive-app .local-action.h7 { gap:0; padding:0 16px; grid-template-columns:minmax(0,1fr); }
+.hive-app .h7 > * { min-width:0; padding-block:14px; }
+.hive-app .h7 > * + :not(:empty) { border-top:1px solid var(--hive-line); }
+.hive-app .h7 :is(.h7-group,.h7-detail,.h7-actions,.h7-field) { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.hive-app .h7-group > * + *, .hive-app .h7-group[open] > :not(summary) { margin-top:9px; }
+.hive-app .h7-group summary { cursor:pointer; padding:10px 0; color:var(--hive-accent); font-weight:600; }
+.hive-app .h7-group strong { display:block; line-height:1.35; }
+.hive-app .h7-detail { white-space:pre-wrap; line-height:1.52; font-size:.96rem; max-height:min(42dvh,22rem); overflow:auto; }
+.hive-app .h7-field { display:grid; gap:5px; color:var(--hive-muted); font-size:.86rem; }
+.hive-app .h7 .h7-field :is(input,select,textarea) { box-sizing:border-box; min-width:0; width:100%; max-width:100%; min-height:44px; border:1px solid var(--hive-line); border-radius:13px; color:var(--hive-text); padding:10px; background:var(--hive-field); font-size:1rem; }
+.hive-app .h7 .h7-field textarea { resize:vertical; min-height:6rem; line-height:1.45; }
+.hive-app .h7-actions,.hive-app .h7-check { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.hive-app .h7 .h7-check { flex-wrap:nowrap; min-height:44px; }
+.hive-app .h7 .h7-check input { flex:0 0 20px; height:20px; width:20px; accent-color:var(--hive-accent); }
+.hive-app .h7 .local-action-button { max-width:100%; }
+.hive-app .h7 .h7-approval { flex:1 0 100%; padding:12px; border-radius:16px; background:var(--hive-field); border:1px solid var(--hive-accent); box-sizing:border-box; }
+.hive-app .h7 > .local-action-status:empty { display:none; }
+.hive-app .h7 > small { white-space:pre-line; }
