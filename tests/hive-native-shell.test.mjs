@@ -52,6 +52,19 @@ test('Hive cold links and legacy conversation links enter the existing shell', a
   assert.equal((await worker.fetch(new Request('https://inflite.ai/hive/api/session'),env,{})).status,401);
 });
 
+test('the Hive shell serves each routine illustration as a static asset', async () => {
+  const env = { ASSETS: { fetch(request) {
+    const path = new URL(request.url).pathname;
+    return new Response(readFileSync(new URL('../today/public' + path, import.meta.url)), { headers: { 'Content-Type': 'image/svg+xml' } });
+  } } };
+  const {workflows} = await import('../today/public/hive/roof/local-capabilities.js');
+  for (const kind of Object.keys(workflows)) {
+    const response = await worker.fetch(new Request('https://inflite.ai/hive/assets/routines/' + kind + '.svg'), env, {});
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /^<svg /);
+  }
+});
+
 test('the production tick installs the release schema on an existing database and publishes readiness', async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default {fetch(){return new Response("fixture")}}', compatibilityDate: '2026-10-01', cf: false, d1Databases: ['HIVE_DB'] }));
   t.after(() => mf.dispose());

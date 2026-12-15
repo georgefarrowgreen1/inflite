@@ -230,14 +230,9 @@ function draw(o) {
     }
   }
   if(x.options)raceCard(o);
-  if(x.checks)for(const check of x.checks){
-    const box=panel(card,check.name,check.checked?check.value.text:check.reason);
-    if(check.checked && check.app==="mail")for(const [i,r] of (check.value.items||[]).entries()){
-      if(validId(r.id) && validId(r.messageId))box.append(control("Read "+(i+1)+" · "+r.sender,()=>next(assistant("threads",{threadId:r.id,messageId:r.messageId}),"Read conversation")));
-    }
-    if(check.app==="chats")box.append(control("Read waiting chats",()=>next(assistant("chat"),"Read waiting chats")));
-    else if(check.app==="calendar")box.append(control("Check conflicts",()=>next(assistant("move"),"Check calendar conflicts")));
-    else box.append(control("Open "+names[check.app],()=>open(check.app)));
+  if(x.checks){
+    card.classList.add("routine-results");
+    for(const check of x.checks)checkResult(o,check);
   }
   if(x.reason)panel(card,"Why this answer?",x.reason,true);
   if(kind==="explain")card.hidden=true;
@@ -248,27 +243,156 @@ function draw(o) {
   }
 }
 
+function routineGlyph(name) {
+  const paths={
+    play:"M6 5.6a1.6 1.6 0 0 1 2.4-1.4l11 6.4a1.6 1.6 0 0 1 0 2.8l-11 6.4A1.6 1.6 0 0 1 6 18.4Z",
+    schedule:"M21 11a9 9 0 1 0-10 10 M12 7v5l2 1 M18 15v6m-3-3h6",
+    scheduled:"M21 11a9 9 0 1 0-10 10 M12 7v5l2 1 M14 18l2.5 2.5L22 15",
+    close:"m6 6 12 12M18 6 6 18",
+    reminders:"M5 16c3-5 0-11 7-11s4 6 7 11H5zm5 3q2 3 4 0M12 3v2",
+    rides:"M6 6h10a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h10M6 6a1 1 0 1 1-2 0 1 1 0 1 1 2 0m14 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"
+  };
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  svg.setAttribute("viewBox","0 0 24 24");
+  svg.setAttribute("aria-hidden","true");
+  path.setAttribute("d",paths[name]);
+  path.setAttribute("fill",name==="play"?"currentColor":"none");
+  if(name!=="play"){
+    path.setAttribute("stroke","currentColor");
+    path.setAttribute("stroke-width","1.8");
+    path.setAttribute("stroke-linecap","round");
+    path.setAttribute("stroke-linejoin","round");
+  }
+  svg.append(path);
+  return svg;
+}
+
+function routineSources(apps) {
+  const row=el("span",null,"routine-sources");
+  row.setAttribute("role","img");
+  row.setAttribute("aria-label",apps.map(app=>names[app]).join(", "));
+  for(const app of apps){
+    const tile=el("span");
+    tile.title=names[app];
+    tile.dataset.app=app;
+    if(app==="reminders" || app==="rides")tile.append(routineGlyph(app));
+    else {
+      const image=el("img");
+      image.alt="";
+      image.src="/apps/"+(app==="chats"?"chat":app)+".svg";
+      tile.append(image);
+    }
+    row.append(tile);
+  }
+  return row;
+}
+
+function checkResult(o,check) {
+  const {card,control,next,open,fillMailPreview}=o;
+  const {app,name,value,checked}=check;
+  const box=el("section",null,"h7-group");
+  const title=el("div",null,"routine-result-heading");
+  card.append(box);
+  box.append(title);
+  const icon=routineSources([app]);
+  icon.setAttribute("aria-hidden","true");
+  title.append(icon,el("strong",name));
+  const action=app==="chats"?control("Read waiting chats",()=>next(assistant("chat"),"Read waiting chats")):
+    app==="calendar"?control("Check conflicts",()=>next(assistant("move"),"Check calendar conflicts")):
+    control("Open "+names[app],()=>open(app));
+  title.append(action);
+  const items=checked && app==="mail" && value.items;
+  const previews=items?.length;
+  const text=checked?value.text:check.reason;
+  box.append(el("div",previews?text.split("\n")[0]:text,"h7-detail"));
+  if(!previews)return;
+  for(const [i,item] of items.entries()){
+    const row=el("div",null,"local-reference local-mail-item");
+    const canRead=validId(item.id) && validId(item.messageId);
+    const read=canRead?control("Read "+(i+1)+" · "+item.sender,()=>next(assistant("threads",{threadId:item.id,messageId:item.messageId}),"Read conversation")):el("div");
+    read.classList.add("local-mail-read");
+    if(canRead)read.replaceChildren(el("span","Read conversation","sr-only"));
+    fillMailPreview(read,item);
+    row.append(read);
+    box.append(row);
+  }
+  if(value.review)box.append(el("small",value.review));
+}
+
 function scheduleCard(o) {
   const {card,extra:x,input,next,control,current}=o;
   const days=["Every day","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const first=input.schedule||input.highlight;
   const all=Object.keys(workflows).sort((a,b)=>+(b===first)-+(a===first));
+  let collapse;
   if(!x.list)card.append(el("small","Scheduling unavailable."));
   for(const kind of all) {
     const recipe=workflows[kind],existing=x.list?.find(r=>r.kind===kind);
-    const box=panel(card,recipe.title,recipe.apps.map(a=>names[a]).join(" · "));
-    if(existing)box.append(el("small",days[existing.weekday+1]+" · "+time(existing.minute)+" "+existing.zone+" · expires "+date(existing.expires)));
-    box.append(control("Run "+recipe.title.toLowerCase(),()=>next(reviewed(kind,x.ctx.allowed),prompts[kind])));
+    const box=el("section",null,"routine"),head=el("div",null,"routine-head");
+    box.dataset.routine=kind;
+    const label=el("div",null,"routine-label");
+    label.append(el("h3",recipe.title));
+    const sources=recipe.apps.map(app=>names[app]).join(" · ");
+    if(existing){
+      const when=(existing.weekday===-1?"Daily":days[existing.weekday+1].slice(0,3))+" · "+time(existing.minute);
+      label.append(el("small",when+(existing.zone!==zone?" "+existing.zone:""),"routine-when"));
+    }else label.append(routineSources(recipe.apps));
+    const runLabel="Run "+recipe.title.toLowerCase();
+    const run=control(runLabel,()=>next(reviewed(kind,x.ctx.allowed),prompts[kind]));
+    run.classList.add("routine-play");
+    run.title=runLabel;
+    run.setAttribute("aria-label",runLabel);
+    run.setAttribute("aria-description",sources);
+    run.replaceChildren(routineGlyph("play"),el("span","Run","routine-control-label"));
+    head.append(label,run);
+    box.append(head);
+    card.append(box);
     if(!x.list)continue;
-    const details=panel(box,existing?"Edit schedule":"Set schedule",null,true);
-    details.open=kind===first;
-    const day=select(details,"Repeat",days.map((d,i)=>[i-1,d]),(kind===input.schedule?input.weekday:null)??existing?.weekday??recipe.weekday);
-    const clock=field(details,"Time · "+zone,time((kind===input.schedule?input.minute:null)??existing?.minute??recipe.minute),"time");
+
+    const details=el("div",null,"routine-editor");
+    details.id="schedule-"+crypto.randomUUID();
+    details.hidden=true;
+    const toggle=el("button",null,"routine-schedule");
+    toggle.type="button";
+    toggle.setAttribute("aria-controls",details.id);
+    head.insertBefore(toggle,run);
+    box.append(details);
+    const setOpen=open=>{
+      if(open){
+        collapse?.();
+        collapse=()=>setOpen(false);
+      }else if(!details.hidden)collapse=null;
+      details.hidden=!open;
+      if(!open)details.querySelector(".h7-approval")?.remove();
+      toggle.title=(open?"Close schedule":existing?"Edit schedule":"Set schedule")+" for "+recipe.title;
+      toggle.setAttribute("aria-label",toggle.title);
+      toggle.setAttribute("aria-expanded",String(open));
+      toggle.replaceChildren(routineGlyph(open?"close":existing?"scheduled":"schedule"),
+        el("span",open?"Close":existing?"Edit schedule":"Schedule","routine-control-label"));
+    };
+    toggle.addEventListener("click",()=>{
+      setOpen(details.hidden);
+      box.scrollIntoView({block:"nearest"});
+    });
+    box.addEventListener("keydown",event=>{
+      if(event.key!=="Escape" || details.hidden)return;
+      event.stopPropagation();
+      setOpen(false);
+      toggle.focus();
+    });
+    setOpen(kind===first);
+    details.append(el("small",sources,"routine-apps"));
+    if(existing)details.append(el("small","Current schedule expires "+date(existing.expires)+"."));
+    const fields=el("div",null,"routine-fields");
+    details.append(fields);
+    const day=select(fields,"Repeat",days.map((d,i)=>[i-1,d]),(kind===input.schedule?input.weekday:null)??existing?.weekday??recipe.weekday);
+    const clock=field(fields,"Time",time((kind===input.schedule?input.minute:null)??existing?.minute??recipe.minute),"time");
     const schedule=()=>({op:"save",kind,version:existing?.version||"",weekday:+day.value,minute:Number(clock.value.slice(0,2))*60+Number(clock.value.slice(3,5)),zone});
     const source=kind==="markets"?"Markets":["training","race"].includes(kind)?"Fitness":"Mail";
     const permitted=()=>x.ctx.allowed(source.toLowerCase());
-    details.append(el("small","Runs for 90 days. Uses Today push and quiet hours. With notification previews on, Hive can check "+source+" and include a summary while InFlite is closed. Open Hive for the full on-device review."));
+    details.append(el("small",zone+" · 90 days. Today notifications respect quiet hours. With previews on, Hive can check "+source+" and show a summary even when InFlite is closed."));
     const bar=actions(details);
     if(!permitted())details.append(el("small","Enable "+source+" access in Hive Local to schedule this review."));
     else review(o,bar,"Review schedule",()=>clock.value && clock.validity.valid?recipe.title+" · "+days[+day.value+1]+" at "+clock.value+" "+zone+" for 90 days. Allow "+source+" summaries in detailed notifications.":error(o.status,"Choose a valid time."),async()=>{

@@ -89,5 +89,6 @@ export async function plan(input,ctx) {
   const skipped=recipe.apps.filter(a=>!spec.includes(a));
   const count=checks.filter(c=>c.checked).length;
   const reason=checks.length?"I checked "+checks.map(c=>c.name).join(", ")+" for this review."+(spec.includes("mail")?" Mail ranks the latest 30 inbox previews. Open a conversation to read the messages.":""):"No sources enabled for this review.";
-  return {text:recipe.title+" · "+count+" of "+checks.length+" checks returned data."+(skipped.length?" Access off for "+skipped.join(", ")+".":""),checks,reason};
+  const detail=count+" of "+checks.length+" checks returned data."+(skipped.length?" Access off for "+skipped.join(", ")+".":"");
+  return {text:recipe.title+" · "+detail,checks,reason,routineReport:{title:recipe.title,detail}};
 }

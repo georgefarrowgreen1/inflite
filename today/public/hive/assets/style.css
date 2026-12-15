@@ -3155,23 +3155,19 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   width: 100%;
 }
 @container hive-chat (min-width: 690px) {
-  .hive-app .local-references:has(> .local-mail-item + .local-mail-item),
-  .hive-app .local-action.h7[data-kind=routines] {
+  .hive-app .local-references:has(> .local-mail-item + .local-mail-item) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 0;
     overflow: hidden;
     gap: 1px;
     background: var(--hive-line);
   }
-  .hive-app .local-references:has(> .local-mail-item + .local-mail-item) > .local-mail-item,
-  .hive-app .h7[data-kind=routines] > * {
+  .hive-app .local-references:has(> .local-mail-item + .local-mail-item) > .local-mail-item {
     padding: 14px 18px;
     border: none;
     background: var(--hive-panel);
   }
   .hive-app .local-mail-item .local-mail-read:first-child { align-content: start; padding-top: 0; }
-  .hive-app .h7[data-kind=routines] > :not(.h7-group),
-  .hive-app .h7[data-kind=routines] > .h7-group:has(details[open]),
   .hive-app .local-mail-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container hive-chat (max-width: 539px) {
@@ -3212,4 +3208,222 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   .hive-app .answer-command span { display: none; }
   .hive-app .answer-command .hive-glyph { width: 19px; height: 19px; }
   .hive-app .message.assistant .message-actions { gap: 2px; }
+}
+
+/* Routines in Local chat. Keep the artwork and controls in a separate
+   header so expanding a schedule never stretches its illustration. */
+.hive-app .routine-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hive-app .routine-heading h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+.hive-app .routine-heading small { color: var(--hive-muted); font-size: .82rem; }
+.hive-app .local-action.h7[data-kind=routines] {
+  padding: 0;
+  gap: 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  align-items: start;
+}
+.hive-app .h7[data-kind=routines] > * {
+  padding-block: 0;
+  border: 0;
+  grid-column: 1 / -1;
+}
+.hive-app [data-routine=morning] { --tint: #ffbb78; --scene: url("/hive/assets/routines/morning.svg"); }
+.hive-app [data-routine=inbox] { --tint: #7dc7ff; --scene: url("/hive/assets/routines/inbox.svg"); }
+.hive-app [data-routine=training] { --tint: #ff9274; --scene: url("/hive/assets/routines/training.svg"); }
+.hive-app [data-routine=markets] { --tint: #5ae0b5; --scene: url("/hive/assets/routines/markets.svg"); }
+.hive-app [data-routine=race] { --tint: #c4a1ff; --scene: url("/hive/assets/routines/race.svg"); }
+.hive-app .h7[data-kind=routines] > .routine {
+  --scene-width: 82px;
+  --height: 70px;
+  container: routine-tile / inline-size;
+  grid-column: auto;
+  overflow: hidden;
+  border-radius: 21px;
+  border: 1px solid color-mix(in srgb, var(--tint) 20%, var(--hive-line));
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tint) 26%, var(--hive-surface)), var(--hive-surface) 75%, color-mix(in srgb, var(--tint) 8%, var(--hive-surface)));
+  box-shadow: var(--hive-inset-shadow), 0 3px 7px #10082408;
+}
+.hive-app .routine-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--height);
+  padding: 0 9px 0 var(--scene-width);
+  isolation: isolate;
+}
+.hive-app .routine-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: calc(var(--scene-width) * 1.1);
+  background: var(--scene) left center / cover no-repeat;
+  mask-image: linear-gradient(90deg, #000 45%, transparent);
+}
+.hive-app .routine-label { flex: 1; min-width: 0; padding: 9px 0; }
+.hive-app .routine-label h3 {
+  margin: 0;
+  color: var(--hive-text);
+  font-size: .98rem;
+  letter-spacing: -.025em;
+  line-height: 1.22;
+  font-weight: 650;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.hive-app .routine-label .routine-sources { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.hive-app .routine-sources span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 27%;
+  overflow: hidden;
+  box-shadow: 0 1px 2px #0002;
+}
+.hive-app .routine-sources img, .hive-app .routine-sources svg { width: 100%; height: 100%; }
+.hive-app .routine-sources [data-app=reminders] { color: white; background: linear-gradient(#ffc947, #eb8814); }
+.hive-app .routine-sources [data-app=rides] { color: white; background: linear-gradient(#21cfbc, #119896); }
+.hive-app .routine-label .routine-when {
+  display: block;
+  color: var(--hive-text);
+  font-weight: 500;
+  font-size: .82rem;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.hive-app .routine-head button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--hive-muted);
+}
+.hive-app .routine-head button svg { width: 22px; height: 22px; }
+.hive-app .routine-head .routine-play {
+  color: #171527;
+  background: linear-gradient(color-mix(in srgb, var(--tint) 72%, white), var(--tint));
+  box-shadow: inset 0 1px 0 #fff6, 0 2px 6px #12062214;
+}
+.hive-app .routine-head .routine-schedule[aria-expanded=true],
+.hive-app .routine-label:has(.routine-when) + .routine-schedule {
+  color: color-mix(in srgb, var(--tint) 45%, var(--hive-text));
+}
+.hive-app .routine-editor:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-top: 1px solid var(--hive-line);
+  background: var(--hive-surface);
+}
+.hive-app .routine-editor > small { line-height: 1.48; font-size: .83rem; }
+.hive-app .routine-editor .routine-apps { color: var(--hive-text); font-weight: 550; }
+.hive-app .routine-fields { display: grid; gap: 8px; grid-template-columns: 1.1fr 1fr; }
+.hive-app .routine-editor .h7-actions > button { text-align: center; flex: 1 1 auto; }
+.hive-app .routine-editor .h7-approval { min-width: 0; }
+.hive-app:has(.turn:last-of-type .routine-editor:not([hidden]), .routine:focus-within) .jump-to-latest { visibility: hidden; }
+.hive-app:has(.turn:last-of-type .routine) .jump-to-latest { right: 50%; margin-right: -22px; }
+.hive-app .routine { scroll-margin-block: 6px; }
+.hive-app .routine-head .routine-control-label { display: none; }
+@container routine-tile (min-width: 520px) {
+  .hive-app .routine-head .routine-control-label { display: inline; font-weight: 600; color: inherit; }
+  .hive-app .routine-head button {
+    width: auto;
+    display: flex;
+    gap: 7px;
+    padding: 0 16px;
+    border-radius: 99px;
+    margin-left: 6px;
+  }
+  .hive-app .routine-head .routine-schedule { color: var(--hive-text); background: var(--hive-field); }
+}
+@media (hover:hover) {
+  .hive-app .routine-head .routine-schedule:hover { background: var(--hive-field); color: var(--hive-text); }
+  .hive-app .routine-head .routine-play:hover { filter: brightness(1.08); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hive-app .routine-head button { transition: transform .16s ease, background-color .16s ease; }
+  .hive-app .routine-head button:active { transform: scale(.92); }
+}
+@container hive-chat (max-width: 410px) {
+  .hive-app .h7[data-kind=routines] > .routine { --scene-width: 21cqi; --height: 64px; }
+}
+@container hive-chat (max-width: 350px) {
+  .hive-app .routine-fields { grid-template-columns: 1fr 1fr; }
+  .hive-app .routine-editor > small { font-size: .8rem; line-height: 1.4; }
+  .hive-app .routine-editor:not([hidden]) { padding: 10px; gap: 8px; }
+  .hive-app .h7 .routine-fields :is(input,select) { padding-inline: 5px; }
+  .hive-app .routine-head { padding-right: 5px; }
+  .hive-app .routine-label h3 { font-size: .88rem; }
+  .hive-app .routine-sources { gap: 3px; }
+  .hive-app .routine-sources span { width: 17px; height: 17px; }
+}
+@container hive-chat (min-width: 690px) {
+  .hive-app .local-action.h7[data-kind=routines] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .hive-app .h7[data-kind=routines] > .routine { --scene-width: 26%; --height: 98px; }
+  .hive-app .h7[data-kind=routines] > .routine:first-of-type { grid-column: 1 / -1; --height: 124px; --scene-width: 23%; }
+  .hive-app .routine:first-of-type h3 { font-size: 1.35rem; margin-bottom: 10px; }
+  .hive-app .routine-head { padding-right: 14px; }
+  .hive-app .routine:first-of-type .routine-head { padding-right: 22px; }
+  .hive-app .routine-sources span { width: 22px; height: 22px; }
+}
+
+/* Keep the same visual identity in the answer after running a review. */
+.hive-app .routine-report {
+  --scene-width: 92px;
+  --height: 80px;
+  background: color-mix(in srgb, var(--tint) 10%, var(--hive-surface));
+  border-radius: 20px;
+  overflow: hidden;
+  white-space: normal;
+}
+.hive-app .routine-report h2 { font-size: 1.15rem; letter-spacing: -.025em; margin: 0; }
+.hive-app .routine-report small { display: block; font-size: .85rem; line-height: 1.4; margin-top: 3px; }
+.hive-app .routine-results > .h7-group:not(details) { padding-top: 6px; }
+.hive-app .routine-results .routine-result-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.hive-app .routine-results .routine-sources { margin-top: 0; }
+.hive-app .routine-results .routine-sources span { width: 23px; height: 23px; }
+.hive-app .routine-result-heading .local-action-button {
+  margin-left: auto;
+  font-size: .85rem;
+  background: none;
+  padding: 0 0 0 6px;
+}
+.hive-app .routine-results .h7-detail { margin-top: 0; }
+.hive-app .routine-results .local-mail-item {
+  padding: 10px 0 0;
+  border-top: 1px solid var(--hive-line);
+  grid-template-columns: minmax(0,1fr);
+}
+.hive-app .routine-results div.local-mail-read .local-mail-title::after { display: none; }
+.hive-app .routine-results .local-mail-read .local-mail-reason { color: var(--hive-accent); font-size: .81rem; }
+.hive-app .routine-results .local-mail-read .local-mail-excerpt { color: var(--hive-text); }
+.hive-app .routine-results .h7-actions button { flex: 1 1 auto; text-align: center; }
+@container hive-chat (max-width: 350px) {
+  .hive-app .routine-report { --scene-width: 68px; }
 }

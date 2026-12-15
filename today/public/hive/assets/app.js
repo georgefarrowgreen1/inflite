@@ -1205,7 +1205,7 @@ function localActionCard(turn) {
         paintLocal(row);
       }
     };
-    extra.render({input,extra,card,status,control,next,owner,open,refresh,fw,
+    extra.render({input,extra,card,status,control,next,owner,open,refresh,fw,fillMailPreview,
       current:()=>current() && (!readsRecords(input) || lookupEnabled),
       done:text=>{
         if(input.kind==="recall")for(const other of localTurns){
@@ -1592,6 +1592,13 @@ function answerDestinations(actions, links) {
   });
   actions.append(group);
 }
+function fillMailPreview(main,item) {
+  const meta=node("span","local-mail-meta");
+  meta.append(node("strong","",item.sender),node("small","",item.when));
+  main.append(meta,node("strong","local-mail-title",item.title));
+  if(item.reason)main.append(node("span","local-mail-reason",item.reason));
+  if(item.excerpt)main.append(node("span","local-mail-excerpt",item.excerpt));
+}
 function localMessageElement(turn) {
   const group = node("section", "turn");
   group.dataset.device = turn.id;
@@ -1631,11 +1638,7 @@ function localMessageElement(turn) {
           const main=button("",canRead ? detail : open,"local-mail-read");
           main.title = canRead ? "Read in Hive" : "Open in Mail";
           main.append(node("span", "sr-only", main.title));
-          const meta=node("span","local-mail-meta");
-          meta.append(node("strong","",item.sender),node("small","",item.when));
-          main.append(meta,node("strong","local-mail-title",item.title));
-          if(item.reason)main.append(node("span","local-mail-reason",item.reason));
-          if(item.excerpt)main.append(node("span","local-mail-excerpt",item.excerpt));
+          fillMailPreview(main,item);
           row.append(main);
           if (canRead) {
             const external = button("", open, "mail-shortcut");
@@ -1667,6 +1670,18 @@ function localMessageElement(turn) {
     } else if (turn.source && turn.answer.includes("\n")) {
       const [title, ...lines] = turn.answer.split("\n");
       content.append(node("strong", "", title), "\n" + lines.join("\n"));
+    } else if (turn.extra?.routineReport && !turn.replaced) {
+      const {title,detail}=turn.extra.routineReport;
+      content.classList.add("routine-head","routine-report");
+      content.dataset.routine=turn.input.kind;
+      const label=node("div","routine-label");
+      label.append(node("h2","",title),node("small","",detail));
+      content.append(label);
+    } else if (turn.extra?.kind === "routines" && !turn.replaced) {
+      content.classList.add("routine-heading");
+      content.append(node("h2", "", turn.answer));
+      const count = turn.extra.list?.length;
+      if (count) content.append(node("small", "", count + " scheduled"));
     } else if (!turn.input.app) renderAnswer(content,turn.answer,[]);
     else if (turn.committed || ["command","open"].includes(turn.input.action) && !turn.input.manual) content.hidden = true;
     else content.textContent = turn.answer;

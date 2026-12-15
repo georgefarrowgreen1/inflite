@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 100">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ff4b56"/><stop offset=".48" stop-color="#ffb558"/><stop offset="1" stop-color="#fe6250"/>
+    </linearGradient>
+    <linearGradient id="mount" x2=".4" y2="1"><stop stop-color="#fff1bd"/><stop offset=".57" stop-color="#ff9261"/><stop offset="1" stop-color="#ec3750"/></linearGradient>
+    <linearGradient id="valley" x2="0" y2="1"><stop stop-color="#ad294a"/><stop offset="1" stop-color="#492045"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h144v100H0z"/>
+  <circle fill="#ffdb76" cx="67" cy="34" r="21"/>
+  <path fill="#ed5351" d="M0 43 19 29l37 33 30-34 31 29 27-6v27H0z"/>
+  <path fill="url(#mount)" d="M2 66 23 42l7-3 16-20 17 25 11 8 11 19z"/>
+  <path fill="#9d224a" d="m46 19-4 23-8 7-4 13-13 4 19 12 60-6-33-28z"/>
+  <path fill="#fff4d8" d="m27 43 19-24 14 21-9-6-5 2-3-6-7 10-2-2z"/>
+  <path fill="#d33442" d="M0 44q21 4 54 25l-54 9zm144-3Q82 49 49 69l95 12z"/>
+  <path fill="url(#valley)" d="M0 58q27 8 55 10 36-10 89-8v40H0z"/>
+  <path fill="#ffbe60" d="M50 67c-37 8 33 10 1 15S13 92 6 100h31c-3-11 32-11 32-19 0-7-46-7-19-14z"/>
+  <path fill="#fff2be" d="M21 100c6-13 42-11 42-20 4 8-32 11-34 20z"/>
+  <path fill="#3a183e" d="m0 61 5-14 5 14-3-1 5 12-3-1 7 10 15 2-31 8zm78 14 7-18 8 18-5-2 8 14 48-2v15H43l39-16 1-10z"/>
+</svg>
