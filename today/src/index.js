@@ -122,6 +122,7 @@ const worker = {
           return json(release);
         }
         if (/^\/hive\/(?:roof|assets)\/[a-z0-9._/-]+\.(?:js|css)$/.test(url.pathname)) return env.ASSETS.fetch(request);
+        if (/^\/hive\/assets\/routines\/[a-z]+\.svg$/.test(url.pathname)) return env.ASSETS.fetch(request);
       }
       return hive(request, env, { ctx });
     }

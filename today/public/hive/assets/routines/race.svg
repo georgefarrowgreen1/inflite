@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 100">
+  <defs>
+    <linearGradient id="track" x1=".2" y1="1" x2=".8" y2="0"><stop stop-color="#402083"/><stop offset=".6" stop-color="#9354e8"/><stop offset="1" stop-color="#e898ff"/></linearGradient>
+    <linearGradient id="silk"><stop stop-color="#bcb3fc"/><stop offset=".29" stop-color="#fff"/><stop offset=".64" stop-color="#b8a3f9"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <linearGradient id="check"><stop stop-color="#201948"/><stop offset=".29" stop-color="#52428e"/><stop offset=".64" stop-color="#191638"/><stop offset="1" stop-color="#3d3177"/></linearGradient>
+  </defs>
+  <path fill="url(#track)" d="M0 0h144v100H0z"/>
+  <path fill="#ee95ff" opacity=".7" d="m0 39 68-37L0 29zm0 50 94-54L0 79zm36 11 108-58v-7L26 100z"/>
+  <path fill="#fff" opacity=".58" d="m0 52 23-13L0 50zm0 15 17-9L0 64zm36 15 51-29-26 17zm18 2 43-23-29 17z"/>
+  <g transform="translate(32 21) skewX(-12)">
+    <path fill="#291651" opacity=".34" d="M1 8c23-14 33 14 58 1v36C35 58 22 31 1 45z"/>
+    <path fill="url(#silk)" d="M0 3c23-14 33 14 58 1v36C35 53 22 25 0 39z"/>
+    <path fill="url(#check)" d="M0 3Q8-2 15-1v12q8 0 14 3V2q7 3 15 4v12q8 1 14-2v12q-7 3-14 2v12q-8-1-15-4V26q-6-3-14-3v12q-7 0-15 4V27q8-4 15-4V11Q7 11 0 15zm29 11v12q7 3 15 4V18q-8-1-15-4z" fill-rule="evenodd"/>
+    <path stroke="#3d256e" stroke-width="6" stroke-linecap="round" d="M0 1v62"/>
+    <path stroke="#ded6ff" stroke-width="3.5" stroke-linecap="round" d="M-1 1v62"/>
+    <circle r="3.4" fill="#fff"/>
+  </g>
+</svg>

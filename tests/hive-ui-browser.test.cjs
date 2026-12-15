@@ -125,7 +125,7 @@ async function open(options = {}) {
     if (url.pathname === '/hive') return route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'nonce-fixture'; style-src 'self' 'nonce-fixture'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }, body: options.native ? nativeHivePage(options.wallpaper, options.shellLayout, options.handoffs) : hivePage('fixture') });
     if (url.pathname === '/account/api/account/appearance') return route.fulfill({ json: { signedIn: true, id: fixture.owner, palette: 'inflite', appearance: options.theme || 'dark', glass: options.glass ?? true } });
     if (!url.pathname.startsWith('/hive/api/')) {
-      if (!['/theme.js', '/app.css', '/hive.svg', '/apps/fitness.svg', '/apps/calendar.svg', '/apps/markets.svg', '/apps/weather.svg'].includes(url.pathname) && !url.pathname.startsWith('/roof/') && !url.pathname.startsWith('/hive/assets/') && !url.pathname.startsWith('/hive/roof/')) return route.fulfill({ status: 404, body: '' });
+      if (!['/theme.js', '/app.css', '/hive.svg', '/apps/fitness.svg', '/apps/calendar.svg', '/apps/markets.svg', '/apps/weather.svg', '/apps/mail.svg', '/apps/chat.svg'].includes(url.pathname) && !url.pathname.startsWith('/roof/') && !url.pathname.startsWith('/hive/assets/') && !url.pathname.startsWith('/hive/roof/')) return route.fulfill({ status: 404, body: '' });
       const type = url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.svg') ? 'image/svg+xml' : 'text/javascript';
       try { return route.fulfill({ contentType: type, body: readFileSync(resolve(PUBLIC, '.' + url.pathname)) }); } catch { return route.fulfill({ status: 404, body: '' }); }
     }
@@ -4102,6 +4102,35 @@ for(const width of [320,390,1190]) test('Hive Local shows inbox evidence and ans
   } finally {await t.close();}
 });
 
+test('Hive routines can run and open a Mail result even when scheduling is unavailable',async()=>{
+  const t=await localFixture(390,true),p=t.page,ops=[];
+  t.fixture.overrides.set('POST local/routines',({reply,body})=>{
+    ops.push(body.op);
+    return reply({},503);
+  });
+  t.fixture.overrides.set('POST local/data',({reply,body})=>{
+    if(body.app==='mail' && body.view==='conversation')return reply({state:'ready',rows:[{sender:'sam@example.org',text:'Meet at the station.'}],total:1,attachments:[]});
+    if(body.app==='mail')return reply({state:'ready',items:[{id:'c1',messageId:'m1',sender:'Sam',date:Date.now(),title:'Travel',unread:true,excerpt:'Please confirm the train.'}]});
+    if(body.app==='chats')return reply({state:'ready',items:[]});
+    return reply({},503);
+  });
+  try {
+    p.setDefaultTimeout(10000);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    await p.locator('#prompt').fill('Show my routines');
+    await p.locator('#send').click();
+    await p.getByText('Scheduling unavailable.',{exact:true}).waitFor();
+    assert.equal(await p.locator('.routine-schedule').count(),0);
+    await p.getByRole('button',{name:'Run inbox review',exact:true}).click();
+    const result=p.locator('.routine-results');
+    await result.getByRole('button',{name:/Read conversation.*Sam.*Travel/}).click();
+    await p.locator('[data-device]').last().getByText(/Meet at the station/).waitFor();
+    assert.deepEqual(ops,['list']);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  }finally{await t.close();}
+});
+
 for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, ranks race windows, reads conversations and recalls approved facts at '+width,async()=>{
   const t=await localFixture(width,true),p=t.page,writes=[];
   t.fixture.overrides.set('POST local/routines',({reply,body})=>{
@@ -4132,6 +4161,31 @@ for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, rank
       return last.locator('.message.assistant').innerText();
     };
     const tap=async name=>last.getByRole('button',{name,exact:true}).click();
+    await ask('Show my routines');
+    const cards=last.locator('[data-routine]');
+    assert.equal(await cards.count(),5);
+    assert.equal(await last.locator('.routine-editor:visible').count(),0);
+    assert.equal(await last.getByRole('img',{name:'Calendar, Weather, Reminders, Mail, Fitness'}).count(),1);
+    for (const card of await cards.all()) {
+      const title=await card.locator('h3').innerText();
+      const play=card.getByRole('button',{name:'Run '+title.toLowerCase(),exact:true});
+      const schedule=card.getByRole('button',{name:'Set schedule for '+title,exact:true});
+      for (const control of [play,schedule]) {
+        const rect=await control.boundingBox();
+        assert.ok(rect.width>=44 && rect.height>=44,title+' has a touch-sized target');
+      }
+      assert.ok(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    }
+    await tap('Set schedule for Morning briefing');
+    await tap('Review schedule');
+    await last.getByRole('button',{name:'Confirm change'}).waitFor();
+    await tap('Set schedule for Inbox review');
+    assert.equal(await last.locator('.routine-editor:visible').count(),1);
+    assert.equal(await last.locator('.h7-approval').count(),0);
+    await last.locator('.routine-editor:visible select').press('Escape');
+    assert.equal(await last.locator('.routine-editor:visible').count(),0);
+    assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Set schedule for Inbox review');
+    assert.deepEqual(writes,[]);
     assert.match(await ask('Every Sunday evening review my training and calendar'),/Training week/);
     await tap('Review schedule');
     assert.equal(writes.length,0);
@@ -4139,6 +4193,13 @@ for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, rank
     await tap('Review schedule');await tap('Confirm change');
     await last.getByText(/Training week scheduled/).waitFor();
     assert.equal(writes.length,1);assert.equal(writes[0].minute,1080);assert.equal(writes[0].weekday,0);
+    await ask('Show my routines');
+    assert.equal(await last.locator('.routine-when').innerText(),'Sun · 18:00');
+    await tap('Edit schedule for Training week');
+    await tap('Stop routine');
+    await tap('Cancel');
+    assert.equal(writes.length,1);
+    await tap('Close schedule for Training week');
     assert.match(await ask('When should I do my time trial this weekend?'),/Club circuit/);
     if(process.env.HIVE7_SHOTS)await p.screenshot({path:join(process.env.HIVE7_SHOTS,'race-'+width+'.png')});
     assert.match(await ask('Why that time?'),/gust speed/);
