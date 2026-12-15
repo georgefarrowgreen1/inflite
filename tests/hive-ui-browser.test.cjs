@@ -4089,3 +4089,58 @@ for(const width of [320,390,1190]) test('Hive Local shows inbox evidence and ans
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
+
+for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, ranks race windows, reads conversations and recalls approved facts at '+width,async()=>{
+  const t=await localFixture(width,true),p=t.page,writes=[];
+  t.fixture.overrides.set('POST local/routines',({reply,body})=>{
+    if(body.op!=='list')writes.push(body);
+    return reply({items:writes.map(r=>({...r,version:'abc',expires:Date.now()+1000000}))});
+  });
+  t.fixture.overrides.set('POST local/data',({reply,body})=>{
+    if(body.app==='fitness')return reply({state:'ready',week:{recent:{rides:4,hours:5}},loadKnown:true,trend:{high:false}});
+    if(body.app==='mail' && body.view==='conversation')return reply({state:'ready',rows:[{sender:'sam@example.org',text:'Please confirm the train time.'}],total:1,attachments:[],reply:{to:'sam@example.org',subject:'Re: travel',inReplyTo:'m@x.test'}});
+    if(body.app==='mail')return reply({state:'ready',items:[{id:'c1',messageId:'m1',sender:'Sam',date:Date.now(),title:'Travel',unread:true,excerpt:'Can you confirm this trip?'}]});
+    if(body.app==='chats')return reply({state:'ready',items:[]});
+    return reply({},503);
+  });
+  t.fixture.overrides.set('POST ride-watch/preview',({reply,body})=>{
+    const start=Date.parse(body.day+'T23:50:00Z');
+    return reply({state:'ready',day:body.day,route:{name:'Club circuit'},warningCoverage:'complete',
+      choices:[{start,end:start+1800000,rainChance:8,gust:22,warnings:[],forecastPartial:false,calendarConflict:false,daylight:true}]});
+  });
+  try {
+    p.setDefaultTimeout(7500);
+    await p.locator('[data-chat-mode=local]:visible').click();
+    const turns=p.locator('[data-device]'),last=turns.last();
+    const ask=async text=>{
+      const n=await turns.count();
+      await p.locator('#prompt').fill(text);await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();
+      assert.ok(await last.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      return last.locator('.message.assistant').innerText();
+    };
+    const tap=async name=>last.getByRole('button',{name,exact:true}).click();
+    assert.match(await ask('Every Sunday evening review my training and calendar'),/Training week/);
+    await tap('Review schedule');
+    assert.equal(writes.length,0);
+    await tap('Cancel');assert.equal(writes.length,0);
+    await tap('Review schedule');await tap('Confirm change');
+    await last.getByText(/Training week scheduled/).waitFor();
+    assert.equal(writes.length,1);assert.equal(writes[0].minute,1080);assert.equal(writes[0].weekday,0);
+    assert.match(await ask('When should I do my time trial this weekend?'),/Club circuit/);
+    if(process.env.HIVE7_SHOTS)await p.screenshot({path:join(process.env.HIVE7_SHOTS,'race-'+width+'.png')});
+    assert.match(await ask('Why that time?'),/gust speed/);
+    assert.match(await ask('Remember relationship Sam is my cycling coach'),/Review this memory/);
+    await tap('Review memory');await tap('Confirm change');
+    await last.getByText(/Saved on this device for/).waitFor();
+    assert.match(await ask('Search memory for coach'),/Sam is my cycling coach/);
+    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Sam is my cycling coach/);
+    assert.match(await ask('Check my inbox'),/Travel/);
+    assert.match(await ask('Summarise the thread'),/confirm the train time/);
+    await last.getByLabel('Message',{exact:true}).fill('Confirmed');
+    await tap('Review send');await tap('Cancel');
+    assert.equal(writes.length,1);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});

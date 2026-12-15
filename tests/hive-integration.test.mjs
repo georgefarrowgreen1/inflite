@@ -983,3 +983,30 @@ test('explicit same-source rereads require the immediately preceding, visible ci
   assert.equal((await read('Check that same note again.',unrelated)).data.code,'source_reference_missing');
   assert.equal(searches,1);assert.equal(reads,3);
 });
+
+test('Hive 7 routine proxy binds both account identities, rejects stale sessions and keeps schedule responses private',async()=>{
+  const env={},path='/hive/api/local/routines',body={op:'list'};
+  const session=await (await hive(request('/hive/api/session'),env,{account})).json();
+  let forwarded=0;
+  const upstream=async(_env,_request,opts)=>{
+    if(opts.path==='today/me')return account();
+    assert.equal(opts.path,'today/hive-routines');
+    assert.equal(opts.headers['X-Inflite-Ride-Owner'],'alice');
+    assert.deepEqual(JSON.parse(opts.body),body);
+    forwarded++;
+    return Response.json({items:[]});
+  };
+  const run=marker=>{
+    const req=request(path,{method:'POST',body});
+    if(marker)req.headers.set('X-Hive-Owner',marker);
+    return hive(req,env,{account:upstream});
+  };
+  assert.equal((await run()).status,409);
+  assert.equal((await run('other')).status,409);
+  assert.equal(forwarded,0);
+  const result=await run(session.owner);
+  assert.equal(result.status,200);
+  assert.match(result.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await result.json(),{items:[]});
+  assert.equal(forwarded,1);
+});

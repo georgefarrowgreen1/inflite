@@ -223,18 +223,66 @@ export function localActionRequest(raw, prior, now = new Date()) {
 
 // Only the bounded methods below are exposed to Hive. Keep the account
 // stores and native references inside the shell's scoped capability.
-export function localEditors({files:{browse}={},active,allowed,system,organiseStore,findRows,runIntent,
+export function localEditors({files={},active,allowed,system,organiseStore,findRows,runIntent,
   capture=async (source,options) => (await system())?.capture(source,options) ?? false}) {
+  const {browse}=files;
   const canWrite = (app,current) => active() && current() && allowed(app) && allowed("drafts");
   return {
-    async recentFiles(signal) {
+    async recentFiles(signal,detail=false) {
       const current=()=>active() && allowed("files") && !signal.aborted;
       if(!current() || !browse)throw Error("permission");
       const page=await browse({kind:"drive",view:"recent"},{sort:"modified",signal,current});
       if(!current())throw Error("permission");
       if(page.status!=="ready")throw Error("unavailable");
       return page.items.filter(f=>!f.trashedAt && f.status==="ready").slice(0,8)
-        .map(f=>({title:f.name,at:f.modifiedAt}));
+        .map(f=>({title:f.name,at:f.modifiedAt,...(detail && {key:f.key,kind:f.kind,size:f.size,version:f.version})}));
+    },
+    async readFile(item,signal,current) {
+      const valid=()=>active() && allowed("files") && !signal.aborted && current();
+      if(!valid() || !files.read)throw Error("unavailable");
+      const {file}=await files.read(item.key,{version:item.version,signal,current:valid});
+      if(!valid() || file.size!==item.size)throw Error("changed");
+      return file;
+    },
+    async createFile(name,body,current) {
+      const valid=()=>canWrite("files",current);
+      if(!valid() || !files.upload || typeof body!=="string" || !body.trim() || body.length>30000 ||
+        typeof name!=="string" || name.length>120 || !/^[^/\\\u0000-\u001f]+\.(txt|md|csv)$/i.test(name))return false;
+      const file=new File([body],name,{type:"text/plain"});
+      const result=await files.upload([file],{current:valid});
+      return result?.queued===1;
+    },
+    async renameFile(item,name,signal,current) {
+      const valid=()=>canWrite("files",current) && !signal.aborted;
+      if(!valid() || !files.run || !name.trim() || name.length>200 || /[\/\\\u0000-\u001f]/.test(name))return false;
+      const result=await files.run(item.key,"rename",{input:{version:item.version,name:name.trim()},signal,current:valid});
+      return valid() && result?.ok===true;
+    },
+    async record(app,id,current) {
+      const valid=()=>active() && current() && allowed(app);
+      if(!["calendar","notes"].includes(app) || !valid() || !/^[\w-]{1,64}$/.test(id))throw Error("permission");
+      const store=await organiseStore(app);
+      if(!store?.ready() || !valid())throw Error("unavailable");
+      const row=await store.get(id);
+      if(!valid() || !row || row.deleted || row.pending || row.formDraft || !row.version || row.id!==id)throw Error("changed");
+      const fields=app==="notes"?["text","checklist"]:["description","allDay","timezone","start","end"];
+      const value=Object.fromEntries(["title","links",...fields].map(k=>[k,row[k]??(k==="links"||k==="checklist"?[]:"")]));
+      return {value,version:row.version,async update(changes) {
+        if(!canWrite(app,current) || !store.ready())return false;
+        const latest=await store.get(id);
+        if(!canWrite(app,current) || latest?.version!==row.version || latest.deleted || latest.pending || latest.formDraft)return false;
+        if(app==="notes"){
+          if(typeof changes.text!=="string" || !changes.text.trim() || changes.text.length>30000 || value.checklist.length)return false;
+          value.text=changes.text;
+        }else{
+          const start=changes.start,end=start+(value.end-value.start);
+          if(value.allDay || !Number.isSafeInteger(start) || start<=Date.now() || !Number.isSafeInteger(end) || end<=start ||
+            store.pending?.().some(e=>!e.deleted && (e.allDay || (start<e.end && end>e.start))))return false;
+          Object.assign(value,{start,end});
+        }
+        await store.save(id,value,{version:row.version});
+        return true;
+      }};
     },
     async command({app,id}) {
       const valid = () => allowed("drafts") && allowed(app) && (!id.endsWith("-drive") || allowed("files"))

@@ -69,6 +69,20 @@ export async function mailJson(env, request, path, { send = fetch, signal, max =
     if (response?.status === 403) fail('identity_confirmation_required', 'Confirm your identity in InFlite to read the selected Mail conversation.', 403);
     if (response?.status === 404) fail('mail_context_not_found', 'The selected Mail conversation is no longer available. Choose another conversation or remove it from Hive.', 404);
     if (!response?.ok) unavailable();
+    if(/^\/api\/attachments\/[\w-]{1,64}$/.test(path)) {
+      // Only conversation() can construct this path after verifying the parent and selected part.
+      const reader=response.body.getReader();
+      let binary='';
+      try {
+        for(;;) {
+          const {value,done}=await reader.read();
+          if(done)break;
+          if(binary.length+value.length>2097152)fail('too_large','Choose a smaller attachment.',413);
+          for(let n=0;n<value.length;n+=8192)binary+=String.fromCharCode(...value.subarray(n,n+8192));
+        }
+        return {encoded:btoa(binary)};
+      } finally {await reader.cancel().catch(()=>{});}
+    }
     const raw = await bodyUpTo(response, max, { signal: abort });
     if (raw === null) fail('mail_context_too_large', 'This Mail conversation is too large to attach. Choose an individual message.', 413);
     let data;

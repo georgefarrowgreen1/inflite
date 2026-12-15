@@ -1,4 +1,5 @@
 import { localActionRequest, eventDuration, examples, suggestedApps, names as localAppNames } from "../roof/local-actions.js";
+import { assistant as assistantStep, capabilityRequest, workflows } from "../roof/local-capabilities.js";
 import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
 /* Hive client. Server ownership is checked on every response, including every
    stream. Approved preferences and bounded checkpoints are encrypted separately. */
@@ -750,9 +751,9 @@ function dayBriefElement(brief) {
   return card;
 }
 const reminderEdit = input => ["complete","reschedule"].includes(input.action);
-const readsRecords = input => reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
+const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
 const isDraft = input => reminderEdit(input) || ["reminder","event","note","mail","command","person","checklist"].includes(input.action);
-const targetNames = input => (input.apps || [input.app]).map(app=>localAppNames[app]).join(" and ");
+const targetNames = input => (input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]).join(" and ");
 const localWhen = time => new Date(time).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
 function localActionAllowed(input) {
   const allowed = key => fw?.localAllowed?.(key) !== false;
@@ -876,12 +877,22 @@ async function prepareIntelligence(input,signal,turn) {
       const results=commitments(result.text);
       return {text:results.length?"Possible follow-ups · "+input.thread.title:"No clear requests or promises in this message.",results};
     }
-    case "workspace": case "performance": case "allocation": {
-      const {workspaceData}=await import("../roof/local-cards.js");
+    case "assistant": case "workspace": case "performance": case "allocation": {
+      const {workspaceData}=input.action==="assistant" ? await import("../roof/local-assistant.js") : await import("../roof/local-cards.js");
       if(!current())throw Error("permission");
       const extra=await workspaceData(input,{
-        owner:state.owner,current,signal,data,
-        allowed:app=>lookupEnabled && localActionAllowed({app}),
+        owner:state.owner,current,signal,data,fw,
+        read:request=>{
+          if(!current() || !lookupEnabled || !localActionAllowed(request))throw Error("permission");
+          return readLocalApp(request,signal,()=>{},true);
+        },
+        schedules:async body=>{
+          if(!current())throw Error("permission");
+          const result=await api("local/routines","POST",body,{signal,timeout:10000});
+          if(!current() || !Array.isArray(result.items))throw Error("unavailable");
+          return result.items;
+        },
+        allowed:app=>lookupEnabled && fw?.localAllowed?.(app)!==false,
         answer:async(evidence,question)=>{
           if(!localWriter)return;
           const limits=await deviceBudget();
@@ -938,6 +949,9 @@ async function prepareLocalAction(input, signal, turn) {
       throw Error("lookups");
     if(!last || last.status!=="completed" || last.replaced || !localActionAllowed(last.input))
       return {text:"I don’t have a verified result for that. Tell me which app or item to check."};
+    if(last.input.action==="assistant" && last.extra?.checks){
+      return {text:[last.answer,...last.extra.checks.map(row=>row.name+" · "+(row.checked?row.value.text:row.reason))].join("\n\n")};
+    }
     if(last.committed)return {text:"Queued in "+localAppNames[last.input.app]+". Check the app for sync status."};
     if(isDraft(last.input) || last.input.action==="plan")return {text:"The draft is waiting for your approval. Nothing has been submitted from it."};
     if(input.more && Array.isArray(last.remaining)){
@@ -1012,7 +1026,7 @@ async function prepareLocalAction(input, signal, turn) {
     if (batches.every(batch=>batch.status==="rejected")) throw Error("unavailable");
     let matches = batches.flatMap((batch,i)=>batch.status==="fulfilled" ?
       batch.value.slice(0,input.apps ? 3 : 8).map(item=>({...item,app:apps[i]})) : []);
-    const missing = apps.filter((_,i)=>batches[i].status==="rejected").map(app=>localAppNames[app]);
+    const missing = apps.filter((_,i)=>batches[i].status==="rejected").map(app=>app==="rides"?"Ride planning":localAppNames[app]);
     let semantic=false;
     if(matches.length>1) {
       const limits=await deviceBudget();
@@ -1160,7 +1174,15 @@ function localActionCard(turn) {
         paintLocal(row);
       }
     };
-    extra.render({input,extra,card,status,control,next,owner,current,open,refresh,
+    extra.render({input,extra,card,status,control,next,owner,open,refresh,fw,
+      current:()=>current() && (!readsRecords(input) || lookupEnabled),
+      done:text=>{
+        if(input.kind==="recall")for(const other of localTurns){
+          if(other===turn || !(other.input.kind==="recall" || other.input.action==="memory"))continue;
+          other.extra=null;other.replaced=true;other.answer="Saved context updated.";paintLocal(other);
+        }
+        turn.answer=text;turn.extra=null;turn.replaced=true;paintLocal(turn);
+      },
       go:path=>fw?.nav.go(path),ride:date=>openRideWatch(null,date,true),
       replace:()=>{turn.replaced=true;turn.answer="Updated on this device.";paintLocal(turn);}
     });
@@ -1329,6 +1351,12 @@ function localActionCard(turn) {
       const q = search.value.trim().toLowerCase();
       choices.replaceChildren();
       const matches = label => label.toLowerCase().includes(q);
+      if(!input.scope || input.scope==="hive") {
+        for(const text of ["Show my routines","Morning briefing","Race preparation","Inbox review","Manage memory","Manage Hive settings","Review unread chats","Manage notifications","Compare files","Merge notes","Reschedule events"]) {
+          const step=capabilityRequest(text,null,key=>fw?.localAllowed?.(key)!==false);
+          if(step && matches(text) && localActionAllowed(step))choices.append(control(text,()=>next(step,text)));
+        }
+      }
       const groups=Object.entries(examples);
       if (turn.suggested) groups.sort(([a],[b])=>Number(turn.suggested.includes(b))-Number(turn.suggested.includes(a)));
       for (const [app,starters] of groups) {
@@ -1511,7 +1539,7 @@ function localMessageElement(turn) {
   const user = node("article", "message user");
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
-  const reading = turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
+  const reading = turn.input.action==="assistant" && readsRecords(turn.input) ? "Checking "+targetNames(turn.input)+"…" : turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const badge = node("span", "message-status", turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
   badge.dataset.status = turn.status;
   heading.append(node("span", "assistant-label", "Hive"), badge);
@@ -1595,6 +1623,14 @@ function localMessageElement(turn) {
       await sendLocal({app:"mail",action:"evidence",ref:turn.id,more:true},null,"Show more");
     }));
   }
+  if(turn.status==="completed" && turn.input.app==="mail" && turn.input.view==="message" && turn.input.threadId && turn.input.messageId) {
+    actions.append(button(turn.reply?"Review & send":"Read thread & reply",()=>{
+      if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(turn.input))return;
+      const {threadId,messageId}=turn.input;
+      chooseChatMode("local");
+      return sendLocal(assistantStep("threads",{threadId,messageId,draft:turn.reply?turn.answer:""}),null,"Review this conversation");
+    }));
+  }
   if (turn.input.view==="message" && !turn.reply && turn.status==="completed" && fw?.localAllowed?.("drafts")!==false && turn.answer.includes("\n")) {
     actions.append(button("Draft locally",async event=>{
       if(localRun || state.stream || !lookupEnabled || !localTurns.includes(turn) || !localActionAllowed(turn.input))return;
@@ -1663,6 +1699,11 @@ function localMessageElement(turn) {
         void sendLocal(draft,null,label);
       }));
     }
+    if(turn.answer.length<=30000 && localActionAllowed({app:"files"}) && localActionAllowed({app:"drafts"}))links.append(button("Save to Files",()=>{
+      if(!visible() || !localEnabled || !localTurns.includes(turn) || !localActionAllowed({app:"files"}))return;
+      chooseChatMode("local");
+      void sendLocal(assistantStep("drive",{body:turn.answer}),null,"Review document in Files");
+    }));
     if (links.childElementCount) actions.append(options);
   }
   if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", async () => {
@@ -1694,7 +1735,7 @@ function paintLocal(turn, latest = false) {
   if (scroll) {
     jumpToLatest();
     // Start long app answers at the first result rather than the last card.
-    if(turn.status==="completed" && turn===localTurns.at(-1) && (turn.items?.length || turn.input.view==="message" || turn.input.view==="detail")){
+    if(turn.status==="completed" && turn===localTurns.at(-1) && (turn.items?.length || turn.input.action==="assistant" || turn.input.view==="message" || turn.input.view==="detail")){
       const body=container.querySelector('[data-device="'+turn.id+'"] .message.assistant');
       if(body && body.clientHeight>container.clientHeight)
         container.scrollTop+=body.getBoundingClientRect().top-container.getBoundingClientRect().top-8;
@@ -1924,6 +1965,8 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
   const completed = previous?.status === "completed" ? previous : null;
   if (direct || (!state.context.length && !state.workspaceContext.length && !state.codingContinuation && !state.codingRestart)) {
     const prior = localTurns.includes(completed) && !completed.saving && !completed.committed && !completed.replaced ? completed : null;
+    const command=capabilityRequest(message,prior,app=>fw?.localAllowed?.(app)!==false);
+    if(command && (direct || localEnabled && !$("fitness-consent").checked))return command;
     const evidence=resultFollowUp(message,localTurns.includes(completed)?completed:null);
     if(evidence && (direct || localEnabled && !$("fitness-consent").checked && localTurns.includes(completed)))return evidence;
     const request=directRead(message);
@@ -2042,6 +2085,7 @@ function updateComposer() {
       request.action==="related" ? targetNames(request)+" · Recent titles, local search" :
       request.action==="ridePlan" || ["performance","allocation","commitments"].includes(request.action) ? targetNames(request)+" · Online check, local review" :
       request.action === "overview" ? targetNames(request)+" · InFlite data, local reply" :
+      request.action==="assistant" ? (readsRecords(request)?"Check InFlite · Review on this device":"Hive Local · Review before saving") :
       readsRecords(request) ? "Search " + targetNames(request) + " · Only the search terms are shared" :
       "On this device · " + (isDraft(request) ? "Review in " + localAppNames[request.app] : "App actions")) :
     request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
@@ -4250,6 +4294,16 @@ return {
     routing = true;
     try {
       const key = nextRoute.key || nextRoute.section || "conversations", id = nextRoute.arg;
+      if(key.startsWith("routine-") && Object.hasOwn(workflows,key.slice(8))) {
+        const kind=key.slice(8);
+        // Opening a push offers a named review. Never execute app lookups from a URL.
+        if(!$("prompt").value.trim() && !localRun && !state.stream) {
+          chooseChatMode("local");
+          $("prompt").value="Run "+workflows[kind].title.toLowerCase();
+          resizePrompt();updateComposer();
+        }
+        return;
+      }
       if (key === "follow-through") { await openFollowThrough(); return; }
       if (key === "ride-watch") {
         await openRideWatch(); return;

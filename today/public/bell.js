@@ -702,6 +702,21 @@ export function createBell(F, { count = () => {}, go = (u) => F.nav.go(u, { from
     gone = true; removeEventListener("online",seen); clearInterval(tick); for (const fin of [...pending]) fin(null); sw?.removeEventListener?.("message", heard); document.removeEventListener("visibilitychange", seen); removeEventListener("storage", changed); F.signal?.removeEventListener?.("abort", destroy); reset(); h?.now();
   }
   return {
+    review() {
+      if (!owned() || unavailable || !epoch) return null;
+      const version=generation;
+      return list.filter(activeUnread).slice(0,30).map(n=>({
+        app:appName(n),title:n.title,at:n.at,
+        async apply(action) {
+          if(!owned() || version!==generation || !list.includes(n) || !activeUnread(n))return false;
+          if(action==="dismiss"){clearNotes([n]);return "queued";}
+          if(!["snooze","read"].includes(action))return false;
+          const until=action==="snooze"?Date.now()+3600000:undefined;
+          await change([n],until?"notes-defer":"notes-seen",until);
+          return owned() && version===generation && list.some(r=>r.id===n.id && (until?r.until===until:r.seen));
+        }
+      }));
+    },
     summary() {
       if (!owned() || unavailable || !epoch) return null;
       const counts = new Map();
