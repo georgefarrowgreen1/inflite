@@ -9,7 +9,7 @@ import { toast as showToast } from "../../roof/toast.js";
 import { nativeSheets, confirmAction, promptValue } from "../roof/native.js";
 import { classifyTurnIntent, requestsWeatherLocation } from "../roof/intent.js";
 import { routeLocal, builtIn } from "../roof/local-router.js";
-import { appNames, buildGrounding, insightPrompt, directRead, resultFollowUp, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
+import { appNames, buildGrounding, insightPrompt, conversationRequest, conversationSource, withDialogue, directRead, resultFollowUp, localDataRequest, lookupHint, lookupBody } from "../roof/local-data.js";
 import { mentionsRepository, resolveRepositoryContext } from "../roof/repository-context.js";
 
 export function safeUrl(value) {
@@ -978,7 +978,7 @@ async function prepareLocalAction(input, signal, turn) {
   if (readsRecords(input) && !prefs.lookups) throw Error("lookups");
   if(input.action==="evidence") {
     const last=localTurns.find(t=>t.id===input.ref);
-    if(last && (readsRecords(last.input) || !last.input.action || last.source) && (!prefs.lookups || !lookupEnabled))
+    if(last && (readsRecords(last.input) || !last.input.action || last.source || last.summaries) && (!prefs.lookups || !lookupEnabled))
       throw Error("lookups");
     if(!last || last.status!=="completed" || last.replaced || !localActionAllowed(last.input))
       return {text:"I don’t have a verified result for that. Tell me which app or item to check."};
@@ -1040,14 +1040,27 @@ async function prepareLocalAction(input, signal, turn) {
   if (readsRecords(input)) {
     if (!prefs.lookups) throw Error("lookups");
     if (input.action==="overview") {
-      const results = await Promise.allSettled(input.apps.map(app=>
-        readLocalApp({app,period:input.period,...(app==="mail" ? {view:input.attention?"attention":"inbox"} : {})},signal,()=>{},false)));
-      signal.throwIfAborted();
-      if (!localActionAllowed(input) || !localTurns.includes(turn)) throw Error("permission");
-      const summaries = results.map((result,index)=>({
-        app:input.apps[index],text:result.status==="fulfilled" ? result.value.text : null,
+      const visible=input.reuse ? localTurns.slice(0,localTurns.indexOf(turn)) : [];
+      const results=await Promise.allSettled(input.apps.map(async app=>{
+        if (input.reuse?.[app]) {
+          const snapshot=conversationSource(visible,input,app);
+          if (!snapshot) throw Error("unverified");
+          return snapshot;
+        }
+        const request={app,period:input.period};
+        if (app==="mail") request.view=input.attention?"attention":"inbox";
+        if (app==="markets" && input.insight) request.view="allocation";
+        if (app==="weather" && input.location) Object.assign(request,input.location);
+        const result=await readLocalApp(request,signal,()=>{},false);
+        const grounding=buildGrounding(request,result);
+        return {app,period:input.period,text:result.text,facts:grounding?.market?.evidence || grounding?.facts,
+          skip:!grounding || !!grounding.skip,location:app==="weather"?input.location:undefined};
       }));
-      return {text:"Here’s what I could check in "+targetNames(input)+".",summaries};
+      signal.throwIfAborted();
+      if (!lookupEnabled || !localActionAllowed(input) || !localTurns.includes(turn)) throw Error("permission");
+      const summaries=results.map((result,index)=>result.status==="fulfilled" ? result.value : {app:input.apps[index],text:null});
+      const missing=summaries.filter(row=>!row.text).map(row=>localAppNames[row.app]);
+      return {text:missing.length ? "I couldn’t check "+missing.join(" or ")+"." : targetNames(input),summaries};
     }
     const editors = await fw?.workspace?.localTools?.editors();
     if (!editors) throw Error("unavailable");
@@ -1374,11 +1387,13 @@ function localActionCard(turn) {
         if(privateTask===scope) privateTask=null;
       }
     });
-  } else if (input.action === "overview") {
+  } else if (turn.summaries) {
     for (const summary of turn.summaries || []) {
       const part=node("section","local-summary");
-      const dated = ["weather","calendar","fitness"].includes(summary.app);
-      part.append(control(localAppNames[summary.app]+(dated?" · "+input.period:""),()=>open(summary.app)),
+      const period = summary.period || input.period;
+      const dated = period && ["weather","calendar","fitness"].includes(summary.app);
+      const title=localAppNames[summary.app]+(dated?" · "+period:"");
+      part.append(turn.status==="running" ? node("strong","",title) : control(title,()=>open(summary.app)),
         node("div","local-action-body",summary.text || "Unavailable. Open the app to check."));
       card.append(part);
     }
@@ -1624,9 +1639,19 @@ function localMessageElement(turn) {
   const insight=!turn.replaced && turn.insight;
   const answer=insight && turn.grounding?.movement && !turn.input.action ?
     turn.answer.replace("\n"+turn.grounding.movement,"") : turn.answer;
-  const spoken=insight ? insight+"\n\n"+answer : answer;
+  const spoken=turn.summaries && insight ? insight : insight ? insight+"\n\n"+answer : answer;
   if (insight) assistant.append(node("div","message-content local-insight",insight));
-  if (turn.brief) assistant.append(dayBriefElement(turn.brief));
+  if (turn.summaries && ["running","completed"].includes(turn.status) && !turn.replaced) {
+    const card=localActionCard(turn);
+    if (insight) {
+      const details=node("details","local-evidence");
+      details.append(node("summary","",turn.summaries.map(r=>localAppNames[r.app]).join(" · ")),card);
+      assistant.append(details);
+    } else {
+      assistant.append(node("div","message-content",turn.answer));
+      assistant.append(card);
+    }
+  } else if (turn.brief) assistant.append(dayBriefElement(turn.brief));
   else if (turn.answer) {
     const content = node("div", "message-content");
     if (turn.items?.length) {
@@ -1711,7 +1736,7 @@ function localMessageElement(turn) {
       assistant.append(details);
     } else assistant.append(content);
   }
-  if (turn.input.action && !["discard","evidence"].includes(turn.input.action) && turn.status === "completed") {
+  if (!turn.summaries && turn.input.action && !["discard","evidence"].includes(turn.input.action) && turn.status === "completed") {
     if (!turn.replaced) assistant.append(localActionCard(turn));
   }
   if (turn.error) assistant.append(node("p", "message-error", turn.error));
@@ -1914,7 +1939,7 @@ async function sendLocal(input, retry, actionPrompt) {
     if (!state.activeId) setConversationTitle("Local chat", { localOnly: true });
     if (!actionPrompt) { recoveryHint = ""; $("prompt").value = localDraft = ""; saveDraft(); resizePrompt(); }
   }
-  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", insight:"", grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
+  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", insight:"", summaries:null, grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
   const report = progress => {
     if (!disposed && localRun === controller && !controller.signal.aborted) {
       turn.progress = progress;
@@ -1970,7 +1995,8 @@ async function sendLocal(input, retry, actionPrompt) {
     }
     turn.reply = result.reply;
     turn.needsPlace = result.needsPlace;
-    turn.grounding = result.grounding || buildGrounding(input,result);
+    const prior=input.ref && localTurns.find(t=>t.id===input.ref && t.afterId===turn.afterId);
+    turn.grounding = withDialogue(result.grounding || buildGrounding(input,result),prior,input.period);
     if (turn.grounding) {
       const {market,movement,described}=turn.grounding;
       if (market && input.app==="markets" && !input.action && movement) {
@@ -2104,6 +2130,10 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
     const prior = localTurns.includes(completed) && !completed.saving && !completed.committed && !completed.replaced ? completed : null;
     const command=capabilityRequest(message,prior,app=>fw?.localAllowed?.(app)!==false);
     if(command && (direct || localEnabled && !$("fitness-consent").checked))return command;
+    if (direct || localEnabled && !$("fitness-consent").checked) {
+      const conversation=conversationRequest(message,prior ? localTurns : []);
+      if (conversation) return conversation;
+    }
     const evidence=resultFollowUp(message,localTurns.includes(completed)?completed:null);
     if(evidence && (direct || localEnabled && !$("fitness-consent").checked && localTurns.includes(completed)))return evidence;
     const request=directRead(message);
@@ -2223,7 +2253,8 @@ function updateComposer() {
     tooLong ? "Local supports up to 1,200 characters." :
     request?.action ? (setupLocal ? (readsRecords(request) ? "Enable InFlite data in Hive Local." : "Turn on on-device tools in Hive Local.") :
       request.kind==="person" ? targetNames(request)+" · Search by name" :
-      request.action==="evidence" ? "This conversation only" :
+      request.action==="evidence" || request.apps?.length && request.apps.every(app=>request.reuse?.[app]) ? "This conversation only" :
+      request.reuse ? targetNames({apps:request.apps.filter(app=>!request.reuse[app])})+" · Online check" :
       request.action==="workspace" && readsRecords(request) ? targetNames(request)+" · Online check" :
       request.action==="workspace" ? "Encrypted on save" :
       request.action==="related" ? targetNames(request)+" · Recent titles, local search" :

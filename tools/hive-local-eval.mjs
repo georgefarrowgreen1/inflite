@@ -89,10 +89,10 @@ try {
   await context.setOffline(true);
   console.log(JSON.stringify({model:model.name, digest, browser:browserName, version:browser.version(), ...load}));
   if (count==='insights') {
-    for (const {question,app,items,text,market} of read('insights.json')) {
+    for (const {question,app,items,text,market,summaries,dialogue} of read('insights.json')) {
       if (apps.length && !apps.includes(app)) continue;
-      const result=items ? inboxReview({view:'attention'},{items}) : {text,market};
-      const input=insightPrompt(buildGrounding({app},result),question);
+      const result=items ? inboxReview({view:'attention'},{items}) : {text,market,summaries};
+      const input=insightPrompt({...buildGrounding({app},result),dialogue},question);
       if (!input) { console.log(JSON.stringify({app,question,skipped:true})); continue; }
       const {messages,maxTokens:limit}=await localCompletionPlan({task:'insight',text:input},768,
         async count=>(await run({count})).tokens);
