@@ -15,6 +15,7 @@ export const APPS = Object.freeze({
     ["numbers","Training zones and personal numbers","FTP, weight, pace and heart rate"],
     ["nights","Sleep and daily check-in","Nights and recovery"],
     ["devices","Devices and providers","Garmin, Strava and Apple Health"],
+    ["astra","Astra","Download the indoor cycling app for Mac"],
     ["","All Fitness settings","Training preferences and experimental features"]
   ]},
   calendar:{name:"Calendar",icon:"calendar",sub:"Calendar view and subscriptions"},

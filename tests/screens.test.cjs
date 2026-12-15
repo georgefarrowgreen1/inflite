@@ -10,6 +10,17 @@ const deferred = () => { let resolve, reject; const promise = new Promise((a, b)
 const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
 const route = (tab, arg = null) => ({ kind: 'tab', tab, arg });
 
+test('Astra search opens the Mac download inside Fitness settings only when Fitness is enabled', async () => {
+  const { entries, panels, editorRoute } = await import(pathToFileURL(resolve(publicDir, 'settings-index.js')));
+  const enabled = { fitness: true };
+  const match = entries(enabled).find(([title]) => title === 'Astra');
+  assert.equal(match[1], 'fitness-astra');
+  assert.match(match[2], /Mac/);
+  assert.deepEqual(editorRoute(match[1], panels(enabled)), ['fitness', 'astra']);
+  assert.equal(editorRoute(match[1], panels({})), undefined);
+  assert.equal(entries({}).some(([title]) => title === 'Astra'), false);
+});
+
 async function host(tab = 'apps', arg = null) {
   const { createScreenTasks } = await tasksModule;
   const loads = [], draws = [], navigations = [], account = new AbortController(), lifetime = new AbortController();
