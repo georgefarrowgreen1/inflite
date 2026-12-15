@@ -5,12 +5,14 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
-import { localTasks } from '../today/public/hive/roof/local-model.js';
+import { buildGrounding, insightPrompt } from '../today/public/hive/roof/local-insights.js';
+import { inboxReview } from '../today/public/hive/roof/local-answers.js';
+import { localTasks, localCompletionPlan, localCompletionResult, checkedInsight } from '../today/public/hive/roof/local-model.js';
 
 const read = file => JSON.parse(readFileSync(new URL('../hive/quality/local/' + file, import.meta.url), 'utf8'));
-const [file, browserName = 'chromium', count = '20'] = process.argv.slice(2);
-if (!file || !['chromium','webkit'].includes(browserName) || !/^([1-9]|[1-4]\d|50)$/.test(count)) {
-  throw Error('Usage: node tools/hive-local-eval.mjs /path/to/model.gguf [chromium|webkit] [1-50]');
+const [file, browserName = 'chromium', count = '20', ...apps] = process.argv.slice(2);
+if (!file || !['chromium','webkit'].includes(browserName) || !/^(?:[1-9]|[1-4]\d|50|insights)$/.test(count)) {
+  throw Error('Usage: node tools/hive-local-eval.mjs /path/to/model.gguf [chromium|webkit] [1-50|insights [app ...]]');
 }
 const hash = createHash('sha256');
 for await (const part of createReadStream(file)) hash.update(part);
@@ -50,7 +52,8 @@ const server = createServer((req, res) => {
             await llm.loadModel([blob], { n_ctx:768, n_threads:1, n_gpu_layers:0, rpc_workers:0 });
             return postMessage({loadMs:Math.round(performance.now()-start)});
           }
-          const response = await llm.createChatCompletion({messages:[{role:'user',content:data.prompt}],
+          if (data.count) return postMessage({tokens:(await llm.tokenize(data.count,{parseSpecial:false})).length});
+          const response = await llm.createChatCompletion({messages:data.messages || [{role:'user',content:data.prompt}],
             temperature:0, chat_template_kwargs:{enable_thinking:false}, max_tokens:data.limit});
           const answer = response.choices[0];
           postMessage({answer:answer.message.content, finish:answer.finish_reason, ms:Math.round(performance.now()-start)});
@@ -85,7 +88,21 @@ try {
   const load = await run(null);
   await context.setOffline(true);
   console.log(JSON.stringify({model:model.name, digest, browser:browserName, version:browser.version(), ...load}));
-  for (const [task, input] of read('cases.json').slice(0, Number(count))) {
+  if (count==='insights') {
+    for (const {question,app,items,text,market} of read('insights.json')) {
+      if (apps.length && !apps.includes(app)) continue;
+      const result=items ? inboxReview({view:'attention'},{items}) : {text,market};
+      const input=insightPrompt(buildGrounding({app},result),question);
+      if (!input) { console.log(JSON.stringify({app,question,skipped:true})); continue; }
+      const {messages,maxTokens:limit}=await localCompletionPlan({task:'insight',text:input},768,
+        async count=>(await run({count})).tokens);
+      const answer=await run({messages,limit});
+      const choice={message:{content:answer.answer},finish_reason:answer.finish};
+      const completion=localCompletionResult('insight',choice,false);
+      const accepted=checkedInsight(input,completion.text);
+      console.log(JSON.stringify({app,question,...answer,accepted}));
+    }
+  } else for (const [task, input] of read('cases.json').slice(0, Number(count))) {
     const [instruction, limit] = tasks[task];
     const answer = await run({prompt:instruction + '\n\nText: ' + JSON.stringify(input), limit});
     console.log(JSON.stringify({task, input, ...answer}));

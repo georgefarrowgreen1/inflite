@@ -46,7 +46,7 @@ export function capabilityRequest(raw,prior,allowed=()=>true) {
   if(recall)return assistant("recall",{query:recall[1]||"",pending:s.startsWith("what am i waiting")});
   const fact=text.match(/^(?:remember|save) (?:a |my )?(preference|relationship|pending action|commitment|decision):?\s+(.{2,260})$/i);
   if(fact)return assistant("recall",{category:fact[1].toLowerCase(),fact:fact[2]});
-  if(/^why (?:that|this|did you (?:pick|choose|suggest|recommend) (?:that|it|this))(?: time)?$/.test(s) && p?.action==="assistant")return assistant("explain",{reason:prior.extra?.reason,apps:p.apps});
+  if(/^why (?:that|this|did you (?:pick|choose|suggest|recommend) (?:that|it|this))(?: time)?$/.test(s) && p?.action==="assistant" && !(prior.grounding && /^why (that|this)$/.test(s)))return assistant("explain",{reason:prior.extra?.reason,apps:p.apps});
   if(/^(?:read|show|review|summari[sz]e|reply to|open) (?:the |this |that )?(?:whole |full |email |mail )?(?:thread|conversation|attachments?|email thread)(?: (?:for )?(?:number )?([1-6]))?$/.test(s)) {
     const item=prior?.items?.[Number(s.match(/\d$/)?.[0]||1)-1];
     const threadId=p?.threadId||item?.id,messageId=p?.messageId||item?.messageId;
