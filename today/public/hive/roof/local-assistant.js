@@ -54,12 +54,12 @@ export async function workspaceData(input,ctx) {
     case "explain":return result(input.reason||"I don’t have a verified reason for that choice.");
     case "routines":{
       const list=await ctx.schedules({op:"list"}).catch(e=>optional(e,signal));
-      return result(input.schedule?"Review this routine before scheduling it.":"Run a review now or choose when Hive should prompt you.",{list});
+      return result(input.schedule?"Review schedule":"Routines",{list});
     }
     case "recall":{
       const found=await recall(ctx,input.query);
       if(input.pending)found.rows=found.rows.filter(r=>["pending action","commitment"].includes(r.category));
-      return result(input.fact?"Review this memory before saving it.":found.rows.length?"On this device · "+found.rows.length+(found.semantic?" matches ranked by Meaning":" saved items"):"No saved matches on this device.",found);
+      return result(input.fact?"Review this memory before saving it.":found.rows.length?found.rows.length+(found.semantic?" matches ranked by Meaning":" saved items"):"No saved matches.",found);
     }
     case "settings":{
       const settings=await Promise.all(Object.entries(watchLabels).map(async([key,title])=>({key,title,on:await fw?.hiveWatch?.(key)})));
@@ -90,13 +90,13 @@ export async function workspaceData(input,ctx) {
       const notices=fw?.hiveTools?.()?.notices();
       if(!notices)throw Error("unavailable");
       const rows=notices.map(n=>({...n,priority:highPriority(n.title)})).sort((a,b)=>+b.priority-+a.priority || b.at-a.at);
-      return result(rows.length?"Unread notifications · Time-sensitive titles first, then newest.":"No unread notifications in the current list.",{rows});
+      return result(rows.length?"Unread notifications · Urgent first":"No unread notifications in the current list.",{rows});
     }
     case "drive":{
       const editor=await editors(ctx);
       const files=await editor.recentFiles(signal,true).catch(e=>optional(e,signal));
-      if(!files)return result("Recent files unavailable. You can still create a document.",{files:[],editor});
-      return result("Files · Choose up to two recent documents or create one.",{files,editor});
+      if(!files)return result("Recent files unavailable.",{files:[],editor});
+      return result("Select up to two files.",{files,editor});
     }
     case "documents":{
       if(!allowed("files") || !input.files?.length || input.files.length>2)throw Error("permission");
@@ -181,6 +181,7 @@ function review(o,parent,label,summary,apply,{send=false}={}) {
 function draw(o) {
   const {input,extra:x,card,control,open,next,fw,status}=o;
   card.classList.add("h7");
+  card.dataset.kind=input.kind;
   o.canWrite=()=>o.current() && fw?.localAllowed?.("drafts")!==false;
   const {kind}=input;
   if(x.at)card.append(el("small","Checked "+stamp(x.at)));
@@ -253,7 +254,7 @@ function scheduleCard(o) {
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const first=input.schedule||input.highlight;
   const all=Object.keys(workflows).sort((a,b)=>+(b===first)-+(a===first));
-  if(!x.list)card.append(el("small","Schedules unavailable. You can still run a review."));
+  if(!x.list)card.append(el("small","Scheduling unavailable."));
   for(const kind of all) {
     const recipe=workflows[kind],existing=x.list?.find(r=>r.kind===kind);
     const box=panel(card,recipe.title,recipe.apps.map(a=>names[a]).join(" · "));

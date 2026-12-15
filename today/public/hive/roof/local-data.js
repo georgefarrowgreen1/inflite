@@ -176,19 +176,19 @@ export function localDataRequest(message, previous, needsPlace = false) {
 }
 
 export function lookupHint(input) {
-  if(input.app==="files")return "Files · Recent file names and dates";
+  if(input.app==="files")return "Files · Names and dates";
   if(input.app==="chats")return "Chats · Unread counts by sender";
-  if(input.reply)return 'Mail · Check the selected message and draft on this device';
-  if (input.query && input.app==='mail')return 'Mail · Search the inbox for “'+input.query+'”';
+  if(input.reply)return 'Mail · Local draft from selected message';
+  if (input.query && input.app==='mail')return 'Mail · Search for “'+input.query+'”';
   if (input.app === 'mail' && ['message','inbox','sender','topic','attention','replies','unread'].includes(input.view))
-    return input.view==='message'?'Mail · Read selected message here':'Mail · Check inbox previews locally';
+    return input.view==='message'?'Mail · Selected message':'Mail · Inbox previews';
   if (input.app === 'mail') return 'Mail · ' + (input.view === 'recent' ? 'Recent subjects' : 'Starred threads awaiting a reply');
-  if (input.app === 'notifications') return 'Notifications · Unread counts on this device';
-  if (input.app === 'day') return 'Calendar, Weather and Fitness · Online checks, local reply';
+  if (input.app === 'notifications') return 'Notifications · Unread counts';
+  if (input.app === 'day') return 'Calendar, Weather and Fitness · Online check';
   const subject = input.nearby ? 'approximate location' : input.place || input.postcode;
   if (input.clarify === 'confirm') return 'Confirm the place before looking up Weather';
   return input.clarify ? 'More detail needed · Stays on device' :
-    appNames[input.app] + (subject ? ' · ' + subject : '') + ' · Online lookup, local reply';
+    appNames[input.app] + (subject ? ' · ' + subject : '') + ' · Online lookup';
 }
 
 const pad = value => String(value).padStart(2, '0');

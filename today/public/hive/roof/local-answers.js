@@ -358,7 +358,11 @@ export function inboxReview(input,data) {
     "I found no requests, stars or unread mail in these previews.";
   else if (focus) title=(n===1?"One email":n+" emails")+(replies?" may need a reply.":" may need your attention.");
   else title=(count===30?"At least ":"")+count+(input.view==="unread"?" unread":" matching")+(count===1?" inbox message.":" inbox messages.");
-  const review=count?[focus?"Checked "+count+" inbox previews.":"Latest incoming messages.",n>items.length?"Showing "+items.length+" of "+n+".":"","Nothing was marked as read."].filter(Boolean).join(" "):"";
+  const review=count ? [
+    focus ? count+(count===1?" preview checked":" previews checked") : "",
+    n>items.length ? items.length+" of "+n+" shown" : "",
+    "Read status unchanged",
+  ].filter(Boolean).join(" · ") : "";
   return {source,items,remaining:hits.slice(6),review,text:[title,...items.map((item,i)=>[i+1+". "+item.sender,item.title,item.reason,item.excerpt].filter(Boolean).join(" · "))].join("\n")};
 }
 
@@ -377,7 +381,7 @@ async function relatedAnswer(input, data, options) {
     if (!options.run) throw Error('missing');
     const answer = await options.run({task:'reply',text:data.text},options.signal);
     options.signal.throwIfAborted();
-    return {text:answer.text,review:'Draft only. Check the details before sending.',reply:true};
+    return {text:answer.text,review:'Draft · Review before sending.',reply:true};
   }
   if (!Array.isArray(data.items)) throw Error('unavailable');
   const title = ({people:'Recent contacts',notes:'Recent notes',reminders:'Upcoming and undated reminders',
@@ -541,7 +545,7 @@ export async function localAppAnswer(input, options) {
       const total=data.items.reduce((sum,item)=>sum+item.count,0);
       const lines=data.items.map(r=>({title:r.title+' · '+r.count+' unread'}));
       return {source,text:[total?total+' unread in the chats shown':'No unread direct chats.',...lines.map(r=>r.title)].join("\n"),
-        review:total?'Unread counts by sender. Message contents weren’t opened.':undefined};
+        review:total?'Counts only · Messages unopened':undefined};
     }
     case 'mail': case 'notes': case 'people': case 'reminders': case 'notifications':
       return relatedAnswer(input,data,options);

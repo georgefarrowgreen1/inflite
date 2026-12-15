@@ -216,6 +216,7 @@ test('Hive Local keeps the current question intact as the previous exchange fill
   assert.equal(shorter.messages.at(-1).content,input.text);
   assert.equal(shorter.maxTokens,180);
   await assert.rejects(localCompletionPlan(input,768,async()=>690),/long/);
+  assert.equal(reviewLocalAnswer('chat','What is the capital of Italy?','Rome.'),'');
   assert.throws(()=>reviewLocalAnswer('chat','Question','   '),/incomplete/);
   const capped = { finish_reason:'length', message:{ content:' Partial response ' } };
   assert.deepEqual(localCompletionResult('chat',capped,false),{text:'Partial response',partial:true,omitted:false});
