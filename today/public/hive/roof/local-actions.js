@@ -223,10 +223,19 @@ export function localActionRequest(raw, prior, now = new Date()) {
 
 // Only the bounded methods below are exposed to Hive. Keep the account
 // stores and native references inside the shell's scoped capability.
-export function localEditors({active,allowed,system,organiseStore,findRows,runIntent,
+export function localEditors({files:{browse}={},active,allowed,system,organiseStore,findRows,runIntent,
   capture=async (source,options) => (await system())?.capture(source,options) ?? false}) {
   const canWrite = (app,current) => active() && current() && allowed(app) && allowed("drafts");
   return {
+    async recentFiles(signal) {
+      const current=()=>active() && allowed("files") && !signal.aborted;
+      if(!current() || !browse)throw Error("permission");
+      const page=await browse({kind:"drive",view:"recent"},{sort:"modified",signal,current});
+      if(!current())throw Error("permission");
+      if(page.status!=="ready")throw Error("unavailable");
+      return page.items.filter(f=>!f.trashedAt && f.status==="ready").slice(0,8)
+        .map(f=>({title:f.name,at:f.modifiedAt}));
+    },
     async command({app,id}) {
       const valid = () => allowed("drafts") && allowed(app) && (!id.endsWith("-drive") || allowed("files"))
         && (id!=="check-ride-weather" || allowed("weather") && allowed("rides"));

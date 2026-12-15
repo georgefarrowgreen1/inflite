@@ -1715,8 +1715,9 @@ async function readLocalApp(input, signal, report, refresh, preview, observe) {
   };
   const shellOwner = fw?.session?.user?.id;
   if(input.app==="files"){
-    if(!fw?.workspace?.localTools?.recentFiles || !localActionAllowed(input))throw Error("permission");
-    const files=await fw.workspace.localTools.recentFiles(signal);
+    if(!fw?.workspace?.localTools?.editors || !localActionAllowed(input))throw Error("permission");
+    const editors=await fw.workspace.localTools.editors();
+    const files=await editors.recentFiles(signal);
     ensureEnabled();
     const items=files.map(f=>({title:f.title+(f.at?" · "+shortDate(f.at):"")}));
     return {source:"Files",items,review:items.length?"File names and dates only. Ask to review a document to choose its contents.":undefined,text:[items.length?"Recent files":"No recent files.",...items.map(f=>f.title)].join("\n")};
