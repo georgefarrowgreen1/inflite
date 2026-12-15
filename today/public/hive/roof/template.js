@@ -36,17 +36,18 @@ const glyph = name => `<svg class="hive-glyph" width="20" height="20" viewBox="0
 // Static trusted markup, shared by the native module and legacy bootstrap.
 const chatModes = `<div class="chat-segments" role="group" aria-label="Chat mode">
   <button type="button" data-chat-mode="auto" aria-pressed="true" title="Use local Writing for short edits and Web for other messages">Auto</button>
-  <button type="button" data-chat-mode="local" aria-pressed="false" title="Chat on this device and check InFlite data when asked">Local</button>
+  <button type="button" data-chat-mode="local" aria-pressed="false" title="On-device chat with optional InFlite lookups">Local</button>
   <button type="button" data-chat-mode="web" aria-pressed="false" title="Use the connected provider">Web</button>
 </div>`;
 
+const historyLink = `<button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>`;
 const historyToggle = `<button class="history-toggle" type="button" aria-label="Hide history" aria-expanded="true" aria-controls="sidebar-slot">${glyph("sidebar")}</button>`;
 
 // Static prompts only. A selection populates the composer for review.
-const starter = (icon, title, detail, prompt, local=false) => `
+const starter = (icon, title, prompt, local=false) => `
   <button type="button" class="starter" data-starter="${prompt}" aria-label="${title}"${local?' data-local-starter hidden':''}>
     <span class="starter-icon icon-${icon}">${glyph(icon)}</span>
-    <span class="starter-label"><b>${title}</b><small>${detail}</small></span>${glyph("enter")}
+    <span class="starter-label">${title}</span>${glyph("enter")}
   </button>`;
 const shortcut = (icon,title,prompt,local=false) => `<button type="button" class="quick-prompt" data-prompt="${prompt}"${local?' data-local-starter hidden':''}>${glyph(icon)}${title}</button>`;
 
@@ -69,10 +70,10 @@ export function hiveMarkup() {
     <label class="sr-only" for="conversation-search">Find a conversation</label>
     <div class="hive-search ifl-field">${glyph("search")}<input id="conversation-search" class="sidebar-search" type="search" placeholder="Search conversations" autocomplete="off" maxlength="200"><button id="clear-conversation-search" class="icon-button ifl-icon-btn" type="button" aria-label="Clear search" hidden>${glyph("x")}</button></div>
     <div class="sidebar-heading"><h2>Conversations</h2><label class="small-toggle"><input id="show-archived" type="checkbox"> Archived</label></div>
-    <nav id="conversation-list" class="conversation-list ifl-list" aria-label="Saved conversations"><p class="muted empty-small">Your conversations will appear here.</p></nav>
+    <nav id="conversation-list" class="conversation-list ifl-list" aria-label="Saved conversations"><p class="muted empty-small">Loading conversations…</p></nav>
   </div>
 </aside>
-<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Hive</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div class="thread-title">${historyToggle}<h1 id="conversation-title">New conversation</h1></div>${chatModes}<details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="hive-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" title="Jump to latest" aria-label="Jump to latest" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
+<main id="conversation-main" class="conversation-main"><section id="setup-banner" class="notice-card" hidden><div><h2>Finish setting up Hive</h2><p id="setup-message">Prepare storage for conversations, sources and saved work.</p></div><button id="upgrade-storage" class="primary-button">Prepare workspace</button></section><div class="conversation-toolbar"><div class="thread-title">${historyToggle}<h1 id="conversation-title">New conversation</h1>${historyLink}</div>${chatModes}<details id="conversation-menu" class="action-menu" hidden><summary aria-label="Conversation actions">${glyph("more")}</summary><div class="hive-glass--window"><button id="rename-conversation">Rename</button><button id="summarize-conversation">Summarize older context</button><button id="export-conversation">Export conversation</button><button id="archive-conversation">Archive</button><button id="delete-conversation" class="danger-text">Delete</button></div></details></div><div id="thread-summary" class="thread-summary" hidden><details><summary>Earlier context summary</summary><p id="thread-summary-text"></p></details></div><div id="older-history" class="older-history" hidden><button id="load-older-messages" class="text-button">Load older messages</button></div><div class="conversation-feed"><section id="messages" class="messages" aria-label="Conversation" tabindex="-1"></section><button id="jump-to-latest" class="jump-to-latest" type="button" title="Jump to latest" aria-label="Jump to latest" aria-controls="messages" hidden>${glyph("up")}<span>Jump to latest</span></button></div><div id="conversation-status" class="conversation-status" role="status" aria-live="polite"></div>
 <form id="composer" class="composer hive-glass--control">
   <div id="attached-context" class="context-chips" aria-label="Attached context"></div>
   <div id="coding-continue-note" class="coding-continue-note" hidden><span id="coding-continue-label"></span><button id="clear-coding-continuation" type="button" class="text-button">Cancel</button></div>
@@ -80,8 +81,8 @@ export function hiveMarkup() {
   <div class="composer-bottom"><div class="composer-controls">
     <button id="composer-options" type="button" class="quiet-button composer-options" data-open="task-options" aria-haspopup="dialog" aria-label="Conversation context">${glyph("plus")}<span id="composer-context-label">Context</span></button>
     <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
-  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
-  <div class="composer-assistance"><p id="composer-hint" class="field-help"></p><button id="background-answer" class="text-button" type="button" hidden>${glyph("clock")}Run in background</button><button id="parallel-research" class="text-button" type="button" hidden>Research in parallel</button><button id="connect-provider" class="text-button" type="button" data-open="settings" hidden>Connect provider</button><p id="coding-feedback" class="field-feedback" role="status"></p></div>
+  </div><div class="composer-actions"><button id="connect-provider" class="primary-button" type="button" data-open="settings" hidden>Connect</button><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
+  <div class="composer-assistance"><p id="composer-hint" class="field-help"></p><button id="background-answer" class="text-button" type="button" hidden>${glyph("clock")}Run in background</button><button id="parallel-research" class="text-button" type="button" hidden>Research in parallel</button><p id="coding-feedback" class="field-feedback" role="status"></p></div>
 </form></main>
 </div>
 <template id="answer-icons">
@@ -112,33 +113,31 @@ export function hiveMarkup() {
             <path d="M78 22H81Q86 22 89 27L97 40" stroke="#fff" stroke-opacity=".55" stroke-width="10"/>
           </svg>
         </div>
-        <h2>What shall we work on?</h2>
-        <p class="mode-caption" id="mode-caption"></p>
       </div>
-      <div id="hive-starters" class="starter-grid ifl-list">
-        ${starter("doc","Research with sources","Compare reliable information","Help me research a question and compare reliable sources.")}
-        ${starter("code","Investigate a code issue","Work with a repository","Help me investigate a failure in my repository.")}
-        ${starter("clock","Make a practical plan","Break an idea into steps","Help me turn an idea into a practical plan.")}
-        ${starter("sun","Today’s brief","Calendar, weather and fitness","Brief me on today",true)}
-        ${starter("mail","Review my inbox","Find emails that need attention","Do I have any emails that need attention?",true)}
-        ${starter("bike","Plan a ride","Find a window for training","Can I fit my training in tomorrow?",true)}
+      <div id="hive-starters" class="starter-grid ifl-list" role="group" aria-label="Start a conversation">
+        ${starter("doc","Research with sources","Help me research a question and compare reliable sources.")}
+        ${starter("code","Debug code","Help me investigate a failure in my repository.")}
+        ${starter("clock","Make a plan","Help me turn an idea into a practical plan.")}
+        ${starter("sun","Today’s brief","Brief me on today",true)}
+        ${starter("mail","Review my inbox","Do I have any emails that need attention?",true)}
+        ${starter("bike","Plan a ride","Can I fit my training in tomorrow?",true)}
       </div>
       <div class="welcome-actions">
         ${shortcut("repeat","Routines","Show my routines",true)}
         ${shortcut("memory","Memory","Manage my memory",true)}
-        <button type="button" class="quiet-button" data-history aria-label="Conversation history">${glyph("menu")}History</button>
+        ${historyLink}
         <button type="button" class="quiet-button" data-open="runs">${glyph("clock")}Recent runs</button>
       </div>
       <div id="hive-more" class="more-prompts" hidden>
         ${shortcut("doc","Draft an email","Help me draft an email about ")}
         ${shortcut("spark","Brainstorm ideas","Help me come up with ideas for ")}
         ${shortcut("menu","Compare options","Help me compare these options: ")}
-        ${shortcut("clock","Goals and projects","Show my goals",true)}
-        ${shortcut("menu","Explore app actions","What can you do locally?",true)}
+        ${shortcut("clock","Goals &amp; projects","Show my goals",true)}
+        ${shortcut("menu","App actions","What can you do locally?",true)}
         ${shortcut("clock","Set a reminder","Remind me to ",true)}
         ${shortcut("sun","Tomorrow’s brief","What does my day look like tomorrow?",true)}
-        ${shortcut("mail","Find replies due","Which emails need a reply?",true)}
-        ${shortcut("cloud","Check the forecast","What’s the weather like tomorrow?",true)}
+        ${shortcut("mail","Replies due","Which emails need a reply?",true)}
+        ${shortcut("cloud","Forecast","What’s the weather like tomorrow?",true)}
         ${shortcut("bike","Compare race times","When should I do my time trial this weekend?",true)}
         ${shortcut("activity","Training plan","Plan my training week",true)}
         ${shortcut("doc","Compare files","Compare my files",true)}
@@ -207,7 +206,7 @@ export function hiveMarkup() {
           <button id="local-open" type="button" class="primary-button" hidden></button>
           <p class="field-help" id="local-review"></p>
         </div>
-        <p class="field-help local-privacy">${glyph("device")}<span>This tab can restore local drafts for 30 minutes. Closing this sheet clears its text. No cloud fallback.</span></p>
+        <p class="field-help local-privacy">${glyph("device")}<span>Drafts stay in this tab for 30 minutes or until you close this sheet.</span></p>
       </section>
       <section id="local-disabled" hidden><p>On-device tools are off in this browser.</p><button id="local-enable" type="button" class="primary-button">Turn on Hive Local</button></section>
       <section id="local-library" hidden>
@@ -216,11 +215,11 @@ export function hiveMarkup() {
         <div class="local-card local-list">
           <label class="local-pref">On-device tools<input type="checkbox" id="local-enabled" role="switch"></label>
           <label class="local-pref"><span>Download Writing in the background<small id="local-background-info">731 MB · Uses mobile data or Wi-Fi while InFlite is open.</small></span><input type="checkbox" id="local-background" role="switch" aria-label="Download Writing in the background" aria-describedby="local-background-info"></label>
-          <label class="local-pref"><span>Use Writing automatically<small>Handle short writing requests on this device when installed.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
-          <label class="local-pref"><span>Check InFlite data<small>Choose sources and optional Today checks in Settings → Hive. Only lookup details leave your device. Your chat and local drafts stay here until you share them.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
+          <label class="local-pref"><span>Use Writing automatically<small>Short edits run on this device.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
+          <label class="local-pref"><span>Check InFlite data<small>Manage sources in Settings → Hive. Only lookup details leave this device.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
-        <p class="field-help">Hive checks for unused downloads when you open it. This browser shares the files across InFlite apps and may reclaim storage.</p>
+        <p class="field-help">Downloads are shared across InFlite apps. Your browser may remove them.</p>
         <div class="local-legal">
           <a href="/assets/hive-local/4.0.0/lfm-license.txt" target="_blank" rel="noopener noreferrer">LFM licence</a>
           <a href="/assets/hive-local/4.0.0/licenses.txt" target="_blank" rel="noopener noreferrer">Other licences</a>
@@ -339,7 +338,7 @@ export function hiveMarkup() {
     <button type="button" class="quiet-button" data-open="local" aria-haspopup="dialog">${glyph("device")} Open Hive Local</button>
     <div class="conversation-reuse">
       <label for="conversation-context-consent">Use matching conversations <input id="conversation-context-consent" type="checkbox" aria-describedby="conversation-context-help" checked></label>
-      <p id="conversation-context-help" class="field-help">For this reply, Hive may use relevant earlier conversations. It shows the sources with its answer.</p>
+      <p id="conversation-context-help" class="field-help">Hive cites any earlier conversations it uses.</p>
     </div>
     <label id="fitness-control" class="fitness-control" hidden><input id="fitness-consent" type="checkbox"> Include my Fitness summary and relevant cycling or synced time trial figures</label>
     <div id="repository-discovery" class="repository-discovery" hidden>
@@ -352,7 +351,7 @@ export function hiveMarkup() {
     </div>
     <div id="coding-options" class="context-settings" hidden>
       <p id="code-review-prompt" class="field-help" hidden></p>
-      <p id="repository-note" class="field-help">Name a repository in your message, or choose one here.</p>
+      <p id="repository-note" class="field-help">You can also name a repository in chat.</p>
       <div class="button-row">
         <button id="attach-context" type="button" class="quiet-button" aria-haspopup="dialog">Add specific sources</button>
         <button id="manage-environments" type="button" class="quiet-button" data-open="environments" aria-haspopup="dialog">Manage environments</button>

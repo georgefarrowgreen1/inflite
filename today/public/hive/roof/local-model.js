@@ -134,7 +134,7 @@ export function reviewLocalAnswer(task, source, answer) {
     if(promise.test(words) || offer.test(words) || completed.test(words) || invented.test(words) ||
       claim.test(words) && /\b(?:your|inflite|inbox|e-?mails?|messages?|appointments?|calendar|reminders?|tasks?|notes?|workouts?|rides?|portfolio|notifications?|contacts?|files?|events?|that for you|it for you)\b/i.test(words))throw Error("unverified");
     if (/\b(?:I|we)(?:['’]ve| have)? (?:just |successfully )?(?:scheduled|added|created|sent|booked|cancelled|deleted|rescheduled|set (?:a |the |your )?reminder)\b|\b(?:your|the) (?:reminder|event|message) (?:has been|was) (?:set|scheduled|sent|added|created)\b/i.test(answer)) throw Error("unverified");
-    return "On this device only. Check important details.";
+    return "";
   }
   if (["friendly","formal","rewrite"].includes(task) && /^(?:please |could you |can you |would you )/i.test(source.trim()) &&
       /\b(?:i|we)(?:['’]ll| will| can| have)\b/i.test(answer) && !/\b(?:i|we)\b/i.test(source)) throw Error("changed");
@@ -161,6 +161,6 @@ export function reviewLocalAnswer(task, source, answer) {
     }
   }
   return specific || negatives(source)
-    ? "Check who did what and when. Compare dates, numbers and decisions with your text."
-    : "Check the wording and facts before using this.";
+    ? "Check who did what. Compare dates and numbers."
+    : "Check wording and facts.";
 }

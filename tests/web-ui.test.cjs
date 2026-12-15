@@ -5402,7 +5402,8 @@ test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as h
     await page.locator('#sidebar-slot').getByText('Weekend routes').waitFor();
     const composer = page.locator('#composer'), prompt = page.locator('#prompt');
     const wide = await composer.boundingBox();
-    assert.ok(wide.width > 760 && wide.height <= 90, JSON.stringify(wide));
+    assert.ok(wide.width > 760 && wide.height <= 56, JSON.stringify(wide));
+    assert.equal(await page.locator('#composer-hint').isVisible(), false);
     assert.ok((await prompt.boundingBox()).width > 540);
     const first = page.getByRole('button',{name:'Today’s brief'});
     assert.equal((await first.boundingBox()).y,(await starter.boundingBox()).y);
@@ -5418,6 +5419,7 @@ test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as h
       const bounds = await composer.boundingBox(), input = await prompt.boundingBox();
       const send = await page.locator('#send').boundingBox(), tile = await starter.boundingBox();
       assert.ok(bounds.width >= width-36 && bounds.x >= 0 && bounds.x+bounds.width <= width);
+      assert.ok(bounds.height <= 56, JSON.stringify(bounds));
       assert.ok(Math.abs(input.y-send.y) < 2 && input.x+input.width < send.x);
       assert.ok(tile.y > (await first.boundingBox()).y && tile.y+tile.height < bounds.y);
       assert.ok(await page.locator('#messages').evaluate(el =>
@@ -5493,7 +5495,14 @@ test('Hive Local shows the selected Mail message and recent Drive files inside t
       await page.waitForTimeout(400);
       await page.screenshot({path:process.env.HIVE6_SHOTS+'/hive-mail-shell.png'});
     }
-    await last.getByRole('button',{name:'Read here ›',exact:true}).first().click();
+    await page.getByRole('button',{name:'Conversation history',exact:true}).click();
+    const history = page.getByRole('dialog',{name:'Conversations',exact:true});
+    await history.getByRole('button',{name:'Close conversations'}).click();
+    await history.waitFor({state:'hidden'});
+    const row = last.locator('.local-mail-item').first();
+    assert.equal(await row.getByRole('button').count(), 2);
+    assert.ok(await row.getByRole('button',{name:/Open in Mail · Saturday club ride/}).isVisible());
+    await row.getByRole('button',{name:/Read in Hive.*Saturday club ride/}).click();
     await last.getByText(/Meet at 09:30/).waitFor();
     assert.deepEqual(reads,[{app:'mail',view:'attention'},{app:'mail',view:'message',threadId:'A',messageId:'msg1'}]);
     const outbound=[];

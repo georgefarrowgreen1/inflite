@@ -698,7 +698,7 @@ for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive
   try {
     const { page } = t;
     if (width <= 720) await page.getByRole('button', { name: 'Suggestions', expanded: false }).waitFor();
-    else await page.getByRole('heading', { name: 'What shall we work on?' }).waitFor();
+    else await page.getByRole('group', { name: 'Start a conversation' }).waitFor();
     const sections = await page.evaluate(async () => (await import('/roof/router.js')).REGISTRY.hive.sections);
     assert.deepEqual(sections.map(([key]) => key), ['conversations']);
     assert.equal(await page.locator('[role=tablist]:visible, #fixture-nav:visible, #mode:visible, #intent-code:visible, #intent-ask:visible').count(), 0);
@@ -2685,6 +2685,7 @@ test('mobile Hive keeps mode controls in one row and shows useful starters witho
     const welcome = page.locator('.welcome'), suggestions = welcome.getByRole('button', { name: 'Suggestions' });
     const starters = welcome.locator('[data-starter]');
     assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
+    assert.equal(await welcome.locator('.mode-caption, .starter small, h2').count(), 0);
     const extras = welcome.locator('#hive-more');
     assert.equal(await extras.isVisible(), false);
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
