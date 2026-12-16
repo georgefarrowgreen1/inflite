@@ -41,12 +41,19 @@ export function openViews(ctx) {
   return h;
 }
 
+// Filing can immediately navigate back to the inbox. An animating sheet
+// would consume that Back and leave the filed conversation on screen.
+function dismissForAction(handle) {
+  if (handle?.now) handle.now();
+  else handle?.close();
+}
+
 export function openLater(ctx, ids) {
   const { store, fw, logic, actions } = ctx, ui = fw.ui;
   ids = [].concat(ids).filter(Boolean);
   const t = store.get().list.rows.find((r) => r.id === ids[0]) || (store.get().thread?.t?.id === ids[0] ? store.get().thread.t : null);
   let h = null;
-  const put = (until) => { h?.close(); actions.act(ids, "snooze", { until }); };
+  const put = (until) => { dismissForAction(h); actions.act(ids, "snooze", { until }); };
   const rows = logic.laterChoices().map((c) => ui.row({ lead: { icon: "clock" }, title: c.label, value: c.timeOnly ? logic.fmtTime(c.until) : logic.fmtWhen(c.until), run: () => put(c.until) }));
   rows.push(ui.row({ lead: { icon: "pen" }, title: "Pick a Time", trail: "chevron", act: "pick", run: () => h?.push({ page: "pick", title: "Bring It Back On…", body: (pg) => {
     const pad = (n) => String(n).padStart(2, "0");
@@ -57,7 +64,7 @@ export function openLater(ctx, ids) {
     pg.append(ui.el("label", { class: "ifl-field" }, input), ui.el("div", { class: "ifl-acts" }, ui.btn("Later", { primary: true, act: "later", run: set })));
     input.focus({ preventScroll: true });
   } }) }));
-  if (t?.snoozeUntil) rows.push(ui.row({ lead: { icon: "back" }, title: "Back to Inbox Now", run: () => { h?.close(); actions.act(ids, "unsnooze"); } }));
+  if (t?.snoozeUntil) rows.push(ui.row({ lead: { icon: "back" }, title: "Back to Inbox Now", run: () => { dismissForAction(h); actions.act(ids, "unsnooze"); } }));
   h = fw.sheet.open({ sheet: SHEETS.later, title: t?.snoozeUntil ? `Comes back ${logic.fmtWhen(t.snoozeUntil)}` : "Bring It Back…", body: ui.list(rows) });
   return h;
 }
@@ -73,7 +80,7 @@ export function openReaderMenu(ctx, t, leadInBar = false) {
 function conversationMenu(ctx, t, { reader = false, leadInBar = false } = {}) {
   const { fw, logic, actions, api, store } = ctx, ui = fw.ui;
   let h = null;
-  const run = (f) => () => { h?.close(); f(); };
+  const run = (f) => () => { dismissForAction(h); f(); };
   const lead = logic.leadAction(t);
   // (a reply: to the newest message, from its summary only; Mail's server quotes it, S4-D4)
   const reply = (mode) => async () => {
@@ -96,7 +103,7 @@ function conversationMenu(ctx, t, { reader = false, leadInBar = false } = {}) {
   }
   const rows = [
     !leadInBar && ui.row({ lead: ctx.icon(lead.act === "done" ? "done" : "inbox"), title: lead.label, act: lead.act, run: run(() => actions.act([t.id], lead.act)) }),
-    !t.trashed && !laterInBar && ui.row({ lead: { icon: "clock" }, title: "Later…", act: "later", run: () => { h?.close(); ctx.open.later([t.id]); } }),
+    !t.trashed && !laterInBar && ui.row({ lead: { icon: "clock" }, title: "Later…", act: "later", run: () => { dismissForAction(h); ctx.open.later([t.id]); } }),
     ...(fw.workspace?.actions?.capture&&store.get().access==='ok'?[ui.row({lead:{icon:'clock'},title:'Remind me',run:run(()=>fw.workspace.actions.capture({id:t.id,...(t.latestId||t.latest?.id?{item:t.latestId||t.latest.id}:{})}))})]:[]),
     !reader && ui.row({ lead: { icon: "send" }, title: "Reply", act: "reply", run: reply("reply") }),
     !reader && ui.row({ lead: { icon: "share" }, title: "Forward", act: "forward", run: reply("forward") }),
@@ -107,7 +114,7 @@ function conversationMenu(ctx, t, { reader = false, leadInBar = false } = {}) {
     t.canUnsub && !t.trashed && ui.row({ title: "Unsubscribe…", act: "unsub", run: () => { h?.close(); ctx.open.unsub(t); } }),
     original,
     t.trashed
-      ? ui.row({ title: "Delete Forever", act: "delete", run: async () => { h?.close(); if (await ctx.open.confirm({ title: "Delete Forever?", text: "This conversation will be deleted. This can’t be undone.", yes: "Delete Forever", danger: true })) actions.act([t.id], "delete", { undo: false }); } })
+      ? ui.row({ title: "Delete Forever", act: "delete", run: async () => { dismissForAction(h); if (await ctx.open.confirm({ title: "Delete Forever?", text: "This conversation will be deleted. This can’t be undone.", yes: "Delete Forever", danger: true })) actions.act([t.id], "delete", { undo: false }); } })
       : ui.row({ title: "Move to Trash", act: "trash", run: run(() => actions.act([t.id], "trash")) }),
   ].filter(Boolean);
   h = fw.sheet.open({ sheet: SHEETS.rowMenu, title: t.subject || "(No Subject)", body: ui.list(rows) });
@@ -154,7 +161,7 @@ export function confirm(ctx, spec) {
   const { fw } = ctx, ui = fw.ui;
   return new Promise((done) => {
     let said = false;
-    const say = (v) => () => { if (said) return; said = true; done(v); h.close(); };
+    const say = (v) => () => { if (said) return; said = true; if (v) dismissForAction(h); else h.close(); done(v); };
     const h = fw.sheet.open({
       sheet: SHEETS.confirm, title: spec.title || "Are You Sure?",
       body: spec.text ? ui.el("p", { class: "ifl-sub", text: spec.text }) : null,

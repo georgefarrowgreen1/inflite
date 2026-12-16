@@ -239,6 +239,35 @@ test('Mail keeps native draft recovery pending until the mailbox confirms the sa
   } finally { await t.ctx.close(); }
 });
 
+for (const action of ['done','trash','later']) {
+  test('Phone Mail returns to the list when filing from the animated conversation menu with '+action, async () => {
+    const t=await open({width:390,paneWidth:390});
+    try {
+      const { page }=t;
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.evaluate(async()=>{
+        await T.setPane(false);
+        T.fw.nav.depth=()=>1;
+        // The real frame sends Back to the top sheet before the app route.
+        T.fw.nav.back=()=>{
+          T.blocked=!!document.querySelector('dialog[open]');
+          if (!T.blocked) return T.go('/mail/');
+        };
+      });
+      const row=page.locator('.ml-row[data-thread="t-1"]');
+      await row.click();
+      await page.locator('.mr-card.open').first().waitFor();
+      await page.evaluate(()=>T.headers.at(-1).acts.find(a=>a.icon==='more').run());
+      await page.locator('dialog[open][data-sheet=mail-rowmenu] [data-act='+action+']').click();
+      if (action==='later') await page.locator('dialog[open][data-sheet=mail-later] .ifs-body button').first().click();
+      assert.equal(await page.evaluate(()=>T.blocked),false);
+      await page.waitForFunction(()=>T.route.key==='people');
+      await row.waitFor({state:'detached'});
+      await t.clean();
+    } finally { await t.ctx.close(); }
+  });
+}
+
 test('Phone Mail reveals search on demand and keeps text tools and Send inside the writing sheet', async () => {
   const t = await open({ width: 390, paneWidth: 390 });
   try {
