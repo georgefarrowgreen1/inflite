@@ -43,7 +43,7 @@ test('the Fitness shell never pins a stale copy of the shared Astra rider schedu
   });
   const fitness = { app: 'fitness', build: '8.2.0', files: ['/fitness/roof/fitness.js'] };
   assert.deepEqual(Array.from(keep(fitness)), fitness.files);
-  for (const file of ['astra-expeditions.js', 'astra-peloton.js', 'astra-regulars.js']) {
+  for (const file of ['astra-expeditions.js', 'astra-peloton.js', 'astra-regulars.js', 'astra-journeys.js', 'astra-continent.js']) {
     assert.equal(keep({ ...fitness, files: [...fitness.files, '/fitness/' + file] }), null);
   }
 });
