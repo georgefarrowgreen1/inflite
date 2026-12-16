@@ -7,6 +7,25 @@ const worker=import('../today/src/index.js').then(m=>m.default);
 const origins=import('../email/src/hubgate.js');
 const OS='https://os.inflite.ai',SITE='https://inflite.ai';
 
+test('Astra socket access is scoped to the ride endpoint at both shell and Fitness launch', async () => {
+  const api = await worker;
+  const assets = readFileSync(require.resolve('../today/public/_headers'), 'utf8');
+  const policy = /^  Content-Security-Policy: (.+)$/m.exec(assets)[1];
+  const env = { ROOF_FITNESS: '1', ASSETS: { async fetch() {
+    return new Response('fixture', { headers: { 'Content-Security-Policy': policy } });
+  } } };
+  const relay = 'wss://fitness.inflite.ai/api/fitness/ride-stream';
+  for (const origin of [SITE, OS]) for (const path of ['/', '/fitness/']) {
+    const response = await api.fetch(new Request(origin + path), env, {});
+    assert.equal(response.status, 200);
+    const csp = response.headers.get('Content-Security-Policy');
+    assert.equal(csp, policy, origin + path);
+    const connect = csp.split('; ').find(rule => rule.startsWith('connect-src ')).split(' ');
+    assert.deepEqual(connect.filter(source => source.includes('fitness.inflite.ai')), [relay]);
+    assert.deepEqual(csp.match(/wss?:[^\s;]*/g), ['wss://streamer.finance.yahoo.com', relay]);
+  }
+});
+
 test('shell CSP limits the local Mail origin to the explicitly configured browser fixture', async () => {
   const api = await worker;
   const fixtureOrigin = 'http://email.ifl.test:8788';
