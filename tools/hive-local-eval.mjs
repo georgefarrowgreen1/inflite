@@ -76,7 +76,7 @@ try {
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:' + server.address().port);
   const run = data => page.evaluate(input => new Promise((ok, bad) => {
-    window.worker ||= new Worker('/bench.js', { type:'module' });
+    const worker = window.worker ||= new Worker('/bench.js', { type:'module' });
     const timer = setTimeout(() => bad(Error('Model timed out')), 120000);
     worker.onerror = e => { clearTimeout(timer); bad(Error(e.message)); };
     worker.onmessage = e => {

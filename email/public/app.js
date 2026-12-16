@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.29.3";
+  const BUILD = "2.29.4";
   // (what's new in it, said once it's in)
-  const NEWS = "Check your inbox and read selected messages in Hive Local without marking them as read.";
+  const NEWS = "Mail now asks for confirmation when you choose Delete Forever in a conversation.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
@@ -3813,7 +3813,7 @@ const IFL = (() => {
       ...unsubItem(t),
       "-",
       !DEMO && newest && { label: "Download Original", icon: "download", action: () => window.open(api.rawUrl(newest.id), "_blank") },
-      t.trashed && { label: "Delete Forever", icon: "trash", destructive: true, action: () => deleteThread(t.id) },
+      t.trashed && { label: "Delete Forever", icon: "trash", destructive: true, action: () => confirmDelete(anchor, t.id) },
     ]);
   }
 
@@ -4462,21 +4462,13 @@ pre{white-space:pre-wrap}
 
   function confirmMenu(anchor, title, label, { destructive } = {}) {
     return new Promise((resolve) => {
-      let done = false;
       showMenu(anchor, [
-        {
-          label,
-          destructive,
-          icon: destructive ? "trash" : "arrowUp",
-          action: () => {
-            done = true;
-            resolve(true);
-          },
-        },
+        { label, destructive, icon: destructive ? "trash" : "arrowUp", action: () => resolve(true) },
         { label: "Cancel", action: () => resolve(false) },
       ], { title });
-      const layer = menuState?.layer;
-      layer?.addEventListener("pointerdown", (e) => e.target === layer && !done && resolve(false));
+      // closeMenu runs just before the chosen action. Let that action settle first,
+      // then cancel any unresolved confirmation on Escape, Tab or dismissal.
+      menuState.onClose = () => queueMicrotask(() => resolve(false));
     });
   }
 

@@ -83,3 +83,37 @@ test('hostile Mail HTML cannot execute, navigate, submit or fetch remote resourc
   await inner.locator('blockquote').getByText('Alex wrote:',{exact:true}).waitFor();
  }finally{await browser?.close();await hub?.close();await mail?.close();await evil.close();}
 });
+
+test('Mail in Trash confirms permanent deletion and keeps the conversation on dismissal',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:1200,height:840},reducedMotion:'reduce',serviceWorkers:'block'});
+  const errors=[];
+  page.setDefaultTimeout(10000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   if(u.origin!=='https://mail.test')return route.abort();
+   const path=resolve(PUBLIC,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+   if(!path.startsWith(PUBLIC+'/')||!require('node:fs').existsSync(path))return route.fulfill({status:404,body:''});
+   return route.fulfill({path});
+  });
+  await page.goto('https://mail.test/?demo');
+  const item=name=>page.locator('.menu:not(.closing)').getByRole('menuitem',{name});
+  await page.getByRole('button',{name:/filters and more/}).click();
+  await item(/^Trash/).click();
+  const row=page.locator('.row').filter({hasText:'Rate your delivery'});
+  await row.click();
+  for(const action of ['Escape','Cancel','Delete Forever']){
+   await page.getByRole('button',{name:'Conversation actions',exact:true}).click();
+   await item('Delete Forever').click();
+   await page.getByText(/This conversation will be deleted/).waitFor();
+   assert.ok(await item('Cancel').evaluate(el=>el===document.activeElement));
+   if(action==='Escape')await page.keyboard.press('Escape');
+   else await item(action).click();
+   await page.waitForFunction(()=>!document.querySelector('.menu-layer'));
+   await row.waitFor({state:action==='Delete Forever'?'detached':'visible'});
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

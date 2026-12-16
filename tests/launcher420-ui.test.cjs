@@ -51,6 +51,26 @@ test('favourites edit the real fixed dock; search keeps its input and tiles stab
   } finally { await t.ctx.close(); }
 });
 for(const fallback of [false,true])test(`icon launches and returns keep drafts, dock and route ownership (${fallback?'fallback':'native'})`,async()=>{const t=await open();try{const{page}=t;if(fallback)await page.evaluate(()=>Object.defineProperty(document,'startViewTransition',{configurable:true,value:undefined}));const before=await page.locator('.ws-dock').boundingBox();await page.getByRole('button',{name:'All apps',exact:true}).click();let menu=page.getByRole('dialog',{name:'Your apps',exact:true});await menu.waitFor();await settle(page);await menu.getByRole('button',{name:'Weather',exact:true}).click();assert.equal(await page.evaluate(()=>document.documentElement.dataset.vt),'launch');const draft=page.getByRole('textbox',{name:'weather draft',exact:true});await draft.fill('Keep this draft');await settle(page);await page.evaluate(()=>window.keptWeather=document.querySelector('[aria-label="weather draft"]'));await page.getByRole('button',{name:'All apps',exact:true}).click();menu=page.getByRole('dialog',{name:'Your apps',exact:true});await menu.waitFor();await settle(page);assert.ok((await menu.locator('[data-launcher-app=weather]').boundingBox()).width>44);await menu.getByRole('button',{name:'Weather',exact:true}).click();await draft.waitFor();await settle(page);assert.equal(await draft.inputValue(),'Keep this draft');assert.equal(await page.evaluate(()=>keptWeather===document.querySelector('[aria-label="weather draft"]')),true);assert.deepEqual(await page.locator('.ws-dock').boundingBox(),before);assert.equal(await page.evaluate(()=>document.documentElement.dataset.vt||''),'');assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--ifl-launch-from')),'');await page.evaluate(()=>{document.querySelector('[data-ws-action="app:weather"]').click();T.F.nav.go('/fitness/',{kind:'section'});T.F.nav.go('/weather/',{kind:'section'})});await draft.waitFor();await settle(page);assert.equal(await draft.inputValue(),'Keep this draft');await page.evaluate(()=>T.F.destroy());assert.equal(await page.locator('.ws-dock').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.dataset.vt||''),'');assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--ifl-launch-from')),'');await t.clean()}finally{await t.ctx.close()}});
+test('a reduced-motion switch leaves the first interaction available without a snapshot', async () => {
+  const t = await open(390);
+  try {
+    const { page } = t;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => {
+      window.snapshots = 0;
+      const start = document.startViewTransition?.bind(document);
+      if (start) document.startViewTransition = (...args) => { window.snapshots++; return start(...args) };
+    });
+    await page.getByRole('button', { name: 'Weather', exact: true }).click();
+    const draft = page.getByRole('textbox', { name: 'weather draft' });
+    await draft.click();
+    await page.keyboard.type('Norwich');
+    assert.equal(await draft.inputValue(), 'Norwich');
+    assert.equal(await page.evaluate(() => window.snapshots), 0);
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});
+
 test('reduced motion and account release cancel a pending launch without stale chrome',async()=>{const t=await open(320);try{const{page}=t;await page.emulateMedia({reducedMotion:'reduce'});await page.getByRole('button',{name:'Weather',exact:true}).click();await page.getByRole('textbox',{name:'weather draft',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.dataset.vt||''),'');await page.emulateMedia({reducedMotion:'no-preference'});await page.evaluate(()=>{T.F.nav.go('/fitness/',{kind:'launch',launch:{x:20,y:700,width:36,height:36,vw:320,vh:844}});T.F.destroy()});await settle(page);assert.equal(await page.locator('.ws-dock').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.dataset.vt||''),'');assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--ifl-launch-from')),'');await t.clean()}finally{await t.ctx.close()}});
 
 test('rapid Apps taps retain one launcher and one account-owned dock',async()=>{const t=await open();try{const{page}=t;await page.getByRole('button',{name:'Weather',exact:true}).click();await page.getByRole('textbox',{name:'weather draft',exact:true}).waitFor();await settle(page);await page.evaluate(()=>{const button=document.querySelector('.ws-dock-launcher');button.click();button.click();button.click()});await page.getByRole('dialog',{name:'Your apps',exact:true}).first().waitFor();await settle(page);assert.equal(await page.getByRole('dialog',{name:'Your apps',exact:true}).count(),1);assert.equal(await page.locator('.ws-dock').count(),1);await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Your apps',exact:true}).waitFor({state:'detached'});await page.getByRole('button',{name:'All apps',exact:true}).click();assert.equal(await page.getByRole('dialog',{name:'Your apps',exact:true}).count(),1);await t.clean()}finally{await t.ctx.close()}});
