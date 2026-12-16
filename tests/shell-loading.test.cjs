@@ -36,6 +36,18 @@ test('telemetry is bounded per app, and startup finishes after paint exactly onc
  const h=metrics();h.m.startup();h.at(900);h.frames.shift()();h.frames.shift()();h.m.startup();assert.equal(h.frames.length,0);h.hide();h.show();h.m.begin('today')();h.hide();h.show();h.m.begin('today')();h.hide();assert.equal(h.sent.length,2);assert.equal((await h.payloads())[0].m.startup,900);h.m.dispose();
 });
 
+test('the Fitness shell never pins a stale copy of the shared Astra rider schedules', () => {
+  const src = readFileSync(require.resolve('../today/public/sw.js'), 'utf8');
+  const keep = vm.runInNewContext(src + '\n;keepList', {
+    self: { location: new URL('https://inflite.ai/'), addEventListener() {} }, URL
+  });
+  const fitness = { app: 'fitness', build: '8.2.0', files: ['/fitness/roof/fitness.js'] };
+  assert.deepEqual(Array.from(keep(fitness)), fitness.files);
+  for (const file of ['astra-expeditions.js', 'astra-peloton.js', 'astra-regulars.js']) {
+    assert.equal(keep({ ...fitness, files: [...fitness.files, '/fitness/' + file] }), null);
+  }
+});
+
 test('the offline worker orders three-part builds numerically after the old series', () => {
   const src = readFileSync(require.resolve('../today/public/sw.js'), 'utf8');
   const { compareBuild, keepList } = vm.runInNewContext(src + '\n;({compareBuild,keepList})', {
