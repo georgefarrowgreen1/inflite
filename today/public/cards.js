@@ -403,6 +403,26 @@ function nextRow(nx, c) {
   const lead = nx.label === "Tomorrow" ? "Tomorrow" : `Next · ${nx.label || ""}`;
   return `<a class="ft-next" href="${href(c.href)}"><span class="tx"><small>${esc(lead)}</small><b>${esc(nx.name)}</b>${num(nx.secs) ? `<small>${dur(nx.secs)}</small>` : ""}</span><span class="ft-chev">${G.chev}</span></a>`;
 }
+// The owner's Astra outline is already normalised. Fit the ridden section
+// to this card without stretching it or requesting map tiles.
+function astraOutline(route) {
+  if (!Array.isArray(route) || route.length < 4 || route.length > 96 || route.length % 2 ||
+      !route.every(n => Number.isInteger(n) && n >= 0 && n <= 100)) return "";
+  const xs = route.filter((_,i) => !(i % 2)), ys = route.filter((_,i) => i % 2);
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
+  if (!w && !h) return "";
+  const scale = Math.min(276 / w, 88 / h);
+  const x = Math.min(...xs) + w / 2, y = Math.min(...ys) + h / 2;
+  const points = xs.map((v,i) => [Math.round(160 + (v - x) * scale), Math.round(64 + (ys[i] - y) * scale)]);
+  const [sx,sy] = points[0], [fx,fy] = points.at(-1);
+  return `<svg width="100%" height="128" viewBox="0 0 320 128" role="img" aria-label="Astra ride map">
+    <rect width="320" height="128" rx="18" fill="#102b3b"/>
+    <path d="M18 32H302M18 64H302M18 96H302M64 10V118M128 10V118M192 10V118M256 10V118" stroke="#9cd9dc" stroke-opacity=".12"/>
+    <polyline points="${points.join(" ")}" fill="none" stroke="#69ecd9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${sx}" cy="${sy}" r="7" fill="#102b3b" stroke="white" stroke-width="2"/>
+    <circle cx="${fx}" cy="${fy}" r="5" fill="#ff976f" stroke="#102b3b" stroke-width="2"/>
+  </svg>`;
+}
 function fitness(c, ctx) {
   const { now, tz } = ctx, s = c.session, metaDay = c.day && /^\d{4}-\d\d-\d\d$/.test(c.day) ? weekday(Date.parse(`${c.day}T12:00:00Z`), "UTC") : "";
   const hd = head("fitness", c, esc(metaDay));
@@ -414,6 +434,7 @@ function fitness(c, ctx) {
     return `${hd}${chip("Done today", { cls: "ok", tile: "ft-s-ok", icon: G.check })}<h3 class="tc-h">${esc(s?.name || d.name || `${SPORT(d.sport)}`)}</h3>
       <p class="ft-meta">Started ${hm(d.start, tz)}${from}</p>
       ${figs.length ? `<div class="ft-figs">${figs.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>` : ""}
+      ${astraOutline(c.astraRoute)}
       ${nextRow(c.next, c)}
       ${foot(open, send)}`;
   }
