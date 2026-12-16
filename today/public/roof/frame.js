@@ -598,8 +598,10 @@ export function createFrame(opts = {}) {
     // A newer route owns both the render and its cleanup. A skipped snapshot may
     // still call its update callback; it must never put an older page back on top.
     cancelMotion();
-    if (!kind || o.ua || kind == "section") return void change();
-    const k = reduced() ? "fade" : kind, mine = motion;
+    // Even an unanimated document snapshot can swallow the first tap after
+    // navigation. Reduced motion applies the route directly.
+    if (!kind || o.ua || kind == "section" || reduced()) return void change();
+    const k = kind, mine = motion;
     let applied = false;
     const apply = () => { if (gone || mine !== motion || applied) return; applied = true; return change(); };
     if (F.nav.launchMotion && o.launch) {

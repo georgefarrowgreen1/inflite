@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.29.3";
-export const NEWS = "Check your inbox and read selected messages in Hive Local without marking them as read.";
+export const BUILD = "2.29.4";
+export const NEWS = "Mail now asks for confirmation when you choose Delete Forever in a conversation.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);

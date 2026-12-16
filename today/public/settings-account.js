@@ -111,8 +111,7 @@ export async function confirmIdentity(F, { parent, signal, expectedOwner, curren
           if (!live() || done) return {closed:true,close(){},now(){}};
           sheet = F.sheet.openEl(dialog, {onClose() {
             try { onClose?.(); } finally {
-              if (done) return;
-              check().then(result => finish(result.confirmed), error => {
+              if (!done) check().then(result => finish(result.confirmed), error => {
                 if (live() && error?.name !== 'AbortError') F.toast?.(error.message);
                 finish(false);
               });
