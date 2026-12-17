@@ -125,7 +125,11 @@ export async function mailPage(request, env) {
   if (url.pathname === "/mail") return new Response(null, { status: 301, headers: { Location: "/mail/" + url.search, ...SAFE } });
   if (url.pathname === "/mail/host.css") {
     const headers = { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "no-cache", ETag: TAG, "X-Content-Type-Options": "nosniff" };
-    if ((request.headers.get("If-None-Match") || "").split(/\s*,\s*/).includes(TAG)) return new Response(null, { status: 304, headers });
+    // Compression can turn the origin ETag into a weak validator. GET and HEAD use weak comparison.
+    const validators = request.headers.get("If-None-Match");
+    if (validators === "*" || validators?.split(/\s*,\s*/).some(tag => tag === TAG || tag === "W/" + TAG)) {
+      return new Response(null, { status: 304, headers });
+    }
     return new Response(method === "HEAD" ? null : HOST_CSS, { headers });
   }
   const mail = originOf(env.MAIL_ORIGIN), auth = originOf(env.AUTH_ORIGIN);

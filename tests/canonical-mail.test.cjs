@@ -148,3 +148,25 @@ test('a release lookup stops waiting on stalled assets and retries on the next p
     }
   }
 });
+
+test('The Mail host stylesheet revalidates compressed variants and refreshes older styles', async () => {
+  const { mailPage, HOST_CSS } = await import('../today/src/mailhost.js');
+  const get = (value, method = 'GET') => mailPage(new Request('https://inflite.ai/mail/host.css', {
+    method, headers: value ? { 'If-None-Match': value } : {}
+  }), { ROOF_MAIL: '1' });
+  const initial = await get();
+  const tag = initial.headers.get('ETag');
+  assert.match(tag, /^"mh-[a-z0-9]+"$/);
+  for (const validator of [tag, 'W/' + tag, '"old", W/' + tag, '*']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await get(validator, method);
+      assert.equal(response.status, 304, method + ' ' + validator);
+      assert.equal(response.headers.get('ETag'), tag);
+      assert.equal(response.headers.get('Cache-Control'), 'no-cache');
+      assert.equal(response.body, null);
+    }
+  }
+  const stale = await get('W/"old", "another"');
+  assert.equal(stale.status, 200);
+  assert.equal(await stale.text(), HOST_CSS);
+});
