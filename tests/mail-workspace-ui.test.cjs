@@ -843,3 +843,69 @@ test('Everyday Mail combines refinements, keeps quoted text and clears with Esca
   await t.clean();
  }finally{await t.ctx.close()}
 });
+
+test('Mail restores the confirmed delivery option when changing Unknown Addresses fails', async () => {
+  const t = await open({ width: 375, paneWidth: 375 });
+  try {
+    await t.page.evaluate(() => { void T.openSettings(); });
+    await t.page.locator('[data-act=unknown]').click();
+    const keep = t.page.getByRole('radio', {name:'Keep',exact:true});
+    const reject = t.page.getByRole('radio', {name:'Turn Away',exact:true});
+    t.mail.set({fail:{'PATCH /api/settings':503}});
+    await reject.click();
+    await t.page.waitForFunction(()=>T.toasts.length);
+    assert.equal(await keep.isChecked(),true);
+    assert.equal(await reject.isChecked(),false);
+    assert.equal(t.mail.settings.catchall,'keep');
+    t.mail.set({fail:{}});
+    await reject.click();
+    await t.page.waitForFunction(()=>document.querySelector('[data-act=unknown] .ifl-val')?.textContent==='Turn Away');
+    assert.equal(t.mail.settings.catchall,'reject');
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});
+
+test('Mail address colours support keyboard selection and restore the saved colour on error', async () => {
+  const t = await open();
+  try {
+    await t.page.evaluate(() => { void T.openSettings(); });
+    await t.page.locator('[data-address="support@inflite.ai"]').click();
+    const group = t.page.getByRole('radiogroup',{name:'Colour'});
+    const green = group.getByRole('radio',{name:'Green'});
+    await green.focus();
+    assert.equal(await group.locator('[tabindex="0"]').count(),1);
+    t.mail.set({fail:{'PATCH /api/addresses/support%40inflite.ai':503}});
+    await green.press('ArrowRight');
+    await t.page.waitForFunction(()=>T.toasts.length);
+    assert.equal(await green.isChecked(),true);
+    assert.equal(await green.evaluate(node=>node.tabIndex),0);
+    assert.equal(await group.locator('[aria-checked=true]').count(),1);
+    t.mail.set({fail:{}});
+    await green.press('ArrowRight');
+    const orange = group.getByRole('radio',{name:'Orange'});
+    await t.page.waitForFunction(()=>document.activeElement?.dataset.colour==='orange');
+    assert.equal(await orange.isChecked(),true);
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});
+
+test('Mail blocks remote images for this session and warns if the device cannot store the opt-out', async () => {
+  const t = await open();
+  try {
+    await t.page.evaluate(() => { void T.openSettings(); });
+    const toggle = t.page.getByRole('switch',{name:'Remote Images'});
+    await toggle.check();
+    await t.page.evaluate(()=>{
+      const remove = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function(key) {
+        if (key === 'mail:remote-images') throw new Error('Read-only storage');
+        return remove.call(this,key);
+      };
+    });
+    await toggle.uncheck();
+    assert.equal(await toggle.isChecked(),false);
+    assert.ok(await t.page.evaluate(()=>T.toasts.some(msg=>/remote images/i.test(msg))));
+    assert.equal(await t.page.evaluate(async()=> (await import('/mail/roof/mailsettings.js')).remoteImages()),false);
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});

@@ -707,3 +707,28 @@ test('Hive inbox review ranks requests, reads only the chosen message and drops 
   assert.deepEqual(await check('message',chosen),{state:'changed'});
   assert.deepEqual(bodies,['/api/messages/M']);
 });
+
+test('replacing a local attachment with identical metadata saves the new bytes once', async t => {
+  const {createOutbox}=await import('../email/public/roof/outbox.js');
+  const saves=[];
+  const api={saveDraft:async draft=>{
+    saves.push(draft);
+    return {id:'test-draft', revision:'rev-'+saves.length};
+  }};
+  const box=createOutbox({api,fw:{session:{user:{id:'fixture-owner'}}},store:{set(){}}});
+  t.after(()=>box.destroy());
+  const file=data=>new File([data],'notes.txt',{type:'text/plain',lastModified:123});
+  const draft={text:'See attached',files:[file('one')]};
+  box.track(()=>draft);
+  assert.deepEqual(await box.flush(),{lost:0});
+  await box.flush();
+  assert.equal(saves.length,1);
+  draft.files=[file('two')];
+  assert.deepEqual(await box.flush(),{lost:0});
+  assert.equal(saves.length,2);
+  assert.equal(saves[1].id,'test-draft');
+  assert.equal(saves[1].draftRevision,'rev-1');
+  assert.deepEqual(saves.map(s=>atob(s.attachments[0].content)),['one','two']);
+  await box.flush();
+  assert.equal(saves.length,2);
+});

@@ -53,7 +53,7 @@ export function hostPage(mail, auth, standalone = false) {
 <html lang="en-GB" data-mail="${attr(mail)}" data-auth="${attr(auth)}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#dde3fb" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1b2860" media="(prefers-color-scheme: dark)">

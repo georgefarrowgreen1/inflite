@@ -123,9 +123,13 @@ function conversationMenu(ctx, t, { reader = false, leadInBar = false } = {}) {
 
 export async function openUnsub(ctx, t) {
   const { fw, api, logic, actions } = ctx, ui = fw.ui;
+  // A lock followed by an immediate unlock also retires private sender details.
+  const epoch = ctx.store.accessEpoch;
+  const current = () => !fw.signal?.aborted && ctx.canRead?.() !== false && ctx.store.accessEpoch === epoch;
+  if (!current()) return null;
   let info;
-  try { info = await api.unsubInfo(t.id); } catch (e) { fw.toast(e.message || "Couldn’t ask Mail. Try again."); return null; }
-  if (ctx.canRead?.() === false) return null;
+  try { info = await api.unsubInfo(t.id); } catch (e) { if (current()) fw.toast(e.message || "Couldn’t ask Mail. Try again."); return null; }
+  if (!current()) return null;
   const who = logic.displayName(info?.sender) || info?.sender?.email || "this sender";
   let h = null;
   const finish = () => { fw.toast(`Finish on ${who}’s page`); };
@@ -135,24 +139,29 @@ export async function openUnsub(ctx, t) {
   const acts = info?.page && /^https:\/\//i.test(info.page)
     ? [{ label: "Open unsubscribe page", primary: true, act: "unsub", href: info.page }]
     : [{ label: "Unsubscribe", primary: true, destructive: true, act: "unsub", run: async () => {
+      if (!current() || h?.closed) return;
       h?.setBusy(true);
       try {
         const r = await api.unsubscribe(t.id);
+        if (!current() || h?.closed) return;
         h?.close();
         if (r?.open && /^https:\/\//i.test(r.open)) {
           fw.toast(`Finish on ${who}’s page`, {
-            action: { label: "Open", run: () => globalThis.open(r.open, "_blank", "noopener,noreferrer") },
+            action: { label: "Open", run: () => current() && globalThis.open(r.open, "_blank", "noopener,noreferrer") },
           });
           return;
         }
         fw.toast(`Unsubscribed from ${who}`);
         actions.counts(); actions.load({ quiet: true });
-      } catch (e) { h?.setBusy(false); fw.toast(e.message || "Couldn’t unsubscribe. Try again."); }
+      } catch (e) {
+        if (!current() || h?.closed) return;
+        h?.setBusy(false); fw.toast(e.message || "Couldn’t unsubscribe. Try again.");
+      }
     } }];
   acts.push({ label: "Cancel", act: "cancel", run: () => h?.close() });
   h = fw.sheet.open({ sheet: SHEETS.unsub, title: `Unsubscribe from ${who}?`, body, acts });
   const a = h.el.querySelector('a[data-act="unsub"]');
-  if (a) { a.target = "_blank"; a.rel = "noopener noreferrer"; a.addEventListener("click", () => { h.close(); finish(); }); }
+  if (a) { a.target = "_blank"; a.rel = "noopener noreferrer"; a.addEventListener("click", event => { if (!current() || h.closed) return event.preventDefault(); h.close(); finish(); }); }
   return h;
 }
 

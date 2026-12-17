@@ -18,12 +18,12 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "6.9.9";
+const BUILD = "8.0.0";
 // (what's new in it, said once it's in)
-const NEWS = "Support the Astra 10 continent and expedition journal in Fitness.";
+const NEWS = "Zoom in across InFlite. This update protects drafts and attachments, checks saved changes and clears private views when you switch accounts.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
-const OS_FILES = ["/roof/connected-model.js","/roof/connected.js","/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.38.1/store.js","/os.webmanifest"];
+const OS_FILES = ["/roof/connected-model.js","/roof/connected.js","/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.38.2/store.js","/os.webmanifest"];
 if (OS_MODE) {
   document.title = "InFlite";
   document.querySelector('link[rel="manifest"]')?.setAttribute("href", "/manifest.webmanifest");
@@ -1979,7 +1979,7 @@ function signedOutNow(sure) {
   S.view = null; S.answer = null; S.morning = null; S.kept = false; S.dayLine = null; waitingAnswer = null;
   letDayGo();
   you?.forgetYou?.();
-  for (const id of ["#top", "#waiting", "#coming", "#rest", "#apps", "#you", "#hd"]) $(id).replaceChildren();
+  for (const id of ["#top", "#trip", "#waiting", "#coming", "#rest", "#apps", "#you", "#hd"]) $(id).replaceChildren();
   showOut();
 }
 
@@ -2409,11 +2409,17 @@ const youCtx = (task) => {
 let sessionCheck = null, sessionCheckPending = false;
 function checkSession(fresh = false) {
   if (sessionCheck && (!fresh || sessionCheckPending)) return sessionCheck;
-  const scope = requests.generation;
+  const scope = requests.generation, owner = S.view?.user?.id;
   const headers = { Accept: "application/json" };
   if (standalone()) headers["X-Home-Screen"] = "1";
   const check = requests.request("/api/session", { headers, fresh }).then(
-    (j) => scope !== requests.generation || j?.signedIn !== false,
+    // A positive reply for a different owner also retires this session. A
+    // stale reply must never close a newer account or an unconfirmed screen.
+    (j) => {
+      if (scope !== requests.generation) return true;
+      if (j?.signedIn === false) return false;
+      return j?.signedIn !== true || !owner || !j.user?.id || j.user.id === owner;
+    },
     (e) => scope !== requests.generation || e.status !== 401).finally(() => { if (sessionCheck === check) sessionCheckPending = false; });
   sessionCheck = check;
   sessionCheckPending = true;

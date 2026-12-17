@@ -12,7 +12,7 @@
 //   ctx.api.updateAddress(email, patch) with only one of SAVES.address (never isDefault). Nothing else is written
 //   (roofmailviews.test).
 import { MAIL_PAGE } from "./api.js";
-import { STORAGE } from "./store.js";
+import { STORAGE, remoteImages, setRemoteImages } from "./store.js";
 
 export const REMOTE = STORAGE.remoteImages;
 export const SAVES = Object.freeze({ settings: ["signature", "catchall"], address: ["name", "signature", "category", "color"] });
@@ -21,8 +21,7 @@ const SORT = [["auto", "Auto"], ["people", "People"], ["updates", "Updates"]];
 export const SPOT = Object.freeze([["trips", "booking", "Trips and bookings", "Flights, trains, hotels, tables, tickets"], ["parcels", "parcel", "Parcels and returns", "On the way, delivered, last day to return"],
   ["bills", "bill", "Bills and subscriptions", "What’s due, what’s changed, trials ending"]]);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-export const remoteImages = () => { try { return localStorage.getItem(REMOTE) === "1"; } catch (_) { return false; } };
-export function setRemoteImages(on) { try { if (on) localStorage.setItem(REMOTE, "1"); else localStorage.removeItem(REMOTE); } catch (_) {} }
+export { remoteImages, setRemoteImages };
 // (only the keys a page may save, each a string or null where the server takes one)
 export function patchOf(kind, key, value) {
   if (!SAVES[kind]?.includes(key)) return null;
@@ -44,21 +43,26 @@ export function openSettings(ctx, page = null) {
     if (current()) ctx.store.set({ me }, "settings");
   }, () => {}); } catch (_) {} };
 
+  // API replies include unrelated settings. A slow reply must not replace
+  // another field or undo a newer edit that is still being saved.
+  async function saveField(record, key, patch, write) {
+    const was = record[key];
+    record[key] = patch[key];
+    try {
+      const saved = await write();
+      if (record[key] === patch[key] && Object.hasOwn(saved || {}, key)) record[key] = saved[key];
+      refreshMe();
+    } catch (e) {
+      if (record[key] === patch[key]) { record[key] = was; say(e); }
+    }
+  }
   async function saveSettings(key, value) {
     const patch = patchOf("settings", key, value);
-    if (!patch || !current()) return;
-    const was = data;
-    data = { ...data, ...patch };
-    try { data = { ...data, ...(await api.saveSettings(patch)) }; refreshMe(); }
-    catch (e) { data = was; say(e); }
+    if (patch && current()) await saveField(data, key, patch, () => api.saveSettings(patch));
   }
   async function saveAddress(email, key, value) {
-    const patch = patchOf("address", key, value), i = data?.addresses.findIndex((a) => a.email === email);
-    if (!patch || !current() || i < 0) return;
-    const was = data.addresses[i];
-    data.addresses[i] = { ...was, ...patch };
-    try { data.addresses[i] = { ...data.addresses[i], ...(await api.updateAddress(email, patch)) }; refreshMe(); }
-    catch (e) { data.addresses[i] = was; say(e); }
+    const patch = patchOf("address", key, value), address = data?.addresses.find(a => a.email === email);
+    if (patch && current() && address) await saveField(address, key, patch, () => api.updateAddress(email, patch));
   }
   // (one of Spot in Your Mail's switches, with this phone's zone for the times Mail reads)
   async function saveSpot(key, on) {
@@ -81,7 +85,11 @@ export function openSettings(ctx, page = null) {
         : ui.skeleton("rows", 4));
       return;
     }
-    const remote = ui.row({ lead: { icon: "globe" }, title: "Remote Images", sub: "On this phone: pictures from the senders’ servers, shown without asking", trail: "switch", checked: remoteImages(), onChange: setRemoteImages });
+    const remote = ui.row({ lead: { icon: "globe" }, title: "Remote Images", sub: "On this phone: pictures from the senders’ servers, shown without asking", trail: "switch", checked: remoteImages(), onChange: on => {
+      if (!current() || setRemoteImages(on)) return;
+      remote.querySelector("input").checked = false;
+      fw.toast("Remote images are blocked for this session. Couldn’t save the setting on this device.");
+    } });
     remote.dataset.key = "remote-images";
     root.replaceChildren(
       group("Addresses", data.addresses.map((a) => {
@@ -116,13 +124,35 @@ export function openSettings(ctx, page = null) {
       const sig = el("textarea", { class: "ms-sig", rows: "4", "aria-label": `Signature for ${email}`, placeholder: data.signature ? `As every address’s: ${data.signature.split("\n")[0]}` : "None", data: { key: "signature" } });
       sig.value = a.signature || "";
       sig.addEventListener("change", () => saveAddress(email, "signature", sig.value));
-      const sort = ui.seg(SORT, a.category || "auto", (v) => saveAddress(email, "category", v), { label: "Sort into" });
+      const sort = ui.seg(SORT, a.category || "auto", async v => {
+        await saveAddress(email, "category", v);
+        if (current()) sort.set(a.category || "auto");
+      }, { label: "Sort into" });
       sort.dataset.key = "category";
       const sw = el("div", { class: "ms-swatches", role: "radiogroup", "aria-label": "Colour", data: { key: "color" } }, COLOURS.map((c) => {
         const b = el("button", { type: "button", role: "radio", class: "ms-swatch", "aria-label": cap(c), "aria-checked": String((a.color || "blue") === c), data: { colour: c } });
-        b.addEventListener("click", () => { for (const x of sw.children) x.setAttribute("aria-checked", String(x === b)); saveAddress(email, "color", c); });
+        b.addEventListener("click", async () => {
+          showColour(c);
+          await saveAddress(email, "color", c);
+          if (current()) showColour(a.color || "blue");
+        });
+        b.addEventListener("keydown", event => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const next = sw.children[(COLOURS.indexOf(c) + step + COLOURS.length) % COLOURS.length];
+          next.focus(); next.click();
+        });
         return b;
       }));
+      function showColour(value) {
+        for (const button of sw.children) {
+          const selected = button.dataset.colour === value;
+          button.setAttribute("aria-checked", String(selected));
+          button.tabIndex = selected ? 0 : -1;
+        }
+      }
+      showColour(a.color || "blue");
       pg.append(
         el("div", { class: "ms-head" }, el("b", { text: email }), el("span", { text: a.count ? `${a.count.toLocaleString("en-GB")} message${a.count === 1 ? "" : "s"}` : "No mail yet" })),
         el("label", { class: "ms-field" }, el("span", { text: "Name" }), name), note("The name people see on mail from this address."),
@@ -137,7 +167,12 @@ export function openSettings(ctx, page = null) {
   // ---- Unknown Addresses
   function unknown() {
     h.push({ page: "unknown", title: "Unknown Addresses", body: (pg) => {
-      const s = ui.seg([["keep", "Keep"], ["reject", "Turn Away"]], data.catchall === "reject" ? "reject" : "keep", (v) => saveSettings("catchall", v).then(main), { label: "Mail to other addresses" });
+      const s = ui.seg([["keep", "Keep"], ["reject", "Turn Away"]], data.catchall === "reject" ? "reject" : "keep", async v => {
+        await saveSettings("catchall", v);
+        if (!current()) return;
+        s.set(data.catchall === "reject" ? "reject" : "keep");
+        main();
+      }, { label: "Mail to other addresses" });
       s.dataset.key = "catchall";
       pg.append(s, note(`Mail to any other address @${data.domain || "inflite.ai"}: kept, it arrives in Mail; turned away, its sender hears it doesn’t exist.`));
     } });

@@ -63,3 +63,42 @@ test('Notes progress uses the editable list ahead of an old summary',async()=>{
  assert.equal(checklistState({doneCount:2,checkCount:3,checklist:[]}).total,0);
  assert.deepEqual(checklistState({checklist:[{done:true},{done:false}]}),{total:2,done:1,remaining:1});
 });
+test('Calendar converts edited dates in both directions and respects exclusive midnight across a leap day',async()=>{
+ const {allDayFields,timedFields}=await model;
+ const timed=['2028-02-28T21:45','2028-03-01T00:00'];
+ assert.deepEqual(allDayFields(...timed),['2028-02-28','2028-02-29']);
+ assert.deepEqual(timedFields('2028-02-28','2028-02-29',...timed),timed);
+ assert.deepEqual(timedFields('2028-12-30','2028-12-31',...timed),['2028-12-30T21:45','2029-01-01T00:00']);
+ assert.deepEqual(allDayFields('2028-07-01T12:00','2028-07-02T00:01'),['2028-07-01','2028-07-02']);
+ assert.deepEqual(timedFields('2028-07-01','2028-07-02','',''),['2028-07-01T09:00','2028-07-02T10:00']);
+ assert.deepEqual(allDayFields('',''),['','']);
+});
+test('People validates contacts before queueing a save or accepting a vCard preview',async()=>{
+ const {checkContact}=await model;
+ const {readFile}=require('node:fs/promises'),{resolve}=require('node:path'),{pathToFileURL}=require('node:url');
+ const source=(await readFile(resolve(__dirname,'../today/public/organise/import.js'),'utf8'))
+  .replace("import {operationId} from '/roof/system-client.js';","const operationId=()=>{throw Error('No writes before confirmation')};")
+  .replace("from './model.js'","from "+JSON.stringify(pathToFileURL(resolve(__dirname,'../today/public/organise/model.js')).href));
+ const {parseContacts}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ assert.throws(()=>checkContact({email:'a@localhost'}),/email/);
+ assert.throws(()=>checkContact({phone:'0123x789'}),/phone/);
+ const card=fields=>'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Example\r\n'+fields+'\r\nEND:VCARD\r\n';
+ const good=card('TEL;VALUE=uri:tel:+1 (555) 555-0100\r\nEMAIL:person@example.test');
+ const [person]=parseContacts(good);
+ assert.equal(person.email,'person@example.test');
+ assert.equal(person.phone,'+1 (555) 555-0100');
+ for(const field of ['TEL:0123x789','TEL:'+'0'.repeat(41),'EMAIL:user@<example>.test']){
+  assert.throws(()=>parseContacts(good+card(field)),/Contact 2.*(?:email|phone)/);
+ }
+});
+test('Calendar invitations include both dates and exported calendar lines escape every newline',async()=>{
+ const {eventRange}=await model;
+ const {eventICS}=await import('../today/public/organise/actions.js');
+ const allDay={allDay:true,startDate:'2028-12-30',endDate:'2029-01-02'};
+ const span=eventRange(allDay);
+ for(const d of ['2028-12-30','2029-01-01'])assert.ok(span.includes(new Date(d+'T12:00:00').toLocaleDateString()));
+ const overnight={start:Date.parse('2028-12-31T23:00'),end:Date.parse('2029-01-01T01:00')};
+ assert.match(eventRange(overnight),/2028.*2029/);
+ const text=eventICS({...allDay,id:'sample',title:'Sample',description:'Line 1\rLine 2\nLine 3\r\nLine 4'});
+ assert.ok(text.includes('DESCRIPTION:Line 1\\nLine 2\\nLine 3\\nLine 4\r\n'));
+});

@@ -15,13 +15,12 @@
 // Nothing from a message's body is here: cards are Meta (summary fields) drawn with textContent; pictures are blob: URLs
 // made only for logic.PICTURES, re-typed, used only in <img src> and revoked when the conversation goes.
 import { bodyFrame, listenFrames, themeAll } from "./bodyframe.js";
-import { STORAGE, privateJournal } from "./store.js";
+import { STORAGE, privateJournal, remoteImages } from "./store.js";
 import { MAIL, MAIL_PAGE } from "./api.js";
 
 const PICTURES = /^image\/(png|jpeg|gif|webp|avif|heic|bmp)$/;
 const isPic = (a) => PICTURES.test(String(a?.type || "").toLowerCase());
 const REPLY_DAYS = 14 * 864e5;
-const remoteOn = () => { try { return localStorage.getItem(STORAGE.remoteImages) === "1"; } catch (_) { return false; } };
 // the replies typed at the foot, one per conversation, kept a fortnight (app.js qrDrafts, 4775–4790)
 const thr = (r) => (r && r.thread ? { ...r.thread, messages: r.messages || r.thread.messages || [] } : r);
 
@@ -205,7 +204,7 @@ export function view(el, ctx) {
       E("span", { class: "mr-date", text: m.date ? logic.fmtListDate?.(m.date) || "" : "" }));
     if (!open) { dropFrame(m.id); c.body.replaceChildren(); c.files.replaceChildren(); c.filesFor = null; c.banner.hidden = true; return; }
     if (!cur.frames.has(m.id)) {
-      const f = bodyFrame(m, { theme: fw.theme(), images: remoteOn(), eager: early || m.id === store.get().thread.t?.messages?.[0]?.id });
+      const f = bodyFrame(m, { theme: fw.theme(), images: remoteImages(), eager: early || m.id === store.get().thread.t?.messages?.[0]?.id });
       cur.frames.set(m.id, f);
       // (no frame: the shell can't be had here; never the body itself, only the snippet and a way to Mail)
       c.body.replaceChildren(f?.el || E("div", { class: "mr-noframe" }, m.snippet ? E("p", { text: m.snippet }) : null,

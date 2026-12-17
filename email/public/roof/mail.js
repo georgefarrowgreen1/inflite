@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.29.4";
-export const NEWS = "Mail now asks for confirmation when you choose Delete Forever in a conversation.";
+export const BUILD = "2.29.5";
+export const NEWS = "Mail keeps replacement attachments and reports settings that could not be saved.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);

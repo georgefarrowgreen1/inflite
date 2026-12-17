@@ -14,7 +14,8 @@ const ac=new AbortController(),folder='a'.repeat(32),doc='b'.repeat(32),other='c
 const item=(id,name,patch={})=>({key:'drive:'+id,id,parentId:null,kind:'file',name,mime:'text/plain',size:4,status:'ready',version:1,...patch});
 const T=window.T={ownerCurrent:true,ac,folder,doc,reads:[],browse:[],saved:[],result:null,rows:[item(folder,'Trips',{kind:'folder',size:0}),item(doc,'Notes.txt'),item(other,'Photo.png',{mime:'image/png',size:8})]};
 const F=T.F={ui,signal:ac.signal,session:{view:{user:{id:'ann'}}}};F.sheet=createSheets(F);
-const service={subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},async browse(loc,options){T.browse.push({loc,query:options.query,cursor:options.cursor,foldersOnly:options.foldersOnly});let rows=T.rows.filter(r=>(r.parentId===loc.folderId)&&(!options.foldersOnly||r.kind==='folder')&&(!options.query||r.name.toLowerCase().includes(options.query.toLowerCase())));if(T.delayBrowse)await new Promise(r=>T.finishBrowse=r);const offset=options.cursor?Number(options.cursor.split(':')[1]):0;return{items:rows.slice(offset,offset+100),cursor:rows.length>offset+100?'1:'+(offset+100):null,folder:loc.folderId?{id:loc.folderId,name:'Trips'}:null,ancestors:[]};},async read(key,options){T.reads.push({key,version:options.version});if(T.delayRead)await new Promise(r=>T.finishRead=r);const row=T.rows.find(r=>r.key===key);return{file:new File(['data'],row.name,{type:row.mime}),item:row};},async save(file,options){T.saved.push({name:options.name,folderId:options.folderId,content:await file.text(),current:options.current()});if(T.delaySave)await new Promise(r=>T.finishSave=r);return{item:{id:'d'.repeat(32),name:options.name}};},async run(_,action,opts){if(action==='create-folder')T.rows.push(item('n'.repeat(32),opts.input.name,{kind:'folder',size:0,parentId:opts.input.parentId}));return{ok:true};}};
+const service={subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn)},async browse(loc,options){T.browse.push({loc,query:options.query,cursor:options.cursor,foldersOnly:options.foldersOnly});if(T.failBrowse)throw new Error('Folder unavailable');let rows=T.rows.filter(r=>(r.parentId===loc.folderId)&&(!options.foldersOnly||r.kind==='folder')&&(!options.query||r.name.toLowerCase().includes(options.query.toLowerCase())));if(T.delayBrowse)await new Promise(r=>T.finishBrowse=r);const offset=options.cursor?Number(options.cursor.split(':')[1]):0;return{items:rows.slice(offset,offset+100),cursor:rows.length>offset+100?'1:'+(offset+100):null,folder:loc.folderId?{id:loc.folderId,name:'Trips'}:null,ancestors:[]};},async read(key,options){T.reads.push({key,version:options.version});if(T.delayRead)await new Promise(r=>T.finishRead=r);const row=T.rows.find(r=>r.key===key);return{file:new File(['data'],row.name,{type:row.mime}),item:row};},async save(file,options){T.saved.push({name:options.name,folderId:options.folderId,content:await file.text(),current:options.current()});if(T.delaySave)await new Promise(r=>T.finishSave=r);return{item:{id:'d'.repeat(32),name:options.name}};},async run(_,action,opts){if(action==='create-folder')T.rows.push(item('n'.repeat(32),opts.input.name,{kind:'folder',size:0,parentId:opts.input.parentId}));return{ok:true};}};
+T.uploads=[];service.transfers=()=>[];service.upload=async(files,{folderId})=>T.uploads.push(folderId);
 T.emit=event=>{for(const listener of listeners)listener(event)};T.dialogs=createFilesDialogs(F,{service});T.sdk=T.dialogs.forApp('mail',{current:()=>T.ownerCurrent});
 T.open=options=>{T.result=null;T.promise=T.sdk.open(options||{multiple:true}).then(files=>T.result=files?.map(file=>({name:file.name,size:file.size}))||null);};
 document.getElementById('open').onclick=()=>T.open();document.getElementById('save').onclick=()=>{T.result=null;T.promise=T.sdk.save(new File(['actual export'],'Export.csv',{type:'text/csv'})).then(result=>T.result=result);};
@@ -121,4 +122,60 @@ test('sheet keyboard navigation respects text composition, rich text and exclude
   await dialog.waitFor({state:'detached'});
   await t.clean();
  }finally{await t.ctx.close()}
+});
+
+test('a failed folder change blocks Save by click and Enter until the destination loads', async () => {
+ const t=await open(375);
+ try {
+  const {page}=t;
+  await page.locator('#save').click();
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const folder=button('Open folder Trips');
+  await folder.waitFor();
+  await page.evaluate(()=>{T.failBrowse=true});
+  await folder.click();
+  await button('Try again').waitFor();
+  assert.equal(await button('Save here').isDisabled(),true);
+  assert.equal(await button('New folder').isDisabled(),true);
+  const name=page.getByRole('textbox',{name:'File name'});
+  await name.fill('Route.csv');
+  await name.press('Enter');
+  assert.equal(await page.evaluate(()=>T.saved.length),0);
+  await page.evaluate(()=>{T.failBrowse=false});
+  await button('Try again').press('Enter');
+  await page.getByText('Trips',{exact:true}).waitFor();
+  assert.equal(await name.evaluate(node=>node===document.activeElement),true);
+  await name.press('Enter');
+  await page.evaluate(()=>T.promise);
+  assert.deepEqual(await page.evaluate(()=>T.saved.map(s=>[s.name,s.folderId])),[['Route.csv','a'.repeat(32)]]);
+  await t.clean();
+ } finally {await t.ctx.close()}
+});
+
+test('a failed refresh clears unseen file selections even after retry', async () => {
+ const t=await open();
+ try {
+  const {page}=t;
+  await page.locator('#open').click();
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const notes=button('Select Notes.txt');
+  await notes.click();
+  assert.equal(await button('Open').isEnabled(),true);
+  await page.evaluate(()=>{T.failBrowse=true; T.emit({kind:'resources',source:{kind:'drive'}})});
+  await button('Try again').waitFor();
+  assert.equal(await button('Open').isDisabled(),true);
+  const upload=button('Upload to Drive');
+  await upload.waitFor();
+  assert.equal(await upload.isDisabled(),true);
+  await page.locator('.ifd-tools input[type=file]').setInputFiles({name:'Test.txt',mimeType:'text/plain',buffer:Buffer.from('test')});
+  assert.deepEqual(await page.evaluate(()=>T.uploads),[]);
+  await page.evaluate(()=>{T.failBrowse=false});
+  await button('Try again').click();
+  await notes.waitFor();
+  assert.equal(await upload.isEnabled(),true);
+  assert.equal(await notes.getAttribute('aria-pressed'),'false');
+  assert.equal(await button('Open').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>T.reads.length),0);
+  await t.clean();
+ } finally {await t.ctx.close()}
 });

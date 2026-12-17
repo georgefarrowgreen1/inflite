@@ -263,7 +263,7 @@ export function review(F, host, app, spec) {
 
 async function ridePlan(F,host,day,signal) {
   const [{verifiedReads},{trainingOptions,briefWeather,readApp},{timeOptions}]=await Promise.all([
-    import('../hive/roof/day-insights.js'),import('../hive/roof/local-answers.js'),import('/organise/releases/4.38.1/model.js')
+    import('../hive/roof/day-insights.js'),import('../hive/roof/local-answers.js'),import('/organise/releases/4.38.2/model.js')
   ]);
   signal.throwIfAborted();
   const range=rangeFor(day),api=verifiedReads(F.session.view.user.id,signal);

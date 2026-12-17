@@ -40,6 +40,8 @@ export function createFilesDialogs(F, { service } = {}) {
       let searchTimer = 0, composing = false;
       let closed = false, loading = false, committing = false, episode = 0, listingRead = null, folderId = null, query = "", page = 0, cursors = [null], answer = null, handle;
       const current = () => !closed && !controller.signal.aborted && permitted(requester, options);
+      const available = () => !!answer && !loading && !committing;
+      let upload;
       const lease = () => ({ current, signal: controller.signal, destination: requester.destination });
       const status = el("p", { class: "ifd-status", role: "status", "aria-live": "polite" });
       const path = el("nav", { class: "ifd-path", "aria-label": "Folder path" });
@@ -56,7 +58,9 @@ export function createFilesDialogs(F, { service } = {}) {
       const body = el("div", { class: "ifd" }, path, controls, saving ? el("label", { class: "ifd-name" }, el("span", { text: "File name" }), name) : null, list, status, pager);
       if (mode === 'open' && service.upload && service.transfers) {
         import('./upload-parts.js').then(({addPickerUploads}) => {
-          if (current()) addPickerUploads(F, service, { controls, list, folder:()=>folderId, current, maxBytes, multiple, signal:controller.signal });
+          if (!current()) return;
+          upload = addPickerUploads(F, service, { controls, list, folder:()=>folderId, current, available, maxBytes, multiple, signal:controller.signal });
+          ready();
         }).catch(() => {});
       }
       const job = { cancel: () => finish(null) }; pending = job;
@@ -69,8 +73,9 @@ export function createFilesDialogs(F, { service } = {}) {
       }
       subscriptions.push(watchAbort(requester, options, job.cancel));
       const ready = () => {
-        choose.disabled = loading || committing || (saving ? !validSaveName(name.value) : !selection.size);
-        search.disabled = committing; name.disabled = committing; newFolder.disabled = loading || committing || !!query;
+        choose.disabled = !available() || (saving ? !validSaveName(name.value) : !selection.size);
+        search.disabled = committing; name.disabled = committing; newFolder.disabled = !available() || !!query;
+        if (upload) upload.disabled = !available();
         previous.disabled = loading || committing || page === 0; next.disabled = loading || committing || !answer?.cursor;
         list.setAttribute("aria-busy", String(loading));
         for (const button of list.querySelectorAll("button")) { button.disabled = button.dataset.eligible === "no"; button.setAttribute("aria-disabled", String(loading || committing || button.disabled)); }
@@ -82,7 +87,7 @@ export function createFilesDialogs(F, { service } = {}) {
         selection.clear(); refresh();
       }
       function selected(item) {
-        if (!current() || loading || committing) return;
+        if (!current() || !available()) return;
         if (item.kind === "folder") return navigate(item.id);
         if (!acceptsFile(item, accept) || item.status !== "ready" || item.size > maxBytes) return;
         if (selection.has(item.key)) selection.delete(item.key);
@@ -93,17 +98,24 @@ export function createFilesDialogs(F, { service } = {}) {
         }
         draw();
       }
-      function draw() {
-        const focused = list.contains(document.activeElement) ? document.activeElement?.dataset?.fileKey : null;
+      function drawPath() {
         const root = F.ui.btn("My Drive", { small: true, run: () => navigate(null) });
         path.replaceChildren(root, ...(answer?.ancestors || []).map(item => F.ui.btn(item.name, { small: true, run: () => navigate(item.id) })), ...(folderId ? [el("span", { "aria-current": "page", text: text(answer?.folder?.name || "Folder") })] : []));
+      }
+      function draw() {
+        const restoreFocus = list.contains(document.activeElement);
+        const focused = restoreFocus && document.activeElement.dataset.fileKey;
+        drawPath();
         list.replaceChildren(...(answer?.items || []).map(item => {
           const eligible = item.kind === "folder" || !saving && item.status === "ready" && acceptsFile(item, accept) && item.size <= maxBytes;
           const button = el("button", { type: "button", class: "ifd-entry", data: { fileKey: item.key, eligible: eligible ? "yes" : "no" }, disabled: !eligible, "aria-disabled": String(!eligible || loading || committing), "aria-label": `${item.kind === "folder" ? "Open folder" : "Select"} ${text(item.name, 255)}`, ...(item.kind !== "folder" ? { "aria-pressed": String(selection.has(item.key)) } : {}), on: { click: () => selected(item) } }, F.ui.icon(item.kind === "folder" ? "folder" : "file"), el("span", {}, el("b", { text: text(item.name, 255) }), el("small", { text: item.kind === "folder" ? "Folder" : item.status !== "ready" ? "Uploading…" : fileSize(item.size, "") })), selection.has(item.key) ? F.ui.icon("check") : null);
           return el("div", { role: "listitem" }, button);
         }));
         ready();
-        if (focused) list.querySelector(`[data-file-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+        if (restoreFocus) {
+          const same = focused && list.querySelector(`[data-file-key="${CSS.escape(focused)}"]:enabled`);
+          (same || list.querySelector("button:enabled") || (saving ? name : search)).focus({ preventScroll: true });
+        }
       }
       async function refresh() {
         clearTimeout(searchTimer);
@@ -122,11 +134,17 @@ export function createFilesDialogs(F, { service } = {}) {
         } catch (error) {
           if (!current() || mine !== episode) return;
           if (error?.status === 409 && page > 0) { page = 0; cursors = [null]; return refresh(); }
-          loading = false; status.textContent = text(error?.message, 240) || "Files couldn’t load. Try again."; answer = null; list.replaceChildren(F.ui.btn("Try again", { run: refresh })); ready();
+          // A failed navigation can leave folderId pointing somewhere the user has never seen.
+          const restoreFocus = list.contains(document.activeElement);
+          loading = false; answer = null; selection.clear(); drawPath();
+          status.textContent = text(error?.message, 240) || "Files couldn’t load. Try again.";
+          const retry = F.ui.btn("Try again", { run: refresh });
+          list.replaceChildren(el("div", { role: "listitem" }, retry)); ready();
+          if (restoreFocus) retry.focus();
         } finally { controller.signal.removeEventListener("abort", stop); }
       }
       async function commit() {
-        if (!current() || loading || committing || saving && !validSaveName(name.value) || !saving && !selection.size) return;
+        if (!current() || !available() || saving && !validSaveName(name.value) || !saving && !selection.size) return;
         committing = true; ready(); status.textContent = saving ? "Saving…" : "Opening…";
         try {
           if (saving) {
@@ -150,11 +168,12 @@ export function createFilesDialogs(F, { service } = {}) {
         }
       }
       async function createFolder() {
-        if (!current() || loading || committing || query) return;
+        if (!current() || !available() || query) return;
         const field = el("input", { type: "text", "aria-label": "Folder name", maxlength: 255, autocomplete: "off" });
         const message = el("p", { role: "status" }); let dialog;
         const create = F.ui.btn("Create folder", { primary: true, run: async () => {
           if (!current() || !validSaveName(field.value)) { message.textContent = "Enter a folder name."; return; }
+          if (!available()) { message.textContent = "Wait for the folder to load, or go back and try again."; return; }
           create.disabled = true;
           try { const result = await service.run(null, "create-folder", { input: { name: field.value, parentId: folderId }, ...lease() }); if (!current()) return; if (result?.ok === false) throw new Error(result.error); dialog.now(); refresh(); }
           catch (error) { if (current()) { message.textContent = text(error?.message, 240) || "The folder couldn’t be created."; create.disabled = false; } }

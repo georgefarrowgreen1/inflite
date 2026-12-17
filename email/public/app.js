@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.29.4";
+  const BUILD = "2.29.5";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail now asks for confirmation when you choose Delete Forever in a conversation.";
+  const NEWS = "Mail keeps replacement attachments and reports settings that could not be saved.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

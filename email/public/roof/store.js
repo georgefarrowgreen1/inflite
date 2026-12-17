@@ -12,6 +12,34 @@
 export const KEYS = ["access", "me", "counts", "version", "offline", "updatedAt", "lens", "filter", "address", "box", "query", "list", "threadId", "thread", "layout", "compose", "sending", "outbox"];
 export const STORAGE = { replies: "mail:replies:v1", unsent: "mail:unsent:v1", outbox: "mail:outbox:v1", owner: "mail:owner", remoteImages: "mail:remote-images", lens: "mail:lens" };
 
+// The settings switch and new message frames must agree, even on a device
+// whose storage can still be read but no longer accepts writes.
+let blockRemote = false;
+export function remoteImages() {
+  try { return !blockRemote && localStorage.getItem(STORAGE.remoteImages) === "1"; }
+  catch { return false; }
+}
+export function setRemoteImages(on) {
+  try {
+    if (on) localStorage.setItem(STORAGE.remoteImages, "1");
+    else localStorage.removeItem(STORAGE.remoteImages);
+    blockRemote = (localStorage.getItem(STORAGE.remoteImages) === "1") !== on;
+  } catch { blockRemote = true; }
+  return !blockRemote;
+}
+
+// Replacing a file can leave every piece of metadata unchanged. Compare immutable
+// File objects by identity in memory without reading their bytes or retaining them.
+const localFiles = new WeakMap();
+let nextFileId = 0;
+export function draftAttachmentKey(file) {
+  if (file?.draftFile != null) return ["draft", file.draftFile];
+  if (file?.ref != null) return ["ref", file.ref];
+  if (typeof file?.arrayBuffer !== "function") return null;
+  if (!localFiles.has(file)) localFiles.set(file, ++nextFileId);
+  return ["local", localFiles.get(file)];
+}
+
 export function workspaceSummary(state, canRead, localDraft) {
   const counts = canRead ? state.counts : null;
   const outbox = state.outbox || [];

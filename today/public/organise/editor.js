@@ -1,5 +1,5 @@
 import {createSystemClient,operationId} from '/roof/system-client.js';
-import {addDays,localDay,localInput,parseLocal,zone,pathOf,checkEventRange} from './model.js';
+import {addDays,localDay,localInput,parseLocal,zone,pathOf,checkEventRange,allDayFields,timedFields,checkContact} from './model.js';
 
 // The handoff is consumed before opening this review. Its delivery lease ends
 // when the app opens; the review belongs to this account and native app episode.
@@ -172,9 +172,23 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  if(kind==='people'){if(chat)form.append(el('p',{class:'org-muted',text:'These details are private to your InFlite account.'}));organisation=field('Organisation','text',value.organisation,160);email=field('Email','email',value.email,254);email.autocomplete='email';phone=field('Phone','tel',value.phone,40);phone.autocomplete='tel';text=field('Contact notes','textarea',value.details,4000);}
  if(kind==='calendar'){
   description=field('Description','textarea',value.description,4000);allDay=el('input',{type:'checkbox',checked:value.allDay,'aria-label':'All-day event'});form.append(el('label',{class:'org-check'},allDay,el('span',{text:'All day'})));
-  const first=value.allDay?value.startDate:localDay(value.start),last=value.allDay?value.endDate:addDays(first,1);
-  start=field('Starts','datetime-local',value.startLocal??localInput(value.start??new Date(first+'T09:00:00').getTime()));end=field('Ends','datetime-local',value.endLocal??localInput(value.end??new Date(first+'T10:00:00').getTime()));startDate=field('First day','date',value.firstDay??first);endDate=field('Last day','date',value.lastDay??addDays(last,-1));
-  form.append(description.closest('label'));form.append(el('p',{class:'org-muted',text:'Times shown in '+zone()+'. All-day dates stay on the selected days.'}));const dates=()=>{start.closest('label').hidden=end.closest('label').hidden=allDay.checked;startDate.closest('label').hidden=endDate.closest('label').hidden=!allDay.checked};allDay.addEventListener('change',dates);dates();
+  const first=value.firstDay??(value.allDay?value.startDate:localDay(value.start));
+  const last=value.lastDay??(value.allDay?addDays(value.endDate,-1):first);
+  start=field('Starts','datetime-local',value.startLocal??(value.allDay?first+'T09:00':localInput(value.start)));
+  end=field('Ends','datetime-local',value.endLocal??(value.allDay?last+'T10:00':localInput(value.end)));
+  startDate=field('First day','date',first);
+  endDate=field('Last day','date',last);
+  form.append(description.closest('label'),el('p',{class:'org-muted',text:'Times shown in '+zone()+'. All-day dates stay on the selected days.'}));
+  function dates(){
+   for(const field of [start,end])field.disabled=field.closest('label').hidden=allDay.checked;
+   for(const field of [startDate,endDate])field.disabled=field.closest('label').hidden=!allDay.checked;
+  }
+  allDay.addEventListener('change',()=>{
+   if(allDay.checked)[startDate.value,endDate.value]=allDayFields(start.value,end.value);
+   else [start.value,end.value]=timedFields(startDate.value,endDate.value,start.value,end.value);
+   dates();
+  });
+  dates();
  }
  const linksBox=el('div',{class:'org-links'});form.append(el('div',{class:'org-toolbar'},el('h3',{text:'Linked items'}),button('Link an item',async()=>{const selected=await linkPicker();if(!live()||!selected)return;if(links.length>=12)throw Error('Link up to twelve items.');const {title,...ref}=selected;if(title)labels.set(ref.app+':'+ref.id,title);if(!links.some(r=>JSON.stringify(r)===JSON.stringify(ref)))links.push(ref);paintLinks();changed()})),linksBox);paintLinks();
  function updateChecks(){
@@ -206,7 +220,13 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
     c.done=checkbox.checked;updateChecks();changed();
     if(hideDone&&c.done)focusItem(index+1);
    });
-   input.addEventListener('input',()=>{c.text=input.value;changed()});
+   input.setAttribute('aria-description','Item '+(index+1)+' of '+checklist.length);
+   function updateLabels(){
+    const item='checklist item '+(index+1)+(c.text.trim()?' · '+c.text.trim():'');
+    checkbox.setAttribute('aria-label','Complete '+item);
+    remove.setAttribute('aria-label','Remove '+item);
+   }
+   input.addEventListener('input',()=>{c.text=input.value;updateLabels();changed()});
    input.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();insertItem(index+1)}
    });
@@ -226,13 +246,14 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
    const remove=ui.iconBtn('x',{label:'Remove checklist item',run:()=>{
     checklist.splice(index,1);paintChecks();changed();focusItem(index);
     F.toast('Item removed',{action:{label:'Undo',run:()=>{
-     if(!live()||!checks.isConnected)return;
+     if(!live()||!checks.isConnected||checklist.includes(c))return;
      if(checklist.length>=200){message.textContent='Use up to 200 items.';return}
      const position=Math.min(index,checklist.length);
      checklist.splice(position,0,c);paintChecks();changed();focusItem(position);
     }}});
    }});
-   checks.append(el('div',{class:'org-check-row'},checkbox,input,remove));
+   updateLabels();
+   checks.append(el('div',{class:'org-check-row'},el('label',{class:'org-check-hit'},checkbox),input,remove));
   });
   updateChecks();
  }
@@ -251,6 +272,7 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
   }
   const data=read();
   if(kind==='calendar')checkEventRange(data);
+  if(kind==='people')checkContact(data);
   return data;
  }
  async function save(){if(!live()||!dirty)return;clearTimeout(timer);const payload=checkedValue(),epoch=editEpoch;await store.save(id,payload,{version:editorBase.version,editorBase});if(kind!=='notes'){if(epoch===editEpoch)await store.dropForm(id);else await keepForm()}if(live()){dirty=epoch!==editEpoch;saveFailed=false;message.textContent='';onSaved();status();if(kind!=='notes'&&!dirty)setEditing(false)}}
@@ -375,7 +397,7 @@ export function createEditor({F,kind,id,value,store,detail,home,onSaved,exportVa
  const footer=el('div',{class:'org-toolbar org-editor-footer'},share,button('Save a copy to Files',()=>{if(!title.value.trim())throw Error('Add a title first.');return exportValue({...read(),id})}),remove);
  const extra=el('details',{class:kind==='people'?'org-extra org-people-extra':'org-extra'},el('summary',{text:kind==='notes'?'Linked items & actions':'More actions'}));
  if(kind==='notes'){const linksHead=linksBox.previousElementSibling;extra.append(linksHead,linksBox)}extra.append(footer);
- detail.replaceChildren(...[tools,profile,form,message,recovery,kind==='calendar'?button('Prepare invitation',()=>prepareInvitation({...read(),id})):null,extra].filter(Boolean));
+ detail.replaceChildren(...[tools,profile,form,message,recovery,kind==='calendar'?button('Prepare invitation',()=>prepareInvitation({...checkedValue(),id})):null,extra].filter(Boolean));
  if(kind==='calendar'&&links.some(r=>r.app==='fitness'&&/^r-[\w-]{8,64}$/.test(r.id||''))&&F.workspace?.watchesCalendarEvent) {
   F.workspace.watchesCalendarEvent(id).then(matched=>{
    if(matched&&live()&&detail.contains(extra))
