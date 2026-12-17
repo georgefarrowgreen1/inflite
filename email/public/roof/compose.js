@@ -22,7 +22,7 @@
 //   tried again on "online". A draft's own files ({ i }, from api.draft) are listed with every save, so it keeps them.
 // A quoteOld draft: its quote key is left out of every save here (Mail keeps the quote it has); only Send, after
 //   "Send Without the Quoted Text?", sends quote: null.
-import { STORAGE, CAP } from "./store.js";
+import { STORAGE, CAP, draftAttachmentKey } from "./store.js";
 import { MAIL, MAIL_PAGE } from "./api.js";
 
 const MAX = 20 * 1024 * 1024;
@@ -121,7 +121,7 @@ export function openCompose(ctx, init = {}) {
   const loading = !restoring && !!c.draftId && !init.to && !init.cc && !init.bcc && !init.subject && !init.text;
   const blank = !c.draftId && !c.quote && !c.quoteOld && !c.subject && !c.text && !c.files.length && !LISTS.some((k) => c[k].length);
   if (!c.draftId && (!c.text || init.quickSelection)) { const s = sigFor(c.from); if (s) c.text += `\n\n${s}`; }
-  const sigOf = (draft = c) => JSON.stringify([fieldsOf(draft), draft.files.map((f) => (isFile(f) ? `${f.name}:${f.size}` : f?.draftFile || f?.ref))]);
+  const sigOf = (draft = c) => JSON.stringify([fieldsOf(draft), draft.files.map(draftAttachmentKey)]);
   let snap = init.quickSelection && init.text ? null : sigOf(), saved = null, ended = null, keepT = 0, h = null, sending = false, wrote = false, off = null;
   const dirty = () => sigOf() !== snap;
   // (an earlier compose's words still only on this phone: this one never writes over them while they're there)

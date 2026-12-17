@@ -13,7 +13,7 @@ const EVENTS = {
   'password-checked': 'Password breach check completed', signup: 'Account created', reset: 'Password reset'
 };
 const time = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const date = value => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const date = value => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
 const short = value => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export async function createSecurityModule(F, options = {}) {
@@ -23,7 +23,15 @@ export async function createSecurityModule(F, options = {}) {
   const { el } = ui;
   await loadStyles('/roof/security-module.css');
   if (!live()) return null;
-  let opened, detailHost;
+  let opened, detailHost, refreshActive;
+
+  // A dismissed editor can cancel confirmation, but cannot undo a submitted write.
+  // Re-read the active overview even if a reply is lost or the sheet was reopened.
+  async function update(action, method, body, current) {
+    if (!live() || !current()) return false;
+    try { await client.request(action, { method, body }); return true; }
+    finally { if (live()) await refreshActive?.(); }
+  }
 
   const run = action => () => Promise.resolve().then(action).catch(error => {
     if (live() && error.name !== 'AbortError') F.toast(error.message);
@@ -90,20 +98,22 @@ export async function createSecurityModule(F, options = {}) {
   function confirm({ title, copy, action, target, commit }) {
     if (!live()) return;
     let busy = false;
+    // The close animation starts before the sheet handle reports closed.
+    const current = () => live() && !h.closed && !h.el.classList.contains('closing');
     const say = el('p', { class: 'sm-status', role: 'status' });
     const body = el('div', { class: 'security-module sm-detail' }, note(copy), say);
     const save = btn('Confirm', async () => {
-      if (busy || !live() || h.closed) return;
+      if (busy || !current()) return;
       busy = true;
       save.disabled = true;
       h.setBusy(true);
       try {
-        const proof = await client.request('confirmation', { method: 'POST', body: { action, target }, current: () => !h.closed });
-        if (!live() || h.closed) return;
-        await commit(proof.token, () => !h.closed);
-        if (live() && !h.closed) h.now();
+        const proof = await client.request('confirmation', { method: 'POST', body: { action, target }, current });
+        if (!current()) return;
+        await commit(proof.token, current);
+        if (current()) h.now();
       } catch (error) {
-        if (!live() || h.closed) return;
+        if (!current()) return;
         h.setBusy(false);
         if (error.field === 'reauth') reauth(body, say);
         else say.textContent = error.message;
@@ -117,22 +127,19 @@ export async function createSecurityModule(F, options = {}) {
     return h;
   }
 
-  function permission(p, refresh) {
+  function permission(p) {
     let busy = false;
     const say = el('p', { class: 'sm-status', role: 'status' });
     const body = el('div', { class: 'security-module sm-detail' }, el('h2', { text: p.title }), note(p.detail), say);
     async function save(mode, ticket, current = () => !h.closed) {
-      if (!live() || !current()) return;
-      await client.request('permission', {
-        method: 'PUT', body: { key: p.key, mode, version: p.version, ...(ticket ? { ticket } : {}) }, current
-      });
-      if (!live() || !current()) return;
-      await refresh();
-      if (!live() || !current()) return;
+      const saved = await update('permission', 'PUT', {
+        key: p.key, mode, version: p.version, ...(ticket ? { ticket } : {})
+      }, current);
+      if (!saved || !live() || h.closed) return;
       h.now();
       requestAnimationFrame(() => {
         if (live() && opened && !opened.closed && F.sheet.top()?.el === opened.el) {
-          [...opened.el.querySelectorAll('[data-permission]')].find(node => node.dataset.permission === p.key)?.querySelector('button')?.focus({ preventScroll: true });
+          opened.el.querySelector('[data-sm-action="permission-' + CSS.escape(p.key) + '"]')?.focus({ preventScroll: true });
         }
       });
       F.toast('Permission updated');
@@ -237,10 +244,8 @@ export async function createSecurityModule(F, options = {}) {
           copy: session ? session.label + ' will need to sign in again. Downloaded copies remain on that device.'
             : 'This session stays signed in. Other devices will need to sign in again. Downloaded copies remain on those devices. A pending email change will be cancelled.',
           action: 'sessions-revoke', target: session?.id || 'others',
-          async commit(ticket, stillOpen) {
-            await client.request('sessions/revoke', { method: 'POST', body: { target: session?.id || 'others', ticket }, current: stillOpen });
-            if (current() && stillOpen()) await refresh();
-          }
+          commit: (ticket, stillOpen) => update('sessions/revoke', 'POST',
+            { target: session?.id || 'others', ticket }, () => current() && stillOpen())
         });
       }
       for (const session of summary.sessions) {
@@ -322,8 +327,11 @@ export async function createSecurityModule(F, options = {}) {
         (app === 'calendar' && p.key === 'calendar.subscription') || p.key === 'files.transfer.' + app);
       if (!applicable.length) content.append(ui.empty({ title: 'No extra permissions', body: 'This app uses your existing account and record ownership checks.' }));
       for (const p of applicable) {
+        const change = btn('Change', () => permission(p), { small: true });
+        change.dataset.smAction = 'permission-' + p.key;
+        change.setAttribute('aria-description', p.title);
         const section = card(p.title, note(p.detail), row(MODES[p.mode], p.inherited ? 'Default setting' : 'Changed ' + date(p.updatedAt),
-          btn('Change', () => permission(p, refresh), { small: true }), 'link'));
+          change, 'link'));
         section.dataset.mode = p.mode;
         section.dataset.permission = p.key;
         content.append(section);
@@ -332,7 +340,7 @@ export async function createSecurityModule(F, options = {}) {
       content.append(card('Connections',
         options.calendars && setting('Connected calendars', 'calendar', options.calendars),
         setting('Fitness settings', 'link', '/fitness/#settings')));
-      content.append(note('Revoking access applies to future use. Copies already shared stay with the recipient.'));
+      content.append(note('Revoking access stops future sharing. Recipients keep prior copies.'));
     }
 
     function activity() {
@@ -351,7 +359,7 @@ export async function createSecurityModule(F, options = {}) {
           [new Date(event.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), event.app, event.device].filter(Boolean).join(' · '),
           null, 'clock'));
       }
-      content.append(note('Activity is kept for 30 days. Entries record the type of action taken.'));
+      content.append(note('Activity is kept for 30 days.'));
     }
 
     function paint(animate = false, top = content.scrollTop) {
@@ -375,7 +383,9 @@ export async function createSecurityModule(F, options = {}) {
       motion?.cancel();
       summary = null;
       opened = null;
+      refreshActive = null;
     } });
+    refreshActive = refresh;
     refresh();
     return h;
   }

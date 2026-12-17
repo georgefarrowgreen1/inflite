@@ -965,17 +965,72 @@ test('a second touch cancels section swiping instead of navigating during pinch 
   } finally { await ctx.close(); }
 });
 
-test('page zoom is blocked and control variants share sizes, focus and disabled states', async () => {
+test('offline Settings in another tab survive discard and a delayed sync never replays a discarded edit', async () => {
+  const ctx=await browser.newContext();
+  try {
+    const page=await ctx.newPage();
+    await page.route('**/settings-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+    await page.goto(origin+'/settings-fixture');
+    await page.evaluate(async () => {
+      const {settingsService,pendingKey} = await import('/settings-service.js');
+      const id='0123456789abcdef0123456789abcdef';
+      const openTab=()=>settingsService({signal:new AbortController().signal,
+        session:{view:{user:{id}},apps:{weather:true,fitness:true}}});
+      window.tabs=[openTab(),openTab()];
+      window.marker=pendingKey(id);
+      window.weatherEdit={key:'wind',scope:'override',value:'kn',revision:2};
+    });
+    await ctx.setOffline(true);
+    await page.waitForFunction(()=>!navigator.onLine);
+    const marker=await page.evaluate(async()=>{
+      const [one,two]=window.tabs;
+      await one.save('weather',window.weatherEdit);
+      await two.save('fitness',{key:'distance',scope:'override',value:'imperial',revision:2});
+      await two.discard('fitness');
+      return localStorage.getItem(window.marker);
+    });
+    assert.equal(marker,'1','another tab still has a change to sync');
+    // Hold both tabs at the revision read, then discard the queued edit.
+    const writes=[];
+    let unblock;
+    const wait=new Promise(resolve=>unblock=resolve);
+    let requests=0;
+    let bothReady;
+    const received=new Promise(resolve=>bothReady=resolve);
+    await page.route('**/account/api/account/settings/weather',async route=>{
+      if(route.request().method()==='PATCH')writes.push(route.request().postDataJSON());
+      else if(++requests===2)bothReady();
+      await wait;
+      const values={wind:'mph',temp:'c',precip:'mm',clock:'24',pressure:'hpa'};
+      await route.fulfill({json:{id:'0123456789abcdef0123456789abcdef',app:'weather',
+        contract:2,revision:2,defaults:values,values,overrides:{},options:{tune:true}}});
+    });
+    try {
+      await ctx.setOffline(false);
+      await page.waitForFunction(()=>navigator.onLine);
+      await page.evaluate(()=>{window.synced=Promise.all(window.tabs.map(tab=>tab.resume()));});
+      await Promise.race([received,page.waitForTimeout(5000)]);
+      assert.equal(requests,2);
+      await page.evaluate(()=>window.tabs[0].discard('weather'));
+    } finally {unblock();}
+    await page.evaluate(()=>window.synced);
+    assert.deepEqual(writes,[]);
+    assert.equal(await page.evaluate(()=>localStorage.getItem(window.marker)),null);
+    assert.equal(await page.evaluate(()=>window.tabs.some(t=>t.pending('weather'))),false);
+  } finally {await ctx.close();}
+});
+
+test('page zoom is available and control variants share sizes, focus and disabled states', async () => {
   const { ctx, page } = await open({ signedIn: false });
   try {
     const viewport = await page.locator('meta[name=viewport]').getAttribute('content');
-    assert.match(viewport, /maximum-scale=1/);
-    assert.match(viewport, /user-scalable=no/);
+    assert.doesNotMatch(viewport, /maximum-scale\s*=/i);
+    assert.doesNotMatch(viewport, /user-scalable\s*=\s*(no|0)/i);
     const zoomEvents = await page.evaluate(() => ['gesturestart', 'gesturechange', 'gestureend'].map(type => {
       const event = new Event(type, { bubbles: true, cancelable: true });
       return document.dispatchEvent(event);
     }));
-    assert.deepEqual(zoomEvents, [false, false, false], 'the shared early guard cancels browser pinch gestures');
+    assert.deepEqual(zoomEvents, [true, true, true], 'browser pinch gestures reach the page');
     const controls = await page.evaluate(async () => {
       const { btn, sw } = await import('/roof/ui.js');
       const host = document.querySelector('#out'), pill = document.createElement('button');
@@ -989,7 +1044,7 @@ test('page zoom is blocked and control variants share sizes, focus and disabled 
     });
     assert.deepEqual(controls.pill, controls.button);
     assert.equal(controls.button.h, '44px'); assert.equal(controls.disabled, '0.5');
-    assert.equal(controls.outline, 'solid'); assert.equal(controls.touch, 'pan-x pan-y');
+    assert.equal(controls.outline, 'solid'); assert.equal(controls.touch, 'manipulation');
     const input = page.getByRole('switch', { name: 'Sample setting' });
     await input.focus(); await page.keyboard.press('Space'); assert.equal(await input.isChecked(), true);
   } finally { await ctx.close(); }
@@ -1128,6 +1183,40 @@ test('secondary 401s and worker sign-out hints keep the current screen until the
     assert.equal(await page.evaluate(() => localStorage.getItem('today:session')), null);
     assert.deepEqual(errors, []);
   } finally { release(); await ctx.close(); }
+});
+
+for (const cachedOther of [false,true]) test('a session hint confirmed as a different account retires the previous private screen, other tab cached = '+cachedOther, async () => {
+  let switched=false;
+  const {ctx,page,errors}=await open({intercept:async(route,{url,view})=>{
+    if(!switched || url.pathname!=='/api/session')return false;
+    await route.fulfill({json:{...view,signedIn:true,user:{...view.user,id:'other-owner'}}});
+    return true;
+  }});
+  try {
+    assert.ok(await page.locator('#in').isVisible());
+    assert.ok(await page.evaluate(()=>localStorage.getItem('today:session')));
+    const shared=await page.evaluate(cachedOther=>{
+      const values={
+        'mail:unsent:v1':JSON.stringify({v:1,owner:'other-owner',draft:'New account draft'}),
+        'ifl:offline:v1:other-owner':'1',
+        'fitness:files':'other-account-files'
+      };
+      if(cachedOther)values['today:session']=JSON.stringify({id:'other-owner'});
+      for(const [key,value] of Object.entries(values))localStorage.setItem(key,value);
+      return values;
+    },cachedOther);
+    switched=true;
+    const checked=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/session');
+    await page.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{ifl:'signedout'}})));
+    await checked;
+    await page.locator('#out:not([hidden]) #signin').waitFor({timeout:5000});
+    assert.equal(await page.locator('#in').isVisible(),false);
+    const kept=await page.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),Object.keys(shared));
+    assert.deepEqual(kept,shared);
+    if(!cachedOther)assert.equal(await page.evaluate(()=>localStorage.getItem('today:session')),null);
+    assert.equal(await page.locator('#top,#trip,#rest,#you').evaluateAll(els=>els.some(el=>el.childElementCount)),false);
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
 });
 
 test('failure to verify a secondary 401 preserves the already authenticated session and its cache', async () => {
@@ -4279,6 +4368,7 @@ test('an unconfirmed sign-out keeps this account usable and the same control can
   let attempts = 0;
   const {ctx,page} = await open({initialPath:'/#settings',waitForDay:false,intercept:async (route,{url})=>{
     if (url.pathname !== '/api/logout') return false;
+    assert.equal(route.request().postDataJSON().owner,fixture('session').user.id);
     attempts++;
     await route.fulfill({status:attempts===1 ? 503 : 200,json:attempts===1 ? {error:'Busy'} : {ok:true}});
     return true;

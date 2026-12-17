@@ -4394,3 +4394,56 @@ test('Hive Local combines visible results and revises the answer as the conversa
   } finally {await t.close();}
   assert.deepEqual(t.security,[]);
 });
+
+test('a background answer consumes only its own draft and Fitness consent after switching threads', async () => {
+  const t = await open({ width: 1200, conversation: 'alpha',
+    fixture: { runsHealth: { ready: true, backgroundAvailable: true } },
+  });
+  const { page, fixture } = t;
+  let release, submitted;
+  const delayed = new Promise(resolve => { release = resolve; });
+  try {
+    fixture.overrides.set('POST runs', async ({ body, reply }) => {
+      submitted = body;
+      await delayed;
+      return reply({ run: { id: body.requestId, conversationId: body.conversationId, kind: 'background', status: 'queued' } }, 202);
+    });
+    await page.locator('#prompt').fill('How was my heart rate on my last ride?');
+    await page.locator('#composer-options').click();
+    const context = page.getByRole('dialog', { name: 'Conversation context' });
+    await context.locator('#fitness-consent').check();
+    await context.locator("[data-close]").click();
+    await page.locator('#background-answer').click();
+    await eventually(() => assert.equal(submitted?.includeFitness, true));
+    await openThread(t, 'Beta planning');
+    await page.locator('#prompt').fill('Keep this next draft');
+    release();
+    await page.locator('#send:enabled').waitFor();
+    assert.equal(await page.locator('#prompt').inputValue(), 'Keep this next draft');
+    await openThread(t, 'Alpha research');
+    assert.equal(await page.locator('#prompt').inputValue(), '');
+    assert.equal(await page.locator('#fitness-consent').isChecked(), false);
+    assert.deepEqual(t.errors, []);
+  } finally { release(); await t.close(); }
+});
+
+test('an accepted first background answer does not reappear in the next new conversation', async () => {
+  const t = await open({ width: 1200, fixture: { runsHealth: { ready: true, backgroundAvailable: true } } });
+  const { page, fixture } = t;
+  try {
+    fixture.overrides.set('POST runs', ({ body, reply }) => {
+      const run = { id: body.requestId, conversationId: body.conversationId, kind: 'background', status: 'completed', revision: 1, title: 'Summary' };
+      fixture.overrides.set('GET runs/background/' + run.id, ({ reply: detail }) => detail({ run, events: [], nextAfter: 0, hasMore: false }));
+      return reply({ run }, 202);
+    });
+    await page.locator('#prompt').fill('Summarise the notes in the background');
+    await page.locator('#background-answer').click();
+    const timeline = page.getByRole('dialog', { name: 'Run timeline' });
+    await timeline.locator('[data-close]').first().click();
+    assert.equal(await page.locator('#prompt').inputValue(), '');
+    await page.locator('#new-chat').click();
+    await page.waitForFunction(() => document.getElementById('conversation-title').textContent === 'New conversation');
+    assert.equal(await page.locator('#prompt').inputValue(), '');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});

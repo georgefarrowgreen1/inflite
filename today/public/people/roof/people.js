@@ -1,6 +1,6 @@
 import {mountApp} from '/organise/app.js';
 export const CONTRACT=1;
-export const BUILD='4.38.1';
-export const NEWS="See conversations, linked files and upcoming plans together.";
+export const BUILD='4.38.2';
+export const NEWS="Review invalid phone numbers before saving or importing contacts.";
 export const SECTIONS=[["contacts", "Contacts"]];
 export const mount=(root,F)=>mountApp(root,F,'people');

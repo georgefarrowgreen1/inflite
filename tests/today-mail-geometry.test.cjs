@@ -313,3 +313,35 @@ test('Standalone Mail attaches My card without losing the open draft',async()=>{
     await noErrors(page,errors);
   }finally{await ctx.close();}
 });
+
+test('Standalone Mail keeps all four folder tabs visible beside search in narrow split view', async () => {
+  const {ctx, page, errors} = await open({native:true, width:768, theme:'dark'});
+  try {
+    await page.locator('.sheet.open').getByRole('button',{name:'Close',exact:true}).click();
+    await page.locator('.sheet').waitFor({state:'detached'});
+    const tabs = page.locator('.pane.list .tabs');
+    await tabs.waitFor();
+    for (const width of [768, 700, 1024]) {
+      await page.setViewportSize({width, height:844});
+      await page.waitForFunction(() => document.body.classList.contains('pad') &&
+        Math.abs(document.querySelector('.pane.detail').getBoundingClientRect().right - innerWidth) <= 1);
+      await page.locator('.pane.list .row[data-id]').first().waitFor();
+      await screenshot(page, 'mail-tabs-' + width);
+      const layout = await tabs.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const entries = [...el.querySelectorAll('[role=tab]')];
+        const fit = entries.every(tab => {
+          const hit = tab.getBoundingClientRect(), label = tab.querySelector('.tab-l').getBoundingClientRect();
+          return hit.width >= 44 && hit.left >= box.left && hit.right <= box.right &&
+            label.width > 0 && label.left >= hit.left - 1 && label.right <= hit.right + 1;
+        });
+        return {count:entries.length, fit, readable:document.querySelector('.pane.detail').clientWidth >= 360};
+      });
+      assert.deepEqual(layout, {count:4, fit:true, readable:true}, 'Split view at '+width+'px');
+      await tabs.getByRole('tab',{name:/^Done/}).click();
+      assert.equal(await tabs.getByRole('tab',{name:/^Done/}).getAttribute('aria-selected'),'true');
+      await tabs.getByRole('tab',{name:/^People/}).click();
+    }
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});

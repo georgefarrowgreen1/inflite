@@ -1,5 +1,5 @@
 // Calendar-only work stays outside the first-open graph of Notes and People.
-import {addDays,localDay,pathOf,when,zone,rangeTimes} from './model.js';
+import {addDays,localDay,pathOf,eventRange,zone,rangeTimes} from './model.js';
 
 async function readFeeds(client,range,{current,refresh,onRefresh,onPartial}){
  const live=()=>client.live()&&current();
@@ -14,7 +14,7 @@ async function readFeeds(client,range,{current,refresh,onRefresh,onPartial}){
  return result.events||[];
 }
 
-function openEvent(F,v,{create}){const ui=F.ui,el=ui.el;let h;const button=(text,fn)=>ui.btn(text,{run:()=>Promise.resolve(fn()).catch(e=>{if(!F.signal.aborted)F.toast(e.message)})});const body=el('div',{class:'org'},el('p',{class:'org-muted',text:v.calendarName+' · Read only'}),el('h2',{text:v.title}),el('p',{text:when(v)}),v.description?el('p',{class:'org-event-description',text:v.description}):null,el('p',{class:'org-muted',text:'Changes stay in your original calendar. Last synced '+new Date(v.syncedAt).toLocaleString()}),button('Make an editable copy',async()=>{const {title,description,allDay,timezone,start,end,startDate,endDate}=v;h.now();await create({title,description,allDay,timezone,links:[],...(allDay?{startDate,endDate}:{start,end})})}),button('Manage calendars',()=>{h.now();F.workspace?.life?.calendars()}));h=F.sheet.open({sheet:'external-event',title:'Calendar event',body});return h}
+function openEvent(F,v,{create}){const ui=F.ui,el=ui.el;let h;const button=(text,fn)=>ui.btn(text,{run:()=>Promise.resolve(fn()).catch(e=>{if(!F.signal.aborted)F.toast(e.message)})});const body=el('div',{class:'org'},el('p',{class:'org-muted',text:v.calendarName+' · Read only'}),el('h2',{text:v.title}),el('p',{text:eventRange(v)}),v.description?el('p',{class:'org-event-description',text:v.description}):null,el('p',{class:'org-muted',text:'Changes stay in your original calendar. Last synced '+new Date(v.syncedAt).toLocaleString()}),button('Make an editable copy',async()=>{const {title,description,allDay,timezone,start,end,startDate,endDate}=v;h.now();await create({title,description,allDay,timezone,links:[],...(allDay?{startDate,endDate}:{start,end})})}),button('Manage calendars',()=>{h.now();F.workspace?.life?.calendars()}));h=F.sheet.open({sheet:'external-event',title:'Calendar event',body});return h}
 
 // These are dated source references, never duplicate events. No body scraping or
 // decrypted message data. Undated rides stay undated until explicitly scheduled.

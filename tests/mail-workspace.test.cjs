@@ -318,3 +318,34 @@ test('locking Mail while an exact contact search is in flight drops the results'
   assert.equal(await flight,null);
   t.workspace.destroy();
 });
+
+test('an intervening mailbox lock retires pending unsubscribe prompts, results and sender links', async () => {
+  const {openUnsub} = await moduleAt('menus.js');
+  const store = createStore({access:'ok'});
+  const prompts=[], notices=[], refreshes=[];
+  const unlockAgain=()=>{ store.set({access:'signin'}); store.set({access:'ok'}); };
+  const info=deferred(), result=deferred();
+  const ctx={
+    store, logic, canRead:()=>store.get().access==='ok',
+    fw:{
+      ui:{el(){}}, toast:message=>notices.push(message),
+      sheet:{open(spec){prompts.push(spec);return {el:{querySelector:()=>null},setBusy(){},close(){}};}},
+    },
+    api:{unsubInfo:()=>info.promise, unsubscribe:()=>result.promise},
+    actions:{counts:()=>refreshes.push('counts'),load:()=>refreshes.push('list')},
+  };
+  const thread={id:'fixture'};
+  const first=openUnsub(ctx,thread);
+  unlockAgain();
+  info.resolve({how:'mail',sender:{email:'sender@example.test'}});
+  await first;
+  assert.deepEqual(prompts,[]);
+  await openUnsub(ctx,thread);
+  assert.equal(prompts.length,1);
+  const sent=prompts[0].acts.find(a=>a.act==='unsub').run();
+  unlockAgain();
+  result.resolve({open:'https://example.test/finish'});
+  await sent;
+  assert.deepEqual(notices,[]);
+  assert.deepEqual(refreshes,[]);
+});

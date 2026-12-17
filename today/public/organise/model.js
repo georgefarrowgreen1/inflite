@@ -1,6 +1,16 @@
 export const localDay=(v=new Date())=>{const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 export const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return localDay(d)};
 export const localInput=ms=>{const d=new Date(ms);return localDay(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+// Date inputs show the last included day. An event ending at local midnight
+// finishes before that day starts. Move by calendar days, including across DST.
+export function allDayFields(start,end){
+ const first=start.slice(0,10),last=end.slice(0,10);
+ return [first,end.endsWith('T00:00')&&last>first?addDays(last,-1):last];
+}
+export function timedFields(first,last,start,end){
+ const from=start.slice(10)||'T09:00',to=end.slice(10)||'T10:00';
+ return [first&&first+from,last&&(to==='T00:00'?addDays(last,1):last)+to];
+}
 export function parseLocal(s){const d=new Date(s);if(!Number.isFinite(+d)||localInput(+d)!==s)throw Error('This local time does not exist. Choose another time.');return +d}
 export const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 export const eventDay=v=>v.allDay?v.startDate:localDay(v.start);
@@ -24,6 +34,14 @@ export function checkEventRange(event){
  }
 }
 export function when(v){return v.allDay?'All day'+(v.endDate>addDays(v.startDate,1)?' · through '+new Date(addDays(v.endDate,-1)+'T12:00:00').toLocaleDateString(): ''):new Date(v.start).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' – '+new Date(v.end).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}
+// Invitations and external calendar sheets need the complete span. A bare
+// clock range can otherwise make an overnight event appear to end earlier.
+export function eventRange(v){
+ if(v.allDay)return new Date(v.startDate+'T12:00:00').toLocaleDateString()+' · '+when(v);
+ const start=new Date(v.start),end=new Date(v.end);
+ const options={year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'};
+ return start.toLocaleString([],options)+' – '+end.toLocaleString([],options);
+}
 export function pathOf(r) {
  if (['calendar','notes','people'].includes(r.app)) return `/${r.app}/#item=${r.id}`;
  if (r.app==='mail') return r.id ? '/mail/#thread='+r.id : '/mail/';
@@ -39,6 +57,12 @@ export function checklistState(note) {
  const total=note.checklist?.length ?? note.checkCount ?? 0;
  const done=note.checklist?.filter(item=>item.done).length ?? note.doneCount ?? 0;
  return {total,done,remaining:total-done};
+}
+
+// Apply the same contact limits before an offline save or import as at sync.
+export function checkContact({email='',phone=''}){
+ if(email&&(email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)))throw Error('Check the email address, for example name@example.com.');
+ if(phone&&(phone.length>40||!/^[+\d ()#.*-]+$/.test(phone)))throw Error('Check the phone number. Use up to 40 characters with digits, spaces, +, (), #, ., * or -.');
 }
 
 // Same-value suggestions only. A family can legitimately share a number.

@@ -2931,6 +2931,7 @@ async function queueBackgroundAnswer(button, plan) {
   if (button.disabled || button.hidden) return;
   const draft = $("prompt").value, prompt = draft.trim(), generation = state.navigation, epoch = state.epoch;
   const options = turnOptions(turnIntent(prompt)), { mode, repository } = options;
+  let draftKey = state.activeId || "new";
   state.dispatching = true; updateComposer();
   try {
     if (plan && !await confirmAction(fw, "Run independent research and verification, then combine the findings? This uses up to three requests from your Hive allowance.")) return;
@@ -2939,6 +2940,13 @@ async function queueBackgroundAnswer(button, plan) {
     feedback("coding-feedback", "Saving run…");
     const conversation = await ensureConversation({ prompt, mode, repository });
     checkEpoch(epoch);
+    // A first turn starts in the shared new-conversation slot. Once attached,
+    // keep even a newer edit or a failed submission with its own conversation.
+    if (draftKey === "new" && generation === state.navigation && state.activeId === conversation.id) {
+      state.drafts.delete("new");
+      draftKey = conversation.id;
+      saveDraft();
+    }
     const payload = { conversationId: conversation.id, prompt, ...options, ...(plan ? { plan, confirm: true } : {}) };
     const key = JSON.stringify(payload);
     // If the response is lost, retry the same submission instead of creating
@@ -2946,10 +2954,14 @@ async function queueBackgroundAnswer(button, plan) {
     if (answerSubmission?.key !== key) answerSubmission = { key, id: uuid() };
     const { run } = await api("runs", "POST", { ...payload, requestId: answerSubmission.id }, { timeout: 20000 });
     answerSubmission = null;
-    const saved = state.drafts.get(conversation.id);
-    if (saved?.prompt === draft) state.drafts.set(conversation.id, { ...saved, prompt: "", allowConversationContext: true });
+    // Consume one-turn permissions with the submitted text, even after navigating away.
+    const saved = state.drafts.get(draftKey);
+    if (saved?.prompt === draft) state.drafts.set(draftKey, { ...saved, prompt: "", fitness: false, allowConversationContext: true });
+    if ((state.activeId || "new") === draftKey && $("prompt").value === draft) {
+      $("prompt").value = ""; $("fitness-consent").checked = false; $("conversation-context-consent").checked = true;
+      saveDraft(); resizePrompt();
+    }
     if (state.activeId === conversation.id && generation === state.navigation) {
-      if ($("prompt").value === draft) { $("prompt").value = ""; $("fitness-consent").checked = false; $("conversation-context-consent").checked = true; saveDraft(); resizePrompt(); }
       feedback("coding-feedback", "");
       if (state.health?.thread?.ready) {
         threadView ||= createThreadView(conversation.id);

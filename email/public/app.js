@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.29.4";
+  const BUILD = "2.29.5";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail now asks for confirmation when you choose Delete Forever in a conversation.";
+  const NEWS = "Mail keeps replacement attachments and reports settings that could not be saved.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
@@ -1926,11 +1926,11 @@ const IFL = (() => {
     opener?.classList.remove("menu-open");
     if (opener?.hasAttribute("aria-expanded")) opener.setAttribute("aria-expanded", "false");
     layer.classList.remove("open");
-    // (back to what opened it, as a menu does; from a swiped row's buttons, which are hidden once it closes, to the row)
+    // Focus the row when its swipe actions disappear.
     const back = opener?.closest?.(".swipe-actions") ? opener.closest(".row-wrap")?.querySelector(".row") : opener;
     if (back?.isConnected && (menu.contains(document.activeElement) || document.activeElement === document.body)) {
       back.focus?.({ preventScroll: true });
-      // (and on a row, kept there as what was chosen draws it again, or on the one in its place once it's gone)
+      // Preserve focus across redraws.
       if (back.matches?.(".row[data-id]") && els.rows?.contains(back)) keepRowFocus(back);
     }
     if (immediate) return layer.remove();
@@ -1942,11 +1942,9 @@ const IFL = (() => {
 
   let toastEl = null;
   let toastTimer = null;
-  // (the toast showing: when it goes, whether the pointer or the focus is holding it, and its Undo, for the z key)
   let toastNow = null;
 
-  // How the last thing was done: by touch or a pointer, or by a key, VoiceOver or Switch Control (a click no pointer
-  // made, or none just before it). Those take longer to reach a toast's Undo, so it stays longer for them (undoFor)
+  // Allow more time for Undo with a keyboard, VoiceOver or Switch Control.
   let byKeys = false, pointedAt = 0;
   addEventListener("pointerdown", (e) => e.isTrusted && ((byKeys = false), (pointedAt = Date.now())), true);
   addEventListener("keydown", (e) => e.isTrusted && !["Shift", "Control", "Alt", "Meta"].includes(e.key) && (byKeys = true), true);
@@ -1956,7 +1954,6 @@ const IFL = (() => {
   function toast(message, { icon: ic = "check", actionLabel, action, duration = 2600, error } = {}) {
     if (!toastEl) {
       toastEl = h("div.toast.glass.strong", { role: "status", "aria-live": "polite" });
-      // (held while the pointer's over it or the focus is in it, so what it says can be read and its button reached)
       toastEl.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && holdToast("pointer", true));
       toastEl.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && holdToast("pointer", false));
       toastEl.addEventListener("focusin", () => holdToast("focus", true));
@@ -1990,7 +1987,7 @@ const IFL = (() => {
     return { hide };
   }
 
-  // (held: its time stops; let go: what was left of it, and a moment at least)
+  // Pause on hover or focus. Allow at least 1.5s after release.
   function holdToast(by, on) {
     const t = toastNow;
     if (!t || t[by] === on) return;
@@ -2006,17 +2003,17 @@ const IFL = (() => {
   }
 
   // ---------------------------------------------------------------------------
-  // Layout: on iPhone the stream, and a conversation pushed over it; on iPad and Mac, the two side by side
+  // Layout
   // ---------------------------------------------------------------------------
 
   function updateLayout() {
     const w = window.innerWidth;
-    // (narrow, or short: a phone on its side keeps the phone's layout, its height too little for two panes and compose)
+    // Keep landscape phones in a single pane.
     const phone = w < 700 || (window.innerHeight < 500 && w < 1000);
     const body = document.body;
     const was = S.layout;
     S.layout = phone ? "phone" : "pad";
-    // (an iPad window made narrow with a conversation open: still open, now pushed over the list)
+    // Keep the open thread in front when the list collapses.
     if (phone && was === "pad" && S.thread && S.depth === 0) {
       S.depth = 1;
       hist("pushState", { depth: 1 });
@@ -2024,7 +2021,8 @@ const IFL = (() => {
     body.classList.toggle("phone", phone);
     body.classList.toggle("pad", !phone);
     body.style.setProperty("--list-left", "0px");
-    if (!phone) body.style.setProperty("--list-w", `${Math.round(Math.min(370, Math.max(232, w * 0.30)))}px`);
+    // Fit four folder tabs and search.
+    if (!phone) body.style.setProperty("--list-w", `${Math.round(Math.min(370, Math.max(332, w * 0.30)))}px`);
     setPositions();
     renderNavButtons();
     if (was && was !== S.layout) markSelectedRow();
@@ -2032,9 +2030,8 @@ const IFL = (() => {
 
   let movingTimer;
   function setPositions() {
-    // (none yet, at the way in: a notice's address arriving there, say)
     if (!els.list) return;
-    // (panes made solid while they slide, so one doesn't show through the other)
+    // Keep sliding panes opaque.
     if (S.layout === "phone" && els.list?.dataset.pos && els.detail.dataset.pos !== (S.depth ? "current" : "ahead")) {
       document.body.classList.add("moving");
       clearTimeout(movingTimer);

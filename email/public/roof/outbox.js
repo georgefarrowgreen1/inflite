@@ -28,7 +28,7 @@
 // }
 // OutboxItem = { key, at, draft: { from, to, cc, bcc, subject, text, quote, draftId }, state: "waiting" | "sending" |
 //   "queued" | "failed" }; the store's outbox mirrors pending() (list.js shows each with its Undo or Try Again).
-import { STORAGE, CAP, privateJournal } from "./store.js";
+import { STORAGE, CAP, privateJournal, draftAttachmentKey } from "./store.js";
 
 export const UNDO_MS = 6000;
 export const FLUSH_MS = 2000;
@@ -286,7 +286,7 @@ export function createOutbox(ctx) {
     draft.draftId ||= state.id;
     if (draft.draftId === state.id) draft.draftRevision ||= state.revision;
     if (draftsOnly && files.some(file => file instanceof Blob)) return true;
-    const signature = (id, revision) => JSON.stringify([{ ...draft, draftId: id, draftRevision: revision || null }, files.map(f => f?.draftFile ?? f?.ref ?? [f?.name, f?.size])]);
+    const signature = (id, revision) => JSON.stringify([{ ...draft, draftId: id, draftRevision: revision || null }, files.map(draftAttachmentKey)]);
     if (state.sig === signature(draft.draftId, draft.draftRevision)) return true;
     const kept = unsent();
     state.saving = (async () => {

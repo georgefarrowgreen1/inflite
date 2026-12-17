@@ -69,9 +69,13 @@ function createService(frame) {
       .catch(e=>{opening=null;throw e});
     return opening;
   }
-  function mark(){
+  // The wake-up flag belongs to the account, while pending only describes this
+  // tab. A different tab may still have a queued change in the shared journal.
+  async function mark(){
+    const active=pending.size || (await store.list("settings-v2")).length;
+    if(!live())return;
     try{
-      if(pending.size)localStorage.setItem(pendingKey(owner),"1");
+      if(active)localStorage.setItem(pendingKey(owner),"1");
       else localStorage.removeItem(pendingKey(owner));
     }catch{}
   }
@@ -81,7 +85,7 @@ function createService(frame) {
     const record=pending.get(app);
     if(!record)return;
     await store.remove(record.id,stamp(record));
-    pending.delete(app);mark();notify(app);
+    pending.delete(app);await mark();notify(app);
   }
   async function queue(app,change) {
     // Only reversible unit choices can wait. Privacy, connections, provider
@@ -90,7 +94,7 @@ function createService(frame) {
     const db=await journal();check(app);
     const record={kind:"settings-v2",id:"settings-"+app,journalStamp:crypto.randomUUID(),app,change};
     if (!await db.put(record,null))throw conflict();
-    pending.set(app,record);mark();notify(app);
+    pending.set(app,record);await mark();notify(app);
     return null;
   }
   async function save(app,change,replay=false) {
@@ -104,7 +108,7 @@ function createService(frame) {
       if(!validated(app,owner,value)||value.revision!==change.revision+1) throw Error("Reload to check your saved choice.");
       if(replay) {
         const record=pending.get(app);
-        await store.remove(record.id,stamp(record));pending.delete(app);mark();
+        await store.remove(record.id,stamp(record));pending.delete(app);await mark();
       }
       reads.delete(app);
       health.set(app,"Connected");
@@ -134,7 +138,7 @@ function createService(frame) {
           !(scope==="override"&&value===null)&&!Object.hasOwn(field[1],value))continue;
         pending.set(row.app,row);
       }
-      mark();
+      await mark();
       for(const [app,row] of pending){
         if(!live())return;
         if(!frame.session.apps?.[app])continue;
@@ -142,6 +146,15 @@ function createService(frame) {
         try{
           const state=await read(app,true);
           if (!live() || pending.get(app)!==row)continue;
+          // A discard or replacement in another tab can race the network read.
+          // Only submit the exact journal entry whose revision we just checked.
+          const current=(await db.list("settings-v2")).find(entry=>entry.id===row.id);
+          if(!live() || pending.get(app)!==row)continue;
+          if(!current || current.journalStamp!==row.journalStamp){
+            pending.delete(app);
+            notify(app);
+            continue;
+          }
           const {scope,key,value,revision}=row.change;
           if(state.revision!==revision){
             if(((scope==="override"?state.overrides:state.defaults)[key]??null)===value)await discard(app);

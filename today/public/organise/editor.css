@@ -11,6 +11,8 @@
 .org-editor-tools{justify-content:flex-start;gap:8px;margin:0 0 24px}.org-editor-tools>.org-save-state{flex:1;min-width:80px}.org .org-editor-tools>.ifl-btn{font-size:13px;padding:10px 13px}
 
 .org-check,.org-check-row{display:flex;align-items:center;gap:12px;min-width:0}
+.org-check{min-height:44px}
+.org-check-hit{display:grid;place-items:center;flex:0 0 44px;min-height:44px;margin-inline:-11px;cursor:pointer}
 .org-check-row input[type=text]{width:100%;flex:1}
 .org-checklist{display:flex;flex-direction:column;gap:10px}
 .org input[type=checkbox]{appearance:none;width:22px;height:22px;flex-shrink:0;border:1.5px solid var(--org-line);border-radius:50%;background:var(--ifl-surface-2,#8881);display:grid;place-content:center;cursor:pointer}

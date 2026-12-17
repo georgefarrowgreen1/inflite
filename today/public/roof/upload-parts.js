@@ -35,7 +35,7 @@ async function transfer(request, query, file, onProgress, lease, wholeFile) {
 }
 
 // This picker and the Files app both subscribe to the owner's one transfer queue.
-export function addPickerUploads(F, service, { controls, list, folder, current, maxBytes, multiple, signal }) {
+export function addPickerUploads(F, service, { controls, list, folder, current, available, maxBytes, multiple, signal }) {
   const {el,btn} = F.ui;
   const pick = el('input', {type:'file', hidden:true, multiple});
   const rows = el('div', {class:'ifd-transfers', 'aria-label':'Drive uploads'});
@@ -43,7 +43,7 @@ export function addPickerUploads(F, service, { controls, list, folder, current, 
   controls.append(upload,pick); list.before(rows);
   pick.addEventListener('change', async () => {
     const files = [...pick.files]; pick.value = '';
-    if (!files.length || !current()) return;
+    if (!files.length || !current() || !available()) return;
     if (files.reduce((sum, f) => sum + f.size, 0) > maxBytes) return F.toast('These files exceed the attachment size limit.');
     try { await service.upload(files, {folderId:folder(),current}); }
     catch (e) { if(current()) F.toast(e.message); }
@@ -60,4 +60,5 @@ export function addPickerUploads(F, service, { controls, list, folder, current, 
   draw();
   const off = service.subscribe(change => { if(change.kind === 'transfers') draw(); });
   signal.addEventListener('abort',off,{once:true});
+  return upload;
 }
