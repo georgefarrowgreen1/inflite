@@ -10,7 +10,8 @@ import { rowToSummary, rowToBrief, bumpVersion } from "./db.js";
 // Attachments) or show what's been dealt with (Done); People and Updates split it by what sort of mail it is; an
 // address lens shows only mail to one @domain address.
 
-export const VIEWS = ["all", "unread", "flagged", "attachments", "later", "done", "trash"];
+const outgoing = view => view === "sent" || view === "drafts";
+export const VIEWS = ["all", "inbox", "unread", "flagged", "attachments", "later", "done", "trash", "sent", "drafts"];
 
 export const cleanSubject = (s) => (s || "").replace(/^((re|fwd?|aw|sv)\s*:\s*)+/i, "").trim();
 
@@ -22,7 +23,7 @@ const fileOf = (cond) =>
   `EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = messages.id AND ${visibleFile} AND ${cond})`;
 const fileLike = (p) => fileOf(`lower(a.filename) LIKE ${p}`);
 
-export function searchCondition(q, bind) {
+export function searchCondition(q, bind, outgoingOnly = false) {
   const conds = [];
   const tokens = (q.match(/[\w]+:("[^"]*"|\S+)|"[^"]*"|\S+/g) || []).slice(0, 10);
   const like = (v) => bind(`%${v.replace(/^"|"$/g, "").replace(/[%_]/g, "").toLowerCase()}%`);
@@ -31,7 +32,7 @@ export function searchCondition(q, bind) {
     if (!m) {
       const p = like(t);
       conds.push(
-        `(lower(subject) LIKE ${p} OR lower(snippet) LIKE ${p} OR lower(from_name) LIKE ${p} OR lower(from_email) LIKE ${p} OR lower(to_json) LIKE ${p} OR (has_attachments = 1 AND ${fileLike(p)}))`
+        `(lower(subject) LIKE ${p} OR lower(snippet) LIKE ${p} OR lower(from_name) LIKE ${p} OR lower(from_email) LIKE ${p} OR lower(to_json) LIKE ${p} ${outgoingOnly ? `OR lower(cc_json) LIKE ${p}` : ""} OR (has_attachments = 1 AND ${fileLike(p)}))`
       );
       continue;
     }
@@ -45,7 +46,9 @@ export function searchCondition(q, bind) {
       }
       case "to": {
         const p = like(v);
-        conds.push(`(lower(to_json) LIKE ${p} OR lower(cc_json) LIKE ${p} OR lower(mailbox) LIKE ${p} OR also_to LIKE ${p})`);
+        // For outgoing messages mailbox is the sender's identity.
+        const recipients = `lower(to_json) LIKE ${p} OR lower(cc_json) LIKE ${p}`;
+        conds.push(outgoingOnly ? `(${recipients})` : `(${recipients} OR lower(mailbox) LIKE ${p} OR also_to LIKE ${p})`);
         break;
       }
       case "file":
@@ -95,7 +98,8 @@ function listFilter(sp, bind, now) {
   // own: not every one there's ever been, which Done keeps for good. Whole conversations, so what's added up of each is
   // as it was: scope, for the grouping; where, for each one's messages)
   const among =
-    q || inTrash ? null
+    view === "inbox" ? `folder = 'inbox'`
+    : q || inTrash ? null
     : view === "unread" ? `folder = 'inbox' AND unread = 1`
     : view === "all" || view === "later" ? `folder = 'inbox'`
     : view === "flagged" ? `starred = 1`
@@ -114,11 +118,22 @@ function listFilter(sp, bind, now) {
   else if (view === "attachments") having.push(`MAX(has_attachments) = 1`);
   else if (view === "later") having.push(`SUM(folder = 'inbox') > 0`, `MAX(COALESCE(snooze_until, 0)) > ${bind(now)}`);
   else if (view === "done") having.push(`SUM(folder = 'inbox') = 0`);
+  // The combined Inbox always stays within active inbox conversations,
+  // including when searching, counting or marking a filtered list as read.
+  // People and Updates retain their existing mailbox-wide search.
+  if (view === "inbox") {
+    having.push(`SUM(folder = 'inbox') > 0`, `MAX(COALESCE(snooze_until, 0)) <= ${bind(now)}`);
+    const filter = sp.get("filter");
+    if (filter === "unread") having.push(`SUM(folder = 'inbox' AND unread = 1) > 0`);
+    if (filter === "flagged") having.push(`MAX(starred) = 1`);
+    if (filter === "attachments") having.push(`MAX(has_attachments) = 1`);
+  }
   if (category && !q && !inTrash && !trashSearch) having.push(`MIN(COALESCE(category, 'people')) = ${bind(category)}`);
   // (one that came to two of your addresses, kept once, is the other's too: also_to)
   if (address) {
     const a = bind(address);
-    having.push(`SUM(lower(mailbox) = ${a} OR instr(COALESCE(also_to, ''), ',' || ${a} || ',') > 0) > 0`);
+    const delivered = `lower(mailbox) = ${a} OR instr(COALESCE(also_to, ''), ',' || ${a} || ',') > 0`;
+    having.push(view === "inbox" ? `SUM(folder = 'inbox' AND (${delivered})) > 0` : `SUM(${delivered}) > 0`);
   }
   return { view, category, address, q, intent, trashSearch, where, scope, having };
 }
@@ -127,6 +142,77 @@ const binder = (params) => (v) => {
   params.push(v);
   return `?${params.length}`;
 };
+
+// Scope a search and its address to the same outgoing message. Pick the
+// newest matching sent copy before applying the page cursor, so older sends
+// from that conversation cannot reappear on a later page. Drafts stand alone.
+async function listOutgoing(env, sp, limit, before, counting) {
+  const sent = sp.get("view") === "sent";
+  const params = [], bind = binder(params);
+  const where = [sent ? "folder = 'sent' AND thread_id IS NOT NULL" : "folder = 'drafts'"];
+  const address = (sp.get("address") || "").trim().toLowerCase();
+  const identity = address && bind(address);
+  if (identity) where.push(`lower(mailbox) = ${identity}`);
+  const q = (sp.get("q") || "").trim();
+  if (q) where.push(/(^|\s)in:trash(?=\s|$)/i.test(q) ? "0" : searchCondition(q, bind, true));
+  const match = where.join(" AND ");
+  if (counting) {
+    const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM (
+      SELECT ${sent ? "DISTINCT thread_id" : "id"} FROM messages WHERE ${match} LIMIT 999
+    )`).bind(...params).first();
+    return { count: row.n };
+  }
+
+  const cursor = /^(-?\d{1,16}):([\w-]{1,128})$/.exec(before || "");
+  const key = sent ? "thread_id" : "id";
+  let after = "";
+  if (cursor) {
+    const at = bind(Number(cursor[1]));
+    after = `AND date <= ${at} AND (date < ${at} OR ${key} > ${bind(cursor[2])})`;
+  } else if (Number.isFinite(Number(before)) && Number(before) > 0) {
+    after = `AND date < ${bind(Number(before))}`;
+  }
+  const take = bind(limit + 1);
+  // The normal Sent view can stop on the folder/date index as soon as it
+  // fills the page. For text searches rank the matching rows once instead
+  // of rechecking the entire search for every message in a long thread.
+  const newest = sent ? `AND NOT EXISTS (
+      SELECT 1 FROM messages newer WHERE newer.thread_id = messages.thread_id AND newer.folder = 'sent'
+      ${identity ? `AND lower(newer.mailbox) = ${identity}` : ""}
+      AND (newer.date, newer.id) > (messages.date, messages.id)
+    )` : "";
+  const sql = sent && q ? `WITH ranked AS (
+      SELECT id, thread_id, date, ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY date DESC, id DESC) AS pos
+      FROM messages WHERE ${match}
+    ), page AS (
+      SELECT id FROM ranked WHERE pos = 1 ${after} ORDER BY date DESC, thread_id LIMIT ${take}
+    ) SELECT m.* FROM page JOIN messages m ON m.id = page.id ORDER BY m.date DESC, m.thread_id`
+    : `SELECT * FROM messages WHERE ${match} ${after} ${newest} ORDER BY date DESC, ${key} LIMIT ${take}`;
+  const { results } = await env.DB.prepare(sql).bind(...params).all();
+  const rows = results.slice(0, limit), last = rows.at(-1), hasMore = results.length > limit;
+  const page = { hasMore, ...(hasMore && { nextBefore: `${last.date}:${last[key]}` }) };
+  if (!sent) return { ...page, threads: [], drafts: rows.map(rowToBrief) };
+  if (!rows.length) return { ...page, threads: [], drafts: [] };
+
+  // Keep read, flag, participant and count state consistent with opening the
+  // conversation, without letting a newer reply replace the outgoing preview.
+  const ids = rows.map(m => m.thread_id);
+  const visible = `thread_id IN (${ids.map(() => "?").join(",")}) AND ${activeThread}`;
+  const [groups, participants] = await env.DB.batch([
+    env.DB.prepare(`SELECT ${THREAD_STATS} FROM messages WHERE ${visible} GROUP BY thread_id`).bind(...ids),
+    env.DB.prepare(participantQuery(visible)).bind(...ids),
+  ]);
+  const stats = new Map(groups.results.map(g => [g.thread_id, g]));
+  const people = participantsByThread(participants.results);
+  const now = Date.now();
+  const threads = rows.flatMap(m => {
+    const g = stats.get(m.thread_id);
+    if (!g) return [];
+    const summary = summarizeThread(g, m, people.get(m.thread_id) || [], now);
+    return [{ ...summary, mailbox: m.mailbox, threadDate: g.latest, date: m.date, sort: m.date }];
+  });
+  return { ...page, threads, drafts: [] };
+}
 
 export async function listThreads(env, url) {
   // (count=1: how many conversations it finds, for the searches offered beside one that finds none; up to 999)
@@ -186,6 +272,7 @@ export async function listThreads(env, url) {
       .bind(q, Math.min(limit, 30)).all();
     return { projection: "reference", threads: results.map(row => ({ id: row.id, subject: cleanSubject(row.subject) || "(No Subject)", date: row.date })) };
   }
+  if (outgoing(url.searchParams.get("view"))) return listOutgoing(env, url.searchParams, limit, before, counting);
   const now = Date.now();
 
   const params = [];
@@ -241,11 +328,13 @@ export async function listThreads(env, url) {
 // Mark All as Read: every conversation in a list (list: its view, category, address and search, as listThreads is asked),
 // not only the pages of it loaded so far
 export async function readAll(env, list) {
+  // Outgoing views never consume unread replies in the inbox.
+  if (outgoing(list?.view)) return;
   const params = [];
-  const sp = new URLSearchParams(Object.entries(list || {}).filter(([k, v]) => ["view", "category", "address", "q"].includes(k) && typeof v === "string" && v));
+  const sp = new URLSearchParams(Object.entries(list || {}).filter(([k, v]) => ["view", "filter", "category", "address", "q"].includes(k) && typeof v === "string" && v));
   const { scope, having } = listFilter(sp, binder(params), Date.now());
   await env.DB.prepare(
-    `UPDATE messages SET unread = 0 WHERE unread = 1 AND thread_id IN (SELECT thread_id FROM messages WHERE ${scope} AND thread_id IS NOT NULL
+    `UPDATE messages SET unread = 0 WHERE unread = 1 ${list?.view === "inbox" ? "AND folder = 'inbox'" : ""} AND thread_id IN (SELECT thread_id FROM messages WHERE ${scope} AND thread_id IS NOT NULL
      GROUP BY thread_id ${having.length ? `HAVING ${having.join(" AND ")}` : ""})`
   )
     .bind(...params)
@@ -275,12 +364,17 @@ async function threadsFrom(env, groups, where, now) {
     env.DB.prepare(participantQuery(`thread_id IN (${params.join(",")}) AND ${where}`)).bind(...ids),
   ]);
   const latestByThread = new Map(latest.results.map(m => [m.thread_id, m]));
+  const byThread = participantsByThread(participants.results);
+  return groups.map(g => summarizeThread(g, latestByThread.get(g.thread_id), byThread.get(g.thread_id) || [], now));
+}
+
+function participantsByThread(rows) {
   const byThread = new Map();
-  for (const row of participants.results) {
+  for (const row of rows) {
     if (!byThread.has(row.thread_id)) byThread.set(row.thread_id, []);
     byThread.get(row.thread_id).push(row);
   }
-  return groups.map(g => summarizeThread(g, latestByThread.get(g.thread_id), byThread.get(g.thread_id) || [], now));
+  return byThread;
 }
 
 function summarizeThread(g, latest, participants, now) {

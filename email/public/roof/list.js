@@ -26,6 +26,33 @@ export function view(el, ctx) {
   field.classList.add("ml-search");
   field.hidden = true;
   field.input.maxLength = 300;
+  function switchMailbox(box) {
+    if (ctx.canRead?.() === false) return;
+    adopt("");
+    field.hidden = refinements.hidden = true;
+    store.set({ box, filter: "all", address: null, query: "", threadId: null }, "mailbox");
+    actions.load();
+  }
+  const folders = ui.el("div", { class: "ml-folders", role: "group", "aria-label": "Mailboxes" });
+  const folderButtons = Object.entries(logic.MAILBOXES).map(([box, text]) => {
+    const button = ui.el("button", { class: "ml-folder", type: "button", data: { folder: box }, text });
+    button.addEventListener("click", () => switchMailbox(box));
+    folders.append(button);
+    return button;
+  });
+  const back = ui.btn("Back", { small: true, run: () => {
+    switchMailbox(null);
+    folderButtons[0].focus({ preventScroll: true });
+  } });
+  back.classList.add("ml-return");
+  back.hidden = true;
+  const find = ui.el("button", { class: "ml-find", type: "button" }, ui.icon("search"), "Search messages");
+  find.addEventListener("click", () => focusSearch(find));
+  function focusSearch(button) {
+    searchOpener = button || doc.activeElement;
+    field.hidden = false;
+    field.input.focus();
+  }
   const refinements = ui.el("div", {class:"ml-refine",role:"group","aria-label":"Narrow search",hidden:true});
   const buttons = logic.quickSearch.map(([code,label]) => {
     const b = ui.el("button",{type:"button",text:label,"aria-pressed":"false"});
@@ -74,7 +101,7 @@ export function view(el, ctx) {
   }});
   review.classList.add('ci-unread');
   review.hidden=true;
-  el.append(field, refinements, chips, review, box, reminders, rows, foot, sentinel);
+  el.append(back, folders, find, field, refinements, chips, review, box, reminders, rows, foot, sentinel);
 
   function adopt(value) {
     const parts=logic.searchParts(value);
@@ -124,9 +151,11 @@ export function view(el, ctx) {
 
   const words = (s) => {
     if (s.box === "trash") return ["Trash is empty", "What you put here goes for good after 30 days."];
-    if (s.box === "drafts") return ["No drafts", null];
-    if (s.filter !== "all" && (s.lens === "people" || s.lens === "updates")) return [`Nothing ${s.filter === "unread" ? "unread" : s.filter === "flagged" ? "flagged" : "with attachments"} here`, null];
+    if (s.box === "drafts") return ["No drafts", "Saved drafts will appear here."];
+    if (s.box === "sent") return ["No sent messages", "Messages you send will appear here."];
+    if (s.filter !== "all" && (s.box === "inbox" || s.lens === "people" || s.lens === "updates")) return [`Nothing ${s.filter === "unread" ? "unread" : s.filter === "flagged" ? "flagged" : "with attachments"} here`, null];
     if (s.address) return [`Nothing waiting for ${s.address}`, null];
+    if (s.box === "inbox") return ["Your inbox is clear", null];
     return { updates: ["No updates waiting", null], later: ["Nothing in Later", null], done: ["Nothing done yet", null] }[s.lens] || ["Nothing here", null];
   };
   function caughtUp(s) {
@@ -140,6 +169,7 @@ export function view(el, ctx) {
   let alts = { q: null, found: null };
   function noResults(s) {
     const q = s.query, inTrash = /\bin:trash\b/i.test(q);
+    if (logic.MAILBOXES[s.box]) return ui.empty({ title: "No Results", body: `Nothing matches in ${logic.MAILBOXES[s.box]}.` });
     const altBox = ui.el("div", { class: "ml-alts" });
     const fill = () => altBox.replaceChildren(...(alts.found?.length ? [ui.label("Try instead"), ui.list(alts.found.map((a) => ui.row({ title: a.label, sub: a.sub, value: a.n > 998 ? "999+" : String(a.n), trail: "chevron", run: () => search(a.q), label: `${a.label}: ${a.n} conversation${a.n === 1 ? "" : "s"}` })))] : []));
     if (alts.q !== q) {
@@ -157,9 +187,9 @@ export function view(el, ctx) {
 
   function drawChips(s) {
     const c = [];
-    if (s.filter !== "all" && !s.box && !s.query) c.push(ui.chip(logic.FILTERS.find((f) => f.k === s.filter)?.label || s.filter, { run: () => { store.set({ filter: "all" }, "chip"); actions.load(); }, label: "Show all mail" }));
-    if (s.address && !s.query) c.push(ui.chip(`to ${s.address.split("@")[0]}@`, { run: () => { store.set({ address: null }, "chip"); actions.load(); }, label: `Show mail to every address, not only ${s.address}` }));
-    if (s.box && !s.query) c.push(ui.chip(s.box === "trash" ? "Trash" : "Drafts", { run: () => { store.set({ box: null }, "chip"); actions.load(); }, label: `Leave ${s.box === "trash" ? "Trash" : "Drafts"}` }));
+    if (s.filter !== "all" && (!s.box || s.box === "inbox") && !s.query) c.push(ui.chip(logic.FILTERS.find((f) => f.k === s.filter)?.label || s.filter, { run: () => { store.set({ filter: "all" }, "chip"); actions.load(); }, label: "Show all mail" }));
+    if (s.address && !s.query) c.push(ui.chip(`${logic.outgoing(s) ? "from" : "to"} ${s.address.split("@")[0]}@`, { run: () => { store.set({ address: null }, "chip"); actions.load(); }, label: "Show all addresses" }));
+    if (s.box === "trash" && !s.query) c.push(ui.chip("Trash", { run: () => { store.set({ box: null }, "chip"); actions.load(); }, label: "Leave Trash" }));
     if (s.query) c.push(ui.chip(logic.sayQuery(s.query), { run: () => search(""), label: "Clear Search" }));
     chips.replaceChildren(...c);
     chips.hidden = !c.length;
@@ -193,9 +223,13 @@ export function view(el, ctx) {
   function drawRows(s) {
     const L = s.list;
     const filter = typed.trim() && typed.trim() !== submitted ? typed.trim().toLowerCase() : "";
-    const list = filter ? L.rows.filter((t) => [t.subject, t.snippet, t.latest?.snippet, ...(t.people || []).flatMap((p) => [p.name, p.email])].some((x) => String(x || "").toLowerCase().includes(filter))) : L.rows;
+    const list = filter ? L.rows.filter((t) => {
+      const m = t.draft ? t : t.latest || {};
+      const contacts = logic.outgoing(s) ? [...(m.to || []), ...(m.cc || [])] : t.people || [];
+      return [t.subject, m.snippet, ...contacts.flatMap(p => [p.name, p.email])].some(x => String(x || "").toLowerCase().includes(filter));
+    }) : L.rows;
     // (the day too: "Today" and "Yesterday" are said again after midnight even if nothing else changed)
-    const sig = JSON.stringify([logic.startOfDay(Date.now()), s.layout, s.threadId, s.lens, s.box, s.address, s.filter, s.query, filter, L.followups?.length, list.length ? 0 : L.loading, L.err, list.length && list.map((t) => [t.id, t.date, t.unread, t.starred, t.snoozeUntil, t.done, t.trashed, t.count, t.subject, t.snippet, t.latest?.snippet, t.people, t.atts, t.category, t.matchedFiles])]);
+    const sig = JSON.stringify([logic.startOfDay(Date.now()), s.layout, s.threadId, s.lens, s.box, s.address, s.filter, s.query, filter, L.followups?.length, L.loading, L.more, L.err, list.map(t => [t.id, t.date, t.unread, t.starred, t.snoozeUntil, t.done, t.trashed, t.count, t.subject, t.snippet, t.latest?.snippet, t.people, t.atts, t.category, t.matchedFiles, t.to, t.latest?.to, t.latest?.cc])]);
     if (sig === shownSig) return;
     shownSig = sig;
     offSwipe.reset();
@@ -204,7 +238,7 @@ export function view(el, ctx) {
       rows.removeAttribute("role");
       if (L.loading) rows.replaceChildren(ui.skeleton("rows", 6));
       else if (L.err) rows.replaceChildren(unreached(L.err));
-      else if (filter) rows.replaceChildren(ui.empty({ title: "Nothing loaded matches", body: "Press Return to search all your mail." }));
+      else if (filter) rows.replaceChildren(ui.empty({ title: "Nothing loaded matches", body: logic.MAILBOXES[s.box] ? `Press Return to search ${logic.MAILBOXES[s.box]}.` : "Press Return to search all your mail." }));
       else if (s.query) rows.replaceChildren(noResults(s));
       else if (L.followups?.length && s.lens === "people" && s.filter === "all" && !s.address && !s.box) rows.replaceChildren();
       else if (s.lens === "people" && s.filter === "all" && !s.address && !s.box) rows.replaceChildren(caughtUp(s));
@@ -245,6 +279,14 @@ export function view(el, ctx) {
   function draw() {
     if (ctx.canRead?.() === false) return;
     const s = store.get();
+    back.hidden = !logic.MAILBOXES[s.box];
+    if (!back.hidden) back.textContent = "Back to " + (logic.LENSES.find(l => l.k === s.lens)?.label || "People");
+    for (const button of folderButtons) {
+      const on = button.dataset.folder === s.box;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+    field.input.placeholder = logic.MAILBOXES[s.box] ? `Search ${logic.MAILBOXES[s.box]}` : "Search Mail";
     if (applied!==s.query) adopt(s.query || "");
     refinements.hidden=field.hidden || s.box==="drafts";
     for (const [code,b] of buttons) b.setAttribute("aria-pressed",String(filters.has(code)));
@@ -279,7 +321,7 @@ export function view(el, ctx) {
     draw,
     clear,
     hide: offSwipe.reset,
-    focusSearch(button) { searchOpener = button || doc.activeElement; field.hidden = false; field.input.focus(); },
+    focusSearch,
     destroy() {
       built.clear();
       for (const f of offs) f();

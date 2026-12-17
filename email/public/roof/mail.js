@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.29.5";
-export const NEWS = "Mail keeps replacement attachments and reports settings that could not be saved.";
+export const BUILD = "2.30.1";
+export const NEWS = "Mail 2.0 brings Inbox, Sent and Drafts together. Search inside each view and pick up where you left off.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);
@@ -243,7 +243,7 @@ export async function mount(root, fw) {
     const search = { icon: "search", scope: "app", label: "Search Mail", run: button => list.focusSearch(button) };
     return {
       title, compactTitle: title, line, badges,
-      pick: { label: "Views", run: () => ctx.open.views() }, acts: [search, write], sections: SECTIONS, back: null,
+      pick: { label: "Views", run: () => ctx.open.views() }, acts: [search, write], sections: logic.MAILBOXES[s.box] ? false : SECTIONS, back: null,
     };
   }
   offs.push(...["lens", "filter", "address", "box", "counts", "offline", "threadId", "thread", "layout", "list", "query", "access"].map((k) => store.on(k, header)));
@@ -326,7 +326,8 @@ export async function mount(root, fw) {
 
   // ---- search (S4-D9): loaded conversations, the views, Mail Settings, and "Search Mail for …" (the one way a query
   // leaves this phone: by POST, to Mail)
-  const VIEWS_RUN = [...SECTIONS.map(([id, l]) => [l, () => fw.nav.section(id)]), ["Drafts", () => go({ box: "drafts" })], ["Trash", () => go({ box: "trash" })]];
+  const VIEWS_RUN = [...SECTIONS.map(([id, l]) => [l, () => fw.nav.section(id)]),
+    ...Object.entries(logic.MAILBOXES).map(([box, title]) => [title, () => go({ box })]), ["Trash", () => go({ box: "trash" })]];
   function go(patch) { if (canRead()) { store.set({ query: "", address: null, ...patch }, "go"); actions.load(); } }
   const unprovide = (fw.workspace?.discovery350?null:fw.search?.provide?.({
     id: "mail", group: "Mail", order: 30,
@@ -361,7 +362,7 @@ export async function mount(root, fw) {
     if (!onScreen || !canRead() || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target.closest?.("input,textarea,select,[contenteditable]") || doc.activeElement?.closest?.("dialog")) return;
     const s = store.get(), k = e.key;
-    const rowEl = listEl.contains(doc.activeElement) ? doc.activeElement.closest?.(".ml-row[data-thread]") : null;
+    const rowEl = listEl.contains(doc.activeElement) ? doc.activeElement.closest?.(".ml-row") : null;
     const t = rowEl ? s.list.rows.find((r) => r.id === rowEl.dataset.thread) : s.threadId ? s.thread?.t || s.list.rows.find((r) => r.id === s.threadId) : null;
     const rowsNow = [...listEl.querySelectorAll(".ml-row")];
     const step = (d) => {
@@ -380,7 +381,8 @@ export async function mount(root, fw) {
     const did = {
       c: () => ctx.open.compose({}), n: () => ctx.open.compose({}),
       "/": () => list.focusSearch?.(),
-      1: () => fw.nav.section("people"), 2: () => fw.nav.section("updates"),
+      1: () => s.box && s.lens === "people" ? setLens("people") : fw.nav.section("people"),
+      2: () => s.box && s.lens === "updates" ? setLens("updates") : fw.nav.section("updates"),
       j: () => step(1), k: () => step(-1),
       r: () => reply("reply"), a: () => reply("replyAll"), f: () => reply("forward"),
       e: () => t && actions.act([t.id], logic.leadAction(t).act),
@@ -470,7 +472,10 @@ export async function mount(root, fw) {
       }
       // (on a thread route the section is the alias's: the lens stays as it is)
       if (!thread && r?.section && LENS_IDS.includes(r.section) && !(first && store.get().lens !== "people" && r.key === "people")) {
-        if (bootState.started) setLens(r.section);
+        if (bootState.started) {
+          // A phone returns to the exact mailbox and search that opened the reader.
+          if (!from || r.section !== s0.lens) setLens(r.section);
+        }
         else store.set({ lens: r.section }, "route");
       }
       // (an iPad: the pane, the address the lens's)

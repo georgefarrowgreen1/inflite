@@ -9,7 +9,22 @@
   padding: 0 max(var(--mail-gutter), env(safe-area-inset-right, 0px)) calc(var(--tabs-h) + 16px) max(var(--mail-gutter), env(safe-area-inset-left, 0px));
 }
 .m-mail .ml-state { padding: 48px 0; }
-.m-mail .ml-search { margin: 4px 0 var(--ml-gap); }
+.m-mail .ml-search {
+  margin: 0 0 12px; padding: 0 14px; gap: 10px;
+  border: 0; border-radius: 15px; background: var(--ml-control);
+}
+.m-mail .ml-search input { color: var(--text); }
+.m-mail .ml-search input::placeholder { color: var(--text-2); }
+.m-mail .ml-search:focus-within { box-shadow: inset 0 0 0 2px var(--ml-action); }
+.m-mail .ml-return:not([hidden]) {
+  background: transparent; box-shadow: none; border: 0;
+  min-height: 44px; padding: 0 6px; margin-bottom: 6px;
+  color: var(--ml-action);
+}
+.m-mail .ml-return::before {
+  content: ""; width: .5em; height: .5em; border-left: 2px solid;
+  border-bottom: 2px solid; transform: rotate(45deg);
+}
 .m-mail .ml-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--ml-gap); }
 .m-mail .ml-chips:empty { display: none; }
 .m-mail .ml-chips .ifl-chip::after { position:static; content: "✕"; margin-left: 6px; opacity: .7; }
@@ -19,8 +34,11 @@
 .m-mail .ml-sending[data-state="failed"] { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .m-mail .ml-day { margin: 12px 4px 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .m-mail .ml-day:first-child { margin-top: 4px; }
-.m-mail .ml-list { min-width: 0; }
-.m-mail .ml-rows { display: grid; gap: 6px; }
+.m-mail .ml-list {
+  min-width: 0; padding: 10px; border-radius: 24px;
+  background: var(--ml-paper); color: var(--text);
+}
+.m-mail .ml-rows { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
 .m-mail .ml-foot { display: flex; justify-content: center; padding: 12px 0; }
 .m-mail .ml-foot:empty { display: none; }
 .m-mail .ml-end { height: 1px; }
@@ -44,35 +62,35 @@
 .m-mail .ml-wrap[data-armed] .ml-under button { background: var(--acc, Highlight); color: var(--ifl-on-accent, HighlightText); }
 .m-mail .ml-under button:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
 .m-mail .ml-row {
-  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px;
-  padding: 9px 12px 9px 18px; text-align: left; cursor: pointer; border-radius: inherit;
-  background: var(--ifl-surface, var(--solid)); box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--line));
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px;
+  padding: 14px 12px 14px 18px; text-align: left; cursor: pointer; border-radius: inherit;
+  background: var(--ml-paper); box-shadow: none;
   transform: translateX(var(--x, 0px)) scale(var(--ml-press, 1));
   transition: transform var(--ifl-motion-layout, .28s) var(--ifl-motion-glide, ease-out), background-color var(--ifl-motion-fast, .16s) ease;
   touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none;
 }
 .m-mail .ml-wrap.swiping .ml-row { transition: none; will-change: transform; }
 .m-mail .ml-wrap:not(.swiping, [data-swipe]) .ml-row:active { --ml-press: var(--ifl-press-card, .985); transition-duration: var(--ifl-motion-press, .09s); }
-.m-mail .ml-row:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
-.m-mail .ml-row.selected { background-color: color-mix(in srgb, var(--ifl-accent, var(--acc)) 16%, var(--ifl-surface, var(--solid))); }
+.m-mail .ml-row:focus-visible { outline: 2px solid var(--ml-action); outline-offset: -3px; }
+.m-mail .ml-row.selected { background-color: var(--ml-wash); }
 .m-mail .ml-wrap:not(.swiping) .ml-row:active { background-color: var(--press); }
 @media (hover: hover) {
-  .m-mail .ml-wrap:not(.swiping) .ml-row:not(.selected):hover { background-color: var(--ifl-surface-2, var(--glass-ctl)); }
+  .m-mail .ml-wrap:not(.swiping) .ml-row:not(.selected):hover { background-color: var(--ml-control); }
 }
 .m-mail .ml-dot { position: absolute; left: 6px; top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; }
-.m-mail .ml-row.unread .ml-dot { background: #19ad9d; }
+.m-mail .ml-row.unread .ml-dot { background: var(--ml-action); }
 .m-mail .ml-row .ifl-avatar { flex: none; width: 40px; height: 40px; }
 .m-mail .ml-tx { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .m-mail .ml-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.m-mail .ml-from { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; color: var(--text); }
+.m-mail .ml-from { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 600; color: var(--text); }
 .m-mail .ml-row.unread .ml-from { font-weight: 700; }
 .m-mail .ml-tag { margin-right: 6px; color: var(--danger); font-weight: 600; }
 .m-mail .ml-n { font-size: 12px; color: var(--text-3); }
 .m-mail .ml-date { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .m-mail .ml-date.later { color: var(--acc-ink); }
-.m-mail .ml-subj { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
+.m-mail .ml-subj { font-size: 14px; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); }
 .m-mail .ml-subj > span { overflow: hidden; text-overflow: ellipsis; }
-.m-mail .ml-snip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--text-2); }
+.m-mail .ml-snip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; color: var(--text-2); }
 .m-mail .ml-you { color: var(--text-3); }
 .m-mail .m-ic, .ifl-sheet[data-app="mail"] .m-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .m-mail .m-ic .f, .ifl-sheet[data-app="mail"] .m-ic .f { fill: currentColor; stroke: none; }
@@ -84,7 +102,7 @@
 .m-mail .ml-alts:empty { display: none; }
 
 /* an iPad: the list on the left, the reader's pane beside it (the pane's own styles are reader.css) */
-.m-mail.ml-split { display: grid; grid-template-columns: clamp(224px, 30%, 360px) minmax(0, 1fr); gap: clamp(12px, 1.6vw, 24px); align-items: start; }
+.m-mail.ml-split { display: grid; grid-template-columns: clamp(260px, 30%, 370px) minmax(0, 1fr); gap: clamp(12px, 1.6vw, 24px); align-items: start; }
 .m-mail.ml-split > .ml-state { grid-column: 1 / -1; }
 .m-mail.ml-split > .ml-list { grid-column: 1; }
 .m-mail.ml-split > .ml-reader { grid-column: 2; }
@@ -123,10 +141,7 @@
 
 .m-mail .ml-row .ml-date { font-variant-numeric: tabular-nums; }
 .m-mail .ml-wrap.unread .ml-subj { font-weight: 650; }
-.m-mail .ml-row:focus-visible { outline: 2px solid var(--tint-text); outline-offset: -3px; }
 .m-mail .ml-wrap.selected .ml-row { box-shadow: inset 3px 0 var(--tint-text); }
-.m-mail .ml-search:focus-within { border-color: var(--tint-text); }
-@media (hover:hover) { .m-mail .ml-wrap:not(.selected) .ml-row:hover { background: var(--ifl-surface-2); } }
 
 /* In-place refinements use the same mailbox search as Return. */
 .m-mail .ml-refine:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 var(--ml-gap); }
@@ -134,3 +149,91 @@
 .m-mail .ml-refine button[aria-pressed=true] { background:var(--acc-fill); color:var(--on-acc); border-color:transparent; }
 .m-mail .ml-refine button:focus-visible { outline:2px solid var(--tint-text); outline-offset:2px; }
 .m-mail .ml-chips .ifl-chip { min-height:44px; max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+
+/* Keep the selected InFlite palette. The default mailbox shares its blues with standalone Mail. */
+.m-mail {
+  --ml-paper: var(--ifl-surface);
+  --ml-control: var(--ifl-surface-2);
+  --ml-wash: var(--ifl-accent-wash);
+  --ml-action: var(--ifl-accent-ink);
+  --ml-fill: var(--ifl-accent-fill);
+  --ml-on: var(--ifl-on-accent);
+  color: var(--text);
+}
+@supports (color: light-dark(black, white)) {
+  @scope ([data-palette=inflite]) {
+    .m-mail {
+      --ml-paper: light-dark(#fff, #152334);
+      --ml-control: light-dark(#f0f3f7, #203248);
+      --ml-wash: light-dark(#e6f0ff, #1c3d60);
+      --ml-fill: light-dark(#174dae, #a1ceff);
+      --ml-action: var(--ml-fill);
+      --ml-on: light-dark(#fff, #0b213a);
+      --text: light-dark(#182c47, #f6f8fe);
+      --text-2: light-dark(#546784, #b3c4db);
+      --text-3: var(--text-2);
+    }
+  }
+}
+
+.m-mail .ml-folders, .m-mail .ml-find {
+  border: 0;
+  border-radius: 15px;
+  background: var(--ml-control);
+  margin-bottom: 12px;
+}
+.m-mail .ml-folders {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+}
+.m-mail .ml-find, .m-mail .ml-folder {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.m-mail .ml-folder {
+  text-align: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  padding: 2px;
+}
+.m-mail .ml-folder[aria-pressed=true] {
+  background: var(--ml-paper);
+  color: var(--ml-action);
+  font-weight: 650;
+  box-shadow: 0 1px 4px rgb(11 33 58 / .09);
+}
+.m-mail .ml-find {
+  display: none;
+  color: var(--text-2);
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 0 14px;
+}
+.m-mail :is(.ml-find, .ml-search) :is(.ifl-glyph, svg) { width: 19px; height: 19px; }
+.m-mail:not(.ifl-in-pane) .ml-list:has(.ml-search[hidden]) .ml-find { display: flex; }
+.m-mail :is(.ml-find, .ml-folder):focus-visible { outline: 2px solid var(--ml-action); }
+@media (hover:hover) {
+  .m-mail :is(.ml-find, .ml-folder):hover { color: var(--ml-action); }
+}
+.m-mail .ifl-avatar {
+  background: color-mix(in srgb, hsl(var(--ml-hue, 216) 80% 60%) 16%, var(--ml-paper));
+  color: var(--text);
+}
+.m-mail .av-c2 { --ml-hue: 20; }
+.m-mail .av-c3 { --ml-hue: 137; }
+.m-mail .av-c4 { --ml-hue: 251; }
+.m-mail .av-c5 { --ml-hue: 45; }
+.m-mail .av-c6 { --ml-hue: 178; }
+.m-mail .av-c7 { --ml-hue: 336; }
+@media (forced-colors: active), (prefers-contrast: more) {
+  .m-mail .ml-folder[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -3px; }
+  .m-mail .ml-folders, .m-mail .ml-find { border: 1px solid currentColor; }
+}

@@ -34,7 +34,7 @@ export default (M) => {
       id: `demo-${++seq}`,
       folder,
       threadId: `t-${seq}`,
-      mailbox: extra.mailbox || ME.email,
+      mailbox: extra.mailbox || (folder === "sent" ? from.email : ME.email),
       category: extra.category || "people",
       snoozeUntil: null,
       from,
@@ -178,6 +178,7 @@ export default (M) => {
         id: tid,
         subject: cleanSubject(latest.subject) || "(No Subject)",
         latest: summary(latest),
+        latestId: latest.id,
         from: incoming.from,
         people,
         count: ms.length,
@@ -204,11 +205,13 @@ export default (M) => {
       return [...map].map(([tid, ms]) => threadOf(tid, ms)).sort((a, b) => b.date - a.date);
     }
     function matches(m, q) {
+      const recipients = [...m.to, ...m.cc].map(x => [x.name, x.email].join(" "));
+      if (m.folder !== "sent" && m.folder !== "drafts") recipients.push(m.mailbox);
       return q.split(/\s+/).filter(Boolean).every((t) => {
         const [op, ...rest] = t.split(":"), v = rest.join(":").toLowerCase();
-        if (!rest.length) return [m.subject, m.snippet, m.from.name, m.from.email, ...m.to.map((x) => x.email), ...(m.attachments || []).map((a) => a.filename)].join(" ").toLowerCase().includes(t.toLowerCase());
+        if (!rest.length) return [m.subject, m.snippet, m.from.name, m.from.email, ...recipients, ...(m.attachments || []).map((a) => a.filename)].join(" ").toLowerCase().includes(t.toLowerCase());
         if (op === "from") return (m.from.name + m.from.email).toLowerCase().includes(v);
-        if (op === "to") return [m.mailbox, ...m.to.map((x) => x.email + x.name)].join(" ").toLowerCase().includes(v);
+        if (op === "to") return recipients.join(" ").toLowerCase().includes(v);
         if (op === "file") return (m.attachments || []).some((a) => a.filename.toLowerCase().includes(v));
         if (op === "has")
           return /^(image|photo)/.test(v)
@@ -316,13 +319,31 @@ export default (M) => {
       async count(q) {
         return { count: (await this.threads({ view: "all", q })).threads.length };
       },
-      async threads({ view, category, address, q }) {
+      async threads({ view, filter, category, address, q }) {
         await delay();
         let list;
         // (in:trash: the search made in the Trash)
         const inTrash = /(^|\s)in:trash(?=\s|$)/i.test(q || "");
         q = (q || "").replace(/(^|\s)in:\S+/gi, " ").trim();
-        if (inTrash) list = allThreads(true).filter((t) => !q || threadMsgs(t.id).some((m) => matches(m, q)));
+        if (view === "sent" || view === "drafts") {
+          const rows = msgs.filter(m => m.folder === view && !inTrash && (!address || m.mailbox === address) && (!q || matches(m, q)))
+            .sort((a, b) => b.date - a.date);
+          if (view === "drafts") return { threads: [], drafts: rows.map(summary), hasMore: false };
+          const seen = new Set(), threads = [];
+          for (const m of rows) {
+            if (seen.has(m.threadId)) continue;
+            seen.add(m.threadId);
+            const { messages, ...t } = threadOf(m.threadId, threadMsgs(m.threadId).filter(x => x.folder !== "trash"));
+            threads.push({ ...t, latest: summary(m), latestId: m.id, threadDate: t.date, date: m.date, mailbox: m.mailbox });
+          }
+          return { threads, drafts: [], hasMore: false };
+        }
+        if (view === "inbox") {
+          list = allThreads().filter(t => !inTrash && !t.done && !t.snoozeUntil &&
+            (filter !== "unread" || t.unread) && (filter !== "flagged" || t.starred) && (filter !== "attachments" || t.hasAttachments) &&
+            (!address || t.messages.some(m => m.folder === "inbox" && m.mailbox === address)) &&
+            (!q || threadMsgs(t.id).some(m => m.folder !== "trash" && matches(m, q))));
+        } else if (inTrash) list = allThreads(true).filter((t) => !q || threadMsgs(t.id).some((m) => matches(m, q)));
         else if (q) list = allThreads().filter((t) => threadMsgs(t.id).some((m) => matches(m, q)));
         else if (view === "trash") list = allThreads(true);
         else {
@@ -403,7 +424,7 @@ export default (M) => {
           m = mk("drafts", ME, d.subject, d.text, 0, { to: d.to });
           msgs.unshift(m);
         }
-        Object.assign(m, { subject: d.subject, text: d.text, to: d.to, snippet: d.text.slice(0, 200), date: Date.now(), compose: d });
+        Object.assign(m, { subject: d.subject, text: d.text, to: d.to, cc: d.cc || [], mailbox: d.from || ME.email, snippet: d.text.slice(0, 200), date: Date.now(), compose: d });
         return { ok: true, id: m.id };
       },
       rawUrl: () => "#",

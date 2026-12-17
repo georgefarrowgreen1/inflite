@@ -19,20 +19,21 @@ export function openViews(ctx) {
   const go = (patch) => () => { h?.close(); store.set({ query: "", ...patch }, "views"); actions.load(); };
   const tick = (on) => (on ? ui.el("span", { class: "ml-tick", "aria-hidden": "true" }, ctx.icon("done")) : null);
   const groups = [];
-  if ((s.lens === "people" || s.lens === "updates") && !s.box)
+  if ((s.lens === "people" || s.lens === "updates") && !s.box || s.box === "inbox")
     groups.push(ui.list(logic.FILTERS.map((f) => {
-      const r = ui.row({ title: f.label, trail: tick(s.filter === f.k && !s.address), run: go({ filter: f.k, address: null, box: null }), act: `filter-${f.k}` });
+      const r = ui.row({ title: f.label, trail: tick(s.filter === f.k && !s.address), run: go({ filter: f.k, address: null }), act: `filter-${f.k}` });
       r.setAttribute("aria-current", String(s.filter === f.k && !s.address));
       return r;
     }), { label: "Show" }));
   const addrs = Object.entries(c.byAddress || {});
   if (addrs.length > 1)
-    groups.push(ui.list(addrs.map(([a, n]) => ui.row({ title: `Only Mail to ${a.split("@")[0]}@`, value: n ? String(n) : "", trail: tick(s.address === a), run: go({ address: s.address === a ? null : a, box: null }), label: `${a}${n ? `, ${n} unread` : ""}` })), { label: "Addresses" }));
+    groups.push(ui.list(addrs.map(([a, n]) => ui.row({ title: `Only Mail ${logic.outgoing(s) ? "from" : "to"} ${a.split("@")[0]}@`, value: n && !logic.outgoing(s) ? String(n) : "", trail: tick(s.address === a), run: go({ address: s.address === a ? null : a, box: s.box === "trash" ? null : s.box }), label: `${a}${n && !logic.outgoing(s) ? `, ${n} unread` : ""}` })), { label: "Addresses" }));
   const more = [
+    ui.row({ lead: { icon: "mail" }, title: "Sent", trail: tick(s.box === "sent"), run: go({ box: "sent", address: null }), act: "sent" }),
     ui.row({ lead: { icon: "pen" }, title: "Drafts", value: c.drafts ? String(c.drafts) : "", trail: tick(s.box === "drafts"), run: go({ box: "drafts", address: null }), act: "drafts" }),
     ui.row({ lead: { icon: "x" }, title: "Trash", value: c.trash ? String(c.trash) : "", trail: tick(s.box === "trash"), run: go({ box: "trash", address: null }), act: "trash" }),
   ];
-  if (s.box !== "trash" && s.list.rows.some((t) => t.unread)) more.unshift(ui.row({ title: "Mark All as Read", run: () => { h?.close(); actions.markAllRead(); }, act: "readall" }));
+  if (s.box !== "trash" && !logic.outgoing(s) && s.list.rows.some((t) => t.unread)) more.unshift(ui.row({ title: "Mark All as Read", run: () => { h?.close(); actions.markAllRead(); }, act: "readall" }));
   if (s.box === "trash") more.push(ui.row({ title: "Empty Trash", run: async () => { h?.close(); const n = c.trash || s.list.rows.length; if (await ctx.open.confirm({ title: "Empty Trash?", text: `${n === 1 ? "1 conversation" : `${n || "All"} conversations`} will be deleted. This can’t be undone.`, yes: "Empty Trash", danger: true })) actions.emptyTrash(); }, act: "empty" }));
   if (s.box || s.address) more.unshift(ui.row({ title: `Back to ${logic.LENSES.find((l) => l.k === s.lens)?.label || "People"}`, run: go({ box: null, address: null, filter: "all" }), act: "back" }));
   groups.push(ui.list(more));

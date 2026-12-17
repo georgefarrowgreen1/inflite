@@ -123,7 +123,9 @@ export function mailtoDraft(href) {
   return out;
 }
 
-// ---- where you are: lenses (the switcher), filters (People and Updates), the boxes (Drafts, Trash) ----
+// ---- where you are: lenses (the switcher), filters and mailboxes ----
+export const MAILBOXES = { inbox: "Inbox", sent: "Sent", drafts: "Drafts" };
+export const outgoing = s => s.box === "sent" || s.box === "drafts";
 export const VIEWS = {
   all: { chip: "All", title: "Inbox" },
   unread: { chip: "Unread", title: "Unread" },
@@ -168,11 +170,11 @@ export const lensCount = (k, counts) => {
 
 // app.js's listTitle, its S as { query, lens }
 export const listTitle = (s) =>
-  s.query ? "Search" : s.lens === "trash" || s.box === "trash" ? "Trash" : s.box === "drafts" ? "Drafts" : s.lens === "flagged" ? "Flagged" : LENSES.find((l) => l.k === s.lens).label;
+  s.query ? "Search" : s.lens === "trash" || s.box === "trash" ? "Trash" : MAILBOXES[s.box] || (s.lens === "flagged" ? "Flagged" : LENSES.find((l) => l.k === s.lens).label);
 
 // The header's title for where the module is (spec §2.1): "All Mail", "Unread", …, an address, "Drafts", "Trash"
 export function viewTitle(s) {
-  if (s.box === "drafts") return "Drafts";
+  if (MAILBOXES[s.box]) return MAILBOXES[s.box];
   if (s.box === "trash") return "Trash";
   if (s.address) return s.address;
   // (all of a lens: the lens's own name, People or Updates, as its tab says; a filter on it: the filter's, Unread, …)
@@ -183,7 +185,7 @@ export function viewTitle(s) {
 // what Mail's server is asked for, from where the module is (app.js applyLens + listAsk)
 export function askOf(s) {
   if (s.box === "trash") return { view: "trash", category: null, address: null, q: s.query || "" };
-  if (s.box === "drafts") return { view: "all", category: "people", address: null, q: "" };
+  if (MAILBOXES[s.box]) return { view: s.box, ...(s.box === "inbox" && { filter: SERVER_FILTER[s.filter] || "all" }), category: null, address: s.address || null, q: s.query || "" };
   const stream = s.lens === "people" || s.lens === "updates";
   const view = stream ? SERVER_FILTER[s.filter] || "all" : s.lens;
   return { view, category: s.query || view === "trash" || !stream ? null : s.lens, address: s.address || null, q: s.query || "" };
@@ -354,12 +356,13 @@ export const patchOf = (action, extra = {}) =>
 // Whether a conversation still belongs in the list being shown. state: the store's snapshot, or app.js's S
 // ({ query, view, category }), or askOf's answer ({ q, view, category })
 export function inView(t, state) {
-  const ask = state && "view" in state ? { q: state.q ?? state.query, view: state.view, category: state.category } : askOf(state || {});
+  const ask = state && "view" in state ? { q: state.q ?? state.query, view: state.view, category: state.category, filter: state.filter } : askOf(state || {});
+  if (ask.view === "inbox" && (t.done || t.snoozeUntil)) return false;
   if (ask.q) return !t.trashed;
   if (ask.view === "trash") return t.trashed;
   if (t.trashed) return false;
   if (ask.category && t.category !== ask.category) return false;
-  switch (ask.view) {
+  switch (ask.view === "inbox" ? ask.filter : ask.view) {
     case "all":
       return !t.done && !t.snoozeUntil;
     case "unread":

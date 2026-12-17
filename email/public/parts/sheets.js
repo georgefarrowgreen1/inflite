@@ -6,6 +6,100 @@ export default (M) => {
 
   const { act, closeOpenSwipe, fmtWhen, editing, edited, leaveThread, removeRow, renderRows, renderDetail, listAsk, canUseDrafts } = M;
 
+  const { withReplyTarget, openCompose, replyDraft, leadAction } = M;
+
+  // Everything a conversation can do, for the More swipe button and for pressing and holding (or right-clicking) a row
+  function rowItems(t, anchor) {
+    const lead = leadAction(t);
+    const sentId = S.lens === "sent" ? t.latestId : undefined;
+    return [
+      { label: "Reply", icon: "reply", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "reply")), sentId) },
+      { label: "Forward", icon: "forward", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "forward")), sentId) },
+      "-",
+      { label: lead.act === "done" ? "Done" : lead.label, icon: lead.ic, action: () => act(t.id, lead.act) },
+      !t.trashed && { label: "Later…", icon: "clock", action: () => laterMenu(anchor, t) },
+      { label: t.starred ? "Unflag" : "Flag", icon: "flag", action: () => act(t.id, t.starred ? "unflag" : "flag") },
+      { label: t.unread ? "Mark as Read" : "Mark as Unread", icon: t.unread ? "envelopeOpen" : "envelopeBadge", action: () => act(t.id, t.unread ? "read" : "unread") },
+      ...categoryItems(t),
+      ...unsubItem(t),
+      "-",
+      t.trashed
+        ? { label: "Delete Forever", icon: "trash", destructive: true, action: () => confirmDelete(anchor, t.id) }
+        : { label: "Move to Trash", icon: "trash", destructive: true, action: () => act(t.id, "trash") },
+    ];
+  }
+
+  // (a sender that says how to stop: Unsubscribe, here as well as on its row in Updates, where VoiceOver can't reach it)
+  const unsubItem = (t) => (t.canUnsub && !t.trashed ? [{ label: "Unsubscribe…", icon: "news", action: () => unsubSheet(t) }] : []);
+
+  function rowMoreMenu(anchor, t) {
+    if (!anchor.isConnected || M.menuState) return;
+    showMenu(anchor, rowItems(t, anchor));
+    closeOpenSwipe();
+  }
+
+  // Pressed and held: the row lifts out of the list, the rest dims, and its menu opens under it
+  function rowActions(row, t) {
+    if (!row.isConnected || M.menuState) return;
+    closeOpenSwipe(true);
+    if (navigator.vibrate) navigator.vibrate(10);
+    showMenu(row, rowItems(t, row));
+    if (!M.menuState) return;
+    const { layer } = M.menuState;
+    layer.classList.add("lift-layer");
+    const r = row.getBoundingClientRect();
+    const lifted = row.cloneNode(true);
+    lifted.classList.add("lifted-row");
+    lifted.removeAttribute("tabindex");
+    lifted.setAttribute("aria-hidden", "true");
+    Object.assign(lifted.style, { top: `${r.top}px`, left: `${r.left + 8}px`, width: `${r.width - 16}px`, height: `${r.height}px` });
+    lifted.addEventListener("click", () => closeMenu());
+    layer.prepend(lifted);
+    requestAnimationFrame(() => layer.classList.add("open"));
+  }
+
+  // People or Updates, for this conversation, or for everything from its sender
+  function categoryItems(t) {
+    const other = t.category === "updates" ? "people" : "updates";
+    const label = other === "people" ? "People" : "Updates";
+    const sender = t.from && !t.people?.every((p) => p.me) ? displayName(t.from) : null;
+    return [
+      { label: `Move to ${label}`, icon: other === "people" ? "person" : "news", action: () => act(t.id, "category", { category: other }) },
+      sender && { label: `Always Show ${sender} in ${label}`, icon: "pin", action: () => act(t.id, "category", { category: other, sender: true }) },
+    ];
+  }
+
+  function replyMenu(anchor, expand) {
+    const t = S.thread;
+    if (!t || !anchor.isConnected || M.menuState) return;
+    showMenu(anchor, [
+      { label: "Expand reply", icon: "expand", action: expand },
+      { label: "Reply All", icon: "replyAll", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "replyAll"))) },
+      { label: "Forward", icon: "forward", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "forward"))) },
+    ]);
+  }
+
+  function detailMenu(anchor) {
+    const t = S.thread;
+    if (!t || !anchor.isConnected || M.menuState) return;
+    const newest = t.messages?.[0];
+    const lead = leadAction(t);
+    showMenu(anchor, [
+      S.layout === "phone" && { label: lead.label, icon: lead.ic, action: () => act(t.id, lead.act) },
+      !t.trashed && { label: "Later", icon: "clock", action: () => laterMenu(anchor,t) },
+      !t.trashed && { label: "Move to Trash", icon: "trash", destructive:true, action: () => act(t.id,"trash") },
+      "-",
+      { label: t.starred ? "Unflag" : "Flag", icon: "flag", action: () => act(t.id, t.starred ? "unflag" : "flag") },
+      { label: "Mark as Unread", icon: "envelopeBadge", action: () => act(t.id, "unread") },
+      "-",
+      ...categoryItems(t),
+      ...unsubItem(t),
+      "-",
+      !DEMO && newest && { label: "Download Original", icon: "download", action: () => window.open(api.rawUrl(newest.id), "_blank") },
+      t.trashed && { label: "Delete Forever", icon: "trash", destructive: true, action: () => confirmDelete(anchor, t.id) },
+    ]);
+  }
+
   // Send From, from the menu: your addresses, the one new mail goes from ticked; another chosen is made the default
   function sendFromMenu(anchor) {
     const me = S.me || {};
@@ -807,7 +901,7 @@ export default (M) => {
     let again;
     try {
       for (const t of S.threads) if (t.unread) t.unread = 0;
-      if (S.view === "unread") {
+      if (S.view === "unread" || S.view === "inbox" && S.filter === "unread") {
         S.threads = [];
       }
       renderRows();
@@ -823,5 +917,5 @@ export default (M) => {
     if (!again) loadList({ quiet: true });
   }
 
-  return { laterMenu, confirmDelete, emptyTrash, markAllRead, sendFromMenu, openSettings, togglePush, unsubSheet, contactCard, saveContactAttachment };
+  return { rowActions, rowMoreMenu, detailMenu, replyMenu, laterMenu, confirmDelete, emptyTrash, markAllRead, sendFromMenu, openSettings, togglePush, unsubSheet, contactCard, saveContactAttachment };
 };

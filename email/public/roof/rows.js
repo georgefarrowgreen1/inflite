@@ -20,10 +20,13 @@ export function threadRow(t, ctx) {
         ui.el("span", { class: "ml-snip", text: t.snippet || " " })));
     return ui.el("div", { class: "ml-wrap", data: { key: `d:${t.id}` } }, row);
   }
-  const people = logic.peopleLine(t), lead = logic.leadAction(t);
+  const sent = s.box === "sent";
+  const recipients = sent ? [...(t.latest?.to || []), ...(t.latest?.cc || [])] : [];
+  const people = sent ? (recipients.length ? "To " + recipients.map(logic.displayName).join(", ") : "Undisclosed recipients") : logic.peopleLine(t);
+  const lead = logic.leadAction(t);
   const when = t.snoozeUntil ? logic.fmtWhen(t.snoozeUntil) : logic.fmtListDate(t.date);
   const label = [t.unread && "Unread", t.starred && "Flagged", people, t.subject, t.hasAttachments && "Has attachments", t.snoozeUntil ? `Comes back ${when}` : when].filter(Boolean).join(". ");
-  const from = t.from || t.people?.[0] || { name: "?" };
+  const from = recipients[0] || t.from || t.people?.[0] || { name: "?" };
   const row = ui.el("div", {
     class: ["ifl-row ml-row", t.unread && "unread", t.starred && "starred", s.layout === "pad" && s.threadId === t.id && "selected"].filter(Boolean).join(" "),
     role: "button", tabindex: "0", data: { thread: t.id }, "aria-label": label,
@@ -36,7 +39,7 @@ export function threadRow(t, ctx) {
       t.count > 1 ? ui.el("span", { class: "ml-n", text: String(t.count) }) : null,
       ui.el("span", { class: t.snoozeUntil ? "ml-date later" : "ml-date" }, t.snoozeUntil ? icon("later") : null, when)),
     ui.el("span", { class: "ml-subj" }, t.hasAttachments ? icon("attachment") : null, t.starred ? icon("flag") : null, ui.el("span", { text: t.subject || "(No Subject)" })),
-    ui.el("span", { class: "ml-snip" }, t.latest?.folder === "sent" ? ui.el("span", { class: "ml-you", text: "You: " }) : null, t.latest?.snippet || t.snippet || " ")));
+    ui.el("span", { class: "ml-snip" }, !sent && t.latest?.folder === "sent" ? ui.el("span", { class: "ml-you", text: "You: " }) : null, t.latest?.snippet || t.snippet || " ")));
   const under = ui.el("div", { class: "ml-under" },
     ui.el("button", { type: "button", class: "ml-l", inert: true }, icon(lead.act === "done" ? "done" : "inbox"), lead.label),
     ui.el("button", { type: "button", class: "ml-r", inert: true }, t.trashed ? icon("flag") : icon("later"), t.trashed ? (t.starred ? "Unflag" : "Flag") : "Later"));

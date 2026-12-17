@@ -83,6 +83,144 @@ test('conversation lists page through equal times in activity and wake order', a
   assert.deepEqual((await read({q:'Fixture'}, 30)).threads.map(row => row.id), ['c','d']);
 });
 
+test('combined Inbox searches, filters and bulk reads stay within active inbox conversations', async t => {
+  const {env,sql}=mailFixture(t);
+  const {ensureSchema}=await import('../email/src/db.js');
+  const {listThreads,readAll}=await import('../email/src/threads.js');
+  const {searchParams}=await import('../email/src/connect.js');
+  await ensureSchema(env);
+  const insert=sql.prepare(`INSERT INTO messages(id,thread_id,folder,subject,mailbox,date,unread)
+    VALUES(?,?,?,'Weekend plans',?,50,1)`);
+  for(const [key,folder] of [['a','inbox'],['b','inbox'],['c','inbox'],['later','inbox'],
+    ['old','archive'],['out','sent'],['gone','trash'],['unsent','drafts']]) {
+    insert.run(key,key,folder,key==='b'?'work@example.test':'home@example.test');
+  }
+  insert.run('reply','a','sent','work@example.test');
+  insert.run('trashed','a','trash','home@example.test');
+  sql.exec(`UPDATE messages SET category='updates',starred=1 WHERE id='b';
+    UPDATE messages SET has_attachments=1, also_to=',other@example.test,' WHERE id='a';
+    UPDATE messages SET unread=0 WHERE id='c';
+    UPDATE messages SET snooze_until=4102444800000 WHERE id='later'`);
+  const read=opts=>listThreads(env,new URL('https://mail.test/?'+searchParams({view:'inbox',q:'Weekend',...opts})));
+  const ids=async opts=>(await read(opts)).threads.map(t=>t.id);
+  const first=await read({limit:2});
+  assert.deepEqual(first.threads.map(t=>t.id),['a','b']);
+  assert.deepEqual(await ids({before:first.nextBefore}),['c']);
+  assert.deepEqual((await read({q:''})).drafts,[]);
+  assert.deepEqual(await ids({q:'Weekend in:trash'}),[]);
+  assert.deepEqual(await ids({address:'work@example.test'}),['b']);
+  assert.deepEqual(await ids({address:'other@example.test'}),['a']);
+  assert.deepEqual(await ids({filter:'unread'}),['a','b']);
+  assert.deepEqual(await ids({filter:'flagged'}),['b']);
+  assert.deepEqual(await ids({filter:'attachments'}),['a']);
+  assert.deepEqual(await read({count:true}),{count:3});
+  assert.deepEqual(await read({count:true,view:'all',category:'people'}),{count:6});
+  await readAll(env,{view:'inbox',filter:'attachments',q:'Weekend'});
+  assert.deepEqual(await ids({filter:'unread'}),['b']);
+  await readAll(env,{view:'inbox',q:'Weekend'});
+  assert.deepEqual(await ids({filter:'unread'}),[]);
+  assert.deepEqual(sql.prepare('SELECT id FROM messages WHERE unread=1 ORDER BY id').all().map(r=>r.id),
+    ['gone','later','old','out','reply','trashed','unsent']);
+});
+
+test('Sent and Drafts page through their own messages, even with newer incoming replies and tied dates', async t => {
+  const {env, sql, returned} = mailFixture(t);
+  const {ensureSchema} = await import('../email/src/db.js');
+  const {listThreads, readAll} = await import('../email/src/threads.js');
+  const {searchParams} = await import('../email/src/connect.js');
+  await ensureSchema(env);
+  const insert = sql.prepare(`INSERT INTO messages
+    (id,folder,thread_id,date,subject,mailbox,from_email,to_json,cc_json,bcc_json,unread,draft_revision)
+    VALUES(?,?,?,?,?,?,?,?,?,'[{"email":"private@example.test"}]',?,'private-revision')`);
+  const recipient = name => JSON.stringify([{email:name+'@example.test'}]);
+  function add(id,folder,thread,date,subject,from='home') {
+    const address = from+'@example.test';
+    insert.run(id,folder,thread,date,subject,address,address,recipient(id),recipient('copy-'+id),+(folder==='inbox'));
+  }
+  add('s0','sent','a',1,'Original','work');
+  add('s1','sent','a',30,'Same instant');
+  add('s2','sent','a',30,'Newest');
+  add('reply','inbox','a',80,'Incoming only');
+  add('trash','trash','a',90,'Trashed only');
+  add('other','sent','b',30,'Other');
+  add('last','sent','c',29,'Last');
+  add('unsent','drafts','a',99,'Unsent');
+  add('copy','drafts','a',99,'Copy','work');
+  add('draft','drafts',null,49,'Draft');
+  sql.exec("UPDATE messages SET bumped_at=9999 WHERE id='last'");
+  const read = async (view, opts={}) => listThreads(env,new URL('https://mail.test/?'+searchParams({view,...opts})));
+  const first = await read('sent',{limit:1});
+  assert.equal(first.nextBefore,'30:a');
+  assert.deepEqual(first.drafts,[]);
+  const [a] = first.threads;
+  assert.deepEqual([a.latestId,a.latest.id,a.latest.folder,a.date,a.sort,a.threadDate],['s2','s2','sent',30,30,80]);
+  assert.deepEqual([a.latest.to[0].email,a.latest.cc[0].email],['s2@example.test','copy-s2@example.test']);
+  assert.deepEqual([a.count,a.unread,a.done],[4,1,false]);
+  const second = await read('sent',{limit:2,before:first.nextBefore});
+  assert.deepEqual(second.threads.map(row=>row.id),['b','c']);
+  assert.equal(second.hasMore,false);
+  assert.deepEqual(await read('sent',{count:1}),{count:3});
+  assert.equal((await read('sent',{address:'work@example.test'})).threads[0].latestId,'s0');
+  const searchPage = await read('sent',{q:'from:example',limit:1});
+  assert.equal(searchPage.nextBefore,'30:a');
+  assert.deepEqual((await read('sent',{q:'from:example',before:searchPage.nextBefore})).threads.map(row=>row.id),['b','c']);
+  assert.deepEqual((await read('sent',{q:'in:trash'})).threads,[]);
+  assert.deepEqual((await read('sent',{q:'Incoming'})).threads,[]);
+  assert.deepEqual((await read('sent',{q:'Newest',address:'work@example.test'})).threads,[]);
+  assert.equal((await read('sent',{q:'Original',address:'WORK@example.test'})).threads[0].latestId,'s0');
+  assert.equal((await read('sent',{q:'copy-s1'})).threads[0].latestId,'s1');
+  assert.deepEqual(await read('sent',{q:'to:home@example.test',count:1}),{count:0});
+  const drafts = await read('drafts',{limit:1});
+  assert.deepEqual(drafts.threads,[]);
+  assert.equal(drafts.nextBefore,'99:copy');
+  const rest = await read('drafts',{before:drafts.nextBefore});
+  assert.deepEqual(rest.drafts.map(row=>row.id),['unsent','draft']);
+  assert.equal(rest.hasMore,false);
+  assert.deepEqual(await read('drafts',{count:1}),{count:3});
+  assert.equal((await read('drafts',{q:'to:copy-copy',address:'work@example.test'})).drafts[0].id,'copy');
+  assert.equal((await read('drafts',{q:'Newest'})).drafts.length,0);
+  assert.doesNotMatch(JSON.stringify([first,drafts,rest]),/private@example|private-revision/);
+  for (const view of ['sent','drafts']) await readAll(env,{view});
+  assert.equal(sql.prepare("SELECT unread FROM messages WHERE id='reply'").get().unread,1);
+  for(let i=0;i<120;i++) add('extra'+i,'sent','t'+i,20,'Extra');
+  returned.length=0;
+  const full = await read('sent',{limit:100});
+  assert.equal(full.threads.length,100);
+  assert.ok(full.hasMore);
+  assert.ok(Math.max(...returned)<=102,'the Worker receives a page and narrow participant summaries');
+});
+
+test('Sent and Drafts check Mail access on every read and never allow caching', async t => {
+  const {env, sql} = mailFixture(t);
+  const {ensureSchema} = await import('../email/src/db.js');
+  const {default:mail} = await import('../email/src/index.js');
+  await ensureSchema(env);
+  env.ACCOUNT_ORIGIN='https://account.inflite.ai';
+  const session={signedIn:true, admin:true, passkey:true, fresh:true};
+  env.APPS={fetch:async()=>Response.json(session)};
+  const site='https://email.inflite.ai';
+  const headers={Cookie:'account='+'a'.repeat(32),Origin:site,'X-Inflite':'1','Content-Type':'application/json'};
+  for(const view of ['sent','drafts']) {
+    sql.prepare('INSERT INTO messages(id,folder,thread_id,date,subject) VALUES(?,?,?,100,?)').run(view,view,view,'private-'+view);
+    for(const post of [false,true]) {
+      const request=()=>post
+        ? new Request(site+'/api/threads/search',{method:'POST',headers,body:JSON.stringify({view,q:'private'})})
+        : new Request(site+'/api/threads?view='+view,{headers});
+      const response = await mail.fetch(request(),env,{});
+      assert.equal(response.status,200);
+      assert.match(response.headers.get('cache-control'),/no-store/);
+      assert.match(await response.text(),new RegExp('private-'+view));
+      for(const key of ['fresh','admin','passkey','signedIn']) {
+        session[key]=false;
+        const denied=await mail.fetch(request(),env,{});
+        assert.equal(denied.status,401);
+        assert.doesNotMatch(await denied.text(),/private-/);
+        session[key]=true;
+      }
+    }
+  }
+});
+
 test('conversation history paginates same-date messages exactly once while keeping the full count', async t => {
   const {env, sql, returned} = mailFixture(t);
   const { ensureSchema } = await import('../email/src/db.js');
@@ -281,7 +419,14 @@ test('attachment search returns files from the named sender, and inbox follow-up
       assert.match((await post('send', { ...fields, key:'ownerless-fixture-send' }, 409, hub)).error, /Refresh InFlite/);
       assert.equal((await post('drafts', { ...fields, accountOwner:'previous-fixture-owner' }, 401)).access, 'signin');
       assert.equal(sql.prepare("SELECT count(*) AS n FROM messages WHERE folder = 'drafts'").get().n, 0);
-      const draft = await post('drafts',{ ...fields, accountOwner:'fixture-owner' }, 200, hub);
+      const attached = await post('drafts',{ ...fields, accountOwner:'fixture-owner',
+        attachments:[{filename:'hello.txt',content:'aGk=',size:2,type:'text/plain'}] }, 200, hub);
+      const saved = await post('threads/search',{view:'drafts',q:'Saturday has:attachment'},200,hub);
+      assert.deepEqual(saved.drafts.map(d=>d.id),[attached.id]);
+      assert.deepEqual(saved.threads,[]);
+      const draft = await post('drafts',{ ...fields, id:attached.id, draftRevision:attached.revision, accountOwner:'fixture-owner' }, 200, hub);
+      assert.equal(draft.id,attached.id);
+      assert.deepEqual((await post('threads/search',{view:'drafts',q:'Saturday has:attachment'})).drafts,[]);
       assert.equal((await post('send', { draftId:draft.id, key:'other-owner-test', accountOwner:'previous-fixture-owner' }, 401)).access, 'signin');
       const sent = await post('send',{draftId:draft.id,draftRevision:draft.revision,key:'reminder-test-001'});
       await drain();
@@ -300,6 +445,9 @@ test('attachment search returns files from the named sender, and inbox follow-up
       await drain();
       assert.equal(sql.prepare('SELECT count(*) AS n FROM messages WHERE thread_id=?').get(scheduled.thread_id).n,2);
       assert.equal(sql.prepare('SELECT * FROM mail_followups WHERE message_id=?').get(sent.id),undefined);
+      assert.deepEqual((await post('threads/search',{view:'drafts',q:'Saturday'})).drafts,[]);
+      const outbox = await post('threads/search',{view:'sent',q:'Saturday to:reuben'},200,hub);
+      assert.deepEqual(outbox.threads.map(t=>[t.latestId,t.latest.to[0].email,t.count]),[[sent.id,'reuben@example.com',2]]);
 
       // An expired claim can still have reached the provider. Concurrent new requests share one claim.
       const started = Promise.withResolvers(), release = Promise.withResolvers();
@@ -731,4 +879,20 @@ test('replacing a local attachment with identical metadata saves the new bytes o
   assert.deepEqual(saves.map(s=>atob(s.attachments[0].content)),['one','two']);
   await box.flush();
   assert.equal(saves.length,2);
+});
+
+test('the local Mail demo keeps sent copies, active conversations and saved drafts in the same views as the Worker', async () => {
+  const { default: demo } = await import('../email/public/parts/demo.js');
+  const api = demo({ dayMs: 86400000, wait: async () => {}, htmlToText: html => html.replace(/<[^>]+>/g, '') }).demoApi();
+  const sent = await api.threads({ view: 'sent', q: 'to:leo' });
+  assert.equal(sent.threads.length, 1);
+  const copy = sent.threads[0];
+  assert.equal(copy.latest.folder, 'sent');
+  assert.equal(copy.latest.id, copy.latestId);
+  assert.equal((await api.thread(copy.id)).latest.folder, 'inbox', 'the incoming reply remains in the same thread');
+  assert.equal((await api.threads({view:'inbox', q:'guidelines'})).threads.length, 0);
+  const drafts = await api.threads({ view: 'drafts', q: 'Thursday' });
+  assert.equal(drafts.drafts.length, 1);
+  assert.equal(drafts.threads.length, 0);
+  assert.equal((await api.threads({view:'sent', q:'Thursday'})).threads.length, 0);
 });
