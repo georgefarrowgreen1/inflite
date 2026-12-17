@@ -77,8 +77,19 @@ jobs:
         with:
           persist-credentials: false
           path: inflite
-      - name: Production app modules
-        run: git clone --quiet --depth 1 --branch main https://github.com/georgefarrowgreen1/georgefarrowgreen georgefarrowgreen
+      - name: App modules for the worker contract
+        # First-party paired PRs can change both sides of the module list at
+        # once. Pushes, forks and unpaired branches still check production.
+        env:
+          PAIR: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
+        run: |
+          repo=https://github.com/georgefarrowgreen1/georgefarrowgreen
+          branch=main
+          if [ -n "$PAIR" ] && git check-ref-format --branch "$PAIR" >/dev/null &&
+             git ls-remote --exit-code --heads "$repo" "refs/heads/$PAIR" >/dev/null; then
+            branch="$PAIR"
+          fi
+          git clone --quiet --depth 1 --branch "$branch" "$repo" georgefarrowgreen
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
