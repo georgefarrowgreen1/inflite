@@ -94,7 +94,7 @@ export const HOST_CSS = `@view-transition { navigation: auto; }
 }
 :root[data-theme="dark"] { color-scheme: dark; --mh-bg: #1b2860; --mh-ink: #f4f5fa; --mh-ink-2: rgba(235, 235, 245, 0.62); --mh-tint: #5fe0c9; --mh-panel: rgba(56, 58, 74, 0.72); --mh-line: rgba(235, 235, 245, 0.12); }
 :root[data-theme="light"] { color-scheme: light; }
-html { height: 100%; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+html { height: 100%; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
 body { display: flex; flex-direction: column; height: 100%; margin: 0; overflow: hidden; background: var(--mh-bg); color: var(--mh-ink); font: 16px/1.25 var(--mh-font); -webkit-font-smoothing: antialiased; }
 .mh-bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px;
