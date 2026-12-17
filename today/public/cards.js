@@ -226,6 +226,7 @@ export function applyVars(root) {
       if (/^--[a-z]+$/.test(k) && /^-?[\d.]+$/.test(v)) el.style.setProperty(k, v);
     }
   }
+  for (const el of root.querySelectorAll("[data-astra-ridden]")) void loadAstraMap(el);
 }
 const vars = (o) => `data-vars="${Object.entries(o).map(([k, v]) => `--${k}:${Number(v).toFixed(4).replace(/\.?0+$/, "") || 0}`).join(";")}"`;
 
@@ -423,6 +424,24 @@ function astraOutline(route) {
     <circle cx="${fx}" cy="${fy}" r="5" fill="#ff976f" stroke="#102b3b" stroke-width="2"/>
   </svg>`;
 }
+function astraMap(c) {
+  const outline = astraOutline(c.astraRoute);
+  if (!outline || c.astraRidden?.v !== 1) return outline;
+  return `<div class="ft-astra-ridden" data-astra-ridden="${esc(JSON.stringify({route:c.astraRoute,astraRidden:c.astraRidden}))}">${outline}</div>`;
+}
+async function loadAstraMap(el) {
+  const raw=el.dataset.astraRidden;
+  if (!raw) return;
+  delete el.dataset.astraRidden;
+  try {
+    // No terrain or app module is downloaded for other Today cards, or
+    // legacy rides for which no exact map survives.
+    const {savedAstraActivityMap}=await import("/fitness/activity-overview.js");
+    if (!el.isConnected) return;
+    const figure=savedAstraActivityMap(JSON.parse(raw));
+    if (figure) el.replaceChildren(figure);
+  } catch {} // Keep the existing outline when assets are unavailable.
+}
 function fitness(c, ctx) {
   const { now, tz } = ctx, s = c.session, metaDay = c.day && /^\d{4}-\d\d-\d\d$/.test(c.day) ? weekday(Date.parse(`${c.day}T12:00:00Z`), "UTC") : "";
   const hd = head("fitness", c, esc(metaDay));
@@ -434,7 +453,7 @@ function fitness(c, ctx) {
     return `${hd}${chip("Done today", { cls: "ok", tile: "ft-s-ok", icon: G.check })}<h3 class="tc-h">${esc(s?.name || d.name || `${SPORT(d.sport)}`)}</h3>
       <p class="ft-meta">Started ${hm(d.start, tz)}${from}</p>
       ${figs.length ? `<div class="ft-figs">${figs.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>` : ""}
-      ${astraOutline(c.astraRoute)}
+      ${astraMap(c)}
       ${nextRow(c.next, c)}
       ${foot(open, send)}`;
   }

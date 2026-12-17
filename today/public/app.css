@@ -324,6 +324,13 @@ a.tc-head:active { background: var(--press); }
 .ft-tile svg { width: 14px; height: 14px; }
 .ft-s-ride { background: var(--ft-ride); } .ft-s-ok { background: var(--ft-ok); border-radius: 50%; } .ft-s-rest { background: var(--ft-rest); }
 .ft-sport.ok { color: var(--good-text); background: color-mix(in srgb, var(--good) 16%, transparent); }
+.ft-astra-ridden > figure { margin:0; overflow:hidden; border-radius:18px; background:#102b3b; color:#eaf9ff; }
+.ft-astra-ridden :is(canvas,figure>svg) { display:block; width:100%; height:auto; }
+.ft-astra-ridden figcaption { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:8px 11px; font-size:12px; }
+.ft-astra-ridden figcaption b { display:flex; flex:1; align-items:center; gap:4px; white-space:nowrap; }
+.ft-astra-ridden figcaption span::before { content:""; display:inline-block; width:7px; height:7px; border:1px solid #d7fff4; border-radius:50%; margin-right:4px; background:#61ffdb; }
+.ft-astra-ridden figcaption span:last-child::before { background:conic-gradient(white 0 25%,#102b3f 0 50%,white 0 75%,#102b3f 0); }
+.ft-astra-ridden .fa-ridden-note { display:block; padding:0 11px 8px; font-size:11px; }
 .ft-meta { margin: -6px 0 0; font-size: 14.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .ft-why { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
 .ft-why b { color: var(--text); font-weight: 600; }
