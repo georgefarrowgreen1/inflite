@@ -345,3 +345,26 @@ test('Standalone Mail keeps all four folder tabs visible beside search in narrow
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
+
+test('Standalone Mail lets the browser pinch to zoom on the page around the inbox', async () => {
+  const { mailPage } = await import('../today/src/mailhost.js');
+  const env = { ROOF_MAIL: '1', MAIL_ORIGIN: 'https://mail.test', AUTH_ORIGIN: 'https://auth.test' };
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== '/mail/standalone/' && url.pathname !== '/mail/host.css') return route.fulfill({ status: 204 });
+      const response = await mailPage(new Request(url), env);
+      await route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+    });
+    await page.goto('https://inflite.test/mail/standalone/');
+    const host = await page.evaluate(() => ({
+      viewport: document.querySelector('meta[name=viewport]').content,
+      gestures: [document.documentElement, document.body, document.querySelector('.mh-bar')].map(el => getComputedStyle(el).touchAction),
+      layout: getComputedStyle(document.body).display
+    }));
+    assert.equal(host.layout, 'flex', 'the host stylesheet must load');
+    assert.doesNotMatch(host.viewport, /maximum-scale\s*=|user-scalable\s*=\s*(?:no|0)/i);
+    for (const action of host.gestures) assert.match(action, /^(?:auto|manipulation)$|\bpinch-zoom\b/);
+  } finally { await page.close(); }
+});
