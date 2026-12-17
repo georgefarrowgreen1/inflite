@@ -40,6 +40,7 @@
 }
 .m-mail .ml-rows { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
 .m-mail .ml-foot { display: flex; justify-content: center; padding: 12px 0; }
+.m-mail :is(.ml-row, .ml-foot button) { scroll-margin-bottom: var(--mail-dock-inset, 12px); }
 .m-mail .ml-foot:empty { display: none; }
 .m-mail .ml-end { height: 1px; }
 

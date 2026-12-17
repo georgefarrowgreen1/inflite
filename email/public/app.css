@@ -2126,6 +2126,8 @@ html.embed .pane.list .subtitle {
 
 .mcard .mail-frame-wrap:not(.plain) {
   margin: 2px 0 0;
+  /* The card clips the body. A second curve exposes the white frame behind dark HTML. */
+  border-radius: 0;
 }
 
 .mcard .quote-row {
