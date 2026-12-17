@@ -909,3 +909,86 @@ test('Mail blocks remote images for this session and warns if the device cannot 
     await t.clean();
   } finally { await t.ctx.close(); }
 });
+
+test('Mail serializes rapid delivery changes and restores the confirmed value after two failures', async () => {
+  const t = await open({width:375, paneWidth:375});
+  try {
+    const {page}=t;
+    await page.evaluate(async () => {
+      const {openSettings}=await import('/mail/roof/mailsettings.js');
+      T.writes=[];
+      const api={
+        settings:async()=>({catchall:'keep',addresses:[]}),
+        saveSettings:({catchall})=>new Promise((resolve,reject)=>{
+          T.writes.push({catchall,fail:()=>reject(new Error('Save unavailable')),save:()=>resolve({catchall})});
+        }),
+      };
+      openSettings({fw:T.fw,api,icon:()=>null},'unknown');
+    });
+    const keep=page.getByRole('radio',{name:'Keep',exact:true});
+    const reject=page.getByRole('radio',{name:'Turn Away',exact:true});
+    const pending=()=>page.evaluate(()=>T.writes.map(w=>w.catchall));
+    await reject.click();
+    await keep.click();
+    assert.deepEqual(await pending(),['reject']);
+    await page.evaluate(()=>T.writes[0].fail());
+    await page.waitForFunction(()=>T.writes.length===2);
+    assert.deepEqual(await pending(),['reject','keep']);
+    await page.evaluate(()=>T.writes[1].fail());
+    await page.waitForFunction(()=>T.toasts.includes('Save unavailable'));
+    assert.equal(await keep.isChecked(),true);
+    assert.equal(await reject.isChecked(),false);
+
+    await reject.click();
+    await reject.click();
+    await keep.click();
+    assert.deepEqual(await pending(),['reject','keep','reject']);
+    await page.evaluate(()=>T.writes[2].save());
+    await page.waitForFunction(()=>T.writes.length===4);
+    assert.equal(await keep.isChecked(),true);
+    await page.evaluate(()=>T.writes[3].save());
+    assert.deepEqual(await pending(),['reject','keep','reject','keep']);
+    assert.equal(await keep.isChecked(),true);
+
+    await reject.click();
+    await keep.click();
+    await page.evaluate(()=>T.writes[4].save());
+    await page.waitForFunction(()=>T.writes.length===6);
+    await page.evaluate(()=>T.writes[5].fail());
+    await page.waitForFunction(()=>T.toasts.filter(s=>s==='Save unavailable').length===2);
+    assert.equal(await reject.isChecked(),true);
+    assert.equal(await keep.isChecked(),false);
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});
+
+test('Mail detection switches save independently and roll back just the field that failed', async () => {
+  const t=await open();
+  try {
+    const {page}=t;
+    await page.evaluate(async()=>{
+      const {openSettings}=await import('/mail/roof/mailsettings.js');
+      T.writes=[];
+      const api={
+        settings:async()=>({addresses:[],spot:{trips:false,parcels:false}}),
+        saveSettings:({spot})=>new Promise((resolve,reject)=>{
+          T.writes.push({spot,fail:()=>reject(new Error('Save unavailable')),save:()=>resolve({spot})});
+        }),
+      };
+      openSettings({fw:T.fw,api,icon:()=>null});
+    });
+    const trips=page.getByRole('switch',{name:'Trips and bookings'});
+    const parcels=page.getByRole('switch',{name:'Parcels and returns'});
+    await trips.check();
+    await trips.uncheck();
+    await parcels.check();
+    assert.equal(await page.evaluate(()=>T.writes.length),2);
+    await page.evaluate(()=>{ T.writes[1].save(); T.writes[0].fail(); });
+    await page.waitForFunction(()=>T.writes.length===3);
+    await page.evaluate(()=>T.writes[2].fail());
+    await page.waitForFunction(()=>T.toasts.includes('Save unavailable'));
+    assert.equal(await trips.isChecked(),false);
+    assert.equal(await parcels.isChecked(),true);
+    await t.clean();
+  } finally { await t.ctx.close(); }
+});

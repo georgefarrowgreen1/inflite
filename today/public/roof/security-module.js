@@ -13,7 +13,7 @@ const EVENTS = {
   'password-checked': 'Password breach check completed', signup: 'Account created', reset: 'Password reset'
 };
 const time = value => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const date = value => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const date = value => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
 const short = value => new Date(value).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export async function createSecurityModule(F, options = {}) {
@@ -139,7 +139,7 @@ export async function createSecurityModule(F, options = {}) {
       h.now();
       requestAnimationFrame(() => {
         if (live() && opened && !opened.closed && F.sheet.top()?.el === opened.el) {
-          [...opened.el.querySelectorAll('[data-permission]')].find(node => node.dataset.permission === p.key)?.querySelector('button')?.focus({ preventScroll: true });
+          opened.el.querySelector('[data-sm-action="permission-' + CSS.escape(p.key) + '"]')?.focus({ preventScroll: true });
         }
       });
       F.toast('Permission updated');
@@ -340,7 +340,7 @@ export async function createSecurityModule(F, options = {}) {
       content.append(card('Connections',
         options.calendars && setting('Connected calendars', 'calendar', options.calendars),
         setting('Fitness settings', 'link', '/fitness/#settings')));
-      content.append(note('Revoking access applies to future use. Copies already shared stay with the recipient.'));
+      content.append(note('Revoking access stops future sharing. Recipients keep prior copies.'));
     }
 
     function activity() {
@@ -359,7 +359,7 @@ export async function createSecurityModule(F, options = {}) {
           [new Date(event.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), event.app, event.device].filter(Boolean).join(' · '),
           null, 'clock'));
       }
-      content.append(note('Activity is kept for 30 days. Entries record the type of action taken.'));
+      content.append(note('Activity is kept for 30 days.'));
     }
 
     function paint(animate = false, top = content.scrollTop) {

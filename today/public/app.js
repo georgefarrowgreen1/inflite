@@ -1869,7 +1869,7 @@ async function signOutAccount(owner) {
   // A lost response can still mean it succeeded; only a fresh session check can confirm that.
   let confirmed = false;
   try {
-    const response = await call("/api/logout", {method:"POST",body:endpoint ? {endpoint} : {}});
+    const response = await call("/api/logout", {method:"POST",body:endpoint ? {owner, endpoint} : {owner}});
     confirmed = response?.ok === true;
   } catch {}
   if (!confirmed && sameAccount()) confirmed = await checkSession(true) === false;
@@ -1961,7 +1961,7 @@ function showOut(said = "") {
 }
 // signed out, as it's found out: by the account's answer, a 401, or the service worker's word. sure: the account itself
 // said so (/api/session's 401 or signedIn false, or the frame's lost(), which asks it first)
-function signedOutNow(sure) {
+function signedOutNow(sure, switched = false) {
   if (sure !== true) {
     const scope = requests.generation;
     return checkSession(true).then((inn) => {
@@ -1973,8 +1973,23 @@ function signedOutNow(sure) {
   // other 401 or word asks the account afresh first: a stray 401 never wipes them)
   // (the frame let go of first, so nothing a module writes as it closes outlives the wipe)
   unframe();
-  forgetApps({ chat: false }).catch(() => {});
-  forgetKept();
+  const owner = S.view?.user?.id;
+  const cached = readJSON(KEPT)?.id;
+  if (owner && (switched || (cached && cached !== owner))) {
+    // A different tab may already be using the new account's shared caches,
+    // Mail drafts and offline journal. Clear only this tab and the old identity.
+    forgetHiveResume();
+    try {
+      if (cached === owner) localStorage.removeItem(KEPT);
+      localStorage.removeItem(CARDS_KEY(owner));
+      for (const key of MAIL_JOURNALS) {
+        if (readJSON(key)?.owner === owner) localStorage.removeItem(key);
+      }
+    } catch {}
+  } else {
+    forgetApps({ chat: false }).catch(() => {});
+    forgetKept();
+  }
   clearTimeout(prefsT); prefsT = 0;
   S.view = null; S.answer = null; S.morning = null; S.kept = false; S.dayLine = null; waitingAnswer = null;
   letDayGo();
@@ -2418,7 +2433,11 @@ function checkSession(fresh = false) {
     (j) => {
       if (scope !== requests.generation) return true;
       if (j?.signedIn === false) return false;
-      return j?.signedIn !== true || !owner || !j.user?.id || j.user.id === owner;
+      if (j?.signedIn === true && owner && j.user?.id && j.user.id !== owner) {
+        signedOutNow(true, true);
+        return false;
+      }
+      return true;
     },
     (e) => scope !== requests.generation || e.status !== 401).finally(() => { if (sessionCheck === check) sessionCheckPending = false; });
   sessionCheck = check;

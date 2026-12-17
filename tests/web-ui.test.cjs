@@ -1185,7 +1185,7 @@ test('secondary 401s and worker sign-out hints keep the current screen until the
   } finally { release(); await ctx.close(); }
 });
 
-test('a session hint confirmed as a different account retires the previous private screen', async () => {
+for (const cachedOther of [false,true]) test('a session hint confirmed as a different account retires the previous private screen, other tab cached = '+cachedOther, async () => {
   let switched=false;
   const {ctx,page,errors}=await open({intercept:async(route,{url,view})=>{
     if(!switched || url.pathname!=='/api/session')return false;
@@ -1195,13 +1195,25 @@ test('a session hint confirmed as a different account retires the previous priva
   try {
     assert.ok(await page.locator('#in').isVisible());
     assert.ok(await page.evaluate(()=>localStorage.getItem('today:session')));
+    const shared=await page.evaluate(cachedOther=>{
+      const values={
+        'mail:unsent:v1':JSON.stringify({v:1,owner:'other-owner',draft:'New account draft'}),
+        'ifl:offline:v1:other-owner':'1',
+        'fitness:files':'other-account-files'
+      };
+      if(cachedOther)values['today:session']=JSON.stringify({id:'other-owner'});
+      for(const [key,value] of Object.entries(values))localStorage.setItem(key,value);
+      return values;
+    },cachedOther);
     switched=true;
     const checked=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/session');
     await page.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{ifl:'signedout'}})));
     await checked;
     await page.locator('#out:not([hidden]) #signin').waitFor({timeout:5000});
     assert.equal(await page.locator('#in').isVisible(),false);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('today:session')),null);
+    const kept=await page.evaluate(keys=>Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])),Object.keys(shared));
+    assert.deepEqual(kept,shared);
+    if(!cachedOther)assert.equal(await page.evaluate(()=>localStorage.getItem('today:session')),null);
     assert.equal(await page.locator('#top,#trip,#rest,#you').evaluateAll(els=>els.some(el=>el.childElementCount)),false);
     assert.deepEqual(errors,[]);
   } finally {await ctx.close();}
@@ -4356,6 +4368,7 @@ test('an unconfirmed sign-out keeps this account usable and the same control can
   let attempts = 0;
   const {ctx,page} = await open({initialPath:'/#settings',waitForDay:false,intercept:async (route,{url})=>{
     if (url.pathname !== '/api/logout') return false;
+    assert.equal(route.request().postDataJSON().owner,fixture('session').user.id);
     attempts++;
     await route.fulfill({status:attempts===1 ? 503 : 200,json:attempts===1 ? {error:'Busy'} : {ok:true}});
     return true;

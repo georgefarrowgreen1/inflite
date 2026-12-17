@@ -22,8 +22,15 @@ export function parseContacts(raw){
   if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value))throw Error('This file contains unsupported characters.');
   if(key==='FN')v.title=value.trim().slice(0,160);
   if(key==='N'&&!v.title)v.title=value.split(';').filter(Boolean).reverse().join(' ').trim().slice(0,160);
-  if(key==='EMAIL'&&!v.email)v.email=value.trim();
-  if(key==='TEL'&&!v.phone)v.phone=value.trim().replace(/^tel:/i,'').trim();
+  if(key==='EMAIL'||key==='TEL'){
+   // Prefer the first valid address or number. Keep invalid input for the
+   // end-of-card error if no usable alternative follows it.
+   const field=key==='EMAIL'?'email':'phone';
+   const candidate=field==='email'?value.trim():value.trim().replace(/^tel:/i,'').trim();
+   if(!candidate)continue;
+   if(v[field]){try{checkContact({[field]:v[field]});continue}catch{}}
+   v[field]=candidate;
+  }
   if(key==='ORG')v.organisation=value.replace(/;/g,' · ').slice(0,160);
   if(key==='NOTE')v.details=value.slice(0,4000);
  }

@@ -35,7 +35,9 @@ export function openSettings(ctx, page = null) {
   const { fw, api } = ctx, ui = fw.ui, el = ui.el;
   let data = null, failed = null, h = null;
   const root = el("div", { class: "ms" });
-  const current = () => !h?.closed && ctx.canRead?.() !== false;
+  const epoch = ctx.store?.accessEpoch;
+  const canWrite = () => !fw.signal?.aborted && ctx.canRead?.() !== false && ctx.store?.accessEpoch === epoch;
+  const current = () => !h?.closed && canWrite();
   const say = (e) => { if (current()) fw.toast(e?.message || "Couldn’t save that. Try again."); };
   const note = (t) => el("p", { class: "ms-note", text: t });
   const group = (label, ...rows) => ui.list(rows.flat().filter(Boolean), { label });
@@ -43,18 +45,43 @@ export function openSettings(ctx, page = null) {
     if (current()) ctx.store.set({ me }, "settings");
   }, () => {}); } catch (_) {} };
 
-  // API replies include unrelated settings. A slow reply must not replace
-  // another field or undo a newer edit that is still being saved.
-  async function saveField(record, key, patch, write) {
-    const was = record[key];
-    record[key] = patch[key];
-    try {
-      const saved = await write();
-      if (record[key] === patch[key] && Object.hasOwn(saved || {}, key)) record[key] = saved[key];
-      refreshMe();
-    } catch (e) {
-      if (record[key] === patch[key]) { record[key] = was; say(e); }
+  // Write each field in order. The UI shows the latest choice while the last
+  // server-confirmed value stays separate for rollback. Different fields can save
+  // independently, and repeated choices do not generate duplicate requests.
+  const pending = new WeakMap();
+  function saveField(record, key, patch, write) {
+    if (!pending.has(record)) pending.set(record, new Map());
+    const fields = pending.get(record), active = fields.get(key);
+    const value = patch[key];
+    if (Object.is(record[key], value)) return active?.done;
+    const confirmed = record[key];
+    record[key] = value;
+    if (active) {
+      active.next = { value, write };
+      return active.done;
     }
+
+    const state = { confirmed, next: { value, write } };
+    fields.set(key, state);
+    state.done = (async () => {
+      let changed = false;
+      while (state.next && canWrite()) {
+        const job = state.next;
+        state.next = null;
+        try {
+          const saved = await job.write();
+          state.confirmed = Object.hasOwn(saved || {}, key) ? saved[key] : job.value;
+          changed = true;
+          if (state.next && Object.is(state.next.value, state.confirmed)) state.next = null;
+        } catch (e) {
+          if (!state.next) say(e);
+        }
+      }
+      record[key] = state.confirmed;
+      fields.delete(key);
+      if (changed && record !== data.spot) refreshMe();
+    })();
+    return state.done;
   }
   async function saveSettings(key, value) {
     const patch = patchOf("settings", key, value);
@@ -69,10 +96,12 @@ export function openSettings(ctx, page = null) {
     if (!current() || !SPOT.some(([k]) => k === key)) return;
     let tz = null;
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) {}
-    const was = data.spot;
-    data.spot = { ...data.spot, [key]: !!on };
-    try { const r = await api.saveSettings({ spot: { [key]: !!on, tz } }); if (r?.spot) data.spot = r.spot; }
-    catch (e) { data.spot = was; say(e); main(); }
+    data.spot ||= {};
+    const patch = { [key]: !!on };
+    await saveField(data.spot, key, patch, async () => (await api.saveSettings({ spot: { ...patch, tz } }))?.spot);
+    if (!current()) return;
+    const input = root.querySelector(`[data-key="spot-${key}"] input`);
+    if (input) input.checked = !!data.spot[key];
   }
   const sortSaid = (a) => [a.name || null, a.category === "updates" ? "to Updates" : a.category === "people" ? "to People" : null].filter(Boolean).join(" · ") || "As Mail sorts it";
 
