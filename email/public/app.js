@@ -2024,7 +2024,8 @@ const IFL = (() => {
     body.classList.toggle("phone", phone);
     body.classList.toggle("pad", !phone);
     body.style.setProperty("--list-left", "0px");
-    if (!phone) body.style.setProperty("--list-w", `${Math.round(Math.min(370, Math.max(232, w * 0.30)))}px`);
+    // Keep four labelled folder tabs and search visible at the split-view breakpoint.
+    if (!phone) body.style.setProperty("--list-w", `${Math.round(Math.min(370, Math.max(332, w * 0.30)))}px`);
     setPositions();
     renderNavButtons();
     if (was && was !== S.layout) markSelectedRow();
