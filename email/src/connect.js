@@ -69,7 +69,7 @@ export async function notice(env, threadId, kind = null) {
   return { title, body };
 }
 
-// The searches, from a request's body: { q, view, category, address, before, count } as listThreads reads them from an
+// The searches, from a request's body: { q, view, filter, category, address, before, count } as listThreads reads them from an
 // address, and { q } for contacts. A search 300 characters long at most.
 export function searchParams(b) {
   b = b && typeof b === "object" ? b : {};
@@ -80,6 +80,7 @@ export function searchParams(b) {
   if (b.projection === "reference") sp.set("projection", "reference");
   if (b.projection === "inbox-check") sp.set("projection", "inbox-check");
   for (const k of ["view", "category", "address"]) if (typeof b[k] === "string" && b[k]) sp.set(k, b[k].slice(0, 320));
+  if (b.view === "inbox" && ["unread", "flagged", "attachments"].includes(b.filter)) sp.set("filter", b.filter);
   if (typeof b.before === "string" && /^-?\d{1,16}:[\w-]{1,128}$/.test(b.before)) sp.set("before", b.before);
   else if (Number.isFinite(Number(b.before)) && Number(b.before) > 0) sp.set("before", String(Number(b.before)));
   if (b.count === true || b.count === 1 || b.count === "1") sp.set("count", "1");

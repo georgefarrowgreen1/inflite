@@ -100,12 +100,23 @@
 .ifl-sheet[data-app=mail][data-sheet=mail-compose] {
   --mc-ink: var(--ifl-text, var(--text));
   --mc-muted: var(--ifl-muted, var(--text-2));
-  --mc-teal: #087c75;
+  --mc-fill: var(--ifl-accent-fill);
+  --mc-on: var(--ifl-on-accent);
+  --mc-action: var(--ifl-accent-ink);
   --mc-line: color-mix(in srgb, var(--mc-ink) 13%, transparent);
   --sheet-inset: clamp(18px, 4vw, 32px);
   height: min(780px, calc(var(--vvh, 100dvh) - 32px));
   overflow: hidden;
-  background-image: radial-gradient(ellipse at 86% -20%, rgb(44 177 161 / .15), transparent 48%);
+  background-image: radial-gradient(ellipse at 86% -20%, color-mix(in srgb, var(--mc-action) 12%, transparent), transparent 48%);
+}
+@supports (color: light-dark(black, white)) {
+  @scope ([data-palette=inflite]) {
+    .ifl-sheet[data-app=mail][data-sheet=mail-compose] {
+      --mc-action: light-dark(#174dae, #a1ceff);
+      --mc-fill: var(--mc-action);
+      --mc-on: light-dark(#fff, #0b213a);
+    }
+  }
 }
 @media (max-width: 699px) {
   .ifl-sheet[data-app=mail][data-sheet=mail-compose] {
@@ -131,7 +142,7 @@
 }
 .ifl-sheet[data-app=mail][data-sheet=mail-compose] .ifs-head [data-act=send] {
   grid-area: 1 / 3; width: 44px; height: 44px; min-width: 44px; padding: 0; border: 0;
-  border-radius: 50%; color: white; background: var(--mc-teal); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22);
+  border-radius: 50%; color: var(--mc-on); background: var(--mc-fill); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22);
 }
 .ifl-sheet[data-app=mail][data-sheet=mail-compose] .ifs-head [data-act=send] svg { width: 22px; height: 22px; }
 .ifl-sheet[data-app=mail] .mc-sender { grid-area: 1 / 2; justify-self: center; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; min-width: 0; }
@@ -148,7 +159,7 @@
   width: 100%; min-height: 49px; align-items: baseline; gap: 8px; padding: 2px 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: inset 0 -1px var(--mc-line);
 }
-.ifl-sheet[data-app=mail] .mc-letter .mc-row:focus-within { box-shadow: inset 0 -1px var(--mc-teal); }
+.ifl-sheet[data-app=mail] .mc-letter .mc-row:focus-within { box-shadow: inset 0 -1px var(--mc-action); }
 .ifl-sheet[data-app=mail] .mc-k { align-self: flex-start; color: var(--mc-muted); font-size: 15px; font-weight: 400; }
 .ifl-sheet[data-app=mail] .mc-chips { align-self: center; gap: 0 8px; }
 .ifl-sheet[data-app=mail] .mc-chips input { min-width: 40px; }
@@ -206,7 +217,7 @@
 .ifl-sheet[data-app=mail] .mc-chip svg {
   width: 24px; height: 24px; padding: 3px; border-radius: 50%;
   color: var(--mc-ink);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--mc-teal) 12%, transparent), color-mix(in srgb, var(--mc-teal) 24%, transparent));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--mc-action) 12%, transparent), color-mix(in srgb, var(--mc-action) 24%, transparent));
 }
 .ifl-sheet[data-app=mail] .mc-chip[aria-expanded=true] span { text-decoration: underline; text-underline-offset: 4px; }
 .ifl-sheet[data-app=mail] .mc-chip.bad, .ifl-sheet[data-app=mail] .mc-chip.bad svg { color: var(--danger); }

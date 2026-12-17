@@ -1278,16 +1278,16 @@ async function saveDraft(env, ctx, body, view) {
   });
   const result = await env.DB.prepare(
     `INSERT INTO messages (id, folder, thread_id, mailbox, from_name, from_email, to_json, cc_json, bcc_json,
-       subject, snippet, date, draft_revision)
-     SELECT ?1, 'drafts', ?1, ?2, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+       subject, snippet, date, draft_revision, has_attachments)
+     SELECT ?1, 'drafts', ?1, ?2, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?14
      WHERE NOT EXISTS (SELECT 1 FROM sends WHERE owner = ?11 AND draft_id = ?1)
        AND (?12 = 0 OR EXISTS (SELECT 1 FROM messages WHERE id = ?1 AND folder = 'drafts' AND draft_revision IS ?13))
      ON CONFLICT(id) DO UPDATE SET to_json = ?4, cc_json = ?5, bcc_json = ?6, subject = ?7, snippet = ?8,
-       date = ?9, mailbox = ?2, from_email = ?2, draft_revision = ?10
+       date = ?9, mailbox = ?2, from_email = ?2, draft_revision = ?10, has_attachments = ?14
      WHERE ?12 = 1 AND messages.folder = 'drafts' AND messages.draft_revision IS ?13`
   ).bind(id, compose.from.toLowerCase(), senderName(env, view), JSON.stringify(compose.to), JSON.stringify(compose.cc),
     JSON.stringify(compose.bcc), compose.subject, snippet(compose.text), Date.now(), revision, owner,
-    existing ? 1 : 0, existing?.draft_revision ?? null).run();
+    existing ? 1 : 0, existing?.draft_revision ?? null, compose.attachments.length ? 1 : 0).run();
   if (!result.meta?.changes) {
     ctx.waitUntil(env.MAIL.delete(key).catch(() => {}));
     const concurrent = await draftAttempt(env, owner, id);

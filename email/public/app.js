@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.29.5";
+  const BUILD = "2.30.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail keeps replacement attachments and reports settings that could not be saved.";
+  const NEWS = "Mail 2.0 brings Inbox, Sent and Drafts together. Search inside each view and pick up where you left off.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
@@ -1683,9 +1683,9 @@ const IFL = (() => {
       me: () => req("GET", "/api/me"),
       version: () => req("GET", "/api/version"),
       counts: () => req("GET", "/api/counts"),
-      threads: ({ view, category, address, q, before }) => q || address
-        ? req("POST", "/api/threads/search", { view, category, address, q, before })
-        : req("GET", `/api/threads?${qs({ view, category, before })}`),
+      threads: ({ view, filter, category, address, q, before }) => q || address
+        ? req("POST", "/api/threads/search", { view, filter, category, address, q, before })
+        : req("GET", `/api/threads?${qs({ view, filter, category, before })}`),
       // (how many conversations a search finds: { count })
       count: (q) => req("POST", "/api/threads/search", { view: "all", q, count: 1 }),
       thread: (id) => req("GET", `/api/threads/${id}`),
@@ -2080,7 +2080,10 @@ const IFL = (() => {
   // (back in the list: on the row that was open, for keyboards and VoiceOver)
   function focusRow(id) {
     if (!id) return;
-    setTimeout(() => els.rows?.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }), 60);
+    setTimeout(() => {
+      if (!S.depth && document.activeElement === document.body)
+        els.rows?.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }, 60);
   }
 
   // Interactive edge swipe to go back on iPhone.
@@ -2164,12 +2167,22 @@ const IFL = (() => {
     els.listNavTitle = h("div.nav-title");
     els.listTitle = h("div.large-title");
     els.listSubtitle = h("div.subtitle");
+    els.folders = h("div.mail-folders", { role: "group", "aria-label": "Mailboxes" },
+      Object.entries(MAILBOXES).map(([k, label]) => h("button.mail-folder", {
+        type: "button", "data-folder": k, onclick: () => setLens(k)
+      }, label)));
+    const find = h("button.mail-find", { type: "button", onclick: () => {
+      setSearching(true);
+      els.searchInput.focus();
+    } }, icon("search"), "Search messages");
     els.searchHelp = h("div.search-help", { hidden: true });
     els.rows = h("div.rows", { role: "list" });
     els.listFooter = h("div");
     els.listScroll = h(
       "div.scroll",
       h("div.ptr", h("div.spinner")),
+      els.folders,
+      find,
       els.listSubtitle,
       els.searchHelp,
       els.rows,
@@ -2183,7 +2196,8 @@ const IFL = (() => {
     els.detailNavTitle = h("div.nav-title");
     els.detailScroll = h("div.scroll");
     els.detailToolbar = h("div.toolbar");
-    els.detailEmpty = h("div.detail-empty", icon("envelope"), h("b", "No Conversation Selected"));
+    els.detailEmpty = h("div.detail-empty", h("img", { src: "/inflite.svg", width: 52, height: 52, alt: "" }),
+      h("b", "InFlite Mail"), h("span", "Choose a conversation to start reading."));
     els.detail = h(
       "section.pane.detail",
       { "aria-label": "Conversation" },
@@ -2231,7 +2245,9 @@ const IFL = (() => {
       // (the title beside your photo, in the bar: it stays as the list scrolls)
       els.listTitle,
       h("div.spacer"),
-      gbtn("compose", "New Message", () => openCompose(), { onpointerdown: () => part("compose").catch(() => {}) })
+      h("button.gbtn.glass.new-message", { type: "button", "aria-label": "New Message", title: "New Message",
+        onpointerdown: () => part("compose").catch(() => {}), onclick: () => openCompose() },
+        icon("compose"), h("span.compose-label", "New message"))
     );
     renderDetailChrome();
   }
@@ -2378,10 +2394,10 @@ const IFL = (() => {
   // From the title: what shows (in People and Updates), then everything else the list can do
   function listMenu(anchor) {
     const items = [];
-    if (S.lens === "people" || S.lens === "updates")
+    if (S.lens === "people" || S.lens === "updates" || S.lens === "inbox")
       items.push(...FILTERS.map((f) => ({ label: f.label, checked: S.filter === f.k, action: () => setFilter(f.k) })), "-");
-    if (S.lens === "flagged" || S.lens === "trash") items.push({ label: "Back to People", icon: "person", action: () => setLens("people") }, "-");
-    if (S.view !== "trash")
+    if (S.lens === "flagged" || S.lens === "trash" || outgoing()) items.push({ label: "Back to People", icon: "person", action: () => setLens("people") }, "-");
+    if (S.view !== "trash" && !outgoing())
       items.push({ label: "Mark All as Read", icon: "envelopeOpen", disabled: !S.threads.some((t) => t.unread) && !S.hasMore, action: markAllRead });
     // (each address mail has come to, once there's more than one: only its mail)
     const addrs = S.counts.addresses || [];
@@ -2389,9 +2405,9 @@ const IFL = (() => {
       items.push(
         "-",
         ...addrs.map((a) => ({
-          label: `Only Mail to ${a.address.split("@")[0]}@`,
+          label: `Only Mail ${outgoing() ? "from" : "to"} ${a.address.split("@")[0]}@`,
           dot: addrColor(a.address),
-          hint: a.unread ? String(a.unread) : "",
+          hint: a.unread && !outgoing() ? String(a.unread) : "",
           checked: S.address === a.address,
           action: () => setAddress(S.address === a.address ? null : a.address),
         }))
@@ -2414,6 +2430,8 @@ const IFL = (() => {
 
   // The lenses on the one stream: the one you're in is the title, and says its name in the row; the rest are icons
   // with a count of what's waiting there
+  const MAILBOXES = { inbox: "Inbox", sent: "Sent", drafts: "Drafts" };
+  const outgoing = () => S.lens === "sent" || S.lens === "drafts";
   const LENSES = [
     { k: "people", label: "People", icon: "person" },
     { k: "updates", label: "Updates", icon: "news" },
@@ -2431,7 +2449,7 @@ const IFL = (() => {
     k === "people" || k === "updates" ? S.counts[k]?.unread || 0 : k === "later" ? S.counts.snoozed || 0 : k === "flagged" ? S.counts.flagged || 0 : 0;
 
   const listTitle = () =>
-    S.query ? "Search" : S.lens === "trash" ? "Trash" : S.lens === "flagged" ? "Flagged" : LENSES.find((l) => l.k === S.lens).label;
+    S.query ? "Search" : S.lens[0].toUpperCase() + S.lens.slice(1);
 
   // The dot beside the title, on every tab: one light for how the mailbox stands, the most pressing first. Tapped, it
   // says why (and a message that didn't send is sent again).
@@ -2501,6 +2519,13 @@ const IFL = (() => {
     if (!els.listTitle) return;
     const kept = focusOf(els.listTitle, els.listSubtitle, els.tabs);
     const title = listTitle();
+    els.list.dataset.lens = S.lens;
+    for (const button of els.folders.children) {
+      const active = button.dataset.folder === S.lens;
+      button.classList.toggle("on", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    els.searchInput.placeholder = MAILBOXES[S.lens] ? `Search ${MAILBOXES[S.lens]}` : "Search mail";
     const n = !S.query && (S.lens === "people" || S.lens === "updates") ? lensCount(S.lens) : 0;
     setKids(
       els.listTitle,
@@ -2516,21 +2541,25 @@ const IFL = (() => {
     const about = {
       people: [n && `${n} unread`],
       updates: [n && `${n} unread`],
+      inbox: [],
+      sent: [],
+      drafts: [],
       later: [],
       flagged: [S.counts.flagged && `${S.counts.flagged} flagged`],
       done: [],
       trash: [S.counts.trash ? `${S.counts.trash} conversation${S.counts.trash === 1 ? "" : "s"}` : "Empty"],
     }[S.lens];
     // (a search: what it is, in words, and how many it found, when it found any)
-    const found = S.threads.length;
-    const bits = S.query ? [sayQuery(S.query), found && `${found}${S.hasMore ? "+" : ""} conversation${found === 1 && !S.hasMore ? "" : "s"}`] : about;
+    const found = S.lens === "drafts" ? S.drafts.length : S.threads.length;
+    const noun = S.lens === "drafts" ? "draft" : "conversation";
+    const bits = S.query ? [MAILBOXES[S.lens], sayQuery(S.query), found && `${found}${S.hasMore ? "+" : ""} ${noun}${found === 1 && !S.hasMore ? "" : "s"}`] : about;
     setKids(
       els.listSubtitle,
       S.filter !== "all" && !S.query
         ? h("button.sub-tag", { type: "button", onclick: () => setFilter("all"), "aria-label": "Show all mail" }, FILTERS.find((f) => f.k === S.filter).label, icon("x"))
         : null,
       S.address && !S.query
-        ? h("button.sub-tag", { type: "button", onclick: () => setAddress(null), "aria-label": `Show mail to every address, not only ${S.address}` }, `to ${S.address.split("@")[0]}@`, icon("x"))
+        ? h("button.sub-tag", { type: "button", onclick: () => setAddress(null), "aria-label": "Show all addresses" }, `${outgoing() ? "from" : "to"} ${S.address.split("@")[0]}@`, icon("x"))
         : null,
       h("span", bits.filter(Boolean).join(" · "))
     );
@@ -2657,23 +2686,25 @@ const IFL = (() => {
     q = q.trim();
     if (q === S.query) return;
     S.query = q;
-    S.threads = [];
-    loadList();
+    resetList();
   }
-  const searchSoon = debounce(runSearch, 260);
+  // A delayed keystroke must never restore a cancelled search in another mailbox.
+  const searchSoon = debounce((q) => {
+    if (S.searching && els.searchInput && q === fullQuery()) runSearch(q);
+  }, 260);
 
-  function cancelSearch() {
+  function clearSearch() {
     els.searchInput.value = "";
     clearFilters();
     els.searchInput.blur();
     S.searching = false;
     els.listToolbar.classList.remove("searching");
-    if (S.query) {
-      S.query = "";
-      S.threads = [];
-      loadList();
-    }
-    renderListChrome();
+  }
+
+  function cancelSearch() {
+    clearSearch();
+    if (S.query) runSearch("");
+    else renderListChrome();
   }
 
   function resetList() {
@@ -2694,8 +2725,14 @@ const IFL = (() => {
   }
 
   function setLens(k) {
-    if (S.query) cancelSearch();
-    if (k === S.lens && !S.query) return;
+    if (S.searching || S.query) clearSearch();
+    if (k === S.lens && !S.query) return renderListChrome();
+    S.query = "";
+    if (S.thread && (S.layout === "pad" || !S.depth) && k !== S.lens && (outgoing() || MAILBOXES[k])) {
+      S.detailToken++;
+      S.thread = S.selectedId = null;
+      renderDetail();
+    }
     S.lens = k;
     S.filter = "all";
     if (k !== "trash" && k !== "flagged") store.set("lens", k);
@@ -2722,7 +2759,7 @@ const IFL = (() => {
   }
 
   // (the list you're in, as the server's asked for it)
-  const listAsk = () => ({ view: S.view, category: S.query || S.view === "trash" ? null : S.category, address: S.address, q: S.query });
+  const listAsk = () => ({ view: S.view, filter: S.view === "inbox" ? S.filter : undefined, category: S.query || S.view === "trash" ? null : S.category, address: S.address, q: S.query });
 
   // → true once what Mail answered is what's shown
   async function loadList({ more = false, quiet = false } = {}) {
@@ -2739,7 +2776,7 @@ const IFL = (() => {
     }
     renderFooter();
     try {
-      const last = S.threads[S.threads.length - 1];
+      const last = S.lens === "drafts" ? S.drafts.at(-1) : S.threads.at(-1);
       const params = { ...listAsk(), before: more && last ? S.nextBefore ?? last.sort ?? last.date : undefined };
       // (the first page, asked for on opening alongside everything else)
       const early = S.prefetch && JSON.stringify(S.prefetch.params) === JSON.stringify(params) ? S.prefetch.res : null;
@@ -2752,23 +2789,25 @@ const IFL = (() => {
         S.listAgain = aside = true;
         return false;
       }
+      const key = S.lens === "drafts" ? "drafts" : "threads";
+      const items = S[key], page = res[key] || [];
       if (more) {
-        const shown = new Set(S.threads.map(t => t.id));
-        S.threads = S.threads.concat(res.threads.filter(t => !shown.has(t.id)));
+        const shown = new Set(items.map(t => t.id));
+        S[key] = items.concat(page.filter(t => !shown.has(t.id)));
         S.hasMore = res.hasMore;
         S.nextBefore = res.nextBefore;
       } else {
-        const known = new Set(S.threads.map((t) => `${t.id}:${t.date}`));
-        S.newIds = quiet && S.threads.length ? new Set(res.threads.filter((t) => !known.has(`${t.id}:${t.date}`)).map((t) => t.id)) : new Set();
-        // (older pages already loaded are kept: not one that's now in this page, moved up as a reply came in it)
-        const oldest = res.threads[res.threads.length - 1];
-        const fresh = new Set(res.threads.map((t) => t.id));
+        const known = new Set(items.map(t => t.id + ":" + t.date));
+        S.newIds = quiet && items.length ? new Set(page.filter(t => !known.has(t.id + ":" + t.date)).map(t => t.id)) : new Set();
+        // Keep older pages while refreshing the newest results.
+        const oldest = page.at(-1);
+        const fresh = new Set(page.map(t => t.id));
         const rank = S.view === "later" && !S.query ? t => -t.snoozeUntil : t => t.sort ?? t.date;
-        const overlap = oldest && S.threads.some(t => t.id === oldest.id);
-        const older = quiet && overlap && res.hasMore ? S.threads.filter(t => !fresh.has(t.id)
+        const overlap = oldest && items.some(t => t.id === oldest.id);
+        const older = quiet && overlap && res.hasMore ? items.filter(t => !fresh.has(t.id)
           && (rank(t) < rank(oldest) || (rank(t) === rank(oldest) && t.id > oldest.id))) : [];
-        S.threads = res.threads.concat(older);
-        S.drafts = res.drafts || [];
+        S[key] = page.concat(older);
+        if (S.lens === "people") S.drafts = res.drafts || [];
         if (!older.length) { S.hasMore = res.hasMore; S.nextBefore = res.nextBefore; }
         S.listErr = null;
       }
@@ -2778,7 +2817,7 @@ const IFL = (() => {
       // (nothing to show for it: said in the list's place, with Try Again (emptyEl); else over what was loaded before)
       if (token === S.listToken && err.status !== 401) {
         if (!more) S.listErr = err.message || "Couldn’t load your mail.";
-        if (more || S.threads.length) toast(err.message, { error: true });
+        if (more || S.threads.length || S.drafts.length) toast(err.message, { error: true });
       }
     } finally {
       if (token === S.listToken) {
@@ -2800,7 +2839,7 @@ const IFL = (() => {
   // What a row shows, so a row whose conversation hasn't changed is kept as it is (with its press state, and any tap
   // under way) rather than built again on every refresh
   const threadSig = (t) =>
-    JSON.stringify([S.lens === "updates", t.date, t.unread, t.starred, t.count, t.snoozeUntil, t.done, t.trashed, t.category, t.subject, t.hasAttachments, t.latest?.snippet, t.people]);
+    JSON.stringify([S.lens === "updates", t.date, t.unread, t.starred, t.count, t.snoozeUntil, t.done, t.trashed, t.category, t.subject, t.hasAttachments, t.latest?.snippet, t.people, t.latest?.to, t.latest?.cc]);
   const draftSig = (d) => JSON.stringify([d.date, d.subject, d.snippet, d.to]);
 
   function renderRows() {
@@ -2839,7 +2878,7 @@ const IFL = (() => {
       }
       for (const el of old.values()) el.remove();
       // (drafts but no conversations: the drafts, then what an empty list says, as one more item)
-      if (!S.threads.length && !S.loading) {
+      if (S.lens !== "drafts" && !S.threads.length && !S.loading) {
         const said = emptyEl();
         said.setAttribute("role", "listitem");
         els.rows.append(said);
@@ -2889,14 +2928,19 @@ const IFL = (() => {
   function emptyEl() {
     // (not loaded: said, rather than that there's nothing here)
     if (S.listErr) return loadFailed(S.listErr, () => loadList());
-    if (S.query) return emptySearch();
+    if (S.query) return MAILBOXES[S.lens]
+      ? h("div.empty.content-in", icon("search"), h("b", "No Results"), `Nothing matches in ${MAILBOXES[S.lens]}.`, h("button.chip", { type: "button", onclick: cancelSearch }, "Clear search"))
+      : emptySearch();
     // (People clear: nothing here at all; the dot beside the title says so)
     if (S.lens === "people" && S.filter === "all" && !S.address) return h("div.empty.quiet-empty", { "aria-label": "Caught up" });
-    const [ic, said, more] = S.filter !== "all" && (S.lens === "people" || S.lens === "updates")
+    const [ic, said, more] = S.filter !== "all" && (S.lens === "people" || S.lens === "updates" || S.lens === "inbox")
       ? ["envelopeOpen", `Nothing ${S.filter === "unread" ? "unread" : S.filter === "flagged" ? "flagged" : "with attachments"} here`]
       : S.address
-        ? ["inbox", `Nothing waiting for ${S.address}`]
+        ? ["inbox", outgoing() ? `Nothing from ${S.address}` : `Nothing waiting for ${S.address}`]
         : {
+            inbox: ["inbox", "Your inbox is clear"],
+            sent: ["sent", "No sent messages", "Messages you send will appear here."],
+            drafts: ["drafts", "No drafts", "Saved drafts will appear here."],
             updates: ["news", "No updates waiting"],
             later: ["clock", "Nothing put off"],
             flagged: ["flag", "Nothing flagged"],
@@ -2924,6 +2968,9 @@ const IFL = (() => {
   }
 
   function threadRowEl(t) {
+    const sent = S.lens === "sent";
+    const recipients = sent ? [...(t.latest?.to || []), ...(t.latest?.cc || [])] : [];
+    const name = sent ? (recipients.length ? "To " + recipients.map(displayName).join(", ") : "Undisclosed recipients") : peopleLine(t);
     const row = h(
       "div.row",
       {
@@ -2935,7 +2982,7 @@ const IFL = (() => {
         "aria-label": [
           t.unread && "Unread",
           t.starred && "Flagged",
-          peopleLine(t),
+          name,
           t.subject,
           t.hasAttachments && "Has attachments",
           t.snoozeUntil ? `Comes back ${fmtWhen(t.snoozeUntil)}` : fmtListDate(t.date),
@@ -2945,12 +2992,12 @@ const IFL = (() => {
       },
       h("span.dot"),
       h("span.flag"),
-      avatar(t.from || t.people?.[0] || { name: "?" }),
+      avatar(recipients[0] || t.from || t.people?.[0] || { name: "?" }),
       h(
         "div.body",
         h(
           "div.top",
-          h("span.from", peopleLine(t)),
+          h("span.from", name),
           t.count > 1 ? h("span.count-badge", t.count) : null,
           t.snoozeUntil
             ? h("span.date.later", icon("clock"), fmtWhen(t.snoozeUntil))
@@ -2966,7 +3013,7 @@ const IFL = (() => {
             ? h("button.unsub-btn", { type: "button", tabindex: "-1", "aria-hidden": "true", onclick: (e) => (e.stopPropagation(), unsubSheet(t)) }, "Unsubscribe")
             : null
         ),
-        h("div.preview", t.latest?.folder === "sent" ? h("span.you", "You: ") : null, t.latest?.snippet || " ")
+        h("div.preview", !sent && t.latest?.folder === "sent" ? h("span.you", "You: ") : null, t.latest?.snippet || " ")
       )
     );
     const lead = leadAction(t);
@@ -3279,67 +3326,9 @@ const IFL = (() => {
     return d.toLocaleDateString(locale, { day: "numeric", month: "short" });
   }
 
-  // Everything a conversation can do, for the More swipe button and for pressing and holding (or right-clicking) a row
-  function rowItems(t, anchor) {
-    const lead = leadAction(t);
-    return [
-      { label: "Reply", icon: "reply", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "reply"))) },
-      { label: "Forward", icon: "forward", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "forward"))) },
-      "-",
-      { label: lead.act === "done" ? "Done" : lead.label, icon: lead.ic, action: () => act(t.id, lead.act) },
-      !t.trashed && { label: "Later…", icon: "clock", action: () => laterMenu(anchor, t) },
-      { label: t.starred ? "Unflag" : "Flag", icon: "flag", action: () => act(t.id, t.starred ? "unflag" : "flag") },
-      { label: t.unread ? "Mark as Read" : "Mark as Unread", icon: t.unread ? "envelopeOpen" : "envelopeBadge", action: () => act(t.id, t.unread ? "read" : "unread") },
-      ...categoryItems(t),
-      ...unsubItem(t),
-      "-",
-      t.trashed
-        ? { label: "Delete Forever", icon: "trash", destructive: true, action: () => confirmDelete(anchor, t.id) }
-        : { label: "Move to Trash", icon: "trash", destructive: true, action: () => act(t.id, "trash") },
-    ];
-  }
-
-  // (a sender that says how to stop: Unsubscribe, here as well as on its row in Updates, where VoiceOver can't reach it)
-  const unsubItem = (t) => (t.canUnsub && !t.trashed ? [{ label: "Unsubscribe…", icon: "news", action: () => unsubSheet(t) }] : []);
-
-  function rowMoreMenu(anchor, t) {
-    showMenu(anchor, rowItems(t, anchor));
-    closeOpenSwipe();
-  }
-
   // Unsubscribe, asked first, with how often you actually open them (parts/sheets.js)
   function unsubSheet(t) {
     return fromPart("sheets", "unsubSheet")(t);
-  }
-
-  // Pressed and held: the row lifts out of the list, the rest dims, and its menu opens under it
-  function rowActions(row, t) {
-    closeOpenSwipe(true);
-    if (navigator.vibrate) navigator.vibrate(10);
-    showMenu(row, rowItems(t, row));
-    if (!menuState) return;
-    const { layer } = menuState;
-    layer.classList.add("lift-layer");
-    const r = row.getBoundingClientRect();
-    const lifted = row.cloneNode(true);
-    lifted.classList.add("lifted-row");
-    lifted.removeAttribute("tabindex");
-    lifted.setAttribute("aria-hidden", "true");
-    Object.assign(lifted.style, { top: `${r.top}px`, left: `${r.left + 8}px`, width: `${r.width - 16}px`, height: `${r.height}px` });
-    lifted.addEventListener("click", () => closeMenu());
-    layer.prepend(lifted);
-    requestAnimationFrame(() => layer.classList.add("open"));
-  }
-
-  // People or Updates, for this conversation, or for everything from its sender
-  function categoryItems(t) {
-    const other = t.category === "updates" ? "people" : "updates";
-    const label = other === "people" ? "People" : "Updates";
-    const sender = t.from && !t.people?.every((p) => p.me) ? displayName(t.from) : null;
-    return [
-      { label: `Move to ${label}`, icon: other === "people" ? "person" : "news", action: () => act(t.id, "category", { category: other }) },
-      sender && { label: `Always Show ${sender} in ${label}`, icon: "pin", action: () => act(t.id, "category", { category: other, sender: true }) },
-    ];
   }
 
   // ---------------------------------------------------------------------------
@@ -3360,11 +3349,12 @@ const IFL = (() => {
 
   // Whether a conversation still belongs in the list being shown
   function inView(t) {
+    if (S.view === "inbox" && (t.done || t.snoozeUntil)) return false;
     if (S.query) return !t.trashed;
     if (S.view === "trash") return t.trashed;
     if (t.trashed) return false;
     if (S.category && t.category !== S.category) return false;
-    switch (S.view) {
+    switch (S.view === "inbox" ? S.filter : S.view) {
       case "all":
         return !t.done && !t.snoozeUntil;
       case "unread":
@@ -3535,7 +3525,7 @@ const IFL = (() => {
       // (the open conversation being asked for again, as something's come in it: its newest, once that's here)
       await S.threadFresh;
       const t = S.thread?.id === threadId && S.thread.messages ? S.thread : await api.thread(threadId);
-      const target = t.messages.find((m) => m.folder !== "sent") || t.messages[0];
+      const target = t.sentCopy || t.messages.find((m) => m.folder !== "sent") || t.messages[0];
       await fn(await loadBody(target.id));
     } catch (err) {
       toast(err.message, { error: true });
@@ -3557,6 +3547,14 @@ const IFL = (() => {
     try {
       const full = await api.thread(id);
       if (token !== S.detailToken) return;
+      const sent = S.lens === "sent" && t?.latestId;
+      const selected = sent && full.messages.find(m => m.id === sent && m.folder === "sent");
+      if (selected) {
+        full.sentCopy = selected;
+        full.subject = t.subject;
+        full.timeChange = null;
+        full.messages = [selected, ...full.messages.filter(m => m !== selected)];
+      }
       S.expanded = new Set(full.messages.slice(0, 1).map(m => m.id));
       await Promise.all([...S.expanded].map((mid) => loadBody(mid).catch(() => null)));
       if (token !== S.detailToken) return;
@@ -3566,7 +3564,7 @@ const IFL = (() => {
       renderDetail({ keepScroll: true });
       if (had && document.activeElement === document.body) els.detailScroll.querySelector(".conv-head")?.focus({ preventScroll: true, focusVisible: ring });
       els.detailScroll.scrollTop = 0;
-      if (full.unread) act(id, "read", {}, { quiet: true });
+      if (full.unread && !selected) act(id, "read", {}, { quiet: true });
       // (a reply's likely now: the compose sheet, which sends it, asked for while nothing else is going on)
       warmPart("compose");
     } catch (err) {
@@ -3580,7 +3578,7 @@ const IFL = (() => {
   // Refresh the open conversation without moving its scroll position or interrupting a reply.
   function refreshThread() {
     const t = S.thread, row = t && S.threads.find((x) => x.id === t.id);
-    if (!row || t.loading || !t.messages || (row.date === t.date && row.count === t.count)) return;
+    if (!row || t.sentCopy || t.loading || !t.messages || ((row.threadDate ?? row.date) === t.date && row.count === t.count)) return;
     const token = S.detailToken;
     S.threadFresh = (async () => {
       const full = await api.thread(t.id);
@@ -3667,7 +3665,7 @@ const IFL = (() => {
   function quickReply(t) {
     // (the same field while the same conversation is open, so redrawing the bar keeps what's typed, and the focus)
     if (!qrKeep || qrKeep.id !== t.id) qrKeep = { id: t.id, el: buildQuickReply(t) };
-    const last = t.messages?.find(m => m.folder !== "sent") || t.messages?.[0];
+    const last = t.sentCopy || t.messages?.find(m => m.folder !== "sent") || t.messages?.[0];
     const field = qrKeep.el.querySelector(".qr-field");
     if (last && (!field.value || !field.dataset.replyMessage)) {
       field.dataset.replyMessage = last.id;
@@ -3783,37 +3781,6 @@ const IFL = (() => {
     );
   }
 
-  function replyMenu(anchor, expand) {
-    const t = S.thread;
-    if (!t) return;
-    showMenu(anchor, [
-      { label: "Expand reply", icon: "expand", action: expand },
-      { label: "Reply All", icon: "replyAll", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "replyAll"))) },
-      { label: "Forward", icon: "forward", action: () => withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "forward"))) },
-    ]);
-  }
-
-  function detailMenu(anchor) {
-    const t = S.thread;
-    if (!t) return;
-    const newest = t.messages?.[0];
-    const lead = leadAction(t);
-    showMenu(anchor, [
-      S.layout === "phone" && { label: lead.label, icon: lead.ic, action: () => act(t.id, lead.act) },
-      !t.trashed && { label: "Later", icon: "clock", action: () => laterMenu(anchor,t) },
-      !t.trashed && { label: "Move to Trash", icon: "trash", destructive:true, action: () => act(t.id,"trash") },
-      "-",
-      { label: t.starred ? "Unflag" : "Flag", icon: "flag", action: () => act(t.id, t.starred ? "unflag" : "flag") },
-      { label: "Mark as Unread", icon: "envelopeBadge", action: () => act(t.id, "unread") },
-      "-",
-      ...categoryItems(t),
-      ...unsubItem(t),
-      "-",
-      !DEMO && newest && { label: "Download Original", icon: "download", action: () => window.open(api.rawUrl(newest.id), "_blank") },
-      t.trashed && { label: "Delete Forever", icon: "trash", destructive: true, action: () => confirmDelete(anchor, t.id) },
-    ]);
-  }
-
   function renderDetail({ keepScroll } = {}) {
     if (!els.detail) return;
     const t = S.thread;
@@ -3864,7 +3831,7 @@ const IFL = (() => {
       "header.conv-head",
       { tabindex: "-1" },
       h("h1.conv-subject", t.subject || "(No Subject)"),
-      t.trashed || t.done ? h("div.conv-meta", t.trashed ? "In Trash" : "Done") : null,
+      t.trashed || t.done && !t.sentCopy ? h("div.conv-meta", t.trashed ? "In Trash" : "Done") : null,
       t.snoozeUntil
         ? h(
             "div.later-note",
@@ -4551,10 +4518,11 @@ pre{white-space:pre-wrap}
     }
     if (k === "k" || k === "ArrowUp") return e.preventDefault(), stepThread(-1);
     if (!t) return;
-    if (["r", "a", "f"].includes(k)) e.preventDefault();
-    if (k === "r") return withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "reply")));
-    if (k === "a") return withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "replyAll")));
-    if (k === "f") return withReplyTarget(t.id, (m) => openCompose(replyDraft(m, "forward")));
+    if (["r", "a", "f"].includes(k)) {
+      e.preventDefault();
+      const mode = k === "r" ? "reply" : k === "a" ? "replyAll" : "forward";
+      return withReplyTarget(t.id, (m) => openCompose(replyDraft(m, mode)), row && S.lens === "sent" ? t.latestId : undefined);
+    }
     if (!["e", "#", "Delete", "u", "l"].includes(k)) return;
     // (the conversation done with from its own page, on a phone, going back to the list: again, nothing (leaveThread))
     if (t.id === S.leaving) return;
@@ -4863,6 +4831,10 @@ pre{white-space:pre-wrap}
   // What a part uses of Mail's own: given once, as the first is loaded. What changes as Mail goes (a menu open, a sheet,
   // the viewer) read, and set, through it as it is now
   let partsCtx = null;
+  const rowActions = fromPart("sheets", "rowActions");
+  const rowMoreMenu = fromPart("sheets", "rowMoreMenu");
+  const detailMenu = fromPart("sheets", "detailMenu");
+  const replyMenu = fromPart("sheets", "replyMenu");
   const contactCard = fromPart("sheets", "contactCard");
   const laterMenu = fromPart("sheets", "laterMenu");
   const confirmDelete = fromPart("sheets", "confirmDelete");
@@ -4875,6 +4847,7 @@ pre{white-space:pre-wrap}
       IFL, DEMO, STANDALONE, PUSH_OK, ApiError, api, S, els, ADDR_COLORS, RECENT_KEY,
       showMenu, closeMenu, confirmMenu, undoFor, toast, sigFor, addrColor, mine, focusedBefore,
       renderListChrome, loadList, refreshCounts, openThread, retryFailed, runSearch,
+      withReplyTarget, openCompose, replyDraft, leadAction,
       keepUnsent, forgetUnsent, outbox, pendingSends, canUseDrafts,
       act, closeOpenSwipe, fmtWhen, editing, edited, leaveThread, removeRow, renderRows, renderDetail, listAsk,
       get menuState() { return menuState; },
@@ -4899,9 +4872,9 @@ pre{white-space:pre-wrap}
 
   async function boot() {
     const last = store.get("lens", "people");
-    if (["people", "updates", "later", "flagged", "done"].includes(last)) S.lens = last;
+    if (["people", "updates", "later", "flagged", "done", ...Object.keys(MAILBOXES)].includes(last)) S.lens = last;
     applyLens();
-    const params = { view: S.view, category: S.query || S.view === "trash" ? null : S.category, address: S.address, q: S.query, before: undefined };
+    const params = listAsk();
     S.prefetch = { params, res: api.threads(params) };
     S.prefetch.res.catch(() => {});
     const [me, counts, v] = await Promise.all([api.me(), api.counts(), api.version().catch(() => null)]);

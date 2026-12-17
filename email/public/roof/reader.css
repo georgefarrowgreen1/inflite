@@ -21,7 +21,7 @@
 .m-mail .mr-head:empty { display: none; }
 .m-mail .mr-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-inline: 2px; }
 .m-mail .mr-title { min-width: 0; }
-.m-mail .mr-subject { margin: 0; font: 650 clamp(23px, 5.8vw, 30px)/1.15 var(--font-d, inherit); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.m-mail .mr-subject { margin: 0; font: 650 clamp(21px, 4vw, 26px)/1.15 var(--font-d, inherit); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .m-mail .mr-meta { margin: 3px 0 0; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .m-mail .mr-bar { display: none; flex: none; align-items: center; gap: 3px; padding: 2px; border-radius: 999px; background: var(--ifl-surface, var(--solid)); box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--line)); }
 .m-mail:is(.ml-split, .ifl-in-pane) .mr-bar { display: flex; }
@@ -32,26 +32,26 @@
 
 /* a message: folded to one line, or open with its body frame, files and date */
 .m-mail .mr-msgs { display: flex; flex-direction: column; gap: 10px; }
-.m-mail .mr-card { border-radius: 20px; overflow: hidden; }
+.m-mail .mr-card { border-radius: 22px; overflow: hidden; background: var(--ml-paper); box-shadow: 0 1px 4px rgb(11 33 58 / .06); }
 .m-mail .mr-card.unread .mr-who b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--acc); vertical-align: 1px; }
 .m-mail .mr-mhead {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 14px;
   border-radius: 16px; text-align: left; cursor: pointer; transition: background-color var(--ifl-motion-fast, .16s) ease;
 }
 .m-mail .mr-mhead:focus-visible { outline-offset: -2px; }
 .m-mail .mr-mhead:active { background: var(--press); }
 @media (hover: hover) { .m-mail .mr-mhead:hover { background: var(--press); } }
 .m-mail .mr-mhead .ifl-avatar { width: 36px; height: 36px; flex: none; }
-.m-mail .mr-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.m-mail .mr-who { font-size: 15px; display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .m-mail .mr-who b, .m-mail .mr-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-mail .mr-who small { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.m-mail .mr-who small { margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 1.45; }
 .m-mail .mr-date { color: var(--text-3); font-size: 13px; flex: none; }
 .m-mail .mr-body { margin-top: 4px; border-radius: 18px; overflow: hidden; animation: mr-open var(--ifl-motion-enter, .36s) var(--ifl-motion-glide, ease) backwards; }
 @keyframes mr-open { from { opacity: .88; transform: translateY(4px); } }
 .m-mail .mr-body:empty { display: none; }
-.m-mail iframe.mail-body { display: block; width: 100%; border: 0; background: transparent; color-scheme: normal; }
+.m-mail iframe.mail-body { display: block; width: 100%; border: 0; background: transparent; color-scheme: inherit; }
 .m-mail iframe.mail-body[hidden] { display: none; }
-.m-mail iframe.mail-body.designed { background: #fff; }
+.m-mail iframe.mail-body.designed { background: #fff; color-scheme: light; }
 .m-mail .mr-noframe { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px 10px; color: var(--text-2); }
 .m-mail .mr-noframe p { margin: 0; }
 .m-mail .mr-noframe a, .m-mail .mr-remote { color: var(--acc-ink); }
@@ -94,14 +94,20 @@
 .m-mail :is(.mr-qr, .mr-bar) .ifl-icon-btn {
   flex: none; width: 44px; height: 44px; border-radius: 50%; color: var(--text); background: transparent; box-shadow: none;
 }
-.m-mail .mr-qr [data-act=send] { background: #087c75; color: white; }
+.m-mail .mr-qr [data-act=send] { background: var(--ml-fill); color: var(--ml-on); }
 .m-mail .mr-qr [data-act=send]:disabled { background: var(--ifl-glass-control, var(--glass-ctl)); color: var(--text-3); opacity: .7; }
 .m-mail.ml-split:not(.ifl-in-pane) .mr-foot { position: relative; bottom: auto; }
 .m-mail[data-layout=phone]:not(.ifl-in-pane) .ml-reader {
   min-height: calc(100dvh - var(--hd-h, 90px) - var(--mail-dock-inset, 8px) - 12px);
 }
 .m-mail[data-layout=phone]:not(.ifl-in-pane) .mr-foot { bottom: var(--mail-keyboard-bottom, var(--mail-dock-inset, max(8px, env(safe-area-inset-bottom, 0px)))); }
-/* Match the shell's dock reservation, including the device's bottom safe area. */
+/* The tab bar becomes a rail at 1100px. A narrow reader needs space for either
+   the standard tab bar or the workspace dock, including the device safe area. */
+@media (max-width: 1099px) {
+  [data-app=mail]:has(.ifl-tabs.has-pill:not([hidden],.away)) > :not(.kb-up) .m-mail:not(.ifl-in-pane) {
+    --mail-dock-inset: calc(var(--tabs-h, 64px) + 18px + env(safe-area-inset-bottom, 0px));
+  }
+}
 [data-app=mail]:has(.ws-dock-host:not([hidden]) .ws-dock:not([hidden])) > :not(.kb-up) .m-mail:not(.ifl-in-pane) {
   --mail-dock-inset: calc(var(--tabs-h, 96px) + var(--mail-dock-gap, 4px) + env(safe-area-inset-bottom, 0px));
 }
@@ -149,7 +155,7 @@
 .m-mail .mr-file, .m-mail .mr-later { border: 1px solid var(--ifl-glass-line, var(--line)); border-radius: var(--ifl-radius-row, 16px); background: var(--ifl-glass-control, var(--glass-ctl)); }
 .m-mail .mr-history h3 { margin: 4px 8px; color: var(--text-2); font-size: 14px; font-weight: 600; }
 .m-mail .mr-older { display: grid; gap: 6px; }
-.m-mail .mr-older .mr-card { background: var(--ifl-surface, var(--solid)); box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--line)); }
+.m-mail .mr-older .mr-card { background: var(--ml-paper); box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--line)); }
 .m-mail .mr-addresses { margin: 0; padding: 4px 8px 10px; white-space: pre-line; overflow-wrap: anywhere; color: var(--text-2); }
 .m-mail .mr-change:empty { display: none; }
 .m-mail .mr-change { background: var(--ifl-glass-control,var(--glass-ctl)); border-radius: 16px; padding: 6px 12px; }
@@ -180,4 +186,6 @@
 .m-mail .mr-content :is(.mr-who,.mr-file) { min-width: 0; overflow-wrap: anywhere; }
 .m-mail .mr-qr:focus-within { border-color: var(--tint-text); }
 .m-mail .mr-qr-text { caret-color: var(--tint-text); scroll-padding-block: 10px; }
-@media (min-width: 960px) { .m-mail .mr-body .mail-body { max-width: 72ch; } }
+@media (min-width: 960px) {
+  .m-mail .mr-content > *, .m-mail .mr-foot, .m-mail .mr-head { width: 100%; max-width: 800px; margin-inline: auto; }
+}

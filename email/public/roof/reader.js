@@ -73,6 +73,10 @@ export function view(el, ctx) {
     }
     const s = store.get(), row = s.list?.rows?.find((r) => r.id === id);
     cur = { id, cards: new Map(), frames: new Map(), urls: [], expanded: new Set(), qr: null };
+    if (s.box === "sent" && row?.latest?.folder === "sent" && row.latest.threadId === id) {
+      cur.outgoing = row.latest;
+      cur.sentSubject = row.subject;
+    }
     cur.head = E("header", { class: "mr-head", tabindex: "-1" });
     cur.spots = E("div", { class: "mr-spots", role: "group", "aria-label": "Spotted by Mail", hidden: true });
     cur.msgs = E("div", { class: "mr-msgs" });
@@ -94,7 +98,7 @@ export function view(el, ctx) {
       cur.msgs.append(card({ id: row.latestId, from: row.from || row.latest?.from || {}, date: row.date, threadId: id }, true));
     }
     const t = s.thread?.t;
-    if (t?.id === id && t.messages) loaded(t);
+    if (t?.id === id && t.messages && !t.fromSent && !cur.outgoing) loaded(t);
     else if (!(s.thread?.loading && s.thread?.t?.id === id)) load(id);
   }
   async function load(id) {
@@ -104,9 +108,17 @@ export function view(el, ctx) {
     try { t = thr(await api.thread(id, { paged: true })); }
     catch (e) { if (current()) store.set({ thread: { t: null, metas: {}, loading: false, err: e?.message || "Couldn’t open it." } }, "reader"); return; }
     if (!current()) return;
+    // A newer incoming reply can be ahead of the copy selected in Sent.
+    // Keep the selected message first for the reader, replies and raw download.
+    const pick = view.outgoing;
+    if (pick && !t.trashed) {
+      const selected = t.messages.find(m => m.id === pick.id && m.folder === "sent") || (t.nextAfter && pick);
+      if (selected) t = { ...t, fromSent: true, subject: view.sentSubject, latest: selected, latestId: selected.id, timeChange: null,
+        messages: [selected, ...t.messages.filter(m => m.id !== selected.id)] };
+    }
     store.set({ thread: { t, metas: {}, loading: false, err: null } }, "reader");
     loaded(t);
-    if (t.unread) ctx.actions.act([id], "read", { undo: false }).catch?.(() => {});
+    if (t.unread && !t.fromSent) ctx.actions.act([id], "read", { undo: false }).catch?.(() => {});
   }
   async function olderPage(view) {
     const t = store.get().thread?.t;
@@ -369,7 +381,7 @@ export function view(el, ctx) {
   // ---- subject and filing actions, with the writing controls at the foot
   function paintHead(t) {
     const mailbox = !pad() && !el.closest(".ifl-in-pane") ? logic.viewTitle(store.get()) : null;
-    const status = t.trashed ? "In Trash" : t.done ? "Done" : "";
+    const status = t.trashed ? "In Trash" : t.done && !t.fromSent ? "Done" : "";
     const showStatus = status && mailbox !== (t.trashed ? "Trash" : "Done");
     const canAskHive = !t.trashed && !!fw.workspace?.handoffs?.can("hive", "mail-context");
     if (cur.headFor === t && cur.showStatus === showStatus && cur.canAskHive === canAskHive) return;
@@ -428,7 +440,7 @@ export function view(el, ctx) {
     cur.updateReplyTarget(newest);
   }
   // (replies go to the newest message someone else sent, or the newest if it's all yours)
-  const replyMessage = t => t.messages?.find(m => m.folder !== "sent") || t.messages?.[0];
+  const replyMessage = t => t.fromSent ? t.messages[0] : t.messages?.find(m => m.folder !== "sent") || t.messages?.[0];
   async function target(t) {
     const m = replyMessage(t);
     return m ? store.get().thread.metas?.[m.id] || (await meta(m.id)) : null;
@@ -624,7 +636,7 @@ export function view(el, ctx) {
     // The newest body leads. Older messages stay folded until opened in place.
     const earlier = Math.max(0, (t.count || t.messages?.length || 0) - 1);
     cur.history.hidden = !earlier;
-    cur.historyLabel.textContent = earlier + (earlier === 1 ? " earlier message" : " earlier messages");
+    cur.historyLabel.textContent = earlier + (t.fromSent ? " other" : " earlier") + (earlier === 1 ? " message" : " messages");
     let prev = null;
     const active = new Set();
     for (const m of t.messages || []) {

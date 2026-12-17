@@ -1,7 +1,6 @@
 # Mail
 
-A mail client for `email.inflite.ai`, built as a Cloudflare Worker with a Liquid Glass web app
-for iPhone and iPad. Mail comes in through Cloudflare Email Routing and goes out through
+Mail 2.0 runs at `email.inflite.ai` and inside `inflite.ai/mail/` on phones, tablets and desktops. Mail comes in through Cloudflare Email Routing and goes out through
 Cloudflare Email Sending.
 
 - **Receiving:** Email Routing delivers mail to the Worker's `email()` handler, which parses it
@@ -13,7 +12,10 @@ Cloudflare Email Sending.
   open Mail, with a passkey on the account, and Mail asks you to confirm it's you every 12 hours (the same
   rule as Admin). Signing in from Mail goes to the account page and comes back, which also works for Mail
   added to the Home Screen. The account-side code is `functions/_mailapp.js` in the georgefarrowgreen repo.
-- **One stream, not folders:** every conversation lands in one stream, split into **People** and
+- **Inbox, Sent and Drafts** share a search field. Inbox combines active People and Updates conversations.
+  In Sent, each conversation shows the latest matching outgoing message and who received it, even if a
+  reply arrived later. Open a draft to continue writing it. Filters and searches stay in the selected mailbox.
+- **People and Updates** group incoming conversations. Mail separates **People** and
   **Updates** as it arrives (by a sender rule you set, or by the signs bulk mail carries: an
   unsubscribe link, a mailing list, no-reply senders). A floating tab bar at the foot of the screen
   holds People, Updates, Later and Done, with search beside it (it opens into a field); the title is
