@@ -824,3 +824,16 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
 .m-weather.m-weather .hour.now { background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); }
 .m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]:has(+[data-card=hourly]), .m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]+[data-card=hourly] { box-shadow: var(--ifl-pane-shadow); }
 @media (forced-colors: active) { .m-weather.m-weather :is(.wx-hero, .wx-card, .wx-alert) { border: 1px solid ButtonText; } }
+/* (its radar's floating controls, legend, dock and status over the map: panes of the same glass, and the play button
+   and chosen layer a lighter pane on them. radar.css still makes them solid where transparency is reduced) */
+.m-weather.m-weather .wx-radar:is(.wx-radar, .light-map) {
+  --rd-glass: var(--ifl-pane); --rd-glass-2: var(--ifl-pane); --rd-glass-3: var(--ifl-pane); --rd-panel: var(--ifl-pane);
+  --rd-sel: var(--ifl-pane-control); --rd-blur: var(--ifl-pane-blur);
+}
+.m-weather.m-weather .wx-radar .radar-status { -webkit-backdrop-filter: var(--rd-blur); backdrop-filter: var(--rd-blur); }
+/* (a field in a sheet, as Chats' search: a lighter pane of the sheet's glass, as its other controls are) */
+@media (forced-colors: none) { .ifl-sheet .ifl-field { background-color: var(--ifl-glass-control, var(--ifl-surface-2)); } }
+/* (a list in a sheet, as the shell's own groups are: a lighter pane of the sheet's glass, not a solid block on it) */
+@media (forced-colors: none) and (not (prefers-contrast: more)) {
+  dialog.ifl-sheet .ifl-list:not(.ifl-list .ifl-list) { background-color: var(--glass-ctl, var(--ifl-surface-2)); }
+}
