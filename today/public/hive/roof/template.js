@@ -48,7 +48,7 @@ export function hiveMarkup() {
   <button id="navigation-toggle" class="icon-button" aria-label="Open conversations" aria-haspopup="dialog" aria-controls="navigation-dialog" aria-expanded="false">${glyph("menu")}</button>
   <a class="hive-brand" href="/hive">Hive</a>
   <div class="hive-header-actions">
-    <button id="connection-status" class="connection-status" data-open="local"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Checking Hive Local</span></button>
+    <button id="connection-status" class="connection-status" data-open="local"><span class="status-dot" aria-hidden="true"></span><span id="connection-label">Checking Hive</span></button>
     <button id="open-workspace" class="chrome-button" data-open="workspace" aria-haspopup="dialog" aria-label="Workspace tools">${glyph("more")}</button>
     <a class="inflite-link chrome-button" href="/" aria-label="Open InFlite Today"><span>InFlite</span>${glyph("external")}</a>
   </div>
@@ -68,7 +68,7 @@ export function hiveMarkup() {
 <form id="composer" class="composer hive-glass--control">
   <label class="sr-only" for="prompt">Message Hive</label><textarea id="prompt" rows="1" maxlength="12000" placeholder="Message Hive…" autocomplete="off"></textarea>
   <div class="composer-bottom"><div class="composer-controls">
-    <button id="composer-options" type="button" class="quiet-button composer-options" data-open="local" aria-haspopup="dialog" aria-label="Hive Local tools">${glyph("plus")}<span id="composer-context-label">Tools</span></button>
+    <button id="composer-options" type="button" class="quiet-button composer-options" data-open="local" aria-haspopup="dialog" aria-label="On-device tools">${glyph("plus")}<span id="composer-context-label">Tools</span></button>
     <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
   </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p></div>
@@ -147,10 +147,10 @@ export function hiveMarkup() {
 </dialog>
 <dialog id="local-dialog" class="hive-dialog ifl-sheet" aria-labelledby="local-title">
   <div class="ifs-grab" aria-hidden="true"></div>
-  <header class="ifs-head"><h2 id="local-title" tabindex="-1">Hive Local</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close Hive Local">${glyph("x")}</button></header>
+  <header class="ifs-head"><h2 id="local-title" tabindex="-1">Hive</h2><button class="ifs-btn icon-button" type="button" data-close aria-label="Close Hive">${glyph("x")}</button></header>
   <div class="ifs-body dialog-content">
     <div class="local-tool" id="local-tool">
-      <div id="local-tabs" class="local-modes" role="group" aria-label="Hive Local views">
+      <div id="local-tabs" class="local-modes" role="group" aria-label="Hive views">
         <button type="button" id="local-home" aria-pressed="true">On device</button>
         <button type="button" id="local-manage" aria-pressed="false">Downloads</button>
       </div>
@@ -189,7 +189,7 @@ export function hiveMarkup() {
         </div>
         <p class="field-help local-privacy">${glyph("device")}<span>Drafts stay in this tab for 30 minutes or until you close this sheet.</span></p>
       </section>
-      <section id="local-disabled" hidden><p>On-device tools are off in this browser.</p><button id="local-enable" type="button" class="primary-button">Turn on Hive Local</button></section>
+      <section id="local-disabled" hidden><p>On-device tools are off in this browser.</p><button id="local-enable" type="button" class="primary-button">Turn on Hive</button></section>
       <section id="local-library" hidden>
         <div class="local-line"><h3>On this browser</h3><strong id="local-total"></strong></div>
         <div class="local-card local-list" id="local-packs"></div>
@@ -226,7 +226,7 @@ export function hiveMarkup() {
     <nav class="workspace-tools ifl-list" aria-label="Conversation tools">
       <button class="ifl-row" data-open="history" aria-haspopup="dialog">${glyph("menu")}Conversation history</button>
       <button class="ifl-row" data-open="briefs" aria-haspopup="dialog">${glyph("doc")}Saved briefs</button>
-      <button type="button" class="ifl-row" data-open="local" aria-haspopup="dialog">${glyph("device")}Hive Local</button>
+      <button type="button" class="ifl-row" data-open="local" aria-haspopup="dialog">${glyph("device")}Hive</button>
       <button class="ifl-row" data-open="follow-through" aria-haspopup="dialog">${glyph("activity")}Follow-through</button>
       <button class="ifl-row" data-open="ride-watch" aria-haspopup="dialog">${glyph("clock")}Plan and watch my ride</button>
     </nav>

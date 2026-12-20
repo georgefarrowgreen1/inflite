@@ -264,14 +264,14 @@ test('native Hive Liquid Glass uses the shared refractor and removes optics when
     if (mode === 'artwork') await page.waitForFunction(() => document.querySelectorAll('.sky > .ifl-orb-lens').length === 1);
 
     await page.locator('#composer-options').click();
-    const options = page.getByRole('dialog', { name: 'Hive Local', exact: true });
+    const options = page.getByRole('dialog', { name: 'Hive', exact: true });
     await options.waitFor();
     await expectLens(page, options, 'sheet');
     await page.emulateMedia({ contrast: 'more' });
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-refractor'));
     assert.equal(await backdrop(options), 'none');
     assert.equal(await lensLayers.count(), 0);
-    await options.getByRole('button', { name: 'Close Hive Local' }).click();
+    await options.getByRole('button', { name: 'Close Hive' }).click();
     await options.waitFor({ state: 'hidden' });
 
     await page.emulateMedia({ contrast: 'no-preference' });
@@ -400,7 +400,7 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
       assert.ok(text.right <= plus.x + 1 && plus.x + plus.width <= send.x + 1);
       for (const button of [plus, send]) assert.ok(Math.abs(button.y + button.height / 2 - text.center) <= 1,
         'message text, context and Send should share one centreline');
-      // The message row stays one line; a setup hint (Hive Local isn't installed here) sits below it.
+      // The message row stays one line; a setup hint (Hive isn't installed here) sits below it.
       const assistance = await composer.locator('.composer-assistance').evaluate(el => el.getBoundingClientRect().height);
       assert.ok((await composer.boundingBox()).height - assistance <= 56);
     };
@@ -499,7 +499,7 @@ for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive
       assert.equal(await page.locator('#prompt').inputValue(), 'Keep this draft');
     }
     await page.locator('#composer-options').click();
-    const local = page.getByRole('dialog', { name: 'Hive Local' });
+    const local = page.getByRole('dialog', { name: 'Hive' });
     await local.waitFor();
     assert.equal(await page.locator('#mode:visible, #mode-choices:visible, #intent-ask:visible, #intent-code:visible, [data-chat-mode]').count(), 0);
     await closeTool(local);
@@ -512,7 +512,7 @@ for (const width of [320, 390, 1440]) for (const theme of ['light', 'dark']) tes
   try {
     await t.screenshot('hive-' + width + '-' + theme);
     assert.equal(await t.page.locator('#upgrade-storage').isVisible(), false);
-    assert.match(await t.page.locator('#connection-label').textContent(), /On this device|Turn on Hive Local/);
+    assert.match(await t.page.locator('#connection-label').textContent(), /On this device|Turn on Hive/);
     const geometry = await t.page.evaluate(() => { const header = document.querySelector('.hive-header').getBoundingClientRect(), composer = document.querySelector('.composer').getBoundingClientRect(), main = document.querySelector('.conversation-main').getBoundingClientRect(); return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, headerBottom: header.bottom, mainTop: main.top, composerBottom: composer.bottom, composerRight: composer.right, composerLeft: composer.left, theme: document.documentElement.dataset.theme }; });
     assert.ok(geometry.scrollWidth <= geometry.width + 1, JSON.stringify(geometry)); assert.ok(geometry.composerBottom <= geometry.height + 1, JSON.stringify(geometry)); assert.ok(geometry.composerLeft >= 0 && geometry.composerRight <= geometry.width + 1, JSON.stringify(geometry)); assert.ok(geometry.mainTop >= geometry.headerBottom - 1, JSON.stringify(geometry)); assert.equal(geometry.theme, theme);
     await openThread(t, 'Alpha research');
@@ -1184,7 +1184,7 @@ test('Race Centre opens an editable question with no consent or automatic submis
     assert.equal((await handoff()).ok,true);
     const prompt=page.locator("#prompt");
     assert.match(await prompt.inputValue(),/synced time trial predictions/);
-    assert.equal(await page.locator("#fitness-consent, #fitness-control").count(),0,"Hive Local needs no Fitness consent to read a question");
+    assert.equal(await page.locator("#fitness-consent, #fitness-control").count(),0,"Hive needs no Fitness consent to read a question");
     assert.equal(t.fixture.requests.some(call=>call.method==="POST"),false);
     assert.equal(await page.evaluate(()=>window.__hiveStream.requests.length),0);
     await prompt.fill("My unfinished question");
@@ -1549,7 +1549,7 @@ for (const width of [320,390,1280]) {
   test('Hive Local routes requests, asks before installing and keeps text outside chat at '+width, async () => {
     assert.deepEqual(await localDownloadFlow(width, !separateScreenshots), []);
   });
-  if (separateScreenshots) test('Hive Local WebKit download screenshots at '+width, async () => {
+  if (separateScreenshots) test('Hive WebKit download screenshots at '+width, async () => {
     await localDownloadFlow(width, true);
   });
 }
@@ -2360,7 +2360,7 @@ for (const width of [320,390,1280]) {
   test('Hive Local day brief opens its sources and refreshes one private turn at '+width, async () => {
     assert.deepEqual(await localDayBriefFlow(width, !separateScreenshots), []);
   });
-  if (separateScreenshots) test('Hive Local WebKit day brief screenshots at '+width, async () => {
+  if (separateScreenshots) test('Hive WebKit day brief screenshots at '+width, async () => {
     await localDayBriefFlow(width, true);
   });
 }
@@ -2402,11 +2402,11 @@ test('Hive Local ranks checked training windows and drafts only a selected starr
     await p.locator('.day-brief').waitFor();
     await p.waitForFunction(()=>!!window.finishRanking);
     assert.match(await p.locator('.day-brief').innerText(),/10:00–11:00/);
-    assert.doesNotMatch(await p.locator('.day-brief').innerText(),/Hive Local suggests/);
+    assert.doesNotMatch(await p.locator('.day-brief').innerText(),/Hive suggests/);
     await p.evaluate(()=>window.finishRanking());
     await p.locator('[data-device] [data-status=completed]').waitFor();
     const text=await p.locator('.day-brief').innerText();
-    assert.match(text,/Hive Local suggests 12:00/);
+    assert.match(text,/Hive suggests 12:00/);
     assert.match(text,/09:00 overlaps Private event/);
     assert.match(text,/Compare departures/);
     assert.equal(reads.find(b=>b.app==='fitness').date,'2026-12-14');
@@ -2646,7 +2646,7 @@ for(const width of [320,390,1190]) test('Hive 6 keeps goals private, reviews tra
   } finally {await t.close();}
 });
 
-for(const width of [320,390,1190]) test('Hive Local shows inbox evidence and answers follow-ups without invented actions at '+width,async()=>{
+for(const width of [320,390,1190]) test('Hive shows inbox evidence and answers follow-ups without invented actions at '+width,async()=>{
   const t=await localFixture(width,true),p=t.page,reads=[];
   const received=Date.now()-4500000;
   t.fixture.overrides.set('POST local/data',({reply,body})=>{

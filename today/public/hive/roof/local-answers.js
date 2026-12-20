@@ -481,7 +481,7 @@ export async function dayBrief(period, options, training = false) {
       const choice = await choosePriority(plan.options,options.run,options.signal,
         'Select a training window with low rain and low wind for ' + period + '.');
       if (choice) fitnessRow.lines = show([choice,...plan.options.filter(w=>w!==choice)]);
-      focus = (choice ? 'Hive Local suggests ' : 'Available from ') + clock((choice || plan.options[0]).start) +
+      focus = (choice ? 'Hive suggests ' : 'Available from ') + clock((choice || plan.options[0]).start) +
         ' for ' + workoutLabel(fitness.session) + '.';
     }
   }
@@ -500,7 +500,7 @@ export async function dayBrief(period, options, training = false) {
     }));
     preview();
     const chosen = await choosePriority(choices,options.run,options.signal,period);
-    if (chosen) focus = 'Hive Local · ' + chosen.row.lines[0];
+    if (chosen) focus = 'Hive · ' + chosen.row.lines[0];
   }
   options.signal.throwIfAborted();
   options.observe?.({calendar:agenda ? calendar : null,weather:summaries[1] ? weather : null,fitness,range,plan});

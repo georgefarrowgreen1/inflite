@@ -56,7 +56,7 @@ export function panelHTML(id,ctx,available) {
       const keys=Object.keys(DEVICE.hive);
       html+=group("Today on this device",localGroup(ctx,id,["briefing"]))+
         group("Watch while using InFlite",localGroup(ctx,id,keys.filter(k=>k.startsWith("monitor"))))+
-        group("Allow Hive Local to check",localGroup(ctx,id,keys.filter(k=>k!=="briefing"&&!k.startsWith("monitor"))));
+        group("Allow Hive to check",localGroup(ctx,id,keys.filter(k=>k!=="briefing"&&!k.startsWith("monitor"))));
     } else if (DEVICE[id]) html+=group("On this device",localGroup(ctx,id,Object.keys(DEVICE[id])));
     if (app.editors?.length) more+=group(app.account?"Preferences":"Settings",app.editors.map(e=>editor(id,e)).join(""));
     if (id==="calendar" && ctx.life) html+=group("Accounts",action("calendars","Connected calendars","Subscriptions and imports"));

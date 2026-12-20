@@ -10,7 +10,7 @@ export function review(F, host, app, spec) {
   const {el,btn}=F.ui, stop=new AbortController(), signal=AbortSignal.any([stop.signal,F.signal]);
   const prefs=()=>preferences().enabled && preferences().lookups;
   const current=()=>!signal.aborted && host.current() && prefs() && spec.current?.()!==false;
-  if (!current()) return F.toast('Check Hive Local and app permissions in Settings.');
+  if (!current()) return F.toast('Check Hive and app permissions in Settings.');
   const text=(value,cls='ci-muted')=>el('p',{class:cls,text:value});
   const heading=(label,app)=>el('h3',{},app && F.ui.icon(null,{app,size:20}),label);
   const block=(...children)=>el('section',{class:'ci-block'},...children);
@@ -26,7 +26,7 @@ export function review(F, host, app, spec) {
   const status=text('Checking this device…');status.setAttribute('role','status');
   const content=el('div',{class:'ci-stack'});
   body.append(status,content);
-  sheet=F.sheet.open({sheet:'local-review',title:topics?'Topics':spec.ride?'Plan a ride':'Hive Local',body,onClose:close});
+  sheet=F.sheet.open({sheet:'local-review',title:topics?'Topics':spec.ride?'Plan a ride':'Hive',body,onClose:close});
   const check=()=>{if(!current())dismiss()};
   window.addEventListener('inflite:preference',event=>{
     if(['hive','links'].includes(event.detail?.app))dismiss();
@@ -141,7 +141,7 @@ export function review(F, host, app, spec) {
             const box=block(heading('Reply'),replyBox(draft));
             menu.replaceChildren(box);
           }
-        }catch{if(current())status.textContent='Couldn’t prepare a reliable reply. Try Writing in Hive Local.'}
+        }catch{if(current())status.textContent='Couldn’t prepare a reliable reply. Try Writing in Hive settings.'}
       }));
       content.append(menu);
     }
@@ -150,7 +150,7 @@ export function review(F, host, app, spec) {
         const selected=await infer('digest',choices.map(v=>v.line).join('\n'));
         if(current() && selected && answer.isConnected) {
           summarise(selected);
-          status.textContent='Hive Local · Highlights from the original previews';
+          status.textContent='Hive · Highlights from the original previews';
         }
       } catch { /* Original, quoted highlights are still available offline. */ }
     }

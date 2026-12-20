@@ -1,4 +1,4 @@
-// Hive Local runs mostly in Safari on an iPhone. Decide how to run the model
+// Hive runs mostly in Safari on an iPhone. Decide how to run the model
 // from what this browser actually offers, not from a user agent guess alone:
 // Safari has no navigator.deviceMemory or getBattery, and iOS ends a tab that
 // uses too much memory without any event the page can observe.

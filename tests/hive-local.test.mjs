@@ -485,14 +485,14 @@ test('Local Fitness only exposes a valid suggested workout interval for a sessio
 });
 
 import {choosePriority, createDayStore, trainingOptions} from '../today/public/hive/roof/local-answers.js';
-import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence, dayFactItems, heroOf} from '../today/public/hive/roof/day-insights.js';
+import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence, dayFactItems, heroOf, patient} from '../today/public/hive/roof/day-insights.js';
 
 test('Today’s day card joins the brief: its figure leads, its lines become rows and tomorrow’s weather folds into one row', () => {
   const facts={phase:'evening',kind:'closed',chip:'The day closed',title:'29 km',stats:[{label:'Fitness',value:'7 ↑',tone:'up'}],
     lines:['Markets: London shut today','Fitness: 1:08, stress 57, fitness up to 7','Tomorrow first: dry and a light breeze at 07:00','Quiet hours until 07:00'],absorbable:true};
   const rows=dayFactItems(facts);
   assert.deepEqual(rows.map(r=>[r.app,r.when,r.title]),[
-    ['markets','today','London shut today'],['fitness','today','1:08, stress 57, fitness up to 7'],
+    ['markets','today','London shut today'],['fitness','today','1:08 training, stress 57'],
     ['weather','tomorrow','First thing: dry and a light breeze at 07:00'],['notifications','today','Quiet hours until 07:00']]);
   assert.deepEqual(heroOf(facts),{chip:'The day closed',title:'29 km',number:'29',unit:' km',stats:facts.stats});
   assert.equal(heroOf({title:'Dry until 15:00'}).number,'');
@@ -502,7 +502,7 @@ test('Today’s day card joins the brief: its figure leads, its lines become row
   assert.deepEqual(sections.map(s=>s.heading),['Tomorrow','Tonight']);
   assert.equal(sections[0].items.length,1,'One weather row for tomorrow');
   assert.equal(sections[0].items[0].detail,'8°C / 5°C · 70% rain · First thing: dry and a light breeze at 07:00');
-  assert.match(briefEvidence([hive,...rows],'Evening',facts)[0],/^Today · The day closed · 29 km · Fitness 7 ↑$/);
+  assert.match(briefEvidence([hive,...rows],'Evening',facts)[0],/^Today · 29 km · Fitness 7 ↑$/);
 });
 
 test('The evening brief shows each source once, joins the ride alert to the ride and leads with a summary', () => {
@@ -1442,4 +1442,32 @@ test('The local model gets a bounded goal and checked facts with no invented his
   const bounded=insightPrompt({...buildGrounding(input,{text:'Results',summaries:big}),dialogue:['x'.repeat(240)]},'a'.repeat(270));
   assert.ok(bounded.length<=maxInput);
   for(const {app} of big) assert.ok(bounded.toLowerCase().includes(app));
+});
+
+test('Hive’s reads ride out a dropped signal or a moment’s 503, but never retry a refusal', async () => {
+  const reply = (status, after) => ({ status, ok: status < 300, headers: { get: k => k === 'Retry-After' && after ? String(after) : null } });
+  const run = async (answers, waits = [1, 1]) => {
+    let calls = 0;
+    const out = await patient(async () => { const a = answers[calls++]; if (a instanceof Error) throw a; return a; }, new AbortController().signal, waits)
+      .then(r => r.status, e => e.message);
+    return [out, calls];
+  };
+  assert.deepEqual(await run([reply(503), reply(200)]), [200, 2]);
+  assert.deepEqual(await run([new TypeError('Load failed'), reply(200)]), [200, 2]);
+  assert.deepEqual(await run([reply(401), reply(200)]), [401, 1], 'a refusal is final');
+  assert.deepEqual(await run([reply(503), reply(503), reply(503)]), [503, 3], 'the last answer stands once the waits run out');
+  assert.deepEqual(await run([new TypeError('x'), new TypeError('x'), new TypeError('x')]), ['offline', 3]);
+  const stop = new AbortController(); let calls = 0;
+  const pending = patient(async () => { calls++; throw new TypeError('x'); }, stop.signal, [60000]).catch(e => e?.name || String(e));
+  await new Promise(r => setTimeout(r, 5)); stop.abort();
+  assert.equal(await pending, 'AbortError'); assert.equal(calls, 1, 'leaving Today stops the waiting');
+});
+
+test('written answers lose stock advice and keep the specific sentences', async () => {
+  const {withoutFiller, checkedInsight} = await import('../today/public/hive/roof/local-model.js');
+  assert.equal(withoutFiller('The weather looks dry tomorrow, ideal for a long ride. Use this window to focus on your fitness goals.'),
+    'The weather looks dry tomorrow, ideal for a long ride.');
+  assert.equal(withoutFiller('Ride 29.5 km at 07:00. Don’t forget to stay hydrated!'),'Ride 29.5 km at 07:00.');
+  const source='Question: What matters?\nWeather: x\nEvidence: Weather · London · Dry · 8°C / 5°C';
+  assert.equal(checkedInsight(source,'Remember to have a great evening.'),'','an answer of nothing but filler is no answer');
 });

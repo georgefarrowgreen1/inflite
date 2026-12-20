@@ -14,7 +14,7 @@ const errors = {
   changed: "A suggestion may have changed a detail. It was discarded. Try a shorter selection.",
   engine: "The tool couldn’t load. Check your connection or free up device memory.",
   remove: "Check your browser storage settings and try again.",
-  timeout: "Hive Local stopped waiting. Try a shorter passage or free up device memory.",
+  timeout: "Hive stopped waiting. Try a shorter passage or free up device memory.",
   calculation: "Enter two numbers with +, −, × or ÷. Check that the result is in range.",
   app: "Name one InFlite app, such as “Open Fitness”.",
 };
@@ -513,7 +513,7 @@ export function createLocalChat() {
             // A failure while answering on the GPU: use the processor next time.
             if (backend === "gpu") gpuFailed();
             release();
-            report("Restarting Hive Local…");
+            report("Restarting Hive…");
           }
         } else report("Loading on-device model…");
         if (!result) {

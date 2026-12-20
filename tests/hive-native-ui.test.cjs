@@ -197,13 +197,13 @@ test('sending a message stays on this device and never calls a server chat endpo
   const t = await fixture();
   try {
     assert.equal(t.root.querySelector('[data-chat-mode]'), null, 'there is no Auto / Local / Web switch');
-    assert.equal(t.$('send').textContent.trim(), 'Set up', 'with Hive Local off, the button sets it up rather than reaching a server');
+    assert.equal(t.$('send').textContent.trim(), 'Set up', 'with Hive off, the button sets it up rather than reaching a server');
     assert.equal(t.$('prompt').getAttribute('placeholder'), 'Message Hive…');
     t.$('prompt').value = 'Tell me a short story about a lighthouse'; t.$('prompt').dispatchEvent(new Event('input'));
     t.$('composer').dispatchEvent(new Event('submit', { cancelable: true }));
     await until(() => t.sheets.some(sheet => sheet.handle.el.id === 'local-dialog'));
     assert.equal(t.calls.some(call => /^(?:chat|coding|runs|provider|models)\b/.test(call.path || '')), false);
-    assert.equal(t.$('prompt').value, 'Tell me a short story about a lighthouse', 'the message waits for Hive Local instead of going anywhere');
+    assert.equal(t.$('prompt').value, 'Tell me a short story about a lighthouse', 'the message waits for Hive instead of going anywhere');
   } finally { t.close(); }
 });
 

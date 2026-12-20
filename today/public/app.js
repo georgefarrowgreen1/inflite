@@ -18,9 +18,9 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "8.4.1";
+const BUILD = "8.5.1";
 // (what's new in it, said once it's in)
-const NEWS = "Today’s day card and the Hive brief are one card: the day’s figure and stats lead, a summary written on your device follows, and every row shows its app, over a soft aurora in the colours of the time of day.";
+const NEWS = "Hive Local is now Hive throughout. Today’s Hive card keeps trying when a check fails on a weak signal, drops the “The day closed” label, and shows the day’s stats beside its figure.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
 const OS_MODE = ["inflite.ai", "os.inflite.ai"].includes(location.hostname) || /^(?:localhost|127\.0\.0\.1|\[::1\])$|\.(?:localhost|test)$/.test(location.hostname) && new URL(location.href).searchParams.get("os") === "1";
 const OS_FILES = ["/roof/connected-model.js","/roof/connected.js","/roof/launcher-model.js","/roof/launcher-motion.js","/roof/launcher-input.js","/roof/security-module.js","/roof/security-client.js","/roof/life410.js","/roof/system350.js","/roof/system-client.js","/roof/actions-store.js","/roof/actions-ui.js","/roof/device-id.js","/roof/devices-ui.js","/roof/discovery350.js","/roof/search-file.js","/roof/files-viewer350.js","/roof/files-recovery350.js","/roof/continuity.js","/roof/offline-store.js","/roof/offline-prefs.js","/roof/ride-overview.js","/roof/files-history.js","/roof/upload-parts.js","/roof/workspace.js","/roof/workspace-view.js","/roof/workspace-catalog.js","/roof/workspace-windows.js","/roof/workspace-commands.js","/roof/workspace-files.js","/roof/files-service.js","/roof/files-apps.js","/roof/files-metadata.js","/roof/files-location.js","/roof/files-drive.js","/roof/files-explorer.js","/roof/files-view.js","/roof/files-dialogs.js","/roof/workspace-activity.js","/roof/workspace-activity-state.js","/roof/workspace-recovery.js","/roof/workspace-recovery-view.js","/roof/connection.js","/roof/handoffs.js","/roof/launcher.css","/roof/security-module.css","/roof/life410.css","/roof/system350.css","/roof/files-viewer350.css","/roof/workspace.css","/roof/workspace-commands.css","/roof/workspace-files.css","/roof/files-view.css","/roof/files-dialogs.css","/roof/workspace-activity.css","/roof/workspace-recovery.css","/organise/releases/4.38.2/store.js","/os.webmanifest"];
@@ -2274,7 +2274,7 @@ function frame() {
             chatUnread:()=>workspace?.chatUnread?.() ?? (!S.kept && !cardsStale && S.answer?.cards?.chat?.unread),
             onRoute:fn=>ownerFrame.on("route",fn),
           });
-        } catch (e) { if (!scope.aborted) console.warn("Hive Local briefing unavailable", e.name); }
+        } catch (e) { if (!scope.aborted) console.warn("Hive briefing unavailable", e.name); }
       });
     };
     ownerFrame.on("apps",syncDay);

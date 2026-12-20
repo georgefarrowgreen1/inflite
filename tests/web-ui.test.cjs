@@ -5212,8 +5212,8 @@ test('Everyday Calendar withholds suggested times while a calendar is incomplete
  }finally{await ctx.close()}
 });
 
-for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in chat and uses the real app queues' :
-  'Hive Local prepares a real reminder in the shell without a model or a Web turn', async () => {
+for (const inline of [false,true]) test(inline ? 'Hive confirms actions in chat and uses the real app queues' :
+  'Hive prepares a real reminder in the shell without a model or a Web turn', async () => {
   const owner = 'fixture-hive-owner', writes = [];
   const apps = {hive:true,mail:true,fitness:true,weather:true,markets:true,notes:true,calendar:true,people:true};
   let clash=false;

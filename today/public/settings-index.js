@@ -36,7 +36,7 @@ export const APPS = Object.freeze({
     ["unknown","Unknown email addresses","Control unfamiliar senders"]
   ]},
   hive:{name:"Hive",icon:"hive",admin:true,sub:"On-device assistant, watches and memory",editors:[
-    ["local","Hive Local","On-device tools, downloads and storage"]
+    ["local","On this device","On-device tools, downloads and storage"]
   ]}
 });
 export const UNITS = Object.freeze({
@@ -55,7 +55,7 @@ export const DEVICE = Object.freeze({
   people:{friends:["Show Chat friends",true,"Include Chat friends in your contacts on this device."]},
   files:{view:["Default layout",{list:"List",grid:"Grid"}],sort:["Sort by",{name:"Name",modified:"Modified",size:"Size"}]},
   hive:{
-    briefing:["Automatic day brief",false,"Refresh on this device while Today is open. Hive Local prioritises your day with the installed Writing pack."],
+    briefing:["Automatic day brief",false,"Refresh on this device while Today is open. Hive prioritises your day with the installed Writing pack."],
     monitorFocus:["Goals in Today",false,"Show active goals and recent progress from this device."],
     monitorLate:["Waiting for a reply",false,"Flag starred mail still awaiting a reply after 48 hours."],
     monitorWeek:["Sunday training review",false,"Compare the last seven days with the previous seven and suggest next week’s training on Sundays."],
@@ -82,7 +82,7 @@ export const DEVICE = Object.freeze({
     rides:["Ride suggestions",true,"Compare planned rides with the forecast.","fitness"],
     events:["Calendar forecasts",true,"Check the weather for events on request.","calendar"],
     drafts:["Drafts from Hive",true,"Review drafts in Mail, Calendar and Notes.","hive"],
-    mailContext:["Hive Local in Mail",true,"Review a selected message or reply on this device when you ask.","mail"]
+    mailContext:["Hive in Mail",true,"Review a selected message or reply on this device when you ask.","mail"]
   }
 });
 export const appFields = id => [

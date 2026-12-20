@@ -24,6 +24,16 @@ export function dayFactItems(facts) {
     else if (/^tomorrow|rain|drizzle|showers|sunny|cloud|breezy|wind|frost|snow/i.test(words)) app='weather';
     const tomorrow=/^tomorrow\b/i.test(words);
     words=words.replace(/^tomorrow first:\s*/i,'First thing: ').replace(/^tomorrow[:,]?\s+/i,'');
+    // (a clause the hero already shows, like "fitness up to 7" beside Fitness 7 ↑, said once)
+    const clauses=words.split(/,\s+/), repeats=clause=>(facts.stats||[]).some(stat=>{
+      const n=/\d+(?:[.,]\d+)?/.exec(String(stat.value||''))?.[0];
+      return n && new RegExp('\\b'+String(stat.label||'').toLowerCase().replace(/[^a-z ]/g,'')+'\\b').test(clause.toLowerCase()) &&
+        new RegExp('(^|[^\\d.,])'+n.replace(/[.,]/,'[.,]')+'(?![\\d])').test(clause);
+    });
+    const kept=clauses.filter(c=>!repeats(c));
+    if (kept.length && kept.length<clauses.length) words=kept.join(', ');
+    // (a bare duration on the fitness line is the day's training time)
+    if (app==='fitness') words=words.replace(/^(\d{1,2}:\d\d)(?=,|$)/,'$1 training');
     words=words.charAt(0).toUpperCase()+words.slice(1);
     return {app,title:words,when:tomorrow?'tomorrow':'today',source:'day',reason:'From your day'};
   });
@@ -212,7 +222,7 @@ export function briefLead(checked, phase, facts = null) {
 // One evidence line per row, for the written summary (see insightPrompt).
 export function briefEvidence(items, phase, facts = null) {
   const hero = heroOf(facts);
-  return [...(hero ? ['Today · '+[hero.chip,hero.title,...hero.stats.map(x=>x.label+' '+x.value)].filter(Boolean).join(' · ')] : []),
+  return [...(hero ? ['Today · '+[hero.title,...hero.stats.map(x=>x.label+' '+x.value)].filter(Boolean).join(' · ')] : []),
     ...arrangeBrief(items, phase).flatMap(section=>section.items.filter(i=>i.app!=='mail').map(i=>
       (names[i.app]||'InFlite')+' · '+section.heading+' '+[i.title,i.detail,i.alert].filter(Boolean).join(' · ')))];
 }
@@ -240,11 +250,34 @@ export function changedSources(before, after) {
 
 // One session proof per refresh, shared by all its reads. Even a saved Weather
 // observation needs a matching shell identity. The server rechecks every POST.
+// A phone on a weak signal drops requests, and the server answers 503 for a
+// moment after a release. Both are worth another try; a changed or
+// signed-out account never is.
+const pause = (ms,signal)=>new Promise((resolve,reject)=>{
+  const t=setTimeout(resolve,ms);
+  signal.addEventListener('abort',()=>{ clearTimeout(t); reject(signal.reason); },{once:true});
+});
+export async function patient(send,signal,waits=[700,2500]) {
+  for (let i=0;;i++) {
+    try {
+      const response = await send();
+      if ((response.status>=500 || response.status===429) && i<waits.length) {
+        const after = Number(response.headers.get('Retry-After'));
+        await pause(Math.min(5000,Math.max(waits[i],after>0?after*1000:0)),signal);
+        continue;
+      }
+      return response;
+    } catch (e) {
+      if (signal.aborted || i>=waits.length) throw signal.aborted ? signal.reason : Error('offline');
+      await pause(waits[i],signal);
+    }
+  }
+}
 export function verifiedReads(owner,signal) {
   const denied = () => Object.assign(Error('session'),{accountChanged:true});
   const proof = (async()=>{
-    const response = await fetch('/hive/api/session',{cache:'no-store',credentials:'same-origin',
-      headers:{'X-Inflite':'1','X-Inflite-Owner':String(owner)},signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])});
+    const response = await patient(()=>fetch('/hive/api/session',{cache:'no-store',credentials:'same-origin',
+      headers:{'X-Inflite':'1','X-Inflite-Owner':String(owner)},signal:AbortSignal.any([signal,AbortSignal.timeout(9000)])}),signal);
     if (!response.ok) throw [401,403,409].includes(response.status)?denied():Error('offline');
     const value = await response.json();
     if (!value.signedIn || !value.available || !value.owner || value.owner!==response.headers.get('X-Hive-Owner')) throw denied();
@@ -252,9 +285,9 @@ export function verifiedReads(owner,signal) {
   })();
   return {verify:()=>proof,async read(body,scope,timeout) {
     const id = await proof;
-    const response = await fetch('/hive/api/local/data',{cache:'no-store',credentials:'same-origin',method:'POST',
+    const response = await patient(()=>fetch('/hive/api/local/data',{cache:'no-store',credentials:'same-origin',method:'POST',
       headers:{'Content-Type':'application/json','X-Inflite':'1','X-Hive-Owner':id},body:JSON.stringify(body),
-      signal:AbortSignal.any([scope,AbortSignal.timeout(timeout)])});
+      signal:AbortSignal.any([scope,AbortSignal.timeout(timeout)])}),scope,[900]);
     if ([401,403,409].includes(response.status)) throw denied();
     if (!response.ok) throw Object.assign(Error('source'),{status:response.status});
     if (response.headers.get('X-Hive-Owner')!==id) throw denied();
@@ -286,6 +319,9 @@ export function mountDayInsights(root, host) {
   let notice, noticeAt=0, noticeKey='', watched, pendingForecast, reviewOnOpen=false;
   let last, baseline, previous, model, store, flight, expanded=false, timer, requested=false;
   let lastCheck=0, previousRank='', previousChoice, written='', writtenKey='';
+  // (a failed check tries again by itself, sooner first: a dropped signal or a moment's restart on the server)
+  const backoff=[5000,20000,60000];
+  let retries=0;
   const shown={figure:'',lead:'',rows:''};
   let aurora;
   function loadBaseline() {
@@ -309,7 +345,7 @@ export function mountDayInsights(root, host) {
     Object.assign(shown,{figure:'',lead:'',rows:''});
     merge(false);
     notice?.close(); notice=null; watched=pendingForecast=null; noticeAt=0; noticeKey=''; reviewOnOpen=false;
-    lastCheck=0; requested=false; expanded=false; previousRank='';
+    lastCheck=0; requested=false; expanded=false; previousRank=''; retries=0;
     store?.clear();
     try { localStorage.removeItem(storageKey); } catch {}
     root.replaceChildren();
@@ -376,9 +412,9 @@ export function mountDayInsights(root, host) {
     const icon = element('img','di-hive');
     icon.src='/hive.svg'; icon.alt=''; icon.width=28; icon.height=28;
     const copy = element('span','di-copy');
-    const topic = open && !facts ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
-    const sub = facts ? ['Hive Local',last?clock(last.at):'',last?.partial?'Partial':'',state].filter(Boolean).join(' · ') :
-      last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
+    const topic = open && !facts ? 'Hive' : last && !last.full ? 'For review' : phase + ' brief';
+    const sub = facts ? ['Hive',last?clock(last.at):'',last?.partial?'Partial':'',state].filter(Boolean).join(' · ') :
+      last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive';
     const headline = facts ? (last && !last.full ? 'For review' : phase+' brief') :
       last && open ? (last.full ? phase+' brief' : 'For review') :
       last?.items[0]?.thread ? 'Mail may need a reply' : last?.full ? lead : last?.items[0]?.title;
@@ -399,7 +435,6 @@ export function mountDayInsights(root, host) {
     root.hidden=false;
     if (hero) {
       const box=element('div','di-hero');
-      if (hero.chip) box.append(element('span','di-chip',hero.chip));
       const figure=element('p','di-figure');
       figure.setAttribute('aria-label',hero.title);
       if (hero.number) {
@@ -510,7 +545,7 @@ export function mountDayInsights(root, host) {
           tool('Settings','sliders',()=>navigate('/#settings=hive')));
         panel.append(footer);
         if (last?.partial) panel.append(element('p','di-note','Some checks were unavailable. Open the source apps for full details.'));
-        if (last?.items.some(i=>i.app==='mail')) panel.append(element('p','di-note','Ask Hive Local “Which emails need a reply?” to review starred conversations and prepare a draft.'));
+        if (last?.items.some(i=>i.app==='mail')) panel.append(element('p','di-note','Ask Hive “Which emails need a reply?” to review starred conversations and prepare a draft.'));
       }
       root.append(panel);
     } else shown.rows='';
@@ -610,7 +645,7 @@ export function mountDayInsights(root, host) {
       if (alerts.length && (key!==noticeKey || now-noticeAt>4*hour) &&
           !document.querySelector('.ifl-toast,dialog[open],input:focus,textarea:focus,[contenteditable]:focus')) {
         noticeKey=key; noticeAt=now;
-        notice=host.notify('Hive Local · ' + alerts.length + (alerts.length===1?' item':' items') + ' to review',()=>{
+        notice=host.notify('Hive · ' + alerts.length + (alerts.length===1?' item':' items') + ' to review',()=>{
           if (!foreground()) return;
           reviewOnOpen=true;
           host.navigate('/');
@@ -709,17 +744,22 @@ export function mountDayInsights(root, host) {
     if (navigator.onLine===false) return paint('Offline');
     const controller=flight=new AbortController();
     paint('Checking…');
-    let error='';
+    let error='', again=0;
     try { await load(controller.signal,manual,watch,full,force); }
     catch (e) {
       if (controller.signal.aborted) return;
       controller.abort();
       if (e.accountChanged || e.message==='session') { clear(); return; }
-      error=e.message==='nothing'?'No more items today':last?'Saved · retry':'Couldn’t check your day';
+      if (e.message==='nothing') error='No more items today';
+      else if (retries<backoff.length) { again=backoff[retries++]; error='Trying again'; }
+      else error=last?'Saved · retry':'Couldn’t check your day';
     } finally {
       if (flight===controller) {
-        flight=null; paint(error);
-        if (pref('briefing') || Object.values(watch).some(Boolean)) schedule();
+        flight=null;
+        if (!error) retries=0;
+        paint(error);
+        if (again) { clearTimeout(timer); timer=setTimeout(()=>{ if (active()) refresh(manual,true); },again); }
+        else if (pref('briefing') || Object.values(watch).some(Boolean)) schedule();
       }
     }
   }

@@ -1,5 +1,13 @@
 # Hive workspace and deployment
 
+## Hive 8.4.1: Hive, steadier on a phone
+
+- **One name.** The interface calls the on-device assistant **Hive** everywhere. Messages that pointed at "Hive Local" now point at **Hive settings** (the sheet Settings › Hive opens), and its entry in Settings is **On this device**.
+- **Riding out failures.** The session check and each data read try again after a dropped connection, a timeout, a 5xx or a 429, honouring Retry-After up to 5 seconds (`patient`). A refused or changed account is never retried. If a whole check still fails, the brief tries again after 5 s, 20 s and 60 s and says "Trying again" instead of an error.
+- **Less filler.** Every written answer goes through `withoutFiller` (in `checkedInsight`), which drops stock advice such as "use this window to focus on your goals" and keeps the specific sentences. An answer that is nothing but filler isn't shown.
+- **Design.** The hero drops the day card's chip ("The day closed"), here and in the model's evidence. The day's stats sit beside its figure as compact pills, a day line no longer repeats a stat the hero shows ("fitness up to 7"), the bare time on the Fitness line reads as training time, and quiet hours get a night tile.
+- Questions about the day stay in the Hive app; the brief has no chat of its own.
+
 ## Hive 8.3.1: one brief for the whole day
 
 The day brief and Today's day card (`today/public/day.js`) are now one card. When the day card has nothing to tap (no buttons, ride overview, ride prompt or written notes), `drawTop` shares its facts through `#today.dayTop` and the `inflite:day-top` event, and the brief takes them in:

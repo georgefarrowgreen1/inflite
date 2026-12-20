@@ -1,4 +1,4 @@
-// Each capability has its own storage. Keep the original Hive Local writing
+// Each capability has its own storage. Keep the original Hive writing
 // cache so an existing installation does not download the same model twice.
 import { model, usesWasm } from "./local-model.js";
 import { keepFiles } from "./local-device.js";

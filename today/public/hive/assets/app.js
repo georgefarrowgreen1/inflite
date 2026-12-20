@@ -413,12 +413,12 @@ function renderHealth() {
   renderLocalStatus();
   updateComposer();
 }
-// Hive runs on this device. The header shows whether Hive Local is on.
+// Hive runs on this device. The header shows whether Hive is on.
 function renderLocalStatus() {
   const status = $("connection-status");
   if (!status || !state.health) return;
   const ready = state.health.storage?.ready === true;
-  $("connection-label").textContent = !ready ? "Finish setup" : localEnabled ? "On this device" : "Turn on Hive Local";
+  $("connection-label").textContent = !ready ? "Finish setup" : localEnabled ? "On this device" : "Turn on Hive";
   status.dataset.state = ready && localEnabled ? "ready" : "attention";
 }
 const routingPreferences = import("../roof/local-storage.js").catch(() => null);
@@ -635,7 +635,7 @@ async function prepareIntelligence(input,signal,turn) {
     case "personal": {
       const rows=await (await vault(current)).edit();
       if (!rows.length) return {text:"No saved preferences. Try “Remember that I prefer morning rides”."};
-      if (!localWriter) return {text:"Install Writing in Hive Local for a personalised response."};
+      if (!localWriter) return {text:"Install Writing in Hive settings for a personalised response."};
       const facts=rows.slice(0,4).map(r=>r.text.slice(0,90));
       const answer=await explainLocally({topic:"hive",facts:facts.join("\n")},input.question,signal,current);
       return {text:answer?answer+"\n\nBased on "+facts.length+" recent preferences.":"I couldn’t verify an answer from those preferences."};
@@ -1774,11 +1774,11 @@ async function sendLocal(input, retry, actionPrompt) {
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "unverified" ? "I don’t have a confirmed result. Ask me to check an app directly. Changes need your approval in a preview." :
-      error.message === "disabled" ? "Turn on on-device tools in Hive Local." :
+      error.message === "disabled" ? "Turn on on-device tools in Hive settings." :
       error.message === "permission" ? "This source is off in Settings → Hive." :
-      error.message === "missing" ? "Install Writing in Hive Local to prepare a reply." :
+      error.message === "missing" ? "Install Writing in Hive settings to prepare a reply." :
       input.view === "draft" ? "I couldn’t verify a local draft. Open Mail to review this thread." :
-      error.message === "lookups" ? "Turn on Check InFlite data in Hive Local to use this lookup." :
+      error.message === "lookups" ? "Turn on Check InFlite data in Hive settings to use this lookup." :
       error.message === "calculation" ? "Use two numbers and one operator, such as 72 ÷ 4." :
       ["memory","remember"].includes(input.action) ? "Encrypted memory isn’t available in this browser." :
       input.action==="reviewMail" ? "This message may have changed or be too long. Open Mail to check it." :
@@ -1790,7 +1790,7 @@ async function sendLocal(input, retry, actionPrompt) {
       input.app === "weather" ? "I couldn’t load the forecast" + (input.place ? " for " + input.place : "") + ". Try again in a moment." :
       input.app && error.message === "unavailable" ? "I couldn’t load the " + appNames[input.app] + " summary. Please try again later." :
       input.app ? "I couldn’t reach " + appNames[input.app] + ". Check your connection and try again." :
-      chatEngine?.explain(error) || "Hive Local could not load on this device. Try again.";
+      chatEngine?.explain(error) || "Hive could not load on this device. Try again.";
   } finally {
     if (!disposed && localRun === controller) {
       localRun = activeLookup = null;
@@ -1868,7 +1868,7 @@ listen(window, "storage", event => {
 listen(window, "focus", refreshWriting);
 
 // Every message stays on this device: an explicit local command, an app
-// lookup, an on-device tool or Hive Local's own chat. Never reroute a failure.
+// lookup, an on-device tool or Hive's own chat. Never reroute a failure.
 function localRequest(message = $("prompt").value.trim(), previous = recoveryHint ? null : lastVisibleTurn()) {
   if (/^\/local(?:\s|$)/i.test(message)) return message.slice(6).trim();
   const completed = previous?.status === "completed" ? previous : null;
@@ -1918,7 +1918,7 @@ function updateComposer() {
   const tooLong = !ride && $("prompt").value.trim().length > 1200;
   $("send").disabled = !state.privateReady || !state.owner || !!threadSelection || !!localRun || tooLong || (!hasPrompt && !setupLocal);
   $("send").textContent = setupLocal ? "Set up" : ride ? "Plan ride" : "Send";
-  if (setupLocal) $("send").title = hasPrompt ? "Set up Hive Local" : "Set up Writing for local chat";
+  if (setupLocal) $("send").title = hasPrompt ? "Set up Hive" : "Set up Writing for local chat";
   else $("send").removeAttribute("title");
   $("stop-response").hidden = !localRun;
   $("send").hidden = !$("stop-response").hidden;
@@ -1929,7 +1929,7 @@ function updateComposer() {
   $("composer-hint").textContent = recoveryHint && hasPrompt && !setupLocal ? recoveryHint :
     tooLong ? "Local supports up to 1,200 characters." :
     ride || !hasPrompt && !setupLocal ? "" :
-    request?.action ? (setupLocal ? (readsRecords(request) ? "Enable InFlite data in Hive Local." : "Turn on on-device tools in Hive Local.") :
+    request?.action ? (setupLocal ? (readsRecords(request) ? "Enable InFlite data in Hive settings." : "Turn on on-device tools in Hive settings.") :
       request.kind==="person" ? targetNames(request)+" · Search by name" :
       request.action==="evidence" || request.apps?.length && request.apps.every(app=>request.reuse?.[app]) ? "This conversation only" :
       request.reuse ? targetNames({apps:request.apps.filter(app=>!request.reuse[app])})+" · Online check" :
@@ -1940,8 +1940,8 @@ function updateComposer() {
       request.action==="assistant" ? (readsRecords(request)?"Online check · Local review":"Review before saving") :
       readsRecords(request) ? "Search " + targetNames(request) + " · Only the search terms are shared" :
       isDraft(request) ? "Review in " + localAppNames[request.app] : "") :
-    request?.app ? (setupLocal ? "Enable InFlite data in Hive Local." : lookupHint(request)) :
-    request?.instant ? (setupLocal ? "Turn on on-device tools in Hive Local." : "On this device") :
+    request?.app ? (setupLocal ? "Enable InFlite data in Hive settings." : lookupHint(request)) :
+    request?.instant ? (setupLocal ? "Turn on on-device tools in Hive settings." : "On this device") :
     setupLocal ? (hasPrompt ? "Install Writing to chat locally." : "") :
     request?.previous ? "On this device · Last Hive answer" : "On this device";
   $("composer-hint").hidden = !$("composer-hint").textContent;
@@ -2395,7 +2395,7 @@ async function receiveHandoff(token, lease = {}) {
     newConversation();
     $("prompt").value = "Compare my cycling performance and synced time trial predictions. How should I pace my next race?";
     saveDraft(); resizePrompt(); updateComposer();
-    toast("Review the question, then send it to Hive Local.");
+    toast("Review the question, then send it to Hive.");
     const generation=state.navigation;
     setTimeout(()=>{
       if(!disposed && shown && ownerEpoch===state.epoch && episode===routeEpoch && generation===state.navigation && !state.activeId)replaceConversationUrl(null);
@@ -2444,7 +2444,7 @@ async function showPanel(name, trigger, request = "", settingsHost = null, downl
           openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
         });
     } catch {
-      if (!sheet.closed) $("local-status").textContent = "Reconnect and open Hive Local again.";
+      if (!sheet.closed) $("local-status").textContent = "Reconnect and open Hive again.";
     }
     return;
   }
@@ -2658,7 +2658,7 @@ function attachWorkspace() {
   if (disposed || !fw?.workspace || providerOff) return;
   providerOff = fw.workspace.provide({
   snapshot: () => ({ status: state.privateReady ? "ready" : "loading", availability: { local: state.privateReady && localEnabled, draft: hasDraft(), saving: !!localRun, pending: 0 },
-    actions: [{ id: "new", label: "New conversation", enabled: state.privateReady }, { id: "local", label: "Hive Local", enabled: state.privateReady }], files: workspaceFiles() }),
+    actions: [{ id: "new", label: "New conversation", enabled: state.privateReady }, { id: "local", label: "Hive settings", enabled: state.privateReady }], files: workspaceFiles() }),
   run: workspaceRun,
   search: async (query, lease = {}) => ({ status: disposed || lease.signal?.aborted ? "error" : "ready", entries: disposed || lease.signal?.aborted ? [] : state.conversations.filter(value => String(value.title).toLowerCase().includes(String(query).toLowerCase())).slice(0, 8).map(value => ({ title: value.title, sub: modeNames[value.mode] || "Hive", path: fw.nav.href("conversations", value.id) })) }),
   files: async ({ query = "", current = () => true } = {}) => ({ status: !disposed && current() ? "ready" : "error", files: !disposed && current() ? workspaceFiles().filter(value => value.name.toLowerCase().includes(query.toLowerCase())) : [], more: false }),
@@ -2724,7 +2724,7 @@ return {
   },
   hide() { if (disposed) return; stopPrivateWork(); activeLookup?.abort(); clearNativeKeyboard(); shown = false; ++routeEpoch; routing = false; saveDraft(); if (threadSelection) { cancelThreadSelection(); $("conversation-status").replaceChildren(); } pauseThreadUpdates(); sheets.closeAll(); },
   back() { const top = sheets.top(); if (top) { top.now(); return true; } return false; },
-  // Settings → Hive opens Hive Local: it holds every Hive preference.
+  // Settings → Hive opens Hive: it holds every Hive preference.
   async settingsPanel(host, current = () => true) {
     await ready; if (disposed || !current()) return;
     return showPanel("local", null, "", host);

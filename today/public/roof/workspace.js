@@ -146,7 +146,7 @@ export async function createWorkspace(F, options = {}) {
     const origin=F.route, current=()=>live() && F.route===origin && allowed(app==='today'?'rides':app)
       && (app==='today' ? origin.tab==='today' || origin.tab==='workspace'&&!origin.tool :
         app==='files' ? origin.tool==='files' : origin.app===app && handles.get(app)?.fw.visible());
-    if (!current()) return F.toast('Check Hive Local permissions in Settings.');
+    if (!current()) return F.toast('Check Hive permissions in Settings.');
     const host={
       current,allowed,open:openSource,
       subscribe(fn){reviewChecks.add(fn);const off=F.on('route',fn);return ()=>{off();reviewChecks.delete(fn)}},
@@ -174,7 +174,7 @@ export async function createWorkspace(F, options = {}) {
     };
     return import('./connected.js').then(m=>{
       if(current())return m.review(F,host,app,spec);
-    }).catch(()=>{if(current())F.toast('Hive Local could not open. Please try again.')});
+    }).catch(()=>{if(current())F.toast('Hive could not open. Please try again.')});
   }
   function contactMail(email,lease) {
     const origin=F.route, {el}=F.ui;

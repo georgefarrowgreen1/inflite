@@ -394,7 +394,7 @@ function scheduleCard(o) {
     const permitted=()=>x.ctx.allowed(source.toLowerCase());
     details.append(el("small",zone+" · 90 days. Today notifications respect quiet hours. With previews on, Hive can check "+source+" and show a summary even when InFlite is closed."));
     const bar=actions(details);
-    if(!permitted())details.append(el("small","Enable "+source+" access in Hive Local to schedule this review."));
+    if(!permitted())details.append(el("small","Enable "+source+" access in Hive settings to schedule this review."));
     else review(o,bar,"Review schedule",()=>clock.value && clock.validity.valid?recipe.title+" · "+days[+day.value+1]+" at "+clock.value+" "+zone+" for 90 days. Allow "+source+" summaries in detailed notifications.":error(o.status,"Choose a valid time."),async()=>{
       if(!permitted())return;
       const body=schedule(),rows=await x.ctx.schedules(body);

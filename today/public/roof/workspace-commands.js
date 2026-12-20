@@ -26,7 +26,7 @@ const SYSTEMS = {
 const revisionOf = value => value == null ? null : typeof value === "string" && value.length <= 80 || Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 const DEFAULTS = [
   { app: "hive", id: "new", label: "Ask Hive", keywords: ["new conversation", "research", "assistant"] },
-  { app: "hive", id: "local", label: "Hive Local", keywords: ["on device", "check tone", "spell check", "proofread", "summarise"] },
+  { app: "hive", id: "local", label: "Hive settings", keywords: ["on device", "check tone", "spell check", "proofread", "summarise"] },
   { app: "hive", id: "tasks", label: "Hive tasks", keywords: ["coding", "checks", "changes"] },
   { app: "hive", id: "environments", label: "Hive environments", keywords: ["cloud", "repository", "sandbox"] },
   { app: "mail", id: "compose", label: "Compose Mail", keywords: ["new message", "write email", "new email"] },
