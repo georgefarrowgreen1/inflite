@@ -1869,7 +1869,16 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-source img { width: 19px; height: 19px; border-radius: 24%; }
 .hive-app .message-actions .local-source + button { color: var(--hive-text); min-height: 44px; }
 .hive-app .turn[data-device] .message-heading .message-status { color: var(--hive-muted); }
-.hive-app .turn[data-device] .message-heading .message-status[data-status="completed"] { color: var(--hive-accent); }
+.hive-app .turn[data-device] .message-heading .message-status:is([data-status="completed"], [data-status="partial"]) {
+  padding-inline: 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--hive-muted);
+  font-size: 13px;
+  font-weight: 560;
+}
+.hive-app .turn[data-device] .message-heading .assistant-label + .message-status { margin-inline-start: 2px; }
 
 /* A single group in the Local conversation. Each row opens its source. */
 .hive-app .day-brief { max-width: 34rem; }
@@ -2202,6 +2211,7 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .welcome {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   margin: 0 auto;
   min-height: 100%;
   max-width: var(--hive-column);
@@ -2211,7 +2221,7 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .welcome-stage {
   display: grid;
   width: 100%;
-  margin: auto auto 0;
+  margin: 0 auto;
   gap: 12px;
   padding-block: clamp(12px, 3vh, 28px) clamp(10px, 2.5vh, 22px);
 }
@@ -2254,6 +2264,7 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   line-height: 1.4;
   letter-spacing: -.01em;
   text-wrap: pretty;
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--hive-bg) 60%, transparent);
 }
 
 /* The three questions: one grouped card, each row names the question it asks. */
@@ -2417,6 +2428,9 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 }
 @media (max-width:720px) {
   .hive-app .history-toggle { display: none; }
+  /* Where the bar holds only Suggestions, the hexagon shares its row. */
+  .hive-app .welcome-bar + .welcome-stage { padding-top: 0; }
+  .hive-app .welcome-heading { margin-top: -46px; pointer-events: none; }
 }
 .hive-app.ifl-in-pane .history-toggle { display: none; }
 @container hive-chat (max-width: 679px) {
@@ -2456,7 +2470,7 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   .hive-app .welcome-actions .hive-glyph { display: none; }
   .hive-app .starter-prompt { display: none; }
 }
-@container hive-feed (max-height: 600px) {
+@container hive-feed (max-height: 540px) {
   .hive-app .welcome-lede { display: none; }
   .hive-app .hive-emblem { width: 44px; margin-bottom: 8px; }
 }
@@ -2512,6 +2526,20 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 }
 .hive-app .composer-actions #send { font-weight: 650; padding-inline: 16px; }
 .hive-app .composer-actions #send:disabled { background: var(--hive-control); color: var(--hive-muted); opacity: 1; }
+.hive-app .composer-actions #send.send-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.hive-app .composer-actions #send.send-arrow .hive-glyph { width: 21px; height: 21px; stroke-width: 2.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .hive-app .composer-actions #send.send-arrow { transition: background-color .15s ease, color .15s ease, transform .12s ease; }
+  .hive-app .composer-actions #send.send-arrow:active:not(:disabled) { transform: scale(.92); }
+}
 .hive-app .composer #composer-hint {
   margin: 2px 4px 3px;
   color: var(--hive-muted);
@@ -2551,6 +2579,13 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 }
 .hive-app .jump-to-latest span { display: none; }
 .hive-app .message-actions button, .hive-app .local-reference button { scroll-margin-block: 50px; }
+/* Answer actions read as one quiet row under the answer, not scattered labels. */
+.hive-app .turn .message-actions { gap: 2px; margin-inline-start: -6px; }
+.hive-app .turn .message-actions > button:not(.local-source) {
+  padding-inline: 10px;
+  color: color-mix(in srgb, var(--hive-text) 72%, var(--hive-muted));
+  font-weight: 560;
+}
 .hive-app .local-action, .hive-app .local-references, .hive-app .day-brief {
   max-width: none;
   width: 100%;

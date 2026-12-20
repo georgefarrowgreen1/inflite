@@ -70,7 +70,7 @@ export function hiveMarkup() {
   <div class="composer-bottom"><div class="composer-controls">
     <button id="composer-options" type="button" class="quiet-button composer-options" data-open="local" aria-haspopup="dialog" aria-label="On-device tools">${glyph("plus")}<span id="composer-context-label">Tools</span></button>
     <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
-  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
+  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button send-arrow" disabled>${glyph("up")}<span class="sr-only">Send</span></button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p></div>
 </form></main>
 </div>

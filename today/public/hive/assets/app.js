@@ -1389,7 +1389,7 @@ function localMessageElement(turn) {
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
   const reading = turn.input.action==="assistant" && readsRecords(turn.input) ? "Checking "+targetNames(turn.input)+"…" : turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const drafting = turn.status === "running" && !!turn.draft;
-  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
+  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Partial answer, on this device" : "On this device");
   badge.dataset.status = turn.status;
   heading.append(assistantLabel(), badge);
   assistant.append(heading);
@@ -1913,6 +1913,21 @@ function needsLocalSetup(input) {
   if (input.action && !readsRecords(input)) return !localEnabled;
   return input.app ? !lookupEnabled : input.instant ? !localEnabled : !localWriter;
 }
+// Send is a round arrow with a hidden name; Set up and Plan ride stay words.
+let sendGlyph;
+function setSendLabel(label) {
+  const send = $("send");
+  sendGlyph ||= send.querySelector("svg")?.cloneNode(true);
+  if (send.dataset.label === label) return;
+  send.dataset.label = label;
+  const arrow = label === "Send" && sendGlyph;
+  send.classList.toggle("send-arrow", !!arrow);
+  if (!arrow) { send.textContent = label; return; }
+  const name = document.createElement("span");
+  name.className = "sr-only";
+  name.textContent = label;
+  send.replaceChildren(sendGlyph.cloneNode(true), name);
+}
 function updateComposer() {
   const hasPrompt = !!$("prompt").value.trim();
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
@@ -1920,7 +1935,7 @@ function updateComposer() {
   const setupLocal = request !== null && typeof request === "object" && needsLocalSetup(request);
   const tooLong = !ride && $("prompt").value.trim().length > 1200;
   $("send").disabled = !state.privateReady || !state.owner || !!threadSelection || !!localRun || tooLong || (!hasPrompt && !setupLocal);
-  $("send").textContent = setupLocal ? "Set up" : ride ? "Plan ride" : "Send";
+  setSendLabel(setupLocal ? "Set up" : ride ? "Plan ride" : "Send");
   if (setupLocal) $("send").title = hasPrompt ? "Set up Hive" : "Set up Writing for local chat";
   else $("send").removeAttribute("title");
   $("stop-response").hidden = !localRun;
