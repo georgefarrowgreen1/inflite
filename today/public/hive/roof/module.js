@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "8.4.1";
-export const NEWS = "Hive Local is now just Hive. The day brief keeps trying when a check fails on a weak signal, its written summary drops stock advice, and the card is tidier, with its stats beside the day’s figure.";
+export const BUILD = "8.4.2";
+export const NEWS = "On Today, Hive’s card is just the day’s figure, its stats and the summary: the rows it summarises are under Details.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

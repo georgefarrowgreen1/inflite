@@ -7,6 +7,7 @@
 - **Less filler.** Every written answer goes through `withoutFiller` (in `checkedInsight`), which drops stock advice such as "use this window to focus on your goals" and keeps the specific sentences. An answer that is nothing but filler isn't shown.
 - **Design.** The hero drops the day card's chip ("The day closed"), here and in the model's evidence. The day's stats sit beside its figure as compact pills, a day line no longer repeats a stat the hero shows ("fitness up to 7"), the bare time on the Fitness line reads as training time, and quiet hours get a night tile.
 - Questions about the day stay in the Hive app; the brief has no chat of its own.
+- **8.4.2.** Collapsed, the card shows only the day's figure, its stats and the summary. The rows and the "Written on this device" note are under Details, which opens before Hive has run too.
 
 ## Hive 8.3.1: one brief for the whole day
 

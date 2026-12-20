@@ -403,8 +403,8 @@ export function mountDayInsights(root, host) {
     root.dataset.phase = phase;
     root.dataset.merged = String(!!facts);
     if (flight) root.dataset.busy='true'; else delete root.dataset.busy;
-    // Hive's own rows wait for a tap. A collapsed merged card shows only what
-    // the day card showed by itself.
+    // Every row waits for Details. Collapsed, the card is the day's figure,
+    // its stats and the summary.
     const open = expanded && !!(last || facts);
     const items = [...(last?.items||[]),...extra];
     const lead = last?.full ? last.written || briefLead(items,phase,facts) : facts ? briefLead(extra,phase,facts) : '';
@@ -423,11 +423,10 @@ export function mountDayInsights(root, host) {
       if (!last && !facts) {
         if (flight) { stop(); paint(); return; }
         requested=true; expanded=true; refresh(true);
-      } else if (!last) { if (flight) stop(); else { requested=true; expanded=true; refresh(true); } paint(); }
-      else { expanded=!open; paint(); }
+      } else { expanded=!open; paint(); }
     },'di-main');
-    if (last) button.setAttribute('aria-expanded',String(open));
-    button.append(icon,copy,element('span','di-cta',last?(open?'Close':last?.changed.length?last.changed.length+' changed':'Details'):facts?'':flight?'Stop':'Brief me'));
+    if (last || facts) button.setAttribute('aria-expanded',String(open));
+    button.append(icon,copy,element('span','di-cta',last||facts?(open?'Close':last?.changed.length?last.changed.length+' changed':'Details'):flight?'Stop':'Brief me'));
     primary.append(button);
     // One aurora element for the card's life, so its drift never restarts.
     if (!aurora) { aurora=element('div','di-aurora'); aurora.setAttribute('aria-hidden','true'); }
@@ -465,7 +464,7 @@ export function mountDayInsights(root, host) {
       words(para,lead,shown.lead!==lead && !!shown.lead);
       shown.lead=lead;
       root.append(para);
-      if (last?.written) root.append(element('p','di-source','Written on this device from the checked rows below'));
+      if (last?.written && open) root.append(element('p','di-source','Written on this device from the checked rows below'));
     }
     // (the day's card alone so far: an invitation to add what's next from the apps, written on this device)
     if (facts && !last?.full) {
@@ -473,15 +472,15 @@ export function mountDayInsights(root, host) {
       ask.append(element('span','di-spark'),element('span','',flight?'Stop':phase==='Evening'?'Brief me on tomorrow':'Brief me on the rest of today'));
       root.append(ask);
     }
-    if (open || facts) {
+    // (on Today the summary stands for the rows; they're under Details)
+    if (open) {
       const panel = element('div','di-panel');
-      const rows = open ? 'open' : 'day';
-      if (shown.rows!==rows) panel.classList.add('di-rise');
-      shown.rows=rows;
+      if (!shown.rows) panel.classList.add('di-rise');
+      shown.rows='open';
       if (open && last?.changed.length) panel.append(element('p','di-changes','Changed since your last visit · ' + last.changed.map(k=>names[k]).join(', ')));
       const top = last?.ranked ? last.items[0] : null;
       let n=0;
-      for (const section of arrangeBrief(open ? items : extra, phase, open && !!last?.ranked)) {
+      for (const section of arrangeBrief(items, phase, !!last?.ranked)) {
         const group = element('section','di-section');
         group.dataset.when = section.key;
         group.append(element('h3','di-heading',section.heading));
