@@ -5,6 +5,7 @@ import { initSync, read_message, __wbg_reset_state } from "../rs/mail-read/pkg/m
 // "rust"; tests/mail-read-diff.test.cjs holds the two to the same output, and records where they differ.
 
 let ready = false;
+const RESET_OVER = 4 * 1024 * 1024;
 
 // Starts the reader with its module: in workerd, the WebAssembly.Module importing the .wasm gives; in Node (the tests,
 // bench.mjs), the .wasm's bytes. Done for itself the first time it's needed, or beforehand with one of these.
@@ -53,6 +54,9 @@ function readShaped(raw, { envelopeFrom = "", id, domain, now = Date.now() } = {
     if (err instanceof WebAssembly.RuntimeError) __wbg_reset_state();
     throw err;
   }
+  // (WebAssembly memory only grows: after a big message (some twice its size: 46 MB for a 24 MB one) the next is read by
+  // a new instance, so the isolate, which serves Mail's pages too, doesn't keep it. The Read is copied out already)
+  if (bytes.length > RESET_OVER) __wbg_reset_state();
   const { shape, ...read } = JSON.parse(out[0]);
   for (let i = 0; i < read.attachments.length; i++) read.attachments[i].content = out[i + 1];
   return { read, shape };

@@ -188,3 +188,19 @@ test('the line shadow logs carries field names, counts and times, nothing of the
     assert.ok(!/@/.test(line), line);
   }
 });
+
+test('a big message is read past the bounds, and the reader after it (a new instance) reads the next as before', async () => {
+  const body = Buffer.alloc(4.5 * 1024 * 1024, 7).toString('base64').replace(/.{76}/g, '$&\r\n');
+  const big = enc(['From: a@example.com', 'Subject: big', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="X"', '',
+    '--X', 'Content-Type: text/plain', '', 'hello', '--X', 'Content-Type: application/octet-stream',
+    'Content-Transfer-Encoding: base64', 'Content-Disposition: attachment; filename="a.bin"', '', body, '--X--', '']);
+  const first = await shadow(big);
+  assert.equal(first.log.path, 'rust-guard');
+  assert.equal(first.read.attachments[0].size, 4.5 * 1024 * 1024);
+  const kept = Buffer.from(first.read.attachments[0].content);
+  const small = enc(['From: Ann <ann@example.com>', 'To: bo@example.com', 'Subject: after', '', 'just text', '']);
+  const next = await shadow(small);
+  assert.equal(next.log.path, 'js');
+  assert.deepEqual(next.log.differs, []);
+  assert.equal(Buffer.compare(kept, Buffer.from(first.read.attachments[0].content)), 0, "the first message's attachment is its own copy");
+});

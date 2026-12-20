@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.31.1";
+  const BUILD = "2.31.2";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail is in Fitness's glass: its conversations on a pane over InFlite's orbs.";
+  const NEWS = "Mail reads unusual and very large messages reliably: ones that used to fail, or take seconds, now arrive.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
