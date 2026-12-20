@@ -43,7 +43,7 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.33.1";
+export const BUILD = "2.33.2";
 export const NEWS = "Ask Hive has left Mail: Hive now runs only on your device. Reviewing a reply with Hive Local still works.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 

@@ -253,7 +253,8 @@ test('standalone Mail keeps typed searches, contact and address lookups out of r
   const vm = require('node:vm');
   const { readFileSync } = require('node:fs');
   const app = readFileSync(require.resolve('../email/public/app.js'),'utf8');
-  const source = app.slice(app.indexOf('  function realApi('), app.indexOf('  const STANDALONE ='));
+  // (Mail's script is a module, in parts: realApi is app.js's own, the whole of it up to its closing brace)
+  const source = app.slice(app.indexOf('\nfunction realApi('), app.indexOf('\n}\n', app.indexOf('\nfunction realApi(')) + 3);
   const sent = [];
   const api = vm.runInNewContext(source + '\nrealApi()', {
     STANDALONE:true, URLSearchParams, AbortSignal,
@@ -297,7 +298,7 @@ test('a quiet refresh that replaces the whole first page can still load the inte
     if (standalone) {
       const S = { threads:old, edits:0, listToken:0, hasMore:false };
       const app = readFileSync(require.resolve('../email/public/app.js'),'utf8');
-      const loader = app.slice(app.indexOf('  async function loadList('), app.indexOf('  function renderFooter('));
+      const loader = app.slice(app.indexOf('\nasync function loadList('), app.indexOf('\n}\n', app.indexOf('\nasync function loadList(')) + 3);
       load = vm.runInNewContext(loader + '\nloadList', {
         S, api, listAsk:() => ask, renderFooter() {}, renderRows() {}, renderListChrome() {},
       });

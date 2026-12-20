@@ -1,4 +1,4 @@
-// Copied from InFlite (today/public/roof/bubble-surface.js) by .tools/wallpaper.mjs: change it there, then run that.
+// Copied from InFlite (today/public/roof/bubble-surface.js) by .tools/wallpaper.mjs: change it there, then run that. sha256:f644623a814197336f7a68bc9a88354b80b0b282e337bb02d7c420ce764a5317
 // Coordinates are in orb radii. Both the light and the contact forces use this
 // surface, so a ripple bends the existing reflections as it crosses the orb.
 const edge = 1.32;
