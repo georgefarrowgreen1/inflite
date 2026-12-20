@@ -132,7 +132,7 @@ trips, so the overall gain would be small, except on the rare heavy junction cal
    to the request-checking code, starting with auth and the account API.
 4. **Revisit the route network only if junction planning becomes slow for riders.**
 
-## 6. Done since (Mail 2.31.2)
+## 6. Done since (Mail 2.32.2)
 
 1. **Mail is protected.** postal-mime was 2.7.6; 4.2.1 already fixes all four saved failures (the 3.0 s message reads in
    108 ms, and both throws now read), so Mail is on 4.2.1, pinned. `read.js` keeps the stored header fields as before;

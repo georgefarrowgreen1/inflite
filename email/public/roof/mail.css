@@ -260,3 +260,11 @@
 @media (forced-colors: active) {
   .m-mail .ml-list { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
 }
+/* (its buttons Liquid Glass, as every InFlite button is (Mail 2.32), with the shared --ifl-button tokens: the way back
+   to a folder a capsule of the glass control lit along its top edge; the chosen folder a lens on its wash) */
+@media (forced-colors: none) {
+  .m-mail .ml-return:not([hidden]) { padding: 0 14px 0 12px; background-color: var(--ifl-pane-control, var(--ml-control)); box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line, var(--line))); }
+  .m-mail .ml-folder[aria-pressed=true] { box-shadow: var(--ifl-button-edge, none); }
+  .m-mail .ml-refine button { border-color: transparent; background-color: var(--ifl-pane-control, var(--ml-control)); box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line)); }
+  .m-mail .ml-refine button[aria-pressed=true] { background: var(--ifl-button-prominent, var(--acc-fill)); box-shadow: var(--ifl-button-prominent-shadow, none); }
+}
