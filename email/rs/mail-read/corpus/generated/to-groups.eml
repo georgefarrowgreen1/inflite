@@ -1,0 +1,6 @@
+From: s@example.com
+To: Team: a@example.com, B <b@example.com>;, c@example.com, Empty:;
+Cc: x@example.com, y@example.com
+Subject: x
+
+Hello there.

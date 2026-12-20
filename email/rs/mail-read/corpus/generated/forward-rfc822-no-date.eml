@@ -1,0 +1,21 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: forward-rfc822-no-date
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+FYI
+--b1
+Content-Type: message/rfc822
+
+From: c@example.com
+Subject: undated
+
+body
+
+--b1--

@@ -1,0 +1,53 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: attachments-2231
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+see files
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename*=utf-8''%E2%98%95%20coffee.txt
+
+a
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename*0="long "; filename*1="name.txt"
+
+b
+--b1
+Content-Type: application/octet-stream; name="=?utf-8?Q?caf=C3=A9.txt?="
+
+c
+--b1
+Content-Type: text/plain; name=only-name.txt
+
+text with a name, no disposition
+--b1
+Content-Type: text/plain
+Content-Disposition: attachment
+
+text as attachment
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=""
+
+
+--b1
+Content-Type: image/gif
+Content-Disposition: inline
+
+GIF89a
+--b1
+Content-Type: text/csv
+Content-Disposition: attachment; filename=data.csv
+
+a,b
+1,2
+
+--b1--

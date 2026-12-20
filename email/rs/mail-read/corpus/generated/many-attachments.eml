@@ -1,0 +1,188 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: many-attachments
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+35 files
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f00.bin
+
+
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f01.bin
+
+x
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f02.bin
+
+xx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f03.bin
+
+xxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f04.bin
+
+xxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f05.bin
+
+xxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f06.bin
+
+xxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f07.bin
+
+xxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f08.bin
+
+xxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f09.bin
+
+xxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f10.bin
+
+xxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f11.bin
+
+xxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f12.bin
+
+xxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f13.bin
+
+xxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f14.bin
+
+xxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f15.bin
+
+xxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f16.bin
+
+xxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f17.bin
+
+xxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f18.bin
+
+xxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f19.bin
+
+xxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f20.bin
+
+xxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f21.bin
+
+xxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f22.bin
+
+xxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f23.bin
+
+xxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f24.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f25.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f26.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f27.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f28.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f29.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f30.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f31.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f32.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f33.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename=f34.bin
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+--b1--

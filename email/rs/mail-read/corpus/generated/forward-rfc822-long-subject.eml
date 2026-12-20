@@ -1,0 +1,22 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: forward-rfc822-long-subject
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+FYI
+--b1
+Content-Type: message/rfc822
+
+From: Somebody With A Long Name <c@example.com>
+Subject: folding words folding words folding words folding words folding words folding words folding words folding words folding words folding words folding words folding words 
+To: p0@example.com, p1@example.com, p2@example.com, p3@example.com, p4@example.com, p5@example.com, p6@example.com, p7@example.com, p8@example.com, p9@example.com, p10@example.com, p11@example.com
+
+body
+
+--b1--

@@ -1,0 +1,13 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: truncated
+Content-Type: multipart/mixed; boundary="t1"
+
+--t1
+Content-Type: text/plain
+
+first part
+--t1
+Content-Type: application/pdf

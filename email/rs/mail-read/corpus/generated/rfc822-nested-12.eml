@@ -1,0 +1,59 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: nested 12
+Content-Type: message/rfc822
+
+From: z12@example.com
+Subject: level 12
+Content-Type: message/rfc822
+
+From: z11@example.com
+Subject: level 11
+Content-Type: message/rfc822
+
+From: z10@example.com
+Subject: level 10
+Content-Type: message/rfc822
+
+From: z9@example.com
+Subject: level 9
+Content-Type: message/rfc822
+
+From: z8@example.com
+Subject: level 8
+Content-Type: message/rfc822
+
+From: z7@example.com
+Subject: level 7
+Content-Type: message/rfc822
+
+From: z6@example.com
+Subject: level 6
+Content-Type: message/rfc822
+
+From: z5@example.com
+Subject: level 5
+Content-Type: message/rfc822
+
+From: z4@example.com
+Subject: level 4
+Content-Type: message/rfc822
+
+From: z3@example.com
+Subject: level 3
+Content-Type: message/rfc822
+
+From: z2@example.com
+Subject: level 2
+Content-Type: message/rfc822
+
+From: z1@example.com
+Subject: level 1
+Content-Type: message/rfc822
+
+From: z@example.com
+Subject: level 0
+
+innermost

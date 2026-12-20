@@ -1,0 +1,58 @@
+[package]
+name = "mail-read"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "InFlite Mail's reading of incoming mail (email/src/read.js), with mail-parser, for WebAssembly"
+license = "UNLICENSED"
+
+[lib]
+name = "mail_read"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+# read_message_swb: the same Read through serde-wasm-bindgen, to measure against the JSON crossing (bench.mjs)
+swb = ["dep:serde", "dep:serde-wasm-bindgen", "dep:serde_bytes"]
+
+[dependencies]
+# (mail-parser 1.x declares rust-version 1.98; it builds with 1.97: cargo needs --ignore-rust-version, build.sh)
+mail-parser = { version = "=1.0.6", features = ["full_encoding"] }
+regex = { version = "1.13", default-features = false, features = ["std", "perf"] }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"], optional = true }
+serde-wasm-bindgen = { version = "0.6.5", optional = true }
+serde_bytes = { version = "0.11", optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+# fuzz/main.rs (cargo run --profile fuzz --bin fuzz …): as release, but a panic unwinds, so it's caught and counted, and
+# integer overflow panics rather than wrapping
+[profile.fuzz]
+inherits = "release"
+panic = "unwind"
+overflow-checks = true
+lto = false
+codegen-units = 16
+
+[[bin]]
+name = "fuzz"
+path = "fuzz/main.rs"
