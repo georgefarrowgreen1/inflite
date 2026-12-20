@@ -132,6 +132,31 @@ trips, so the overall gain would be small, except on the rare heavy junction cal
    to the request-checking code, starting with auth and the account API.
 4. **Revisit the route network only if junction planning becomes slow for riders.**
 
+## 6. Done since (Mail 2.31.2)
+
+1. **Mail is protected.** postal-mime was 2.7.6; 4.2.1 already fixes all four saved failures (the 3.0 s message reads in
+   108 ms, and both throws now read), so Mail is on 4.2.1, pinned. `read.js` keeps the stored header fields as before;
+   every other change in what's read, over the 390-message corpus, is listed by release with the reason it was kept in
+   `email/rs/mail-read/corpus/postal-mime-4.json`. A fresh 40,000-input fuzz of 4.2.1 found no bug throws and nothing
+   stuck, only limit errors. So there is no case to report upstream except one, a header line counted twice against the
+   size limit (`fuzz/crashes/pm4-throw-seed1-28355.eml`, noted in the crate README).
+2. **Both readers run on real mail.** `MAIL_READER` is `js`, `rust`, or `shadow`, the default (`email/src/reader.js`).
+   - The Rust reader goes first and says how the message is built.
+   - Within the bounds (768 KB, 100,000 lines, 1,000 parts, counted again per inline forward), read.js's result is the
+     one stored, and the two are compared.
+   - Past them, or where read.js throws, Rust's result is stored. Every input known to take postal-mime over ~40 ms is
+     past them, and every corpus message is within them.
+   - Where Rust fails, read.js is used as before.
+   - One log line per message: the path, the names of fields that differ, and counts. Never any message data.
+   The Rust reader now reads 361 of 390 corpus messages identically (was 200), with no cause left where JS is right; the
+   mail-parser fixes are vendored (`vendor/mail-parser`, diff in the crate README) so they can go upstream. After a
+   message over 4 MB the Wasm instance is renewed, so the isolate doesn't keep the memory (some twice the message).
+   **Next:** after a few weeks of Workers Logs with `path:"js"` and an empty `differs`, set `MAIL_READER=rust`.
+3. **Auth and the account API are type-checked**: `functions/_auth.js`, `_account.js`, `_accountapi.js`, `_accounts.js`
+   and `_identity.js` in georgefarrowgreen start with `// @ts-check`, strict, run by the unit test `server-types.test.mjs`.
+   Comments only: each file builds to the same code as before. It found no bugs.
+4. Route network: nothing to do.
+
 ## Method and caveats
 
 - Machine: 4-core Xeon 2.3 GHz, Node 22.23.5, wrangler 4.171.0, Rust 1.97. Numbers come from local runs, not
