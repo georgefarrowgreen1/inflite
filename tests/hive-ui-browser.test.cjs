@@ -1733,7 +1733,9 @@ test('Hive Local Downloads explains Safari storage on an iPhone and lets the GPU
     await p.evaluate(() => {
       Object.defineProperty(navigator, 'userAgent', { configurable:true, get:() => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1' });
       Object.defineProperty(navigator, 'gpu', { configurable:true, value:{ requestAdapter: async () => null } });
-      Object.defineProperty(navigator.storage, 'persisted', { configurable:true, value: async () => false });
+      // (WebKit's fixture page has no navigator.storage; Safari on an iPhone does)
+      if (navigator.storage) Object.defineProperty(navigator.storage, 'persisted', { configurable:true, value: async () => false });
+      else Object.defineProperty(navigator, 'storage', { configurable:true, value:{ persisted: async () => false } });
       localStorage.setItem('hive-local-gpu-off', String(Date.now()));
     });
     await p.evaluate(() => window.fixtureHiveSettings('local'));
