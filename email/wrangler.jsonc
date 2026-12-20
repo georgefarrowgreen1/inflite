@@ -34,7 +34,10 @@
   // Signing in is the inflite account's; sent mail goes out under the account's name. HUB_ORIGIN: InFlite's window and
   // its staging and OS hubs (a space between them), whose /mail/ pages are the only pages that may frame Mail (Today First; the
   // root Worker's today/src/mailhost.js; the staging hub at next.inflite.ai is the root Worker's [env.next]).
+  // MAIL_READER: how incoming mail is read (src/reader.js): "rust", the Rust reader (rs/mail-read), with read.js
+  // (postal-mime) where it fails; "shadow" both, read.js's kept; "js" read.js alone.
   "vars": {
+    "MAIL_READER": "rust",
     "DOMAIN": "inflite.ai",
     "DEFAULT_FROM": "hello@inflite.ai",
     "ACCOUNT_ORIGIN": "https://account.inflite.ai",

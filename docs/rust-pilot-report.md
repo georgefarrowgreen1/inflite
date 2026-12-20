@@ -151,7 +151,10 @@ trips, so the overall gain would be small, except on the rare heavy junction cal
    The Rust reader now reads 361 of 390 corpus messages identically (was 200), with no cause left where JS is right; the
    mail-parser fixes are vendored (`vendor/mail-parser`, diff in the crate README) so they can go upstream. After a
    message over 4 MB the Wasm instance is renewed, so the isolate doesn't keep the memory (some twice the message).
-   **Next:** after a few weeks of Workers Logs with `path:"js"` and an empty `differs`, set `MAIL_READER=rust`.
+   **Mail 2.32.3: the Rust reader reads all mail** (`MAIL_READER: "rust"` in `email/wrangler.jsonc`), with read.js
+   where it fails (can't load, throws or traps), so a message it can't read is read as before. One log line per
+   message, `{mailReader:"rust", path:"rust"|"js-fallback", shape, rustFailed?}`; a `js-fallback` line is worth a look.
+   Set it back to `"shadow"` or `"js"` to undo.
 3. **Auth and the account API are type-checked**: `functions/_auth.js`, `_account.js`, `_accountapi.js`, `_accounts.js`
    and `_identity.js` in georgefarrowgreen start with `// @ts-check`, strict, run by the unit test `server-types.test.mjs`.
    Comments only: each file builds to the same code as before. It found no bugs.

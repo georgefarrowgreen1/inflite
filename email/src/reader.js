@@ -2,7 +2,8 @@ import { readMessage as readJs } from "./read.js";
 
 // Which reader reads incoming mail, by MAIL_READER:
 // - "js": read.js (postal-mime) alone, as Mail always has.
-// - "rust": read-rs.js (mail-parser, Rust in WebAssembly) alone; read.js if the Rust reader can't be loaded.
+// - "rust": read-rs.js (mail-parser, Rust in WebAssembly); read.js where the Rust reader fails (can't be loaded, throws or
+//   traps). One line to the log per message, as shadow writes.
 // - "shadow", the default (unset, or anything else): both, read.js's Read kept, while the Rust reader is tried out on
 //   real mail. The Rust reader goes first: it's quick on anything (milliseconds where postal-mime takes seconds, fuzz/),
 //   and says how the message is built (its shape). A message within BOUNDS is then read by read.js too, and its Read is
@@ -100,14 +101,27 @@ export async function readIncoming(raw, opts, setting, { log = console.log, load
   const o = { ...opts, now: opts?.now ?? Date.now() };
   if (mode === "js") return readJs(raw, o);
   if (mode === "rust") {
-    let reader;
+    // (the Rust reader's Read; read.js's where it fails (can't be loaded, throws or traps), so a message the Rust reader
+    // can't read is read as it was before. One line to the log, as shadow's: the path, its shape, how it failed)
+    let rs = null, rustFailed = null;
+    const t = performance.now();
     try {
-      reader = await load();
-    } catch {
-      console.error("the Rust reader couldn't be loaded: read with read.js");
-      return readJs(raw, o);
+      const reader = await Promise.resolve().then(load).catch((err) => {
+        rustFailed = "load";
+        throw err;
+      });
+      rs = await reader.readMessageShaped(raw, o);
+    } catch (err) {
+      rustFailed ??= err instanceof WebAssembly.RuntimeError ? "trap" : "error";
     }
-    return reader.readMessage(raw, o);
+    const ms = { rust: msSince(t) };
+    const say = (path) => log(JSON.stringify({ mailReader: "rust", path, ms, shape: counts(rs?.shape), ...(rustFailed ? { rustFailed } : {}) }));
+    if (rs) {
+      say("rust");
+      return rs.read;
+    }
+    say("js-fallback");
+    return readJs(raw, o);
   }
 
   const ms = { js: null, rust: null };

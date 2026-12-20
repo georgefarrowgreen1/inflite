@@ -56,17 +56,43 @@ test('"js" reads exactly as read.js does, logging nothing', async () => {
   }
 });
 
-test('"rust" reads as read-rs.js does, and with read.js where the Rust reader can\'t be loaded', async () => {
+test('"rust" reads as read-rs.js does, and with read.js where the Rust reader fails', async () => {
   const raw = readFileSync(resolve(corpusDir, 'generated/forward-rfc822-attachment.eml'));
-  assert.deepEqual(await reader.readIncoming(raw, OPTS, 'rust'), await rs.readMessage(raw, OPTS));
-  const missing = () => Promise.reject(new Error('no wasm'));
-  const err = console.error;
-  console.error = () => {};
-  try {
-    assert.deepEqual(await reader.readIncoming(raw, OPTS, 'rust', { load: missing }), await js.readMessage(raw, OPTS));
-  } finally {
-    console.error = err;
+  const rustly = async (r, deps = {}) => {
+    const lines = [];
+    const read = await reader.readIncoming(r, OPTS, 'rust', { log: (l) => lines.push(l), ...deps });
+    assert.equal(lines.length, 1, 'one line logged per message');
+    return { read, log: JSON.parse(lines[0]), line: lines[0] };
+  };
+  const ok = await rustly(raw);
+  assert.deepEqual(ok.read, await rs.readMessage(raw, OPTS));
+  assert.equal(ok.log.mailReader, 'rust');
+  assert.equal(ok.log.path, 'rust');
+  assert.equal(typeof ok.log.shape.lines, 'number');
+  assert.equal(ok.log.rustFailed, undefined);
+  const want = await js.readMessage(raw, OPTS);
+  const trap = { readMessageShaped: () => { throw new WebAssembly.RuntimeError('unreachable'); } };
+  for (const [failed, deps] of [
+    ['load', { load: () => Promise.reject(new Error('no wasm')) }],
+    ['load', { load: () => { throw new Error('no import'); } }],
+    ['trap', { load: async () => trap }],
+    ['error', { load: async () => ({ readMessageShaped: async () => { throw new Error('ann@example.com'); } }) }],
+  ]) {
+    const r = await rustly(raw, deps);
+    assert.deepEqual(r.read, want, failed);
+    assert.equal(r.log.path, 'js-fallback');
+    assert.equal(r.log.rustFailed, failed);
+    assert.doesNotMatch(r.line, /ann@example\.com/, "the error's message isn't logged");
   }
+  // (a message neither can read: read.js's error, the couldn't-read path, as before)
+  const over = readFileSync(resolve(corpusDir, 'generated/headers-64k-plus-one.eml'));
+  await assert.rejects(rustly(over), (e) => e.code === 'EMAXHEADERSIZE');
+  // (and the line has nothing of the message)
+  const marked = enc(['From: "Wilhelmina Quokkafeather" <quokka.zanzibar@example.org>', 'Subject: Zanzibar-Quokka-7731',
+    'Message-ID: <quokka-7731@mx.example.org>', '', 'Quokka body text 7731', '']);
+  const m = await rustly(marked);
+  assert.deepEqual(Object.keys(m.log), ['mailReader', 'path', 'ms', 'shape']);
+  for (const mark of ['Quokka', 'quokka', 'Zanzibar', 'MSGID', 'envelope@sender.example']) assert.ok(!m.line.includes(mark), mark);
 });
 
 test('shadow, within bounds: read.js\'s Read kept unchanged, compared field by field', async () => {
