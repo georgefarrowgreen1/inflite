@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.32.3";
+  const BUILD = "2.33.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail reads every message with its new reader: quicker, and steady on unusual mail.";
+  const NEWS = "Ask Hive has left Mail: Hive now runs only on your device. Reviewing a reply with Hive Local still works.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

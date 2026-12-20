@@ -1,14 +1,9 @@
 import { HiveStoreError, messageRow, recoverStaleRequests } from './hive-store.js';
-import { codingRunFromRow } from './hive-coding-store.js';
-import { publicAnswerRun } from './hive-run-timeline.js';
 import { publicRideReceipt } from './hive-ride-receipts.js';
 
 export const THREAD_SCHEMA_VERSION = 15;
 const THREAD_VERSION = 1;
 const ID = /^[A-Za-z0-9._:-]{1,600}$/;
-const activeAnswer = new Set(['queued', 'running', 'stopping']);
-const activeCoding = new Set(['preparing', 'running', 'waiting', 'uncertain', 'publishing']);
-const activeScheduled = new Set(['queued', 'running']);
 
 function problem(code, message, status) {
   throw new HiveStoreError(code, message, status);
@@ -24,6 +19,8 @@ export async function threadStorageReady(env, version) {
   }
 }
 
+// A thread holds saved messages and ride receipts. Events of other kinds in
+// hive_conversation_events (from earlier releases) are skipped.
 const entryTypes = {
   answer: {
     source: 'atlas_turns r',
@@ -34,34 +31,6 @@ const entryTypes = {
       const { owner, ...message } = messageRow(row);
       return { message };
     },
-  },
-  background: {
-    source: 'atlas_answer_runs r',
-    where: 'r.owner=? AND r.conversation_id=?',
-    join: 'r.owner=e.owner AND r.conversation_id=e.conversation_id AND r.id=e.entry_id',
-    created: 'r.created_at',
-    value: row => ({ run: { ...publicAnswerRun(row), active: activeAnswer.has(row.status) } }),
-  },
-  coding: {
-    source: 'atlas_coding_runs r',
-    where: 'r.owner=? AND r.conversation_id=?',
-    join: 'r.owner=e.owner AND r.conversation_id=e.conversation_id AND r.id=e.entry_id',
-    created: 'r.created_at',
-    value: row => ({ run: { ...codingRunFromRow(row), kind: 'coding', active: activeCoding.has(row.status) } }),
-  },
-  scheduled: {
-    source: 'atlas_schedule_runs r JOIN atlas_schedules s ON s.owner=r.owner AND s.id=r.task_id',
-    where: 'r.owner=? AND s.conversation_id=?',
-    deltaSource: `atlas_schedule_runs r ON r.owner=e.owner AND r.id=e.entry_id
-      AND EXISTS (SELECT 1 FROM atlas_schedules WHERE owner=e.owner AND id=r.task_id AND conversation_id=e.conversation_id)
-      LEFT JOIN atlas_schedules s ON s.owner=r.owner AND s.id=r.task_id`,
-    created: 'r.started_at',
-    extra: ',s.conversation_id AS thread_conversation_id,s.title AS thread_schedule_title',
-    value: row => ({ run: {
-      id: row.id, kind: 'scheduled', conversationId: row.thread_conversation_id, scheduleId: row.task_id,
-      title: row.thread_schedule_title, status: row.status, checkpoint: row.status,
-      updatedAt: row.finished_at ?? row.started_at, active: activeScheduled.has(row.status),
-    } }),
   },
   ride_receipt: {
     source: 'hive_ride_receipts r',
@@ -118,7 +87,7 @@ async function snapshot(env, owner, id, limit, types) {
     [conversationSql, owner, id],
     [cursorSql, owner, id],
     ...types.map(([kind, type]) => [
-      `SELECT r.*,${type.created} AS thread_created_at${type.extra || ''} FROM ${type.source}
+      `SELECT r.*,${type.created} AS thread_created_at FROM ${type.source}
        WHERE ${type.where} ORDER BY ${type.created} DESC,r.id DESC LIMIT ?`,
       owner, id, kind === 'answer' ? limit + 1 : 24,
     ]),
@@ -146,8 +115,8 @@ async function changes(env, owner, id, after, limit, types) {
       `WITH page AS (${pageSql}), latest AS (
          SELECT owner,conversation_id,entry_id,MAX(seq) AS seq FROM page WHERE kind=? GROUP BY owner,conversation_id,entry_id
        )
-       SELECT e.seq AS thread_seq,e.entry_id AS thread_entry_id,r.*,${type.created} AS thread_created_at${type.extra || ''}
-       FROM latest e LEFT JOIN ${type.deltaSource || type.source + ' ON ' + type.join}`,
+       SELECT e.seq AS thread_seq,e.entry_id AS thread_entry_id,r.*,${type.created} AS thread_created_at
+       FROM latest e LEFT JOIN ${type.source} ON ${type.join}`,
       ...endPage, kind,
     ]),
   ]);

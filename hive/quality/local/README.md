@@ -1,10 +1,8 @@
-# Hive Local 7.6.0
+# Hive Local 8.0.0
 
-Use **Auto**, **Local** or **Web** beside Suggestions or the conversation title. The browser remembers the selected mode.
+Every message runs on this device. Hive has no cloud model and no mode to choose.
 
-- **Auto** keeps day planning and supported Mail, Notes, People, Chats, Files, notification and reminder checks local. It also recognises simple requests for new reminders, events, notes, checklists and contacts when local tools are enabled and no additional context is attached. Under the same conditions, Auto recognises explicit memory requests and supported multi-step drafts. It uses installed Writing for eligible short edits when automatic use is on. Other ordinary chat messages use the configured provider.
-- **Local** runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. Ordinary chat can use one short preceding exchange. For questions about InFlite data, Hive can also use checked results from the current chat. Calculations, extracting dates from text and direct InFlite lookups work without Writing. Only the local Writing model receives excerpts for these explanations. Local ignores Web attachments. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
-- **Web** uses the configured provider for ordinary messages, including short edits. Earlier local turns are excluded from web requests, exports and synced history.
+Hive runs short conversations, writing and follow-ups directly in the conversation. Set up Writing if prompted. Ordinary chat can use one short preceding exchange. For questions about InFlite data, Hive can also use checked results from the current chat. Calculations, extracting dates from text and direct InFlite lookups work without Writing. Only the local Writing model receives excerpts for these explanations. Choose files separately in the document review card. Review and confirm a change before Hive sends it to the relevant app. A failure stays on the device. Check important details.
 
 ## Conversations with InFlite data
 
@@ -18,7 +16,7 @@ With **Check InFlite data** enabled, try these in the same Local chat.
 | “What about today instead?” | Hive checks the new date and keeps Norwich as the location. |
 | “Look at my inbox and reminders. What should I prioritise?” | A new question with its own sources. Mail uses the leading request to reduce the chance of mixing up senders and deadlines. |
 
-“Put those together” combines the two most recent distinct app results. “Factor in my reminders” includes the named app. Hive looks back through at most eight consecutive checked turns in the current chat, with up to five apps per answer. A new topic, draft, failed check or Web turn breaks that sequence. An explicit date change refreshes date-specific checks. Ask an app directly for a fresh result if its contents have changed.
+“Put those together” combines the two most recent distinct app results. “Factor in my reminders” includes the named app. Hive looks back through at most eight consecutive checked turns in the current chat, with up to five apps per answer. A new topic, draft or failed check breaks that sequence. An explicit date change refreshes date-specific checks. Ask an app directly for a fresh result if its contents have changed.
 
 App lookups can use the network. The model runs on the device and receives short excerpts, the current question and up to two earlier requests. Generated answers never serve as evidence for later answers. If Writing is unavailable, a check fails or a suggestion fails validation, the results remain available for review. Always check the source before relying on a suggestion.
 
@@ -40,7 +38,7 @@ App lookups can use the network. The model runs on the device and receives short
 
 **Settings → Hive** includes Goals in Today, Ride alternatives, Waiting for a reply and Sunday training review. Each is optional. Checks use permitted InFlite data while the app is open and visible. Today can show an alert or prefill a question when tapped. Opening a suggestion never submits a message. There is no closed-browser scheduler. A missing source can prevent a check.
 
-Each browser keeps up to 12 goals and 40 approved excerpts, subject to a storage limit, encrypted separately for the signed-in account. Entries expire a year after editing and are pruned on access. Only the latest 12 progress entries are kept per goal. Removing a goal removes its linked excerpts. Clearing site data removes local storage. These records do not sync. Local app queries use the signed-in InFlite services. Local inference uses the browser. **Review in Web** copies only the current question to an unsent draft for review.
+Each browser keeps up to 12 goals and 40 approved excerpts, subject to a storage limit, encrypted separately for the signed-in account. Entries expire a year after editing and are pruned on access. Only the latest 12 progress entries are kept per goal. Removing a goal removes its linked excerpts. Clearing site data removes local storage. These records do not sync. Local app queries use the signed-in InFlite services. Local inference uses the browser.
 
 The time trial estimate assumes steady power on a flat course in still air. Use Race Centre for course-specific pacing. Fitness projects at most six days ahead. Provisional days need manual checking. Data coverage counts available inputs, including daily Calendar, Weather and Fitness checks, ride history and training load. It does not predict the likelihood of hitting a target.
 
@@ -50,9 +48,9 @@ If the previous exchange leaves too little space, Hive keeps your new question i
 
 Hive waits for local generation before applying page updates. If the browser reloads the page, Hive can restore your local draft, the last pending request and text in the local editor for up to 30 minutes in the same tab, account and conversation. If you already started a second message, the pending one appears above it with **Retry locally**. Hive waits for you to resend it. The latest completed on-device reply can also be restored when it used only local messages. Copy anything you want to keep longer.
 
-The tab stores one encrypted checkpoint. Its non-extractable encryption key stays in this browser. Web drafts, attachments, app results and retrieved context stay out of the checkpoint. Starting another conversation, changing accounts, disabling local tools or signing out clears it. Recovery depends on browser storage being available.
+The tab stores one encrypted checkpoint. Its non-extractable encryption key stays in this browser. Attachments, app results and retrieved context stay out of the checkpoint. Starting another conversation, changing accounts, disabling local tools or signing out clears it. Recovery depends on browser storage being available.
 
-To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands never fall back to the provider.
+To use a specific standalone tool, open **Hive tools → Hive Local** or start a composer request with `/local`. For example, try `/local Find dates: The ride is now Friday at 09:00.` Explicit local commands always run the named tool.
 
 The browser chooses the relevant tools for each request. Each downloadable capability is a complete resource, shared by every task that uses it. No model files are included in the initial app load.
 
@@ -70,7 +68,7 @@ Automatic summaries pull out original sentences when Writing is absent. Choose *
 
 ## Try Hive Local 5
 
-Select **Local** and ask “What can you do?” to browse editable examples. Live app reads need your signed-in InFlite account and the relevant permissions. A model can rank a short list or draft text. Only a reviewed action can write to an app.
+Ask “What can you do?” to browse editable examples. Live app reads need your signed-in InFlite account and the relevant permissions. A model can rank a short list or draft text. Only a reviewed action can write to an app.
 
 | Try this | What happens |
 | --- | --- |
@@ -93,7 +91,7 @@ File review reads up to 30,000 characters per file. The usual limits are 15 MiB 
 
 ## Actions in Local chat
 
-In the signed-in InFlite app, choose **Local** and ask “What can you do?” or “What can you do in Fitness?” Search the list by app or action. Selecting an example puts editable text in the composer. If Writing is installed, it can use your help question to rank groups of suggestions. Core actions work without that download.
+In the signed-in InFlite app, ask “What can you do?” or “What can you do in Fitness?” Search the list by app or action. Selecting an example puts editable text in the composer. If Writing is installed, it can use your help question to rank groups of suggestions. Core actions work without that download.
 
 | Try this | What happens |
 | --- | --- |
@@ -109,7 +107,7 @@ In the signed-in InFlite app, choose **Local** and ask “What can you do?” or
 
 Hive shows the proposed change first. Reply “never mind” to dismiss a pending draft. A **Queued** message means the app has accepted the change on this device. Check the destination app for sync status. If you lose connectivity while Hive is open, you can still queue a reminder. Notification delivery also depends on your reminder and device settings.
 
-App searches share your search terms with the named apps and may need a connection. Confirmed changes sync through your account. Local chat stays out of Web. Access to each app and its actions depends on your permissions. Some operations, including sending messages and managing holdings, still need you to finish in the app.
+App searches share your search terms with the named apps and may need a connection. Confirmed changes sync through your account. Local chat stays on this device. Access to each app and its actions depends on your permissions. Some operations, including sending messages and managing holdings, still need you to finish in the app.
 
 ## InFlite data
 
@@ -143,7 +141,7 @@ Ask “Will it rain?” straight after a forecast to keep that day and place, or
 
 Hive checks your signed-in administrator account online on each read. When Hive uses Weather’s forecast on this device, it sends only the account check. A **Saved** label and time identify older forecasts. Hive skips forecasts over an hour old.
 
-For an online data lookup, the request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats verified facts. If Writing is installed, the local model prioritises available choices on this device. A local draft includes only the selected plain-text message. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn. Web stays separate.
+For an online data lookup, the request carries the app name and only the needed lookup details, such as a one-day range or a place. Weather uses Open-Meteo for forecasts and place searches, and postcodes.io for UK postcodes. Browser location requires a direct request and permission. Coordinates are rounded to two decimal places. The browser formats verified facts. If Writing is installed, the local model prioritises available choices on this device. A local draft includes only the selected plain-text message. No prompt, chat history or attachments are included in the lookup. Hive retries a dropped connection or temporary gateway failure once within the same time limit. After that, **Retry locally** checks again in the same chat turn.
 
 ## Today and watches
 
@@ -155,7 +153,7 @@ Only local inference is used for ranking and drafting. Checks still need a conne
 
 **Settings → Hive → Hive Local** opens Downloads. **Download Writing in the background** is off by default. Turn it on to fetch the 731 MB model over mobile data or Wi-Fi while using any InFlite app. Leaving the sheet keeps the transfer running. The browser can suspend transfers when InFlite is in the background. Turning the switch off stops the transfer and keeps completed chunks. An interrupted download can resume when back online or when the Hive administrator next opens InFlite. Removing Writing also switches off its automatic download.
 
-**Use Writing automatically** is on by default. Once installed, Writing recognises short, self-contained requests such as “Make this friendlier: Please send the report.” and “Draft a thank-you note for Jo.” Follow-ups like “Turn that into bullet points” can use the last completed answer in the open conversation. Look for **Local** on the send button. Review the proposed text before using it. Turn automatic use off to keep the installed tool for explicit local requests.
+**Use Writing automatically** is on by default. Once installed, Writing recognises short, self-contained requests such as “Make this friendlier: Please send the report.” and “Draft a thank-you note for Jo.” Follow-ups like “Turn that into bullet points” can use the last completed answer in the open conversation. The hint under the composer says when Hive will use Writing. Review the proposed text before using it. Turn automatic use off to keep the installed tool for explicit local requests.
 
 You can also tap Get and confirm a manual download. Pausing or closing a manual download keeps complete chunks. Resuming requests the missing range and restarts from the beginning if the host returns the full file. Hive verifies each file against a pinned SHA-256 before installation and again when loading it. The previous writing cache remains usable.
 

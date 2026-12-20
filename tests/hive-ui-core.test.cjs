@@ -8,45 +8,6 @@ before(async () => {
   client = await import(pathToFileURL(resolve(__dirname, '../today/public/hive/assets/app.js')));
   ({ hivePage } = await import(pathToFileURL(resolve(__dirname, '../today/src/hive-page.js'))));
 });
-function stream(chunks, cancelled = () => {}) {
-  return new ReadableStream({ start(controller) { for (const chunk of chunks) controller.enqueue(chunk); controller.close(); }, cancel: cancelled });
-}
-const bytes = value => new TextEncoder().encode(value);
-async function collect(body, options) { const events = []; for await (const event of client.streamEvents(body, options)) events.push(event); return events; }
-
-test('SSE decoding survives every UTF-8 and CRLF split without changing source or answer text', async () => {
-  const text = ': heartbeat\r\nevent: delta\r\ndata: {"text":"Café 🚲 — source"}\r\n\r\nevent: source\r\ndata: {"source":{"url":"https://example.org/a","title":"Research"}}\r\n\r\nevent: done\r\ndata: {"message":{"status":"completed"}}\r\n\r\n';
-  const encoded = bytes(text), expected = await collect(stream([encoded]));
-  assert.equal(expected.length, 3);
-  assert.equal(JSON.parse(expected[0].data).text, 'Café 🚲 — source');
-  for (let at = 1; at < encoded.length; at++) assert.deepEqual(await collect(stream([encoded.slice(0, at), encoded.slice(at)])), expected, 'split at ' + at);
-  assert.deepEqual(await collect(stream([...encoded].map(value => Uint8Array.of(value)))), expected);
-});
-
-test('SSE parser handles comments, multiline data and final events without a blank terminator', async () => {
-  const events = await collect(stream([bytes(':keepalive\nevent: custom\ndata: first\ndata:second\n\nretry: 100\ndata: tail')]));
-  assert.deepEqual(events, [{ event: 'custom', data: 'first\nsecond' }, { event: 'message', data: 'tail' }]);
-});
-
-test('SSE abort releases the pending reader and propagates cancellation', async () => {
-  let cancelled = false;
-  const controller = new AbortController();
-  const body = new ReadableStream({ start(target) { target.enqueue(bytes('event: delta\ndata: {"text":"Partial"}\n\n')); }, cancel() { cancelled = true; } });
-  const iterator = client.streamEvents(body, { signal: controller.signal });
-  assert.equal((await iterator.next()).value.event, 'delta');
-  const waiting = iterator.next(); controller.abort();
-  await assert.rejects(waiting, error => error.name === 'AbortError');
-  assert.equal(cancelled, true);
-  assert.equal(body.locked, false);
-});
-
-test('SSE decoder stops oversized streams and releases resources', async () => {
-  const body = stream([bytes('data: ' + 'a'.repeat(100))]);
-  await assert.rejects(collect(body, { maxBytes: 40 }), /too large/);
-  assert.equal(body.locked, false);
-  await assert.rejects(collect(null), /unavailable/);
-});
-
 test('source links permit only HTTPS URLs without embedded credentials', () => {
   for (const url of ['javascript:alert(1)', 'data:text/html,<script>x</script>', 'http://example.com', '//example.com', '/hive', 'https://user:secret@example.com/', 'file:///etc/passwd', 'not a URL']) assert.equal(client.safeUrl(url), null, url);
   assert.equal(client.safeUrl('https://example.com/a?q=cycling#source'), 'https://example.com/a?q=cycling#source');
@@ -90,7 +51,8 @@ test('page loads the shared appearance before the UI and has unique labelled con
   assert.doesNotMatch(page, /\son[a-z]+\s*=/i);
   assert.doesNotMatch(page, /<script[^>]*>[^<]*fetch\(/);
   const ids = [...page.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]); assert.equal(new Set(ids).size, ids.length, 'control IDs must be unique');
-  for (const id of ['provider-key', 'github-token']) { const input = new RegExp('<input[^>]*id="' + id + '"[^>]*>').exec(page)?.[0]; assert.match(input, /type="password"/); assert.match(input, /autocomplete="off"/); assert.doesNotMatch(input, /\bvalue=/); }
+  // Hive runs on this device only: the page asks for no provider or GitHub key and offers no mode switch.
+  assert.doesNotMatch(page, /provider-key|github-token|data-chat-mode|type="password"/);
   assert.match(page, /viewport-fit=cover/);
 });
 

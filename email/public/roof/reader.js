@@ -383,11 +383,11 @@ export function view(el, ctx) {
     const mailbox = !pad() && !el.closest(".ifl-in-pane") ? logic.viewTitle(store.get()) : null;
     const status = t.trashed ? "In Trash" : t.done && !t.fromSent ? "Done" : "";
     const showStatus = status && mailbox !== (t.trashed ? "Trash" : "Done");
-    const canAskHive = !t.trashed && !!fw.workspace?.handoffs?.can("hive", "mail-context");
-    if (cur.headFor === t && cur.showStatus === showStatus && cur.canAskHive === canAskHive) return;
+    const canReviewLocally = !t.trashed && !!fw.workspace?.handoffs?.can("hive", "mail-context") && !!fw.workspace?.local?.enabled();
+    if (cur.headFor === t && cur.showStatus === showStatus && cur.canReviewLocally === canReviewLocally) return;
     cur.headFor = t;
     cur.showStatus = showStatus;
-    cur.canAskHive = canAskHive;
+    cur.canReviewLocally = canReviewLocally;
     const lead = logic.leadAction(t);
     const leadButton = control(lead.act === "done" ? "done" : "inbox", {
       label: lead.label, act: lead.act, run: () => ctx.actions.act([t.id], lead.act),
@@ -405,12 +405,8 @@ export function view(el, ctx) {
           E("h2", { class: "mr-subject", text: t.subject || "(No Subject)" }),
           showStatus ? E("p", { class: "mr-meta", text: status }) : null),
         E("div", { class: "mr-bar", role: "group", "aria-label": "File conversation" }, leadButton, later, more)),
-      canAskHive ? E("div", { class: "mr-context-actions" },
-        fw.workspace?.local?.enabled() ? ui.btn("Review locally",{small:true,run:()=>localReview(t)}) : null,
-        ui.btn("Ask Hive about this conversation", { small: true, act: "ask-hive", run: async () => {
-        const selected = cur;
-        try { await ctx.open.hive?.(t); } catch (error) { if (cur === selected && ctx.canRead?.() !== false) fw.toast(error.message || "Hive could not open. Try again."); }
-      } })) : null,
+      canReviewLocally ? E("div", { class: "mr-context-actions" },
+        ui.btn("Review locally",{small:true,run:()=>localReview(t)})) : null,
       t.reminder ? E("div",{class:"mr-later"}, E("span",{text:"Follow up if unanswered · "+logic.fmtWhen(t.reminder.due)}),
         ui.btn("Clear",{small:true,run:async()=>{
           try { await api.batch({ids:[t.id],action:"cancel-followup",messageId:t.reminder.message_id}); if(cur?.id===t.id) await load(t.id); ctx.actions.load({quiet:true}); }

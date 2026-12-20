@@ -56,7 +56,6 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
         { id: "compose", label: "Compose a message", keywords: ["write", "email", "new mail"], enabled: canUse },
         ...(sdk.files?.open ? [{ id: "compose-attach", label: "Attach a Drive file to a new message", keywords: ["attach", "file", "drive", "email"], enabled: canUse }] : []),
         { id: "reply", label: "Reply to this conversation", keywords: ["reply", "email"], enabled: canUse && ID.test(s.threadId || "") },
-        ...(sdk.handoffs?.can("hive", "mail-context") ? [{ id: "ask-hive", label: "Ask Hive about this conversation", keywords: ["hive", "summarize", "reply", "agenda"], enabled: canUse && ID.test(s.threadId || "") }] : []),
         ...(!canUse && s.access && s.access !== "notadmin" ? [{ id: "signin", label: s.access === "signin" ? "Sign in to Mail" : "Confirm it’s you", enabled: true }] : []),
       ] };
   }
@@ -134,10 +133,6 @@ export function createWorkspace(root, ctx, { current = () => true, ready = async
       if (value?.kind === "text") return { ok: !!(await ctx.open.compose({ subject: value.subject, text: value.text, ...(value.to?{to:[{email:value.to}]}:{}) }, permitted)), pending: true };
       if (value?.kind !== "mail-reply") return { ok: false };
       hive = value;
-    }
-    if (intent === "ask-hive") {
-      const threadId = store.get().threadId;
-      hive = { id: typeof object === "string" ? object : threadId, threadId };
     }
     if (hive) {
       const module = await loadHive();

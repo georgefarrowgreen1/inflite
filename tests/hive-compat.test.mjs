@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker from '../today/src/index.js';
-import { askHiveAccount, fetchHiveAccount, hiveEnvironment } from '../today/src/hive-compat.js';
+import * as compat from '../today/src/hive-compat.js';
+
+const { askHiveAccount, hiveEnvironment } = compat;
 import { format, parse } from '../today/public/roof/router.js';
 import { resumeTarget } from '../today/public/roof/restore.js';
 import { restoreWorkspaceState } from '../today/public/roof/workspace-state.js';
@@ -53,9 +55,10 @@ test('Hive aliases preserve the admin and identity checks', async () => {
 });
 
 test('Account rollover accepts a missing route without falling back on denial', async () => {
-  const env = hiveEnvironment({ ATLAS_VERIFY_KEY: 'existing', HIVE_ENCRYPTION_KEY: 'current', ATLAS_ENCRYPTION_KEY: 'previous' });
-  assert.equal(env.HIVE_VERIFY_KEY, 'existing');
+  const env = hiveEnvironment({ HIVE_ENCRYPTION_KEY: 'current', ATLAS_ENCRYPTION_KEY: 'previous', ATLAS_DB: 'legacy binding' });
   assert.equal(env.HIVE_ENCRYPTION_KEY, 'current');
+  assert.equal(env.HIVE_DB, 'legacy binding');
+  assert.equal(hiveEnvironment({ ATLAS_ENCRYPTION_KEY: 'previous' }).HIVE_ENCRYPTION_KEY, 'previous');
   const routes = [];
   const account = async (_env, _request, options) => {
     routes.push(options.path);
@@ -63,10 +66,24 @@ test('Account rollover accepts a missing route without falling back on denial', 
   };
   assert.equal((await askHiveAccount(account, env, new Request(base), { path: 'hive/fresh' })).status, 204);
   assert.deepEqual(routes, ['hive/fresh', 'atlas/fresh']);
-  const binding = { APPS: { fetch: async request => {
-    routes.push(new URL(request.url).pathname);
-    return new Response(null, { status: 403 });
-  } } };
-  assert.equal((await fetchHiveAccount(binding, 'https://account.inflite.ai/api/hive-admin', { method: 'POST' })).status, 403);
-  assert.deepEqual(routes.slice(2), ['/api/hive-admin']);
+  const denied = async (_env, _request, options) => { routes.push(options.path); return new Response(null, { status: 403 }); };
+  assert.equal((await askHiveAccount(denied, env, new Request(base), { path: 'today/hive-ride/confirm' })).status, 403);
+  assert.deepEqual(routes.slice(2), ['today/hive-ride/confirm']);
+  // The administrator, background-context and incident service calls left with the Web connection.
+  assert.equal('fetchHiveAccount' in compat, false);
+});
+
+test('the scheduled tick only upgrades released storage and never calls the account service', async () => {
+  let calls = 0;
+  const env = { HIVE_VERIFY_KEY: 'retired', HIVE_AUTONOMY: '1', HIVE_INCIDENT_REPAIR: '1', APPS: { fetch: async () => { calls++; return new Response(null, { status: 500 }); } } };
+  const pending = [];
+  await worker.scheduled({}, env, { waitUntil: promise => pending.push(promise) });
+  await Promise.all(pending);
+  assert.equal(calls, 0); assert.equal(pending.length, 0);
+});
+
+test('the incident desk route is gone and falls through to Hive authentication', async () => {
+  const response = await worker.fetch(new Request(base + '/hive/api/internal/incidents', { method: 'POST', headers: { Authorization: 'Bearer anything' } }), {});
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, 'sign_in_required');
 });

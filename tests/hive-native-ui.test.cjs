@@ -73,24 +73,17 @@ async function fixture(overrides = {}) {
   const location = new URL('https://inflite.ai/hive/#conversations');
   const window = new EventTarget(); window.visualViewport = null;
   const globals = { document: doc, window, location, history: { replaceState() {} }, matchMedia: () => Object.assign(new EventTarget(), { matches: false }), requestAnimationFrame: fn => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout };
-  const data = { owner: 'owner-a', context: [], conversations: [], settings: { memory: 'Stored context', timezone: 'UTC' }, ...overrides };
+  const data = { owner: 'owner-a', conversations: [], ...overrides };
   globals.fetch = async (url, options = {}) => {
     const path = String(url).replace('/hive/api/', ''), body = options.body && JSON.parse(options.body), method = options.method || 'GET'; calls.push({ path, method, body, signal: options.signal });
     if (options.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
     if (data.handle) { const answer = await data.handle({ path, method, body, options }); if (answer) return answer; }
     const reply = value => new Response(JSON.stringify(value), { headers: { 'X-Hive-Owner': data.owner, 'Content-Type': 'application/json' } });
-    if (path === 'health') return reply({ owner: data.owner, storage: { ready: true }, provider: { keySaved: false }, github: {}, coding: { ready: false, storageReady: true }, environments: { ready: true }, workspaceContext: { ready: data.contextReady !== false } });
+    if (path === 'health') return reply({ owner: data.owner, storage: data.storage || { ready: true }, thread: { ready: true, receiptsReady: true } });
     if (path === 'session') return reply({ owner: data.owner, available: true, signedIn: true });
-    if (path === 'settings') { if (method === 'PATCH') Object.assign(data.settings, body); return reply(data.settings); }
-    if (path === 'repositories') return reply({ repositories: [] });
-    if (path === 'environments') return reply({ environments: [], ready: true });
-    if (path.startsWith('coding/inbox?')) return reply({ runs: [] });
     if (path.startsWith('conversations?')) return reply({ conversations: data.conversations });
     if (path === 'conversations' && method === 'POST') { const conversation = { id: 'conversation-new', ...body }; data.conversations.push(conversation); return reply({ conversation }); }
-    if (path.endsWith('/workspace-context')) { if (method === 'POST') data.context = [{ kind: 'mail', app: 'mail', threadId: body.source.threadId, messageId: 'message-a', title: 'Selected email', selection: 'thread' }]; if (method === 'DELETE') data.context = []; return reply({ context: data.context }); }
     if (path.startsWith('conversations/')) return reply({ conversation: data.conversations.find(x => x.id === path.split('/')[1]), messages: [], hasMore: false });
-    if (path === 'provider') return reply({ keySaved: true });
-    if (path === 'models') return reply({ models: [], selected: 'fixture-model' });
     return reply({});
   };
   for (const [key, value] of Object.entries(globals)) { previous.set(key, Object.getOwnPropertyDescriptor(global, key)); Object.defineProperty(global, key, { configurable: true, writable: true, value }); }
@@ -130,42 +123,35 @@ test('native mount retains the shared shell, publishes metadata and tears down o
   } finally { t.close(); }
 });
 
-test('native sheets restore their original live form nodes without losing unsaved values', async () => {
+test('native sheets borrow and restore the original live Hive Local nodes', async () => {
   const t = await fixture();
   try {
     await t.instance.show({ key: 'settings' });
-    const field = t.$('memory-text');
-    field.value = 'Unsaved preference';
-    // The structural DOM uses Node EventTarget, which has no parent dispatch.
-    // Deliver the field's bubbling input to its form with the browser's target.
-    const input = new Event('input', { bubbles: true });
-    Object.defineProperty(input, 'target', { value: field });
-    t.$('preferences-form').dispatchEvent(input);
-    assert.equal(t.sheets.at(-1).handle.el.contains(field), true);
-    assert.equal(t.sheets.at(-1).handle.el.classList.contains('hive-app'), false, 'the shared dialog keeps its native surface and geometry');
+    const sheet = t.sheets.at(-1).handle, field = t.$('local-text');
+    assert.equal(sheet.el.id, 'local-dialog');
+    assert.equal(sheet.el.contains(field), true);
+    assert.equal(sheet.el.classList.contains('hive-app'), false, 'the shared dialog keeps its native surface and geometry');
     assert.equal(field.closest('.hive-native-content').classList.contains('hive-app'), true);
-    t.sheets.at(-1).handle.now();
+    sheet.now();
     assert.equal(t.root.contains(field), true);
-    t.data.settings.timezone = 'Europe/Paris';
-    await t.instance.show({ key: 'settings' });
-    assert.equal(t.$('memory-text'), field); assert.equal(field.value, 'Unsaved preference');
-    assert.equal(t.$('default-timezone').value, 'Europe/Paris');
-    assert.equal(t.sheets.at(-1).handle.el.getAttribute('aria-labelledby'), 'settings-title');
+    await t.instance.show({ key: 'local' });
+    assert.equal(t.$('local-text'), field); assert.equal(t.sheets.at(-1).handle.el.contains(field), true);
+    assert.equal(t.sheets.at(-1).handle.el.getAttribute('aria-labelledby'), 'local-title');
   } finally { t.close(); }
 });
 
-test('a saved Tasks link opens a sheet above the existing conversation and its draft', async () => {
+test('a saved Tasks link from an earlier release opens the existing conversation and keeps its draft', async () => {
   const t = await fixture();
   try {
     t.$('prompt').value = 'Keep this thought';
     t.$('prompt').dispatchEvent(new Event('input'));
+    const opened = t.sheets.length;
     await t.instance.show({ key: 'tasks', section: 'conversations' });
-    const taskSheet = t.sheets.at(-1).handle;
-    assert.equal(taskSheet.el.id, 'inbox-dialog');
+    assert.equal(t.sheets.length, opened, 'no task sheet opens');
+    assert.equal(t.$('inbox-dialog'), null);
     assert.equal(t.$('conversation-main').hidden, false);
     assert.equal(t.$('hive-destination'), null);
     assert.equal(t.header.sections, false);
-    taskSheet.now();
     const search = t.header.acts.find(action => action.icon === 'search');
     assert.equal(search.scope, 'app');
     search.run();
@@ -182,31 +168,42 @@ test('a saved Tasks link opens a sheet above the existing conversation and its d
   } finally { t.close(); }
 });
 
-test('Mail handoff uses only a source reference and does not invalidate its route during delivery', async () => {
+test('Hive declines a Mail context handoff without creating a conversation or sending anything', async () => {
   const t = await fixture();
   try {
     t.setHandoff({ kind: 'mail-context', threadId: 'thread-a', subject: 'Selected email' });
-    const result = await t.provider.run('handoff', 'token', { current: () => !t.calls.some(call => call.navigation), signal: new AbortController().signal });
-    assert.deepEqual(result, { ok: true });
-    const post = t.calls.find(call => call.path.endsWith('/workspace-context') && call.method === 'POST');
-    assert.deepEqual(post.body, { source: { app: 'mail', kind: 'thread', threadId: 'thread-a' } });
-    assert.match(t.$('attached-context').textContent, /Selected email/);
+    const before = t.calls.length;
+    const result = await t.provider.run('handoff', 'token', { current: () => true, signal: new AbortController().signal });
+    assert.deepEqual(result, { ok: false });
+    assert.deepEqual(t.calls.slice(before).filter(call => call.method && call.method !== 'GET'), []);
     assert.equal(t.calls.some(call => call.navigation), false);
-    await until(() => t.calls.some(call => call.navigation));
-    assert.equal(t.calls.at(-1).navigation, '/hive/#conversations=conversation-new');
+    assert.equal(t.$('attached-context'), null);
   } finally { t.close(); }
 });
 
-test('a cancelled handoff cannot attach context after its conversation request resolves', async () => {
-  let finish;
-  const t = await fixture({ handle: async ({ path, body }) => path === 'conversations' ? new Promise(resolve => { finish = () => resolve(new Response(JSON.stringify({ conversation: { id: 'late', ...body } }), { headers: { 'X-Hive-Owner': 'owner-a' } })); }) : null });
+test('a race question from Fitness is placed in the composer for review and never sent', async () => {
+  const t = await fixture();
   try {
-    const controller = new AbortController(); t.setHandoff({ kind: 'mail-context', threadId: 'thread-a', subject: 'Selected email' });
-    const pending = t.provider.run('handoff', 'token', { current: () => !controller.signal.aborted, signal: controller.signal });
-    await until(() => finish); controller.abort(); finish();
-    assert.deepEqual(await pending, { ok: false });
-    assert.equal(t.calls.some(call => call.path?.endsWith('/workspace-context')), false);
-    assert.equal(t.calls.some(call => call.navigation), false);
+    t.setHandoff({ kind: 'race-question' });
+    const before = t.calls.length;
+    const result = await t.provider.run('handoff', 'token', { current: () => true, signal: new AbortController().signal });
+    assert.equal(result.ok, true);
+    assert.match(t.$('prompt').value, /time trial predictions/);
+    assert.equal(t.calls.slice(before).some(call => call.path === 'chat' || call.method === 'POST'), false);
+  } finally { t.close(); }
+});
+
+test('sending a message stays on this device and never calls a server chat endpoint', async () => {
+  const t = await fixture();
+  try {
+    assert.equal(t.root.querySelector('[data-chat-mode]'), null, 'there is no Auto / Local / Web switch');
+    assert.equal(t.$('send').textContent.trim(), 'Set up', 'with Hive Local off, the button sets it up rather than reaching a server');
+    assert.equal(t.$('prompt').getAttribute('placeholder'), 'Message Hive…');
+    t.$('prompt').value = 'Tell me a short story about a lighthouse'; t.$('prompt').dispatchEvent(new Event('input'));
+    t.$('composer').dispatchEvent(new Event('submit', { cancelable: true }));
+    await until(() => t.sheets.some(sheet => sheet.handle.el.id === 'local-dialog'));
+    assert.equal(t.calls.some(call => /^(?:chat|coding|runs|provider|models)\b/.test(call.path || '')), false);
+    assert.equal(t.$('prompt').value, 'Tell me a short story about a lighthouse', 'the message waits for Hive Local instead of going anywhere');
   } finally { t.close(); }
 });
 
@@ -224,25 +221,30 @@ test('account transport errors preserve drafts while authoritative owner changes
 
 test('explicit identity rejection confirms in place and retries the refused write exactly once', async () => {
   let writes = 0;
-  const t = await fixture({ handle: async ({ path }) => path === 'provider' && ++writes === 1 ? new Response(JSON.stringify({ code: 'identity_confirmation_required', error: 'Confirm identity.' }), { status: 403, headers: { 'X-Hive-Owner': 'owner-a' } }) : null });
+  const t = await fixture({ storage: { ready: false }, handle: async ({ path }) => {
+    if (path !== 'setup') return null;
+    if (++writes === 1) return new Response(JSON.stringify({ code: 'identity_confirmation_required', error: 'Confirm identity.' }), { status: 403, headers: { 'X-Hive-Owner': 'owner-a' } });
+    t.data.storage = { ready: true };
+    return new Response(JSON.stringify({ ok: true }), { headers: { 'X-Hive-Owner': 'owner-a' } });
+  } });
   try {
-    await t.instance.show({ key: 'settings' });
-    t.$('provider-key').value = 'fixture-not-a-real-key'; t.$('provider-form').dispatchEvent(new Event('submit', { cancelable: true }));
-    await until(() => writes === 2 && /Key saved/.test(t.$('provider-feedback').textContent));
+    assert.equal(t.$('setup-banner').hidden, false);
+    t.$('upgrade-storage').dispatchEvent(new Event('click'));
+    await until(() => writes === 2 && t.toasts.includes('Workspace storage is ready.'));
     assert.equal(t.calls.filter(call => call.confirmation).length, 1);
     assert.equal(t.calls.find(call => call.confirmation).confirmation.expectedOwner, 'owner-a');
-    assert.equal(t.$('provider-key').value, '');
+    assert.equal(t.$('setup-banner').hidden, true);
     assert.equal(t.calls.some(call => call.navigation), false);
   } finally { t.close(); }
 });
 
-test('main InFlite Settings can open Hive settings through its trusted sheet host', async () => {
+test('main InFlite Settings opens Hive Local through its trusted sheet host', async () => {
   const t = await fixture();
   try {
     t.instance.hide(); let opened = false;
     const host = { ...t.fw, sheet: { open(spec) { opened = true; return t.fw.sheet.open(spec); } } };
     await t.instance.settingsPanel(host, () => true);
-    assert.equal(opened, true); assert.equal(t.sheets.at(-1).handle.el.id, 'settings-dialog');
+    assert.equal(opened, true); assert.equal(t.sheets.at(-1).handle.el.id, 'local-dialog');
     t.sheets.at(-1).handle.now(); opened = false;
     await t.instance.settingsPanel(host, () => false); assert.equal(opened, false);
   } finally { t.close(); }
@@ -259,12 +261,12 @@ test('a cold native mount adopts the workspace capability once after the shell b
   } finally { t.close(); }
 });
 
-test('schema-eight workspaces expose the connected-context upgrade while retaining conversations', async () => {
-  const t = await fixture({ contextReady: false });
+test('missing storage shows the setup notice while keeping the workspace ready', async () => {
+  const t = await fixture({ storage: { ready: false, code: 'storage_missing' } });
   try {
     assert.equal(t.$('setup-banner').hidden, false);
-    assert.equal(t.$('upgrade-storage').textContent, 'Enable connected context');
-    assert.match(t.$('setup-message').textContent, /Existing conversations remain available/);
+    assert.equal(t.$('upgrade-storage').hidden, true);
+    assert.match(t.$('setup-message').textContent, /Connect Hive storage/);
     assert.equal(t.provider.snapshot().status, 'ready');
   } finally { t.close(); }
 });

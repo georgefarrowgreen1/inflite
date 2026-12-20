@@ -8,9 +8,9 @@ const admin = { signedIn: true, user: { id: 'owner' }, apps: { mail: true } };
 const request = (path = '/hive', { method = 'GET', cookie = true, headers = {}, body } = {}) => new Request('https://inflite.ai' + path, { method, headers: { ...(cookie ? { Cookie: 'account=abcdefghijklmnopqrstuvwxyz' } : {}), ...(method === 'GET' ? {} : { Origin: 'https://inflite.ai', 'X-Inflite': '1', 'Content-Type': 'application/json' }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 for (const [name, view] of [['standard', { signedIn: true, user: { id: 'other' }, apps: { mail: false } }], ['signed out', { signedIn: false }], ['missing entitlement', { signedIn: true, user: { id: 'owner' } }]]) {
-  test(name + ' cannot access any Hive surface or contact a provider', async () => {
+  test(name + ' cannot access any Hive surface or contact another service', async () => {
     let calls = 0;
-    for (const path of ['/hive', '/hive/assets/app.js', '/hive/local/engine.js', '/hive/local/download.js', '/hive/api/health', '/hive/api/conversations', '/hive/api/provider', '/hive/api/tasks', '/hive/api/briefs', '/hive/api/github', '/hive/api/patches', '/hive/api/alerts']) {
+    for (const path of ['/hive', '/hive/assets/app.js', '/hive/local/engine.js', '/hive/local/download.js', '/hive/api/health', '/hive/api/conversations', '/hive/api/activity', '/hive/api/briefs', '/hive/api/ride-watch', '/hive/api/project-briefs']) {
       const response = await hive(request(path), {}, { account: async () => Response.json(view), send: async () => { calls++; } });
       assert.equal(response.status, view.signedIn === false ? 401 : 403); assert.equal((await response.json()).code, view.signedIn === false ? 'sign_in_required' : 'access_denied');
       assert.match(response.headers.get('Cache-Control'), /no-store/);
@@ -142,10 +142,42 @@ test('an old account marker cannot submit data under a newly signed-in owner', a
   assert.equal(response.status, 409); assert.equal((await response.json()).code, 'session_changed');
 });
 
-test('health distinguishes absent storage without calling OpenAI', async () => {
+test('health reports storage and thread readiness only, without contacting another service', async () => {
   const response = await hive(request('/hive/api/health'), {}, { account: async () => Response.json(admin), send: async () => assert.fail('health is local') });
   assert.equal(response.status, 200);
-  const value = await response.json(); assert.equal(value.storage.ready, false); assert.equal(value.provider.lastErrorCode, 'provider_database_missing'); assert.equal(value.scheduling.available, false);
+  const value = await response.json();
+  assert.deepEqual(Object.keys(value).sort(), ['owner', 'storage', 'thread']);
+  assert.equal(value.storage.ready, false); assert.equal(value.storage.code, 'storage_missing');
+  assert.deepEqual(value.thread, { ready: false, receiptsReady: false });
+});
+
+test('the retired Web routes answer route_not_found without touching storage or the network', async () => {
+  const storage = { prepare(sql) { if (!/atlas_schema/.test(sql)) assert.fail('must not read Hive data: ' + sql); return { bind: () => ({ first: async () => ({ version: 16, tables_present: 12 }) }), first: async () => ({ version: 16, tables_present: 12 }) }; } };
+  const send = async () => assert.fail('no network request');
+  const account = async (_env, _request, options) => options.path === 'hive/fresh' ? Response.json({ fresh: true, owner: 'owner' }) : Response.json(admin);
+  const session = await hive(request('/hive/api/session'), {}, { account });
+  const owner = session.headers.get('X-Hive-Owner');
+  const retired = [
+    ['POST', '/hive/api/context/resolve'], ['GET', '/hive/api/alerts'], ['GET', '/hive/api/runs'], ['POST', '/hive/api/runs'],
+    ['GET', '/hive/api/runs/answer/abc'], ['POST', '/hive/api/runs/background/abc/stop'], ['GET', '/hive/api/runs/coding/abc/draft'],
+    ['GET', '/hive/api/provider'], ['POST', '/hive/api/provider'], ['DELETE', '/hive/api/provider'], ['POST', '/hive/api/provider/test'],
+    ['GET', '/hive/api/models'], ['GET', '/hive/api/settings'], ['PATCH', '/hive/api/settings'],
+    ['GET', '/hive/api/environments'], ['POST', '/hive/api/environments'], ['GET', '/hive/api/environments/abc'],
+    ['GET', '/hive/api/conversations/abc/workspace-context'], ['POST', '/hive/api/conversations/abc/workspace-context'],
+    ['POST', '/hive/api/conversations/abc/summary'], ['POST', '/hive/api/chat'],
+    ['GET', '/hive/api/coding/inbox'], ['GET', '/hive/api/coding/runs'], ['POST', '/hive/api/coding/runs'], ['POST', '/hive/api/coding/runs/abc/publish'],
+    ['POST', '/hive/api/requests/abc/cancel'], ['GET', '/hive/api/usage'], ['POST', '/hive/api/briefs'],
+    ['GET', '/hive/api/github'], ['POST', '/hive/api/github'], ['DELETE', '/hive/api/github'],
+    ['GET', '/hive/api/repositories'], ['GET', '/hive/api/repositories/tree'], ['GET', '/hive/api/repositories/context'],
+    ['GET', '/hive/api/patches'], ['POST', '/hive/api/patches/prepare'], ['POST', '/hive/api/patches/abc/publish'],
+    ['GET', '/hive/api/tasks'], ['POST', '/hive/api/tasks'], ['PATCH', '/hive/api/tasks'], ['POST', '/hive/api/tasks/abc/run'], ['GET', '/hive/api/tasks/abc/runs'],
+    ['POST', '/hive/api/stop'],
+  ];
+  for (const [method, path] of retired) {
+    const response = await hive(request(path, { method, headers: { 'X-Hive-Owner': owner }, ...(method === 'GET' ? {} : { body: { confirm: true } }) }), { HIVE_DB: storage }, { account, send });
+    assert.equal(response.status, 404, method + ' ' + path);
+    assert.equal((await response.json()).code, 'route_not_found', method + ' ' + path);
+  }
 });
 
 test('provisioning binds only the requested database and refuses conflicts', () => {

@@ -1,13 +1,6 @@
-import { runHiveScheduled } from "./hive-scheduler.js";
-import { executeScheduledHive } from "./hive-chat.js";
-import { reconcileCodingBackground } from "./hive-coding.js";
-import { hiveIncidentDesk, runHiveIncidentRepairs } from "./hive-incidents.js";
-import { runDueHiveAnswers } from "./hive-run-coordinator.js";
-import { runTimelineStorage } from "./hive-run-timeline.js";
-import { parallelResearchStorage } from "./hive-parallel-research.js";
 import { storageStatus, upgradeReleasedStorage } from "./hive-store.js";
 import { hive } from "./hive.js";
-import { canonicalHiveRequest, fetchHiveAccount, hiveEnvironment } from "./hive-compat.js";
+import { canonicalHiveRequest, hiveEnvironment } from "./hive-compat.js";
 import { threadStorageReady } from "./hive-thread.js";
 import { rideReceiptStorageReady } from "./hive-ride-receipts.js";
 // InFlite Today, at inflite.ai: its page and files come from today/public (the assets); only /api/* and /version run
@@ -101,7 +94,6 @@ const refuse = (status, error) => json({ error }, status);
 const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === "/hive/api/internal/incidents") return hiveIncidentDesk(request, env);
     if (url.pathname === "/hive" || url.pathname.startsWith("/hive/")) {
       if (["GET", "HEAD"].includes(request.method)) {
         if (url.pathname === "/hive" || ["/hive/", "/hive/index.html"].includes(url.pathname) && url.searchParams.has("conversation")) {
@@ -112,8 +104,6 @@ const worker = {
         if (url.pathname === "/hive/version") {
           const release = { build: await hiveBuild(env, request), min: null };
           const check = url.searchParams.get("check");
-          if (check === "runs") release.runsReady = await runTimelineStorage(env);
-          if (check === "parallel") release.parallelReady = await parallelResearchStorage(env);
           if (check === "thread") {
             const { schemaVersion } = await storageStatus(env);
             const [thread, receipts] = await Promise.all([threadStorageReady(env, schemaVersion), rideReceiptStorageReady(env, schemaVersion)]);
@@ -314,21 +304,6 @@ export default {
     if (env.HIVE_ENABLED === "0") return;
     try { await upgradeReleasedStorage(env); }
     catch { console.warn(JSON.stringify({event:"hive_release_migration_failed"})); }
-    if (!env.HIVE_VERIFY_KEY) return;
-    const verifyAdmin = async owner => {
-      try {
-        const signal = AbortSignal.timeout(8000);
-        const r = await fetchHiveAccount(env, "https://account.inflite.ai/api/hive-admin", {method:"POST",headers:{Authorization:"Bearer "+env.HIVE_VERIFY_KEY,"Content-Type":"application/json"},body:JSON.stringify({owner}),redirect:"manual",signal});
-        if (!r.ok) { r.body?.cancel().catch(() => {}); return null; }
-        const body = await bodyUpTo(r,4096,{signal});
-        const result = body === null ? null : JSON.parse(body);
-        return typeof result?.allowed === "boolean" ? result.allowed : null;
-      } catch { return null; }
-    };
-    ctx.waitUntil(reconcileCodingBackground(env,{verifyAdmin}));
-    ctx.waitUntil(runHiveIncidentRepairs(env).catch(() => console.warn(JSON.stringify({ event: "hive_incident_queue_unavailable" }))));
-    ctx.waitUntil(runDueHiveAnswers(env,{verifyAdmin}));
-    if (env.HIVE_AUTONOMY === "1") ctx.waitUntil(runHiveScheduled(env,{verifyAdmin,execute:args=>executeScheduledHive(env,args)}));
   },
   async fetch(request, env, ctx) {
     env = hiveEnvironment(env);

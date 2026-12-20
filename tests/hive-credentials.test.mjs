@@ -1,24 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {saveCredential,loadCredential,credentialKeyBytes,CredentialSetupError} from "../today/src/hive-credentials.js";
-test("credentials encrypted, round trip and owner-bound",async()=>{
- let row;const env={HIVE_ENCRYPTION_KEY:btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),HIVE_DB:{prepare(){return {bind(...a){return {run:async()=>{row={iv:a[1],ciphertext:a[2],model:a[3]}},first:async()=>row}}}}}};
- await saveCredential(env,"owner","sk-test-secret","model");
- assert.ok(!JSON.stringify(row).includes("sk-test-secret"));
- assert.deepEqual(await loadCredential(env,"owner"),{secret:"sk-test-secret",model:"model"});
- await assert.rejects(()=>loadCredential(env,"other"));
- await assert.rejects(()=>loadCredential({...env,HIVE_ENCRYPTION_KEY:""},"owner"));
+import {encryptIntegration,decryptIntegration,credentialKeyBytes,CredentialSetupError} from "../today/src/hive-credentials.js";
+test("integration secrets are encrypted, round trip and bound to their owner and kind",async()=>{
+ const env={HIVE_ENCRYPTION_KEY:btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))};
+ const record=await encryptIntegration(env,"owner","drafts","private-destination-secret");
+ assert.ok(!JSON.stringify(record).includes("private-destination-secret"));
+ assert.equal(await decryptIntegration(env,"owner","drafts",record),"private-destination-secret");
+ await assert.rejects(()=>decryptIntegration(env,"other","drafts",record),{code:"integration_secret_unreadable"});
+ await assert.rejects(()=>decryptIntegration(env,"owner","other",record),{code:"integration_secret_unreadable"});
+ await assert.rejects(()=>decryptIntegration({HIVE_ENCRYPTION_KEY:""},"owner","drafts",record),{code:"provider_encryption_invalid"});
+ await assert.rejects(()=>encryptIntegration(env,"owner","drafts",""),{code:"integration_secret_invalid"});
 });
-test("encryption failures are classified safely before any credential storage",async t=>{
- const secret="sk-private-provider-secret",detail="private-crypto-detail";
- let writes=0;const env={HIVE_ENCRYPTION_KEY:btoa("k".repeat(32)),HIVE_DB:{prepare(){writes++;throw Error("must not write");}}};
+test("encryption failures are classified safely without leaking the secret",async t=>{
+ const secret="private-destination-secret",detail="private-crypto-detail";
+ const env={HIVE_ENCRYPTION_KEY:btoa("k".repeat(32))};
  t.mock.method(crypto.subtle,"encrypt",async()=>{throw Error(detail+secret);});
- await assert.rejects(()=>saveCredential(env,"owner",secret,"model"),error=>{
+ await assert.rejects(()=>encryptIntegration(env,"owner","drafts",secret),error=>{
   assert.ok(error instanceof CredentialSetupError);
   assert.equal(error.code,"provider_encryption_failed");
   assert.ok(!String(error).includes(secret));assert.ok(!String(error).includes(detail));return true;
  });
- assert.equal(writes,0);
+});
+test("the saved OpenAI key store is gone",async()=>{
+ const credentials=await import("../today/src/hive-credentials.js");
+ assert.equal("saveCredential" in credentials,false);assert.equal("loadCredential" in credentials,false);
 });
 test("encryption configuration validates decoded bytes rather than the visible string length",()=>{
  const raw=new Uint8Array(32).fill(201),encoded=btoa(String.fromCharCode(...raw));

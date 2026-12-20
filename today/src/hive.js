@@ -1,5 +1,5 @@
 import { ask, accountCookie, setCookies } from './account.js';
-import { askHiveAccount, fetchHiveAccount, hiveOwnerHeader, HIVE_OWNER_DOMAIN, HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER } from './hive-compat.js';
+import { askHiveAccount, hiveOwnerHeader, HIVE_OWNER_DOMAIN, HIVE_OWNER_HEADER, LEGACY_OWNER_HEADER } from './hive-compat.js';
 import { bodyUpTo } from './body.js';
 import { sameOriginAPI } from '../../shared/browser-origin.js';
 import { mailJson, verifyMailSourceOwner } from './hive-workspace-context.js';
@@ -7,23 +7,10 @@ import { localAppData } from './hive-local-data.js';
 import { hivePage } from './hive-page.js';
 import * as store from './hive-store.js';
 import { handleProjectBriefs } from './hive-project-briefs.js';
-import { providerStatus, connectProvider, disconnectProvider, availableModels } from './hive-provider.js';
-import { testProvider, summarizeConversation, preparePatch, runHivePrompt, streamHivePrompt, cancelHiveRequest, cancelOwnerRequests, executeScheduledHive, safeFailure, requestIdentifier } from './hive-chat.js';
-import * as repository from './hive-repository.js';
-import { previewRepositoryContext } from './hive-repository-context.js';
-import { runHiveTask, stopScheduledOccurrence } from './hive-scheduler.js';
 import { evolution } from './hive-evolution.js';
-import * as coding from './hive-coding.js';
-import { requireOpenHiveIncident } from './hive-incidents.js';
-import * as environments from './hive-environments.js';
-import { workspaceContextStorageStatus, getWorkspaceContext, setWorkspaceContext, clearWorkspaceContext } from './hive-workspace-context.js';
-import { hiveActivity, hiveRunAlerts, hiveRuns } from './hive-activity.js';
-import { enqueueHiveAnswer, resumeHiveAnswer, stopHiveAnswer } from './hive-run-coordinator.js';
-import { publicAnswerRun, readHiveRunTimeline, runTimelineStorage, streamRunTimeline } from './hive-run-timeline.js';
+import { hiveActivity } from './hive-activity.js';
 import { readHiveThread, THREAD_SCHEMA_VERSION, threadStorageReady } from './hive-thread.js';
 import { requireRideOperationId, RIDE_RECEIPT_SCHEMA_VERSION, rideReceiptStorageReady, saveThreadRideReceipt } from './hive-ride-receipts.js';
-import { parallelResearchStorage } from './hive-parallel-research.js';
-import { readHiveRunDraft } from './hive-run-drafts.js';
 import { confirmProjectBriefAction, previewProjectBriefAction } from './hive-project-actions.js';
 import { resolveProjectEvidence } from './hive-project-sources.js';
 
@@ -32,10 +19,12 @@ const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 const fail = (code, message, status = 400) => { throw Object.assign(new Error(message), { code, status }); };
 const absent = () => fail('not_found', 'This Hive item could not be found.', 404);
 
-function scheduleAvailability(env) {
-  if (env.HIVE_AUTONOMY !== '1') return { available: false, reason: 'Background scheduling is paused in the deployment. You can save tasks and run them manually.' };
-  if (!env.HIVE_VERIFY_KEY) return { available: false, reason: 'Background scheduling needs the account-service verification key.' };
-  return { available: true };
+// Only a deliberate Hive error reaches the client; anything else is generic.
+function safeFailure(error, requestId) {
+  const known = typeof error?.code === 'string' && /^[a-z][a-z0-9_]{0,95}$/.test(error.code) && Number.isInteger(error.status);
+  const value = { error: known ? error.message : 'Hive could not complete this request. Try again.', code: known ? error.code : 'hive_request_failed', requestId };
+  if (Number.isFinite(error?.retryAfter)) value.retryAfter = Math.min(3600, Math.max(0, error.retryAfter));
+  return value;
 }
 
 async function input(request, limit = 65536) {
@@ -142,33 +131,6 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     rememberCookies(response);
     if (String(proof.owner) !== owner) fail('session_changed', 'The signed-in account changed. Reload Hive before continuing.', 409);
   };
-  const verifyAdmin = async candidate => {
-    if (String(candidate) !== owner) return false;
-    try {
-      if (env.HIVE_VERIFY_KEY) {
-        const response = await fetchHiveAccount(env, 'https://account.inflite.ai/api/hive-admin', { method: 'POST', headers: { Authorization: 'Bearer ' + env.HIVE_VERIFY_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ owner }), redirect: 'manual', signal: AbortSignal.timeout(8000) });
-        // A shared service key rejection is not evidence of owner revocation.
-        if (!response.ok) { response.body?.cancel().catch(()=>{}); return null; }
-        const proof = await accountData(response, 4096);
-        return typeof proof?.allowed === 'boolean' ? proof.allowed : null;
-      }
-      const response = await account(env, request, { path: 'today/me', timeout: 8000 });
-      if (!response?.ok) response?.body?.cancel().catch(()=>{});
-      if ([401, 403].includes(response?.status)) { rememberCookies(response); return false; }
-      if (!response?.ok) return null;
-      const current = await accountData(response, 65536);
-      if (current?.signedIn === false) { rememberCookies(response); return false; }
-      if (current?.signedIn !== true || !current?.user?.id) return null;
-      rememberCookies(response);
-      return current?.signedIn === true && current?.apps?.mail === true && String(current?.user?.id) === owner;
-    } catch { return null; }
-  };
-  const requireBackgroundAccess = async () => {
-    if (!env.HIVE_VERIFY_KEY) fail('background_unavailable', 'Background runs need the InFlite account verification connection.', 503);
-    const allowed = await verifyAdmin(owner);
-    if (allowed === false) fail('administrator_unavailable', 'InFlite could not confirm administrator access for background work.', 403);
-    if (allowed !== true) fail('background_unavailable', 'InFlite could not verify access for background work. Try again shortly.', 503);
-  };
   try {
     if (['GET', 'HEAD'].includes(request.method) && ['/hive', '/hive/'].includes(url.pathname)) {
       const nonce = crypto.randomUUID();
@@ -242,10 +204,6 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       };
       return json(await localAppData(await input(request, 1024), { read, send, signal, mailbox, performance }));
     }
-    if (path === '/context/resolve' && method === 'POST') {
-      if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
-      return json({ resolution: await previewRepositoryContext(env, owner, await input(request), { send, signal: request.signal }) });
-    }
     if (path === '/identity' && method === 'GET') { await fresh(); return json({ confirmed: true, owner: ownerMarker }); }
     if (method === 'POST' && ['/project-briefs/preview', '/project-briefs/confirm'].includes(path)) {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen the project brief to confirm your account.', 409);
@@ -306,18 +264,10 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     }
     const storage = await store.storageStatus(env);
     if (path === '/health' && method === 'GET') {
-      const [provider, timelineReady, threadReady, receiptsReady] = await Promise.all([
-        providerStatus(env, owner), runTimelineStorage(env, storage.schemaVersion),
+      const [threadReady, receiptsReady] = await Promise.all([
         threadStorageReady(env, storage.schemaVersion), rideReceiptStorageReady(env, storage.schemaVersion),
       ]);
-      const backgroundAvailable = timelineReady && !!env.HIVE_VERIFY_KEY;
-      const parallelAvailable = backgroundAvailable && await parallelResearchStorage(env, storage.schemaVersion);
-      let github = { connected: false };
-      if (storage.ready) {
-        try { github = await repository.githubStatus(env, owner); }
-        catch (error) { const safe = safeFailure(error); github = { connected: false, error: safe.error, code: safe.code }; }
-      }
-      return json({ owner: ownerMarker, storage, provider, scheduling: scheduleAvailability(env), github, coding: await coding.codingHealth(env, provider), environments: await environments.environmentStorageStatus(env), workspaceContext: await workspaceContextStorageStatus(env), runs: { ready: timelineReady, backgroundAvailable, ...(parallelAvailable ? { parallelAvailable } : {}) }, thread: { ready: threadReady, receiptsReady } });
+      return json({ owner: ownerMarker, storage, thread: { ready: threadReady, receiptsReady } });
     }
     if (path === '/setup' && method === 'POST') {
       const body = await input(request);
@@ -325,97 +275,13 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       await fresh();
       return json(await store.upgradeStorage(env));
     }
-    // Removing a saved key remains possible during a partial schema upgrade or
-    // encryption configuration failure.
-    if (path === '/provider' && method === 'DELETE') {
-      await fresh();
-      await coding.closeCodingSessions(env, owner, { send });
-      if (storage.ready) await cancelOwnerRequests(env, owner);
-      return json(await disconnectProvider(env, owner));
-    }
     if (!storage.ready) fail(storage.code || 'storage_upgrade_required', env.HIVE_DB ? 'Finish Hive storage setup to use this feature.' : 'The Hive database is not configured.', env.HIVE_DB ? 409 : 503);
     if (path === '/project-briefs' || path.startsWith('/project-briefs/')) {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
       if (storage.schemaVersion < 13) fail('storage_upgrade_required', 'Update Hive storage to use project briefs.', 409);
       return json(await handleProjectBriefs({ env, owner, request, account, send, path, url, method, input }));
     }
-    const options = { send, signal: request.signal };
-    if (path === '/activity' && method === 'GET') return json(await hiveActivity(env, owner, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 12, schemaVersion: storage.schemaVersion }));
-    if (path === '/alerts' && method === 'GET') return json(await hiveRunAlerts(env, owner, { timeline: await runTimelineStorage(env, storage.schemaVersion) }));
-    if (path === '/runs' && method === 'GET') {
-      const timeline = await runTimelineStorage(env, storage.schemaVersion);
-      return json(await hiveRuns(env, owner, {
-        limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined,
-        filter: url.searchParams.get('filter') ?? undefined, before: url.searchParams.get('before'), schemaVersion: storage.schemaVersion, timeline,
-      }));
-    }
-    const runRoute = /^\/runs\/(answer|background|coding|scheduled)\/([^/]+)(?:\/(stop|resume|draft))?$/.exec(path);
-    if ((path === '/runs' && method === 'POST') || runRoute) {
-      if (!await runTimelineStorage(env, storage.schemaVersion)) fail('runs_storage_upgrade_required', 'Upgrade Hive storage to use run timelines and background answers.', 409);
-      if (!runRoute) {
-        const body = await input(request);
-        if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Hive conversation storage. Try again shortly.', 409);
-        await requireBackgroundAccess();
-        return json({ run: publicAnswerRun(await enqueueHiveAnswer(env, owner, body)) }, 202);
-      }
-      const [, kind, id, action] = runRoute;
-      if (!action && method === 'GET') {
-        const read = after => readHiveRunTimeline(env, owner, kind, id, { after, limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined });
-        const initial = await read(Number(url.searchParams.get('after') ?? 0));
-        if (url.searchParams.get('stream') !== '1') return json(initial);
-        const allowed = async () => {
-          const response = await account(env, request, { path: 'today/me', timeout: 8000 });
-          if (!response?.ok) response?.body?.cancel().catch(()=>{});
-          if (response?.status === 401 || response?.status === 403) return false;
-          if (!response?.ok) return null;
-          const current = await accountData(response, 65536);
-          return current?.signedIn === true && current?.apps?.mail === true && String(current?.user?.id) === owner;
-        };
-        return streamRunTimeline(initial, { request, read, allowed, headers: { ...headers, 'Content-Security-Policy': API_CSP } });
-      }
-      if (action === 'draft' && method === 'GET') return json(await readHiveRunDraft(env, owner, kind, id, Number(url.searchParams.get('revision'))));
-      if (kind === 'background' && method === 'POST') {
-        if (action === 'stop') return json({ run: publicAnswerRun(await stopHiveAnswer(env, owner, id, await input(request, 1024))) });
-        if (action === 'resume') {
-          const body = await input(request, 1024);
-          await requireBackgroundAccess();
-          return json({ run: publicAnswerRun(await resumeHiveAnswer(env, owner, id, body)) }, 202);
-        }
-      }
-      if (action === 'stop' && method === 'POST' && kind !== 'background') {
-        const { revision } = await input(request, 1024);
-        const { run } = await readHiveRunTimeline(env, owner, kind, id, { limit: 1 });
-        if (revision !== run.revision || !run.canStop) fail('run_changed', 'The run has changed. Refresh its timeline.', 409);
-        if (kind === 'coding') return json({ run: await coding.cancelCodingRun(env, owner, id, { send, revision }) });
-        if (kind === 'scheduled') return json(await stopScheduledOccurrence(env, owner, id));
-        return json(await cancelHiveRequest(env, owner, id));
-      }
-    }
-
-    if (path === '/provider') {
-      if (method === 'GET') return json(await providerStatus(env, owner));
-      if (method === 'POST') { const body = await input(request, 8192); await fresh(); await coding.closeCodingSessions(env, owner, { send }); return json(await connectProvider(env, owner, body, options)); }
-    }
-    if (path === '/models' && method === 'GET') return json(await availableModels(env, owner, options));
-    if (path === '/provider/test' && method === 'POST') return json(await testProvider(env, owner, await input(request), options));
-    if (path === '/settings') {
-      if (method === 'GET') return json(await store.getSettings(env, owner));
-      if (method === 'PATCH') return json(await store.saveSettings(env, owner, await input(request)));
-    }
-    if (path === '/environments') {
-      if (method === 'GET') {
-        const status = await environments.environmentStorageStatus(env);
-        return json({ ...status, environments: status.ready ? await environments.listEnvironments(env, owner) : [] });
-      }
-      if (method === 'POST') return json({ environment: await environments.createEnvironment(env, owner, await input(request)) }, 201);
-    }
-    const environmentMatch = /^\/environments\/([^/]+)$/.exec(path);
-    if (environmentMatch) {
-      const id = environmentMatch[1];
-      if (method === 'GET') { const environment = await environments.getEnvironment(env, owner, id); if (!environment) absent(); return json({ environment }); }
-      if (method === 'PATCH') return json({ environment: await environments.updateEnvironment(env, owner, id, await input(request)) });
-      if (method === 'DELETE') return json(await environments.archiveEnvironment(env, owner, id));
-    }
+    if (path === '/activity' && method === 'GET') return json(await hiveActivity(env, owner, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 12 }));
     if (path === '/conversations') {
       if (method === 'GET') {
         const archived = url.searchParams.get('archived') === '1';
@@ -429,13 +295,6 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       if(typeof body.query!=='string'||typeof body.archived!=='boolean'||(body.before!=null&&typeof body.before!=='string'))fail('invalid_request','Invalid conversation search.');
       return json(await store.listConversationIndex(env,owner,{archived:body.archived,before:body.before??null,query:body.query}));
     }
-    const workspaceMatch = /^\/conversations\/([^/]+)\/workspace-context$/.exec(path);
-    if (workspaceMatch) {
-      const id = workspaceMatch[1];
-      if (method === 'GET') return json(await getWorkspaceContext(env, owner, id));
-      if (method === 'POST') return json(await setWorkspaceContext(env, owner, id, (await input(request, 4096)).source, { ...options, request }));
-      if (method === 'DELETE') return json(await clearWorkspaceContext(env, owner, id));
-    }
     const threadMatch = /^\/conversations\/([^/]+)\/thread$/.exec(path);
     if (threadMatch && method === 'GET') {
       if (storage.schemaVersion < THREAD_SCHEMA_VERSION) fail('thread_storage_upgrade_required', 'Updating conversation storage. Try again shortly.', 409);
@@ -445,62 +304,19 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
         withRideReceipts: storage.schemaVersion >= RIDE_RECEIPT_SCHEMA_VERSION,
       }));
     }
-    let match = /^\/conversations\/([^/]+)(?:\/(export|summary))?$/.exec(path);
+    let match = /^\/conversations\/([^/]+)(?:\/(export))?$/.exec(path);
     if (match) {
       const id = match[1], action = match[2];
-      if (action === 'summary' && method === 'POST') return json(await summarizeConversation(env, owner, id, await input(request), options));
       if (method === 'GET') {
         const conversation = await store.getConversation(env, owner, id);
         if (!conversation) absent();
         if (action === 'export') return exportConversation(env, owner, conversation, headers);
-        if (!action) return json({ conversation, ...await store.getMessagePage(env, owner, id, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 100, beforeId: url.searchParams.get('before') }) });
+        return json({ conversation, ...await store.getMessagePage(env, owner, id, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 100, beforeId: url.searchParams.get('before') }) });
       }
       if (!action && method === 'PATCH') return json({ conversation: await store.updateConversation(env, owner, id, await input(request)) });
-      if (!action && method === 'DELETE') { await coding.closeCodingSessions(env, owner, { conversationId: id, send }); return json(await store.deleteConversation(env, owner, id)); }
+      if (!action && method === 'DELETE') return json(await store.deleteConversation(env, owner, id));
     }
-    if (path === '/chat' && method === 'POST') {
-      const body = await input(request);
-      if (body.mode !== undefined && storage.schemaVersion < 14) fail('storage_upgrade_required', 'Updating Hive conversation storage. Try again shortly.', 409);
-      const operation = { ...options, owner, request, account, mode: body.mode, repository: body.repository, webSearch: body.webSearch, previousMessageId: body.previousMessageId, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, includeFitness: body.includeFitness === true, allowConversationContext: body.allowConversationContext, weatherLocation: body.weatherLocation, context: body.context || [] };
-      return body.stream === true ? await streamHivePrompt(env, operation, { headers, ctx }) : json(await runHivePrompt(env, operation));
-    }
-    // The browser observes these sessions; its lifetime does not own them.
-    // Do not pass request.signal into the hosted execution lifecycle.
-    const kickCoding = id => {
-      if (ctx?.waitUntil) ctx.waitUntil(coding.progressCodingSetup(env, owner, id, { send }).catch(error => {
-        console.warn(JSON.stringify({ event: 'hive_coding_observation_failed', code: safeFailure(error).code }));
-      }));
-    };
-    if (path === '/coding/inbox' && method === 'GET') return json(await coding.getCodingInbox(env, owner, {
-      filter: url.searchParams.get('filter') ?? 'all', before: url.searchParams.get('before'),
-    }));
-    if (path === '/coding/runs') {
-      if (method === 'GET') return json({ runs: await coding.getCodingRuns(env, owner, url.searchParams.get('conversationId')) });
-      if (method === 'POST') { const run = await coding.startCodingRun(env, owner, await input(request), options); kickCoding(run.id); return json({ run }, 202); }
-    }
-    match = /^\/coding\/runs\/([^/]+)(?:\/(cancel|continue|changes|checks|diff|publish))?$/.exec(path);
-    if (match) {
-      const id = match[1], action = match[2];
-      if (!action && method === 'GET') return json({ run: await coding.advanceCodingRun(env, owner, id, { send }) });
-      if (action === 'cancel' && method === 'POST') return json({ run: await coding.cancelCodingRun(env, owner, id, { send }) });
-      if (action === 'continue' && method === 'POST') { const run = await coding.continueCodingRun(env, owner, id, await input(request), { send }); kickCoding(id); return json({ run }, 202); }
-      if (action === 'changes' && method === 'GET') return json(await coding.codingReview(env, owner, id, { send }));
-      if (action === 'checks' && method === 'GET') return json(await coding.codingChecks(env, owner, id, Number(url.searchParams.get('revision')), options));
-      if (action === 'diff' && method === 'GET') return json(await coding.codingDiff(env, owner, id, url.searchParams.get('path'), url.searchParams.get('revision')));
-      if (action === 'publish' && method === 'POST') {
-        const body = await input(request);
-        await fresh();
-        const verifyIncident = (owner, incident, repository, services) => requireOpenHiveIncident(env, owner, incident, repository, services);
-        return json(await coding.publishCodingRun(env, owner, id, body, { send, verifyIncident }));
-      }
-    }
-    match = /^\/requests\/([^/]+)\/cancel$/.exec(path);
-    if (match && method === 'POST') { await cancelHiveRequest(env, owner, match[1]); return json({ cancelled: true }); }
-    if (path === '/usage' && method === 'GET') return json(await store.usageSummary(env, owner));
-    if (path === '/briefs') {
-      if (method === 'GET') return json({ briefs: await store.listBriefs(env, owner) });
-      if (method === 'POST') return json({ brief: await store.createBrief(env, owner, await input(request)) }, 201);
-    }
+    if (path === '/briefs' && method === 'GET') return json({ briefs: await store.listBriefs(env, owner) });
     match = /^\/briefs\/([^/]+)(?:\/(export))?$/.exec(path);
     if (match) {
       if (method === 'GET') {
@@ -510,61 +326,6 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       }
       if (!match[2] && method === 'DELETE') return json(await store.deleteBrief(env, owner, match[1]));
     }
-    if (path === '/github') {
-      if (method === 'GET') return json(await repository.githubStatus(env, owner));
-      if (method === 'POST') { const body = await input(request, 8192); await fresh(); return json(await repository.connectGithub(env, owner, body.token, options)); }
-      if (method === 'DELETE') { await fresh(); return json(await repository.disconnectGithub(env, owner)); }
-    }
-    if (method === 'GET') {
-      const repo = url.searchParams.get('repository');
-      if (path === '/repositories') return json(await repository.listRepositories(env, owner, options));
-      if (path === '/repositories/tree') return json(await repository.repositoryTree(env, owner, { repository: repo, ref: url.searchParams.get('ref') || undefined }, options));
-      if (path === '/repositories/pulls') return json(await repository.repositoryPulls(env, owner, repo, options));
-      if (path === '/repositories/jobs') return json(await repository.repositoryJobs(env, owner, repo, options));
-      if (path === '/repositories/context') return json({ context: await repository.repositoryContext(env, owner, { repository: repo, kind: url.searchParams.get('kind'), path: url.searchParams.get('path'), ref: url.searchParams.get('ref') || undefined, number: Number(url.searchParams.get('number')), id: Number(url.searchParams.get('id')) }, options) });
-    }
-    if (path === '/patches' && method === 'GET') return json({ patches: await repository.listPatches(env, owner) });
-    if (path === '/patches/prepare' && method === 'POST') return json(await preparePatch(env, owner, await input(request), options), 201);
-    match = /^\/patches\/([^/]+)(?:\/(publish))?$/.exec(path);
-    if (match) {
-      if (!match[2] && method === 'GET') { const patch = await repository.getPatch(env, owner, match[1]); if (!patch) absent(); return json({ patch }); }
-      if (match[2] === 'publish' && method === 'POST') {
-        if ((await input(request)).confirm !== true) fail('confirmation_required', 'Review the patch and confirm creation of its draft pull request.', 409);
-        await fresh();
-        return json(await repository.publishPatch(env, owner, match[1], options));
-      }
-    }
-    if (path === '/tasks') {
-      if (method === 'GET') return json({ tasks: await store.listTasks(env, owner), autonomous: scheduleAvailability(env).available });
-      if (method === 'POST') return json({ task: await store.createTask(env, owner, await input(request)) }, 201);
-      if (['PATCH', 'DELETE'].includes(method)) {
-        const body = await input(request);
-        if (method === 'DELETE') { await store.updateTask(env, owner, body.id, { enabled: false }); return json({ cancelled: true }); }
-        if (body.enabled === true) {
-          if (body.confirm !== true) fail('confirmation_required', 'Confirm recurring API usage before enabling this task.', 409);
-          const availability = scheduleAvailability(env);
-          if (!availability.available) fail('scheduling_unavailable', availability.reason, 503);
-          const allowed = await verifyAdmin(owner);
-          if (allowed === false) fail('administrator_unavailable', 'Administrator access is no longer available for scheduling.', 403);
-          if (allowed !== true) fail('account_unavailable', 'InFlite could not check your account right now. Try again shortly.', 503);
-          if (!(await providerStatus(env, owner)).decryptable) fail('provider_not_configured', 'Save an OpenAI connection before enabling this task.', 409);
-        }
-        return json({ task: await store.updateTask(env, owner, body.id, body) });
-      }
-    }
-    match = /^\/tasks\/([^/]+)\/(runs|run)$/.exec(path);
-    if (match) {
-      if (match[2] === 'runs' && method === 'GET') return json({ runs: await store.taskRuns(env, owner, match[1]) });
-      if (match[2] === 'run' && method === 'POST') {
-        const body = await input(request);
-        if (body.confirm !== true) fail('confirmation_required', 'Confirm this task run and its API usage.', 409);
-        requestIdentifier(body.requestId);
-        const completion = runHiveTask(env, owner, match[1], { requestId: body.requestId, verifyAdmin, execute: args => executeScheduledHive(env, args, { send }) });
-        ctx?.waitUntil?.(completion);
-        return json({ run: await completion });
-      }
-    }
-    if (path === '/stop' && method === 'POST') return json(await store.stopTasks(env, owner));
     if (path === '/evolution') return evolution(request, env, owner, json);
     return json({ error: 'This Hive route or method is unavailable.', code: 'route_not_found' }, 404);
   } catch (error) {

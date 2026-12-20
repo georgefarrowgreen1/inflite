@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "7.6.1";
-export const NEWS = "Hive keeps drafts and sharing choices with the right conversation.";
+export const BUILD = "8.0.1";
+export const NEWS = "Hive now runs only on your device. The Web connection, and the cloud features that depended on it, are gone.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

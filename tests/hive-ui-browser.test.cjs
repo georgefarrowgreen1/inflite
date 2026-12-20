@@ -20,17 +20,13 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 const source = { url: 'https://example.org/research', title: 'Research evidence', start_index: 0, end_index: 14 };
-function repositoryFile(path, extra = {}) { return { kind: 'file', repository: 'fixture/hive', path, ref: 'a'.repeat(40), blobSha: 'b'.repeat(40), mode: '100644', title: path, url: 'https://github.com/fixture/hive/blob/' + 'a'.repeat(40) + '/' + path, ...extra }; }
 const now = 1795500000000;
-function codingRun(extra = {}) { return { id: 'coding-1', conversationId: 'repo', requestId: 'request-1', repository: 'fixture/hive', baseBranch: 'main', baseSha: 'a'.repeat(40), prompt: 'Build the repository improvement', status: 'running', stage: 'inspecting_repository', summary: '', createdAt: now, updatedAt: now, revision: 1, changes: { added: 0, modified: 0, deleted: 0 }, checks: [], activity: [{ type: 'message', label: 'Hive update', detail: 'Reading repository instructions.', source: 'assistant', truncated: false }], budgetUsd: 2, providerRecordedSpendUsd: null, canContinue: false, reviewReady: false, ...extra }; }
-function developerFixture(extra = {}) { return { conversations: [{ id: 'repo', title: 'Repository task', mode: 'developer', repository: 'fixture/hive', created_at: now }], messages: { repo: [] }, ...extra }; }
 function defaultFixture() {
   return {
-    owner: 'owner-a', ready: true, connected: true, scheduling: true, models: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', webSearch: true }, { id: 'fixture-alternate', label: 'Fixture alternate', webSearch: false }], model: 'gpt-6.2-sol', tested: true,
+    owner: 'owner-a', ready: true,
     conversations: [{ id: 'alpha', title: 'Alpha research', mode: 'research', archived: false, created_at: now, updated_at: now }, { id: 'beta', title: 'Beta planning', mode: 'personal', archived: false, created_at: now, updated_at: now }],
     messages: { alpha: [{ id: 'alpha-first', prompt: 'Summarize the evidence', answer: 'Evidence here.\n\n| Finding | Status |\n| --- | --- |\n| Safe rendering | Verified |\n\n```js\nconst secure = true;\n```', status: 'completed', sources: [source], context: [], created_at: now }], beta: [{ id: 'beta-first', prompt: 'Plan a project', answer: 'Only beta content belongs here.', status: 'completed', sources: [], context: [], created_at: now }] },
-    settings: { memoryEnabled: false, memory: 'Owner A private memory', dailyRequestLimit: 20, dailyBudgetUsd: null, timezone: 'Europe/London' },
-    environments: [], environmentsReady: true, tasks: [], briefs: [], patches: [], coding: { ready: true, storageReady: true, message: '' }, codingRuns: [], codingFiles: {}, codingDiffs: {}, requests: [], overrides: new Map(), next: 1, older: null
+    briefs: [], requests: [], overrides: new Map(), next: 1, older: null
   };
 }
 function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
@@ -107,16 +103,14 @@ async function open(options = {}) {
     };
   });
   await context.addInitScript(() => {
-    window.__hiveStream = { owner: 'owner-a', controller: null, request: null, requests: [], cancelled: 0 };
+    // Hive runs on this device. A request to the retired server chat endpoint
+    // is recorded so tests can prove that no message ever leaves this way.
+    window.__hiveStream = { requests: [] };
     const actualFetch = window.fetch.bind(window);
     window.fetch = async (input, options = {}) => {
-      if (new URL(typeof input === 'string' ? input : input.url, location.href).pathname !== '/hive/api/chat') return actualFetch(input, options);
-      const fixture = window.__hiveStream, body = JSON.parse(options.body); fixture.request = body; fixture.requests.push({ body, headers: options.headers });
-      const stream = new ReadableStream({ start(controller) { fixture.controller = controller; }, cancel() { fixture.cancelled++; } });
-      const abort = () => { try { fixture.controller.error(new DOMException('Stopped', 'AbortError')); } catch {} }; options.signal?.addEventListener('abort', abort, { once: true });
-      return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'X-Hive-Owner': fixture.owner } });
+      if (new URL(typeof input === 'string' ? input : input.url, location.href).pathname === '/hive/api/chat') window.__hiveStream.requests.push({ body: options.body, headers: options.headers });
+      return actualFetch(input, options);
     };
-    window.__hiveEmit = (event, data) => window.__hiveStream.controller.enqueue(new TextEncoder().encode('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
     document.addEventListener('securitypolicyviolation', event => { window.__hivePolicyErrors ||= []; window.__hivePolicyErrors.push(event.violatedDirective + ': ' + event.blockedURI); });
   });
   await context.route('**/*', async route => {
@@ -134,103 +128,25 @@ async function open(options = {}) {
     fixture.requests.push({ path, method, body, search: url.search, headers: request.headers() });
     const reply = (data, status = 200, capturedOwner = owner) => route.fulfill({ status, headers: { 'X-Hive-Owner': capturedOwner, 'Cache-Control': 'no-store' }, json: data });
     if (fixture.overrides.has(method + ' ' + path)) return fixture.overrides.get(method + ' ' + path)({ route, reply, body, url, owner });
-    if (path === 'health') return reply({ owner, storage: { ready: fixture.ready, schemaVersion: fixture.ready ? 7 : 5 }, provider: { keySaved: fixture.connected, decryptable: fixture.connected, model: fixture.model, lastSuccessAt: fixture.tested ? now : null, ...fixture.provider }, coding: fixture.coding, environments: { ready: fixture.environmentsReady, storageReady: fixture.environmentsReady }, scheduling: { available: fixture.scheduling }, github: { connected: true, login: 'fixture-owner' }, runs: fixture.runsHealth || { ready: true, backgroundAvailable: false }, thread: fixture.threadHealth });
+    if (path === 'health') return reply({ owner, storage: { ready: fixture.ready, schemaVersion: fixture.ready ? 16 : 5 }, thread: { ready: fixture.ready, receiptsReady: fixture.ready } });
     if (path === 'session') return reply({ owner, available: true, signedIn: true });
-    if (path === 'setup') { fixture.environmentsReady = true; fixture.ready = true; fixture.coding = { ready: true, storageReady: true, message: '' }; return reply({ ready: true, schemaVersion: 7 }); }
-    if (path === 'settings') { if (method === 'PATCH') Object.assign(fixture.settings, body); return reply(fixture.settings); }
-    if (path === 'models') return reply({ models: fixture.models, selected: fixture.model });
-    if (path === 'provider') { if (method === 'POST') { fixture.connected = true; fixture.model = body.model; fixture.tested = false; } else if (method === 'DELETE') fixture.connected = false; return reply({ keySaved: fixture.connected }); }
-    if (path === 'provider/test') { fixture.tested = true; return reply({ ok: true, model: fixture.model, checkedAt: now, usage: {} }); }
-    if (path === 'github') return reply({ connected: method !== 'DELETE' });
-    if (path === 'repositories') return reply({ connected: true, repositories: [{ full_name: 'fixture/hive', private: true }] });
-    if (path === 'context/resolve' && method === 'POST') {
-      const binding = fixture.conversations.find(c => c.id === body.conversationId)?.repository;
-      return reply({ resolution: { status: 'found', repository: body.repository || binding || 'fixture/hive',
-        evidence: body.repository ? 'selection' : binding ? 'binding' : 'only-connected', candidates: [], requested: [] } });
-    }
-    if (path === 'repositories/tree') return reply({ repository: 'fixture/hive', ref: 'a'.repeat(40), files: [{ path: 'src/app.js', sha: 'b'.repeat(40), size: 120 }, { path: 'README.md', sha: 'c'.repeat(40), size: 40 }] });
-    if (path === 'repositories/pulls') return reply({ pulls: [{ number: 12, title: 'Improve Hive', head_sha: 'a'.repeat(40), base_sha: 'b'.repeat(40), url: 'https://github.com/fixture/hive/pull/12' }] });
-    if (path === 'repositories/jobs') return reply({ jobs: [{ id: 44, name: 'Build', status: 'completed', conclusion: 'failure', head_sha: 'a'.repeat(40) }] });
-    if (path === 'repositories/context') return reply({ context: { kind: url.searchParams.get('kind'), repository: 'fixture/hive', path: url.searchParams.get('path') || undefined, ref: url.searchParams.get('ref') || 'a'.repeat(40), title: url.searchParams.get('path') || 'Selected context', text: 'Fixture source content' } });
+    if (path === 'setup') { fixture.ready = true; return reply({ ready: true, schemaVersion: 16 }); }
     if (path === 'conversations') {
       if (method === 'POST') { const conversation = { ...body, id: 'new-' + fixture.next++, created_at: now, updated_at: now, archived: false }; fixture.conversations.unshift(conversation); fixture.messages[conversation.id] = []; return reply({ conversation }, 201); }
       return reply({ conversations: fixture.conversations.filter(c => !!c.archived === (url.searchParams.get('archived') === '1')) });
     }
-    let match = /^conversations\/([^/]+)(?:\/(summary|export))?$/.exec(path);
+    let match = /^conversations\/([^/]+)(?:\/(export))?$/.exec(path);
     if (match) {
       const conversation = fixture.conversations.find(c => c.id === match[1]); if (!conversation) return reply({ code: 'not_found', error: 'Conversation missing.' }, 404);
       if (match[2] === 'export') return route.fulfill({ contentType: 'text/markdown', headers: { 'X-Hive-Owner': owner }, body: '# ' + conversation.title });
-      if (match[2] === 'summary') { conversation.summary = 'A bounded summary of earlier context.'; return reply({ summary: conversation.summary }); }
       if (method === 'PATCH') Object.assign(conversation, body);
       if (method === 'DELETE') { fixture.conversations = fixture.conversations.filter(c => c.id !== conversation.id); return reply({ deleted: true }); }
       if (url.searchParams.has('before')) return reply({ conversation, messages: fixture.older || [], hasMore: false, nextBeforeId: null });
       return reply({ conversation, messages: fixture.messages[conversation.id] || [], hasMore: !!fixture.older, nextBeforeId: fixture.older ? 'alpha-first' : null });
     }
-    if (/^requests\/.+\/cancel$/.test(path)) return reply({ cancelled: true });
-    if (path === 'environments') {
-      if (method === 'POST') { const environment = { ...body, id: 'environment-' + fixture.next++, revision: 1, createdAt: now, updatedAt: now }; fixture.environments.push(environment); return reply({ environment }, 201); }
-      return reply({ environments: fixture.environmentsReady ? fixture.environments : [], ready: fixture.environmentsReady });
-    }
-    const environmentMatch = /^environments\/([^/]+)$/.exec(path);
-    if (environmentMatch) {
-      const environment = fixture.environments.find(item => item.id === environmentMatch[1]);
-      if (!environment) return reply({ code: 'not_found', error: 'Environment missing.' }, 404);
-      if (method === 'DELETE') { fixture.environments = fixture.environments.filter(item => item.id !== environment.id); return reply({ removed: true }); }
-      if (method === 'PATCH') { if (body.expectedRevision != null && body.expectedRevision !== environment.revision) return reply({ code: 'environment_changed', error: 'The environment changed. Reload it before saving.' }, 409); Object.assign(environment, body, { revision: environment.revision + 1 }); }
-      return reply({ environment });
-    }
-    if (path === 'runs' && method === 'GET') {
-      const filter = url.searchParams.get('filter');
-      const items = fixture.codingRuns.filter(run => filter === 'review' ? run.reviewReady : filter === 'active' ? run.status === 'running' : filter === 'finished' ? !run.reviewReady && run.status === 'completed' : true);
-      return reply({ items: items.map(run => ({ ...run, kind: 'coding', title: run.prompt })), next: null });
-    }
-    const timeline = /^runs\/coding\/([^/]+)$/.exec(path);
-    if (timeline && method === 'GET') {
-      const run = fixture.codingRuns.find(item => item.id === timeline[1]);
-      return run ? reply({ run: { ...run, kind: 'coding', title: run.prompt }, events: [], nextAfter: 0, hasMore: false }) : reply({ error: 'Task missing.' }, 404);
-    }
-    if (path === 'coding/inbox') {
-      const filter = url.searchParams.get('filter'), before = url.searchParams.get('before');
-      const rows = fixture.codingRuns.filter(run => {
-        if (filter === 'review') return run.status === 'completed' && run.reviewReady;
-        if (filter === 'active') return run.status === 'running';
-        if (filter === 'finished') return run.status === 'published';
-        return true;
-      });
-      const page = before ? rows.slice(1) : rows.slice(0, 1);
-      return reply({ runs: page.map(run => ({ ...run, title: run.prompt, conversationTitle: fixture.conversations.find(c => c.id === run.conversationId)?.title })), next: !before && rows.length > 1 ? 'fixture-next' : null });
-    }
-    if (path === 'coding/runs') {
-      if (method === 'POST') { const run = codingRun({ id: 'coding-' + fixture.next++, conversationId: body.conversationId, requestId: body.requestId, prompt: body.prompt, status: 'preparing', stage: 'preparing_workspace', ...(body.retryFromRunId ? { retryFromRunId: body.retryFromRunId, environment: { ...fixture.codingRuns.find(item => item.id === body.retryFromRunId)?.environment } } : body.environmentId ? { environment: { ...fixture.environments.find(item => item.id === body.environmentId), profileId: body.environmentId } } : {}) }); fixture.codingRuns.push(run); return reply({ run }, 202); }
-      return reply({ runs: fixture.codingRuns.filter(run => run.conversationId === url.searchParams.get('conversationId')) });
-    }
-    match = /^coding\/runs\/([^/]+)(?:\/(cancel|continue|changes|checks|diff|publish))?$/.exec(path);
-    if (match) {
-      const run = fixture.codingRuns.find(item => item.id === match[1]); if (!run) return reply({ code: 'not_found', error: 'Task missing.' }, 404);
-      if (match[2] === 'cancel') Object.assign(run, { status: 'cancelled', stage: 'cancelled', canContinue: true, finishedAt: now + 100 });
-      if (match[2] === 'continue') Object.assign(run, { status: 'running', stage: 'working', prompt: body.prompt, requestId: body.requestId, revision: run.revision + 1, canContinue: false, reviewReady: false, checks: [] });
-      if (match[2] === 'changes') return reply({ run, files: fixture.codingFiles[run.id] || [], checks: run.checks });
-      if (match[2] === 'checks') return reply({ headSha: run.pullRequest?.headSha || 'a'.repeat(40), headChanged: false, checks: [], url: run.pullRequest?.url + '/checks' });
-      if (match[2] === 'diff') {
-        if (url.searchParams.get('revision') !== String(run.revision)) return reply({ code: 'coding_review_changed', error: 'This task has a newer revision. Refresh the review to see its changes.' }, 409);
-        const path = url.searchParams.get('path');
-        return reply({ path, operation: 'modify', binary: false, diff: fixture.codingDiffs[path] || '- before\n+ after' });
-      }
-      if (match[2] === 'publish') { Object.assign(run, { status: 'published', canContinue: false, pullRequest: { url: 'https://github.com/fixture/hive/pull/42', number: 42 } }); return reply({ run, pullRequest: run.pullRequest }); }
-      return reply({ run });
-    }
-    if (path === 'usage') return reply({ day: '2026-11-24', limits: { dailyRequestLimit: 20, dailyBudgetUsd: 2 }, totals: { requests: 3, completed: 2, failed: 1, pending: 0, inputTokens: 120, outputTokens: 40, estimatedCostUsd: 0.004, unknownCostRequests: 1 }, requests: [] });
-    if (path === 'briefs') { if (method === 'POST') { const message = fixture.messages[body.conversationId]?.find(m => m.id === body.messageId); const brief = { id: 'brief-' + fixture.next++, title: body.title || 'Saved brief', created_at: now, ...message }; fixture.briefs.push(brief); return reply({ brief }, 201); } return reply({ briefs: fixture.briefs }); }
+    if (path === 'briefs') return reply({ briefs: fixture.briefs });
     match = /^briefs\/([^/]+)(?:\/(export))?$/.exec(path);
     if (match) { const brief = fixture.briefs.find(b => b.id === match[1]); if (method === 'DELETE') { fixture.briefs = fixture.briefs.filter(b => b.id !== match[1]); return reply({ deleted: true }); } if (match[2]) return route.fulfill({ contentType: 'text/markdown', headers: { 'X-Hive-Owner': owner }, body: '# ' + brief.title }); return reply({ brief }); }
-    if (path === 'patches') return reply({ patches: fixture.patches });
-    if (path === 'patches/prepare') { const patch = { id: 'patch-' + fixture.next++, title: 'Reviewable change', repository: body.repository, baseSha: 'a'.repeat(40), summary: 'A small proposed change.', status: 'draft', files: [{ path: 'src/app.js', before: 'one', after: 'two', diff: '- one\n+ two' }], testPlan: ['Run the focused checks.'] }; fixture.patches.push(patch); return reply({ patch }, 201); }
-    match = /^patches\/([^/]+)(?:\/(publish))?$/.exec(path);
-    if (match) { const patch = fixture.patches.find(p => p.id === match[1]); if (match[2]) { patch.status = 'published'; patch.url = 'https://github.com/fixture/hive/pull/42'; return reply({ url: patch.url, number: 42 }); } return reply({ patch }); }
-    if (path === 'tasks') { if (method === 'POST') { const task = { ...body, id: 'task-' + fixture.next++, enabled: false }; fixture.tasks.push(task); return reply({ task }, 201); } if (method === 'PATCH') { const task = fixture.tasks.find(t => t.id === body.id); Object.assign(task, body); return reply({ task }); } return reply({ tasks: fixture.tasks, autonomous: fixture.scheduling }); }
-    if (/^tasks\/.+\/runs$/.test(path)) return reply({ runs: [{ id: 'run-fixture', status: 'completed', started_at: now, finished_at: now + 100, result: 'A scheduled result with evidence.', sources: [source], request_id: 'request-fixture' }] });
-    if (/^tasks\/.+\/run$/.test(path)) return reply({ run: { status: 'completed' } });
-    if (path === 'stop') { fixture.tasks.forEach(t => { t.enabled = false; }); return reply({ stopped: true }); }
     return reply({ error: 'Unhandled fixture route: ' + path, code: 'fixture_route_missing' }, 404);
   });
   const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
@@ -254,19 +170,7 @@ async function closeTool(sheet) {
   await sheet.locator('.ifs-head [data-close]').first().click();
   await sheet.waitFor({ state: 'hidden' });
 }
-async function selectRepository(t, repository) {
-  await t.page.locator('#composer-options').click();
-  const context = t.page.getByRole('dialog', { name: 'Conversation context', exact: true });
-  await context.locator('#repository').selectOption(repository);
-  await context.locator('[data-close]').click();
-}
-async function confirmCodingTask(t) {
-  const context = t.page.getByRole('dialog', { name: 'Conversation context', exact: true });
-  if (!await context.isVisible()) await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
-  await context.locator('#start-coding').click();
-}
 async function eventually(check) { let last; for (let i = 0; i < 60; i++) { try { check(); return; } catch (error) { last = error; await new Promise(resolve => setTimeout(resolve, 20)); } } throw last; }
-async function emit(page, event, data) { await page.evaluate(({ event, data }) => window.__hiveEmit(event, data), { event, data }); }
 
 async function fixtureLocation(page) {
   await page.evaluate(() => {
@@ -283,68 +187,6 @@ async function fixtureLocation(page) {
     } });
   });
 }
-
-test('Hive asks for approximate location only for an explicit live weather turn', async () => {
-  const fixture = defaultFixture();
-  fixture.messages.alpha[0].prompt = 'What is the weather today?';
-  fixture.messages.alpha[0].answer = 'Which town or postcode should I use?';
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture });
-  try {
-    const { page } = t;
-    await fixtureLocation(page);
-    const send = page.getByRole('button', { name: 'Send', exact: true });
-    const prompt = page.locator('#prompt');
-    await prompt.fill('My current location');
-    await send.click();
-    await page.getByText('Requesting your approximate location…').waitFor();
-    assert.equal(await send.isDisabled(), true);
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
-    assert.deepEqual(await page.evaluate(() => window.__hiveLocation.options), { enableHighAccuracy: false, maximumAge: 0, timeout: 7000 });
-    await page.evaluate(() => window.__hiveLocation.grant());
-    await page.waitForFunction(() => window.__hiveStream.requests.length === 1);
-    const body = await page.evaluate(() => window.__hiveStream.request);
-    assert.equal(body.prompt, 'My current location');
-    assert.equal(body.previousMessageId, 'alpha-first');
-    assert.deepEqual(body.weatherLocation, { latitude: 52.84, longitude: 1.38 });
-    assert.deepEqual(body.context, []);
-    await emit(page, 'done', { message: { answer: 'The forecast is dry this afternoon.' } });
-
-    await prompt.fill('What is the weather near me now?');
-    await send.click();
-    await page.waitForFunction(() => window.__hiveLocation.calls === 2);
-    await page.evaluate(() => window.__hiveLocation.deny());
-    await page.waitForFunction(() => window.__hiveStream.requests.length === 2);
-    assert.equal(await page.evaluate(() => 'weatherLocation' in window.__hiveStream.request), false);
-    await emit(page, 'done', { message: { answer: 'Enter a town or postcode.' } });
-
-    await prompt.fill('Do not use my current location for this weather question.');
-    await send.click();
-    await page.waitForFunction(() => window.__hiveStream.requests.length === 3);
-    assert.equal(await page.evaluate(() => window.__hiveLocation.calls), 2);
-    assert.equal(await page.evaluate(() => 'weatherLocation' in window.__hiveStream.request), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Hive discards a late weather location after switching conversations', async () => {
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha' });
-  try {
-    const { page } = t;
-    await fixtureLocation(page);
-    const prompt = 'What is the weather around my current location?';
-    await page.locator('#prompt').fill(prompt);
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await page.waitForFunction(() => window.__hiveLocation.calls === 1);
-    await page.evaluate(() => window.fixtureHiveNav.go('/hive/#conversations=beta'));
-    await page.getByRole('heading', { name: 'Beta planning' }).waitFor();
-    await page.evaluate(() => window.__hiveLocation.grant());
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
-    await page.evaluate(() => window.fixtureHiveNav.go('/hive/#conversations=alpha'));
-    await page.waitForFunction(prompt => document.querySelector('#prompt').value === prompt, prompt);
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
 
 function backdrop(locator) {
   return locator.evaluate(node => {
@@ -422,14 +264,14 @@ test('native Hive Liquid Glass uses the shared refractor and removes optics when
     if (mode === 'artwork') await page.waitForFunction(() => document.querySelectorAll('.sky > .ifl-orb-lens').length === 1);
 
     await page.locator('#composer-options').click();
-    const options = page.getByRole('dialog', { name: 'Conversation context', exact: true });
+    const options = page.getByRole('dialog', { name: 'Hive Local', exact: true });
     await options.waitFor();
     await expectLens(page, options, 'sheet');
     await page.emulateMedia({ contrast: 'more' });
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-refractor'));
     assert.equal(await backdrop(options), 'none');
     assert.equal(await lensLayers.count(), 0);
-    await options.getByRole('button', { name: 'Close conversation context' }).click();
+    await options.getByRole('button', { name: 'Close Hive Local' }).click();
     await options.waitFor({ state: 'hidden' });
 
     await page.emulateMedia({ contrast: 'no-preference' });
@@ -492,8 +334,7 @@ test('the Hive wallpaper keeps its full page height and colour when the keyboard
 });
 
 test('native Hive tools keep the conversation visible and group content without nested blur', async () => {
-  const run = codingRun({ status: 'completed', reviewReady: true });
-  const fixture = developerFixture({ codingRuns: [run], environments: [cloudEnvironment()], briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] });
+  const fixture = { briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] };
   const t = await open({ native: true, theme: 'light', fixture });
   try {
     const { page } = t;
@@ -505,7 +346,7 @@ test('native Hive tools keep the conversation visible and group content without 
     assert.equal((await material(starter)).radius, glass.radius);
     await page.evaluate(() => InFliteAppearance.cancelGlassPreview());
 
-    for (const [name, content] of [['inbox', '#inbox-list'], ['environments', '.environment-card'], ['briefs', '.record-open'], ['settings', '.settings-section']]) {
+    for (const [name, content] of [['briefs', '.record-open'], ['local', '#local-tabs']]) {
       const sheet = await openNativeTool(t, name);
       const group = sheet.locator(content).first();
       await group.waitFor();
@@ -518,33 +359,28 @@ test('native Hive tools keep the conversation visible and group content without 
   assert.deepEqual(t.security, []);
 });
 
-test('mobile Hive keeps the draft and exposes history, tasks and environment actions through tools', async () => {
-  const environments = [cloudEnvironment()], run = codingRun({ status: 'completed', reviewReady: true });
-  const t = await open({ native: true, shellLayout: true, wallpaper: true, width: 390, height: 844,
-    mobile: true, fixture: developerFixture({ codingRuns: [run], environments }) });
+test('mobile Hive keeps the draft and exposes history, briefs and Hive Local through tools', async () => {
+  const fixture = { briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] };
+  const t = await open({ native: true, shellLayout: true, wallpaper: true, width: 390, height: 844, mobile: true, fixture });
   try {
     const { page } = t;
-    await page.locator('#prompt').fill('Keep my draft while I look at tasks');
+    await page.locator('#prompt').fill('Keep my draft while I look around');
     await page.getByRole('button', { name: 'Find a conversation', exact: true }).click();
     const history = page.getByRole('dialog', { name: 'Conversations', exact: true });
-    await history.getByRole('button', { name: /Repository task/ }).waitFor();
+    await history.getByRole('button', { name: /Alpha research/ }).waitFor();
     await history.getByRole('button', { name: 'Close conversations' }).click();
     await history.waitFor({ state: 'hidden' });
-    const tasks = await openNativeTool(t, 'inbox');
-    await tasks.getByText(run.prompt, { exact: true }).waitFor();
-    await tasks.getByLabel('Status').selectOption('active');
-    await eventually(() => assert.ok(t.fixture.requests.some(call => call.path === 'runs' && new URLSearchParams(call.search).get('filter') === 'active')));
-    await closeTool(tasks);
-    const cloud = await openNativeTool(t, 'environments');
-    await cloud.getByRole('button', { name: 'Edit Hive development' }).click();
-    await cloud.getByRole('button', { name: 'Archive', exact: true }).click();
-    const confirm = page.getByRole('dialog', { name: 'Confirm action' });
-    await confirm.getByRole('button', { name: 'Cancel' }).click();
-    assert.equal(t.fixture.requests.some(request => request.method === 'DELETE' && request.path.startsWith('environments/')), false);
-    await cloud.getByRole('button', { name: 'Duplicate', exact: true }).click();
-    assert.equal(await cloud.locator('#environment-name').inputValue(), 'Hive development copy');
-    await closeTool(cloud);
-    assert.equal(await page.locator('#prompt').inputValue(), 'Keep my draft while I look at tasks');
+    const briefs = await openNativeTool(t, 'briefs');
+    await briefs.getByRole('button', { name: /Research notes/ }).waitFor();
+    await closeTool(briefs);
+    const local = await openNativeTool(t, 'local');
+    await local.locator('#local-tabs').waitFor();
+    await closeTool(local);
+    const tools = page.getByRole('dialog', { name: 'Hive tools' });
+    await page.locator('#fixture-hive-tools').click();
+    for (const gone of ['inbox', 'environments', 'runs', 'schedules', 'usage', 'settings', 'patches']) assert.equal(await tools.locator('[data-open="' + gone + '"]').count(), 0, gone + ' is not offered');
+    await closeTool(tools);
+    assert.equal(await page.locator('#prompt').inputValue(), 'Keep my draft while I look around');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -564,7 +400,9 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
       assert.ok(text.right <= plus.x + 1 && plus.x + plus.width <= send.x + 1);
       for (const button of [plus, send]) assert.ok(Math.abs(button.y + button.height / 2 - text.center) <= 1,
         'message text, context and Send should share one centreline');
-      assert.ok((await composer.boundingBox()).height <= 56);
+      // The message row stays one line; a setup hint (Hive Local isn't installed here) sits below it.
+      const assistance = await composer.locator('.composer-assistance').evaluate(el => el.getBoundingClientRect().height);
+      assert.ok((await composer.boundingBox()).height - assistance <= 56);
     };
     await checkLine();
     const restingBottom = await bottom();
@@ -627,73 +465,8 @@ test('the mobile Hive composer stays against the keyboard and returns above the 
   } finally { await t.close(); }
 });
 
-test('the mobile native shell keeps Hive scrollable above the dock during a coding task', async () => {
-  const run = codingRun({ status: 'preparing', stage: 'preparing_workspace', activity: [],
-    summary: Array.from({ length: 22 }, (_, i) => `Workspace preparation update ${i + 1}.`).join('\n\n') });
-  const briefs = Array.from({ length: 25 }, (_, i) => ({ id: 'brief-' + i, title: 'Saved brief ' + i, created_at: now }));
-  const t = await open({ native: true, shellLayout: true, width: 390, height: 750, mobile: true, conversation: 'repo', fixture: developerFixture({ codingRuns: [run], briefs }) });
-  try {
-    const { page } = t;
-    await page.locator('.coding-run[open]').waitFor();
-    const composer = page.locator('#composer'), messages = page.locator('#messages');
-    const dock = page.getByRole('navigation', { name: 'Dock' });
-    const dockTop = (await dock.boundingBox()).y;
-    const { y, height } = await composer.boundingBox();
-    assert.ok(y + height < dockTop, `composer bottom ${y + height} overlaps dock top ${dockTop}`);
-    const available = await messages.evaluate(el => el.scrollHeight - el.clientHeight);
-    assert.ok(available > 200, 'the long task must create a scrollable conversation');
-    await messages.evaluate(el => { el.scrollTop = 0; });
-    if (process.env.WEB_UI_BROWSER === 'webkit') {
-      await messages.focus();
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-      await page.keyboard.press('ArrowDown');
-    } else {
-      const feed = await messages.boundingBox();
-      await page.mouse.move(feed.x + feed.width / 2, feed.y + feed.height / 2);
-      await page.mouse.wheel(0, 160);
-    }
-    await page.waitForFunction(() => document.getElementById('messages').scrollTop > 50);
-    assert.equal(await page.evaluate(() => scrollY), 0);
-    // Native keyboard and wheel scrolling can finish after Playwright returns.
-    // Compare the refresh against a settled reader position.
-    const readingPosition = await messages.evaluate(async el => {
-      let previous = el.scrollTop, still = 0;
-      for (let frame = 0; frame < 60; frame++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        const current = el.scrollTop;
-        still = current === previous ? still + 1 : 0;
-        if (still === 5) return current;
-        previous = current;
-      }
-      throw Error("The native scroll did not settle.");
-    });
-    run.summary += '\n\nWorkspace progress was refreshed.';
-    await messages.getByText('Workspace progress was refreshed.').waitFor();
-    assert.ok(Math.abs(await messages.evaluate(el => el.scrollTop) - readingPosition) <= 2, 'task refresh must preserve the scroll position');
-
-    await page.locator('#prompt').fill('Keep this draft');
-    await page.evaluate(() => resizeHiveViewport(420, 18));
-    await page.waitForFunction(() => document.getElementById('composer').getBoundingClientRect().bottom <= 438);
-    assert.equal(await dock.isVisible(), false);
-    await page.locator('#prompt').blur();
-    await page.evaluate(() => resizeHiveViewport(innerHeight));
-    await dock.waitFor();
-    const briefsSheet = await openNativeTool(t, 'briefs');
-    const lastBrief = briefsSheet.getByRole('button', { name: /Saved brief 24/ });
-    await lastBrief.scrollIntoViewIfNeeded();
-    assert.ok(await lastBrief.evaluate(row => {
-      const box = row.getBoundingClientRect(), sheet = row.closest('dialog').getBoundingClientRect();
-      return box.bottom <= sheet.bottom && box.top >= sheet.top;
-    }), 'the last saved brief is reachable');
-    await closeTool(briefsSheet);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
 for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive keeps one conversation surface and restores legacy tool links at ' + width + 'px', async () => {
-  const run = codingRun({ status: 'completed', reviewReady: true });
-  const fixture = developerFixture({ codingRuns: [run], environments: [cloudEnvironment()], briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] });
+  const fixture = { briefs: [{ id: 'research-notes', title: 'Research notes', answer: 'A saved research answer.', sources: [source], created_at: now }] };
   const t = await open({ native: true, width, theme, mobile: width < 721, fixture });
   try {
     const { page } = t;
@@ -704,7 +477,14 @@ for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive
     assert.equal(await page.locator('[role=tablist]:visible, #fixture-nav:visible, #mode:visible, #intent-code:visible, #intent-ask:visible').count(), 0);
     await page.locator('#prompt').fill('Keep this draft');
     await t.screenshot('hive-native-conversation-' + width);
-    for (const [route, panel] of [['tasks', 'inbox'], ['environments', 'environments'], ['briefs', 'briefs'], ['settings', 'settings']]) {
+    // Links saved by earlier releases (Tasks, cloud environments) now open the conversation.
+    for (const route of ['tasks', 'environments']) {
+      await page.evaluate(route => window.fixtureHiveNav.go('/hive/#' + route), route);
+      await page.locator('#conversation-main').waitFor();
+      assert.equal(await page.locator('dialog[open]').count(), 0, route + ' opens no sheet');
+      assert.equal(await page.locator('#prompt').inputValue(), 'Keep this draft');
+    }
+    for (const [route, panel] of [['briefs', 'briefs'], ['settings', 'local']]) {
       await page.evaluate(route => window.fixtureHiveNav.go('/hive/#' + route), route);
       const sheet = page.locator('#' + panel + '-dialog[open]');
       await sheet.waitFor();
@@ -719,9 +499,10 @@ for (const [width, theme] of [[320, 'dark'], [1440, 'light']]) test('native Hive
       assert.equal(await page.locator('#prompt').inputValue(), 'Keep this draft');
     }
     await page.locator('#composer-options').click();
-    const context = page.getByRole('dialog', { name: 'Conversation context' });
-    assert.equal(await context.locator('#mode:visible, #mode-choices:visible, #intent-ask:visible, #intent-code:visible').count(), 0);
-    await closeTool(context);
+    const local = page.getByRole('dialog', { name: 'Hive Local' });
+    await local.waitFor();
+    assert.equal(await page.locator('#mode:visible, #mode-choices:visible, #intent-ask:visible, #intent-code:visible, [data-chat-mode]').count(), 0);
+    await closeTool(local);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -731,7 +512,7 @@ for (const width of [320, 390, 1440]) for (const theme of ['light', 'dark']) tes
   try {
     await t.screenshot('hive-' + width + '-' + theme);
     assert.equal(await t.page.locator('#upgrade-storage').isVisible(), false);
-    assert.match(await t.page.locator('#connection-label').textContent(), /Ready/);
+    assert.match(await t.page.locator('#connection-label').textContent(), /On this device|Turn on Hive Local/);
     const geometry = await t.page.evaluate(() => { const header = document.querySelector('.hive-header').getBoundingClientRect(), composer = document.querySelector('.composer').getBoundingClientRect(), main = document.querySelector('.conversation-main').getBoundingClientRect(); return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, headerBottom: header.bottom, mainTop: main.top, composerBottom: composer.bottom, composerRight: composer.right, composerLeft: composer.left, theme: document.documentElement.dataset.theme }; });
     assert.ok(geometry.scrollWidth <= geometry.width + 1, JSON.stringify(geometry)); assert.ok(geometry.composerBottom <= geometry.height + 1, JSON.stringify(geometry)); assert.ok(geometry.composerLeft >= 0 && geometry.composerRight <= geometry.width + 1, JSON.stringify(geometry)); assert.ok(geometry.mainTop >= geometry.headerBottom - 1, JSON.stringify(geometry)); assert.equal(geometry.theme, theme);
     await openThread(t, 'Alpha research');
@@ -752,11 +533,11 @@ for (const [width, theme] of [[320, 'light'], [1280, 'dark']]) test('strict CSP 
     await openThread(t, 'Alpha research');
     assert.equal(await t.page.locator('.message-content table').count(), 1);
     assert.equal(await t.page.locator('.inline-citation').count(), 1);
-    await openPanel(t, 'settings');
-    await t.page.waitForFunction(() => document.getElementById('model-help').textContent.includes('available to your project'));
-    t.fixture.provider = { setupAvailable: false, lastErrorCode: 'provider_encryption_invalid', error: 'HIVE_ENCRYPTION_KEY must be Base64 encoding of exactly 32 bytes.' };
+    await openPanel(t, 'local');
+    await t.page.locator('#local-tabs').waitFor();
+    t.fixture.ready = false;
     await t.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await t.page.waitForFunction(() => document.getElementById('provider-health').textContent.includes('Base64 encoding of exactly 32 bytes'));
+    await t.page.locator('#connection-label', { hasText: 'Finish setup' }).waitFor();
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
@@ -764,21 +545,6 @@ for (const [width, theme] of [[320, 'light'], [1280, 'dark']]) test('strict CSP 
 
 test('setup runs only when storage requires it, then removes the upgrade action', async () => {
   const t = await open({ fixture: { ready: false } }); try { assert.equal(await t.page.locator('#upgrade-storage').isVisible(), true); await t.page.locator('#upgrade-storage').click(); await t.page.locator('#setup-banner').waitFor({ state: 'hidden' }); assert.equal(t.fixture.requests.filter(r => r.path === 'setup').length, 1); assert.deepEqual(t.errors, []); } finally { await t.close(); }
-});
-
-test('Hive opens a conversation while the secondary workspace requests are pending', async () => {
-  let releaseRepositories;
-  const gate = new Promise(resolve => { releaseRepositories = resolve; });
-  const overrides = new Map([['GET repositories', async ({ reply }) => {
-    await gate; return reply({ repositories: [{ full_name: 'fixture/hive' }] });
-  }]]);
-  const t = await open({ fixture: { overrides } });
-  try {
-    await eventually(() => assert.ok(t.fixture.requests.some(call => call.path === 'repositories')));
-    await openThread(t, 'Alpha research');
-    await t.page.locator('#prompt').fill('Work while repositories load');
-    assert.equal(await t.page.locator('#send').isEnabled(), true);
-  } finally { releaseRepositories(); await t.close(); }
 });
 
 test('a superseded conversation cannot replace a newer selection or its in-progress draft', async () => {
@@ -805,14 +571,15 @@ test('a superseded conversation cannot replace a newer selection or its in-progr
   } finally { release(); await t.close(); }
 });
 
-test('conversation search includes repositories and mode while archive navigation ignores stale results', async () => {
-  const t = await open({ fixture: developerFixture() });
+test('conversation search includes title and mode while archive navigation ignores stale results', async () => {
+  const t = await open();
   let release;
   const gate = new Promise(resolve => { release = resolve; });
-  const task = t.fixture.conversations[0];
+  const task = t.fixture.conversations[1];
   try {
-    await t.page.locator('#conversation-search').fill('developer fixture/hive');
-    await t.page.locator('#conversation-list').getByRole('button', { name: /Repository task/ }).waitFor();
+    await t.page.locator('#conversation-search').fill('personal beta');
+    await t.page.locator('#conversation-list').getByRole('button', { name: /Beta planning/ }).waitFor();
+    assert.equal(await t.page.locator('#conversation-list').getByRole('button', { name: /Alpha research/ }).count(), 0);
     t.fixture.overrides.set('GET conversations', async ({ reply, url }) => {
       if (url.searchParams.get('archived') === '1') {
         await gate;
@@ -824,463 +591,26 @@ test('conversation search includes repositories and mode while archive navigatio
     await t.page.getByText('Loading conversations…', { exact: true }).waitFor();
     await t.page.locator('#show-archived').uncheck();
     release();
-    await t.page.locator('#conversation-list').getByRole('button', { name: /Repository task/ }).waitFor();
+    await t.page.locator('#conversation-list').getByRole('button', { name: /Beta planning/ }).waitFor();
     assert.doesNotMatch(await t.page.locator('#conversation-list').textContent(), /Stale archive/);
   } finally { release(); await t.close(); }
 });
 
-test('live replies keep their text node, respect reading position and format once completed', async () => {
-  const t = await open({ width: 390, height: 720, mobile: true });
-  try {
-    await openThread(t, 'Alpha research');
-    await t.page.locator('#prompt').fill('A long response');
-    await t.page.locator('#send').click();
-    await t.page.waitForFunction(() => !!window.__hiveStream.request);
-    await emit(t.page, 'delta', { text: 'A long response line.\n'.repeat(80) });
-    await t.page.waitForFunction(() => document.querySelector('.streaming-text')?.textContent.length > 1000);
-    await t.page.locator('.streaming-text').evaluate(el => { window.__firstStreamNode = el.firstChild; });
-    await t.page.locator('#messages').evaluate(el => { el.scrollTop = 0; });
-    await t.page.getByRole('button', { name: 'Jump to latest' }).waitFor();
-    await emit(t.page, 'delta', { text: 'Another update.' });
-    await t.page.waitForFunction(() => document.querySelector('.streaming-text')?.textContent.endsWith('Another update.'));
-    assert.equal(await t.page.locator('.streaming-text').evaluate(el => el.firstChild === window.__firstStreamNode), true);
-    assert.equal(await t.page.locator('#messages').evaluate(el => el.scrollTop), 0);
-    await t.page.getByRole('button', { name: 'Jump to latest' }).click();
-    assert.ok(await t.page.locator('#messages').evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop < 3));
-    await emit(t.page, 'done', { message: { answer: '**Formatted** answer.', status: 'completed', sources: [] } });
-    await t.page.getByText('Formatted', { exact: true }).waitFor();
-    assert.equal(await t.page.locator('.streaming-text').count(), 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('stream identity stays with the outgoing conversation after switching threads', async () => {
-  const t = await open(); try {
-    await openThread(t, 'Alpha research'); await t.page.locator('#prompt').fill('A new alpha question'); await t.page.locator('#send').click(); await t.page.waitForFunction(() => !!window.__hiveStream.request);
-    const request = await t.page.evaluate(() => window.__hiveStream.request); assert.equal(request.conversationId, 'alpha');
-    await emit(t.page, 'meta', { conversationId: 'alpha', messageId: 'stream-alpha', requestId: request.requestId }); await emit(t.page, 'delta', { text: 'Private alpha answer ' });
-    await openThread(t, 'Beta planning'); await emit(t.page, 'delta', { text: 'arrives after the switch.' }); await emit(t.page, 'source', { source }); await emit(t.page, 'done', { message: { id: 'stream-alpha', answer: 'Private alpha answer arrives after the switch.', status: 'completed', sources: [source] } });
-    await t.page.locator('#stop-response').waitFor({ state: 'hidden' }); assert.doesNotMatch(await t.page.locator('#messages').textContent(), /Private alpha/); assert.match(await t.page.locator('#messages').textContent(), /Only beta content/);
-    const headers = await t.page.evaluate(() => window.__hiveStream.requests[0].headers); assert.equal(headers['X-Hive-Owner'], 'owner-a'); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Stop preserves partial text and sends cancellation; Retry never silently dispatches', async () => {
-  const t = await open(); try {
-    await openThread(t, 'Alpha research'); await t.page.locator('#prompt').fill('Start an answer'); await t.page.locator('#send').click(); await t.page.waitForFunction(() => !!window.__hiveStream.request); await emit(t.page, 'delta', { text: 'Keep this partial answer.' }); await t.page.locator('#stop-response').click();
-    await t.page.locator('#stop-response').waitFor({ state: 'hidden' }); assert.match(await t.page.locator('#messages').textContent(), /Keep this partial answer/); assert.match(await t.page.locator('#messages').textContent(), /Stopped/);
-    await eventually(() => assert.equal(t.fixture.requests.filter(r => /requests\/.+\/cancel/.test(r.path)).length, 1)); await t.page.getByRole('button', { name: 'Retry', exact: true }).click(); assert.equal(await t.page.locator('#prompt').inputValue(), 'Start an answer'); assert.equal(await t.page.evaluate(() => window.__hiveStream.requests.length), 1); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('an interrupted response checks the saved turn without resending or discarding a new draft', async () => {
-  const t = await open({ native: true, width: 390, mobile: true, conversation: 'alpha' });
-  try {
-    const { page, fixture } = t;
-    const prompt = page.locator('#prompt'), messages = page.locator('#messages');
-    const check = page.getByRole('button', { name: 'Check saved result' });
-    const question = 'What can you access now?', partial = 'Here is what I can access.';
-    await prompt.fill(question);
-    await page.locator('#send').click();
-    await page.waitForFunction(() => !!window.__hiveStream.request);
-    const id = await page.evaluate(() => window.__hiveStream.request.requestId);
-    await emit(page, 'delta', { text: partial });
-    await page.getByText(partial, { exact: true }).waitFor();
-    await page.evaluate(() => window.__hiveStream.controller.error(new TypeError('Load failed')));
-    await check.waitFor();
-    assert.match(await messages.textContent(), /Check the saved result before trying again/);
-    assert.doesNotMatch(await messages.textContent(), /Load failed/);
-    assert.equal(await prompt.inputValue(), '');
-    await prompt.fill('My next question');
-
-    const refreshCount = () => fixture.requests.filter(r => r.path === 'conversations/alpha' && r.method === 'GET').length;
-    const refresh = async () => {
-      const before = refreshCount();
-      await check.click();
-      await eventually(() => assert.ok(refreshCount() > before));
-      await page.locator('#messages[aria-busy=true]').waitFor({ state: 'detached' });
-      assert.match(await messages.textContent(), /Here is what I can access/);
-      assert.equal(await prompt.inputValue(), 'My next question');
-    };
-    await refresh();
-    const saved = { id, prompt: question, answer: '', status: 'running' };
-    fixture.messages.alpha.push(saved);
-    await refresh();
-
-    Object.assign(saved, { answer: 'The saved response is complete.', status: 'completed' });
-    await check.click();
-    await page.getByText('The saved response is complete.', { exact: true }).waitFor();
-    assert.equal(await check.count(), 0);
-    assert.equal(await prompt.inputValue(), 'My next question');
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 1);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('one Hive conversation routes each message independently and shares private context only for its selected turn', async () => {
-  const t = await open({ native: true, width: 390, mobile: true, conversation: 'alpha' });
-  try {
-    const { page } = t;
-    await page.getByRole('heading', { name: 'Alpha research' }).waitFor();
-    const turns = [
-      ['Research the evidence on ocean temperatures with sources.', 'research'],
-      ['Can you explain how the parser in this repository works?', 'developer'],
-      ['How was my heart rate on my last ride?', 'fitness'],
-      ['How was my cadence on my last ride?', 'fitness'],
-      ['Plan my calendar for Wednesday.', 'tasks'],
-      ['What music would suit a picnic?', 'personal'],
-    ];
-    for (const [i, [prompt, mode]] of turns.entries()) {
-      await page.locator('#prompt').fill(prompt);
-      if (i === 1) await selectRepository(t, 'fixture/hive');
-      if (i === 2) {
-        await page.locator('#composer-options').click();
-        const context = page.getByRole('dialog', { name: 'Conversation context' });
-        await context.locator('#fitness-consent').check();
-        await closeTool(context);
-      }
-      await page.locator('#send').click();
-      await page.waitForFunction(n => window.__hiveStream.requests.length === n, i + 1);
-      const body = await page.evaluate(() => window.__hiveStream.request);
-      assert.equal(body.conversationId, 'alpha');
-      assert.equal(body.mode, mode);
-      assert.equal(body.prompt, prompt);
-      assert.equal(body.repository || null, i === 1 ? 'fixture/hive' : null);
-      assert.equal(!!body.includeFitness, i === 2);
-      assert.equal(!!body.webSearch, i === 0);
-      await emit(page, 'meta', { conversationId: 'alpha', messageId: 'turn-' + i, requestId: body.requestId });
-      await emit(page, 'done', { message: { id: 'turn-' + i, mode, answer: 'Sample answer ' + i, status: 'completed' } });
-      await page.locator('#stop-response').waitFor({ state: 'hidden' });
-    }
-    assert.equal(t.fixture.requests.filter(r => r.method === 'POST' && r.path === 'conversations').length, 0);
-    assert.equal(t.fixture.requests.filter(r => r.method === 'POST' && /^(coding|tasks|actions|project-briefs\/confirm)/.test(r.path)).length, 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-const routeRepo = 'fixture/route-planner', otherRouteRepo = 'club/route-planner';
-const repoResolution = (repository, evidence = 'full-name') => ({
-  status: 'found', repository, evidence, candidates: [], requested: [],
-});
-function discoveryFixture(resolveScope) {
-  return { overrides: new Map([
-    ['GET repositories', ({ reply }) => reply({ connected: true, repositories: [routeRepo, otherRouteRepo].map(full_name => ({ full_name, private: true })) })],
-    ['POST context/resolve', resolveScope],
-  ]) };
-}
-
-test('Hive discovers a named repository in the current conversation and waits for explicit task approval', async () => {
-  const t = await open({ native: true, width: 390, height: 844, mobile: true, conversation: 'alpha',
-    fixture: discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) })) });
-  try {
-    const { page, fixture } = t, prompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
-    await page.locator('#prompt').fill(prompt);
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    const review = page.getByRole('dialog', { name: 'Conversation context' });
-    await review.locator('#repository-discovery').getByText(new RegExp(routeRepo)).waitFor();
-    const lookups = fixture.requests.filter(r => r.path === 'context/resolve');
-    assert.ok(lookups.length > 0);
-    for (const lookup of lookups) {
-      assert.equal(lookup.method, 'POST');
-      assert.equal(lookup.headers['x-hive-owner'], fixture.owner);
-      assert.equal(lookup.headers['x-inflite'], '1');
-      assert.equal(lookup.body.prompt, prompt);
-      assert.equal(lookup.body.conversationId, 'alpha');
-    }
-    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
-    assert.equal(runs().length, 0);
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
-    await t.screenshot('hive-discovered-repository');
-    await review.locator('#start-coding').click();
-    await eventually(() => assert.equal(runs().length, 1));
-    assert.equal(runs()[0].body.repository, routeRepo);
-    assert.equal(runs()[0].body.prompt, prompt);
-    assert.equal(runs()[0].body.conversationId, 'alpha');
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Hive asks which repository to use when two names match and choosing a candidate starts no work', async () => {
-  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply, body }) =>
-    reply({ resolution: body.repository ? repoResolution(body.repository, 'selection') :
-      { status: 'ambiguous', repository: null, evidence: null, candidates: [routeRepo, otherRouteRepo], requested: ['route-planner'] } })) });
-  try {
-    const { page, fixture } = t;
-    await page.locator('#prompt').fill('Update the README in the route-planner repository.');
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    const review = page.getByRole('dialog', { name: 'Conversation context' }), discovery = review.locator('#repository-discovery');
-    const choice = discovery.getByRole('button', { name: new RegExp(otherRouteRepo) });
-    await choice.waitFor();
-    assert.equal(await discovery.getByRole('button').count(), 2);
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
-    await choice.click();
-    await page.waitForFunction(() => !document.querySelector('#start-coding').disabled);
-    assert.equal(fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await review.locator('#start-coding').click();
-    await eventually(() => assert.equal(fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST')?.body.repository, otherRouteRepo));
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('a late repository lookup cannot replace a newer review or authorize a coding run', async () => {
-  let release, finish, waiting = false;
-  const gate = new Promise(resolve => { release = resolve; });
-  const oldRequestFinished = new Promise(resolve => { finish = resolve; });
-  const oldPrompt = 'Fix the elevation calculation in the fixture/route-planner repository.';
-  const newPrompt = 'Fix the elevation calculation in the club/route-planner repository.';
-  const t = await open({ native: true, mobile: true, width: 390, fixture: discoveryFixture(async ({ reply, body }) => {
-    if (body.prompt === oldPrompt) {
-      waiting = true;
-      await gate;
-      try { return await reply({ resolution: repoResolution(routeRepo) }); } finally { finish(); }
-    }
-    return reply({ resolution: repoResolution(otherRouteRepo) });
-  }) });
-  try {
-    const { page, fixture } = t;
-    const review = page.getByRole('dialog', { name: 'Conversation context' });
-    await page.locator('#prompt').fill(oldPrompt);
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await eventually(() => assert.equal(waiting, true));
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    await closeTool(review);
-    await page.locator('#prompt').fill(newPrompt);
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await review.locator('#repository-discovery').getByText(new RegExp(otherRouteRepo)).waitFor();
-    release();
-    await oldRequestFinished;
-    assert.match(await review.locator('#repository-discovery-status').textContent(), new RegExp(otherRouteRepo));
-    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
-    await review.locator('#start-coding').click();
-    await eventually(() => {
-      const runs = fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
-      assert.equal(runs.length, 1);
-      assert.equal(runs[0].body.repository, otherRouteRepo);
-      assert.equal(runs[0].body.prompt, newPrompt);
-    });
-    assert.deepEqual(t.errors, []);
-  } finally { release(); await t.close(); }
-});
-
-test('a conversation linked to a repository rejects a conflicting discovery and can review a corrected prompt', async () => {
-  const conflicting = 'Fix the elevation calculation in the club/route-planner repository.';
-  const corrected = 'Fix the elevation calculation in the fixture/route-planner repository.';
-  const fixtureData = discoveryFixture(({ reply, body }) => reply({ resolution: body.prompt === conflicting
-    ? { status: 'ambiguous', repository: null, evidence: 'binding-conflict', candidates: [routeRepo, otherRouteRepo], requested: [otherRouteRepo] }
-    : repoResolution(routeRepo, 'binding') }));
-  fixtureData.conversations = [{ id: 'bound', title: 'Pinned work', mode: 'developer', repository: routeRepo, created_at: now }];
-  fixtureData.messages = { bound: [] };
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'bound', fixture: fixtureData });
-  try {
-    const { page, fixture } = t, review = page.getByRole('dialog', { name: 'Conversation context' });
-    await page.locator('#prompt').fill(conflicting);
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
-    assert.equal(await review.locator('#repository-discovery button').count(), 0);
-    assert.equal(await review.locator('#repository').isDisabled(), true);
-    assert.equal(await review.locator('#repository').inputValue(), routeRepo);
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    await closeTool(review);
-    await page.locator('#prompt').fill(corrected);
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await review.locator('#repository-discovery-status').getByText(/Found repository/).waitFor();
-    const runs = () => fixture.requests.filter(r => r.method === 'POST' && r.path === 'coding/runs');
-    assert.equal(runs().length, 0);
-    await review.locator('#start-coding').click();
-    await eventually(() => assert.equal(runs().length, 1));
-    assert.equal(runs()[0].body.conversationId, 'bound');
-    assert.equal(runs()[0].body.repository, routeRepo);
-    assert.equal(runs()[0].body.prompt, corrected);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('a prompt naming multiple repositories must be narrowed before a task can start', async () => {
-  const t = await open({ native: true, mobile: true, width: 320, fixture: discoveryFixture(({ reply }) =>
-    reply({ resolution: { status: 'ambiguous', repository: null, evidence: 'full-name', candidates: [routeRepo, otherRouteRepo], requested: [routeRepo, otherRouteRepo] } })) });
-  try {
-    const { page, fixture } = t;
-    await page.locator('#prompt').fill('Fix the README in fixture/route-planner and club/route-planner.');
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    const review = page.getByRole('dialog', { name: 'Conversation context' });
-    await review.locator('#repository-discovery-status').getByText(/name one repository/i).waitFor();
-    assert.equal(await review.locator('#repository-discovery button').count(), 0);
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('repository lookup failure and an unverified repository keep the task waiting for review', async () => {
-  let attempts = 0;
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture: discoveryFixture(({ reply }) => {
-    if (++attempts === 1) return reply({ code: 'github_access_or_rate_limit', error: 'Repository access needs attention.' }, 403);
-    return reply({ resolution: { status: 'missing', repository: null, evidence: 'full-name', candidates: [], requested: [routeRepo] } });
-  }) });
-  try {
-    const { page, fixture } = t;
-    await page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    const review = page.getByRole('dialog', { name: 'Conversation context' });
-    await review.getByRole('button', { name: 'Try again' }).waitFor();
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    await review.getByRole('button', { name: 'Try again' }).click();
-    await review.locator('#repository-discovery-status').getByText(/verify the repository/i).waitFor();
-    assert.equal(await review.locator('#start-coding').isDisabled(), true);
-    assert.equal(attempts, 2);
-    assert.equal(fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
-    assert.equal(await page.evaluate(() => window.__hiveStream.requests.length), 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Hive identifies which repository and named private source were used in distinct conversation turns', async () => {
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha' });
-  try {
-    const { page, fixture } = t;
-    const noteUrl = 'https://inflite.ai/notes/#item=' + 'a'.repeat(32);
-    const turns = [
-      { prompt: 'Why is the elevation gain rounded in the route-planner repository?', mode: 'developer', label: 'Repository · ' + routeRepo, message: { repository: routeRepo } },
-      { prompt: 'Summarize my note titled Launch plan.', label: 'Notes · Launch plan', message: { context: [{ kind: 'app_source', app: 'notes', title: 'Launch plan' }], sources: [{ title: 'Launch plan', url: noteUrl }] } },
-    ];
-    for (const [i, turn] of turns.entries()) {
-      await page.locator('#prompt').fill(turn.prompt);
-      await page.getByRole('button', { name: 'Send', exact: true }).click();
-      await page.waitForFunction(n => window.__hiveStream.requests.length === n, i + 1);
-      const body = await page.evaluate(() => window.__hiveStream.request);
-      assert.equal(body.conversationId, 'alpha');
-      assert.equal(body.prompt, turn.prompt);
-      if (turn.mode) assert.equal(body.mode, turn.mode);
-      assert.equal(!!body.repository, false);
-      assert.deepEqual(body.context, []);
-      assert.equal(!!body.includeFitness, false);
-      await emit(page, 'meta', { conversationId: 'alpha', messageId: 'scoped-' + i, requestId: body.requestId });
-      await emit(page, 'done', { message: { id: 'scoped-' + i, status: 'completed', answer: 'Here is the answer.', ...turn.message } });
-      const answer = page.locator('#messages .turn').last();
-      await answer.locator('[aria-label="Context used for this response"]').getByText(turn.label, { exact: true }).waitFor();
-      assert.equal(await answer.locator('.context-chip').count(), 1);
-      if (i === 1) assert.equal(await answer.getByRole('link', { name: /Launch plan/ }).getAttribute('href'), noteUrl);
-    }
-    assert.equal(fixture.requests.some(r => r.method === 'POST' && /^(coding|tasks|actions)\//.test(r.path)), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('automatic conversation sources link through the shell and reuse can be declined for one message', async () => {
-  const t = await open({ conversation: 'alpha', native: true, width: 390, height: 844, mobile: true });
-  const { page } = t;
-  try {
-    await page.locator('#prompt').fill('Based on that, what is worth planning for?');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await page.waitForFunction(() => window.__hiveStream.requests.length === 1);
-    const used = { kind: 'conversation_context', domain: 'weather', conversationId: 'beta', messageId: 'beta-first', title: 'Weekend forecast', url: '/hive/#conversations=beta', revision: now, automatic: true };
-    await emit(page, 'done', { message: { status: 'completed', answer: 'Here is what the forecast said.', context: [used, { ...used, title: 'Other origin', url: 'https://example.org/hive/#conversations=beta' }] } });
-    await page.getByText('Context used', { exact: true }).click();
-    const sourceLink = page.getByRole('link', { name: /Weekend forecast/ });
-    assert.equal(await sourceLink.getAttribute('href'), '/hive/#conversations=beta');
-    assert.equal(await page.getByRole('link', { name: /Other origin/ }).count(), 0);
-    await t.screenshot('hive-context-used');
-    await page.getByRole('button', { name: 'Conversation context', exact: true }).click();
-    await page.getByRole('checkbox', { name: 'Use matching conversations' }).uncheck();
-    await page.getByRole('button', { name: 'Close conversation context' }).click();
-    await page.getByRole('button', { name: 'Conversation context, reuse off' }).waitFor();
-    await page.locator('#prompt').fill('Could you suggest a different approach?');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await page.waitForFunction(() => window.__hiveStream.requests.length === 2);
-    assert.equal(await page.evaluate(() => window.__hiveStream.request.allowConversationContext), false);
-    await emit(page, 'done', { message: { status: 'completed', answer: 'Here is another approach.' } });
-    await page.getByRole('button', { name: 'Conversation context', exact: true }).waitFor();
-    await sourceLink.click();
-    await page.getByText('Only beta content belongs here.', { exact: true }).waitFor();
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('conversation snapshot resumes background work and applies its saved answer in place', async () => {
-  let finished = false;
-  const conversation = { id: 'alpha', title: 'Alpha research', mode: 'personal' };
-  const run = { id: 'run-alpha', kind: 'background', title: 'Find Sunday window', status: 'running', revision: 1, active: true };
-  const runEntry = next => ({ kind: 'background', id: run.id, createdAt: now, run: next });
-  const { page, fixture, errors, close } = await open({
-    conversation: 'alpha', native: true,
-    fixture: { threadHealth: { ready: true }, overrides: new Map([['GET conversations/alpha/thread', ({ url, reply }) => {
-      if (!url.searchParams.has('after')) return reply({ version: 1, conversation, entries: [runEntry(run)], cursor: 'saved-cursor', hasEarlier: false });
-      if (!finished) return reply({ version: 1, changes: [], cursor: 'saved-cursor', hasMore: false });
-      const updated = runEntry({ ...run, revision: 2, status: 'completed', active: false });
-      const message = { id: 'saved-answer', prompt: 'Find Sunday window', answer: 'Sunday looks drier.', status: 'completed', created_at: now, updated_at: now };
-      return reply({ version: 1, cursor: 'finished-cursor', hasMore: false, changes: [
-        { kind: 'background', id: run.id, operation: 'upsert', entry: updated },
-        { kind: 'answer', id: message.id, operation: 'upsert', entry: { kind: 'answer', id: message.id, message } },
-      ] });
-    }]]) },
-  });
-  try {
-    await page.getByRole('button', { name: 'Find Sunday window Working' }).waitFor();
-    finished = true;
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.getByText('Sunday looks drier.', { exact: true }).waitFor({ timeout: 10000 });
-    await page.getByRole('button', { name: 'Find Sunday window Completed' }).waitFor();
-    assert.equal(await page.locator('#thread-runs button').count(), 1);
-    assert.equal(fixture.requests.some(request => request.path === 'conversations/alpha/thread' && request.search === '?after=saved-cursor'), true);
-    assert.deepEqual(errors, []);
-  } finally { await close(); }
-});
-
-test('saved history retains safe formatting, sources, pagination and explicit briefs', async () => {
-  const t = await open({ fixture: { older: [{ id: 'older-first', prompt: 'Older question', answer: 'Older answer', status: 'completed', sources: [], context: [] }] } }); try {
+test('saved history retains safe formatting, sources, pagination and saved briefs', async () => {
+  const briefs = [{ id: 'brief-1', title: 'Saved brief', created_at: now, prompt: 'Summarize the evidence', answer: 'Evidence here.', sources: [source] }];
+  const t = await open({ fixture: { briefs, older: [{ id: 'older-first', prompt: 'Older question', answer: 'Older answer', status: 'completed', sources: [], context: [] }] } }); try {
     t.fixture.messages.alpha[0].answer += '\n\n<script>window.__injected=true</script>\n\n[unsafe](javascript:alert(1))'; await openThread(t, 'Alpha research');
     await t.page.locator('#load-older-messages').click(); await t.page.locator('#older-history').waitFor({ state: 'hidden' }); assert.equal(await t.page.locator('.turn').count(), 2); assert.match(await t.page.locator('#messages').textContent(), /Older answer/); assert.equal(await t.page.evaluate(() => !!window.__injected), false); assert.equal(await t.page.locator('#messages script, #messages img, #messages a[href^="javascript:"]').count(), 0);
-    await t.page.locator('.turn').last().getByRole('button', { name: 'Save as brief' }).click(); await eventually(() => assert.equal(t.fixture.briefs.length, 1)); await openPanel(t, 'briefs'); await t.page.locator('#briefs-list .record-open').click(); await t.page.locator('#brief-detail .source-list a').waitFor(); assert.match(await t.page.locator('#brief-detail').textContent(), /Research evidence/); assert.deepEqual(t.errors, []);
+    assert.equal(await t.page.getByRole('button', { name: 'Save as brief' }).count(), 0); await openPanel(t, 'briefs'); await t.page.locator('#briefs-list .record-open').click(); await t.page.locator('#brief-detail .source-list a').waitFor(); assert.match(await t.page.locator('#brief-detail').textContent(), /Research evidence/); assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
-});
-
-test('model changes reuse the saved key and real test status is separate from key storage', async () => {
-  const t = await open(); try {
-    await openPanel(t, 'settings'); await t.page.locator('#provider-model option[value="fixture-alternate"]').waitFor({ state: 'attached' }); await t.page.locator('#provider-model').selectOption('fixture-alternate'); await t.page.locator('#save-provider').click();
-    await eventually(() => { const call = t.fixture.requests.find(r => r.path === 'provider' && r.method === 'POST'); assert.deepEqual(call.body, { model: 'fixture-alternate' }); });
-    await t.page.waitForFunction(() => document.getElementById('connection-label').textContent.includes('Key saved')); assert.doesNotMatch(await t.page.locator('#connection-label').textContent(), /Ready/);
-    await t.page.locator('#provider-key').fill('sk-fixture-secret-only'); await t.page.locator('#save-provider').click(); await t.page.waitForFunction(() => document.getElementById('provider-key').value === '');
-    assert.equal(await t.page.evaluate(() => document.documentElement.outerHTML.includes('sk-fixture-secret-only')), false); assert.equal(await t.page.evaluate(() => Object.values(localStorage).some(v => v.includes('sk-fixture-secret-only'))), false);
-    await t.page.locator('#test-provider').click(); await t.page.waitForFunction(() => document.getElementById('connection-label').textContent.includes('Ready')); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('invalid encryption health displays its safe configuration recovery message', async () => {
-  const error = 'HIVE_ENCRYPTION_KEY must be Base64 encoding of exactly 32 bytes.';
-  const t = await open({ width: 390, height: 844, mobile: true, fixture: { connected: false, tested: false, provider: { setupAvailable: false, lastErrorCode: 'provider_encryption_invalid', error } } });
-  try {
-    assert.match(await t.page.locator('#connection-label').textContent(), /Connection needs attention/);
-    await openPanel(t, 'settings');
-    assert.match(await t.page.locator('#provider-health').textContent(), /HIVE_ENCRYPTION_KEY must be Base64 encoding of exactly 32 bytes\./);
-    assert.doesNotMatch(await t.page.locator('#provider-health').textContent(), /provider encryption invalid/);
-    assert.equal(await t.page.locator('#test-provider').isDisabled(), true);
-    await t.screenshot('hive-encryption-recovery-mobile');
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('saved unavailable and custom models retain their availability and verification notices', async () => {
-  for (const unavailable of [true, false]) {
-    const id = unavailable ? 'saved-missing' : 'saved-custom';
-    const note = unavailable ? 'The saved model is not listed for this project. Reconnect with an available model.' : 'Saved custom model. Responses and workspace capabilities still need a successful connection test.';
-    const t = await open({ fixture: { model: id, models: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', available: true, capabilitiesVerified: true }, { id, label: id, available: !unavailable, capabilitiesVerified: false, note }] } });
-    try {
-      await openPanel(t, 'settings'); await t.page.waitForFunction(note => document.getElementById('model-help').textContent === note, note);
-      // Playwright's isDisabled follows the enclosing label to its select.
-      // Inspect the option itself so availability is tested independently.
-      const option = t.page.locator('#provider-model option[value="' + id + '"]'); assert.equal(await option.evaluate(el => el.disabled), unavailable); assert.match(await option.textContent(), unavailable ? /unavailable/ : /capabilities unverified/);
-      await t.page.locator('#provider-model').selectOption('gpt-6.2-sol'); assert.match(await t.page.locator('#model-help').textContent(), /available to your project/); assert.deepEqual(t.errors, []);
-    } finally { await t.close(); }
-  }
 });
 
 test('resource permission errors keep the workspace, session failures clear all private state', async () => {
   const t = await open(); try {
-    await openThread(t, 'Alpha research'); t.fixture.overrides.set('GET models', ({ reply }) => reply({ code: 'github_access_or_rate_limit', error: 'Repository access needs attention.' }, 403)); await openPanel(t, 'settings');
-    await t.page.waitForFunction(() => document.getElementById('toast').textContent.includes('access needs attention')); assert.equal(await t.page.evaluate(() => document.body.classList.contains('session-check')), false); await t.page.locator('#settings-dialog [data-close]').click(); assert.match(await t.page.locator('#messages').textContent(), /Evidence here/);
+    await openThread(t, 'Alpha research'); t.fixture.overrides.set('GET briefs', ({ reply }) => reply({ code: 'forbidden', error: 'Briefs access needs attention.' }, 403)); await openPanel(t, 'briefs');
+    await t.page.waitForFunction(() => document.getElementById('briefs-list').textContent.includes('access needs attention')); assert.equal(await t.page.evaluate(() => document.body.classList.contains('session-check')), false); await t.page.locator('#briefs-dialog [data-close]').click(); assert.match(await t.page.locator('#messages').textContent(), /Evidence here/);
     t.fixture.overrides.set('GET health', ({ reply }) => reply({ code: 'sign_in_required', error: 'Sign in to continue.' }, 401)); await t.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await t.page.waitForFunction(() => document.body.classList.contains('session-check') && document.getElementById('messages').children.length === 0); assert.equal(await t.page.locator('#memory-text').inputValue(), ''); assert.equal(await t.page.locator('#prompt').inputValue(), ''); assert.equal(await t.page.locator('#conversation-list').textContent(), ''); assert.match(await t.page.locator('#session-notice').textContent(), /Sign in/); assert.deepEqual(t.errors, []);
+    await t.page.waitForFunction(() => document.body.classList.contains('session-check') && document.getElementById('messages').children.length === 0); assert.equal(await t.page.locator('#prompt').inputValue(), ''); assert.equal(await t.page.locator('#conversation-list').textContent(), ''); assert.match(await t.page.locator('#session-notice').textContent(), /Sign in/); assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
 
@@ -1305,49 +635,6 @@ test('a session change cancels an in-progress private export', async () => {
     t.fixture.overrides.set('GET health',({reply})=>reply({code:'sign_in_required',error:'Sign in to continue.'},401));
     await t.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await t.page.waitForFunction(()=>window.exportAborted&&document.getElementById('messages').children.length===0);
-    assert.deepEqual(t.errors,[]);
-  } finally {await t.close();}
-});
-
-test('reopening native settings preserves the edited field and refreshes untouched preferences',async()=>{
-  const t=await open({native:true,mobile:true,width:390});
-  try {
-    const first=await openNativeTool(t,'settings');
-    const memory=first.locator('#memory-text');
-    await t.page.waitForFunction(()=>document.getElementById('memory-text').value==='Owner A private memory');
-    await memory.fill('Unsaved preference');
-    await closeTool(first);
-    t.fixture.settings.timezone='Europe/Paris';
-    const reopened=await openNativeTool(t,'settings');
-    await t.page.waitForFunction(()=>document.getElementById('default-timezone').value==='Europe/Paris');
-    assert.equal(await reopened.locator('#memory-text').inputValue(),'Unsaved preference');
-    assert.equal(t.fixture.requests.some(r=>r.path==='settings'&&r.method==='PATCH'),false);
-    assert.deepEqual(t.errors,[]);
-  } finally {await t.close();}
-});
-
-test('saving a budget preserves memory cleared in another tab and clearing memory keeps pending edits',async()=>{
-  const t=await open();
-  try {
-    await openPanel(t,'settings');
-    const memory=t.page.locator('#memory-text'),save=t.page.getByRole('button',{name:'Save preferences'});
-    await t.page.waitForFunction(()=>document.getElementById('memory-text').value==='Owner A private memory');
-    t.fixture.settings.memory=''; t.fixture.settings.memoryEnabled=false;
-    await t.page.locator('#daily-budget').fill('2');
-    await save.click();
-    await t.page.waitForFunction(()=>document.getElementById('preferences-feedback').textContent==='Preferences saved.');
-    assert.equal(await memory.inputValue(),'');
-    assert.deepEqual(t.fixture.requests.filter(r=>r.path==='settings'&&r.method==='PATCH').map(r=>r.body),[{dailyBudgetUsd:2}]);
-    await t.page.locator('#default-timezone').fill('Europe/Paris');
-    await memory.fill('Discard this draft context');
-    t.page.once('dialog',dialog=>dialog.accept());
-    await t.page.locator('#clear-memory').click();
-    await t.page.waitForFunction(()=>document.getElementById('preferences-feedback').textContent.includes('cleared'));
-    assert.equal(await memory.inputValue(),'');
-    assert.equal(await t.page.locator('#default-timezone').inputValue(),'Europe/Paris');
-    await save.click();
-    await eventually(()=>assert.equal(t.fixture.settings.timezone,'Europe/Paris'));
-    assert.deepEqual(t.fixture.requests.filter(r=>r.path==='settings'&&r.method==='PATCH').at(-1).body,{timezone:'Europe/Paris'});
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
 });
@@ -1393,510 +680,12 @@ test('account switching drops late private responses and starts the new account 
   const t = await open(); let release; try {
     await openThread(t, 'Alpha research'); await t.page.locator('#prompt').fill('Unsent private alpha draft');
     const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('GET settings', async ({ reply, owner }) => { if (!held) { held = true; t.fixture.overrides.delete('GET settings'); await delayed; try { return await reply({ memoryEnabled: true, memory: 'LATE OWNER A PRIVATE DATA', dailyRequestLimit: 20, timezone: 'UTC' }, 200, owner); } catch { return; } } });
-    await openPanel(t, 'settings'); await eventually(() => assert.equal(held, true)); t.fixture.owner = 'owner-b'; t.fixture.settings = { memoryEnabled: false, memory: '', dailyRequestLimit: 20, timezone: 'UTC' }; t.fixture.conversations = []; t.fixture.messages = {};
+    t.fixture.overrides.set('GET briefs', async ({ reply, owner }) => { if (!held) { held = true; t.fixture.overrides.delete('GET briefs'); await delayed; try { return await reply({ briefs: [{ id: 'late-brief', title: 'LATE OWNER A PRIVATE DATA', created_at: now }] }, 200, owner); } catch { return; } } });
+    await openPanel(t, 'briefs'); await eventually(() => assert.equal(held, true)); t.fixture.owner = 'owner-b'; t.fixture.briefs = []; t.fixture.conversations = []; t.fixture.messages = {};
     await t.page.evaluate(() => window.dispatchEvent(new Event('focus'))); await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('conversation-title').textContent === 'New conversation'); release();
-    await t.page.waitForTimeout(40); assert.equal(await t.page.locator('#prompt').inputValue(), ''); assert.equal(await t.page.locator('#memory-text').inputValue(), ''); assert.doesNotMatch(await t.page.locator('body').textContent(), /LATE OWNER A|Alpha research|Unsent private/); assert.equal(new URL(t.page.url()).searchParams.has('conversation'), false); assert.deepEqual(t.errors, []);
+    await t.page.waitForTimeout(40); assert.equal(await t.page.locator('#prompt').inputValue(), ''); assert.doesNotMatch(await t.page.locator('body').textContent(), /LATE OWNER A|Alpha research|Unsent private/); assert.equal(new URL(t.page.url()).searchParams.has('conversation'), false); assert.deepEqual(t.errors, []);
   } finally { release?.(); await t.close(); }
 });
-
-test('Send explores a repository without manual sources and Work on task starts independently', async () => {
-  const t = await open({ width: 320, height: 844, mobile: true }); try {
-    await selectRepository(t, 'fixture/hive');
-    await t.page.locator('#composer-options').click();
-    assert.equal(await t.page.locator('#repository').isVisible(), true);
-    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/hive');
-    assert.equal(await t.page.locator('#repository-note').isVisible(), false);
-    assert.equal(await t.page.getByRole('button', { name: /Add specific sources/ }).isVisible(), true);
-    await t.page.locator('#task-options-dialog [data-close]').click();
-    const geometry = await t.page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth, composer: document.getElementById('composer').getBoundingClientRect().toJSON(), height: innerHeight }));
-    assert.ok(geometry.scrollWidth <= geometry.width + 1 && geometry.composer.bottom <= geometry.height + 1, JSON.stringify(geometry));
-    assert.ok(geometry.composer.height <= 190, JSON.stringify(geometry));
-    await t.page.locator('#prompt').fill('Explain the source code in this repository'); await t.page.locator('#send').click();
-    await t.page.waitForFunction(() => !!window.__hiveStream.request);
-    const request = await t.page.evaluate(() => window.__hiveStream.request), created = t.fixture.requests.find(r => r.path === 'conversations' && r.method === 'POST');
-    assert.equal(request.prompt, 'Explain the source code in this repository'); assert.equal(request.mode, 'developer'); assert.equal(request.repository, 'fixture/hive'); assert.deepEqual(request.context, []);
-    assert.equal(created.body.mode, 'developer'); assert.equal(created.body.repository, 'fixture/hive');
-    assert.equal(t.fixture.requests.some(r => ['repositories/tree', 'repositories/context'].includes(r.path)), false);
-    assert.equal(await t.page.locator('#context-dialog').isVisible(), false);
-    await emit(t.page, 'status', { stage: 'reading_repository' });
-    await t.page.waitForFunction(() => document.getElementById('conversation-status').textContent === 'Reading repository…');
-    const files = [repositoryFile('README.md'), repositoryFile('src/app.js')];
-    await emit(t.page, 'source', { source: files[1] });
-    await emit(t.page, 'done', { message: { status: 'completed', answer: 'I have inspected fixture/hive and its application entry point.', context: [...files, repositoryFile('foreign.js', { repository: 'fixture/other' }), repositoryFile('.github/workflows/deploy.yml'), repositoryFile('symlink.js', { mode: '120000' })], sources: files } });
-    await t.page.locator('#stop-response').waitFor({ state: 'hidden' });
-    assert.match(await t.page.locator('[aria-label="Context used for this response"]').textContent(), /README\.md.*aaaaaaaaaaaa.*src\/app\.js/s);
-    assert.equal(await t.page.locator('.source-list a[href="' + files[1].url + '"]').count(), 1);
-    assert.equal(await t.page.locator('#attached-context').textContent(), '');
-    const fix = 'Fix the application entry point in this repository';
-    await t.page.locator('#prompt').fill(fix);
-    await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
-    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await t.page.getByRole('button', { name: 'Discuss in chat', exact: true }).click();
-    await t.page.waitForFunction(() => window.__hiveStream.requests.length === 2);
-    const discussion = await t.page.evaluate(() => window.__hiveStream.request);
-    assert.deepEqual([discussion.conversationId, discussion.mode, discussion.prompt], [request.conversationId, 'developer', fix]);
-    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await emit(t.page, 'done', { message: { status: 'completed', answer: 'The repository entry point needs an import change.', context: [], sources: [] } });
-    await t.page.locator('#stop-response').waitFor({ state: 'hidden' });
-    await t.page.locator('#prompt').fill(fix);
-    await confirmCodingTask(t);
-    await t.page.locator('.coding-run').waitFor();
-    const started = t.fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST');
-    assert.equal(started.body.prompt, 'Fix the application entry point in this repository'); assert.equal(started.body.conversationId, request.conversationId);
-    assert.equal(started.body.repository, 'fixture/hive');
-    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'repository', 'requestId']);
-    assert.equal(t.fixture.requests.filter(r => /\/publish$/.test(r.path)).length, 0);
-    assert.equal(t.fixture.requests.some(r => r.path === 'patches/prepare'), false); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-for (const includeExplicit of [false, true]) test('Retry refreshes automatic repository context' + (includeExplicit ? ' while retaining explicit sources' : ' without manual sources'), async () => {
-  const automatic = Array.from({ length: 8 }, (_, i) => repositoryFile('src/read-' + i + '.js', { automatic: true }));
-  const explicit = includeExplicit ? [repositoryFile('docs/pinned.md')] : [];
-  const t = await open({ fixture: { conversations: [{ id: 'repo', title: 'Repository investigation', mode: 'developer', repository: 'fixture/hive', created_at: now }], messages: { repo: [
-    { id: 'interrupted', status: 'incomplete', prompt: 'Investigate this repository', answer: 'Partial findings.', context: [...explicit, ...automatic], sources: [] }
-  ] } } });
-  try {
-    await openThread(t, 'Repository investigation'); await t.page.getByRole('button', { name: 'Retry', exact: true }).click();
-    assert.equal(await t.page.locator('#prompt').inputValue(), 'Investigate this repository');
-    assert.equal(await t.page.locator('#attached-context .context-chip').count(), explicit.length);
-    assert.doesNotMatch(await t.page.locator('#attached-context').textContent(), /read-\d/);
-    await t.page.locator('#send').click(); await t.page.waitForFunction(() => !!window.__hiveStream.request);
-    const request = await t.page.evaluate(() => window.__hiveStream.request);
-    assert.deepEqual(request.context, explicit.map(({ kind, repository, path, ref }) => ({ kind, repository, path, ref })));
-    assert.equal(request.conversationId, 'repo'); assert.equal(t.fixture.requests.some(r => r.path === 'repositories/tree'), false); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('coding tasks start directly with a repository and prompt at 320px without file selection', async () => {
-  const t = await open({ width: 320, height: 844, mobile: true }); try {
-    await selectRepository(t, 'fixture/hive');
-    await t.page.locator('#prompt').fill('Implement the feature across the repository and run the focused checks.');
-    assert.equal(await t.page.locator('#start-coding').isEnabled(), true);
-    assert.match(await t.page.locator('#coding-allowance').textContent(), /\$2 task allowance.*best effort.*additional or delayed.*compute.*separately/i);
-    await t.page.locator('#composer-options').click(); await t.page.locator('.coding-permissions summary').click(); assert.match(await t.page.locator('.coding-permissions').textContent(), /edit files and run checks in an isolated workspace/); await t.page.locator('#task-options-dialog [data-close]').click();
-    const geometry = await t.page.evaluate(() => ({ width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, composer: document.getElementById('composer').getBoundingClientRect().toJSON() }));
-    assert.ok(geometry.scrollWidth <= geometry.width + 1 && geometry.composer.left >= 0 && geometry.composer.right <= geometry.width + 1 && geometry.composer.bottom <= geometry.height + 1, JSON.stringify(geometry));
-    await confirmCodingTask(t); await t.page.locator('.coding-run').waitFor();
-    const created = t.fixture.requests.find(call => call.path === 'conversations' && call.method === 'POST'), started = t.fixture.requests.find(call => call.path === 'coding/runs' && call.method === 'POST');
-    assert.equal(created.body.mode, 'developer'); assert.equal(created.body.repository, 'fixture/hive');
-    assert.equal(started.body.prompt, 'Implement the feature across the repository and run the focused checks.');
-    assert.equal(started.body.repository, 'fixture/hive');
-    assert.deepEqual(Object.keys(started.body).sort(), ['conversationId', 'prompt', 'repository', 'requestId']); assert.match(started.body.requestId, /^[a-f0-9-]{36}$/);
-    assert.equal(t.fixture.requests.some(call => ['repositories/tree', 'repositories/context', 'patches/prepare'].includes(call.path)), false);
-    assert.equal(await t.page.evaluate(() => window.__hiveStream.requests.length), 0);
-    assert.match(await t.page.locator('.coding-run').textContent(), /Leaving does not cancel this task/);
-    assert.equal(await t.page.locator('#prompt').inputValue(), ''); assert.deepEqual(t.errors, []);
-    await t.screenshot('hive-coding-task-320');
-  } finally { await t.close(); }
-});
-
-test('coding storage upgrade leaves chat available and enables tasks through existing setup', async () => {
-  const t = await open({ fixture: { coding: { ready: false, storageReady: false, message: 'Prepare coding task storage.' } } }); try {
-    await selectRepository(t, 'fixture/hive'); await t.page.locator('#prompt').fill('Fix the failing tests in this repository');
-    assert.equal(await t.page.locator('#send').isEnabled(), true); assert.equal(await t.page.locator('#start-coding').isDisabled(), true);
-    assert.equal(await t.page.locator('#upgrade-storage').isVisible(), true); assert.match(await t.page.locator('#setup-message').textContent(), /conversations are ready/);
-    await t.page.locator('#upgrade-storage').click();
-    // The session privacy mask hides the banner before refreshed health and
-    // repository data are ready. Wait for the usable composer, not that mask.
-    await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('setup-banner').hidden && !document.getElementById('start-coding').disabled);
-    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/hive'); assert.equal(await t.page.locator('#prompt').inputValue(), 'Fix the failing tests in this repository');
-    assert.equal(await t.page.locator('#start-coding').isEnabled(), true); assert.deepEqual(t.fixture.requests.find(call => call.path === 'setup').body, { confirm: true }); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('coding tasks restore after reload and navigation, poll remote progress and never cancel on detach', async () => {
-  const run = codingRun();
-  const fixture = developerFixture({ codingRuns: [run] }); fixture.conversations.push({ id: 'other', title: 'Another conversation', mode: 'research', created_at: now }); fixture.messages.other = [];
-  const t = await open({ fixture }); try {
-    await openThread(t, 'Repository task'); await t.page.locator('.coding-run').waitFor();
-    await t.page.reload(); await t.page.locator('.coding-run').waitFor(); assert.match(await t.page.locator('.coding-run').textContent(), /Build the repository improvement/);
-    await openThread(t, 'Another conversation'); assert.equal(await t.page.locator('.coding-run').count(), 0);
-    await openThread(t, 'Repository task'); await t.page.locator('.coding-run').waitFor();
-    Object.assign(run, { status: 'completed', stage: 'completed', summary: 'Implemented and saved the result.', changes: { added: 0, modified: 1, deleted: 0 }, canContinue: true, reviewReady: true });
-    await t.page.waitForFunction(() => document.querySelector('.coding-run')?.textContent.includes('Implemented and saved the result.'), undefined, { timeout: 10000 });
-    assert.ok(t.fixture.requests.some(call => call.path === 'coding/runs/coding-1' && call.method === 'GET'));
-    assert.match(await t.page.locator('.coding-run').textContent(), /Tests are not verified/);
-    assert.equal(t.fixture.requests.some(call => /coding\/runs\/.+\/cancel$/.test(call.path)), false);
-    assert.equal(t.fixture.requests.some(call => call.path === 'coding/runs' && call.method === 'POST'), false); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Recent runs opens answers, coding and scheduled timelines from the conversation tools', async () => {
-  const run = codingRun({ status: 'completed', reviewReady: true });
-  const t = await open({ native: true, toolsAction: true, width: 320, height: 844, mobile: true, fixture: {
-    codingRuns: [run],
-    tasks: [{ id: 'scheduled-1', title: 'Weekly review', schedule_kind: 'interval', interval_minutes: 360 }],
-  } });
-  const openRuns = () => openNativeTool(t, 'runs');
-  const timeline = t.page.getByRole('dialog', { name: 'Run timeline' });
-  try {
-    const rows = [
-      { kind: 'answer', id: 'beta-first', title: 'Beta planning', conversationId: 'beta', status: 'completed', updatedAt: now },
-      { kind: 'coding', ...run, title: 'Repository repair' },
-      { kind: 'scheduled', id: 'run-fixture', scheduleId: 'scheduled-1', title: 'Weekly review', status: 'completed', updatedAt: now },
-    ];
-    t.fixture.overrides.set('GET runs', ({ reply }) => reply({ code: 'runs_unavailable', error: 'Runs are temporarily unavailable.' }, 503));
-    const dialog = await openRuns();
-    await dialog.getByText('Runs are temporarily unavailable.').waitFor();
-    t.fixture.overrides.set('GET runs', ({ reply }) => reply({ items: rows }));
-    for (const entry of rows) t.fixture.overrides.set('GET runs/' + entry.kind + '/' + entry.id, ({ reply }) =>
-      reply({ run: { ...entry, revision: 1, active: false, ...(entry.kind === 'answer' ? { messageId: entry.id } : {}) }, events: [], nextAfter: 0, hasMore: false }));
-    await dialog.getByRole('button', { name: 'Refresh runs' }).click();
-    await dialog.getByRole('button', { name: /Beta planning/ }).click();
-    await timeline.getByRole('button', { name: 'Open conversation' }).click();
-    await t.page.getByText('Only beta content belongs here.').waitFor();
-    await (await openRuns()).getByRole('button', { name: /Repository repair/ }).click();
-    await timeline.getByRole('button', { name: 'Review changes' }).click();
-    const review = t.page.getByRole('dialog', { name: 'Review changes', exact: true });
-    await review.waitFor();
-    await review.getByRole('button', { name: 'Close review' }).click();
-    await closeTool(t.page.getByRole('dialog', { name: 'Tasks', exact: true }));
-    await (await openRuns()).getByRole('button', { name: /Weekly review/ }).click();
-    await timeline.getByRole('button', { name: 'Open scheduled work' }).click();
-    await t.page.getByRole('dialog', { name: 'Scheduled tasks' }).getByText('A scheduled result with evidence.').waitFor();
-    assert.ok(t.fixture.requests.some(call => call.path === 'runs' && !new URLSearchParams(call.search).has('filter')), 'Recent runs includes every kind of run');
-    assert.equal(t.fixture.requests.some(call => call.method !== 'GET'), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Hive alerts open the exact run at 320px and preserve the layout while the keyboard closes', async () => {
-  const run = codingRun({ id: 'attention-1', prompt: 'Investigate workspace setup', status: 'waiting', reviewReady: false });
-  const t = await open({ native: true, shellLayout: true, width: 320, height: 750, mobile: true, conversation: 'repo', fixture: developerFixture({ codingRuns: [run] }) });
-  try {
-    t.fixture.overrides.set('GET alerts', ({ reply, route }) => reply({ alerts: [{ reference: 'c_attention-1', revision: 1, status: 'waiting', title: run.prompt }] }, 200, route.request().headers()['x-hive-owner']));
-    await t.page.locator('#prompt').fill('A draft to keep');
-    await t.page.evaluate(() => window.resizeHiveViewport(440));
-    await t.page.locator('#in[data-hive-keyboard]').waitFor();
-    await t.page.evaluate(async owner => {
-      const [{ createHiveAlerts }, { toast }] = await Promise.all([import('/hive/roof/activity.js'), import('/roof/toast.js')]);
-      const controller = new AbortController();
-      window.fixtureAlerts = createHiveAlerts({ signal: controller.signal, session: { view: { user: { id: owner }, apps: { mail: true } }, apps: { hive: true } }, nav: window.fixtureHiveNav, toast, on: () => () => {} });
-    }, t.fixture.owner);
-    const alert = t.page.locator('.ifl-toast');
-    await alert.getByRole('button', { name: 'Open run' }).click();
-    const timeline = t.page.getByRole('dialog', { name: 'Run timeline' });
-    await timeline.getByRole('heading', { name: run.prompt }).waitFor();
-    assert.ok(t.fixture.requests.some(entry => entry.method === 'GET' && entry.path === 'runs/coding/' + run.id));
-    const action = timeline.getByRole('button', { name: 'Open conversation' });
-    await action.scrollIntoViewIfNeeded();
-    assert.ok((await action.boundingBox()).y + (await action.boundingBox()).height <= 440);
-    await t.page.evaluate(() => window.resizeHiveViewport(750));
-    await t.page.getByRole('navigation', { name: 'Dock' }).waitFor();
-    await t.page.evaluate(() => window.fixtureAlerts.refresh());
-    await alert.waitFor({ state: 'detached' });
-    assert.ok(t.fixture.requests.filter(entry => entry.path === 'alerts').length >= 2);
-    await t.page.evaluate(() => window.fixtureAlerts.destroy());
-    assert.equal(t.fixture.requests.some(entry => entry.path === 'coding/runs' && entry.method === 'POST'), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('a background answer reopens its mobile timeline and resumes the selected revision', async () => {
-  const t = await open({ native: true, toolsAction: true, width: 320, height: 844, mobile: true, conversation: 'alpha',
-    fixture: { runsHealth: { ready: true, backgroundAvailable: true } },
-  });
-  const dialog = t.page.getByRole('dialog', { name: 'Run timeline' });
-  const event = (seq, checkpoint, status, revision = 1) => ({ seq, checkpoint, status, revision, at: now + seq * 1000 });
-  let run, events, runPath;
-  const openRuns = async () => {
-    const runs = await openNativeTool(t, 'runs');
-    await runs.getByRole('button', { name: /Alpha research/ }).click();
-  };
-  try {
-    t.fixture.overrides.set('POST runs', ({ body, reply }) => {
-      assert.equal(body.conversationId, 'alpha');
-      assert.equal(body.prompt, 'Finish the release summary while I am away');
-      run = { id: body.requestId, title: 'Alpha research', conversationId: 'alpha', messageId: 'background-message', kind: 'background',
-        status: 'queued', revision: 1, active: true, canStop: true,
-      };
-      events = [event(1, 'queued', 'queued')];
-      runPath = 'runs/background/' + run.id;
-      t.fixture.overrides.set('GET ' + runPath, ({ reply, url }) => {
-        const after = Number(url.searchParams.get('after'));
-        const page = events.filter(event => event.seq > after);
-        return reply({ run, events: page, nextAfter: page.at(-1)?.seq ?? after, hasMore: false });
-      });
-      return reply({ run }, 202);
-    });
-    t.fixture.overrides.set('GET runs', ({ reply }) => reply({ items: [run] }));
-    await t.page.getByRole('textbox', { name: 'Message Hive' }).fill('Finish the release summary while I am away');
-    await t.page.getByRole('button', { name: 'Run in background' }).click();
-    await dialog.getByText('Hive will start this run in the background.').waitFor();
-    assert.equal(await t.page.locator('#prompt').inputValue(), '');
-    await closeTool(dialog);
-    await t.page.reload();
-    await t.page.locator('[data-hive-ready="true"]').waitFor();
-    Object.assign(run, { status: 'uncertain', active: false, canStop: false, canResume: true, hasDraft: true });
-    events.push(event(2, 'draft_saved', 'running'), event(3, 'interrupted', 'uncertain'));
-    await openRuns();
-    await dialog.getByText('Saved a partial answer', { exact: true }).waitFor();
-    await dialog.getByText('Worker interrupted', { exact: true }).waitFor();
-    assert.equal(t.fixture.requests.filter(call => call.method === 'POST').length, 1);
-    t.fixture.overrides.set('POST ' + runPath + '/resume', ({ body, reply }) => {
-      assert.deepEqual(body, { revision: 1, confirm: true });
-      Object.assign(run, { status: 'queued', revision: 2, active: true, canStop: true, canResume: false });
-      events.push(event(4, 'resume_queued', 'queued', 2));
-      return reply({ run }, 202);
-    });
-    await dialog.getByRole('button', { name: 'Resume from checkpoint' }).click();
-    await t.page.getByRole('dialog', { name: 'Confirm action' }).getByRole('button', { name: 'Continue', exact: true }).click();
-    await dialog.getByText('Queued a new attempt', { exact: true }).waitFor();
-    assert.equal(await dialog.getByRole('list', { name: 'Saved events' }).getByRole('listitem').count(), 4);
-    assert.ok(t.fixture.requests.some(call => call.path === runPath && call.search === '?after=3'));
-
-    Object.assign(run, { status: 'completed', active: false, canStop: false });
-    events.push(event(5, 'saved', 'completed', 2));
-    t.fixture.messages.alpha.push({ id: run.messageId, prompt: 'Finish the release summary while I am away', answer: 'The durable result is saved in this conversation.', status: 'completed', created_at: now });
-    await t.page.goto(ORIGIN + '/hive#runs=b_' + run.id);
-    await dialog.getByText('Saved the response', { exact: true }).waitFor();
-    assert.equal(await dialog.getByRole('list', { name: 'Saved events' }).getByRole('listitem').count(), 5);
-    await dialog.getByRole('button', { name: 'Open conversation' }).click();
-    await t.page.getByText('The durable result is saved in this conversation.', { exact: true }).waitFor();
-    assert.deepEqual(t.fixture.requests.filter(call => call.method === 'POST').map(call => call.path), ['runs', runPath + '/resume']);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('parallel research confirms its allowance and shows independent evidence in Tasks', async () => {
-  const t = await open({ native: true, width: 390, mobile: true, conversation: 'alpha', fixture: {
-    runsHealth: { ready: true, backgroundAvailable: true, parallelAvailable: true },
-  } });
-  try {
-    t.fixture.overrides.set('POST runs', ({ body, reply }) => {
-      assert.equal(body.plan, 'parallel_research');
-      assert.equal(body.confirm, true);
-      const run = { kind: 'background', id: body.requestId, status: 'completed', plan: body.plan, revision: 1, conversationId: 'alpha', title: 'Source comparison', subtasks: [
-        { step: 'research', status: 'completed', answer: 'First source independently found.', sources: [source] },
-        { step: 'verification', status: 'completed', answer: 'Verified against a second source.', sources: [] },
-      ] };
-      t.fixture.overrides.set('GET runs/background/' + run.id, ({ reply: detail }) => detail({ run, events: [], nextAfter: 0, hasMore: false }));
-      return reply({ run }, 202);
-    });
-    const prompt = t.page.getByRole('textbox', { name: 'Message Hive' });
-    await prompt.fill('Compare the sources independently.');
-    const start = t.page.getByRole('button', { name: 'Research in parallel' });
-    await start.click();
-    const confirm = t.page.getByRole('dialog', { name: 'Confirm action', exact: true });
-    await confirm.getByText('up to three requests', { exact: false }).waitFor();
-    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await confirm.waitFor({ state: 'hidden' });
-    assert.equal(await prompt.inputValue(), 'Compare the sources independently.');
-    assert.equal(t.fixture.requests.filter(call => call.method === 'POST').length, 0);
-    await start.click();
-    await confirm.getByRole('button', { name: 'Continue', exact: true }).click();
-    const steps = t.page.getByRole('region', { name: 'Subtasks', exact: true });
-    await steps.getByText('Research · Completed', { exact: true }).click();
-    await steps.getByText('First source independently found.').waitFor();
-    await steps.getByText('Verification · Completed', { exact: true }).click();
-    await steps.getByText('Verified against a second source.').waitFor();
-    assert.equal(t.fixture.requests.filter(call => call.method === 'POST' && call.path === 'runs').length, 1);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('completed runs preview cited drafts before opening Mail, Notes and Calendar', async () => {
-  const run = { id: 'alpha-first', kind: 'answer', title: 'Alpha research', status: 'completed', revision: 1, conversationId: 'alpha', draftAvailable: true };
-  const t = await open({ native: true, width: 390, mobile: true, handoffs: true, conversation: 'alpha' });
-  try {
-    let draft = { title: run.title, text: 'Summary for review.', sources: [source], mail: { threadId: 'thread-one', messageId: 'message-one' } };
-    t.fixture.overrides.set('GET runs/answer/alpha-first', ({ reply }) => reply({ run, events: [], nextAfter: 0, hasMore: false }));
-    t.fixture.overrides.set('GET runs/answer/alpha-first/draft', ({ url, reply }) => {
-      assert.equal(url.searchParams.get('revision'), '1');
-      return reply({ draft });
-    });
-    await t.page.goto(ORIGIN + '/hive#tasks=a_alpha-first');
-    const prepare = t.page.getByRole('button', { name: 'Prepare draft', exact: true });
-    const sheet = t.page.getByRole('dialog', { name: 'Draft from this run' });
-    await prepare.click();
-    await sheet.getByText('Summary for review.', { exact: false }).waitFor();
-    assert.equal(await t.page.evaluate(() => window.__runHandoffs.length), 0);
-    assert.match(await sheet.locator('#run-draft-preview').textContent(), /Sources/);
-    draft = { ...draft, text: 'Updated summary for review.' };
-    await sheet.getByRole('button', { name: 'Open Notes draft' }).click();
-    await sheet.getByText('The saved result changed. Review this updated draft.').waitFor();
-    assert.equal(await t.page.evaluate(() => window.__runHandoffs.length), 0);
-    await sheet.getByRole('button', { name: 'Open Notes draft' }).click();
-    await sheet.waitFor({ state: 'hidden' });
-
-    await prepare.click();
-    await sheet.getByLabel('Destination').selectOption('mail');
-    await sheet.getByRole('button', { name: 'Open reply in Mail' }).click();
-    await sheet.waitFor({ state: 'hidden' });
-
-    await prepare.click();
-    await sheet.getByLabel('Destination').selectOption('calendar');
-    await sheet.getByRole('button', { name: 'Open Calendar draft' }).click();
-    await sheet.waitFor({ state: 'hidden' });
-    const handoffs = await t.page.evaluate(() => window.__runHandoffs);
-    assert.deepEqual(handoffs.map(item => [item.app, item.kind]), [['notes', 'note-draft'], ['mail', 'mail-reply'], ['calendar', 'event-draft']]);
-    for (const { payload } of handoffs) assert.match(payload.text || payload.description, /Updated summary for review\.[\s\S]*Sources[\s\S]*https:/);
-    assert.deepEqual({ thread: handoffs[1].payload.threadId, message: handoffs[1].payload.messageId }, { thread: 'thread-one', message: 'message-one' });
-    assert.equal(t.fixture.requests.some(call => call.method !== 'GET'), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-  assert.deepEqual(t.security, []);
-});
-
-test('the mobile Tasks inbox opens other conversations and reviews saved changes by revision', async () => {
-  const reviewable = codingRun({ status: 'completed', reviewReady: true, revision: 3, summary: 'Saved changes are ready.' });
-  const active = codingRun({ id: 'coding-other', conversationId: 'other-repo', prompt: 'Prepare another change' });
-  const fixture = developerFixture({ codingRuns: [reviewable, active], codingFiles: { 'coding-1': [{ path: 'src/app.js', operation: 'modify' }] } });
-  fixture.conversations.push({ id: active.conversationId, title: 'Other repository task', mode: 'developer', repository: 'fixture/hive' });
-  const t = await open({ width: 320, height: 844, mobile: true, fixture });
-  try {
-    await openPanel(t, 'inbox');
-    const inbox = t.page.getByRole('dialog', { name: 'Tasks', exact: true });
-    await inbox.getByRole('button', { name: 'Load more tasks' }).click();
-    await inbox.getByRole('heading', { name: active.prompt }).waitFor();
-    assert.ok(t.fixture.requests.some(call => call.path === 'coding/inbox' && new URLSearchParams(call.search).get('before') === 'fixture-next'));
-    await inbox.getByLabel('Status').selectOption('review');
-    await inbox.getByRole('button', { name: 'Review changes' }).click();
-    const review = t.page.getByRole('dialog', { name: 'Review changes' });
-    await review.getByText('Revision 3', { exact: false }).waitFor();
-    assert.equal(t.fixture.requests.some(call => call.path === 'coding/runs'), false);
-    reviewable.revision = 4;
-    await review.locator('.patch-file summary').click();
-    await review.getByText('This task has a newer revision.', { exact: false }).waitFor();
-    assert.equal(await review.locator('#publish-coding').isDisabled(), true);
-    await review.getByRole('button', { name: 'Refresh review' }).click();
-    await review.getByText('Revision 4', { exact: false }).waitFor();
-    await review.locator('.patch-file summary').click();
-    await review.getByText('+ after', { exact: false }).waitFor();
-    const revisions = t.fixture.requests.filter(call => call.path.endsWith('/diff')).map(call => new URLSearchParams(call.search).get('revision'));
-    assert.deepEqual(revisions, ['3', '4']);
-    await review.getByRole('button', { name: 'Back to tasks' }).click();
-    assert.equal(await inbox.getByLabel('Status').inputValue(), 'review');
-    await inbox.getByLabel('Status').selectOption('active');
-    await inbox.getByRole('heading', { name: active.prompt }).waitFor();
-    await inbox.getByRole('button', { name: 'Open conversation' }).click();
-    await t.page.locator('.coding-run[data-run-id="coding-other"][open]').waitFor();
-    assert.equal(await t.page.locator('#conversation-title').textContent(), 'Other repository task');
-    assert.equal(t.fixture.requests.some(call => call.method === 'POST' && call.path.startsWith('coding/')), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('coding review handles six files, additions, deletions and failed executed commands before explicit publication', async () => {
-  const files = Array.from({ length: 6 }, (_, i) => ({ path: 'src/file-' + i + '.js', operation: i < 2 ? 'add' : i === 5 ? 'delete' : 'modify', beforeMode: i < 2 ? null : '100644', afterMode: i === 5 ? null : '100644', bytes: 40 }));
-  const run = codingRun({ status: 'completed', stage: 'completed', reviewReady: true, canContinue: true, revision: 3, changes: { added: 2, modified: 3, deleted: 1 }, checks: [{ command: 'npm run test:hive', status: 'completed', outcome: 'failed', source: 'provider_command_execution', exitCode: 1, output: 'One focused test failed: expected a saved result.' }] });
-  const t = await open({ width: 320, height: 844, mobile: true, fixture: developerFixture({ codingRuns: [run], codingFiles: { 'coding-1': files } }) }); try {
-    await openThread(t, 'Repository task'); await t.page.getByRole('button', { name: 'Review changes', exact: true }).click();
-    await t.page.waitForFunction(() => document.querySelectorAll('#patch-detail .patch-file').length === 6);
-    assert.match(await t.page.locator('#patch-detail').textContent(), /6 changed files/);
-    assert.match(await t.page.locator('#patch-detail .patch-file').first().textContent(), /add · src\/file-0/); assert.match(await t.page.locator('#patch-detail .patch-file').last().textContent(), /delete · src\/file-5/);
-    assert.match(await t.page.locator('#patch-detail .coding-checks').textContent(), /Executed commands.*npm run test:hive.*failed.*exit 1/s);
-    assert.doesNotMatch(await t.page.locator('#patch-detail').textContent(), /Tests passed|Validation plan/);
-    assert.equal(t.fixture.requests.filter(call => /\/diff$/.test(call.path)).length, 0);
-    await t.page.locator('#patch-detail .patch-file summary').first().click(); await t.page.waitForFunction(() => document.querySelector('#patch-detail .patch-file pre').textContent.includes('+ after'));
-    const diff = t.fixture.requests.filter(call => /\/diff$/.test(call.path)); assert.equal(diff.length, 1); assert.equal(new URLSearchParams(diff[0].search).get('path'), files[0].path);
-    await t.page.locator('#patch-detail .coding-check summary').click(); assert.match(await t.page.locator('#patch-detail .coding-check pre').textContent(), /One focused test failed/);
-    const size = await t.page.locator('#patches-dialog').evaluate(el => ({ width: innerWidth, right: el.getBoundingClientRect().right, left: el.getBoundingClientRect().left, scroll: document.documentElement.scrollWidth })); assert.ok(size.left >= 0 && size.right <= size.width + 1 && size.scroll <= size.width + 1, JSON.stringify(size));
-    t.page.once('dialog', dialog => dialog.dismiss()); await t.page.locator('#publish-coding').click(); assert.equal(t.fixture.requests.filter(call => /\/publish$/.test(call.path)).length, 0);
-    t.page.once('dialog', dialog => dialog.accept()); await t.page.locator('#publish-coding').click(); await t.page.locator('#patch-detail').getByRole('link', { name: 'Open draft pull request' }).waitFor();
-    assert.deepEqual(t.fixture.requests.find(call => /\/publish$/.test(call.path)).body, { confirm: true, revision: 3 });
-    assert.equal(t.fixture.requests.filter(call => /\/publish$/.test(call.path)).length, 1); assert.deepEqual(t.errors, []);
-    await t.screenshot('hive-coding-review-320');
-  } finally { await t.close(); }
-});
-
-test('an interrupted publication offers a confirmed retry after its lease expires', async () => {
-  const run = codingRun({ status: 'publishing', reviewReady: true, revision: 3, publishRetryAt: Date.now() + 120000, changes: { modified: 1 } });
-  const files = [{ path: 'src/example.js', operation: 'modify' }];
-  const t = await open({ fixture: developerFixture({ codingRuns: [run], codingFiles: { [run.id]: files } }) });
-  try {
-    await openThread(t, 'Repository task');
-    await t.page.getByRole('button', { name: 'Review changes', exact: true }).click();
-    const review = t.page.getByRole('dialog', { name: 'Review changes' });
-    const retry = review.getByRole('button', { name: 'Retry draft pull request' });
-    await retry.waitFor();
-    assert.equal(await retry.isDisabled(), true);
-    assert.equal(t.fixture.requests.some(r => /\/publish$/.test(r.path)), false);
-    run.publishRetryAt = Date.now() - 1000;
-    await review.getByRole('button', { name: 'Refresh review' }).click();
-    await retry.waitFor();
-    assert.equal(await retry.isEnabled(), true);
-    t.page.once('dialog', dialog => dialog.dismiss());
-    await retry.click();
-    assert.equal(t.fixture.requests.some(r => /\/publish$/.test(r.path)), false);
-    t.page.once('dialog', dialog => dialog.accept());
-    await retry.click();
-    await review.getByRole('link', { name: 'Open draft pull request' }).waitFor();
-    assert.deepEqual(t.fixture.requests.find(r => /\/publish$/.test(r.path)).body, { confirm: true, revision: 3 });
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('Stop task is explicit and Continue task submits a new instruction without manual sources', async () => {
-  const t = await open({ fixture: developerFixture({ codingRuns: [codingRun()] }) }); try {
-    await openThread(t, 'Repository task'); await t.page.getByRole('button', { name: 'Stop task', exact: true }).click();
-    await t.page.waitForFunction(() => document.querySelector('.coding-run .message-status')?.textContent === 'Stopped');
-    assert.equal(t.fixture.requests.filter(call => /\/cancel$/.test(call.path)).length, 1);
-    await t.page.locator('.coding-run').getByRole('button', { name: 'Continue task', exact: true }).click();
-    await t.page.locator('#prompt').fill('Fix the remaining failing check and continue.'); assert.equal(await t.page.locator('#start-coding').textContent(), 'Continue task'); await confirmCodingTask(t);
-    await eventually(() => assert.equal(t.fixture.requests.filter(call => /\/continue$/.test(call.path)).length, 1));
-    const request = t.fixture.requests.find(call => /\/continue$/.test(call.path)); assert.deepEqual(Object.keys(request.body).sort(), ['prompt', 'requestId']); assert.equal(request.body.prompt, 'Fix the remaining failing check and continue.'); assert.notEqual(request.body.requestId, 'request-1');
-    assert.equal(t.fixture.requests.some(call => call.path === 'coding/runs' && call.method === 'POST'), false); assert.equal(t.fixture.requests.some(call => call.path === 'repositories/context'), false);
-    await t.page.waitForFunction(() => document.querySelector('.coding-run .message-status')?.textContent === 'Working'); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('coding project permission failures stay actionable without clearing the conversation', async () => {
-  const t = await open({ fixture: developerFixture() }); try {
-    await openThread(t, 'Repository task');
-    t.fixture.overrides.set('GET coding/runs/coding-1', ({ reply }) => {
-      const run = t.fixture.codingRuns[0]; Object.assign(run, { status: 'failed', stage: 'Task could not start', canContinue: false, error: { code: 'agent_access_unavailable', message: 'This OpenAI key or project does not have access to hosted coding sessions. Enable Agents read and write access and Responses write access for the saved key.' } });
-      return reply({ run });
-    });
-    await t.page.locator('#prompt').fill('Fix the failing function in my repository'); await confirmCodingTask(t);
-    await t.page.waitForFunction(() => document.querySelector('.coding-run .message-error')?.textContent.includes('Enable Agents read and write'), undefined, { timeout: 10000 });
-    assert.equal(await t.page.locator('#conversation-title').textContent(), 'Repository task'); assert.equal(await t.page.locator('.coding-run .message-status').textContent(), 'Failed');
-    assert.equal(await t.page.locator('.coding-run').getByRole('button', { name: 'Continue task', exact: true }).count(), 0);
-    await t.page.locator('#prompt').fill('Explain this repository instead');
-    assert.equal(await t.page.locator('#send').isEnabled(), true); assert.equal(await t.page.evaluate(() => document.body.classList.contains('session-check')), false); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('account switching clears coding progress and drops a late task response', async () => {
-  const t = await open({ fixture: developerFixture({ codingRuns: [codingRun()] }) }); let release; try {
-    await openThread(t, 'Repository task'); await t.page.locator('.coding-run').waitFor();
-    const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('GET coding/runs/coding-1', async ({ reply, owner }) => { held = true; await delayed; try { return await reply({ run: codingRun({ summary: 'LATE OWNER A CODING CONTENT' }) }, 200, owner); } catch {} });
-    await t.page.waitForRequest(request => new URL(request.url()).pathname === '/hive/api/coding/runs/coding-1', { timeout: 10000 });
-    await eventually(() => assert.equal(held, true));
-    t.fixture.owner = 'owner-b'; t.fixture.settings = { memoryEnabled: false, memory: '', dailyRequestLimit: 20, timezone: 'UTC' }; t.fixture.conversations = []; t.fixture.messages = {}; t.fixture.codingRuns = [];
-    // A second owned request observes the account switch while the coding snapshot is delayed.
-    await t.page.locator('#open-workspace').click(); await t.page.locator('.workspace-tools [data-open="usage"]').click(); await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('conversation-title').textContent === 'New conversation'); release();
-    await t.page.waitForTimeout(40); assert.equal(await t.page.locator('.coding-run').count(), 0); assert.equal(await t.page.locator('#prompt').inputValue(), '');
-    assert.doesNotMatch(await t.page.locator('body').textContent(), /LATE OWNER A|Build the repository improvement|Repository task/);
-    assert.equal(t.fixture.requests.some(call => /coding\/runs\/.+\/cancel$/.test(call.path)), false); assert.deepEqual(t.errors, []);
-  } finally { release?.(); await t.close(); }
-});
-
-test('previously prepared changes remain reviewable and require explicit publication', async () => {
-  const patch = { id: 'legacy', title: 'Previous prepared draft', repository: 'fixture/hive', baseSha: 'a'.repeat(40), summary: 'A saved proposal.', status: 'draft', files: [{ path: 'src/app.js', diff: '- one\n+ two' }], testPlan: ['Run focused checks.'] };
-  const t = await open({ fixture: { patches: [patch] } }); try {
-    await openPanel(t, 'patches'); await t.page.getByRole('button', { name: /Previous prepared draft/ }).click();
-    await t.page.locator('#patch-detail .patch-file').waitFor(); assert.match(await t.page.locator('#patch-detail').textContent(), /Validation plan/);
-    t.page.once('dialog', dialog => dialog.dismiss()); await t.page.getByRole('button', { name: 'Create draft pull request' }).click(); assert.equal(t.fixture.requests.filter(r => /\/publish$/.test(r.path)).length, 0);
-    t.page.once('dialog', dialog => dialog.accept()); await t.page.getByRole('button', { name: 'Create draft pull request' }).click(); await t.page.getByRole('link', { name: 'Open draft pull request' }).waitFor(); assert.equal(t.fixture.requests.filter(r => /\/publish$/.test(r.path)).length, 1); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('daily, weekly and interval tasks save paused and enable only after explicit confirmation', async () => {
-  const t = await open(); try {
-    await openPanel(t, 'schedules');
-    for (const kind of ['daily', 'weekly', 'interval']) { await t.page.locator('#new-schedule').click(); await t.page.locator('#schedule-title').fill(kind + ' research'); await t.page.locator('#schedule-prompt').fill('Prepare an evidence-backed briefing.'); await t.page.locator('#schedule-kind').selectOption(kind); await t.page.locator('#schedule-timezone').fill('Europe/London'); await t.page.locator('#schedule-form button[type="submit"]').click(); await t.page.locator('#schedule-form').waitFor({ state: 'hidden' }); }
-    assert.equal(t.fixture.tasks.length, 3); assert.ok(t.fixture.tasks.every(task => !task.enabled && !task.includeFitness)); assert.deepEqual(t.fixture.tasks.map(task => task.schedule_kind), ['daily', 'weekly', 'interval']); assert.deepEqual(t.fixture.tasks[1].weekdays, [1]); assert.equal(t.fixture.tasks[2].interval_minutes, 1440);
-    t.page.once('dialog', dialog => dialog.dismiss()); await t.page.locator('#schedules-list').getByRole('button', { name: 'Enable', exact: true }).first().click(); assert.equal(t.fixture.tasks[0].enabled, false);
-    t.page.once('dialog', dialog => dialog.accept()); await t.page.locator('#schedules-list').getByRole('button', { name: 'Enable', exact: true }).first().click(); await eventually(() => assert.equal(t.fixture.tasks[0].enabled, true));
-    await t.page.locator('#schedules-list').getByRole('button', { name: 'Run history' }).first().click(); await t.page.locator('#schedule-runs-list .source-list a').waitFor();
-    t.page.once('dialog', dialog => dialog.accept()); await t.page.locator('#stop-schedules').click(); await eventually(() => assert.ok(t.fixture.tasks.every(task => !task.enabled))); assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
 
 test('mobile sheets restore focus and Hive chrome respects Glass Off', async () => {
   const t = await open({ width: 390, mobile: true, glass: false });
@@ -1916,43 +705,19 @@ test('mobile sheets restore focus and Hive chrome respects Glass Off', async () 
     await t.page.locator('#navigation-dialog').waitFor({ state: 'hidden' });
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     assert.equal(await toggle.evaluate(el => document.activeElement === el), true);
-    await openPanel(t, 'usage');
-    await t.page.locator('#usage-dialog [data-close]').click();
+    await openPanel(t, 'briefs');
+    await t.page.locator('#briefs-dialog [data-close]').click();
     assert.equal(await t.page.locator('#open-workspace').evaluate(el => document.activeElement === el), true);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
 
-test('a rejected task start keeps the goal and shows the request reference beside it', async () => {
-  const t = await open({ fixture: developerFixture() });
+test('the mobile composer fits the keyboard viewport and keeps an unsent message until Hive Local is ready', async () => {
+  const t = await open({ width: 390, mobile: true });
   try {
-    await openThread(t, 'Repository task');
-    t.fixture.overrides.set('POST coding/runs', ({ reply }) => reply({
-      code: 'agent_access_unavailable', error: 'Enable Agents access for the saved connection.', requestId: 'fixture-start-error'
-    }, 403));
-    const goal = 'Fix the Hive composer in my repository';
-    await t.page.locator('#prompt').fill(goal);
-    await confirmCodingTask(t);
-    const error = t.page.locator('#start-coding-feedback');
-    await error.getByText(/fixture-start-error/).waitFor();
-    assert.match(await error.innerText(), /Enable Agents access/);
-    assert.equal(await t.page.locator('#prompt').inputValue(), goal);
-    assert.equal(t.fixture.requests.filter(call => call.path === 'coding/runs' && call.method === 'POST').length, 1);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('the mobile composer fits the keyboard viewport and recovers a failed send with its sources', async () => {
-  const t = await open({ width: 390, mobile: true, fixture: developerFixture() });
-  try {
-    await openThread(t, 'Repository task');
-    await t.page.locator('#composer-options').click(); await t.page.locator('#attach-context').click();
-    const file = t.page.locator('#context-list label').filter({ hasText: 'README.md' });
-    await file.locator('input').check();
-    await t.page.locator('#context-attach').click();
-    await t.page.locator('#context-dialog').waitFor({ state: 'hidden' });
+    await openThread(t, 'Alpha research');
     const prompt = t.page.locator('#prompt');
-    const goal = 'Explain the README';
+    const goal = 'Explain the evidence';
     await prompt.fill(goal);
     const keyboardLayout = await t.page.evaluate(() => {
       Object.defineProperty(window.visualViewport, 'height', { configurable: true, value: 450 });
@@ -1969,12 +734,10 @@ test('the mobile composer fits the keyboard viewport and recovers a failed send 
       window.visualViewport.dispatchEvent(new Event('resize'));
     });
     await t.page.locator('#send').click();
-    await t.page.waitForFunction(() => !!window.__hiveStream.request);
-    await emit(t.page, 'error', { code: 'provider_timeout', error: 'The provider timed out.' });
-    await t.page.locator('#stop-response').waitFor({ state: 'hidden' });
+    await t.page.locator('#local-dialog').waitFor();
     assert.equal(await prompt.inputValue(), goal);
-    assert.match(await t.page.locator('#attached-context').textContent(), /README\.md/);
-    assert.equal(await t.page.getByRole('button', { name: 'Retry', exact: true }).count(), 1);
+    assert.equal(await t.page.evaluate(() => window.__hiveStream.requests.length), 0);
+    assert.equal(t.fixture.requests.some(call => call.path === 'chat'), false);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -2017,257 +780,6 @@ test('conversation actions rename, export, archive, restore and confirm deletion
 });
 
 
-function cloudEnvironment(extra = {}) {
-  return { id: 'environment-hive', name: 'Hive development', repository: 'fixture/hive', branch: 'main', setupCommand: 'npm ci', testCommand: 'npm run test:hive', machine: 'medium', network: 'dependencies', revision: 1, createdAt: now, updatedAt: now, ...extra };
-}
-for (const width of [320, 390, 1440]) test('coding workspace keeps a compact composer and actionable stopped task at ' + width + 'px', async () => {
-  const run = codingRun({ status: 'cancelled', stage: 'cancelled', canContinue: false, environment: { ...cloudEnvironment(), profileId: 'environment-hive' }, cloud: { state: 'stopped', label: 'Cloud workspace stopped' }, recovery: { action: 'restart', reason: 'Start again in a new workspace using the original environment settings.' } });
-  const t = await open({ width, height: 844, mobile: width < 721, fixture: developerFixture({ codingRuns: [run], environments: [cloudEnvironment()] }) });
-  try {
-    await openThread(t, 'Repository task');
-    assert.equal(await t.page.locator('#start-coding').isVisible(), false);
-    assert.equal(await t.page.locator('#send').isVisible(), true);
-    assert.equal(await t.page.locator('.coding-run').getByRole('button', { name: 'Start again', exact: true }).isVisible(), true);
-    assert.equal(await t.page.locator('#coding-options').isVisible(), false);
-    assert.equal(await t.page.getByRole('tab', { name: 'Overview', exact: true }).evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap');
-    const geometry = await t.page.evaluate(() => { const rect = selector => document.querySelector(selector).getBoundingClientRect().toJSON(); return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth, composer: rect('#composer'), messages: rect('#messages'), toolbar: rect('.conversation-toolbar'), header: rect('.hive-header') }; });
-    assert.ok(geometry.scrollWidth <= width + 1, JSON.stringify(geometry));
-    assert.ok(geometry.composer.height <= 190, JSON.stringify(geometry));
-    assert.ok(geometry.composer.bottom <= geometry.height + 1 && geometry.messages.bottom <= geometry.composer.top + 1, JSON.stringify(geometry));
-    assert.ok(geometry.toolbar.top >= geometry.header.bottom - 1 && geometry.messages.height >= 300, JSON.stringify(geometry));
-    await t.screenshot('hive-cloud-workspace-' + width);
-    assert.equal(await t.page.locator('#coding-environment').isVisible(), false);
-    await t.page.locator('#composer-options').click();
-    assert.equal(await t.page.locator('#coding-environment').isVisible(), true);
-    assert.equal(t.fixture.requests.some(r => r.path === 'coding/runs' && r.method === 'POST'), false);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('cloud profiles create, edit with revision, duplicate, select and archive without starting a task', async () => {
-  const t = await open({ width: 390, height: 844, mobile: true, fixture: developerFixture() });
-  try {
-    await openThread(t, 'Repository task'); await t.page.locator('#composer-options').click(); await t.page.locator('#manage-environments').click(); await t.page.locator('#create-first-environment').click();
-    await t.page.locator('#environment-name').fill('Hive focused checks');
-    await t.page.locator('#environment-repository').selectOption('fixture/hive');
-    await t.page.locator('#environment-branch').fill('feature/hive');
-    await t.page.locator('#environment-setup').fill('npm ci --ignore-scripts');
-    await t.page.locator('#environment-test').fill('npm run test:hive');
-    await t.page.locator('.environment-advanced summary').click();
-    await t.page.locator('#environment-machine').selectOption('large'); await t.page.locator('#environment-network').selectOption('off');
-    await t.page.locator('#save-environment').click();
-    await t.page.waitForFunction(() => document.getElementById('environment-feedback').textContent.includes('Environment saved'));
-    const created = t.fixture.environments[0];
-    assert.deepEqual(t.fixture.requests.find(r => r.path === 'environments' && r.method === 'POST').body, { name: 'Hive focused checks', repository: 'fixture/hive', branch: 'feature/hive', setupCommand: 'npm ci --ignore-scripts', testCommand: 'npm run test:hive', machine: 'large', network: 'off' });
-    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await t.screenshot('hive-cloud-environment-editor-390');
-    await t.page.locator('#environment-name').fill('Hive verified setup'); await t.page.locator('#save-environment').click();
-    await eventually(() => assert.equal(created.revision, 2));
-    assert.equal(t.fixture.requests.find(r => r.path === 'environments/' + created.id && r.method === 'PATCH').body.expectedRevision, 1);
-    await t.page.getByRole('button', { name: 'Edit Hive verified setup', exact: true }).waitFor();
-    await t.page.locator('#environments-list').getByRole('button', { name: 'Duplicate', exact: true }).click();
-    assert.equal(await t.page.locator('#environment-id').inputValue(), '');
-    assert.equal(await t.page.locator('#environment-setup').inputValue(), 'npm ci --ignore-scripts');
-    await t.page.locator('#save-environment').click(); await eventually(() => assert.equal(t.fixture.environments.length, 2));
-    await t.page.waitForFunction(() => document.getElementById('use-environment').hidden === false);
-    await t.page.locator('#use-environment').click(); await t.page.locator('#environments-dialog').waitFor({ state: 'hidden' });
-    await t.page.locator('#task-options-dialog [data-close]').click();
-    const selected = await t.page.locator('#coding-environment').inputValue(); assert.equal(selected, t.fixture.environments[1].id);
-    await t.page.locator('#prompt').fill('Implement a focused improvement to the codebase'); await confirmCodingTask(t);
-    await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 1));
-    assert.equal(t.fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST').body.environmentId, selected);
-    await openPanel(t, 'environments');
-    await t.page.locator('.environment-card[data-environment-id="' + selected + '"]').getByRole('button', { name: 'Archive', exact: true }).click();
-    await eventually(() => assert.equal(t.fixture.environments.length, 1));
-    assert.equal(t.fixture.codingRuns[0].environment.name, 'Hive verified setup copy');
-    assert.equal(t.fixture.codingRuns[0].environment.branch, 'feature/hive');
-    assert.equal(t.fixture.requests.filter(r => /\/cancel$/.test(r.path)).length, 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('reviewing an inferred repository again keeps the explicitly chosen cloud profile for approval', async () => {
-  const environment = cloudEnvironment({ repository: routeRepo });
-  const fixture = discoveryFixture(({ reply }) => reply({ resolution: repoResolution(routeRepo) }));
-  fixture.environments = [environment];
-  const t = await open({ native: true, mobile: true, width: 390, conversation: 'alpha', fixture });
-  try {
-    const review = t.page.getByRole('dialog', { name: 'Conversation context' });
-    const showReview = async () => {
-      await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
-      await review.locator('#repository-discovery-status').getByText(new RegExp(routeRepo)).waitFor();
-    };
-    const starts = () => t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
-    await t.page.locator('#prompt').fill('Fix the elevation calculation in the fixture/route-planner repository.');
-    await showReview();
-    await review.locator('#coding-environment').selectOption(environment.id);
-    await closeTool(review);
-    await showReview();
-    assert.equal(await review.locator('#coding-environment').inputValue(), environment.id);
-    assert.equal(starts().length, 0);
-    await review.locator('#start-coding').click();
-    await eventually(() => assert.equal(starts().length, 1));
-    assert.deepEqual([starts()[0].body.repository, starts()[0].body.environmentId], [routeRepo, environment.id]);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('a stale cloud profile edit preserves the draft and displays the conflict', async () => {
-  const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } });
-  try {
-    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Hive development', exact: true }).click();
-    await t.page.locator('#environment-test').fill('npm run test:hive:browser'); environment.revision = 2;
-    await t.page.locator('#save-environment').click();
-    await t.page.waitForFunction(() => document.getElementById('environment-feedback').textContent.includes('changed'));
-    assert.equal(await t.page.locator('#environment-test').inputValue(), 'npm run test:hive:browser');
-    assert.equal(environment.testCommand, 'npm run test:hive'); assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('completed expired work can restore a saved revision and preserves retry identity on mobile', async () => {
-  const frozen = { ...cloudEnvironment({ id: 'archived-profile', branch: 'release/hive', setupCommand: 'npm ci --ignore-scripts' }), profileId: 'archived-profile' };
-  const run = codingRun({ id: 'prior-task', status: 'completed', stage: 'completed', canContinue: false, environment: frozen, cloud: { state: 'expired', label: 'Cloud workspace expired' }, recovery: { action: 'restart', reason: 'The original workspace expired.' }, savedCheckpoint: { revision: 1, fileCount: 3, savedAt: now } });
-  const t = await open({ width: 390, height: 844, mobile: true, fixture: developerFixture({ codingRuns: [run], environments: [cloudEnvironment({ id: 'archived-profile', branch: 'changed-branch', setupCommand: 'changed setup' })] }) });
-  try {
-    await openThread(t, 'Repository task'); await t.page.locator('.coding-run').getByRole('button', { name: 'Start again', exact: true }).click();
-    assert.equal(await t.page.locator('#prompt').inputValue(), run.prompt);
-    assert.equal(await t.page.locator('#coding-environment').isDisabled(), true);
-    assert.match(await t.page.locator('#coding-environment').textContent(), /release\/hive/);
-    assert.match(await t.page.locator('#coding-continue-label').textContent(), /original environment settings/);
-    assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 0);
-    await t.page.locator('.coding-run').getByRole('button', { name: 'Restore saved changes' }).click();
-    assert.equal(await t.page.locator('#start-coding').textContent(), 'Restore and continue');
-    assert.match(await t.page.locator('#coding-continue-label').textContent(), /saved revision 1 at its original commit/);
-    t.fixture.environments = [];
-    t.fixture.overrides.set('POST coding/runs', ({ reply }) => {
-      t.fixture.overrides.delete('POST coding/runs');
-      return reply({ error: 'The connection could not confirm the request.' }, 502);
-    });
-    await t.page.locator('#prompt').fill('Retry the original task and verify it'); await confirmCodingTask(t);
-    await t.page.getByText('The connection could not confirm the request.', { exact: true }).waitFor();
-    await confirmCodingTask(t);
-    await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 2));
-    const [failed, call] = t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST');
-    assert.equal(call.body.requestId, failed.body.requestId);
-    assert.equal(call.body.retryFromRunId, 'prior-task'); assert.equal(call.body.restoreRevision, 1);
-    assert.equal(Object.hasOwn(call.body, 'environmentId'), false);
-    assert.equal(t.fixture.codingRuns[1].environment.branch, 'release/hive'); assert.equal(t.fixture.codingRuns[1].environment.setupCommand, 'npm ci --ignore-scripts');
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('published coding review shows exact GitHub checks and prepares a follow-up only on explicit submit', async () => {
-  const head = 'd'.repeat(40);
-  const run = codingRun({ status: 'published', stage: 'Draft pull request created', canContinue: false, reviewReady: true, pullRequest: { url: 'https://github.com/fixture/hive/pull/42', number: 42, headSha: head } });
-  const overrides = new Map([['GET coding/runs/' + run.id + '/checks', ({ reply, url }) => {
-    assert.equal(url.searchParams.get('revision'), String(run.revision));
-    return reply({ headSha: head, headChanged: false, url: run.pullRequest.url + '/checks', checks: [
-      { id: 11, name: 'Lint', status: 'completed', conclusion: 'success', canInvestigate: false },
-      { id: 22, name: 'Unit tests', status: 'completed', conclusion: 'failure', canInvestigate: true },
-    ] });
-  }]]);
-  const t = await open({ width: 320, height: 750, mobile: true, fixture: developerFixture({ codingRuns: [run], codingFiles: { [run.id]: [{ path: 'src/app.js', operation: 'modify' }] }, overrides }) });
-  try {
-    await openThread(t, 'Repository task');
-    await t.page.getByRole('button', { name: 'Review changes', exact: true }).click();
-    const review = t.page.getByRole('dialog', { name: 'Review changes', exact: true });
-    await review.getByRole('heading', { name: 'GitHub checks' }).waitFor();
-    await review.getByText('Commit ' + head.slice(0, 12), { exact: true }).waitFor();
-    await review.getByText('Passed', { exact: true }).waitFor();
-    const failure = review.getByRole('listitem').filter({ hasText: 'Unit tests' });
-    await failure.getByRole('button', { name: 'Investigate failed check' }).click();
-    await t.page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await t.page.getByRole('button', { name: 'Work on follow-up', exact: true }).waitFor();
-    assert.equal(t.fixture.requests.filter(entry => entry.path === 'coding/runs' && entry.method === 'POST').length, 0);
-    assert.match(await t.page.locator('#prompt').inputValue(), /fix the failed GitHub check/);
-    await confirmCodingTask(t);
-    await eventually(() => assert.equal(t.fixture.requests.filter(entry => entry.path === 'coding/runs' && entry.method === 'POST').length, 1));
-    const { body } = t.fixture.requests.find(entry => entry.path === 'coding/runs' && entry.method === 'POST');
-    assert.equal(body.retryFromRunId, run.id);
-    assert.equal(body.restoreRevision, run.revision);
-    assert.equal(body.checkId, 22);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('task tabs preserve keyboard focus during progress and expose real command output and changed files', async () => {
-  const run = codingRun(), t = await open({ fixture: developerFixture({ codingRuns: [run], codingFiles: { 'coding-1': [{ path: 'src/app.js', operation: 'modify' }] } }) });
-  try {
-    await openThread(t, 'Repository task'); await t.page.getByRole('tab', { name: 'Activity', exact: true }).click();
-    run.activity.push({ label: 'Running focused checks', detail: 'Executed npm run test:hive.' }); run.updatedAt += 1;
-    await t.page.waitForFunction(() => document.getElementById('task-coding-1-activity')?.textContent.includes('Running focused checks'), undefined, { timeout: 10000 });
-    assert.equal(await t.page.getByRole('tab', { name: 'Activity', exact: true }).getAttribute('aria-selected'), 'true');
-    assert.equal(await t.page.getByRole('tab', { name: 'Activity', exact: true }).evaluate(el => document.activeElement === el), true);
-    Object.assign(run, { status: 'completed', stage: 'completed', summary: 'Ready for review.', reviewReady: true, canContinue: true, revision: 2, checks: [{ command: 'npm run test:hive', exitCode: 1, status: 'completed', outcome: 'failed', output: 'A meaningful check failed.' }], changes: { added: 0, modified: 1, deleted: 0 } });
-    await t.page.waitForFunction(() => document.querySelector('.coding-run .message-status')?.textContent === 'Ready to review', undefined, { timeout: 10000 });
-    await t.page.getByRole('tab', { name: 'Checks', exact: true }).click();
-    await t.page.locator('#task-coding-1-checks .coding-check summary').click();
-    assert.match(await t.page.locator('#task-coding-1-checks .coding-check pre').textContent(), /meaningful check failed/);
-    await t.page.getByRole('tab', { name: 'Changes', exact: true }).click(); await t.page.locator('#task-coding-1-changes .task-file').waitFor();
-    await t.page.locator('#task-coding-1-changes .task-file summary').click();
-    await t.page.waitForFunction(() => document.querySelector('#task-coding-1-changes .task-file pre').textContent.includes('+ after'));
-    assert.equal(t.fixture.requests.filter(r => /\/publish$/.test(r.path)).length, 0);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('refreshing one task keeps a different task’s open diff and avoids fetching it again', async () => {
-  const saved = codingRun({ id: 'coding-saved', createdAt: now - 60000, status: 'completed', stage: 'completed',
-    reviewReady: true, summary: 'Earlier result.' });
-  const active = codingRun();
-  const t = await open({ fixture: developerFixture({ codingRuns: [saved, active],
-    codingFiles: { 'coding-saved': [{ path: 'src/app.js', operation: 'modify' }] } }) });
-  try {
-    await openThread(t, 'Repository task');
-    const card = t.page.locator('[data-run-id="coding-saved"]');
-    await card.locator('.task-switch').click();
-    await card.getByRole('tab', { name: 'Changes' }).click();
-    await card.locator('.task-file summary').click();
-    await t.page.waitForFunction(() => document.querySelector('[data-run-id="coding-saved"] .task-file pre')?.textContent.includes('+ after'));
-    await card.locator('.task-file').evaluate(el => { window.__hiveSavedDiff = el; });
-    active.summary = 'The active task progressed.'; active.updatedAt++;
-    await t.page.getByText(active.summary, { exact: true }).waitFor({ timeout: 10000 });
-    assert.equal(await card.locator('.task-file').evaluate(el => el.open && el === window.__hiveSavedDiff), true);
-    assert.equal(t.fixture.requests.filter(call => call.path === 'coding/runs/coding-saved/diff').length, 1);
-  } finally { await t.close(); }
-});
-
-test('cloud storage upgrade keeps default coding available and gives an identity confirmation action', async () => {
-  const t = await open({ fixture: developerFixture({ environmentsReady: false }) });
-  try {
-    await openThread(t, 'Repository task'); await t.page.locator('#prompt').fill('Fix the repository bug in the default workspace');
-    assert.equal(await t.page.locator('#start-coding').isEnabled(), true);
-    t.fixture.overrides.set('POST setup', ({ reply }) => reply({ code: 'identity_confirmation_required', error: 'Confirm your identity to prepare cloud environment settings.' }, 403));
-    await t.page.locator('#composer-options').click(); await t.page.locator('#manage-environments').click(); await t.page.locator('#upgrade-environments').click();
-    const link = t.page.locator('#environments-feedback').getByRole('link', { name: 'Confirm identity in InFlite' }); await link.waitFor();
-    assert.equal(await link.getAttribute('href'), '/#settings=account-confirm');
-    assert.equal(await t.page.locator('#new-environment').isDisabled(), true);
-    t.fixture.overrides.delete('POST setup'); await t.page.locator('#upgrade-environments').click();
-    await t.page.locator('#environments-upgrade').waitFor({ state: 'hidden' }); assert.equal(await t.page.locator('#new-environment').isEnabled(), true);
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
-});
-
-test('owner changes clear environment scripts, selected profiles and late environment responses', async () => {
-  const environment = cloudEnvironment({ name: 'OWNER A PRIVATE PROFILE', setupCommand: 'echo OWNER_A_PRIVATE_SETUP' });
-  const t = await open({ fixture: developerFixture({ environments: [environment] }) }); let release;
-  try {
-    await openThread(t, 'Repository task'); await t.page.locator('#composer-options').click(); await t.page.locator('#coding-environment').selectOption(environment.id);
-    await t.page.locator('#manage-environments').click(); await t.page.getByRole('button', { name: 'Edit OWNER A PRIVATE PROFILE', exact: true }).click();
-    const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('GET environments', async ({ reply, owner }) => { held = true; t.fixture.overrides.delete('GET environments'); await delayed; try { return await reply({ environments: [environment], ready: true }, 200, owner); } catch {} });
-    await t.page.locator('#environments-dialog [data-close]').click(); await t.page.locator('#task-options-dialog [data-close]').click(); await openPanel(t, 'environments'); await eventually(() => assert.equal(held, true));
-    t.fixture.owner = 'owner-b'; t.fixture.environments = []; t.fixture.conversations = []; t.fixture.messages = {}; t.fixture.codingRuns = [];
-    await t.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await t.page.waitForFunction(() => !document.body.classList.contains('session-check') && document.getElementById('conversation-title').textContent === 'New conversation'); release();
-    await t.page.waitForTimeout(40);
-    assert.equal(await t.page.locator('#environment-setup').inputValue(), ''); assert.equal(await t.page.locator('#environment-name').inputValue(), '');
-    assert.doesNotMatch(await t.page.locator('body').textContent(), /OWNER A PRIVATE PROFILE|OWNER_A_PRIVATE_SETUP/);
-    assert.equal(await t.page.locator('#coding-environment').inputValue(), ''); assert.deepEqual(t.errors, []);
-  } finally { release?.(); await t.close(); }
-});
-
 test('an unavailable conversation has a working new-conversation recovery action', async () => {
   const t = await open({ conversation: 'no-longer-exists' });
   try {
@@ -2278,62 +790,6 @@ test('an unavailable conversation has a working new-conversation recovery action
   } finally { await t.close(); }
 });
 
-
-for (const switchEditor of [false, true]) test('a delayed cloud profile save preserves ' + (switchEditor ? 'a different editor draft' : 'newer input in the same editor'), async () => {
-  const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } }); let release;
-  try {
-    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Hive development', exact: true }).click();
-    const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('PATCH environments/environment-hive', async ({ reply, body }) => { held = true; t.fixture.overrides.delete('PATCH environments/environment-hive'); await delayed; Object.assign(environment, body, { revision: 2 }); return reply({ environment }); });
-    await t.page.locator('#environment-setup').fill('npm ci --ignore-scripts'); await t.page.locator('#save-environment').click(); await eventually(() => assert.equal(held, true));
-    if (switchEditor) { await t.page.locator('#cancel-environment-edit').click(); await t.page.locator('#new-environment').click(); await t.page.locator('#environment-name').fill('A separate unsaved environment'); }
-    await t.page.locator('#environment-setup').fill('npm ci --ignore-scripts && npm run build');
-    release(); await t.page.waitForFunction(() => !document.getElementById('save-environment').disabled);
-    assert.equal(await t.page.locator('#environment-setup').inputValue(), 'npm ci --ignore-scripts && npm run build');
-    assert.equal(environment.setupCommand, 'npm ci --ignore-scripts');
-    if (switchEditor) { assert.equal(await t.page.locator('#environment-name').inputValue(), 'A separate unsaved environment'); assert.equal(await t.page.locator('#environment-id').inputValue(), ''); }
-    else {
-      assert.match(await t.page.locator('#environment-feedback').textContent(), /newer edits have not been saved/);
-      await t.page.locator('#save-environment').click(); await eventually(() => assert.equal(environment.revision, 3));
-      assert.equal(t.fixture.requests.filter(r => r.path === 'environments/environment-hive' && r.method === 'PATCH')[1].body.expectedRevision, 2);
-    }
-    assert.deepEqual(t.errors, []);
-  } finally { release?.(); await t.close(); }
-});
-
-test('an older environment list cannot resurrect an archived profile after a newer refresh', async () => {
-  const environment = cloudEnvironment(), t = await open({ fixture: { environments: [environment] } }); let release;
-  try {
-    await openPanel(t, 'environments'); await t.page.getByRole('button', { name: 'Edit Hive development', exact: true }).waitFor();
-    await t.page.locator('#environments-dialog [data-close]').click(); await t.page.locator('#environments-dialog').waitFor({ state: 'hidden' });
-    const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('GET environments', async ({ reply }) => { held = true; t.fixture.overrides.delete('GET environments'); await delayed; return reply({ environments: [environment], ready: true }); });
-    await openPanel(t, 'environments'); await eventually(() => assert.equal(held, true));
-    await t.page.locator('#environments-list').getByRole('button', { name: 'Archive', exact: true }).click();
-    await t.page.waitForFunction(() => document.querySelectorAll('#environments-list .environment-card').length === 0);
-    release(); await t.page.waitForTimeout(60);
-    assert.equal(await t.page.locator('#environments-list .environment-card').count(), 0); assert.equal(t.fixture.environments.length, 0);
-    assert.doesNotMatch(await t.page.locator('#coding-environment').textContent(), /Hive development/); assert.deepEqual(t.errors, []);
-  } finally { release?.(); await t.close(); }
-});
-
-test('new task dispatch locks repository and environment selection while its conversation is being created', async () => {
-  const t = await open({ fixture: { environments: [cloudEnvironment({ repository: 'fixture/other' })] } }); let release;
-  try {
-    await selectRepository(t, 'fixture/hive');
-    const delayed = new Promise(resolve => { release = resolve; }); let held = false;
-    t.fixture.overrides.set('POST conversations', async ({ reply, body }) => { held = true; await delayed; const conversation = { ...body, id: 'pending-conversation', created_at: now }; t.fixture.conversations.push(conversation); t.fixture.messages[conversation.id] = []; return reply({ conversation }, 201); });
-    await t.page.locator('#prompt').fill('Fix a code bug in the selected repository'); await confirmCodingTask(t); await eventually(() => assert.equal(held, true));
-    assert.equal(await t.page.locator('#repository').isDisabled(), true); assert.equal(await t.page.locator('#coding-environment').isDisabled(), true);
-    await t.page.locator('#task-options-dialog [data-close]').click();
-    await openPanel(t, 'environments'); await t.page.locator('#environments-list .environment-use').waitFor();
-    assert.equal(await t.page.locator('#environments-list .environment-use').isEnabled(), false);
-    release(); await eventually(() => assert.equal(t.fixture.requests.filter(r => r.path === 'coding/runs' && r.method === 'POST').length, 1));
-    assert.equal(await t.page.locator('#repository').inputValue(), 'fixture/hive');
-    assert.equal(t.fixture.requests.find(r => r.path === 'coding/runs' && r.method === 'POST').body.conversationId, 'pending-conversation');
-    assert.deepEqual(t.errors, []);
-  } finally { release?.(); await t.close(); }
-});
 
 test('ride planning reviews current app data and requires a separate confirmation before paired writes', async () => {
   const t = await open({native:true, width:390, height:844, mobile:true, fixture:{connected:false}});
@@ -2678,7 +1134,7 @@ test('follow-through project briefs show the available baseline and use the late
   } finally { await t.close(); }
 });
 
-test('mobile Hive keeps mode controls in one row and shows useful starters without opening Suggestions', async () => {
+test('mobile Hive keeps its welcome controls in one row and shows useful starters without opening Suggestions', async () => {
   const t = await open({ native: true, shellLayout: true, wallpaper: true, mobile: true, width: 390, height: 844 });
   try {
     const { page } = t;
@@ -2693,7 +1149,7 @@ test('mobile Hive keeps mode controls in one row and shows useful starters witho
     assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the controls take one touch target');
     await suggestions.click();
     assert.equal(await extras.isVisible(), true);
-    await extras.getByRole('button', {name: 'Draft an email'}).focus();
+    await extras.getByRole('button', {name: 'Set a reminder'}).focus();
     await page.keyboard.press('Escape');
     assert.equal(await extras.isVisible(), false);
     assert.ok(await suggestions.evaluate(el => el === document.activeElement));
@@ -2715,7 +1171,7 @@ test('mobile Hive keeps mode controls in one row and shows useful starters witho
     await starters.nth(1).click();
     assert.equal(await page.locator('#prompt').inputValue(), draft);
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
-    assert.equal(await welcome.getByRole('button', { name: 'Recent runs' }).isVisible(), true);
+    assert.equal(await welcome.getByRole('button', { name: 'Recent runs' }).count(), 0);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });
@@ -2728,8 +1184,9 @@ test('Race Centre opens an editable question with no consent or automatic submis
     assert.equal((await handoff()).ok,true);
     const prompt=page.locator("#prompt");
     assert.match(await prompt.inputValue(),/synced time trial predictions/);
-    assert.equal(await page.locator("#fitness-consent").isChecked(),false);
-    assert.equal(await page.locator("#fitness-control").evaluate(el=>el.hidden),false);
+    assert.equal(await page.locator("#fitness-consent, #fitness-control").count(),0,"Hive Local needs no Fitness consent to read a question");
+    assert.equal(t.fixture.requests.some(call=>call.method==="POST"),false);
+    assert.equal(await page.evaluate(()=>window.__hiveStream.requests.length),0);
     await prompt.fill("My unfinished question");
     assert.equal((await handoff()).ok,false);
     assert.equal(await prompt.inputValue(),"My unfinished question");
@@ -2737,10 +1194,10 @@ test('Race Centre opens an editable question with no consent or automatic submis
   } finally {await t.close();}
 });
 
-// The browser suite uses synthetic input and a disconnected provider.
-async function localFixture(width, connected = false, handoffs = false) {
+// The browser suite uses synthetic input; Hive has no server model to fall back to.
+async function localFixture(width, _unused = false, handoffs = false) {
   const t = await open({ native: true, wallpaper: true, shellLayout: true, width, height: 844,
-    mobile: width < 600, handoffs, fixture: { connected } });
+    mobile: width < 600, handoffs });
   await installFakeWorker(t.page);
   return t;
 }
@@ -2778,15 +1235,34 @@ async function enableWriting(page) {
     await touch(model,await caches.open(cacheName(model)));
     dispatchEvent(new Event('hive-local-catalog'));
   });
-  await page.locator('[data-chat-mode=local]:visible').click();
-  await page.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+  await page.waitForFunction(()=>document.getElementById('send').textContent==='Send');
 }
+
+test('Hive has no Auto, Local or Web switch and a sent message never reaches the server chat endpoint', async () => {
+  const t = await localFixture(390), p = t.page;
+  p.setDefaultTimeout(5500);
+  try {
+    assert.equal(await p.locator('[data-chat-mode], .chat-segments').count(), 0);
+    assert.equal(await p.locator('#prompt').getAttribute('placeholder'), 'Message Hive…');
+    await enableWriting(p);
+    await p.locator('#prompt').fill('Tell me something about honeybees');
+    assert.equal(await p.locator('#send').innerText(), 'Send');
+    assert.match(await p.locator('#composer-hint').innerText(), /On this device/);
+    await p.locator('#send').click();
+    await p.locator('[data-device] .message-status[data-status=completed]').waitFor();
+    assert.equal(await p.evaluate(() => window.localCalls.at(-1)[1].task), 'chat');
+    assert.equal(await p.evaluate(() => window.__hiveStream.requests.length), 0);
+    assert.equal(t.fixture.requests.some(call => call.path === 'chat' || call.method === 'POST'), false);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests), /honeybees/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
+});
 
 test('Hive Local recovery keeps the latest draft private, bound to the account and clearable', async () => {
   const t=await localFixture(390,true), p=t.page;
   p.setDefaultTimeout(6000);
   try {
-    await p.locator('[data-chat-mode=local]:visible').click();
     const text='Private 🐝 draft\n  with spaces ';
     await p.locator('#prompt').fill('older edit');
     await p.locator('#prompt').fill(text);
@@ -2794,19 +1270,16 @@ test('Hive Local recovery keeps the latest draft private, bound to the account a
     const saved=await p.evaluate(()=>[sessionStorage.getItem('ifl:hive:resume:v1'),JSON.stringify(localStorage)]);
     assert.ok(saved[0]);
     assert.doesNotMatch(JSON.stringify(saved),/Private|older edit|draft|with spaces/);
+    // A chat mode saved by an earlier release is ignored: Hive runs on this device only.
     await p.evaluate(()=>localStorage.setItem('inflite-hive-chat-mode','web'));
     await reloadHive(p);
     assert.equal(await p.locator('#prompt').inputValue(),text);
-    assert.equal(await p.locator('[data-chat-mode=local]:visible').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('[data-chat-mode]').count(),0);
     assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
     await p.locator('#prompt').fill('');
     await reloadHive(p);
     assert.equal(await p.locator('#prompt').inputValue(),'');
     assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
-    await p.locator('#prompt').fill('Web draft must not be saved here');
-    await p.evaluate(()=>window.fixtureHiveFlush());
-    assert.equal(await p.evaluate(()=>sessionStorage.getItem('ifl:hive:resume:v1')),null);
-    await p.locator('[data-chat-mode=local]:visible').click();
     await p.locator('#prompt').fill(text);
     await p.evaluate(()=>window.fixtureHiveFlush());
     t.fixture.owner='owner-b';
@@ -2818,25 +1291,22 @@ test('Hive Local recovery keeps the latest draft private, bound to the account a
   assert.deepEqual(t.security,[]);
 });
 
-test('Hive Local recovery handles Auto, honours the original thread and expires after 30 minutes',async()=>{
+test('Hive Local recovery honours the original thread and expires after 30 minutes',async()=>{
   const t=await open({native:true,conversation:'alpha',width:390,height:844,mobile:true}),p=t.page;
   p.setDefaultTimeout(7000);
   try {
     await enableWriting(p);
-    await p.locator('[data-chat-mode=auto]:visible').click();
     const draft='Make this friendlier: Please confirm the new time.';
     await p.locator('#prompt').fill(draft);
-    assert.equal(await p.locator('#send').textContent(),'Local');
+    assert.equal(await p.locator('#send').textContent(),'Send');
     // Do not call flush before the reload. The browser can discard a page
     // without giving the framework a chance to finish its own cleanup.
     await reloadHive(p);
     assert.equal(await p.locator('#prompt').inputValue(),draft);
-    assert.equal(await p.locator('[data-chat-mode=local]:visible').getAttribute('aria-pressed'),'true');
     await p.goto(ORIGIN+'/hive?conversation=beta');
     await p.locator('[data-hive-ready="true"]').waitFor();
     assert.equal(await p.locator('#prompt').inputValue(),'');
     assert.doesNotMatch(await p.locator('#messages').innerText(),/confirm the new time/);
-    await p.locator('[data-chat-mode=local]:visible').click();
     await p.locator('#prompt').fill('Expires soon');
     await p.evaluate(()=>window.fixtureHiveFlush());
     await p.addInitScript(()=>{
@@ -3143,14 +1613,15 @@ test('Hive Local can start from the composer with no provider and never queues a
   try {
     const draft = p.locator('#prompt'), submit=p.locator('#send');
     await draft.fill('Calculate: 72 / 4');
-    assert.equal(await submit.innerText(),'Local');
-    assert.equal(await p.locator('#background-answer').isVisible(),false);
+    assert.equal(await submit.innerText(),'Send');
+    assert.equal(await p.locator('#background-answer').count(),0);
     await submit.click();
     const sheet = p.locator('#local-dialog[open]');
-    await p.locator('#local-output').waitFor({timeout:4000});
-    assert.equal(await p.locator('#local-output').inputValue(),'72 / 4 = 18');
-    await closeTool(sheet);
-    assert.equal(await draft.inputValue(),'Calculate: 72 / 4');
+    const turn = p.locator('[data-device]').first();
+    await turn.locator('[data-status=completed]').waitFor({timeout:4000});
+    assert.match(await turn.locator('.assistant .message-content').innerText(),/72 \/ 4 = 18/);
+    assert.equal(await sheet.count(),0);
+    assert.equal(await draft.inputValue(),'');
     await draft.fill('/local Check tone: Thank you');
     await submit.click();
     await p.locator('#local-setup').waitFor({timeout:4000});
@@ -3276,12 +1747,12 @@ test('Hive Local prefers installed Writing for short tasks, respects automatic u
     const sheet=p.locator('#local-dialog[open]'), prompt=p.locator('#prompt'), send=p.locator('#send');
     const message='Please make this friendlier: Thanks for meeting me.';
     await prompt.fill(message);
-    assert.equal(await send.innerText(),'Send');
+    assert.equal(await send.innerText(),'Set up','without Writing installed, Hive offers to set it up');
     await manage();
     await p.locator('#local-background').check();
     await p.locator('[data-pack=writing][data-operation=remove]').waitFor({timeout:4000});
     await closeTool(sheet);
-    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Send');
     await send.click();
     await p.locator('[data-device] .message-status[data-status=completed]').waitFor({timeout:5000});
     const local=await p.evaluate(()=>window.localCalls.at(-1)[1]);
@@ -3298,7 +1769,7 @@ test('Hive Local prefers installed Writing for short tasks, respects automatic u
     await manage();
     await p.locator('#local-automatic').check();
     await closeTool(sheet);
-    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Send');
     await p.evaluate(()=>{window.Worker=class{ postMessage(){ this.onmessage({data:{type:'error', code:'engine'}}); } terminate(){} };});
     await send.click();
     await p.locator('[data-device] .message-error').waitFor({timeout:4000});
@@ -3310,7 +1781,7 @@ test('Hive Local prefers installed Writing for short tasks, respects automatic u
     await p.locator('[data-pack=writing][data-operation=get]').waitFor({timeout:4000});
     assert.equal(await p.locator('#local-background').isChecked(),false);
     await closeTool(sheet);
-    assert.equal(await send.innerText(),'Send');
+    assert.equal(await send.innerText(),'Set up');
     assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
@@ -3330,7 +1801,7 @@ test('Hive Local uses only the current completed answer when asked to shorten it
     const sheet=p.locator('#local-dialog[open]');
     await p.getByText('Only beta content belongs here.', {exact:false}).first().waitFor({timeout:5000});
     await p.locator('#prompt').fill('Make that shorter');
-    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local',null,{timeout:4000});
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Send',null,{timeout:4000});
     assert.match(await p.locator('#composer-hint').textContent(),/Last Hive answer/);
     await p.locator('#send').click();
     await p.locator('[data-device] .message-status[data-status=completed]').waitFor({timeout:5000});
@@ -3344,15 +1815,12 @@ test('Hive Local uses only the current completed answer when asked to shorten it
   assert.deepEqual(t.security,[]);
 });
 
-for (const width of [320,390,1280]) test('Hive Local and Web switch inline, keep the keyboard clear and never sync local turns at '+width,async()=>{
+for (const width of [320,390,1280]) test('Hive Local chats inline with no mode switch, keeps the keyboard clear and never syncs local turns at '+width,async()=>{
   const t=await localFixture(width,true), p=t.page;
   p.setDefaultTimeout(5500);
   try {
-    const mode=value=>p.locator('[data-chat-mode='+value+']:visible');
     const send=p.locator('#send'), prompt=p.locator('#prompt');
-    assert.equal(await mode("auto").getAttribute('aria-pressed'),'true');
-    await mode('local').click();
-    assert.equal(await mode("local").getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('[data-chat-mode]').count(),0,'there is no Auto / Local / Web switch');
     await prompt.fill('What does a rain cloud look like?');
     assert.equal(await send.innerText(),'Set up');
     await send.click();
@@ -3361,18 +1829,14 @@ for (const width of [320,390,1280]) test('Hive Local and Web switch inline, keep
     await p.locator('#local-background').check();
     await p.locator('[data-pack=writing][data-operation=remove]').waitFor();
     await closeTool(p.locator('#local-dialog[open]'));
-    assert.equal(await send.innerText(),'Local');
+    assert.equal(await send.innerText(),'Send');
     await prompt.fill('');
     const geometry=await p.evaluate(()=>{
-      const pick= document.querySelector('.welcome .chat-segments').getBoundingClientRect();
-      const suggestions=document.querySelector('.welcome .suggestions-toggle').getBoundingClientRect();
-      return {x:pick.left, right:pick.right, y: pick.top, h:pick.height, end:suggestions.right, sy:suggestions.top, sh:suggestions.height};
+      const bar=document.querySelector('.welcome .welcome-bar').getBoundingClientRect();
+      return {right:bar.right, h:bar.height};
     });
-    assert.ok(geometry.right<=width && geometry.h>=44,JSON.stringify(geometry));
-    if(width<600) {
-      assert.ok(geometry.end<=geometry.x && Math.abs(geometry.y+geometry.h/2-geometry.sy-geometry.sh/2)<=1, JSON.stringify(geometry));
-      assert.ok((await p.locator('#composer').boundingBox()).height <= 56);
-    }
+    assert.ok(geometry.right<=width+1 && geometry.h>=44,JSON.stringify(geometry));
+    if(width<600) assert.ok((await p.locator('#composer').boundingBox()).height <= 56);
     if(process.env.WEB_UI_BROWSER!=='webkit') await t.screenshot('chat-mode-'+width);
     await prompt.fill('What does a rain cloud look like?');
     await send.click();
@@ -3388,18 +1852,13 @@ for (const width of [320,390,1280]) test('Hive Local and Web switch inline, keep
     await prompt.fill('Wait here');
     await send.click();
     await p.waitForFunction(()=>!!window.finishLocal);
-    assert.equal(await mode('web').isDisabled(),true);
     await p.locator('#stop-response').click();
     await p.getByRole('button',{name:'Retry locally'}).waitFor();
     await p.evaluate(()=>window.finishLocal());
     assert.doesNotMatch(await p.locator('#messages').innerText(),/Late output/);
     assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),0);
-    await mode('web').click();
-    await prompt.fill('Make this friendlier: Please confirm.');
-    assert.equal(await send.innerText(),'Send');
-    await send.click();
-    await p.waitForFunction(()=>window.__hiveStream.requests.length===1);
-    assert.doesNotMatch(JSON.stringify([t.fixture.requests,await p.evaluate(()=>window.__hiveStream.requests)]),/rain cloud|forecast has changed|Why is that|Wait here/);
+    assert.equal(t.fixture.requests.some(call=>call.path==='chat'),false);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests),/rain cloud|forecast has changed|Why is that|Wait here/);
     assert.equal(await p.locator('[data-device]').count(),3);
     assert.deepEqual(t.errors,[]);
   } finally { await t.close(); }
@@ -3427,11 +1886,10 @@ test('Hive Local reads tomorrow’s forecast and app summaries without sending c
   });
   try {
     await fixtureLocation(p);
-    await p.locator('[data-chat-mode=local]:visible').click();
     const prompt = p.locator('#prompt'), send = p.locator('#send');
     const ask = async (text, index) => {
       await prompt.fill(text);
-      assert.equal(await send.innerText(), 'Local');
+      assert.equal(await send.innerText(),'Send');
       assert.equal(lookups.length, index, 'typing should not start a lookup');
       await send.click();
       const turn = p.locator('[data-device]').nth(index);
@@ -3480,7 +1938,6 @@ test('Hive Local asks for missing places, respects permissions and stops lookups
   });
   try {
     await fixtureLocation(p);
-    await p.locator('[data-chat-mode=local]:visible').click();
     const ask = async text => { await p.locator('#prompt').fill(text); await p.locator('#send').click(); };
     await ask('What’s the weather like tomorrow?');
     await p.getByText(/Which town or UK postcode/).waitFor();
@@ -3516,7 +1973,7 @@ test('Hive Local asks for missing places, respects permissions and stops lookups
   assert.deepEqual(t.security, []);
 });
 
-test('Hive Local uses app data ahead of installed Writing and keeps it out of model history and Web', async () => {
+test('Hive Local uses app data ahead of installed Writing and keeps it out of model history', async () => {
   const t = await localFixture(390, true), p = t.page;
   p.setDefaultTimeout(5500);
   t.fixture.overrides.set('POST local/data', ({reply}) => reply({
@@ -3530,9 +1987,8 @@ test('Hive Local uses app data ahead of installed Writing and keeps it out of mo
       await touch(model,await caches.open(cacheName(model)));
       dispatchEvent(new Event('hive-local-catalog'));
     });
-    await p.locator('[data-chat-mode=local]:visible').click();
     const prompt = p.locator('#prompt'), send = p.locator('#send');
-    await p.waitForFunction(() => document.getElementById('send').textContent === 'Local');
+    await p.waitForFunction(() => document.getElementById('send').textContent === 'Send');
     await prompt.fill('What’s the weather like tomorrow?');
     assert.match(await p.locator('#composer-hint').innerText(), /Weather.*Online lookup/);
     await send.click();
@@ -3547,11 +2003,8 @@ test('Hive Local uses app data ahead of installed Writing and keeps it out of mo
     await send.click();
     await p.locator('[data-device] [data-status=completed]').nth(1).waitFor();
     assert.equal(await p.evaluate(() => window.localCalls.at(-1)[1].previous), undefined);
-    await p.locator('[data-chat-mode=web]:visible').click();
-    await prompt.fill('What causes a rainbow?');
-    await send.click();
-    await p.waitForFunction(() => window.__hiveStream.requests.length === 1);
-    assert.doesNotMatch(JSON.stringify(await p.evaluate(() => window.__hiveStream.requests)), /Norwich|Rain showers|weather like/);
+    assert.equal(await p.evaluate(() => window.__hiveStream.requests.length), 0);
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests.filter(call => call.path !== 'local/data')), /Norwich|Rain showers|rain cloud/);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
@@ -3658,7 +2111,6 @@ test('Hive Local confirms a bare town, recovers one lookup and retries the same 
       days:[{date:'2026-12-13',condition:'Light rain',highC:10,precipitationChance:80}]});
   });
   try {
-    await p.locator('[data-chat-mode=local]:visible').click();
     const ask = async text => {
       await p.locator('#prompt').fill(text);
       await p.locator('#send').click();
@@ -3704,10 +2156,9 @@ test('Hive Local can calculate and extract dates in chat with no Writing downloa
   const t = await localFixture(320), p = t.page;
   p.setDefaultTimeout(5500);
   try {
-    await p.locator('[data-chat-mode=local]:visible').click();
     for (const [i,text,expected] of [[0,'What’s 72 ÷ 4?', /72 ÷ 4 = 18/], [1,'Find dates: Lunch Friday at 12:30. Bring a drink.',/^Lunch Friday at 12:30\.$/]]) {
       await p.locator('#prompt').fill(text);
-      assert.equal(await p.locator('#send').innerText(),'Local');
+      assert.equal(await p.locator('#send').innerText(),'Send');
       await p.locator('#send').click();
       const turn = p.locator('[data-device]').nth(i);
       await turn.locator('[data-status=completed]').waitFor();
@@ -3742,8 +2193,7 @@ test('Hive Local restarts a failed warm worker once and keeps partial answers ou
         }
       };
     });
-    await p.locator('[data-chat-mode=local]:visible').click();
-    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Send');
     const turns = p.locator('[data-device]');
     const ask = async (index, message, status='completed') => {
       await p.locator('#prompt').fill(message);
@@ -3794,7 +2244,6 @@ async function localDayBriefFlow(width, capture) {
   });
   try {
     await p.clock.setFixedTime(new Date(at(7.5)));
-    await p.locator('[data-chat-mode=local]:visible').click();
     if (width < 720) await p.getByRole('button',{name:'Suggestions'}).click();
     await p.getByRole('button',{name:'Today’s brief'}).click();
     assert.equal(await p.locator('#prompt').inputValue(),'Brief me on today');
@@ -3881,8 +2330,7 @@ test('Hive Local ranks checked training windows and drafts only a selected starr
       };
       dispatchEvent(new Event('hive-local-catalog'));
     });
-    await p.locator('[data-chat-mode=local]:visible').click();
-    await p.waitForFunction(()=>document.getElementById('send').textContent==='Local');
+    await p.waitForFunction(()=>document.getElementById('send').textContent==='Send');
     const prompt=p.locator('#prompt'),send=p.locator('#send');
     await prompt.fill('Can I fit my training in tomorrow?');
     await send.click();
@@ -3923,7 +2371,6 @@ test('Hive Local reviews app drafts, queries one provider, and invalidates resul
   const p=t.page;
   try {
     p.setDefaultTimeout(6000);
-    await p.locator('[data-chat-mode=local]:visible').click();
     const send = async prompt=>{
       const n = await p.locator('[data-device]').count();
       await p.locator('#prompt').fill(prompt);
@@ -3992,7 +2439,6 @@ test('Hive Local 5 remembers on approval, ranks ride slots and opens individual 
   try {
     p.setDefaultTimeout(5500);
     await p.clock.setFixedTime(new Date(2026,11,13,8));
-    await p.locator('[data-chat-mode=local]:visible').click();
     const turns=p.locator('[data-device]');
     async function ask(q) {
       const n=await turns.count();
@@ -4153,7 +2599,6 @@ for(const width of [320,390,1190]) test('Hive Local shows inbox evidence and ans
   });
   try {
     p.setDefaultTimeout(6500);
-    await p.locator('[data-chat-mode=local]:visible').click();
     const turns=p.locator('[data-device]'),last=turns.last();
     const ask=async text=>{
       const n=await turns.count();
@@ -4211,7 +2656,6 @@ test('Hive routines can run and open a Mail result even when scheduling is unava
   });
   try {
     p.setDefaultTimeout(10000);
-    await p.locator('[data-chat-mode=local]:visible').click();
     await p.locator('#prompt').fill('Show my routines');
     await p.locator('#send').click();
     await p.getByText('Scheduling unavailable.',{exact:true}).waitFor();
@@ -4246,7 +2690,6 @@ for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, rank
   });
   try {
     p.setDefaultTimeout(7500);
-    await p.locator('[data-chat-mode=local]:visible').click();
     const turns=p.locator('[data-device]'),last=turns.last();
     const ask=async text=>{
       const n=await turns.count();
@@ -4393,57 +2836,4 @@ test('Hive Local combines visible results and revises the answer as the conversa
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
   assert.deepEqual(t.security,[]);
-});
-
-test('a background answer consumes only its own draft and Fitness consent after switching threads', async () => {
-  const t = await open({ width: 1200, conversation: 'alpha',
-    fixture: { runsHealth: { ready: true, backgroundAvailable: true } },
-  });
-  const { page, fixture } = t;
-  let release, submitted;
-  const delayed = new Promise(resolve => { release = resolve; });
-  try {
-    fixture.overrides.set('POST runs', async ({ body, reply }) => {
-      submitted = body;
-      await delayed;
-      return reply({ run: { id: body.requestId, conversationId: body.conversationId, kind: 'background', status: 'queued' } }, 202);
-    });
-    await page.locator('#prompt').fill('How was my heart rate on my last ride?');
-    await page.locator('#composer-options').click();
-    const context = page.getByRole('dialog', { name: 'Conversation context' });
-    await context.locator('#fitness-consent').check();
-    await context.locator("[data-close]").click();
-    await page.locator('#background-answer').click();
-    await eventually(() => assert.equal(submitted?.includeFitness, true));
-    await openThread(t, 'Beta planning');
-    await page.locator('#prompt').fill('Keep this next draft');
-    release();
-    await page.locator('#send:enabled').waitFor();
-    assert.equal(await page.locator('#prompt').inputValue(), 'Keep this next draft');
-    await openThread(t, 'Alpha research');
-    assert.equal(await page.locator('#prompt').inputValue(), '');
-    assert.equal(await page.locator('#fitness-consent').isChecked(), false);
-    assert.deepEqual(t.errors, []);
-  } finally { release(); await t.close(); }
-});
-
-test('an accepted first background answer does not reappear in the next new conversation', async () => {
-  const t = await open({ width: 1200, fixture: { runsHealth: { ready: true, backgroundAvailable: true } } });
-  const { page, fixture } = t;
-  try {
-    fixture.overrides.set('POST runs', ({ body, reply }) => {
-      const run = { id: body.requestId, conversationId: body.conversationId, kind: 'background', status: 'completed', revision: 1, title: 'Summary' };
-      fixture.overrides.set('GET runs/background/' + run.id, ({ reply: detail }) => detail({ run, events: [], nextAfter: 0, hasMore: false }));
-      return reply({ run }, 202);
-    });
-    await page.locator('#prompt').fill('Summarise the notes in the background');
-    await page.locator('#background-answer').click();
-    const timeline = page.getByRole('dialog', { name: 'Run timeline' });
-    await timeline.locator('[data-close]').first().click();
-    assert.equal(await page.locator('#prompt').inputValue(), '');
-    await page.locator('#new-chat').click();
-    await page.waitForFunction(() => document.getElementById('conversation-title').textContent === 'New conversation');
-    assert.equal(await page.locator('#prompt').inputValue(), '');
-    assert.deepEqual(t.errors, []);
-  } finally { await t.close(); }
 });

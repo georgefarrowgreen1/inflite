@@ -35,8 +35,7 @@ export const APPS = Object.freeze({
     ["signature","Email signature","Personalise outgoing mail"],
     ["unknown","Unknown email addresses","Control unfamiliar senders"]
   ]},
-  hive:{name:"Hive",icon:"hive",admin:true,sub:"On-device tools, AI and memory",editors:[
-    ["","Hive preferences","AI connection, allowances, memory and cloud environments"],
+  hive:{name:"Hive",icon:"hive",admin:true,sub:"On-device assistant, watches and memory",editors:[
     ["local","Hive Local","On-device tools, downloads and storage"]
   ]}
 });
@@ -83,7 +82,7 @@ export const DEVICE = Object.freeze({
     rides:["Ride suggestions",true,"Compare planned rides with the forecast.","fitness"],
     events:["Calendar forecasts",true,"Check the weather for events on request.","calendar"],
     drafts:["Drafts from Hive",true,"Review drafts in Mail, Calendar and Notes.","hive"],
-    mailContext:["Ask Hive in Mail",true,"Allow selected messages to be shared on request.","mail"]
+    mailContext:["Hive Local in Mail",true,"Review a selected message or reply on this device when you ask.","mail"]
   }
 });
 export const appFields = id => [

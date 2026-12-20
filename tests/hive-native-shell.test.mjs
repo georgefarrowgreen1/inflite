@@ -4,34 +4,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import worker from '../today/src/index.js';
-import { createConversation, createMessage, finishMessage, getConversation, storageStatus } from '../today/src/hive-store.js';
+import { createConversation, getConversation, storageStatus } from '../today/src/hive-store.js';
+import { createMessage, finishMessage } from './helpers/hive-history.mjs';
 import { parse, format, REGISTRY, hiveReference } from '../today/public/roof/router.js';
 import { safeWorkspaceRoute } from '../today/public/roof/workspace-catalog.js';
 import { resumeTarget } from '../today/public/roof/restore.js';
 import { createActivityRegistry } from '../today/public/roof/workspace-activity-state.js';
 import { createHiveActivityReader } from '../today/public/hive/roof/activity.js';
-import { streamRunTimeline } from '../today/src/hive-run-timeline.js';
 import { readHiveThread } from '../today/src/hive-thread.js';
-
-test('a run stream follows its saved cursor and withholds new events after access is revoked', async () => {
-  const initial = { run: { active: true }, events: [{ seq: 8 }], nextAfter: 8, hasMore: false };
-  for (const permitted of [true, false]) {
-    const response = streamRunTimeline(initial, {
-      request: new Request('https://inflite.ai/hive/api/runs/background/r'),
-      headers: { 'Cache-Control': 'private, no-store' },
-      read: async after => {
-        assert.equal(after, 8);
-        return { run: { active: false }, events: [{ seq: 9 }], nextAfter: 9, hasMore: false };
-      },
-      allowed: async () => permitted,
-    });
-    assert.match(response.headers.get('Content-Type'), /^text\/event-stream/);
-    const text = await response.text();
-    assert.match(text, /"seq":8/);
-    if (permitted) assert.match(text, /"seq":9/);
-    else { assert.match(text, /event: access_denied/); assert.doesNotMatch(text, /"seq":9/); }
-  }
-});
 
 const marker = owner => createHash('sha256').update('atlas-owner:' + owner).digest('hex').slice(0,32);
 const deferred = () => { let resolve; const promise = new Promise(done => resolve = done); return {resolve,promise}; };
@@ -76,18 +56,15 @@ test('the production tick installs the release schema on an existing database an
   await createMessage(env, 'alice', created.id, { id: 'existing-answer', prompt: 'Existing question' });
   await finishMessage(env, 'alice', 'existing-answer', { status: 'completed', answer: 'Existing research' });
   const conversation = await getConversation(env, 'alice', created.id);
-  const health = async () => (await worker.fetch(new Request('https://inflite.ai/hive/version?check=runs'), env, {})).json();
-  const parallel = async () => (await worker.fetch(new Request('https://inflite.ai/hive/version?check=parallel'), env, {})).json();
-  assert.deepEqual(await health(), { build: '2.0.1', min: null, runsReady: false });
-  assert.deepEqual(await parallel(), { build: '2.0.1', min: null, parallelReady: false });
+  const health = async () => (await worker.fetch(new Request('https://inflite.ai/hive/version?check=thread'), env, {})).json();
+  assert.deepEqual(await health(), { build: '2.0.1', min: null, threadReady: false });
   await worker.scheduled({}, env, {});
   assert.equal((await storageStatus(env)).schemaVersion, 9);
   const release = { ...env, HIVE_RELEASE_SCHEMA: '16' };
   await worker.scheduled({}, release, {});
   assert.equal((await storageStatus(env)).schemaVersion, 16);
   await worker.scheduled({}, release, {});
-  assert.deepEqual(await health(), { build: '2.0.1', min: null, runsReady: true });
-  assert.deepEqual(await parallel(), { build: '2.0.1', min: null, parallelReady: true });
+  assert.deepEqual(await health(), { build: '2.0.1', min: null, threadReady: true });
   assert.deepEqual(await getConversation(env, 'alice', conversation.id), conversation);
   const thread = await readHiveThread(env, 'alice', conversation.id);
   assert.equal(thread.entries[0].message.answer, 'Existing research');
@@ -179,7 +156,7 @@ function activityFixture(send) {
   const reader = createHiveActivityReader(F,{registry,fetch:send,open:href=>opened.push(href)});
   return {F,life,registry,reader,opened};
 }
-const activity = (status='running') => ({ready:true,items:[{id:'run-one',kind:'coding',title:'Fix navigation',stage:'Running checks',status,updatedAt:123,href:'/hive/#tasks=run-one'}]});
+const activity = (status='saved') => ({ready:true,items:[{id:'thread-one',kind:'conversation',conversationId:'thread-one',title:'Plan the week',stage:'Conversation',status,updatedAt:123,href:'/hive/#conversations=thread-one'}]});
 const activityResponse = (data=activity(),owner='alice') => Response.json(data,{headers:{'X-Hive-Owner':marker(owner)}});
 
 test('Activity does not interrupt the shell or send an unbound request when secure hashing is unavailable', async () => {
@@ -194,7 +171,7 @@ test('Activity does not interrupt the shell or send an unbound request when secu
   } finally { h?.life.abort(); Object.defineProperty(globalThis,'crypto',descriptor); }
 });
 
-test('shared Activity deduplicates reads, opens native routes and never dispatches task writes', { timeout: 5000 }, async () => {
+test('shared Activity deduplicates reads, opens native routes and never dispatches writes', { timeout: 5000 }, async () => {
   const wait = deferred(), dispatched = deferred(), sent = [];
   const h = activityFixture(async(path,options)=>{sent.push({path,options});dispatched.resolve();return wait.promise;});
   const first = h.reader.refresh(), second = h.reader.refresh();
@@ -202,9 +179,9 @@ test('shared Activity deduplicates reads, opens native routes and never dispatch
   assert.equal(sent[0].options.headers['X-Hive-Owner'],marker('alice'));
   assert.equal(sent[0].options.method,undefined);
   wait.resolve(activityResponse()); await Promise.all([first,second]);
-  const entry = h.registry.snapshot()[0]; assert.equal(entry.status,'running'); assert.equal(entry.detail,'Hive · Running checks');
+  const entry = h.registry.snapshot()[0]; assert.equal(entry.status,'succeeded'); assert.equal(entry.detail,'Hive · Conversation');
   assert.equal((await h.registry.invoke(entry.key,'open',entry.revision)).ok,true);
-  assert.deepEqual(h.opened,['/hive/#tasks=run-one']);
+  assert.deepEqual(h.opened,['/hive/#conversations=thread-one']);
   await h.reader.refresh(); assert.equal(sent.length,1);
   h.life.abort(); assert.deepEqual(h.registry.snapshot(),[]);
 });

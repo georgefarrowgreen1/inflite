@@ -209,26 +209,13 @@ test('Mail dock handoff resolves only its opaque token and does not open a secon
  const result=await t.workspace.run('compose-attach','drop:'+token);assert.equal(result.ok,true);assert.deepEqual(calls,[{token,current:true}]);assert.equal(t.opened[0].args[0].files[0],file);assert.deepEqual(t.calls,[]);
 });
 
-test('Mail Ask Hive rechecks the selected conversation and sends only its reference',async()=>{
+test('Mail no longer offers Ask Hive: Hive runs on the device and takes no Mail context',async()=>{
  const t=fixture(),sent=[];
- t.ctx.api.thread=async id=>{t.calls.push(['thread',id]);return{thread:{id,subject:'Trip planning',body:'private'},messages:[{id:'msg-a',folder:'inbox',snippet:'private'}]}};
- t.fw.workspace.handoffs={can:(app,kind)=>app==='hive'&&kind==='mail-context',send:async(...args)=>{sent.push(args);return{ok:true}}};
- assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-hive').enabled,false);
- t.store.set({threadId:'thread-a'});assert.equal(t.workspace.snapshot().actions.find(a=>a.id==='ask-hive').enabled,true);
- assert.equal((await t.workspace.run('ask-hive','thread-b')).ok,false);assert.deepEqual(t.calls,[]);
- assert.equal((await t.workspace.run('ask-hive','thread-a')).ok,true);
- assert.deepEqual(sent,[['hive','mail-context',{threadId:'thread-a',subject:'Trip planning'}]]);assert.deepEqual(t.calls,[['thread','thread-a']]);assert.deepEqual(t.opened,[]);
-});
-
-test('Mail Ask Hive cannot share a changed selection, stale account or unavailable thread',async()=>{
- for(const change of ['selected','owner','caller','access','abort','thread','deleted','empty']){
-  const gate=deferred(),sent=[],t=fixture({api:{thread:()=>gate.promise}});let current=true;
-  t.store.set({threadId:'thread-a'});t.fw.workspace.handoffs={can:()=>true,send:async(...args)=>{sent.push(args);return{ok:true}}};
-  const pending=t.workspace.run('ask-hive','thread-a',{current:()=>current});await tick();await tick();
-  if(change==='selected')t.store.set({threadId:'thread-b'});if(change==='owner')t.fw.session.user.id='bea';if(change==='caller')current=false;if(change==='access')t.store.set({access:'reauth'});if(change==='abort')t.controller.abort();
-  gate.resolve({thread:{id:change==='thread'?'thread-b':'thread-a',trashed:change==='deleted',subject:'Trip'},messages:change==='empty'?[]:[{id:'msg-a',folder:'inbox'}]});
-  assert.equal((await pending).ok,false,change);assert.deepEqual(sent,[],change);
- }
+ t.fw.workspace.handoffs={can:()=>true,send:async(...args)=>{sent.push(args);return{ok:true}}};
+ t.store.set({threadId:'thread-a'});
+ assert.equal(t.workspace.snapshot().actions.some(a=>a.id==='ask-hive'),false);
+ assert.equal((await t.workspace.run('ask-hive','thread-a')).ok,false);
+ assert.deepEqual(sent,[]);assert.deepEqual(t.calls,[]);
 });
 
 test('Hive reply text enters the native unsent Mail draft using current Mail recipients and headers',async()=>{
@@ -266,12 +253,12 @@ test('ordinary Mail workflows do not load the Hive action module',async()=>{
  assert.equal(t.state.imports||0,0);t.workspace.destroy();
 });
 
-test('a delayed Hive action import rechecks its account, presentation and selected conversation',async()=>{
- for(const intent of ['ask-hive','handoff'])for(const change of ['owner','caller','access','abort','active',...(intent==='ask-hive'?['selected','availability']:[])]){
+test('a delayed Hive action import rechecks its account and presentation',async()=>{
+ for(const intent of ['handoff'])for(const change of ['owner','caller','access','abort','active']){
   const t=fixture(),gate=deferred(),sent=[],taken=[];let current=true,available=true;
   t.state.importGate=gate;t.store.set({threadId:'thread-a'});
   t.fw.workspace.handoffs={can:()=>available,send:async(...args)=>{sent.push(args);return{ok:true}},take:token=>{taken.push(token);return{kind:'mail-reply',threadId:'thread-a',messageId:'msg-a',text:'Review this reply.'}}};
-  const pending=t.workspace.run(intent,intent==='ask-hive'?'thread-a':'opaque',{current:()=>current});
+  const pending=t.workspace.run(intent,'opaque',{current:()=>current});
   await tick();assert.equal(t.state.imports,1);assert.deepEqual(t.calls,[]);
   if(change==='owner')t.fw.session.user.id='bea';
   if(change==='caller')current=false;

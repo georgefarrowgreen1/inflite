@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.32.3";
-export const NEWS = "Mail reads every message with its new reader: quicker, and steady on unusual mail.";
+export const BUILD = "2.33.1";
+export const NEWS = "Ask Hive has left Mail: Hive now runs only on your device. Reviewing a reply with Hive Local still works.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);
@@ -423,15 +423,6 @@ export async function mount(root, fw) {
     } catch {
       if (current()) fw.toast("Couldn’t open the reply check. Try again.");
     }
-  };
-  ctx.open.hive = async thread => {
-    const mine = seen, current = () => here(mine) && canRead() && store.get().threadId === thread?.id;
-    if (!current()) return;
-    const integration = await workspaceReady();
-    if (!current() || !integration) return;
-    const result = await integration.run("ask-hive", thread.id, { current });
-    if (current() && !result?.ok && !result?.cancelled) fw.toast(result?.error || "Hive could not open. Try again.");
-    return result;
   };
   return {
     async settingsPanel(host,current,page) {

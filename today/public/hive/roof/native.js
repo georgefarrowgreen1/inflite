@@ -39,7 +39,7 @@ export function nativeSheets(fw) {
         handle.source = source;
         handle.el.id = id;
         handle.el.classList.add("hive-native-sheet", "hive-dialog");
-        for (const name of ["wide-dialog", "environments-dialog"]) if (source.classList.contains(name)) handle.el.classList.add(name);
+        if (source.classList.contains("wide-dialog")) handle.el.classList.add("wide-dialog");
         // Keep live form titles and their associated IDs as the client updates
         // them (for example "Review changes"). The frame still owns dismissal.
         nativeHead = handle.el.querySelector(".ifs-head");

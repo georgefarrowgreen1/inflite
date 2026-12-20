@@ -1,4 +1,3 @@
-import {createHiveAlerts} from './activity.js';
 
 // Only the owner's current plan is shown. The account service remains authoritative.
 const HIVE = '/hive/#ride-watch';
@@ -122,12 +121,11 @@ export function connectRideWatch(F, root, { send = fetch, now = Date.now } = {})
   };
 }
 
-// Mounted once by the signed-in admin shell. Both readers observe the same lifetime.
+// Mounted once by the signed-in admin shell.
 export function connectHiveShell(F, today) {
-  const alerts = createHiveAlerts(F);
   const rides = connectRideWatch(F, today);
   return {
     matchesCalendarEvent:rides.matchesCalendarEvent,
-    destroy() { alerts.destroy(); rides.destroy(); }
+    destroy() { rides.destroy(); }
   };
 }

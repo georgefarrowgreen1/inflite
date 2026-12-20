@@ -26,7 +26,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Worker, D1, provider and quality evaluator tests
+      - name: Worker, D1, Hive Local and evaluator tests
         run: npm run test:hive
       - name: Verify pinned browser runtime
         run: |

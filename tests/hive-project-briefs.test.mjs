@@ -4,7 +4,8 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { hive } from '../today/src/hive.js';
 import { handleProjectBriefs } from '../today/src/hive-project-briefs.js';
 import { listProjectSources, projectReferences, resolveProjectSource } from '../today/src/hive-project-sources.js';
-import { upgradeStorage, createConversation, createMessage, finishMessage } from '../today/src/hive-store.js';
+import { upgradeStorage, createConversation } from '../today/src/hive-store.js';
+import { createMessage, finishMessage } from './helpers/hive-history.mjs';
 
 const origin = 'https://inflite.ai', base = '/project-briefs', noteId = 'a'.repeat(32), note = { kind: 'notes', id: noteId };
 const cookie = '__Secure-account=' + 'a'.repeat(32);

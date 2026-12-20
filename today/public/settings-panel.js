@@ -49,8 +49,7 @@ export function panelHTML(id,ctx,available) {
     if(!html)html='<p class="you-foot">No apps with measurement preferences are available.</p>';
   } else if (id==="connections") {
     html=group("Services",(enabled("fitness")?editor("fitness",APPS.fitness.editors.find(([page])=>page==="devices")):"")+
-      (ctx.life?action("calendars","Connected calendars","Subscriptions and imports"):"")+
-      (enabled("hive")?editor("hive",APPS.hive.editors[0]):""));
+      (ctx.life?action("calendars","Connected calendars","Subscriptions and imports"):""));
   } else if (app) {
     if (app.account) html+=slot(id);
     if (id==="hive") {

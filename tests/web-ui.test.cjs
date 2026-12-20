@@ -704,7 +704,7 @@ test('mobile release banner stays quiet for seen builds and survives a missing a
 
 test('Hive opens saved conversations from the mobile InFlite dock with one header and one composer', async () => {
   const owner = 'fixture-hive-owner';
-  const repository = 'inflite/route-planner', writes = [];
+  const writes = [];
   const conversation = { id: 'friday', title: 'Friday ride', mode: 'research', created_at: day.at };
   const messages = [
     { id: 'ride', mode: 'fitness', prompt: 'What would an easy Friday ride look like?', answer: 'Try a flat, 30-minute loop at a pace where you can hold a conversation. Leave the last five minutes for an easy spin home.', status: 'completed', created_at: day.at },
@@ -716,11 +716,9 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
         const path = new URL(route.request().url()).pathname.slice('/hive/api/'.length);
         if (route.request().method() !== 'GET') writes.push(path);
         const responses = {
-          health: { owner, storage: { ready: true, schemaVersion: 14 }, provider: { keySaved: true, decryptable: true }, github: {}, coding: { ready: true, storageReady: true }, environments: { ready: true }, workspaceContext: { ready: true } },
-          session: { owner, signedIn: true, available: true }, settings: {}, repositories: { connected: true, repositories: [{ full_name: repository }] }, environments: { ready: true, environments: [] },
-          'context/resolve': { resolution: { status: 'found', repository, evidence: 'short-name', candidates: [], requested: ['route-planner'] } },
+          health: { owner, storage: { ready: true, schemaVersion: 16 }, thread: { ready: true, receiptsReady: true } },
+          session: { owner, signedIn: true, available: true },
           conversations: { conversations: [conversation] }, 'conversations/friday': { conversation, messages, hasMore: false },
-          'conversations/friday/workspace-context': { context: [] }, 'coding/inbox': { runs: [] }, runs: { runs: [] }, alerts: { alerts: [] },
         };
         return route.fulfill({ headers: { 'X-Hive-Owner': owner }, json: responses[path] || {} });
       });
@@ -730,12 +728,10 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog', { name: 'Your apps' }).getByRole('button', { name: 'Hive', exact: true }).click();
     await page.getByRole('button', { name: 'Suggestions', expanded: false }).waitFor();
-    const switcher = page.getByRole('group', {name:'Chat mode'});
-    await switcher.getByRole('button',{name:'Local', exact:true}).click();
-    await page.locator('#send').filter({hasText:'Set up'}).waitFor({timeout:5000});
-    assert.equal(await page.locator('#prompt').getAttribute('placeholder'),'Message locally…');
+    assert.equal(await page.getByRole('group', {name:'Chat mode'}).count(), 0);
+    assert.equal(await page.locator('[data-chat-mode]').count(), 0);
+    assert.equal(await page.locator('#prompt').getAttribute('placeholder'),'Message Hive…');
     assert.equal(await page.locator('#local-dialog[open]').count(),0);
-    await switcher.getByRole('button',{name:'Auto', exact:true}).click();
     if (process.env.HIVE_MODES_SCREENSHOT) await page.screenshot({path:process.env.HIVE_MODES_SCREENSHOT});
     await page.locator('#hd').getByRole('button', { name: 'Find a conversation' }).click();
     await page.getByRole('dialog', { name: 'Conversations' }).getByRole('button', { name: /Friday ride/ }).click();
@@ -758,18 +754,8 @@ test('Hive opens saved conversations from the mobile InFlite dock with one heade
     await page.locator('#prompt').fill('How did my heart rate compare on my last ride?');
     await page.locator('#prompt').blur();
     if (process.env.HIVE_CONVERSATION_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_CONVERSATION_SCREENSHOT, caret: 'initial' });
-    await page.getByRole('button', { name: 'Conversation context' }).click();
-    const review = page.getByRole('dialog', { name: 'Conversation context' });
-    await review.locator('#fitness-consent').waitFor();
-    assert.equal(await review.locator('#fitness-consent').isChecked(), false);
-    if (process.env.HIVE_CONTEXT_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_CONTEXT_SCREENSHOT, caret: 'initial' });
-    await review.getByRole('button', { name: 'Close conversation context' }).click();
-    await page.locator('#prompt').fill('Fix the elevation calculation in the route-planner repository.');
-    await page.getByRole('button', { name: 'Review task', exact: true }).click();
-    await review.locator('#repository-discovery').getByText(new RegExp(repository)).waitFor();
-    assert.ok(writes.includes('context/resolve'));
-    assert.equal(writes.includes('coding/runs'), false);
-    if (process.env.HIVE_DISCOVERY_SCREENSHOT) await page.screenshot({ path: process.env.HIVE_DISCOVERY_SCREENSHOT, caret: 'initial' });
+    assert.equal(await page.getByRole('button', { name: 'Conversation context' }).count(), 0);
+    assert.deepEqual(writes, []);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
@@ -4871,7 +4857,6 @@ test('Hive Local and the open Weather day sheet agree when the extra forecast se
       localStorage.removeItem('wx:52.8,1.4');
     });
     await launch('Hive');
-    await page.locator('[data-chat-mode=local]:visible').click();
     await page.locator('#prompt').fill('What’s the weather like tomorrow');
     await page.locator('#prompt').blur();
     const before = checks.length;
@@ -5272,7 +5257,6 @@ for (const inline of [false,true]) test(inline ? 'Hive Local confirms actions in
     page.setDefaultTimeout(7000);
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
-    await page.locator('[data-chat-mode=local]:visible').click();
     const send = async prompt=>{
       await page.locator('#prompt').fill(prompt);
       await page.locator('#prompt').blur();
@@ -5488,7 +5472,6 @@ test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as h
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
     const starter = page.getByRole('button',{name:'Review my inbox'});
-    await page.locator('[data-chat-mode=local]:visible').click();
     await page.locator('#sidebar-slot').getByText('Weekend routes').waitFor();
     const composer = page.locator('#composer'), prompt = page.locator('#prompt');
     const wide = await composer.boundingBox();
@@ -5571,7 +5554,6 @@ test('Hive Local shows the selected Mail message and recent Drive files inside t
     page.setDefaultTimeout(6500);
     await page.locator('.ws-dock-launcher').click();
     await page.getByRole('dialog',{name:'Your apps'}).getByRole('button',{name:'Hive',exact:true}).click();
-    await page.locator('[data-chat-mode=local]:visible').click();
     const send=async text=>{
       await page.locator('#prompt').fill(text);
       await page.locator('#prompt').blur();

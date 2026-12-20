@@ -77,21 +77,6 @@ export async function install(pack, abort, progress) {
   } finally { downloader.terminate(); }
 }
 
-// Persist only a choice from this fixed list. Conversation content is
-// never accepted as a preference.
-const modeKey = "inflite-hive-chat-mode";
-export function savedChatMode() {
-  try {
-    const value = localStorage.getItem(modeKey);
-    if (value === "local" || value === "web") return value;
-  } catch {}
-  return "auto";
-}
-export function saveChatMode(value) {
-  if (!["auto","local","web"].includes(value)) return;
-  try { localStorage.setItem(modeKey, value); } catch {}
-}
-
 // Public display preferences only. Keep place lists and location access
 // separate from the units used to format a reply.
 export function weatherUnits() {

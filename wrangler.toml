@@ -28,8 +28,6 @@ run_worker_first = ["/hive", "/hive/*", "/atlas", "/atlas/*", "/atlas.svg", "/",
 crons = ["* * * * *"]
 
 [vars]
-HIVE_AUTONOMY = "0"
-HIVE_INCIDENT_REPAIR = "1"
 # The production cron upgrades the existing Hive database after this Worker is live.
 HIVE_RELEASE_SCHEMA = "16"
 ACCOUNT_ORIGIN = "https://account.inflite.ai"
@@ -81,7 +79,6 @@ crons = ["* * * * *"]
 
 [env.next.vars]
 HIVE_ENABLED = "0"
-HIVE_AUTONOMY = "0"
 ACCOUNT_ORIGIN = "https://account.inflite.ai"
 CHAT_ORIGIN = "https://chat.inflite.ai"
 WEATHER_ORIGIN = "https://weather.inflite.ai"
