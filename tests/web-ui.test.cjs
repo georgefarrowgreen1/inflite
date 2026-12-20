@@ -5498,11 +5498,11 @@ test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as h
       assert.ok(await page.locator('#messages').evaluate(el =>
         el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1),String(width));
     }
-    const suggestions = page.getByRole('button',{name:'Suggestions'});
+    const suggestions = page.locator('#hd').getByRole('button',{name:'Suggestions'});
+    assert.equal(await page.locator('#hd').getByRole('button',{name:'New conversation'}).count(), 0);
     await suggestions.click();
     await page.getByRole('button',{name:'Calendar clashes'}).scrollIntoViewIfNeeded();
-    const bar = await suggestions.boundingBox();
-    assert.ok(bar.y >= (await page.locator('#messages').boundingBox()).y - 1);
+    assert.equal(await suggestions.getAttribute('aria-expanded'), 'true');
     assert.ok(await page.locator('.welcome-stage').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await suggestions.click();
     await starter.click();

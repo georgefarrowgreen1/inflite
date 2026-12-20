@@ -2204,8 +2204,8 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .suggestions-toggle .hive-glyph:first-child { color: var(--hive-accent); width: 17px; height: 17px; }
 .hive-app .suggestions-toggle .hive-glyph:last-child { width: 13px; height: 13px; transform: rotate(90deg); }
 .hive-app .suggestions-toggle[aria-expanded=true] .hive-glyph:last-child { transform: rotate(-90deg); }
-/* Hive's home: a greeting, three questions and a quiet way to more. The
-   column sits low, over the composer, where a thumb reaches it. */
+/* Hive's home: three questions and a quiet way to more. The column sits
+   low, over the composer, where a thumb reaches it. */
 .hive-app .messages:has(.welcome) { padding: 0; scrollbar-gutter: auto; }
 .hive-app { --hive-silk: #a28cf9; }
 .hive-app .welcome {
@@ -2225,48 +2225,6 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   gap: 12px;
   padding-block: clamp(12px, 3vh, 28px) clamp(10px, 2.5vh, 22px);
 }
-.hive-app .welcome-heading {
-  display: grid;
-  justify-items: start;
-  text-align: left;
-  gap: 4px;
-  margin: 0 4px 8px;
-}
-.hive-app .hive-emblem {
-  position: relative;
-  width: 54px;
-  margin: 0 0 12px -3px;
-}
-.hive-app .hive-emblem::before {
-  content: "";
-  position: absolute;
-  inset: -40%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--hive-silk) 34%, transparent), transparent);
-  pointer-events: none;
-}
-.hive-app .hive-emblem svg { display: block; width: 100%; filter: drop-shadow(0 4px 10px #916af24d); }
-.hive-app .welcome-greeting {
-  margin: 0;
-  color: var(--hive-text);
-  font-size: clamp(30px, 8cqi, 42px);
-  font-weight: 720;
-  text-shadow: 0 1px 14px color-mix(in srgb, var(--hive-bg) 55%, transparent);
-  line-height: 1.05;
-  letter-spacing: -.035em;
-}
-.hive-app .welcome-lede {
-  margin: 0;
-  max-width: 36ch;
-  color: var(--hive-muted);
-  font-size: 16px;
-  line-height: 1.4;
-  letter-spacing: -.01em;
-  text-wrap: pretty;
-  text-shadow: 0 1px 10px color-mix(in srgb, var(--hive-bg) 60%, transparent);
-}
-
 /* The three questions: one grouped card, each row names the question it asks. */
 .hive-app .starter-grid {
   display: grid;
@@ -2406,7 +2364,6 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   overscroll-behavior: contain;
   grid-auto-rows: max-content;
 }
-.hive-app .welcome:has(.more-prompts:not([hidden])) .welcome-heading { display: none; }
 .hive-app .welcome-stage button:focus-visible { outline-offset: -3px; }
 @media (hover: hover) {
   .hive-app .starter:hover, .hive-app .welcome button.quick-prompt:hover,
@@ -2419,17 +2376,6 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 }
 .hive-app .starter:active { background: var(--hive-field); }
 
-/* The one entrance: the hexagon draws itself and the amber lands. */
-.hive-app .welcome[data-enter] .emblem-ring { stroke-dasharray: 100; animation: hive-ring .9s cubic-bezier(.3,.7,.2,1) both; }
-.hive-app .welcome[data-enter] .emblem-amber { transform-origin: 94px 25px; animation: hive-amber .5s .55s cubic-bezier(.3,1.5,.5,1) both; }
-.hive-app .welcome[data-enter] .welcome-greeting,
-.hive-app .welcome[data-enter] .welcome-lede { animation: hive-fade .6s .15s ease-out both; }
-@keyframes hive-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-@keyframes hive-amber { from { transform: scale(0); } }
-@keyframes hive-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .hive-app .welcome[data-enter] :is(.emblem-ring, .emblem-amber, .welcome-greeting, .welcome-lede) { animation: none; }
-}
 
 @media (min-width: 721px) {
   .hive-app:not(.ifl-in-pane) .welcome [data-history] { display: none; }
@@ -2437,13 +2383,10 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 @media (max-width:720px) {
   .hive-app .history-toggle { display: none; }
 }
-/* Where the bar holds only Suggestions, the hexagon shares its row. */
-.hive-app .welcome-bar + .welcome-stage { padding-top: 0; }
-.hive-app .welcome-heading { margin-top: -46px; pointer-events: none; }
-@media (min-width: 721px) {
-  .hive-app.hive-native:not(.ifl-in-pane) .welcome-bar + .welcome-stage { padding-top: clamp(12px, 3vh, 28px); }
-  .hive-app.hive-native:not(.ifl-in-pane) .welcome-heading { margin-top: 0; }
-}
+.hive-app .welcome-bar + .welcome-stage { padding-top: 6px; }
+/* In the shell, Suggestions is in the header: the bar keeps only the history toggle. */
+@media (max-width:720px) { .hive-app.hive-native .welcome-bar { display: none; } }
+.hive-app.hive-native.ifl-in-pane .welcome-bar { display: none; }
 .hive-app.ifl-in-pane .history-toggle { display: none; }
 @container hive-chat (min-width: 680px) {
   .hive-app .welcome-actions { justify-self: start; grid-auto-columns: max-content; }
@@ -2486,20 +2429,12 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   .hive-app .welcome-actions .hive-glyph { display: none; }
   .hive-app .starter-prompt { display: none; }
 }
-@container hive-feed (max-height: 540px) {
-  .hive-app .welcome-lede { display: none; }
-  .hive-app .hive-emblem { width: 44px; margin-bottom: 8px; }
-}
 @container hive-feed (max-height: 520px) {
   .hive-app .welcome-stage { padding-block: 10px; gap: 8px; }
-  .hive-app .welcome-heading { margin-bottom: 2px; }
-  .hive-app .hive-emblem { display: none; }
-  .hive-app .welcome-greeting { font-size: 28px; }
   .hive-app .starter-prompt { display: none; }
   .hive-app .starter { min-height: 52px; }
 }
 @container hive-feed (max-height: 452px) {
-  .hive-app .welcome-heading { display: none; }
   .hive-app .starter { padding-block: 7px; min-height: 48px; gap: 10px; }
 }
 @container hive-feed (max-height: 365px) {
@@ -2511,7 +2446,6 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 @container hive-feed (max-height: 222px) {
   .hive-app .welcome:has(.suggestions-toggle[aria-expanded=false]) .welcome-stage { display: none; }
 }
-.hive-app.hive-keyboard .welcome-heading, #in[data-hive-keyboard] .hive-app .welcome-heading { display: none; }
 
 /* The draft and primary controls share a single row. Hints and attachments
    take the full width only when populated. */

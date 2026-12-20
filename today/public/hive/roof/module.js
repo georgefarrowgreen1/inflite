@@ -3,7 +3,7 @@ import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
 export const BUILD = "8.5.1";
-export const NEWS = "A new home for Hive: a greeting, three questions you can read before you ask, and Routines, Memory and History together under them.";
+export const NEWS = "A new home for Hive: three questions you can read before you ask, Routines, Memory and History together under them, and Suggestions in the header.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {
