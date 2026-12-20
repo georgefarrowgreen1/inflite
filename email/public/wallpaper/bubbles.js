@@ -1,4 +1,4 @@
-// Copied from InFlite (today/public/roof/bubbles.js) by .tools/wallpaper.mjs: change it there, then run that.
+// Copied from InFlite (today/public/roof/bubbles.js) by .tools/wallpaper.mjs: change it there, then run that. sha256:d420ffc19098d075d753aa9f956020442219d152381c4b476fa8ec2e6ec2863d
 import {minerals} from "./bubble-colours.js";
 export {bubbleColours, minerals, defaultBubbleColour} from "./bubble-colours.js";
 import {outlineSegments, stepSurface, rippleSurface, settleSurface, surfaceIsMoving, materialTick, paintSurface, rimColourAt} from "./bubble-surface.js";

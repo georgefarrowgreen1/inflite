@@ -1,4 +1,4 @@
-// Copied from InFlite (today/public/roof/wallpaper.js) by .tools/wallpaper.mjs: change it there, then run that.
+// Copied from InFlite (today/public/roof/wallpaper.js) by .tools/wallpaper.mjs: change it there, then run that. sha256:55d8a77573fc2f08b70adac5fd5873bdc02491323cb5ba2cd1dc590c699a9de1
 // The wallpaper belongs to the document. App routes only replace content above it.
 import {minerals, defaultBubbleColour} from "./bubble-colours.js";
 export {bubbleColours} from "./bubble-colours.js";

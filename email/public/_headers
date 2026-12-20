@@ -32,6 +32,13 @@
 /wallpaper/*
   Cache-Control: no-cache
 
+# (Mail's script in parts, and InFlite's menu: sent as the one entry above, built; as they are only to a copy run unbuilt)
+/app/*
+  Cache-Control: no-cache
+
+/shared/*
+  Cache-Control: no-cache
+
 /body/*
   Content-Security-Policy: frame-ancestors 'none'
 
