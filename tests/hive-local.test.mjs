@@ -485,7 +485,46 @@ test('Local Fitness only exposes a valid suggested workout interval for a sessio
 });
 
 import {choosePriority, createDayStore, trainingOptions} from '../today/public/hive/roof/local-answers.js';
-import {dayPhase, dayItems, watchItems, changedSources} from '../today/public/hive/roof/day-insights.js';
+import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence} from '../today/public/hive/roof/day-insights.js';
+
+test('The evening brief shows each source once, joins the ride alert to the ride and leads with a summary', () => {
+  // The evening of 20 December: today's rows plus tomorrow's, as on an iPhone.
+  const now=+new Date(2026,11,20,20,30), date='2026-12-20', next='2026-12-21';
+  const data={range:{date,to:+new Date(2026,11,21)},calendar:{events:[]},
+    weather:{place:'North Walsham',days:[{date,precipitationChance:15}]},
+    brief:{rows:[{app:'weather',meta:'Saved · 19:50',lines:['North Walsham · Rain','9°C / 7°C · 15% rain']}]}};
+  const tomorrow={brief:{date:next,rows:[
+    {app:'calendar',lines:['No events scheduled.']},
+    {app:'weather',lines:['North Walsham · Rain','8°C / 5°C · 70% rain']},
+    {app:'fitness',lines:['Long endurance ride · 3 h']}]}};
+  const items=dayItems(data,tomorrow,now);
+  assert.deepEqual(items.map(i=>i.app+':'+i.when),['calendar:tomorrow','weather:tomorrow','fitness:tomorrow'],
+    'Tomorrow replaces today’s weather and empty calendar in the evening');
+  const alert={app:'fitness',watch:true,when:'tomorrow',date:next,starter:'rideTomorrow',title:'Ride · Rain possible',
+    alert:'Rain possible',window:'12:00–15:00',detail:'Drier window 12:00–15:00 · 0% rain · 8 mph',reason:'Check ride timing'};
+  const week={app:'hive',watch:true,title:'4 rides · 1.3 h in 7 days',reason:'Sunday review',starter:'week'};
+  const sections=arrangeBrief([alert,week,...items],'Evening');
+  assert.deepEqual(sections.map(s=>s.heading),['Tomorrow','This week']);
+  const ride=sections[0].items.find(i=>i.app==='fitness');
+  assert.equal(sections[0].items.filter(i=>i.app==='fitness').length,1,'The alert joins the ride');
+  assert.equal(ride.title,'Long endurance ride · 3 h');
+  assert.equal(ride.alert,'Rain possible');
+  assert.equal(ride.starter,'rideTomorrow');
+  const lead=briefLead([alert,week,...items],'Evening');
+  assert.equal(lead,'Long endurance ride · 3 h: rain possible, so 12:00–15:00 looks better. Rain in North Walsham tomorrow, 8°C / 5°C. Nothing on the calendar tomorrow.');
+  // The written summary gets one evidence line per row and the usual insight checks.
+  const evidence=briefEvidence([alert,week,...items],'Evening');
+  assert.equal(evidence.length,4);
+  const prompt=insightPrompt({facts:evidence.join('\n'),combined:evidence},'What matters for tomorrow, and what should I do about it?');
+  assert.ok(prompt.length<=1200);
+  assert.match(prompt,/Evidence: .*Weather · Tomorrow North Walsham · Rain/);
+  assert.equal(checkedInsight(prompt,'Rain is likely tomorrow, so ride the long endurance ride from 12:00–15:00.'),
+    'Rain is likely tomorrow, so ride the long endurance ride from 12:00–15:00.');
+  assert.equal(checkedInsight(prompt,'Ride from 06:00, when it will be 14°C.'),'','An invented time or temperature is rejected');
+  // In the morning, today leads.
+  assert.deepEqual(arrangeBrief([{app:'calendar',when:'today',title:'09:00 · Standup'},week],'Morning').map(s=>s.heading),['Today','This week']);
+  assert.equal(briefLead([{app:'calendar',when:'today',title:'09:00 · Standup'}],'Morning'),'First on the calendar: 09:00 · Standup.');
+});
 
 test('Local reads use fixed projections and never follow app content or forward a prompt', async()=>{
   for (const [query,app] of [['Show my recent notes','notes'],['My contacts','people'],['My reminders','reminders'],
@@ -616,7 +655,8 @@ test('Today phases, six independent watch switches and same-day changes are comp
   assert.deepEqual(changedSources({date,marks:{fitness:'a'}},{date:'2026-12-14',marks:{fitness:'b'}}),[]);
   const tomorrow={brief:{date:'2026-12-14',rows:[{app:'fitness',lines:['Recovery']}]}};
   const items=dayItems({...data,fitness:{day:date,kind:'done'},brief:{rows:[{app:'fitness',lines:['Club ride']}]}},tomorrow,now);
-  assert.match(items.map(i=>i.title).join(' '),/Book room.*Completed · Club ride.*Tomorrow · Recovery/);
+  assert.match(items.map(i=>i.title).join(' '),/Book room.*Completed · Club ride.*Recovery/);
+  assert.deepEqual(items.filter(i=>i.title==='Recovery').map(i=>i.when),['tomorrow']);
 });
 
 import {localActionRequest} from '../today/public/hive/roof/local-actions.js';
@@ -907,7 +947,8 @@ test('Hive Local ride watch only suggests verified alternatives for the correct 
   const data={range:{date},calendar:{events:[]},fitness:{day:date,kind:'session',sport:'ride',place:'Norwich'},
     weather:{place:'Norwich',days:[{date,precipitationChance:75}]},plan:{options:[{pop:10,title:'09:30'}]}};
   const check=()=>watchItems(data,{Plan:true},null,0);
-  assert.match(check()[0].title,/09:30/);
+  assert.match(check()[0].detail,/09:30/);
+  assert.doesNotMatch(check()[0].title,/\d{4}-\d\d-\d\d/,'The brief says the day in words');
   data.calendar.partial=true;
   assert.deepEqual(check(),[]);
   data.calendar.partial=false;

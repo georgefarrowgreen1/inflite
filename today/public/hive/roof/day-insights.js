@@ -33,10 +33,14 @@ export function watchItems({calendar,fitness,range,plan,weather,mail,markets,rem
     const gust=day?.gustKmh;
     const free=plan.options.find(w=>plan.conflict || (rain>=50 && w.pop<rain) ||
       (gust>=40 && Number.isFinite(w.wind) && w.wind<25));
-    if (free) result.push({app:"fitness",watch:true,date:range.date,
-      starter:range.from>now?"rideTomorrow":"rideToday",
-      title:range.date+" · "+(plan.conflict?"Training clash":rain>=50?"Rain possible":"Strong gusts possible")+
-      ". Alternative · "+free.title,reason:"Check ride timing before rescheduling"});
+    if (free) {
+      const alert=plan.conflict?"Clashes with a meeting":rain>=50?"Rain possible":"Strong gusts possible";
+      result.push({app:"fitness",watch:true,date:range.date,when:range.from>now?"tomorrow":"today",
+        starter:range.from>now?"rideTomorrow":"rideToday",title:"Ride · "+alert,alert,
+        window:String(free.title).split(" · ")[0],
+        detail:(plan.conflict?"Free window ":rain>=50?"Drier window ":"Calmer window ")+free.title,
+        reason:"Check ride timing before rescheduling"});
+    }
   }
   if (watch.Mail && mail?.items?.length) {
     const n = mail.items.length;
@@ -62,12 +66,16 @@ export function dayItems(data, tomorrow, now) {
   const items = [];
   const add = (app,title,reason,extra={}) => items.push({app,title,reason,...extra});
   const evening = dayPhase(now)==='Evening';
+  // In the evening, tomorrow's weather and calendar replace today's: the day
+  // is nearly over, and two rows for one source read as a repeat.
+  const ahead = new Set(evening ? (tomorrow?.brief?.rows||[]).filter(r=>!r.unavailable).map(r=>r.app) : []);
   const events = calendar?.events || [];
   const next = events.find(e=>!e.allDay && e.end>now);
   if (next) add('calendar',(next.start<now?'Now':clock(next.start)) + ' · ' + next.title,
     'Meeting in ' + Math.max(0,Math.round((next.start-now)/60000)) + ' minutes');
   else if (events.some(e=>e.allDay)) add('calendar','All day · ' + events.find(e=>e.allDay).title,'All-day commitment');
-  else if (calendar && !calendar.partial) add('calendar',events.length?'No more calendar events today':'No events scheduled today','Calendar clear');
+  else if (calendar && !calendar.partial && !ahead.has('calendar'))
+    add('calendar',events.length?'No more events today':'No events scheduled today','Calendar clear');
   const due = reminders?.items?.filter(item=>item.dueAt && item.dueAt<range?.to) || [];
   if (due.length) add('reminders',due.length+' still due · '+due[0].title,'Outstanding commitments due today');
   if (fitness && fitness.day===range?.date) {
@@ -90,17 +98,82 @@ export function dayItems(data, tomorrow, now) {
     add('fitness',first.title,'Training window without a calendar clash',{meta:'Suggested departure',compare:true});
   }
   const forecast = brief?.rows.find(r=>r.app==='weather');
-  if (forecast && !forecast.unavailable) {
+  if (forecast && !forecast.unavailable && !ahead.has('weather')) {
     const day = data.weather.days.find(d=>d.date===range.date);
-    add('weather',forecast.lines.join(' · '),'Forecast with precipitation chance ' + (day.precipitationChance ?? 'unknown'),
-      {meta:forecast.meta});
+    add('weather',forecast.lines[0],'Forecast with precipitation chance ' + (day.precipitationChance ?? 'unknown'),
+      {meta:forecast.meta,detail:forecast.lines.slice(1).join(' · ')});
   }
+  for (const item of items) item.when = 'today';
   if (evening && tomorrow?.brief) {
     for (const row of tomorrow.brief.rows.filter(r=>!r.unavailable)) {
-      add(row.app,'Tomorrow · ' + row.lines[0], 'Prepare for tomorrow’s ' + names[row.app], {date:tomorrow.brief.date});
+      add(row.app,row.lines[0].replace(/ {2,}/g,' · '), 'Prepare for tomorrow’s ' + names[row.app],
+        {date:tomorrow.brief.date,when:'tomorrow',detail:row.lines.slice(1).join(' · ').replace(/ {2,}/g,' · ')});
     }
   }
   return items;
+}
+
+const sectionOrder = phase => phase==='Evening' ? ['tomorrow','today','week'] : ['today','tomorrow','week'];
+const whenOf = item => item.when || (item.app==='hive' ? 'week' : 'today');
+
+// Group the brief by when it matters, with one row per source and day. A ride
+// alert joins the ride it's about instead of standing beside it.
+const appOrder = ['fitness','weather','calendar','reminders','mail','markets','chats','hive'];
+export function arrangeBrief(items, phase, ranked = false) {
+  const rows = items.map(item=>({...item,title:String(item.title||'').replace(/(?<!\.)\.$/,'')}));
+  const top = ranked ? rows[0] : null;
+  for (const alert of rows.filter(i=>i.app==='fitness' && i.watch && i.alert)) {
+    const ride = rows.find(i=>i!==alert && i.app==='fitness' && !i.watch && !i.compare && whenOf(i)===whenOf(alert));
+    if (!ride) continue;
+    Object.assign(ride,{watch:true,alert:alert.alert,window:alert.window,starter:alert.starter,date:alert.date,
+      detail:[ride.detail,alert.detail].filter(Boolean).join(' · '),reason:alert.reason});
+    rows.splice(rows.indexOf(alert),1);
+  }
+  const seen = new Set();
+  const unique = rows.filter(i=>{
+    const key = [i.app,whenOf(i),i.title].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+  const headings = {today:phase==='Evening'?'Tonight':'Today',tomorrow:'Tomorrow',week:'This week'};
+  // Within a section: the chosen priority, then alerts, then a fixed app order.
+  const rank = i => i===top ? -2 : i.alert ? -1 : appOrder.indexOf(i.app);
+  return sectionOrder(phase).map(key=>({key,heading:headings[key],
+    items:unique.filter(i=>whenOf(i)===key).sort((a,b)=>rank(a)-rank(b))}))
+    .filter(section=>section.items.length);
+}
+
+const sentence = text => { const t=String(text||'').trim(); return t && /[.!?]$/.test(t) ? t : t && t+'.'; };
+// A plain summary built only from the checked rows. It's shown at once, and
+// stays when Writing isn't installed or its summary fails the answer checks.
+export function briefLead(checked, phase) {
+  const items = arrangeBrief(checked, phase).flatMap(section=>section.items);
+  const focus = phase==='Evening' && items.some(i=>whenOf(i)==='tomorrow') ? 'tomorrow' : 'today';
+  const pick = app => items.find(i=>i.app===app && whenOf(i)===focus && !i.compare);
+  const parts = [];
+  const fitness = pick('fitness');
+  if (fitness?.alert && fitness.window && !/^Ride · /.test(fitness.title))
+    parts.push(fitness.title+': '+fitness.alert.toLowerCase()+', so '+fitness.window+' looks better.');
+  else if (fitness?.alert && fitness.window) parts.push(fitness.alert+' for the ride. '+fitness.window+' looks better.');
+  const weather = pick('weather');
+  if (weather) {
+    const [place,condition] = weather.title.split(' · ');
+    const temps = (weather.detail||'').split(' · ')[0];
+    if (place && condition) parts.push(condition+' in '+place+' '+focus+(/°/.test(temps)?', '+temps:'')+'.');
+  }
+  if (fitness && !fitness.alert) parts.push(sentence((focus==='tomorrow'?'Tomorrow: ':'')+fitness.title));
+  const calendar = pick('calendar');
+  if (calendar) parts.push(/^No (?:more )?events/.test(calendar.title) ? 'Nothing on the calendar'+(focus==='tomorrow'?' tomorrow.':'.') :
+    sentence('First on the calendar: '+calendar.title));
+  const others = items.filter(i=>i.watch && !['fitness','weather','calendar'].includes(i.app) && i.app!=='mail');
+  if (others[0] && parts.length<3) parts.push(sentence(others[0].title));
+  if (!parts.length && items[0]) parts.push(sentence(items[0].title));
+  return parts.slice(0,3).join(' ');
+}
+// One evidence line per row, for the written summary (see insightPrompt).
+export function briefEvidence(items, phase) {
+  return arrangeBrief(items, phase).flatMap(section=>section.items.filter(i=>i.app!=='mail').map(i=>
+    (names[i.app]||'InFlite')+' · '+section.heading+' '+[i.title,i.detail,i.alert].filter(Boolean).join(' · ')));
 }
 
 async function snapshot(data, owner) {
@@ -171,7 +244,7 @@ export function mountDayInsights(root, host) {
   const canCheck = ()=>active() || foreground() && watching();
   let notice, noticeAt=0, noticeKey='', watched, pendingForecast, reviewOnOpen=false;
   let last, baseline, previous, model, store, flight, expanded=false, timer, requested=false;
-  let lastCheck=0, previousRank='', previousChoice;
+  let lastCheck=0, previousRank='', previousChoice, written='', writtenKey='';
   function loadBaseline() {
     try {
       const value=JSON.parse(localStorage.getItem(storageKey));
@@ -189,7 +262,7 @@ export function mountDayInsights(root, host) {
   }
   function clear() {
     stop();
-    last=baseline=previous=previousChoice=null;
+    last=baseline=previous=previousChoice=null; written=writtenKey='';
     notice?.close(); notice=null; watched=pendingForecast=null; noticeAt=0; noticeKey=''; reviewOnOpen=false;
     lastCheck=0; requested=false; expanded=false; previousRank='';
     store?.clear();
@@ -207,7 +280,9 @@ export function mountDayInsights(root, host) {
     const copy = element('span','di-copy');
     const topic = expanded ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
     const sub = last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
-    copy.append(element('span','di-label',sub),element('strong','',last && expanded ? (last.full ? phase+' brief' : 'For review') : (last?.items[0]?.thread?'Mail may need a reply':last?.items[0]?.title) || state || phase+' brief'));
+    const headline = last && expanded ? (last.full ? phase+' brief' : 'For review') :
+      last?.items[0]?.thread ? 'Mail may need a reply' : last?.full ? last.written || last.lead : last?.items[0]?.title;
+    copy.append(element('span','di-label',sub),element('strong','',headline || state || phase+' brief'));
     const button=action('',()=>{
       if (!last) {
         if (flight) { stop(); paint(); return; }
@@ -222,36 +297,59 @@ export function mountDayInsights(root, host) {
     if (last && expanded) {
       const panel = element('div','di-panel');
       if (last.changed.length) panel.append(element('p','di-changes','Changed since your last visit · ' + last.changed.map(k=>names[k]).join(', ')));
-      const list = element('div','di-list');
-      for (const item of last.items) {
-        const target = action('',()=>{
-          if (!localAllowed(item.app)) return;
-          if (item.starter) {
-            if(item.date) {
-              const current=new Date();
-              const shift=Number(item.starter==="rideTomorrow");
-              current.setDate(current.getDate()+shift);
-              const key=[current.getFullYear(),String(current.getMonth()+1).padStart(2,"0"),String(current.getDate()).padStart(2,"0")].join("-");
-              if(key!==item.date || !localAllowed("rides"))return refresh(true);
-            }
-            stageStarter(last.marker,item.starter);
-            navigate("/hive/");
-          } else if (item.thread) navigate('/mail/#thread='+item.thread);
-          else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
-          else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
-          else openDaySource(item.app);
-        },'di-item');
-        target.append(element('span','di-label',[names[item.app],item.meta,item.watch?'Watch':'',last.ranked && item===last.items[0]?'Priority':''].filter(Boolean).join(' · ')),
-          element('span','',item.title));
-        list.append(target);
+      if (last.full && (last.written || last.lead)) {
+        const lead = element('p','di-lead',last.written || last.lead);
+        lead.dataset.written = String(!!last.written);
+        panel.append(lead);
+        if (last.written) panel.append(element('p','di-source','Written on this device from the checked rows below'));
       }
-      if (last.items.length) panel.append(list);
-      if(host.planRide && localAllowed('rides') && localAllowed('fitness'))
-        panel.append(action('Plan a ride',host.planRide,'di-plan'));
+      const top = last.ranked ? last.items[0] : null;
+      for (const section of arrangeBrief(last.items, phase, last.ranked)) {
+        const group = element('section','di-section');
+        group.dataset.when = section.key;
+        group.append(element('h3','di-heading',section.heading));
+        const list = element('div','di-list');
+        for (const item of section.items) {
+          const target = action('',()=>{
+            if (!localAllowed(item.app)) return;
+            if (item.starter) {
+              if(item.date) {
+                const current=new Date();
+                const shift=Number(item.starter==="rideTomorrow");
+                current.setDate(current.getDate()+shift);
+                const key=[current.getFullYear(),String(current.getMonth()+1).padStart(2,"0"),String(current.getDate()).padStart(2,"0")].join("-");
+                if(key!==item.date || !localAllowed("rides"))return refresh(true);
+              }
+              stageStarter(last.marker,item.starter);
+              navigate("/hive/");
+            } else if (item.thread) navigate('/mail/#thread='+item.thread);
+            else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
+            else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
+            else openDaySource(item.app);
+          },'di-item');
+          target.dataset.app = item.app;
+          if (top && item.title===top.title && item.app===top.app) target.dataset.top = 'true';
+          const mark = element('span','di-mark');
+          mark.setAttribute('aria-hidden','true');
+          const text = element('span','di-text');
+          text.append(element('span','di-label',[names[item.app],item.meta,target.dataset.top?'Priority':''].filter(Boolean).join(' · ')),
+            element('span','di-title',item.title));
+          if (item.detail) text.append(element('span','di-detail',item.detail));
+          if (item.alert) text.append(element('span','di-alert',item.alert));
+          target.append(mark,text);
+          list.append(target);
+        }
+        group.append(list);
+        panel.append(group);
+      }
       const footer = element('div','di-controls');
+      const rides = host.planRide && localAllowed('rides') && localAllowed('fitness');
       if (!last.full) footer.append(action('Brief me',()=>{ if (!flight) { requested=true; refresh(true); } }));
       else if (last.items.some(i=>i.compare)) footer.append(action('Compare departures',()=>openDaySource('rides')));
       else if (!last.installed) footer.append(action('Set up Writing',()=>navigate('/#settings=hive-local')));
+      // One primary action per row: Plan a ride shares the footer when it's free.
+      if (rides && !footer.childElementCount) footer.append(action('Plan a ride',host.planRide,'di-plan'));
+      else if (rides) panel.append(action('Plan a ride',host.planRide,'di-plan'));
       const tool = (title,icon,fn) => {
         const button=action('',fn,'di-tool');
         button.setAttribute('aria-label',title);
@@ -394,7 +492,7 @@ export function mountDayInsights(root, host) {
     if (!items.length) {
       last=null;expanded=false;throw Error('nothing');
     }
-    last={items,at,partial,changed,installed,full,ranked:false,marker};
+    last={items,at,partial,changed,installed,full,ranked:false,marker,lead:full?briefLead(items,phase):'',written:''};
     // Show the verified facts first, even during cold model startup.
     if (!installed || !items.length || (!manual && !storage.preferences().automatic)) return;
     const limits=await deviceBudget();
@@ -415,6 +513,30 @@ export function mountDayInsights(root, host) {
       last.items=[best,...items.filter(i=>i!==best)];
       last.ranked=true;
     }
+    if (full) await writeLead(scope,phase,limits);
+  }
+  // Writing turns the checked rows into a short summary. Every word goes
+  // through the same answer review as chat; a rejected summary leaves the
+  // plain one in place. The same rows reuse the last summary.
+  async function writeLead(scope,phase,limits) {
+    const evidence=briefEvidence(last.items,phase);
+    const key=JSON.stringify([phase,evidence]);
+    if (key===writtenKey) { last.written=written; return; }
+    const {insightPrompt}=await import('./local-data.js');
+    const text=evidence.length && insightPrompt({facts:evidence.join('\n'),combined:evidence},
+      phase==='Evening'?'What matters for tomorrow, and what should I do about it?':'What matters most today, and what should I do about it?');
+    if (!text) return;
+    paint('Writing…');
+    try {
+      if (!model) {
+        const {createLocalChat}=await import('./local-tool.js');
+        scope.throwIfAborted();
+        model=createLocalChat();
+      }
+      const result=await model.run({task:'insight',text,idle:limits.idle},scope);
+      scope.throwIfAborted();
+      if (result?.text && !result.partial && last) { written=last.written=result.text; writtenKey=key; }
+    } catch { scope.throwIfAborted(); }
   }
 
   function schedule() {

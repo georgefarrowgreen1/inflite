@@ -365,13 +365,34 @@ button.dm-quiet:active { background: var(--press); }
 }
 .di-primary {border-radius:inherit}
 .di-copy,.di-item {display:grid; gap:3px; line-height:1.4}
-.di-copy strong {font-size:15px; font-weight:620; letter-spacing:-.012em; text-wrap:pretty}
+.di-copy strong {font-size:15px; font-weight:620; letter-spacing:-.012em; text-wrap:pretty;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
 .di-label {font-size:12px; font-weight:560; color:var(--text-2)}
 .di-cta,#insights .di-controls button {font-size:14px; font-weight:600; color:var(--tint-text)}
 .di-panel {padding:0 var(--ifl-row-inset,16px) 12px}
-.di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:1px 18px}
-#insights button.di-item {font-size:14px; padding:12px 0; align-content:center; border-top:1px solid var(--line)}
-.di-controls {display:flex; flex-wrap:wrap; gap:4px 8px; padding-top:6px}
+.di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 18px}
+/* The summary leads; the checked rows below it are the evidence. */
+.di-lead {margin:2px 0 4px; font-size:17px; line-height:1.42; font-weight:520; letter-spacing:-.016em; text-wrap:pretty}
+.di-source {margin:0 0 4px; font-size:12px; color:var(--text-2)}
+.di-section {margin-top:14px}
+.di-heading {margin:0 0 2px; font-size:12px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; color:var(--text-2)}
+#insights button.di-item {display:grid; grid-template-columns:8px minmax(0,1fr); column-gap:12px; align-items:start;
+  font-size:15px; padding:11px 0; border-top:1px solid var(--line)}
+#insights .di-section .di-item:first-child {border-top:none}
+.di-mark {width:8px; height:8px; margin-top:6px; border-radius:50%; background:var(--app,var(--text-2))}
+.di-text {display:grid; gap:2px; min-width:0}
+.di-title {font-weight:560; letter-spacing:-.01em; text-wrap:pretty}
+.di-detail {font-size:13px; color:var(--text-2); text-wrap:pretty}
+.di-alert {justify-self:start; margin-top:4px; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600;
+  color:var(--app,var(--tint-text)); background:color-mix(in srgb,var(--app,var(--tint-text)) 16%,transparent)}
+#insights .di-item[data-top] {margin-inline:-10px; padding-inline:10px; max-width:none; border-radius:14px; border-top-color:transparent;
+  background:color-mix(in srgb,var(--app,var(--tint-text)) 10%,transparent)}
+#insights .di-item[data-top] + .di-item {border-top-color:transparent}
+.di-item[data-app=weather] {--app:#4aa3ff} .di-item[data-app=fitness] {--app:#ff6a3d}
+.di-item[data-app=calendar] {--app:#ff5a5f} .di-item[data-app=mail] {--app:#2cc5b4}
+.di-item[data-app=markets] {--app:#34c759} .di-item[data-app=hive] {--app:#a78bfa}
+.di-item[data-app=reminders] {--app:#ffb020} .di-item[data-app=chats] {--app:#5ac8fa}
+.di-controls {display:flex; flex-wrap:wrap; gap:4px 8px; padding-top:14px}
 #insights button.di-plan,#insights .di-controls button {padding:8px 12px; background:var(--ifl-glass-control,var(--inset)); border-radius:999px}
 #insights .di-controls .di-tool {display:grid; place-items:center; padding:0; flex:none; width:44px; color:var(--text)}
 #insights .di-controls .di-tool:first-of-type, #insights .di-controls :not(.di-tool) + .di-tool { margin-inline-start:auto }
@@ -384,4 +405,5 @@ button.dm-quiet:active { background: var(--press); }
 @media(max-width:360px) { .di-main {column-gap:9px;padding-inline:12px}.di-cta{font-size:13px} }
 @media(hover:hover) { #insights .di-main:hover,#insights .di-controls button:hover {background:var(--press)} #insights .di-item:hover {color:var(--tint-text)} }
 @media(forced-colors:active) { #insights,.di-controls button {border:1px solid ButtonText} }
-#insights button.di-plan {margin-top:8px;font-size:14px;font-weight:600;color:var(--tint-text)}
+#insights .di-panel > button.di-plan {margin-top:12px}
+#insights button.di-plan {font-size:14px;font-weight:600;color:var(--tint-text)}

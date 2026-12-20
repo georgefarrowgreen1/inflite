@@ -1,5 +1,13 @@
 # Hive workspace and deployment
 
+## Hive 8.2.1: a generative day brief
+
+The day brief on Today (`today/public/hive/roof/day-insights.js`) leads with a short summary, then groups its checked rows under **Tonight** or **Today**, **Tomorrow** and **This week**:
+
+- **Summary.** When Writing is installed, it writes two sentences from one evidence line per row (`briefEvidence` through `insightPrompt`). The summary passes the same insight review as chat answers: a time, figure, name or claim that isn't in the rows rejects it. Until then, or without Writing, a plain summary built from the rows (`briefLead`) is shown. The same rows reuse the last written summary rather than running the model again.
+- **One row per source and day.** In the evening, tomorrow's weather and calendar replace today's. A ride alert (rain, gusts or a clash) joins the ride it's about, with the better window as its detail, instead of a second row with a raw date.
+- **Design.** Each row has the app's colour, a title and a muted detail line; the chosen priority is highlighted. Mail subjects never reach the summary.
+
 ## Hive 8.1.1: built for iPhone Safari
 
 Most people run Hive in Safari on an iPhone, so Hive Local is tuned for it:
