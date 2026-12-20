@@ -1,0 +1,31 @@
+{
+  "messages": 390,
+  "bytes": 946868,
+  "iterations": 30,
+  "warmup": 3,
+  "seconds": 4.4,
+  "node": "v22.23.5",
+  "readers": {
+    "js": {
+      "medianUs": 64.5,
+      "p90Us": 451.2,
+      "p99Us": 7241.2,
+      "maxUs": 26548.7,
+      "meanUs": 314.1,
+      "corpusPassMs": 93.69
+    },
+    "rust": {
+      "medianUs": 15.8,
+      "p90Us": 82.4,
+      "p99Us": 606.6,
+      "maxUs": 7678.4,
+      "meanUs": 55.6,
+      "corpusPassMs": 18.87
+    }
+  },
+  "ratio": {
+    "median": 4.08,
+    "p99": 11.94,
+    "corpusPass": 4.97
+  }
+}

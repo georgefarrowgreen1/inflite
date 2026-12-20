@@ -1,0 +1,22 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: forward-rfc822-base64
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+encoded fwd
+--b1
+Content-Type: message/rfc822
+Content-Transfer-Encoding: base64
+
+RnJvbTogQm9iIDxib2JAZXhhbXBsZS5jb20+DQpUbzogQW5uIDxhbm5AZXhhbXBsZS5jb20+LCBU
+ZWFtOiBjQGV4YW1wbGUuY29tLCBkQGV4YW1wbGUuY29tOw0KQ2M6IGVAZXhhbXBsZS5jb20NClN1
+YmplY3Q6IFRoZSBvcmlnaW5hbA0KRGF0ZTogTW9uLCAzMCBKdW4gMjAwMyAwOTowMDowMCArMDAw
+MA0KDQpPcmlnaW5hbCBib2R5DQo=
+
+--b1--

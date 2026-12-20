@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.32.1";
+  const BUILD = "2.32.3";
   // (what's new in it, said once it's in)
-  const NEWS = "Every button is Liquid Glass now: lit along its top edge, and Send and a chosen filter the accent, lit the same way.";
+  const NEWS = "Mail reads every message with its new reader: quicker, and steady on unusual mail.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.

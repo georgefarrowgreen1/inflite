@@ -1,0 +1,24 @@
+# Benchmark only (bench/today/run.mjs): Today's Worker, js, with the same assets, vars and no bindings to other Workers.
+name = "bench-today-js"
+main = "../../today/src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+
+[assets]
+directory = "../../today/.assets"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = ["/hive", "/hive/*", "/", "/index.html", "/_errors/404", "/api/*", "/version", "/chats", "/chats/*", "/weather", "/weather/*", "/fitness", "/fitness/*", "/markets", "/markets/*", "/mail", "/mail/*", "/calendar", "/calendar/*", "/notes", "/notes/*", "/people", "/people/*", "/auth", "/auth/*", "/account", "/account/*"]
+
+[vars]
+HIVE_ENABLED = "0"
+ACCOUNT_ORIGIN = "http://127.0.0.1:8789"
+HUB_KEY = "bench-hub-key"
+CHAT_ORIGIN = "https://chat.inflite.ai"
+CHAT_VIA = "http://127.0.0.1:8789"
+WEATHER_ORIGIN = "https://weather.inflite.ai"
+FITNESS_ORIGIN = "https://fitness.inflite.ai"
+MARKETS_ORIGIN = "https://finance.inflite.ai"
+MARKETS_VIA = "http://127.0.0.1:8789"
+MAIL_ORIGIN = "https://email.inflite.ai"
+AUTH_ORIGIN = "https://auth.inflite.ai"

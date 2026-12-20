@@ -1,10 +1,12 @@
-import PostalMime from "postal-mime";
 import { bodyUpTo } from "../../shared/bounded-body.js";
-import { ensureSchema, findThread, cleanMessageId, upsertContacts, bumpVersion } from "./db.js";
+import { ensureSchema, findThread, upsertContacts, bumpVersion } from "./db.js";
+import { readIncoming } from "./reader.js";
 import { pushMailNotice, noticeInflite } from "./push.js";
 import { arrivalFor } from "./addresses.js";
 import { quietNow } from "./auth.js";
 import { spotStored } from "./spot.js";
+
+export { snippet } from "./read.js";
 
 const MAX_RAW_MAIL = 25 * 1024 * 1024;
 const TOO_LARGE = "Mail accepts messages up to 25 MB.";
@@ -128,23 +130,10 @@ export async function retryPending(env, ctx) {
   }
 }
 
-// (64 KB of headers at most: one with more (a To of thousands, say, which takes seconds to read) is shown as one that
-// couldn't be read, its original there to download)
-const READ_LIMITS = { maxHeadersSize: 64 * 1024 };
-// (one line, of so many characters at most: what's decoded of a header can carry line breaks of its own)
-const line = (v, n = 998) => String(v || "").replace(/[\x00-\x1f\x7f]+/g, " ").slice(0, n);
-
 async function store(message, env, ctx, id, raw, address) {
-  const email = await PostalMime.parse(raw, READ_LIMITS);
-  email.subject = line(email.subject);
-  email.references = line(email.references, 20000);
-  const from = mailbox(email.from) || { name: "", email: message.from || "" };
-  from.email ||= message.from || "";
-  // (fifty of each kept at most, their names 200 characters; any more are in the original)
-  const to = addresses(email.to).slice(0, 50);
-  const cc = addresses(email.cc).slice(0, 50);
-  const replyTo = addresses(email.replyTo)[0]?.email || null;
-  const messageId = cleanMessageId(email.messageId) || `${id}@${env.DOMAIN}`;
+  // (what's worked out from the message itself: read.js, the Rust reader (read-rs.js), or both, by MAIL_READER: reader.js)
+  const email = await readIncoming(raw, { envelopeFrom: message.from || "", id, domain: env.DOMAIN }, env.MAIL_READER);
+  const { from, to, cc, replyTo, messageId, inReplyTo, date, attachments } = email;
   const to1 = (message.to || "").toLowerCase();
   // (the same message delivered again: kept once. Only the same one, though: the same ID from the same sender with the
   // same subject. A message's ID can be known ahead, so one sent first under it mustn't make the real one be dropped:
@@ -172,23 +161,12 @@ async function store(message, env, ctx, id, raw, address) {
   // (kept already, by the try before this one: receiveEmail)
   if (dup?.id === id) return;
   if (dup) return keptOnce(dup);
-  const inReplyTo = cleanMessageId(email.inReplyTo);
   const existingThread = await findThread(env, inReplyTo, email.references, from.email || "", email.subject || "");
   const threadId = existingThread || id;
   const category = await classify(env, email, from.email, !!existingThread, address?.category);
-  const date = parseDate(email.date);
 
-  // (at most 30 parts kept apart; any more stay in the original. Each named by the message's id and its place, so a
-  // reading stopped partway and read again later writes over what it kept, never leaving it beside: keepUnread)
-  const attachments = (email.attachments || []).slice(0, 30).map((a, i) => ({
-    id: `${id}-${i}`,
-    filename: line(a.filename, 255) || "attachment",
-    type: line(a.mimeType, 255) || "application/octet-stream",
-    content: a.content,
-    size: byteLength(a.content),
-    contentId: cleanMessageId(a.contentId) || null,
-    disposition: a.disposition || "attachment",
-  }));
+  // (at most 30 parts kept apart, read.js; any more stay in the original. Each named by the message's id and its place,
+  // so a reading stopped partway and read again later writes over what it kept, never leaving it beside: keepUnread)
   const visibleAttachments = attachments.filter((a) => !(a.disposition === "inline" && a.contentId));
 
   await Promise.all([
@@ -222,13 +200,13 @@ async function store(message, env, ctx, id, raw, address) {
       JSON.stringify(cc),
       replyTo,
       email.subject || "",
-      snippet(email.text, email.html),
+      email.snippet,
       date,
       visibleAttachments.length ? 1 : 0,
       message.rawSize || raw.byteLength,
       category,
-      unsubOf(email),
-      /one-click/i.test(headerOf(email, "list-unsubscribe-post")) ? 1 : 0
+      email.unsub,
+      email.unsubPost
     ),
     env.DB.prepare(`DELETE FROM mail_followups WHERE thread_id=?2 AND ${isNew}`).bind(id, threadId),
     // (a new message brings its conversation back into the stream, snoozed or not)
@@ -249,7 +227,7 @@ async function store(message, env, ctx, id, raw, address) {
   // (the same one, come to another of your addresses at the same moment, kept just before this: this one let go. Not
   // kept, yet the same as nothing (gone that moment)? Tried again, as new. Not known, the database not answering just
   // then: taken as kept, as it most likely was, so its notice still goes)
-  const kept = email.messageId ? await env.DB.prepare(`SELECT 1 AS k FROM messages WHERE id = ?1`).bind(id).first().catch(() => ({ k: 1 })) : true;
+  const kept = email.ownId ? await env.DB.prepare(`SELECT 1 AS k FROM messages WHERE id = ?1`).bind(id).first().catch(() => ({ k: 1 })) : true;
   if (!kept) {
     await unkeep();
     const dup = await sameAs();
@@ -262,7 +240,7 @@ async function store(message, env, ctx, id, raw, address) {
   await bumpVersion(env).catch(() => console.error("mail version update failed"));
   // (Mail on Your Day: its bookings, parcels and bills, while their switches in Settings are on. spotStored never throws:
   // a failure to spot never stops mail being kept)
-  ctx.waitUntil(spotStored(env, { email, threadId, messageId: id, sender: from.email, date }));
+  ctx.waitUntil(spotStored(env, { email: spotView(email), threadId, messageId: id, sender: from.email, date }));
 
   // A notice for mail from people (not for updates: newsletters, receipts and the like wait in the stream), unless its
   // address is set not to notify; an address set to Updates that notifies, notifies for all of it
@@ -281,17 +259,7 @@ async function store(message, env, ctx, id, raw, address) {
 }
 
 // People or Updates: a rule set for the sender wins; then the address's own setting; then a reply in a conversation you're part of is People; then the
-// signs bulk mail carries (an unsubscribe link, a list, "bulk" precedence, an automated sender) make it Updates.
-const BULK_SENDER = /^(no-?reply|do-?not-?reply|notifications?|newsletters?|news|updates?|alerts?|receipts?|billing|invoices?|mailer(-daemon)?|bounces?|marketing|digest)([+._-]|@)/i;
-
-const headerOf = (email, k) => (email.headers || []).find((h) => h.key === k)?.value || "";
-
-// (the ways to stop it the sender gives, kept as they were given, for Unsubscribe)
-function unsubOf(email) {
-  const v = headerOf(email, "list-unsubscribe").replace(/\s+/g, " ").trim();
-  return /<(https:|mailto:)/i.test(v) ? v.slice(0, 2000) : null;
-}
-
+// signs bulk mail carries (an unsubscribe link, a list, "bulk" precedence, an automated sender) make it Updates (read.js).
 async function classify(env, email, fromEmail, inConversation, addressCategory) {
   const rule = await env.DB.prepare(`SELECT category FROM sender_rules WHERE email = ?1`)
     .bind((fromEmail || "").toLowerCase())
@@ -300,84 +268,17 @@ async function classify(env, email, fromEmail, inConversation, addressCategory) 
   // (then where its address sends its mail, as Settings has it)
   if (addressCategory) return addressCategory;
   if (inConversation) return "people";
-  const header = (k) => (email.headers || []).find((h) => h.key === k)?.value || "";
-  const auto = header("auto-submitted");
-  if (
-    header("list-unsubscribe") ||
-    header("list-id") ||
-    /^(bulk|list|junk)$/i.test(header("precedence").trim()) ||
-    (auto && !/^no$/i.test(auto.trim())) ||
-    header("feedback-id") ||
-    BULK_SENDER.test(fromEmail || "")
-  )
-    return "updates";
-  return "people";
+  return email.bulk ? "updates" : "people";
 }
 
-function mailbox(a) {
-  if (!a) return null;
-  if (a.group) return a.group[0] ? mailbox(a.group[0]) : null;
-  return a.address ? { name: line(a.name, 200), email: line(a.address, 320) } : null;
-}
-
-function addresses(list) {
-  return (list || []).flatMap((a) => (a.group ? a.group.map((g) => mailbox(g)) : [mailbox(a)])).filter(Boolean);
-}
-
-function parseDate(d) {
-  const t = d ? Date.parse(d) : NaN;
-  // Guard against missing or far-future dates pushing mail to the top forever.
-  return Number.isFinite(t) && t < Date.now() + 86400000 ? t : Date.now();
-}
-
-function byteLength(c) {
-  if (typeof c === "string") return new TextEncoder().encode(c).byteLength;
-  return c?.byteLength || 0;
-}
-
-// (each pattern here goes over the page once: none scans on from every "<" to the end, as one would, thousands of times
-// over, for a page of tags that never close. A tag left open at the end goes with the rest of the page)
-export function snippet(text, html) {
-  let s = text || "";
-  if (!s && html) {
-    s = withoutBlocks(html.slice(0, 100_000)
-      // (stop where the quoted reply starts)
-      .split(/<blockquote|<div[^<>]*class="?gmail_quote|<div[^<>]*id="?divRplyFwdMsg/i)[0])
-      .replace(/<(br|\/p|\/div)[^>]*(>|$)/gi, "\n")
-      .replace(/<[^>]+(>|$)/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&#39;|&apos;/g, "'")
-      .replace(/&quot;/g, '"');
-  }
-  // Drop quoted replies (and the "On … wrote:" line before them) so the preview shows what's new.
-  const lines = s.split("\n");
-  const cut = lines.findIndex((l) => /^\s*>/.test(l) || /^\s*(on\b.+\bwrote:|-{2,}\s*original message\s*-{2,})\s*$/i.test(l));
-  return (cut > 0 ? lines.slice(0, cut) : lines.filter((l) => !/^\s*>/.test(l)))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 240);
-}
-
-// (what's in a <style>, <script> or <head>, left out: each one's end looked for once from where it starts, and a kind
-// that's found with no end isn't looked for again)
-function withoutBlocks(html) {
-  const open = /<(style|script|head)/gi, ended = new Set();
-  let out = "", at = 0;
-  for (let m; (m = open.exec(html)); ) {
-    const tag = m[1].toLowerCase();
-    if (ended.has(tag)) continue;
-    const end = new RegExp(`</${tag}>`, "gi");
-    end.lastIndex = open.lastIndex;
-    if (!end.exec(html)) {
-      ended.add(tag);
-      continue;
-    }
-    out += html.slice(at, m.index) + " ";
-    at = open.lastIndex = end.lastIndex;
-  }
-  return out + html.slice(at);
+// (the message as Mail on Your Day reads it, spot.js: its headers, there, only what it reads of them)
+function spotView(email) {
+  return {
+    html: email.html,
+    text: email.text,
+    subject: email.subject,
+    from: { name: email.fromName },
+    attachments: email.attachments.map((a) => ({ filename: a.filename, mimeType: a.type, content: a.content, method: a.method })),
+    headers: email.authResults.map((value) => ({ key: "authentication-results", value })),
+  };
 }

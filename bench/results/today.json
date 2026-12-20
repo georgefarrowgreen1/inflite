@@ -1,0 +1,1201 @@
+{
+  "method": {
+    "rounds": 5,
+    "seconds": 10,
+    "connections": 32,
+    "runtime": "wrangler dev (local workerd)",
+    "machine": "4 cores",
+    "node": "v22.23.5"
+  },
+  "sizes": {
+    "rs": {
+      "raw": 865587,
+      "gzip": 436962,
+      "wasm": 840448
+    },
+    "js": {
+      "raw": 843598,
+      "gzip": 210390
+    }
+  },
+  "summary": {
+    "js": [
+      {
+        "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+        "rps": 515.8,
+        "rpsRange": [
+          439,
+          608.64
+        ],
+        "p50": 58,
+        "p50Range": [
+          47,
+          71
+        ],
+        "p99": 117,
+        "p99Range": [
+          108,
+          153
+        ],
+        "cpuMsPerReq": 2.797595967429236,
+        "cpuMsPerReqRange": [
+          2.3778939507094843,
+          3.2118451025056953
+        ],
+        "requests": 5158,
+        "requestsRange": [
+          4390,
+          6695
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+        "rps": 465.4,
+        "rpsRange": [
+          436.73,
+          510.5
+        ],
+        "p50": 65,
+        "p50Range": [
+          57,
+          66
+        ],
+        "p99": 144,
+        "p99Range": [
+          143,
+          203
+        ],
+        "cpuMsPerReq": 3.1134507950150403,
+        "cpuMsPerReqRange": [
+          2.7071498530852107,
+          3.2119067443796836
+        ],
+        "requests": 4804,
+        "requestsRange": [
+          4518,
+          5379
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+        "rps": 425.7,
+        "rpsRange": [
+          332.5,
+          515.1
+        ],
+        "p50": 67,
+        "p50Range": [
+          54,
+          89
+        ],
+        "p99": 178,
+        "p99Range": [
+          126,
+          222
+        ],
+        "cpuMsPerReq": 3.2910500352360814,
+        "cpuMsPerReqRange": [
+          2.6480295088332375,
+          4.216541353383458
+        ],
+        "requests": 4257,
+        "requestsRange": [
+          3325,
+          5151
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+        "rps": 336.9,
+        "rpsRange": [
+          306.37,
+          367
+        ],
+        "p50": 85,
+        "p50Range": [
+          77,
+          91
+        ],
+        "p99": 195,
+        "p99Range": [
+          189,
+          786
+        ],
+        "cpuMsPerReq": 4.271619268717353,
+        "cpuMsPerReqRange": [
+          4.136239782016347,
+          4.887240356083086
+        ],
+        "requests": 3370,
+        "requestsRange": [
+          3161,
+          3670
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "mail host (GET /mail/: page built in the Worker)",
+        "rps": 915,
+        "rpsRange": [
+          624.1,
+          966.7
+        ],
+        "p50": 29,
+        "p50Range": [
+          27,
+          43
+        ],
+        "p99": 115,
+        "p99Range": [
+          99,
+          137
+        ],
+        "cpuMsPerReq": 1.80498374864572,
+        "cpuMsPerReqRange": [
+          1.687183200579289,
+          2.536452491587886
+        ],
+        "requests": 9150,
+        "requestsRange": [
+          6241,
+          9667
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "version (GET /version: build read from assets once, then cached)",
+        "rps": 927.82,
+        "rpsRange": [
+          773.1,
+          1065.91
+        ],
+        "p50": 30,
+        "p50Range": [
+          24,
+          35
+        ],
+        "p99": 119,
+        "p99Range": [
+          105,
+          153
+        ],
+        "cpuMsPerReq": 1.7528904565941603,
+        "cpuMsPerReqRange": [
+          1.4959488272921102,
+          2.03337213814513
+        ],
+        "requests": 9974,
+        "requestsRange": [
+          7731,
+          11725
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+        "rps": 793.6,
+        "rpsRange": [
+          723.46,
+          997
+        ],
+        "p50": 33,
+        "p50Range": [
+          25,
+          38
+        ],
+        "p99": 132,
+        "p99Range": [
+          117,
+          155
+        ],
+        "cpuMsPerReq": 2.0047883064516108,
+        "cpuMsPerReqRange": [
+          1.555667001003008,
+          2.2543352601156084
+        ],
+        "requests": 7958,
+        "requestsRange": [
+          7645,
+          9970
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "workerd memory after the run (RSS, MB)",
+        "rssMB": 1418.62109375,
+        "rssMBRange": [
+          1373.8515625,
+          1464.28125
+        ]
+      }
+    ],
+    "rs": [
+      {
+        "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+        "rps": 445.3,
+        "rpsRange": [
+          409.2,
+          530.46
+        ],
+        "p50": 66,
+        "p50Range": [
+          51,
+          75
+        ],
+        "p99": 144,
+        "p99Range": [
+          107,
+          253
+        ],
+        "cpuMsPerReq": 3.20458118122614,
+        "cpuMsPerReqRange": [
+          2.6561156029588857,
+          3.401759530791789
+        ],
+        "requests": 4453,
+        "requestsRange": [
+          4092,
+          5835
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+        "rps": 380.2,
+        "rpsRange": [
+          332.5,
+          413.3
+        ],
+        "p50": 75,
+        "p50Range": [
+          71,
+          90
+        ],
+        "p99": 190,
+        "p99Range": [
+          158,
+          280
+        ],
+        "cpuMsPerReq": 3.6112572330352455,
+        "cpuMsPerReqRange": [
+          3.2809097507863534,
+          3.9428571428571417
+        ],
+        "requests": 3802,
+        "requestsRange": [
+          3325,
+          4133
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+        "rps": 419.7,
+        "rpsRange": [
+          327.8,
+          452.6
+        ],
+        "p50": 67,
+        "p50Range": [
+          60,
+          85
+        ],
+        "p99": 182,
+        "p99Range": [
+          159,
+          258
+        ],
+        "cpuMsPerReq": 3.3191589888967625,
+        "cpuMsPerReqRange": [
+          3.1219619973486514,
+          4.084807809640024
+        ],
+        "requests": 4197,
+        "requestsRange": [
+          3278,
+          4526
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+        "rps": 258.9,
+        "rpsRange": [
+          238.5,
+          285.3
+        ],
+        "p50": 107,
+        "p50Range": [
+          99,
+          129
+        ],
+        "p99": 232,
+        "p99Range": [
+          191,
+          298
+        ],
+        "cpuMsPerReq": 5.434530706836616,
+        "cpuMsPerReqRange": [
+          4.74868189806678,
+          5.903563941299789
+        ],
+        "requests": 2589,
+        "requestsRange": [
+          2385,
+          2853
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "mail host (GET /mail/: page built in the Worker)",
+        "rps": 759,
+        "rpsRange": [
+          600.71,
+          807.8
+        ],
+        "p50": 37,
+        "p50Range": [
+          32,
+          48
+        ],
+        "p99": 125,
+        "p99Range": [
+          112,
+          134
+        ],
+        "cpuMsPerReq": 2.213438735177863,
+        "cpuMsPerReqRange": [
+          1.949740034662045,
+          2.7101714666222745
+        ],
+        "requests": 7590,
+        "requestsRange": [
+          6007,
+          8078
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "version (GET /version: build read from assets once, then cached)",
+        "rps": 858,
+        "rpsRange": [
+          767.3,
+          1032.8
+        ],
+        "p50": 31,
+        "p50Range": [
+          24,
+          36
+        ],
+        "p99": 125,
+        "p99Range": [
+          105,
+          147
+        ],
+        "cpuMsPerReq": 1.9251960161051058,
+        "cpuMsPerReqRange": [
+          1.511425251742835,
+          2.070897953864199
+        ],
+        "requests": 9438,
+        "requestsRange": [
+          7673,
+          10328
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+        "rps": 799,
+        "rpsRange": [
+          679.6,
+          862.9
+        ],
+        "p50": 33,
+        "p50Range": [
+          30,
+          39
+        ],
+        "p99": 150,
+        "p99Range": [
+          113,
+          182
+        ],
+        "cpuMsPerReq": 1.9556428323899742,
+        "cpuMsPerReqRange": [
+          1.836829296558119,
+          2.3175397292524993
+        ],
+        "requests": 8629,
+        "requestsRange": [
+          6796,
+          8927
+        ],
+        "failures": 0,
+        "failuresRange": [
+          0,
+          0
+        ]
+      },
+      {
+        "scenario": "workerd memory after the run (RSS, MB)",
+        "rssMB": 1378.72265625,
+        "rssMBRange": [
+          1334.01953125,
+          1382.5234375
+        ]
+      }
+    ]
+  },
+  "raw": {
+    "js": [
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 515.8,
+          "p50": 58,
+          "p99": 108,
+          "cpuMsPerReq": 2.797595967429236,
+          "requests": 5158,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 436.73,
+          "p50": 66,
+          "p99": 147,
+          "cpuMsPerReq": 3.2119067443796836,
+          "requests": 4804,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 425.7,
+          "p50": 67,
+          "p99": 178,
+          "cpuMsPerReq": 3.2910500352360814,
+          "requests": 4257,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 344.6,
+          "p50": 85,
+          "p99": 195,
+          "cpuMsPerReq": 4.271619268717353,
+          "requests": 3446,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 923,
+          "p50": 29,
+          "p99": 99,
+          "cpuMsPerReq": 1.80498374864572,
+          "requests": 9230,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 997.4,
+          "p50": 25,
+          "p99": 119,
+          "cpuMsPerReq": 1.6352516543011817,
+          "requests": 9974,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 935,
+          "p50": 26,
+          "p99": 125,
+          "cpuMsPerReq": 1.7069518716577519,
+          "requests": 9350,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1428.3828125
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 513.3,
+          "p50": 59,
+          "p99": 110,
+          "cpuMsPerReq": 2.8209624001558544,
+          "requests": 5133,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 451.8,
+          "p50": 66,
+          "p99": 203,
+          "cpuMsPerReq": 3.1164231961044715,
+          "requests": 4518,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 332.5,
+          "p50": 89,
+          "p99": 195,
+          "cpuMsPerReq": 4.216541353383458,
+          "requests": 3325,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 306.37,
+          "p50": 91,
+          "p99": 234,
+          "cpuMsPerReq": 4.887240356083086,
+          "requests": 3370,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 906.6,
+          "p50": 29,
+          "p99": 121,
+          "cpuMsPerReq": 1.814471652327379,
+          "requests": 9066,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 861.7,
+          "p50": 30,
+          "p99": 122,
+          "cpuMsPerReq": 1.8161773238946275,
+          "requests": 8617,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 764.5,
+          "p50": 35,
+          "p99": 143,
+          "cpuMsPerReq": 2.172661870503599,
+          "requests": 7645,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1373.8515625
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 439,
+          "p50": 71,
+          "p99": 141,
+          "cpuMsPerReq": 3.2118451025056953,
+          "requests": 4390,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 510.5,
+          "p50": 57,
+          "p99": 143,
+          "cpuMsPerReq": 2.7071498530852107,
+          "requests": 5105,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 465.1,
+          "p50": 62,
+          "p99": 145,
+          "cpuMsPerReq": 3.0208557299505476,
+          "requests": 4651,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 336.9,
+          "p50": 85,
+          "p99": 189,
+          "cpuMsPerReq": 4.324725437815373,
+          "requests": 3369,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 915,
+          "p50": 28,
+          "p99": 109,
+          "cpuMsPerReq": 1.750819672131147,
+          "requests": 9150,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 927.82,
+          "p50": 30,
+          "p99": 113,
+          "cpuMsPerReq": 1.7528904565941603,
+          "requests": 10206,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 723.46,
+          "p50": 38,
+          "p99": 155,
+          "cpuMsPerReq": 2.2543352601156084,
+          "requests": 7958,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1418.62109375
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 608.64,
+          "p50": 47,
+          "p99": 117,
+          "cpuMsPerReq": 2.3778939507094843,
+          "requests": 6695,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 489,
+          "p50": 61,
+          "p99": 143,
+          "cpuMsPerReq": 2.8202268079568698,
+          "requests": 5379,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 515.1,
+          "p50": 54,
+          "p99": 126,
+          "cpuMsPerReq": 2.6480295088332375,
+          "requests": 5151,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 367,
+          "p50": 80,
+          "p99": 189,
+          "cpuMsPerReq": 4.136239782016347,
+          "requests": 3670,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 966.7,
+          "p50": 27,
+          "p99": 115,
+          "cpuMsPerReq": 1.687183200579289,
+          "requests": 9667,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 773.1,
+          "p50": 35,
+          "p99": 153,
+          "cpuMsPerReq": 2.03337213814513,
+          "requests": 7731,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 793.6,
+          "p50": 33,
+          "p99": 117,
+          "cpuMsPerReq": 2.0047883064516108,
+          "requests": 7936,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1464.28125
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 519.64,
+          "p50": 56,
+          "p99": 153,
+          "cpuMsPerReq": 2.660951714485654,
+          "requests": 5716,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 465.4,
+          "p50": 65,
+          "p99": 144,
+          "cpuMsPerReq": 3.1134507950150403,
+          "requests": 4654,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 359.19,
+          "p50": 79,
+          "p99": 222,
+          "cpuMsPerReq": 3.849658314350796,
+          "requests": 3951,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 316.11,
+          "p50": 77,
+          "p99": 786,
+          "cpuMsPerReq": 4.236001265422337,
+          "requests": 3161,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 624.1,
+          "p50": 43,
+          "p99": 137,
+          "cpuMsPerReq": 2.536452491587886,
+          "requests": 6241,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 1065.91,
+          "p50": 24,
+          "p99": 105,
+          "cpuMsPerReq": 1.4959488272921102,
+          "requests": 11725,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 997,
+          "p50": 25,
+          "p99": 132,
+          "cpuMsPerReq": 1.555667001003008,
+          "requests": 9970,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1400.57421875
+        }
+      ]
+    ],
+    "rs": [
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 421.7,
+          "p50": 70,
+          "p99": 144,
+          "cpuMsPerReq": 3.3957789898031776,
+          "requests": 4217,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 393.6,
+          "p50": 75,
+          "p99": 158,
+          "cpuMsPerReq": 3.511178861788618,
+          "requests": 3936,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 327.8,
+          "p50": 85,
+          "p99": 214,
+          "cpuMsPerReq": 4.084807809640024,
+          "requests": 3278,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 238.5,
+          "p50": 129,
+          "p99": 228,
+          "cpuMsPerReq": 5.903563941299789,
+          "requests": 2385,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 600.71,
+          "p50": 48,
+          "p99": 130,
+          "cpuMsPerReq": 2.7101714666222745,
+          "requests": 6007,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 818.8,
+          "p50": 33,
+          "p99": 126,
+          "cpuMsPerReq": 1.9333170493404963,
+          "requests": 8188,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 799,
+          "p50": 35,
+          "p99": 134,
+          "cpuMsPerReq": 2.000000000000002,
+          "requests": 7990,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1334.01953125
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 409.2,
+          "p50": 75,
+          "p99": 138,
+          "cpuMsPerReq": 3.401759530791789,
+          "requests": 4092,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 351,
+          "p50": 90,
+          "p99": 190,
+          "cpuMsPerReq": 3.7948717948717947,
+          "requests": 3510,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 423.3,
+          "p50": 67,
+          "p99": 182,
+          "cpuMsPerReq": 3.3191589888967625,
+          "requests": 4233,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 258.9,
+          "p50": 107,
+          "p99": 232,
+          "cpuMsPerReq": 5.434530706836616,
+          "requests": 2589,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 759,
+          "p50": 37,
+          "p99": 125,
+          "cpuMsPerReq": 2.213438735177863,
+          "requests": 7590,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 767.3,
+          "p50": 36,
+          "p99": 147,
+          "cpuMsPerReq": 2.070897953864199,
+          "requests": 7673,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 679.6,
+          "p50": 39,
+          "p99": 182,
+          "cpuMsPerReq": 2.3175397292524993,
+          "requests": 6796,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1351.59765625
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 528.46,
+          "p50": 51,
+          "p99": 253,
+          "cpuMsPerReq": 2.6561156029588857,
+          "requests": 5813,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 332.5,
+          "p50": 77,
+          "p99": 280,
+          "cpuMsPerReq": 3.9428571428571417,
+          "requests": 3325,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 419.7,
+          "p50": 60,
+          "p99": 258,
+          "cpuMsPerReq": 3.168930188229687,
+          "requests": 4197,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 285.3,
+          "p50": 105,
+          "p99": 191,
+          "cpuMsPerReq": 4.942166140904309,
+          "requests": 2853,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 788.1,
+          "p50": 35,
+          "p99": 116,
+          "cpuMsPerReq": 2.1152138053546503,
+          "requests": 7881,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 1006.8,
+          "p50": 24,
+          "p99": 113,
+          "cpuMsPerReq": 1.5713150576082646,
+          "requests": 10068,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 862.9,
+          "p50": 30,
+          "p99": 113,
+          "cpuMsPerReq": 1.836829296558119,
+          "requests": 8629,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1382.5234375
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 445.3,
+          "p50": 66,
+          "p99": 159,
+          "cpuMsPerReq": 3.20458118122614,
+          "requests": 4453,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 413.3,
+          "p50": 71,
+          "p99": 169,
+          "cpuMsPerReq": 3.2809097507863534,
+          "requests": 4133,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 452.6,
+          "p50": 64,
+          "p99": 182,
+          "cpuMsPerReq": 3.1219619973486514,
+          "requests": 4526,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 284.5,
+          "p50": 99,
+          "p99": 298,
+          "cpuMsPerReq": 4.74868189806678,
+          "requests": 2845,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 807.8,
+          "p50": 32,
+          "p99": 112,
+          "cpuMsPerReq": 1.949740034662045,
+          "requests": 8078,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 1032.8,
+          "p50": 24,
+          "p99": 105,
+          "cpuMsPerReq": 1.511425251742835,
+          "requests": 10328,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 811.55,
+          "p50": 31,
+          "p99": 166,
+          "cpuMsPerReq": 1.8561666853366183,
+          "requests": 8927,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1379.98046875
+        }
+      ],
+      [
+        {
+          "scenario": "session (GET /api/session: cookie on, JSON rewritten, Set-Cookie back)",
+          "rps": 530.46,
+          "p50": 57,
+          "p99": 107,
+          "cpuMsPerReq": 2.7283633247643535,
+          "requests": 5835,
+          "failures": 0
+        },
+        {
+          "scenario": "cards (GET /api/today: 9 KB JSON passed through)",
+          "rps": 380.2,
+          "p50": 75,
+          "p99": 215,
+          "cpuMsPerReq": 3.6112572330352455,
+          "requests": 3802,
+          "failures": 0
+        },
+        {
+          "scenario": "write (PUT /api/prefs: body read, capped, forwarded)",
+          "rps": 381.2,
+          "p50": 77,
+          "p99": 159,
+          "cpuMsPerReq": 3.685729275970618,
+          "requests": 3812,
+          "failures": 0
+        },
+        {
+          "scenario": "hub page (GET /markets/page.html: 33 KB HTML streamed and rewritten)",
+          "rps": 239.5,
+          "p50": 120,
+          "p99": 256,
+          "cpuMsPerReq": 5.8121085594989506,
+          "requests": 2395,
+          "failures": 0
+        },
+        {
+          "scenario": "mail host (GET /mail/: page built in the Worker)",
+          "rps": 639.64,
+          "p50": 44,
+          "p99": 134,
+          "cpuMsPerReq": 2.5469016486640137,
+          "requests": 7036,
+          "failures": 0
+        },
+        {
+          "scenario": "version (GET /version: build read from assets once, then cached)",
+          "rps": 858,
+          "p50": 31,
+          "p99": 125,
+          "cpuMsPerReq": 1.9251960161051058,
+          "requests": 9438,
+          "failures": 0
+        },
+        {
+          "scenario": "refusal (GET /api/today from another site: 403, no upstream)",
+          "rps": 787,
+          "p50": 33,
+          "p99": 150,
+          "cpuMsPerReq": 1.9556428323899742,
+          "requests": 8657,
+          "failures": 0
+        },
+        {
+          "scenario": "workerd memory after the run (RSS, MB)",
+          "rssMB": 1378.72265625
+        }
+      ]
+    ]
+  }
+}

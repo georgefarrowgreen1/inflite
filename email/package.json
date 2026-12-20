@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "esbuild": "0.28.2",
-    "postal-mime": "^2.4.0"
+    "postal-mime": "4.2.1"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

@@ -1,0 +1,5 @@
+From: s@example.com
+To: a@, @b, <c@d, e@f>, "unterminated, g@h
+Subject: x
+
+Hello there.

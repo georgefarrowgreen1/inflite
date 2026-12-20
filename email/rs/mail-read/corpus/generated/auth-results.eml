@@ -1,0 +1,10 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: auth
+Authentication-Results: mx.inflite.ai;
+ dmarc=pass header.from=example.com
+Authentication-Results: other; dmarc=fail
+
+Hello there.

@@ -1,0 +1,35 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: calendar-invite
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain
+
+Invite
+--b1
+Content-Type: text/calendar; charset=utf-8; method=request
+
+BEGIN:VCALENDAR
+METHOD:REQUEST
+BEGIN:VEVENT
+SUMMARY:Meeting
+DTSTART:20030701T100000Z
+END:VEVENT
+END:VCALENDAR
+
+
+
+--b1
+Content-Type: application/ics; name=invite.ics
+Content-Disposition: attachment; filename=invite.ics
+Content-Transfer-Encoding: base64
+
+QkVHSU46VkNBTEVOREFSDQpNRVRIT0Q6UkVRVUVTVA0KQkVHSU46VkVWRU5UDQpTVU1NQVJZOk1l
+ZXRpbmcNCkRUU1RBUlQ6MjAwMzA3MDFUMTAwMDAwWg0KRU5EOlZFVkVOVA0KRU5EOlZDQUxFTkRB
+Ug0KDQoNCg==
+
+--b1--

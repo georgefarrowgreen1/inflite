@@ -1,0 +1,13 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Content-Type: text/plain; charset=utf-8; format=flowed
+
+This is a long line that has been 
+soft-broken by the sender 
+and ends here.
+>quoted 
+>more
+-- 
+sig

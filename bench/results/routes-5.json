@@ -1,0 +1,372 @@
+{
+ "machine": {
+  "cpus": 4,
+  "model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "node": "v22.23.5"
+ },
+ "cases": 30,
+ "rounds": 30,
+ "warmup": 5,
+ "functions": {
+  "indexedWaypoints": {
+   "cases": 30,
+   "inputs": "corridors per call: median 11, max 20",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 225.2330000001166,
+     "p99_us": 1652.3170000000391,
+     "mean_us": 239.3320944444442,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 93.54500000063126,
+     "p99_us": 264.4030000001294,
+     "mean_us": 105.96296111111567,
+     "ratio_to_js": 0.5587842967864547
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 88.39699999953154,
+     "p99_us": 227.8550000000905,
+     "mean_us": 95.84440111111786,
+     "ratio_to_js": 0.5354824425549718
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 92.46100000018487,
+     "p99_us": 243.399999999383,
+     "mean_us": 101.929715555524,
+     "ratio_to_js": 0.556043164185583
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 79.53100000031554,
+     "p99_us": 212.90200000021287,
+     "mean_us": 84.26090333333077,
+     "ratio_to_js": 0.5115593916180636
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 54.588526315743174,
+     "p99_us": 190.59781818181034,
+     "mean_us": 60.29299979636892,
+     "ratio_to_js": 0.24384155763364476
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 60.28521739130077,
+     "p99_us": 204.69308333334388,
+     "mean_us": 65.35584657962863,
+     "ratio_to_js": 0.2508169380168647
+    }
+   }
+  },
+  "networkWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 2194, max 22079",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1883.245999999417,
+     "p99_us": 11238.412000000608,
+     "mean_us": 3220.6807677777515,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 784.3539999994391,
+     "p99_us": 5412.061999999423,
+     "mean_us": 1472.9080211110938,
+     "ratio_to_js": 0.41832405758572067
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 620.0989999997546,
+     "p99_us": 3476.9429999996646,
+     "mean_us": 1012.606827777757,
+     "ratio_to_js": 0.3114825483239547
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1680.9199999988778,
+     "p99_us": 13657.916000000114,
+     "mean_us": 3416.704571111128,
+     "ratio_to_js": 0.8455727572480929
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2023.8140000001295,
+     "p99_us": 17783.89099999913,
+     "mean_us": 3893.2694999999917,
+     "ratio_to_js": 0.9873901058282968
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 763.5527499996897,
+     "p99_us": 5608.777999997983,
+     "mean_us": 1655.8785664550583,
+     "ratio_to_js": 0.46541106685953554
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 550.5144999997356,
+     "p99_us": 3291.7170000000624,
+     "mean_us": 959.4614507804179,
+     "ratio_to_js": 0.3009446661481578
+    }
+   }
+  },
+  "excursionWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 1173, max 4898",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 115.02000000109547,
+     "p99_us": 706.624999998894,
+     "mean_us": 164.09613333326786,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 192.92099999802304,
+     "p99_us": 1531.872999999905,
+     "mean_us": 268.971831111125,
+     "ratio_to_js": 1.6953797873663872
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 117.89200000202982,
+     "p99_us": 565.3829999973823,
+     "mean_us": 154.2772166666085,
+     "ratio_to_js": 1.0790927197994802
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 596.2610000024142,
+     "p99_us": 3034.375999999611,
+     "mean_us": 812.7754988888083,
+     "ratio_to_js": 5.0614665408534965
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 771.7409999968368,
+     "p99_us": 3804.6030000004976,
+     "mean_us": 1015.0370722222693,
+     "ratio_to_js": 6.617090775223862
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 189.4735740740914,
+     "p99_us": 805.9384166666254,
+     "mean_us": 246.6991484897783,
+     "ratio_to_js": 1.4263552898565028
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 51.43786842104179,
+     "p99_us": 339.2669999999877,
+     "mean_us": 76.26320046190794,
+     "ratio_to_js": 0.4344834972594802
+    }
+   }
+  },
+  "terrainWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 1365, max 4008",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.5129999992495868,
+     "p99_us": 819.5749999977124,
+     "mean_us": 106.91735777777568,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.3849999995727558,
+     "p99_us": 1123.805999999604,
+     "mean_us": 123.0079744443962,
+     "ratio_to_js": 0.8982410689851162
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.1690000028465874,
+     "p99_us": 555.488999998488,
+     "mean_us": 75.82909444440399,
+     "ratio_to_js": 0.6974387579433914
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 616.3339999984601,
+     "p99_us": 2994.7990000000573,
+     "mean_us": 843.3604322221759,
+     "ratio_to_js": 60.870212088994386
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 857.4780000017199,
+     "p99_us": 3536.14799999923,
+     "mean_us": 1050.5453422222527,
+     "ratio_to_js": 98.64518277664702
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 0.015540400000463705,
+     "p99_us": 567.2766666668597,
+     "mean_us": 85.03411114112487,
+     "ratio_to_js": 0.09018096106902039
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 0.015055600000050618,
+     "p99_us": 315.7496666669128,
+     "mean_us": 44.40707302305355,
+     "ratio_to_js": 0.06640074150209398
+    }
+   }
+  },
+  "connectorWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 6263, max 37678",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1714.373999995587,
+     "p99_us": 7944.262999997591,
+     "mean_us": 2106.1934022223027,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2367.8169999984675,
+     "p99_us": 10766.82499999879,
+     "mean_us": 2928.226913333349,
+     "ratio_to_js": 1.350632871497276
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1208.2709999958752,
+     "p99_us": 5167.860000001383,
+     "mean_us": 1486.9530011110983,
+     "ratio_to_js": 0.7498782604749015
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 4993.350999997347,
+     "p99_us": 26871.44999999873,
+     "mean_us": 6780.364748888896,
+     "ratio_to_js": 3.639684610659969
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 5658.932999998797,
+     "p99_us": 32480.137999998988,
+     "mean_us": 7904.519023333174,
+     "ratio_to_js": 4.2428352971269145
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 2363.269333334756,
+     "p99_us": 10654.127000001608,
+     "mean_us": 2680.871981334325,
+     "ratio_to_js": 0.9844954536960817
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 941.592666664898,
+     "p99_us": 4711.362000001827,
+     "mean_us": 1128.4396325160767,
+     "ratio_to_js": 0.4217548328852401
+    }
+   }
+  },
+  "junctionWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 4856, max 33623",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2732.8489999927115,
+     "p99_us": 3143335.3770000394,
+     "mean_us": 114242.33368222242,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 925.7619999989402,
+     "p99_us": 911782.3480000079,
+     "mean_us": 34282.35034444371,
+     "ratio_to_js": 0.8515814872794024
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 804.3950000428595,
+     "p99_us": 900169.6380000212,
+     "mean_us": 33492.15426777757,
+     "ratio_to_js": 0.760312336594173
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 3680.5919999897014,
+     "p99_us": 916085.8929999522,
+     "mean_us": 37381.53941222141,
+     "ratio_to_js": 2.5668468523503583
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 4592.653000028804,
+     "p99_us": 923137.7140000113,
+     "mean_us": 39013.80663444428,
+     "ratio_to_js": 3.5520447927173553
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 370.5133333375367,
+     "p99_us": 997217.8460000432,
+     "mean_us": 36725.149815540586,
+     "ratio_to_js": 0.09265834987162395
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 215.50099999876693,
+     "p99_us": 836761.9070000364,
+     "mean_us": 30530.161302870747,
+     "ratio_to_js": 0.06925501715290384
+    }
+   }
+  }
+ }
+}

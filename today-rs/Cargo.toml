@@ -1,0 +1,42 @@
+[package]
+name = "today-rs"
+version = "0.1.0"
+edition = "2021"
+description = "InFlite Today's Worker (today/src) rebuilt with workers-rs: Rust pilot"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Test-only hooks: `forgetProbe` (hub.js's own reset hook for tests) and a forced-panic route
+# (/__today-rs/panic). Never in the production build.
+test-hooks = []
+
+[dependencies]
+worker = "0.9.0"
+wasm-bindgen = "0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = [
+  "AbortController", "AbortSignal", "AddEventListenerOptions", "Cache", "CacheStorage", "DomException",
+  "Event", "EventTarget", "Headers", "ReadableStream", "ReadableStreamDefaultReader", "Request",
+  "RequestInit", "Response", "ResponseInit", "console",
+] }
+wasm-streams = "0.7"
+futures-util = { version = "0.3.31", default-features = false, features = ["std"] }
+futures-channel = "0.3.31"
+url = "2.5"
+lol_html = "3"
+ryu-js = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+# (wasm-opt strips the names; stripping here would also drop the target_features section wasm-bindgen reads)
+
+# wasm-opt for size, without the names section (worker-build keeps names unless its arguments are given)
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Oz"]

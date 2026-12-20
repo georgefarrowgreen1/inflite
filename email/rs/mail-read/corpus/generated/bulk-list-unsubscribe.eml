@@ -1,0 +1,10 @@
+From: Ann Example <ann@example.com>
+To: george@inflite.ai
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+Message-ID: <base@example.com>
+Subject: news
+List-Unsubscribe: <https://example.com/u?x=1>,
+ <mailto:unsub@example.com?subject=unsubscribe>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+
+Hello there.
