@@ -18,7 +18,7 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "8.0.4";
+const BUILD = "8.0.5";
 // (what's new in it, said once it's in)
 const NEWS = "Today stays in step with Astra’s rider and mesh modules.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
