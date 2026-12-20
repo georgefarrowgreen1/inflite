@@ -1,5 +1,16 @@
 # Hive workspace and deployment
 
+## Hive 8.1.1: built for iPhone Safari
+
+Most people run Hive in Safari on an iPhone, so Hive Local is tuned for it:
+
+- **Graphics processor.** Writing loads every layer on the GPU through WebGPU (Safari 26 and later) when the adapter's storage-buffer limit is at least 128 MB. If that load fails, the engine reloads on the processor in the same request. Meaning search stays on the processor. **Use the graphics processor** in Hive Local → Downloads turns this off.
+- **Crash guard.** iOS ends a tab that runs out of memory without `pagehide`. Hive writes `hive-local-gpu-guard` to `localStorage` before a GPU load and clears it after the first answer, on `pagehide` or when the page is hidden. A guard left behind means the last GPU attempt took the page down, so Hive uses the processor for three days (`hive-local-gpu-off`). Turning the switch back on clears the pause. The logic is in `today/public/hive/roof/local-device.js`.
+- **Streaming.** Chat, drafts, replies and rewrites stream from the engine (`{type:"partial"}` messages, at most every 80 ms). The conversation shows them as “Writing… not checked yet” and replaces them with the reviewed answer or the error. Classification, insight and short tasks don't stream.
+- **Storage.** Hive calls `navigator.storage.persist()` before each download. Downloads explains on an iPhone or iPad that Safari may remove the files, and suggests Add to Home Screen, unless InFlite already runs as a Home Screen web app.
+
+Physical iPhones aren't covered by the automated tests: Playwright's WebKit has neither iOS memory limits nor an iPhone GPU. Check engine changes on real devices before a wider rollout. The roadmap is in [hive-9-proposal.md](hive-9-proposal.md).
+
 ## Hive 8.0.0: on-device only
 
 Hive answers with its on-device models only. The OpenAI connection and the Auto and Web chat modes are gone, along with everything that ran on that connection:

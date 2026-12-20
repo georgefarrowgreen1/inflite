@@ -1,6 +1,7 @@
 import { packs, model, maxInput, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
 import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
+import { useGpu, gpuStarting, gpuSettled, gpuFailed, gpuReset, gpuPaused, filesKept, storageAdvice } from "./local-device.js";
 
 const errors = {
   storage: "This browser couldn’t keep all the files. Free up space or use a regular tab, then try again.",
@@ -28,6 +29,8 @@ const available = Object.values(packs);
 // Today, the editor and chat each have a client. The model lock serialises
 // inference, but it doesn't cover idle workers, each of which holds the model.
 let idleWorker;
+// Where Writing last ran in this page: "gpu", "cpu" or null.
+let ranOn = null;
 function beginWork(release) {
   if (idleWorker && idleWorker !== release) idleWorker();
   idleWorker = null;
@@ -39,8 +42,9 @@ function keepWarm(release,delay=90000) {
   return setTimeout(release, delay);
 }
 if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => { if (document.hidden) idleWorker?.(); });
-  window.addEventListener("pagehide", () => idleWorker?.());
+  // A page that's hidden or closed normally didn't crash: clear the GPU guard.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { idleWorker?.(); gpuSettled(); } });
+  window.addEventListener("pagehide", () => { idleWorker?.(); gpuSettled(); });
 }
 
 export function mountLocalTool(root, { signal, session, draft, resume, onDraft, confirmRemove, openApp, request = "", manage = false }) {
@@ -49,13 +53,15 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   const listen = (target, event, action) => target.addEventListener(event, action, { signal });
   const capable = !!(window.isSecureContext && window.Worker && navigator.locks && window.caches);
   const prefs = preferences(), states = {};
-  let phase = "checking", library = manage, pending, afterInstall, operation, engine, loaded, idle, path;
+  let phase = "checking", library = manage, pending, afterInstall, operation, engine, loaded, idle, path, keepShown = false;
   const downloading = () => prefs.background && prefs.enabled && ["busy","downloading"].includes(writingStatus.phase);
   function setPreference(key, value) {
     const next = { ...preferences(), [key]:value };
     try { savePreferences(next); }
     catch { el(key).checked = prefs[key]; status("This browser could not save preferences.", true); return false; }
     Object.assign(prefs, next);
+    // Turning the graphics processor back on clears an earlier crash pause.
+    if (key === "gpu" && value) gpuReset();
     if (prefs.background && prefs.enabled) watchWriting(session);
     if (!prefs.enabled) reset();
     update();
@@ -71,6 +77,22 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       : progress === "storage" ? errors.storage
       : progress === "paused" ? "Paused. Reconnect or turn this off and on to retry."
       : states.writing?.ready ? "Installed on this device." : "Waiting to download · 731 MB";
+  }
+  function gpuInfo() {
+    const supported = !!navigator.gpu;
+    el("gpu").disabled = !prefs.enabled || !supported;
+    el("gpu-info").textContent = !supported ? "This browser can’t use the graphics processor. Writing runs on the processor."
+      : !prefs.gpu ? "Writing runs on the processor."
+      : gpuPaused() ? "Paused after a problem. Writing uses the processor for now. Turn this off and on to try again."
+      : ranOn === "gpu" ? "Writing ran on the graphics processor."
+      : ranOn === "cpu" ? "Writing ran on the processor. This device’s graphics processor wasn’t suitable."
+      : "Faster on recent iPhones. Hive uses the processor if it fails.";
+  }
+  async function keepInfo() {
+    if (keepShown) return;
+    keepShown = true;
+    const kept = await filesKept();
+    if (!signal.aborted) el("keep").textContent = "Downloads are shared across InFlite apps. " + storageAdvice(kept);
   }
   function release() {
     if (idleWorker === release) idleWorker = null;
@@ -132,7 +154,8 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     el("background").disabled = !prefs.enabled || !capable || !window.WebAssembly;
     el("automatic").disabled = !prefs.enabled;
     el("lookups").disabled = !prefs.enabled;
-    downloadInfo();
+    downloadInfo(); gpuInfo();
+    if (library) void keepInfo();
     const canRun = !pack || (capable && (!usesWasm(pack) || !!window.WebAssembly));
     el("run").hidden = busy;
     el("run").disabled = !valid(input) || !canRun || waiting;
@@ -212,16 +235,39 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     clearTimeout(idle);
     if (!await entry(pack)) throw Error("missing");
     abort.throwIfAborted();
+    let guarded = false;
     if (loaded !== pack) {
       release();
       phase = "load"; status("Loading " + pack.title + "…"); update();
+      const gpu = pack === model && await useGpu({ enabled: prefs.gpu });
+      abort.throwIfAborted();
       engine = new Worker("/hive/local/engine.js", { type:"module" });
-      await exchange(engine, {load:pack.id}, "ready", abort);
+      if (gpu) gpuStarting();
+      let ready;
+      try { ready = await exchange(engine, {load:pack.id, gpu}, "ready", abort, undefined, data => { if (data.type === "backend" && data.failed) gpuFailed(); }); }
+      catch (error) { if (gpu && !abort.aborted) gpuFailed(); else if (gpu) gpuSettled(); throw error; }
+      if (pack === model) ranOn = ready?.gpu === true ? "gpu" : "cpu";
+      guarded = gpu;
       loaded = pack;
     }
     abort.throwIfAborted();
     phase = "generate"; status("Working on this device…"); update();
-    const result = await exchange(engine, input, "result", abort);
+    let result;
+    try {
+      result = await exchange(engine, input, "result", abort, undefined, data => {
+        if (data.type !== "partial" || typeof data.text !== "string") return;
+        // Unchecked text is shown read-only until review replaces it.
+        output.value = data.text; output.readOnly = true; output.dataset.unchecked = "true";
+        el("heading").textContent = "Writing… not checked yet";
+        el("result").hidden = false;
+      });
+    } catch (error) {
+      output.value = ""; el("result").hidden = true;
+      if (guarded) ranOn === "gpu" && error.message === "engine" ? gpuFailed() : gpuSettled();
+      throw error;
+    }
+    finally { output.readOnly = false; delete output.dataset.unchecked; }
+    if (guarded) gpuSettled();
     abort.throwIfAborted();
     const review = pack === model ? reviewLocalAnswer(input.task, input.text, result.text) : reviews[input.task];
     show({ result:result.text, review });
@@ -252,6 +298,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
               el("meter").value = percent;
               status(percent === 100 ? "Verifying download…" : "Downloading · " + percent + "%");
             });
+            keepShown = false;
             if (!input) message = pack.title + " installed.";
           }
           abort.throwIfAborted();
@@ -316,7 +363,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   });
   listen(el("enable"), "click", () => el("enabled").click());
   listen(el("home"), "click", () => { library = false; status(""); update(); });
-  listen(el("manage"), "click", () => { library = true; status(""); update(); });
+  listen(el("manage"), "click", () => { library = true; keepShown = false; status(""); update(); });
   listen(el("packs"), "click", async event => {
     const button = event.target.closest("button[data-pack]");
     if (!button || phase !== "idle") return;
@@ -431,7 +478,9 @@ export function createLocalChat() {
     engine?.terminate();
     engine = null;
   }
-  async function run(input, signal, report = () => {}) {
+  // Which processor answered last: "gpu", "cpu", or null before the first load.
+  let backend = null;
+  async function run(input, signal, report = () => {}, partial = () => {}) {
     signal.throwIfAborted();
     const prefs = preferences();
     if (!prefs.enabled) throw Error("disabled");
@@ -452,22 +501,42 @@ export function createLocalChat() {
         // Mobile browsers can reclaim a previously loaded worker between
         // turns. Only a failed warm worker gets one fresh attempt.
         let result;
+        const notice = data => {
+          if (data.type === "partial" && typeof data.text === "string") partial(data.text);
+          if (data.type === "backend" && data.failed) { gpuFailed(); ranOn = backend = "cpu"; }
+        };
         if (engine) {
           report("Writing locally…");
-          try { result = await exchange(engine, input, "result", signal); }
+          try { result = await exchange(engine, input, "result", signal, undefined, notice); }
           catch (error) {
             if (signal.aborted || error.message !== "engine") throw error;
+            // A failure while answering on the GPU: use the processor next time.
+            if (backend === "gpu") gpuFailed();
             release();
             report("Restarting Hive Local…");
           }
         } else report("Loading on-device model…");
         if (!result) {
           signal.throwIfAborted();
+          const gpu = await useGpu({ enabled: prefs.gpu });
+          signal.throwIfAborted();
           engine = new Worker("/hive/local/engine.js", { type:"module" });
-          await exchange(engine, { load:model.id }, "ready", signal);
+          // If iOS ends the page during a GPU load, the guard stays behind and
+          // the next load uses the processor (see local-device.js).
+          if (gpu) gpuStarting();
+          let ready;
+          try { ready = await exchange(engine, { load:model.id, gpu }, "ready", signal, undefined, notice); }
+          catch (error) { if (gpu && !signal.aborted) gpuFailed(); else if (gpu) gpuSettled(); throw error; }
+          ranOn = backend = ready?.gpu ? "gpu" : "cpu";
           signal.throwIfAborted();
           report("Writing locally…");
-          result = await exchange(engine, input, "result", signal);
+          // The guard also covers the first answer, when memory use peaks.
+          try { result = await exchange(engine, input, "result", signal, undefined, notice); }
+          catch (error) {
+            if (backend === "gpu" && error.message === "engine") gpuFailed(); else if (gpu) gpuSettled();
+            throw error;
+          }
+          if (gpu) gpuSettled();
         }
         signal.throwIfAborted();
         if (input.task==="insight") {
@@ -493,7 +562,7 @@ export function createLocalChat() {
       }
     });
   }
-  return { run, release, explain: error => errors[error.message] || errors.engine };
+  return { run, release, backend: () => backend, explain: error => errors[error.message] || errors.engine };
 }
 
 // A brief, isolated selection. Reuse the installed Search & highlights

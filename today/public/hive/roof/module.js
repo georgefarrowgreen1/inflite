@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "8.0.1";
-export const NEWS = "Hive now runs only on your device. The Web connection, and the cloud features that depended on it, are gone.";
+export const BUILD = "8.1.1";
+export const NEWS = "Hive is built for iPhone: Writing runs on the graphics processor in Safari, answers appear as they’re written, and Hive asks Safari to keep its downloads.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

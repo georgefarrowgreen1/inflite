@@ -1,6 +1,7 @@
 // Each capability has its own storage. Keep the original Hive Local writing
 // cache so an existing installation does not download the same model twice.
 import { model, usesWasm } from "./local-model.js";
+import { keepFiles } from "./local-device.js";
 export const cacheName = pack => "inflite-hive-weights" + (pack === model ? "" : "-" + pack.id);
 export const cacheKey = pack => "/hive/local/model-" + pack.sha256;
 export const chunkSize = pack => pack.bytes > 100000000 ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
@@ -33,7 +34,10 @@ export async function storedBytes(pack, cache) {
 
 // One pending operation at a time. A cancelled worker cannot write into
 // another sheet or return a result for text edited after cancellation.
-export function exchange(worker, message, expected, abort, progress) {
+// Engine notices: "partial" carries unchecked text as it's written, "backend"
+// says the GPU failed to load and the processor took over. Both keep the
+// exchange alive; any other unexpected message ends it.
+export function exchange(worker, message, expected, abort, progress, notice) {
   return new Promise((resolve, reject) => {
     let timer;
     const finish = (error, response) => {
@@ -54,6 +58,9 @@ export function exchange(worker, message, expected, abort, progress) {
       if (data?.type === "progress" && progress) {
         restart();
         progress(data.percent);
+      } else if (data?.type === "partial" || data?.type === "backend") {
+        restart();
+        try { notice?.(data); } catch {}
       } else if (data?.type === expected) finish(null, data);
       else finish(Error(data?.code || "engine"));
     };
@@ -68,6 +75,10 @@ export async function install(pack, abort, progress) {
   const storage = await navigator.storage?.estimate?.().catch(() => null);
   const left = pack.bytes - state.bytes;
   if (storage?.quota && storage.quota - storage.usage < left + (usesWasm(pack) ? 20000000 : 100000)) throw Error("storage");
+  abort.throwIfAborted();
+  // Ask the browser to keep the files before writing hundreds of megabytes.
+  // Safari may still evict them unless InFlite is on the Home Screen.
+  await keepFiles();
   abort.throwIfAborted();
   const downloader = new Worker("/hive/local/download.js", { type: "module" });
   try {
@@ -91,7 +102,7 @@ export function weatherUnits() {
 
 export const settingsKey = "inflite-hive-local-preferences";
 export function preferences() {
-  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false };
+  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
     for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];

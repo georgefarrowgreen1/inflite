@@ -1,94 +1,100 @@
-# Proposal: Hive 9, a stronger on-device assistant
+# Proposal: Hive 9, an iPhone-first on-device assistant
 
-Status: proposal, not built. Hive 8 runs on the device only. Hive 9 keeps that rule and makes the on-device side faster, more generative and part of every InFlite app.
+Status: proposal. Hive 8.1 shipped the first part (see below). Hive runs on the device only, and most of the time that device is an iPhone running Safari. Every choice here starts from what Safari on an iPhone can do. Desktop browsers get the same features, often faster.
 
-## Where Hive Local is today
+## What Safari on an iPhone gives us, and what it doesn't
 
-- **Runtime.** One llama.cpp build (wllama 4.0.0, WebAssembly) in a dedicated worker, on a single CPU thread with no GPU. Writing uses a 768-token context and temperature 0. Inputs are capped at 1,200 characters.
-- **Models.** LFM2.5 1.2B Q4_K_M (731 MB) for writing, all-MiniLM-L6-v2 for meaning search, plus rule-based packs for dates, arithmetic, tone and spelling.
-- **Structure.** A rule parser picks the action. The model can only draft text or pick an option letter. Every write goes through a reviewed card and the app's own queue. This is the part to keep.
-- **Gaps.** Answers are short and slow. Local conversations are lost when the tab closes: History only lists conversations saved by earlier releases. Hive can't see a photo or a scanned PDF. Other apps can't hand work to Hive since Mail's **Ask Hive** was removed. The evening brief repeats sources, with weather twice and calendar twice.
+| | iPhone Safari | Consequence for Hive |
+| --- | --- | --- |
+| WebGPU | Yes, from Safari 26 (iOS 26) | The main speed-up. llama.cpp's WebGPU backend runs the whole model on the GPU. |
+| Threads (`SharedArrayBuffer`) | Only when the page is cross-origin isolated, which Safari allows only with COEP `require-corp`. It has no `credentialless`. | Every cross-origin image, tile and frame would need a CORP header. Threads matter less once the GPU does the work, so they wait. |
+| Memory | No `navigator.deviceMemory`. iOS ends a tab that uses too much memory, with no event the page can catch. | Keep the model and its buffers well under about 1.5 GB. Detect a crash after the fact (the 8.1 crash guard) and step down. |
+| Battery and heat | No `getBattery`, no thermal API | Measure speed instead: when tokens per second fall across turns, the phone is hot. |
+| Background work | No Periodic Background Sync and no Background Fetch. Workers stop when the tab is hidden or the screen locks. | All generation happens while Hive is open. Web Push works only for a Home Screen web app, and can't run the model. |
+| Storage | Safari can evict a site's data under pressure, and after 7 days without a visit in Safari. Home Screen web apps aren't subject to the 7-day rule. | Ask for persistent storage, and steer people to Add to Home Screen before a 731 MB download. |
+| Input | Camera and photo library through `<input type=file>`. Safari's speech recognition may use Apple's servers. No Web Share Target. | Vision is practical. Speech needs a clear label or a local pack. Hive can't receive shares from other apps. |
+
+## Shipped in Hive 8.1
+
+- **Writing on the GPU.** When the browser offers WebGPU and the adapter can hold the model's tensors (a 128 MB storage-buffer limit or more), Writing loads with every layer on the GPU. If the GPU load fails, the engine reports it and reloads on the processor in the same request.
+- **Crash guard.** A marker is written to `localStorage` before a GPU load and cleared after the first answer, or on `pagehide` or when the page is hidden. If iOS killed the tab, the marker is still there next time, so Hive uses the processor for three days. Hive Local → Downloads → **Use the graphics processor** switches it off, or back on, which clears the pause.
+- **Streaming.** Chat, drafts, replies and rewrites stream their words into the conversation, marked "Writing… not checked yet". The reviewed answer replaces them, or the error does. Unchecked text never stays on screen once the run ends.
+- **Keeping downloads.** Hive calls `navigator.storage.persist()` before a download. Downloads tells iPhone and iPad users who aren't using a Home Screen web app that Safari may remove the files, and how to add InFlite to the Home Screen.
 
 ## Principles
 
 1. **Nothing leaves the device for inference.** Hive's database keeps only ciphertext it can't read.
 2. **The model proposes, you approve.** Generated text and plans become typed proposals. Only a control you choose writes to an app.
-3. **Facts are checked, prose is generated.** App results stay as checked evidence cards beside the generated text. The model never edits the evidence.
-4. **Capability depends on the device.** Hive picks the largest model the device runs well and says which one it used.
+3. **Facts are checked, prose is generated.** App results stay as checked evidence cards beside the generated text.
+4. **Fit the phone in your hand.** Pick the model and context from measured speed and past crashes, not from a model name or a user agent, and say which one was used.
+5. **Work while open, resume when reopened.** iOS can end the page at any moment, so every long job saves its place and picks up where it stopped.
 
-## 1. A faster, larger engine
+## 1. Engine tiers sized for iPhones
 
-| Change | Effect |
-| --- | --- |
-| Add `Cross-Origin-Embedder-Policy: credentialless` to the shell, next to its existing COOP `same-origin` header, then run wllama with 2–4 threads | Roughly 2–3× faster generation on phones and laptops. Model weights already come through the download worker, so no third-party embeds break. |
-| Use WebGPU where `navigator.gpu` is available (a WebGPU llama.cpp build, or WebLLM/MLC for the larger tier) | 5–15× faster prefill on desktops and recent iPhones, which makes long contexts practical |
-| Device tiers: **Compact** (LFM2.5 350M), **Standard** (LFM2.5 1.2B, today), **Large** (a 3–4B instruct model at Q4, about 2–2.5 GB, WebGPU only) | Phones keep working; desktops get much better writing and reasoning |
-| Context from 768 to 4k–8k tokens on Standard and Large | Whole Mail threads, notes and week plans fit, instead of 1,200 characters |
-| Token streaming into the conversation, with Stop | Answers appear as they're written |
+| Tier | Model | Size | Runs on | When |
+| --- | --- | --- | --- | --- |
+| **Compact** | LFM2.5 350M, Q4 | about 230 MB | Processor | iOS before 26, or after a GPU crash |
+| **Standard** (today) | LFM2.5 1.2B, Q4_K_M | 731 MB | GPU, processor as fallback | Most iPhones on iOS 26 |
+| **Plus** | A 1.6–2B instruct model at Q4 | about 1.1 GB | GPU only | Offered after Standard runs above a measured speed without a crash |
 
-`hive/quality/local/models.json` already pins Gemma 3 1B, Qwen3.5 0.8B and others with SHA-256 hashes. Extend the existing local eval (`tools/hive-local-eval.mjs`) to rank the tiers on the same cases before shipping any of them.
+- **Measured choice.** After the first load, time a short fixed prompt. Offer Plus only on phones fast enough to write it comfortably; drop to Compact after two crashes.
+- **Longer context.** LFM2's hybrid layers keep a small attention cache, so 2k–4k tokens fit on the GPU without much memory. Whole Mail threads and notes then fit, instead of 1,200 characters.
+- **Prompt caching.** Keep the system prompt's evaluated state between turns, so a follow-up starts writing at once.
+- **Heat.** Track tokens per second over a session. When speed falls by a third, shorten answers and say so.
+- Rank every tier on the existing local eval (`tools/hive-local-eval.mjs`, `hive/quality/local/models.json`) before shipping it.
 
-## 2. Typed on-device tools
+## 2. Designed for a phone
 
-Replace "the parser decides, the model ranks" with a constrained tool call, while the parser remains a fast path:
+- **One-handed composer.** Keep the composer above the keyboard with `visualViewport`, at 16 px so Safari doesn't zoom. Answers stream from the top of the turn and stay pinned only while you're at the bottom.
+- **Stop, keep, resume.** Stop leaves the words written so far, marked unchecked, with **Check this** to review them. If iOS ends the page, the next visit offers to finish the turn.
+- **Home Screen install.** A one-time card, shown before the first download, explains why installing helps: kept files, notifications and more screen.
+- **Photos.** "Take photo" and "Choose photo" in the composer. A receipt, a whiteboard or a screenshot becomes text with a small vision pack (LFM2-VL or SmolVLM class) and then a draft: an expense note, an event or a reply.
+- **Voice.** A microphone in the composer. Safari's recognition is labelled "Uses Apple speech recognition". A local speech pack (Whisper tiny or Moonshine) is the private option.
+- **Share out.** Send a draft or a brief with the Web Share sheet.
 
-- A **tool registry** generated from what the shell's workspace providers already expose: Calendar events, reminders, Notes, People, Mail drafts, Fitness sessions, Markets lookups, Weather, Files.
-- **Grammar-constrained decoding** (llama.cpp GBNF or a JSON schema) means the model can only emit a valid call: `{tool, arguments}` with typed fields. An invalid call is impossible rather than filtered out afterwards.
-- **Multi-step plans.** "Plan my Saturday around the long ride and dinner at 7" becomes a plan of lookups, then drafts. Lookups run straight away (they're read-only). Each draft becomes a review card, and **Approve all** remains a separate, explicit control.
-- **Same safety boundary.** Arguments are re-validated by the app, the account and permission checks run again before queueing, and undo comes from the existing queues.
+## 3. Typed on-device tools
 
-## 3. More generative
+- A **tool registry** built from what the shell's workspace providers already expose: Calendar, reminders, Notes, People, Mail drafts, Fitness, Markets, Weather and Files.
+- **Grammar-constrained decoding** (llama.cpp GBNF or a JSON schema), so the model can only emit `{tool, arguments}` with typed fields.
+- **Multi-step plans.** "Plan Saturday around the long ride and dinner at 7" runs read-only lookups straight away, then shows each draft as a review card. **Approve all** stays a separate control.
+- **Same boundary.** The app re-validates arguments, account and permission checks run again before queueing, and undo comes from the existing queues.
 
-- **Long-form drafting in your voice.** Draft emails, notes, ride reports and race recaps. A few of your own sent messages, chosen locally by meaning search, act as style examples. They never leave the device.
-- **Generative briefs.** Morning and evening briefs become a short written narrative over checked cards: "Light rain from 10, so tomorrow's 3 h endurance ride fits best 13:00–16:00. Nothing on the calendar." Facts stay as tappable source cards underneath.
-- **Training and trip plans.** Generate a week of sessions from Fitness load, the forecast and free Calendar slots, then add them as reviewed events.
-- **Rewrite tools.** Expand, condense, change tone, translate and turn into a checklist, on any selection in Mail, Notes or Chats.
-- **Vision.** A small vision-language model (LFM2-VL or SmolVLM class, ~0.5–1.6B) reads receipts, scanned PDFs, whiteboards and screenshots, turns them into text and drafts the follow-up: an expense note, an event or a reply.
-- **Speech.** On-device speech-to-text (Whisper tiny/base or Moonshine) for browsers without local recognition, and a small local TTS voice (Kokoro class) for Read aloud. Both are optional packs.
+## 4. More generative
 
-## 4. Memory that persists, privately
+- **Drafting in your voice.** A few of your own sent messages, chosen on the device by meaning search, act as style examples for emails, notes and ride reports.
+- **Written briefs.** The morning and evening briefs become a few sentences over checked cards, with one weather row and one calendar row (fixing today's duplication).
+- **Training and trip plans** from Fitness load, the forecast and free Calendar slots, added as reviewed events.
+- **Rewrite tools** on any selection in Mail, Notes or Chats: expand, condense, change tone, translate, make a checklist.
 
-- **Encrypted local history.** Save Local conversations in IndexedDB with the AES-GCM, account-scoped key Hive already uses for goals and memory. History then lists them again.
-- **Optional end-to-end sync.** Sync conversations as ciphertext through existing D1 tables, with the key wrapped per device; the Worker stores blobs it can't read. This brings back cross-device history without a cloud model.
-- **Personal index.** A MiniLM index over Notes titles and bodies, starred Mail, Calendar, Fitness history and your conversations, built on the device and refreshed while InFlite is open. It powers "what did I decide about…" questions and grounded answers with citations to the source item.
-- **Memory review.** Hive proposes facts it would like to remember ("You prefer morning rides") and you approve, edit or reject each. Nothing is extracted silently.
+## 5. Memory that persists, privately
 
-## 5. Woven into InFlite
+- **Encrypted local history** in IndexedDB with the account-scoped AES-GCM key Hive already uses, so History lists Local conversations again.
+- **Optional end-to-end sync** as ciphertext through the existing D1 tables, with the key wrapped per device. iPhone and Mac then share history with no cloud model.
+- **Personal index.** A MiniLM index over Notes, starred Mail, Calendar, Fitness and conversations, built a slice at a time while Hive is open and saved after each slice, so an ended tab loses nothing.
+- **Memory review.** Hive proposes what to remember and you approve, edit or reject each one.
 
-- **Ask Hive, everywhere, locally.** One shell handoff (`fw.workspace.handoffs`) per app:
-  - **Mail:** summarise the thread, list commitments, draft a reply in Mail's own composer.
-  - **Notes:** continue, tidy or outline.
-  - **Calendar:** prepare me for this event.
-  - **Fitness:** explain this ride.
-  - **Markets:** why did my portfolio move.
-  - **Weather:** what does this mean for my plans.
+## 6. Woven into InFlite
 
-  Each hands over a reference, never a body, and Hive reads it through the existing checked lookups.
-- **Selection actions.** Select text in any app to get a small Hive menu (Rewrite, Summarise, Remember, Make a task) running on the loaded model.
-- **Today.** Hive writes Today's summary card and the evening brief. Fix the current duplication: one weather row, one calendar row, and "today" items dropped after the evening switch.
-- **Search.** Shell search gains a "Ask Hive" row that answers from the personal index with source links.
-- **Shared Activity and notifications.** Watches and routines post their findings as Activity items with a review action, never an automatic write.
-- **Developer surface.** A small `fw.hive.generate({task, input, schema})` API so apps can call the shared on-device model, getting the same tiers, queue and battery rules everywhere instead of each app loading its own.
-
-## 6. Proactive, within limits
-
-- Routines and watches keep running while InFlite is visible. Add the Periodic Background Sync API where supported, so the service worker can refresh the local index and prepare tomorrow's brief overnight on a charger. It only prepares drafts and never writes.
-- A battery- and thermal-aware scheduler: no background generation on low battery or a metered connection, and smaller tiers when the device is warm.
+- **Ask Hive in each app**, through one shell handoff per app: Mail (summarise, list commitments, draft a reply in Mail's composer), Notes, Calendar, Fitness, Markets and Weather. Each hands over a reference, never a body.
+- **One model for every app.** `fw.hive.generate({task, input, schema})` lets apps use the shared, already-loaded model. Two apps must never load their own copies on an iPhone.
+- **Shell search** gains an "Ask Hive" row that answers from the personal index with source links.
+- **Notifications on the Home Screen app.** A server-scheduled Web Push says "Your morning brief is ready to prepare". Tapping it opens Hive, which writes the brief on the device. The push carries no personal content.
 
 ## Releases
 
 | Release | Scope | Main files |
 | --- | --- | --- |
-| **9.0** | COEP and multithreading, streaming, 4k context, encrypted local history, evening-brief de-duplication | `today/src/roof.js`, `hive/local/engine.js`, `roof/local-model.js`, `roof/local-storage.js`, `roof/day-insights.js` |
-| **9.1** | Typed tools with constrained decoding, multi-step plans with review cards | `roof/local-actions.js`, `roof/local-planner.js`, `roof/local-tool.js` |
-| **9.2** | WebGPU Large tier, voice-matched drafting, generative briefs | `hive/local/*`, `tools/hive-local-assets.mjs`, `hive/quality/local/*` |
-| **9.3** | Ask Hive handoffs in Mail, Notes, Calendar, Fitness, Markets and Weather; selection actions; `fw.hive.generate` | `today/public/roof/handoffs.js` and each app's roof module |
-| **9.4** | Personal index, memory review, optional E2E history sync | new `roof/local-index.js`, `today/src/hive-store.js` (ciphertext only) |
-| **9.5** | Vision and speech packs | `hive/local/engine.js`, new packs |
+| **8.1** (shipped) | GPU with crash guard, streaming, persistent storage and Home Screen advice | `hive/local/engine.js`, `roof/local-device.js`, `roof/local-tool.js`, `assets/app.js` |
+| **9.0** | Measured tiers (Compact, Plus), 2k–4k context, prompt caching, Stop-and-keep, resume after an ended page, encrypted local history, brief de-duplication | `hive/local/engine.js`, `roof/local-model.js`, `roof/local-storage.js`, `roof/day-insights.js` |
+| **9.1** | Typed tools with constrained decoding, multi-step plans | `roof/local-actions.js`, `roof/local-planner.js` |
+| **9.2** | Photos (vision pack), voice, Share out | `hive/local/*`, `tools/hive-local-assets.mjs` |
+| **9.3** | Ask Hive handoffs, `fw.hive.generate`, voice-matched drafting, written briefs | `today/public/roof/handoffs.js`, each app's roof module |
+| **9.4** | Personal index, memory review, end-to-end history sync, Home Screen notifications | new `roof/local-index.js`, `today/src/hive-store.js` (ciphertext only) |
 
 ## Risks
 
-- **Downloads.** Large is about 2 GB. Keep it opt-in, show its size, use the existing pinned hashes, and let the user remove packs.
-- **iOS memory limits.** Safari can kill tabs above ~1.5–2 GB. Large is desktop-first; check iPhone with real devices, not WebKit in Playwright.
-- **Hallucinated facts.** Checked cards stay the source of truth. Generated text never states a number that isn't in a card, and the eval suite gains cases for that.
-- **COEP.** `credentialless` can block cross-origin resources that don't send CORP headers. Audit the shell's map tiles, Open-Meteo and the Mail frame before switching it on.
+- **Real devices.** Playwright's WebKit isn't iPhone Safari: it has no iOS memory limits and a different GPU. Check every engine change on at least an older and a current iPhone before release.
+- **Memory.** Plus and the vision pack must never be loaded together. The engine unloads one before loading the other.
+- **Downloads on mobile data.** Show sizes, keep large packs opt-in and pinned by SHA-256, and let people remove them.
+- **Hallucinated facts.** Checked cards stay the source of truth. Generated text never states a number that isn't in a card; the eval suite gains cases for that.
+- **Cross-origin isolation.** If threads are ever needed, `require-corp` means every map tile, forecast image and the Mail frame must send CORP headers first.

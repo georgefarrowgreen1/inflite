@@ -1,4 +1,4 @@
-# Hive Local 8.0.0
+# Hive Local 8.1.1
 
 Every message runs on this device. Hive has no cloud model and no mode to choose.
 
@@ -62,7 +62,7 @@ The browser chooses the relevant tools for each request. Each downloadable capab
 | Search and highlights | all-MiniLM-L6-v2 Q4_0 | 19,699,648 bytes |
 | Short conversations, drafts, titles, proofreading, tone rewrites, bullet points, shortening and summaries | LiquidAI LFM2.5 1.2B Instruct Q4_K_M | 730,895,168 bytes |
 
-The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs on a single CPU thread in a dedicated worker. Only the download worker can contact the model host, and its only input is a capability ID.
+The last two tools share a WebAssembly runtime. The browser fetches the appropriate build on demand, roughly 11–18 MB plus loader code. Model weights come directly from Hugging Face. InFlite serves the runtime, lexicon and dictionary. No inference server is needed. Each model runs in a dedicated worker. Writing uses the graphics processor through WebGPU where the browser offers it (Safari 26 on iPhone) and a single CPU thread otherwise; see [the iPhone notes](../../../docs/hive.md#hive-811-built-for-iphone-safari). Chat and drafting stream their words, marked unchecked until the answer review finishes. Only the download worker can contact the model host, and its only input is a capability ID.
 
 Automatic summaries pull out original sentences when Writing is absent. Choose **Summarise** for a rewritten version. Search uses just the supplied passage, up to 24 sentences. All local tools have a 1,200 character input limit and some inputs can exceed the token limit sooner. The writing model has no access to app controls. Opening a suggested app requires a separate tap.
 
@@ -156,6 +156,10 @@ Only local inference is used for ranking and drafting. Checks still need a conne
 **Use Writing automatically** is on by default. Once installed, Writing recognises short, self-contained requests such as “Make this friendlier: Please send the report.” and “Draft a thank-you note for Jo.” Follow-ups like “Turn that into bullet points” can use the last completed answer in the open conversation. The hint under the composer says when Hive will use Writing. Review the proposed text before using it. Turn automatic use off to keep the installed tool for explicit local requests.
 
 You can also tap Get and confirm a manual download. Pausing or closing a manual download keeps complete chunks. Resuming requests the missing range and restarts from the beginning if the host returns the full file. Hive verifies each file against a pinned SHA-256 before installation and again when loading it. The previous writing cache remains usable.
+
+**Use the graphics processor** is on by default. Hive switches to the processor by itself after a failed or crashed GPU load, for three days. Turn the switch off and on to try the graphics processor again.
+
+Hive asks the browser to keep downloads before it starts one. Safari on an iPhone or iPad may still remove them when space runs low, or after seven days without a visit, unless InFlite is on the Home Screen: tap Share, then Add to Home Screen. Downloads says which applies.
 
 Tools can be removed independently. Optional cleanup removes installed tools unused for 30 days when Hive Local next opens. The browser can also evict cached files. Browser preferences and public data files are shared within the browser profile. Closing the standalone tool clears its text and stops its inference worker. The original conversation draft stays in the composer.
 

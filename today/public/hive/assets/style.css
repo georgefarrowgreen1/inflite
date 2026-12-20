@@ -1843,6 +1843,7 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 
 .hive-app .turn[data-device] .assistant .message-content { white-space: pre-wrap; }
 .hive-app .local-insight { max-width: 72ch; margin-block-end: 8px; }
+.hive-app .local-draft { color: var(--hive-muted); max-width: 72ch; }
 .hive-app .local-evidence > summary {
   cursor: pointer;
   color: var(--hive-muted);

@@ -1385,10 +1385,14 @@ function localMessageElement(turn) {
   user.append(node("div", "message-content", turn.prompt));
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
   const reading = turn.input.action==="assistant" && readsRecords(turn.input) ? "Checking "+targetNames(turn.input)+"…" : turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
-  const badge = node("span", "message-status", turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
+  const drafting = turn.status === "running" && !!turn.draft;
+  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
   badge.dataset.status = turn.status;
   heading.append(assistantLabel(), badge);
   assistant.append(heading);
+  // Streamed words are shown as they arrive, marked unchecked. The reviewed
+  // answer, or an error, replaces them when the run ends.
+  if (drafting) assistant.append(node("div", "message-content local-draft", turn.draft));
   const insight=!turn.replaced && turn.insight;
   const answer=insight && turn.grounding?.movement && !turn.input.action ?
     turn.answer.replace("\n"+turn.grounding.movement,"") : turn.answer;
@@ -1672,12 +1676,20 @@ async function sendLocal(input, retry, actionPrompt) {
     if (!state.activeId) setConversationTitle("Local chat", { localOnly: true });
     if (!actionPrompt) { recoveryHint = ""; $("prompt").value = localDraft = ""; saveDraft(); resizePrompt(); }
   }
-  Object.assign(turn, { input, status:"running", progress:"", error:"", answer:"", insight:"", summaries:null, grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
+  Object.assign(turn, { input, status:"running", progress:"", draft:"", error:"", answer:"", insight:"", summaries:null, grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
   const report = progress => {
     if (!disposed && localRun === controller && !controller.signal.aborted) {
       turn.progress = progress;
       paintLocal(turn);
     }
+  };
+  const partial = text => {
+    if (disposed || localRun !== controller || controller.signal.aborted || typeof text !== "string") return;
+    turn.draft = text;
+    const container = $("messages"), follow = isAtLatest(container);
+    const shown = container.querySelector('[data-device="' + turn.id + '"] .local-draft');
+    if (shown) { shown.textContent = text; if (follow) jumpToLatest(); }
+    else paintLocal(turn);
   };
   paintLocal(turn, !retry); updateComposer();
   try {
@@ -1705,8 +1717,9 @@ async function sendLocal(input, retry, actionPrompt) {
       controller.signal.throwIfAborted();
       chatEngine ??= createLocalChat();
       const limits=await deviceBudget();
-      result = await chatEngine.run({...input,idle:limits.idle}, controller.signal, report);
+      result = await chatEngine.run({...input,idle:limits.idle}, controller.signal, report, partial);
     }
+    turn.draft = "";
     controller.signal.throwIfAborted();
     turn.answer = input.summary && !input.action ? checkedHighlights(result.text) : result.text;
     turn.review = result.review;
@@ -1757,6 +1770,7 @@ async function sendLocal(input, retry, actionPrompt) {
     turn.status = result.partial ? "partial" : "completed";
   } catch (error) {
     turn.brief = null;
+    turn.draft = "";
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "unverified" ? "I don’t have a confirmed result. Ask me to check an app directly. Changes need your approval in a preview." :

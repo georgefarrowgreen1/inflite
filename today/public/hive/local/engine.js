@@ -5,7 +5,7 @@ import { spelling, tone, passages, reviewLines } from "../roof/local-specialists
 const silent = () => {};
 let run, busy = false;
 
-async function load(pack) {
+async function load(pack, gpu = false) {
   const weights = await readWeights(pack);
   if (pack.id === "spelling") {
     const { default: nspell } = await import("/assets/hive-local/4.0.0/spelling.js");
@@ -32,9 +32,26 @@ async function load(pack) {
   llm.setCompat({ wasm: base + "compat.wasm" });
   const embedding = pack.id === "meaning";
   const context = embedding ? 512 : 768;
-  // Keep temporary prompt buffers small on phones without cutting the context.
-  await llm.loadModel([weights], { n_ctx: context, n_threads: 1, n_gpu_layers: 0, rpc_workers: 0,
-    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) });
+  // Writing can run on the GPU (WebGPU, Safari 26 on iPhone). Small embedding
+  // runs stay on the processor. Keep temporary prompt buffers small on phones.
+  const params = { n_ctx: context, n_threads: 1, rpc_workers: 0,
+    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) };
+  let onGpu = !embedding && gpu && llm.isSupportWebGPU();
+  try { await llm.loadModel([weights], { ...params, n_gpu_layers: onGpu ? 99999 : 0 }); }
+  catch (error) {
+    if (!onGpu) throw error;
+    // The GPU path failed to load: report it and use the processor instead.
+    onGpu = false;
+    self.postMessage({ type: "backend", gpu: false, failed: true });
+    try { await llm.exit(); } catch {}
+    const cpu = new Wllama({ default: base + "wllama.wasm" }, {
+      cacheManager: Object.freeze({}), modelManager: Object.freeze({}),
+      logger: { debug: silent, info: silent, log: silent, warn: silent, error: silent },
+    });
+    cpu.setCompat({ wasm: base + "compat.wasm" });
+    await cpu.loadModel([await readWeights(pack)], { ...params, n_gpu_layers: 0 });
+    return writer(cpu, context, false);
+  }
   if (embedding) return ({ task, text, query }) => {
     const embed = async input => {
       const tokens = await llm.tokenize(input, { parseSpecial:false });
@@ -45,15 +62,38 @@ async function load(pack) {
     if (!["highlights","search"].includes(task)) throw Error("invalid");
     return passages(task,text,query,embed);
   };
-  return async input => {
+  return writer(llm, context, onGpu);
+}
+
+// Longer writing tasks stream their text as it's produced: on a phone the whole
+// answer can take many seconds. The page shows partial text as unchecked and
+// replaces it with the reviewed result, so nothing skips the answer checks.
+const streamed = new Set(["chat", "draft", "reply", "rewrite", "friendly", "formal", "shorten", "bullets"]);
+function writer(llm, context, gpu) {
+  const run = async input => {
     const { messages, maxTokens, omitted } = await localCompletionPlan(input, context,
       async text => (await llm.tokenize(text, { parseSpecial:false })).length);
-    const out = await llm.createChatCompletion({
-      messages, temperature: 0, max_tokens: maxTokens,
-      chat_template_kwargs: { enable_thinking: false },
-    });
-    return localCompletionResult(input.task, out.choices?.[0], omitted);
+    const options = { messages, temperature: 0, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } };
+    if (!streamed.has(input.task)) {
+      const out = await llm.createChatCompletion(options);
+      return localCompletionResult(input.task, out.choices?.[0], omitted);
+    }
+    let content = "", finish = null, sent = 0, last = 0;
+    await llm.createChatCompletion({ ...options, stream: true, onData: chunk => {
+      const choice = chunk?.choices?.[0];
+      if (typeof choice?.delta?.content === "string") content += choice.delta.content;
+      if (choice?.finish_reason) finish = choice.finish_reason;
+      const now = Date.now();
+      // Post at most every 80 ms to keep the main thread free for scrolling.
+      if (content.length > sent && now - last >= 80) {
+        sent = content.length; last = now;
+        self.postMessage({ type: "partial", text: content });
+      }
+    } });
+    return localCompletionResult(input.task, { finish_reason: finish, message: { content } }, omitted);
   };
+  run.gpu = gpu;
+  return run;
 }
 
 self.onmessage = async ({data}) => {
@@ -61,8 +101,8 @@ self.onmessage = async ({data}) => {
   busy = true;
   try {
     if (!run && data?.load) {
-      run = await load(packFor(data.load));
-      self.postMessage({ type: "ready" });
+      run = await load(packFor(data.load), data.gpu === true);
+      self.postMessage({ type: "ready", gpu: run.gpu === true });
       return;
     }
     if (!run || typeof data?.text !== "string" || !data.text.trim() || data.text.length > maxInput) throw Error("invalid");

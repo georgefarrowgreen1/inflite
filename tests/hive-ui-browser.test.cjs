@@ -1216,8 +1216,12 @@ async function installFakeWorker(page) {
           reply({type:'progress', percent:50});
           await touch(packs[message], await caches.open(cacheName(packs[message])));
           reply({type:'installed'});
-        } else if (message.load) reply({ type:'ready' });
+        } else if (message.load) reply({ type:'ready', gpu:false });
         else if (message.text === 'Wait here') window.finishLocal = () => reply({type:'result', text:'Late output'});
+        else if (message.text.includes('Stream this')) {
+          reply({type:'partial', text:'Bees make'});
+          window.finishStream = ok => reply(ok ? {type:'result', text:'Bees make honey from nectar.'} : {type:'error', code:'changed'});
+        }
         else reply({type:'result', text:'The forecast has changed and it is raining.'});
       }
     };
@@ -1254,6 +1258,33 @@ test('Hive has no Auto, Local or Web switch and a sent message never reaches the
     assert.equal(await p.evaluate(() => window.__hiveStream.requests.length), 0);
     assert.equal(t.fixture.requests.some(call => call.path === 'chat' || call.method === 'POST'), false);
     assert.doesNotMatch(JSON.stringify(t.fixture.requests), /honeybees/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
+});
+
+test('Hive Local streams unchecked words into the turn and replaces them with the reviewed answer', async () => {
+  const t = await localFixture(390), p = t.page;
+  p.setDefaultTimeout(5500);
+  try {
+    await enableWriting(p);
+    for (const ok of [true, false]) {
+      await p.locator('#prompt').fill('Stream this about honeybees');
+      await p.locator('#send').click();
+      const turn = p.locator('[data-device]').last();
+      await turn.locator('.local-draft').waitFor();
+      assert.equal(await turn.locator('.local-draft').innerText(), 'Bees make');
+      assert.equal(await turn.locator('.message-status').innerText(), 'Writing… not checked yet');
+      assert.equal(await turn.getAttribute('aria-busy'), 'true');
+      await p.evaluate(ok => window.finishStream(ok), ok);
+      await turn.locator('.message-status[data-status=' + (ok ? 'completed' : 'failed') + ']').waitFor();
+      assert.equal(await turn.locator('.local-draft').count(), 0, 'Unchecked text never outlives the run');
+      if (ok) assert.match(await turn.innerText(), /Bees make honey from nectar\./);
+      else assert.doesNotMatch(await turn.innerText(), /Bees make/);
+    }
+    const load = await p.evaluate(() => window.localCalls.find(([url, m]) => url.includes('engine') && m.load)[1]);
+    assert.equal(typeof load.gpu, 'boolean', 'The page decides the backend before loading');
+    assert.equal(await p.evaluate(() => localStorage.getItem('hive-local-gpu-guard')), null, 'A settled run leaves no crash guard');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
@@ -1694,6 +1725,38 @@ test('Hive Local opens directly in Downloads from Settings and needs only a tap 
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
   assert.deepEqual(t.security,[]);
+});
+
+test('Hive Local Downloads explains Safari storage on an iPhone and lets the GPU pause be cleared', async () => {
+  const t = await localFixture(390), p = t.page;
+  try {
+    await p.evaluate(() => {
+      Object.defineProperty(navigator, 'userAgent', { configurable:true, get:() => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Version/26.1 Mobile/15E148 Safari/604.1' });
+      Object.defineProperty(navigator, 'gpu', { configurable:true, value:{ requestAdapter: async () => null } });
+      Object.defineProperty(navigator.storage, 'persisted', { configurable:true, value: async () => false });
+      localStorage.setItem('hive-local-gpu-off', String(Date.now()));
+    });
+    await p.evaluate(() => window.fixtureHiveSettings('local'));
+    await p.locator('#local-library').waitFor({ timeout:4000 });
+    await p.locator('#local-keep').filter({ hasText:/Add to Home Screen/ }).waitFor({ timeout:4000 });
+    assert.match(await p.locator('#local-keep').innerText(), /Safari may remove these files if your iPhone runs low on space/);
+    const gpu = p.locator('#local-gpu'), info = p.locator('#local-gpu-info');
+    assert.equal(await gpu.isChecked(), true);
+    assert.match(await info.innerText(), /Paused after a problem/);
+    await gpu.uncheck();
+    assert.match(await info.innerText(), /runs on the processor/);
+    await gpu.check();
+    assert.equal(await p.evaluate(() => localStorage.getItem('hive-local-gpu-off')), null);
+    assert.match(await info.innerText(), /Faster on recent iPhones/);
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('inflite-hive-local-preferences')).gpu), true);
+    await closeTool(p.locator('#local-dialog[open]'));
+    await p.evaluate(() => Object.defineProperty(navigator, 'gpu', { configurable:true, value:undefined }));
+    await p.evaluate(() => window.fixtureHiveSettings('local'));
+    await p.locator('#local-library').waitFor({ timeout:4000 });
+    await p.waitForFunction(() => document.getElementById('local-gpu').disabled);
+    assert.match(await info.innerText(), /can’t use the graphics processor/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
 });
 
 test('Hive Local background writing survives sheet close and stops on pause, offline and access loss',async()=>{

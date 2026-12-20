@@ -198,9 +198,10 @@ export function hiveMarkup() {
           <label class="local-pref"><span>Download Writing in the background<small id="local-background-info">731 MB · Uses mobile data or Wi-Fi while InFlite is open.</small></span><input type="checkbox" id="local-background" role="switch" aria-label="Download Writing in the background" aria-describedby="local-background-info"></label>
           <label class="local-pref"><span>Use Writing automatically<small>Short edits run on this device.</small></span><input type="checkbox" id="local-automatic" role="switch" aria-label="Use Writing automatically"></label>
           <label class="local-pref"><span>Check InFlite data<small>Manage sources in Settings → Hive. Only lookup details leave this device.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
+          <label class="local-pref"><span>Use the graphics processor<small id="local-gpu-info">Faster on recent iPhones. Hive uses the processor if it fails.</small></span><input type="checkbox" id="local-gpu" role="switch" aria-label="Use the graphics processor" aria-describedby="local-gpu-info"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
         </div>
-        <p class="field-help">Downloads are shared across InFlite apps. Your browser may remove them.</p>
+        <p class="field-help" id="local-keep">Downloads are shared across InFlite apps. Your browser may remove them.</p>
         <div class="local-legal">
           <a href="/assets/hive-local/4.0.0/lfm-license.txt" target="_blank" rel="noopener noreferrer">LFM licence</a>
           <a href="/assets/hive-local/4.0.0/licenses.txt" target="_blank" rel="noopener noreferrer">Other licences</a>
