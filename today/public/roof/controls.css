@@ -54,13 +54,15 @@
 }
 
 /* Optical depth, shared by buttons in Today and hosted apps. No per-control blur. */
+/* (Liquid Glass, Today 8.2: the glass control lit along its top edge, with a hairline rim; the primary the accent
+   gradient lit the same way: the shared --ifl-button tokens) */
 :is(.pill, .ifl-btn) {
   background-color: var(--ifl-glass-control, var(--ifl-surface-2));
-  box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--ifl-line)), var(--ifl-shadow-control);
+  box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line, var(--ifl-line))), var(--ifl-shadow-control);
 }
 :is(.pill, .ifl-btn).primary {
-  background: linear-gradient(175deg, #ffffff24, transparent 70%), var(--ifl-accent-gradient, var(--ifl-accent-fill));
-  box-shadow: inset 0 1px 0 #ffffff50, inset 0 0 0 1px color-mix(in srgb, var(--ifl-accent-ink) 18%, transparent), var(--ifl-shadow-control);
+  background: var(--ifl-button-prominent, var(--ifl-accent-gradient, var(--ifl-accent-fill)));
+  box-shadow: var(--ifl-button-prominent-shadow, var(--ifl-shadow-control));
 }
 :is(.pill, .ifl-btn).destructive { background-color: color-mix(in srgb, var(--danger) 7%, var(--ifl-surface)); background-image: none; }
 :is(.pill, .ifl-btn) .ifl-glyph { line-height: 1; }

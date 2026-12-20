@@ -561,11 +561,15 @@ html[data-motion-paused] :is(.aura, .pg-track .cb svg, .tcard.loading .sk i), ht
   background: var(--ifl-glass-control, var(--ifl-surface-2));
   box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--ifl-line));
 }
+/* (every button Liquid Glass, Today 8.2: the glass control lit along its top edge with a hairline rim, the
+   --ifl-button tokens; the chosen segment a lens of it; a filled one the accent gradient, lit the same way) */
+:is(.ifl-chip.action, .ifl-icon-btn, .ifs-btn), .ifl-seg-sm [role="radio"][aria-checked="true"] { box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line, var(--ifl-line))); }
+.ifl-icon-btn.filled { background: var(--ifl-button-prominent, var(--ifl-accent-fill)); box-shadow: var(--ifl-button-prominent-shadow, none); }
 .ifl-field:focus-within {
   background: var(--ifl-surface-2);
   box-shadow: inset 0 0 0 2px var(--ifl-accent-ink), 0 0 0 3px color-mix(in srgb, var(--ifl-accent-ink) 10%, transparent);
 }
-.ifl-icon-btn.filled { color: var(--ifl-on-accent); background: var(--ifl-accent-fill); }
+.ifl-icon-btn.filled { color: var(--ifl-on-accent); }
 .ifl-lens {
   background: var(--ifl-glass-strong, var(--ifl-surface));
   box-shadow: inset 0 0 0 1px var(--ifl-glass-line, var(--ifl-line)), var(--ifl-shadow-control);
@@ -831,6 +835,10 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
   --rd-sel: var(--ifl-pane-control); --rd-blur: var(--ifl-pane-blur);
 }
 .m-weather.m-weather .wx-radar .radar-status { -webkit-backdrop-filter: var(--rd-blur); backdrop-filter: var(--rd-blur); }
+/* (and its map buttons Liquid Glass, as every button: lit along their top edge, with a hairline rim) */
+@media (forced-colors: none) {
+  .m-weather.m-weather .wx-radar.wx-radar :is(.radar-centre, .map-layers, .map-zoom, .radar-play, .radar-credit) { box-shadow: var(--ifl-button-edge, none), var(--ifl-shadow-control); }
+}
 /* (a field in a sheet, as Chats' search: a lighter pane of the sheet's glass, as its other controls are) */
 @media (forced-colors: none) { .ifl-sheet .ifl-field { background-color: var(--ifl-glass-control, var(--ifl-surface-2)); } }
 /* (a list in a sheet, as the shell's own groups are: a lighter pane of the sheet's glass, not a solid block on it) */
