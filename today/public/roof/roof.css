@@ -821,6 +821,6 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
 .m-weather.m-weather .wx-alert[data-level="alert"] { background-color: color-mix(in srgb, var(--wx-red) 20%, var(--ifl-pane)); }
 .m-weather.m-weather .wx-alert[data-colour="yellow"] { background-color: color-mix(in srgb, var(--wx-yellow) 18%, var(--ifl-pane)); }
 .m-weather.m-weather :is(.wx-tile, .wx-win, .wx-card .outlook-best) { background-color: var(--ifl-pane-control); box-shadow: inset 0 0 0 .5px var(--ifl-glass-line); outline: 0; }
-.m-weather.m-weather .hour.now { background: color-mix(in srgb, var(--ifl-nav-tint) 18%, transparent); }
+.m-weather.m-weather .hour.now { background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); }
 .m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]:has(+[data-card=hourly]), .m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]+[data-card=hourly] { box-shadow: var(--ifl-pane-shadow); }
 @media (forced-colors: active) { .m-weather.m-weather :is(.wx-hero, .wx-card, .wx-alert) { border: 1px solid ButtonText; } }
