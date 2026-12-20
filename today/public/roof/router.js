@@ -54,8 +54,8 @@ export const REGISTRY = fz({
     entry: "/mail/roof/mail.js",
     connector: "/mail/roof/connector.js",
     css: fz(["/mail/roof/mail.css", "/mail/roof/reader.css", "/mail/roof/mailsheets.css"]),
-    sections: secs([["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]]),
-    aliases: fz({ thread: "people", settings: "people", signin: "people" }),
+    sections: secs([["inbox", "Inbox"], ["later", "Later"], ["done", "Done"], ["sent", "Sent"], ["trash", "Trash"]]),
+    aliases: fz({ thread: "inbox", settings: "inbox", signin: "inbox", people: "inbox", updates: "inbox", drafts: "sent" }),
     stay: fz(["thread"]),
   }),
   chats: fz({

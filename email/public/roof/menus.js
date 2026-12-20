@@ -1,8 +1,8 @@
 // Mail's module: its menus, as framework sheets (One roof stage 4, spec §2.2, S4-D18, S4-D26, BB4; app.js listMenu
 // 2892, laterMenu/pickTime 4186–4260, rowItems 4235, unsubSheet 4269, confirmMenu). fw.sheet.open, Mail's accent, no
 // history (D22); the names are the hooks' (§10.2).
-//   openViews(ctx)          "mail-views": filters (in People and Updates), Mark All as Read, each address with its count,
-//                           Drafts, Trash (with Empty Trash there), Mail Settings last (→ ctx.open.settings())
+//   openViews(ctx)          "mail-views": filters (in Inbox), every address or one (each with its count), Mark All as
+//                           Read, Empty Trash (in Trash), Mail Settings last (→ ctx.open.settings())
 //   openLater(ctx, ids)     "mail-later": logic.laterChoices() and Pick a Time; Back to Inbox Now for one put off already
 //   openRowMenu(ctx, t)     "mail-rowmenu": Reply, Forward, Done, Later, Flag, Mark as Unread, Move to People/Updates,
 //                           Always Show …, Unsubscribe, Trash (Delete Forever in the Trash)
@@ -19,24 +19,24 @@ export function openViews(ctx) {
   const go = (patch) => () => { h?.close(); store.set({ query: "", ...patch }, "views"); actions.load(); };
   const tick = (on) => (on ? ui.el("span", { class: "ml-tick", "aria-hidden": "true" }, ctx.icon("done")) : null);
   const groups = [];
-  if ((s.lens === "people" || s.lens === "updates") && !s.box || s.box === "inbox")
+  if (!s.box && logic.INBOX_LENSES.includes(s.lens))
     groups.push(ui.list(logic.FILTERS.map((f) => {
-      const r = ui.row({ title: f.label, trail: tick(s.filter === f.k && !s.address), run: go({ filter: f.k, address: null }), act: `filter-${f.k}` });
-      r.setAttribute("aria-current", String(s.filter === f.k && !s.address));
+      const r = ui.row({ title: f.label, trail: tick(s.filter === f.k), run: go({ filter: f.k }), act: `filter-${f.k}` });
+      r.setAttribute("aria-current", String(s.filter === f.k));
       return r;
     }), { label: "Show" }));
   const addrs = Object.entries(c.byAddress || {});
-  if (addrs.length > 1)
-    groups.push(ui.list(addrs.map(([a, n]) => ui.row({ title: `Only Mail ${logic.outgoing(s) ? "from" : "to"} ${a.split("@")[0]}@`, value: n && !logic.outgoing(s) ? String(n) : "", trail: tick(s.address === a), run: go({ address: s.address === a ? null : a, box: s.box === "trash" ? null : s.box }), label: `${a}${n && !logic.outgoing(s) ? `, ${n} unread` : ""}` })), { label: "Addresses" }));
-  const more = [
-    ui.row({ lead: { icon: "mail" }, title: "Sent", trail: tick(s.box === "sent"), run: go({ box: "sent", address: null }), act: "sent" }),
-    ui.row({ lead: { icon: "pen" }, title: "Drafts", value: c.drafts ? String(c.drafts) : "", trail: tick(s.box === "drafts"), run: go({ box: "drafts", address: null }), act: "drafts" }),
-    ui.row({ lead: { icon: "x" }, title: "Trash", value: c.trash ? String(c.trash) : "", trail: tick(s.box === "trash"), run: go({ box: "trash", address: null }), act: "trash" }),
-  ];
-  if (s.box !== "trash" && !logic.outgoing(s) && s.list.rows.some((t) => t.unread)) more.unshift(ui.row({ title: "Mark All as Read", run: () => { h?.close(); actions.markAllRead(); }, act: "readall" }));
-  if (s.box === "trash") more.push(ui.row({ title: "Empty Trash", run: async () => { h?.close(); const n = c.trash || s.list.rows.length; if (await ctx.open.confirm({ title: "Empty Trash?", text: `${n === 1 ? "1 conversation" : `${n || "All"} conversations`} will be deleted. This can’t be undone.`, yes: "Empty Trash", danger: true })) actions.emptyTrash(); }, act: "empty" }));
-  if (s.box || s.address) more.unshift(ui.row({ title: `Back to ${logic.LENSES.find((l) => l.k === s.lens)?.label || "People"}`, run: go({ box: null, address: null, filter: "all" }), act: "back" }));
-  groups.push(ui.list(more));
+  if (addrs.length > 1 && s.box !== "trash") {
+    const out = logic.outgoing(s);
+    groups.push(ui.list([
+      ui.row({ title: out ? "From Every Address" : "To Every Address", trail: tick(!s.address), run: go({ address: null }), act: "address-all" }),
+      ...addrs.map(([a, n]) => ui.row({ title: `${out ? "From" : "To"} ${a}`, value: n && !out ? String(n) : "", trail: tick(s.address === a), run: go({ address: a }), label: `${a}${n && !out ? `, ${n} unread` : ""}` })),
+    ], { label: "Addresses" }));
+  }
+  const more = [];
+  if (s.box !== "trash" && !logic.outgoing(s) && s.list.rows.some((t) => t.unread)) more.push(ui.row({ lead: { icon: "check" }, title: "Mark All as Read", run: () => { h?.close(); actions.markAllRead(); }, act: "readall" }));
+  if (s.box === "trash" && (c.trash || s.list.rows.length)) more.push(ui.row({ lead: { icon: "trash" }, title: "Empty Trash", run: async () => { h?.close(); const n = c.trash || s.list.rows.length; if (await ctx.open.confirm({ title: "Empty Trash?", text: `${n === 1 ? "1 conversation" : `${n || "All"} conversations`} will be deleted. This can’t be undone.`, yes: "Empty Trash", danger: true })) actions.emptyTrash(); }, act: "empty" }));
+  if (more.length) groups.push(ui.list(more));
   groups.push(ui.list([ui.row({ lead: { icon: "gear" }, title: "Mail Settings", trail: "chevron", run: () => { h?.close(); if (ctx.fw.settings) ctx.fw.settings(); else ctx.open.settings(); }, act: "settings" })]));
   h = fw.sheet.open({ sheet: SHEETS.views, title: logic.viewTitle(s), body: ui.el("div", { class: "ml-sheet" }, groups) });
   return h;

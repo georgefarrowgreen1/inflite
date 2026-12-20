@@ -22,9 +22,9 @@ import { b64url, flightScene, GATE, MAIL_PAGE, VERIFIER_KEY } from "./app/login.
 // ---------------------------------------------------------------------------
 
 // Mail's build, shown in the profile menu (raised with each release)
-const BUILD = "2.33.2";
+const BUILD = "2.34.1";
 // (what's new in it, said once it's in)
-const NEWS = "Ask Hive has left Mail: Hive now runs only on your device. Reviewing a reply with Hive Local still works.";
+const NEWS = "In InFlite, Mail has one Inbox for every address, with People and Updates under it, and Later, Done, Sent and Trash as tabs beside it. Drafts sit under Sent, and previews no longer show a sender’s stylesheet.";
 function fromHubUnsent(e) {
   if (!EMBED || !hubHeard || e.source !== window.parent || e.origin !== HUB) return false;
   const d = e.data;

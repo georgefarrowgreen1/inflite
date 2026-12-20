@@ -9,7 +9,8 @@
 // instance = { show(route, hint), hide(), back() → boolean, busy() → boolean, flush() → Promise<{ lost }>,
 //   sendable() → null, workspace() → optional OS provider, unmount() }
 //   show(route): the header set synchronously first, before any await (§2.1, RI14); route.section → the lens (on the
-//     first show a bare People route goes to the remembered lens, mail:lens, S4-D25); key "thread" + arg → the reader
+//     first show a bare Inbox route goes to the remembered place, mail:place: Later or Done, or Inbox's split, S4-D25;
+//     the alias keys people, updates and drafts choose Inbox's or Sent's split); key "thread" + arg → the reader
 //     (phone: the history entry stays, the switcher hidden, "Back to Mail"; iPad: the pane, the address tidied to the
 //     lens's, S4-D6); on a thread route route.section is ignored (the alias says People) and the lens kept; "settings" →
 //     ctx.open.settings(arg); "signin" + arg → finishSignIn (lazy signin.js).
@@ -43,11 +44,13 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.33.2";
-export const NEWS = "Ask Hive has left Mail: Hive now runs only on your device. Reviewing a reply with Hive Local still works.";
-export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
+export const BUILD = "2.34.1";
+export const NEWS = "In InFlite, Mail has one Inbox for every address, with People and Updates under it, and Later, Done, Sent and Trash as tabs beside it. Drafts sit under Sent, and previews no longer show a sender’s stylesheet.";
+export const SECTIONS = [["inbox", "Inbox"], ["later", "Later"], ["done", "Done"], ["sent", "Sent"], ["trash", "Trash"]];
 
-const LENS_IDS = SECTIONS.map((s) => s[0]);
+const PLACE_IDS = SECTIONS.map((s) => s[0]);
+// (what's remembered between visits: Inbox's split, or Later or Done)
+const REMEMBERED = ["inbox", "people", "updates", "later", "done"];
 // (Mail's own rule for a phone, app.js:1993: narrow, or short and not wide)
 const PHONE = "(max-width: 699.98px), (max-height: 499.98px) and (max-width: 999.98px)";
 // (signin: Mail has no session here. fw.session.lost() is told first (S4-D12, D3): if InFlite's is gone too, InFlite
@@ -124,12 +127,13 @@ export async function mount(root, fw) {
     if (s.layout === "phone") {
       if (onScreen && route?.key === "thread") {
         if (fw.nav.depth() > 0) fw.nav.back();
-        else fw.nav.go(SECTION_PATH(s.lens), { replace: true, kind: "pop" });
+        else fw.nav.go(SECTION_PATH(logic.placeOf(s)), { replace: true, kind: "pop" });
       } else store.set({ threadId: null }, "leave");
       return;
     }
     store.set({ threadId: next && logic.idOk(next) ? next : null }, "leave");
   };
+  ctx.remember = (value) => { if (REMEMBERED.includes(value)) try { local.put(STORAGE.lens, value); } catch {} };
   ctx.actions = createActions(ctx);
   ctx.outbox = createOutbox(ctx);
   const { actions } = ctx;
@@ -228,7 +232,7 @@ export async function mount(root, fw) {
     }
     const write = { icon: "compose", label: "Write", run: () => ctx.open.compose({}) };
     const n = Number(s.counts?.people) || 0;
-    const badges = { people: n ? { n, say: `${n} unread` } : 0 };
+    const badges = { inbox: n ? { n, say: `${n} unread from people` } : 0 };
     if (!lensOnly && s.layout === "phone" && s.threadId && route?.key === "thread") {
       const t = s.thread?.t?.id === s.threadId ? s.thread.t : s.list.rows.find((r) => r.id === s.threadId);
       const mailbox = logic.viewTitle(s);
@@ -238,12 +242,13 @@ export async function mount(root, fw) {
         acts: [{ icon: "more", label: "Conversation actions", run: () => t && ctx.open.readerMenu(t) }],
       };
     }
-    const title = s.box || s.query || s.address || s.filter !== "all" ? logic.viewTitle(s) : "Mail";
+    // (the tabs say which place; the title only says more than that: a search, a filter or one address)
+    const title = s.query ? "Search" : s.address || s.filter !== "all" ? logic.viewTitle(s) : "Mail";
     const line = s.offline ? "Offline" : s.list.err && !s.list.rows.length ? "Couldn’t reach Mail · Try Again" : "";
     const search = { icon: "search", scope: "app", label: "Search Mail", run: button => list.focusSearch(button) };
     return {
       title, compactTitle: title, line, badges,
-      pick: { label: "Views", run: () => ctx.open.views() }, acts: [search, write], sections: logic.MAILBOXES[s.box] ? false : SECTIONS, back: null,
+      pick: { label: "Views", run: () => ctx.open.views() }, acts: [search, write], sections: SECTIONS, back: null,
     };
   }
   offs.push(...["lens", "filter", "address", "box", "counts", "offline", "threadId", "thread", "layout", "list", "query", "access"].map((k) => store.on(k, header)));
@@ -313,7 +318,7 @@ export async function mount(root, fw) {
       if (!canRead()) return;
       const after = Number(store.get().counts?.people) || 0;
       const n = store.get();
-      if (after > before && (n.lens !== "people" || n.filter !== "all" || n.box)) fw.toast(`${after - before} New in People`);
+      if (after > before && !((n.lens === "inbox" || n.lens === "people") && n.filter === "all" && !n.box && !n.query)) fw.toast(`${after - before} New in People`);
     } catch (e) {
       if (canRead() && !e.status) store.set({ offline: true });
     } finally { polling = false; }
@@ -327,8 +332,9 @@ export async function mount(root, fw) {
   // ---- search (S4-D9): loaded conversations, the views, Mail Settings, and "Search Mail for …" (the one way a query
   // leaves this phone: by POST, to Mail)
   const VIEWS_RUN = [...SECTIONS.map(([id, l]) => [l, () => fw.nav.section(id)]),
-    ...Object.entries(logic.MAILBOXES).map(([box, title]) => [title, () => go({ box })]), ["Trash", () => go({ box: "trash" })]];
-  function go(patch) { if (canRead()) { store.set({ query: "", address: null, ...patch }, "go"); actions.load(); } }
+    ["People", () => goTo("inbox", "people")], ["Updates", () => goTo("inbox", "updates")], ["Drafts", () => goTo("sent", "drafts")]];
+  // (a place by its key: the tab's section, and its split once it shows)
+  function goTo(section, key) { if (canRead()) fw.nav.go(key === section ? SECTION_PATH(section) : `/mail/#${key}`); }
   const unprovide = (fw.workspace?.discovery350?null:fw.search?.provide?.({
     id: "mail", group: "Mail", order: 30,
     search(q) {
@@ -346,11 +352,20 @@ export async function mount(root, fw) {
     if (!canRead()) return;
     q = String(q || "").trim().slice(0, 300);
     if (!q) return;
-    if (store.get().layout === "phone" && route?.key === "thread") fw.nav.go(SECTION_PATH(store.get().lens));
-    store.set({ query: q, box: null }, "search");
+    const s = store.get();
+    // (a search of everything: from Sent or Trash, Inbox is where its answers show)
+    if (s.box) {
+      pendingQuery = q;
+      store.set({ box: null, lens: logic.INBOX_LENSES.includes(s.lens) ? s.lens : "inbox", query: q, address: null }, "search");
+      fw.nav.go(SECTION_PATH("inbox"));
+      return;
+    }
+    if (s.layout === "phone" && route?.key === "thread") fw.nav.go(SECTION_PATH(logic.placeOf(s)));
+    store.set({ query: q }, "search");
     actions.load();
   }
-  const SECTION_PATH = (id) => (id === "people" ? "/mail/" : `/mail/#${id}`);
+  const SECTION_PATH = (id) => (id === "inbox" ? "/mail/" : `/mail/#${id}`);
+  let pendingQuery = null;
   function openThread(id) {
     if (!canRead() || !logic.idOk(id)) return;
     if (store.get().layout === "pad") store.set({ threadId: id }, "open");
@@ -381,8 +396,8 @@ export async function mount(root, fw) {
     const did = {
       c: () => ctx.open.compose({}), n: () => ctx.open.compose({}),
       "/": () => list.focusSearch?.(),
-      1: () => s.box && s.lens === "people" ? setLens("people") : fw.nav.section("people"),
-      2: () => s.box && s.lens === "updates" ? setLens("updates") : fw.nav.section("updates"),
+      1: () => fw.nav.section("inbox"), 2: () => fw.nav.section("later"), 3: () => fw.nav.section("done"),
+      4: () => fw.nav.section("sent"), 5: () => fw.nav.section("trash"),
       j: () => step(1), k: () => step(-1),
       r: () => reply("reply"), a: () => reply("replyAll"), f: () => reply("forward"),
       e: () => t && actions.act([t.id], logic.leadAction(t).act),
@@ -395,12 +410,26 @@ export async function mount(root, fw) {
     did();
   });
 
-  // ---- lenses: where a section route puts the list
-  function setLens(lens) {
-    const s = store.get();
-    if (lens === s.lens && !s.box && !s.address && !s.query && (s.list.rows.length || s.list.loading || s.list.err)) return;
-    store.set({ lens, filter: lens === s.lens ? s.filter : "all", address: null, box: null, query: "" }, "lens");
-    try { local.put(STORAGE.lens, lens); } catch {}
+  // ---- places: where a section route (and its key: people, updates, drafts) puts the list
+  function placePatch(section, key, s) {
+    if (section === "inbox") {
+      const kept = local.get(STORAGE.lens, null);
+      const lens = key === "people" || key === "updates" ? key : logic.INBOX_LENSES.includes(s.lens) && !s.box ? s.lens
+        : logic.INBOX_LENSES.includes(kept) ? kept : "inbox";
+      return { lens, box: null };
+    }
+    if (section === "sent") return { lens: s.lens, box: key === "drafts" ? "drafts" : "sent" };
+    if (section === "trash") return { lens: s.lens, box: "trash" };
+    return { lens: section, box: null };
+  }
+  function setPlace(section, key) {
+    const s = store.get(), p = placePatch(section, key, s);
+    const same = p.lens === s.lens && p.box === s.box;
+    if (same && !s.address && !s.query && (s.list.rows.length || s.list.loading || s.list.err)) return;
+    // (a filter stays as Inbox's split changes: Unread in All is Unread in People)
+    const keepFilter = !p.box && !s.box && logic.INBOX_LENSES.includes(p.lens) && logic.INBOX_LENSES.includes(s.lens);
+    store.set({ ...p, filter: keepFilter ? s.filter : "all", address: null, query: "" }, "place");
+    if (!p.box) ctx.remember(p.lens);
     if (s.access === "ok") actions.load();
   }
 
@@ -450,27 +479,30 @@ export async function mount(root, fw) {
       if (thread) store.set({ threadId: thread }, "route");
       else if (s0.layout === "phone" && s0.threadId) store.set({ threadId: null }, "route");
       fw.header.set(headOf(store.get()));
-      // (the remembered lens, on the first show only, for a bare People address, S4-D25)
+      // (the remembered place, on the first show only, for a bare Inbox address, S4-D25: Later or Done, or Inbox's split)
       const first = bootState.first;
       bootState.first = false;
-      if (first && !thread && r?.key === "people") {
+      let away = null;
+      if (first && !thread && r?.key === "inbox") {
         const kept = local.get(STORAGE.lens, null);
-        if (LENS_IDS.includes(kept) && kept !== "people") {
-          store.set({ lens: kept }, "remembered");
+        if (kept === "later" || kept === "done") {
+          away = kept;
+          store.set({ lens: kept, box: null }, "remembered");
           header();
           queueMicrotask(() => fw.nav.section(kept));
         }
       }
-      // (on a thread route the section is the alias's: the lens stays as it is)
-      if (!thread && r?.section && LENS_IDS.includes(r.section) && !(first && store.get().lens !== "people" && r.key === "people")) {
+      // (on a thread route the section is the alias's: the place stays as it is)
+      if (!thread && !away && r?.section && PLACE_IDS.includes(r.section)) {
         if (bootState.started) {
           // A phone returns to the exact mailbox and search that opened the reader.
-          if (!from || r.section !== s0.lens) setLens(r.section);
+          if (!from || r.section !== logic.placeOf(s0)) setPlace(r.section, r.key);
         }
-        else store.set({ lens: r.section }, "route");
+        else store.set(placePatch(r.section, r.key, store.get()), "route");
+        if (pendingQuery) { const q = pendingQuery; pendingQuery = null; store.set({ query: q }, "search"); if (bootState.started && store.get().access === "ok") actions.load(); }
       }
-      // (an iPad: the pane, the address the lens's)
-      if (thread && store.get().layout === "pad") queueMicrotask(() => fw.nav.section(store.get().lens));
+      // (an iPad: the pane, the address the place's)
+      if (thread && store.get().layout === "pad") queueMicrotask(() => fw.nav.section(logic.placeOf(store.get())));
       if (r?.key === "settings") { if (fw.settings && !r.arg) fw.settings({replace:true}); else ctx.open.settings(r.arg || null); }
       // (the hand-back swapped at Mail, then Mail asked afresh once the first ask is in, whichever way it went: a first
       // ask answered after the swap says the old gate, and only a fresh one brings Mail's list in)
@@ -504,7 +536,7 @@ export async function mount(root, fw) {
     back() {
       const s = store.get();
       if (s.layout === "phone" && s.threadId && route?.key === "thread" && fw.nav.depth() === 0) {
-        fw.nav.go("/mail/", { replace: true, kind: "pop" });
+        fw.nav.go(SECTION_PATH(logic.placeOf(s)), { replace: true, kind: "pop" });
         return true;
       }
       return false;

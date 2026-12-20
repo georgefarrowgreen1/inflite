@@ -32,7 +32,7 @@ export const sections = Object.freeze({
   weather: ["now", "days", "radar", "warnings"],
   markets: ["today", "holdings", "news"],
   chats: ["chats", "friends"],
-  mail: ["people", "updates", "later", "done"],
+  mail: ["inbox", "later", "done", "sent", "trash", "people", "updates", "drafts"],
 });
 const day = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s).toJSON()?.slice(0, 10) === s;
 const objectId = (s) => /^[A-Za-z0-9_-]{1,40}$/.test(s);

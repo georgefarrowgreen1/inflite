@@ -123,9 +123,29 @@ export function mailtoDraft(href) {
   return out;
 }
 
-// ---- where you are: lenses (the switcher), filters and mailboxes ----
-export const MAILBOXES = { inbox: "Inbox", sent: "Sent", drafts: "Drafts" };
+// ---- where you are: the places (the header's tabs), their splits, filters and mailboxes ----
+// Five places, each a tab: Inbox (every address, People and Updates together), Later, Done, Sent and Trash. Inbox
+// splits into All, People and Updates; Sent into Sent and Drafts. The store says where with lens (inbox, people,
+// updates, later, done) and box (null, sent, drafts, trash): placeOf reads the tab from them.
+export const MAILBOXES = { sent: "Sent", drafts: "Drafts", trash: "Trash" };
 export const outgoing = s => s.box === "sent" || s.box === "drafts";
+export const INBOX_LENSES = ["inbox", "people", "updates"];
+export const SPLITS = {
+  inbox: [["inbox", "All"], ["people", "People"], ["updates", "Updates"]],
+  sent: [["sent", "Sent"], ["drafts", "Drafts"]],
+};
+export function placeOf(s) {
+  if (s.box === "sent" || s.box === "drafts") return "sent";
+  if (s.box === "trash") return "trash";
+  return INBOX_LENSES.includes(s.lens) ? "inbox" : s.lens === "later" || s.lens === "done" ? s.lens : "inbox";
+}
+// (the split shown under the tabs, its choices and which is on: null for a place with none)
+export function splitOf(s) {
+  const place = placeOf(s), list = SPLITS[place];
+  return list ? { place, list, on: place === "sent" ? s.box : s.lens } : null;
+}
+// (what a search from here looks through: the outgoing mailboxes and the Trash their own; everywhere else, all of it)
+export const searchView = s => MAILBOXES[s.box] ? s.box : "all";
 export const VIEWS = {
   all: { chip: "All", title: "Inbox" },
   unread: { chip: "Unread", title: "Unread" },
@@ -136,6 +156,7 @@ export const VIEWS = {
   trash: { chip: "Trash", title: "Trash" },
 };
 export const LENSES = [
+  { k: "inbox", label: "Inbox", icon: "inbox" },
   { k: "people", label: "People", icon: "person" },
   { k: "updates", label: "Updates", icon: "news" },
   { k: "later", label: "Later", icon: "clock" },
@@ -172,20 +193,21 @@ export const lensCount = (k, counts) => {
 export const listTitle = (s) =>
   s.query ? "Search" : s.lens === "trash" || s.box === "trash" ? "Trash" : MAILBOXES[s.box] || (s.lens === "flagged" ? "Flagged" : LENSES.find((l) => l.k === s.lens).label);
 
-// The header's title for where the module is (spec §2.1): "All Mail", "Unread", …, an address, "Drafts", "Trash"
+// The header's title for where the module is (spec §2.1): "Inbox", "Unread", …, an address, "Drafts", "Trash"
 export function viewTitle(s) {
   if (MAILBOXES[s.box]) return MAILBOXES[s.box];
-  if (s.box === "trash") return "Trash";
   if (s.address) return s.address;
-  // (all of a lens: the lens's own name, People or Updates, as its tab says; a filter on it: the filter's, Unread, …)
-  if (s.lens === "people" || s.lens === "updates") { const f = FILTERS.find((x) => x.k === s.filter); return f && f.k !== "all" ? f.label : LENSES.find((l) => l.k === s.lens)?.label || "Mail"; }
+  // (all of a lens: the lens's own name, as its tab or split says; a filter on it: the filter's, Unread, …)
+  if (INBOX_LENSES.includes(s.lens)) { const f = FILTERS.find((x) => x.k === s.filter); return f && f.k !== "all" ? f.label : LENSES.find((l) => l.k === s.lens)?.label || "Mail"; }
   return LENSES.find((l) => l.k === s.lens)?.label || "Mail";
 }
 
 // what Mail's server is asked for, from where the module is (app.js applyLens + listAsk)
 export function askOf(s) {
   if (s.box === "trash") return { view: "trash", category: null, address: null, q: s.query || "" };
-  if (MAILBOXES[s.box]) return { view: s.box, ...(s.box === "inbox" && { filter: SERVER_FILTER[s.filter] || "all" }), category: null, address: s.address || null, q: s.query || "" };
+  if (MAILBOXES[s.box]) return { view: s.box, category: null, address: s.address || null, q: s.query || "" };
+  // (the combined Inbox: every active conversation, People and Updates, to every address unless one's chosen)
+  if (s.lens === "inbox") return { view: "inbox", filter: SERVER_FILTER[s.filter] || "all", category: null, address: s.address || null, q: s.query || "" };
   const stream = s.lens === "people" || s.lens === "updates";
   const view = stream ? SERVER_FILTER[s.filter] || "all" : s.lens;
   return { view, category: s.query || view === "trash" || !stream ? null : s.lens, address: s.address || null, q: s.query || "" };
@@ -443,4 +465,18 @@ export function hasParticipant(thread,address) {
   if (!address || thread.trashed || thread.draft) return false;
   return [thread.from,...(thread.people||[]),...(thread.latest?.to||[]),...(thread.latest?.cc||[])]
     .some(person=>person?.email?.toLowerCase()===address);
+}
+
+// A preview without a stylesheet in it. Some senders make their text part from their HTML and keep its <style> as
+// words ("*, body, table, td { margin: 0 }"): a rule, with its selectors, goes; words beside it stay. (The same rule as
+// Mail's server, src/without-css.js, for mail that came before it.)
+export function withoutCss(text) {
+  let s = String(text || "");
+  if (!/\{[^{}]*[\w-]+\s*:/.test(s)) return s;
+  s = s.replace(/@[\w-]+[^{};]*\{/g, " ");
+  for (let i = 0, was = null; i < 4 && s !== was; i++) {
+    was = s;
+    s = s.replace(/(?:[^\s,{}]+\s*,\s*)*[^\s,{}]+\s*\{[^{}]*(?:\}|$)/g, (m) => (/[\w-]+\s*:/.test(m) ? " " : m));
+  }
+  return s.replace(/\s*\}\s*/g, " ").replace(/\s+/g, " ").trim();
 }

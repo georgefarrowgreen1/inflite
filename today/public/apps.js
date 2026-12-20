@@ -11,10 +11,10 @@ const APPS = [
   { app: "fitness", name: "Fitness", what: "Your feed, routes and progress", links: [["Activities", "activities", "run"], ["Feed", "feed", "people"], ["Routes", "routes", "run"]] },
   { app: "markets", name: "Markets", what: "Holdings, returns and news", links: [["Holdings", "holdings", "layers"], ["News", "news", "file"]] },
   { app: "mail", name: "Mail", what: "Your inbox", only: (view) => view?.apps?.mail === true,
-    links: [["People", "people", "people"], ["Updates", "updates", "inbox"], ["Later", "later", "clock"], ["Done", "done", "check"]] },
+    links: [["Inbox", "inbox", "inbox"], ["People", "people", "person"], ["Updates", "updates", "bell"], ["Later", "later", "clock"], ["Sent", "sent", "send"], ["Done", "done", "check"], ["Trash", "trash", "trash"]] },
 ];
 const LIMIT = 4;
-const DEFAULTS = ["weather:radar", "fitness:activities", "markets:holdings", "mail:people"];
+const DEFAULTS = ["weather:radar", "fitness:activities", "markets:holdings", "mail:inbox"];
 const KNOWN = new Set(APPS.flatMap((a) => a.links.map(([, section]) => `${a.app}:${section}`)));
 // Local shortcut glyphs keep the generated shared menu untouched.
 const GLYPHS = {

@@ -212,7 +212,7 @@ export function view(el, ctx) {
     }).concat(m.date ? logic.fmtLongDate?.(m.date) : "").filter(Boolean).join("\n");
     const to = (m.to || []).map((p) => (!sent && p.email === m.mailbox ? "you" : logic.displayName(p))).join(", ");
     c.top.replaceChildren(ui.avatar(logic.displayName(m.from) || "?"), E("span", { class: "mr-who" },
-      E("b", { text: who }), E("small", { text: open ? (to ? `to ${to}` : m.from?.email || "") : m.snippet || "" })),
+      E("b", { text: who }), E("small", { text: open ? (to ? `to ${to}` : m.from?.email || "") : ctx.logic.withoutCss(m.snippet) || "" })),
       E("span", { class: "mr-date", text: m.date ? logic.fmtListDate?.(m.date) || "" : "" }));
     if (!open) { dropFrame(m.id); c.body.replaceChildren(); c.files.replaceChildren(); c.filesFor = null; c.banner.hidden = true; return; }
     if (!cur.frames.has(m.id)) {

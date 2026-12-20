@@ -22,7 +22,7 @@ export const SECTION_GLYPHS = Object.freeze({
   now: "sun", days: "calendar", radar: "map", warnings: "warn",
   today: "trend", holdings: "list", news: "file",
   feed: "list", routes: "map", you: "person",
-  people: "person", updates: "bell", later: "clock", done: "check",
+  people: "person", updates: "bell", later: "clock", done: "check", inbox: "inbox", sent: "send", trash: "trash",
   chats: "bubble", friends: "addp", conversations: "bubble",
   week: "calendar", agenda: "calendar", all: "list", contacts: "person",
 });
