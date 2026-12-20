@@ -348,38 +348,96 @@ button.dm-quiet:active { background: var(--press); }
   :root dialog.ifl-sheet[data-sheet=ride-review] { background: var(--ifl-surface); }
 }
 
-/* The briefing has one entry point. Its content takes space only on request. */
+/* The day in one card: Hive's brief. Today's top card joins it when it has nothing to tap (#top[data-merged]): its
+   figure becomes the hero, its lines rows under Tonight or Tomorrow. A summary leads; the checked rows follow. */
+#top[data-merged] { display:none; }
 #insights {
   grid-column: 1/-1; min-width: 0; border-radius: var(--ifl-panel-radius,24px);
   background: var(--ifl-panel-fill,var(--glass)); color: var(--text);
   box-shadow: var(--ifl-panel-edge,var(--edge)); font-variant-numeric: tabular-nums;
+  position:relative; overflow:hidden; isolation:isolate;
+  --di-a:#7c5cff; --di-b:#ff6fa8; --di-c:#3b82f6;
 }
 #insights[hidden] { display:none; }
+/* (the phase's light behind the card's top, drifting slowly: dawn warm, afternoon clear, evening violet) */
+/* The aurora is its own clipped layer, so its overscan never widens the card. */
+#insights .di-aurora { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; border-radius:inherit; }
+#insights .di-aurora::before {
+  content:""; position:absolute; inset:-120px -60px auto; height:380px;
+  background:
+    radial-gradient(38% 55% at 18% 45%, color-mix(in srgb,var(--di-a) 55%,transparent), transparent 70%),
+    radial-gradient(34% 50% at 82% 30%, color-mix(in srgb,var(--di-b) 40%,transparent), transparent 70%),
+    radial-gradient(30% 45% at 55% 75%, color-mix(in srgb,var(--di-c) 40%,transparent), transparent 70%);
+  filter:blur(28px); opacity:.85;
+  -webkit-mask-image:linear-gradient(#000 35%,transparent); mask-image:linear-gradient(#000 35%,transparent);
+  animation:di-drift 26s ease-in-out infinite alternate;
+}
+#insights[data-phase=Morning] { --di-a:#ff9f6e; --di-b:#ffd36e; --di-c:#ff6fa8; }
+#insights[data-phase=Afternoon] { --di-a:#38bdf8; --di-b:#5eead4; --di-c:#a78bfa; }
+@keyframes di-drift { to { transform:translate3d(7%,10%,0) rotate(7deg) scale(1.1); } }
 #insights :is(.di-main,.di-item,.di-plan,.di-controls button) {
   min-height:44px; min-width:0; max-width:100%; border:none; color:inherit; background:transparent;
   cursor:pointer; text-align:start; font:inherit; overflow-wrap:anywhere;
 }
+#insights div.di-item { cursor:default; }
 .di-main {
   width:100%; display:grid; grid-template-columns:28px minmax(0,1fr) auto;
   align-items:center; gap:12px; padding:13px var(--ifl-row-inset,16px); border-radius:inherit;
 }
 .di-primary {border-radius:inherit}
-.di-copy,.di-item {display:grid; gap:3px; line-height:1.4}
+.di-copy {display:grid; gap:3px; line-height:1.4}
 .di-copy strong {font-size:15px; font-weight:620; letter-spacing:-.012em; text-wrap:pretty;
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
 .di-label {font-size:12px; font-weight:560; color:var(--text-2)}
 .di-cta,#insights .di-controls button {font-size:14px; font-weight:600; color:var(--tint-text)}
+.di-hive { border-radius:8px; }
+#insights[data-busy] .di-hive { animation:di-think 1.6s ease-in-out infinite; }
+@keyframes di-think { 50% { transform:scale(.9); filter:drop-shadow(0 0 8px color-mix(in srgb,var(--di-a) 70%,transparent)); } }
+
+/* (the hero: the day's figure, counting up the first time it's shown, and its stats) */
+.di-hero { display:grid; justify-items:start; gap:12px; padding:0 var(--ifl-row-inset,16px) 6px; }
+.di-chip { font-size:13px; font-weight:620; padding:5px 11px; border-radius:999px; color:var(--text-2);
+  background:color-mix(in srgb,var(--text) 8%,transparent); }
+.di-figure { margin:0; display:flex; align-items:baseline; gap:6px; line-height:1; font-weight:720; letter-spacing:-.045em;
+  font-size:clamp(44px,13vw,64px); font-variant-numeric:tabular-nums; color:var(--text);
+  background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 62%,var(--di-a)));
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.di-unit { font-size:.46em; letter-spacing:-.02em; font-weight:650; }
+.di-stats { margin:0; display:flex; flex-wrap:wrap; gap:8px; }
+.di-stats div { display:grid; gap:2px; padding:9px 14px; border-radius:16px; background:color-mix(in srgb,var(--text) 7%,transparent); }
+.di-stats dt { font-size:12px; font-weight:560; color:var(--text-2); }
+.di-stats dd { margin:0; font-size:20px; font-weight:680; letter-spacing:-.02em; }
+.di-stats [data-tone=up] dd, .di-stats [data-tone=good] dd { color:var(--good-text); }
+.di-stats [data-tone=down] dd { color:var(--danger); } .di-stats [data-tone=warn] dd { color:var(--warn); }
+
+/* (the summary: written on the device, its words arriving when it's new) */
+#insights .di-ask { display:inline-flex; align-items:center; gap:9px; margin:8px var(--ifl-row-inset,16px) 4px; padding:10px 16px 10px 12px;
+  border-radius:999px; font-size:15px; font-weight:620; color:var(--text);
+  background:linear-gradient(100deg,color-mix(in srgb,var(--di-a) 28%,transparent),color-mix(in srgb,var(--di-b) 22%,transparent));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--di-a) 40%,transparent); }
+.di-spark { width:14px; height:14px; background:currentColor; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  animation:di-twinkle 2.4s ease-in-out infinite; }
+@keyframes di-twinkle { 50% { transform:rotate(45deg) scale(.8); opacity:.7; } }
+@media(forced-colors:active) { #insights .di-ask { border:1px solid ButtonText; background:none; } }
+#insights > .di-lead { margin:6px var(--ifl-row-inset,16px) 4px; font-size:17px; line-height:1.42; font-weight:520;
+  letter-spacing:-.016em; text-wrap:pretty; }
+#insights > .di-source { margin:0 var(--ifl-row-inset,16px) 4px; font-size:12px; color:var(--text-2); }
+.di-arrive .di-word { display:inline-block; animation:di-word .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 26ms); }
+@keyframes di-word { from { opacity:0; filter:blur(6px); transform:translateY(.3em); } }
+
 .di-panel {padding:0 var(--ifl-row-inset,16px) 12px}
-.di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 18px}
-/* The summary leads; the checked rows below it are the evidence. */
-.di-lead {margin:2px 0 4px; font-size:17px; line-height:1.42; font-weight:520; letter-spacing:-.016em; text-wrap:pretty}
-.di-source {margin:0 0 4px; font-size:12px; color:var(--text-2)}
 .di-section {margin-top:14px}
 .di-heading {margin:0 0 2px; font-size:12px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; color:var(--text-2)}
-#insights button.di-item {display:grid; grid-template-columns:8px minmax(0,1fr); column-gap:12px; align-items:start;
-  font-size:15px; padding:11px 0; border-top:1px solid var(--line)}
+.di-list {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 18px}
+#insights .di-item {display:grid; grid-template-columns:26px minmax(0,1fr); column-gap:12px; align-items:start;
+  font-size:15px; line-height:1.4; padding:11px 0; border-top:1px solid var(--line)}
 #insights .di-section .di-item:first-child {border-top:none}
-.di-mark {width:8px; height:8px; margin-top:6px; border-radius:50%; background:var(--app,var(--text-2))}
+.di-rise .di-item { animation:di-rise .5s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 45ms); }
+@keyframes di-rise { from { opacity:0; transform:translateY(10px); } }
+.di-icon { width:26px; height:26px; margin-top:1px; border-radius:7px; }
+.di-glyph { display:grid; place-items:center; color:var(--text-2); background:color-mix(in srgb,var(--text) 9%,transparent); }
+.di-glyph svg { width:15px; height:15px; }
+.di-dot::after { content:""; width:8px; height:8px; border-radius:50%; background:var(--app,var(--text-2)); }
 .di-text {display:grid; gap:2px; min-width:0}
 .di-title {font-weight:560; letter-spacing:-.01em; text-wrap:pretty}
 .di-detail {font-size:13px; color:var(--text-2); text-wrap:pretty}
@@ -403,7 +461,16 @@ button.dm-quiet:active { background: var(--press); }
 .di-changes {margin:0 0 12px; color:var(--text)}
 @media(max-width:1099px) { #insights {margin-bottom:14px} }
 @media(max-width:360px) { .di-main {column-gap:9px;padding-inline:12px}.di-cta{font-size:13px} }
-@media(hover:hover) { #insights .di-main:hover,#insights .di-controls button:hover {background:var(--press)} #insights .di-item:hover {color:var(--tint-text)} }
-@media(forced-colors:active) { #insights,.di-controls button {border:1px solid ButtonText} }
+@media(hover:hover) { #insights .di-main:hover,#insights .di-controls button:hover {background:var(--press)} #insights button.di-item:hover {color:var(--tint-text)} }
+@media(prefers-reduced-motion:reduce) {
+  #insights .di-aurora::before, #insights[data-busy] .di-hive, .di-arrive .di-word, .di-rise .di-item, .di-spark { animation:none; }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more) { #insights .di-aurora { display:none; } }
+:root[data-glass="off"] #insights .di-aurora { display:none; }
+@media(forced-colors:active) {
+  #insights,.di-controls button {border:1px solid ButtonText}
+  #insights .di-aurora { display:none; }
+  .di-figure { background:none; -webkit-text-fill-color:CanvasText; color:CanvasText; }
+}
 #insights .di-panel > button.di-plan {margin-top:12px}
 #insights button.di-plan {font-size:14px;font-weight:600;color:var(--tint-text)}

@@ -485,7 +485,25 @@ test('Local Fitness only exposes a valid suggested workout interval for a sessio
 });
 
 import {choosePriority, createDayStore, trainingOptions} from '../today/public/hive/roof/local-answers.js';
-import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence} from '../today/public/hive/roof/day-insights.js';
+import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence, dayFactItems, heroOf} from '../today/public/hive/roof/day-insights.js';
+
+test('Today’s day card joins the brief: its figure leads, its lines become rows and tomorrow’s weather folds into one row', () => {
+  const facts={phase:'evening',kind:'closed',chip:'The day closed',title:'29 km',stats:[{label:'Fitness',value:'7 ↑',tone:'up'}],
+    lines:['Markets: London shut today','Fitness: 1:08, stress 57, fitness up to 7','Tomorrow first: dry and a light breeze at 07:00','Quiet hours until 07:00'],absorbable:true};
+  const rows=dayFactItems(facts);
+  assert.deepEqual(rows.map(r=>[r.app,r.when,r.title]),[
+    ['markets','today','London shut today'],['fitness','today','1:08, stress 57, fitness up to 7'],
+    ['weather','tomorrow','First thing: dry and a light breeze at 07:00'],['notifications','today','Quiet hours until 07:00']]);
+  assert.deepEqual(heroOf(facts),{chip:'The day closed',title:'29 km',number:'29',unit:' km',stats:facts.stats});
+  assert.equal(heroOf({title:'Dry until 15:00'}).number,'');
+  assert.equal(briefLead(rows,'Evening',facts),'29 km today, fitness 7 and rising. First thing: dry and a light breeze at 07:00.');
+  const hive={app:'weather',when:'tomorrow',title:'North Walsham · Rain',detail:'8°C / 5°C · 70% rain'};
+  const sections=arrangeBrief([hive,...rows],'Evening');
+  assert.deepEqual(sections.map(s=>s.heading),['Tomorrow','Tonight']);
+  assert.equal(sections[0].items.length,1,'One weather row for tomorrow');
+  assert.equal(sections[0].items[0].detail,'8°C / 5°C · 70% rain · First thing: dry and a light breeze at 07:00');
+  assert.match(briefEvidence([hive,...rows],'Evening',facts)[0],/^Today · The day closed · 29 km · Fitness 7 ↑$/);
+});
 
 test('The evening brief shows each source once, joins the ride alert to the ride and leads with a summary', () => {
   // The evening of 20 December: today's rows plus tomorrow's, as on an iPhone.

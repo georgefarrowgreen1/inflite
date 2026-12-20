@@ -728,6 +728,7 @@ const taken = (root, st) => root.dataset.phase !== (st.phase || "");
 export function stopDay(root) {
   const st = root ? live.get(root) : null;
   if (!st) return;
+  shareTop(root, null);
   clearTimeout(st.timer);
   st.timer = 0;
   st.off?.();
@@ -859,7 +860,33 @@ function drawTop(root, st, phase, now, s = sections(root)) {
   st.wrote = top ? list(top.wrote).filter((w) => ID.test(str(w.id)) && str(w.first) && num(w.at) != null) : [];
   markup(st, s.top, top ? topHtml(top, phase, st, now) : "");
   s.top.hidden = !top;
+  shareTop(root, top && factsOf(top, phase, st, now));
   return top;
+}
+// (the top card's facts, for the Hive brief just above it on the same page. When the card has nothing to tap (no Undo,
+// Take or Keep, no one who wrote, no ride to move and no ride overview) the brief shows them in its own card and this
+// one steps aside (#top[data-merged], set and cleared by the brief). Never stored, never sent)
+function factsOf(t, phase, st, now) {
+  const kind = KINDS.includes(t.kind) ? t.kind : "plan", said = digitsOf(t.title);
+  const actions = list(t.buttons).filter((b) => b.do !== "open" && b.do !== "sendto");
+  const wrote = list(t.wrote).filter((w) => ID.test(str(w.id)) && str(w.first));
+  const overview = ["ride", "weather"].includes(kind) && hasRideOverview(st.answer?.cards?.fitness);
+  const prompt = !actions.length && !wrote.length && (kind === "plan" || kind === "weather") && !!ridePrompt(st, now);
+  return {
+    phase, kind, chip: str(t.chip), title: str(t.title),
+    stats: list(t.stats).filter((x) => str(x.label) && (typeof x.value === "string" || num(x.value) != null))
+      .filter((x) => !said || digitsOf(x.value) !== said)
+      .map((x) => ({ label: str(x.label), value: String(x.value), tone: TONES.includes(x.tone) ? x.tone : "" })),
+    lines: [...new Set(texts(t.lines))],
+    absorbable: !actions.length && !wrote.length && !overview && !prompt,
+  };
+}
+function shareTop(root, facts) {
+  const key = facts ? JSON.stringify(facts) : "";
+  if ((root.dayTopKey || "") === key) return;
+  root.dayTopKey = key;
+  root.dayTop = facts || null;
+  try { root.ownerDocument?.defaultView?.dispatchEvent(new CustomEvent("inflite:day-top")); } catch {}
 }
 function writeLine(st, phase, now) {
   const { html, text } = dayLine(st.answer, now, phase);

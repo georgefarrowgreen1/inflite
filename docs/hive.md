@@ -1,5 +1,15 @@
 # Hive workspace and deployment
 
+## Hive 8.3.1: one brief for the whole day
+
+The day brief and Today's day card (`today/public/day.js`) are now one card. When the day card has nothing to tap (no buttons, ride overview, ride prompt or written notes), `drawTop` shares its facts through `#today.dayTop` and the `inflite:day-top` event, and the brief takes them in:
+
+- **Hero.** The day card's chip, main figure and stats sit at the top of the brief. The figure counts up when it changes, and the stats keep their up or down tone.
+- **One list.** Each day card line becomes a row in the right section (`dayFactItems`): markets, fitness, quiet hours and tomorrow's first weather. A weather line joins Hive's weather row for the same day instead of repeating it.
+- **One summary.** The summary opens with the day's figure (for example "29 km today, fitness 7 and rising."), and on-device Writing gets the day card's facts as evidence (`briefEvidence`), so they are checked like every other row.
+- **Design.** A slow aurora in the phase's colours (morning, afternoon, evening) sits behind the card. App icons mark each row, rows rise in one after another, and a rewritten summary fades in word by word. "Brief me" sits under the summary. Reduced motion, reduced transparency, increased contrast and forced colours all turn the effects off.
+- **Fallback.** A day card with actions stays on its own card, and the brief hides only when it has nothing to show. While it is merged, `#top` carries `data-merged` and is hidden.
+
 ## Hive 8.2.1: a generative day brief
 
 The day brief on Today (`today/public/hive/roof/day-insights.js`) leads with a short summary, then groups its checked rows under **Tonight** or **Today**, **Tomorrow** and **This week**:

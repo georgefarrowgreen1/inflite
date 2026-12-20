@@ -5,7 +5,35 @@ const hour = 3600000;
 const clock = time => new Date(time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const watches = ['Ride','Clash','Mail','Load','Markets','Due','Plan','Week','Late','Focus'];
 const sources = ['calendar','weather','fitness'];
-const names = {hive:'Hive',chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders'};
+const names = {hive:'Hive',chats:'Chats',calendar:'Calendar',weather:'Weather',fitness:'Fitness',mail:'Mail',markets:'Markets',reminders:'Reminders',notifications:'Notifications',day:'Today'};
+const icons = {weather:'/apps/weather.svg',fitness:'/apps/fitness.svg',markets:'/apps/markets.svg',mail:'/apps/mail.svg',
+  calendar:'/apps/calendar.svg',chats:'/apps/chat.svg',hive:'/hive.svg'};
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+const BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+
+// Today's top card (day.js) shares its facts with the brief. When it has nothing to tap, the brief shows them in its
+// one card: the figure as its hero, each line as a row under Tonight or Tomorrow.
+const LINE_APPS = {markets:'markets',fitness:'fitness',weather:'weather',chat:'chats',mail:'mail'};
+export function dayFactItems(facts) {
+  return (facts?.lines||[]).map(line=>{
+    let app='day', words=String(line);
+    const m=/^(Markets|Fitness|Weather|Chat|Mail):\s*/i.exec(words);
+    if (m) { app=LINE_APPS[m[1].toLowerCase()]; words=words.slice(m[0].length); }
+    else if (/^quiet hours/i.test(words)) app='notifications';
+    else if (/waiting for an answer|wrote to you|sent you/i.test(words)) app='chats';
+    else if (/^tomorrow|rain|drizzle|showers|sunny|cloud|breezy|wind|frost|snow/i.test(words)) app='weather';
+    const tomorrow=/^tomorrow\b/i.test(words);
+    words=words.replace(/^tomorrow first:\s*/i,'First thing: ').replace(/^tomorrow[:,]?\s+/i,'');
+    words=words.charAt(0).toUpperCase()+words.slice(1);
+    return {app,title:words,when:tomorrow?'tomorrow':'today',source:'day',reason:'From your day'};
+  });
+}
+// The hero: a leading figure ("29 km") counts up; any other title is shown as it is.
+export function heroOf(facts) {
+  if (!facts?.title) return null;
+  const m=/^(\d{1,6}(?:[.,]\d{1,2})?)(\s?\S.*)?$/.exec(facts.title.trim());
+  return {chip:facts.chip,title:facts.title,number:m?m[1]:'',unit:m?(m[2]||''):'',stats:facts.stats||[]};
+}
 export function dayPhase(now) {
   const h = new Date(now).getHours();
   return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
@@ -118,7 +146,7 @@ const whenOf = item => item.when || (item.app==='hive' ? 'week' : 'today');
 
 // Group the brief by when it matters, with one row per source and day. A ride
 // alert joins the ride it's about instead of standing beside it.
-const appOrder = ['fitness','weather','calendar','reminders','mail','markets','chats','hive'];
+const appOrder = ['fitness','weather','calendar','reminders','mail','markets','chats','hive','day','notifications'];
 export function arrangeBrief(items, phase, ranked = false) {
   const rows = items.map(item=>({...item,title:String(item.title||'').replace(/(?<!\.)\.$/,'')}));
   const top = ranked ? rows[0] : null;
@@ -128,6 +156,12 @@ export function arrangeBrief(items, phase, ranked = false) {
     Object.assign(ride,{watch:true,alert:alert.alert,window:alert.window,starter:alert.starter,date:alert.date,
       detail:[ride.detail,alert.detail].filter(Boolean).join(' · '),reason:alert.reason});
     rows.splice(rows.indexOf(alert),1);
+  }
+  for (const extra of rows.filter(i=>i.source==='day' && i.app==='weather')) {
+    const twin = rows.find(i=>i!==extra && i.source!=='day' && i.app==='weather' && whenOf(i)===whenOf(extra));
+    if (!twin) continue;
+    twin.detail = [twin.detail,extra.title].filter(Boolean).join(' · ');
+    rows.splice(rows.indexOf(extra),1);
   }
   const seen = new Set();
   const unique = rows.filter(i=>{
@@ -146,8 +180,12 @@ export function arrangeBrief(items, phase, ranked = false) {
 const sentence = text => { const t=String(text||'').trim(); return t && /[.!?]$/.test(t) ? t : t && t+'.'; };
 // A plain summary built only from the checked rows. It's shown at once, and
 // stays when Writing isn't installed or its summary fails the answer checks.
-export function briefLead(checked, phase) {
+export function briefLead(checked, phase, facts = null) {
   const items = arrangeBrief(checked, phase).flatMap(section=>section.items);
+  const hero = heroOf(facts);
+  const opening = hero ? sentence(hero.title + (hero.number && /^\s?(?:km|mi|miles?|h|min|m)\b/i.test(hero.unit) ? ' today' : '') +
+    (hero.stats[0] ? ', ' + hero.stats[0].label.toLowerCase() + ' ' + hero.stats[0].value.replace(/\s*[↑↓]$/,'') +
+      (hero.stats[0].tone==='up' ? ' and rising' : hero.stats[0].tone==='down' ? ' and falling' : '') : '')) : '';
   const focus = phase==='Evening' && items.some(i=>whenOf(i)==='tomorrow') ? 'tomorrow' : 'today';
   const pick = app => items.find(i=>i.app===app && whenOf(i)===focus && !i.compare);
   const parts = [];
@@ -160,6 +198,7 @@ export function briefLead(checked, phase) {
     const [place,condition] = weather.title.split(' · ');
     const temps = (weather.detail||'').split(' · ')[0];
     if (place && condition) parts.push(condition+' in '+place+' '+focus+(/°/.test(temps)?', '+temps:'')+'.');
+    else parts.push(sentence(weather.title));
   }
   if (fitness && !fitness.alert) parts.push(sentence((focus==='tomorrow'?'Tomorrow: ':'')+fitness.title));
   const calendar = pick('calendar');
@@ -167,13 +206,15 @@ export function briefLead(checked, phase) {
     sentence('First on the calendar: '+calendar.title));
   const others = items.filter(i=>i.watch && !['fitness','weather','calendar'].includes(i.app) && i.app!=='mail');
   if (others[0] && parts.length<3) parts.push(sentence(others[0].title));
-  if (!parts.length && items[0]) parts.push(sentence(items[0].title));
-  return parts.slice(0,3).join(' ');
+  if (!parts.length && !opening && items[0]) parts.push(sentence(items[0].title));
+  return [opening,...parts.slice(0,opening?2:3)].filter(Boolean).join(' ');
 }
 // One evidence line per row, for the written summary (see insightPrompt).
-export function briefEvidence(items, phase) {
-  return arrangeBrief(items, phase).flatMap(section=>section.items.filter(i=>i.app!=='mail').map(i=>
-    (names[i.app]||'InFlite')+' · '+section.heading+' '+[i.title,i.detail,i.alert].filter(Boolean).join(' · ')));
+export function briefEvidence(items, phase, facts = null) {
+  const hero = heroOf(facts);
+  return [...(hero ? ['Today · '+[hero.chip,hero.title,...hero.stats.map(x=>x.label+' '+x.value)].filter(Boolean).join(' · ')] : []),
+    ...arrangeBrief(items, phase).flatMap(section=>section.items.filter(i=>i.app!=='mail').map(i=>
+      (names[i.app]||'InFlite')+' · '+section.heading+' '+[i.title,i.detail,i.alert].filter(Boolean).join(' · ')))];
 }
 
 async function snapshot(data, owner) {
@@ -245,6 +286,8 @@ export function mountDayInsights(root, host) {
   let notice, noticeAt=0, noticeKey='', watched, pendingForecast, reviewOnOpen=false;
   let last, baseline, previous, model, store, flight, expanded=false, timer, requested=false;
   let lastCheck=0, previousRank='', previousChoice, written='', writtenKey='';
+  const shown={figure:'',lead:'',rows:''};
+  let aurora;
   function loadBaseline() {
     try {
       const value=JSON.parse(localStorage.getItem(storageKey));
@@ -263,6 +306,8 @@ export function mountDayInsights(root, host) {
   function clear() {
     stop();
     last=baseline=previous=previousChoice=null; written=writtenKey='';
+    Object.assign(shown,{figure:'',lead:'',rows:''});
+    merge(false);
     notice?.close(); notice=null; watched=pendingForecast=null; noticeAt=0; noticeKey=''; reviewOnOpen=false;
     lastCheck=0; requested=false; expanded=false; previousRank='';
     store?.clear();
@@ -270,100 +315,205 @@ export function mountDayInsights(root, host) {
     root.replaceChildren();
     root.hidden=true;
   }
+  // Today's top card joins the brief when it has nothing to tap (see day.js). It steps aside while the brief shows it.
+  function dayFacts() {
+    const today=root.closest('#today'), box=today?.querySelector('#top');
+    const facts=today?.dayTop;
+    return facts?.absorbable && box && !box.hidden && box.querySelector('.day-top') ? facts : null;
+  }
+  function merge(on) {
+    const box=root.closest('#today')?.querySelector('#top');
+    if (!box) return;
+    if (on) box.dataset.merged='1'; else delete box.dataset.merged;
+  }
+  // Motion plays once per new thing: a new figure counts up, a new summary's words arrive, rows rise in when opened.
+  const reduced=()=>matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function countUp(el,to,unit) {
+    const target=Number(to.replace(',','.')), places=(to.split(/[.,]/)[1]||'').length;
+    if (!Number.isFinite(target) || reduced()) return;
+    const start=performance.now(), span=900;
+    const step=time=>{
+      if (!el.isConnected) return;
+      const t=Math.min(1,(time-start)/span), eased=1-Math.pow(1-t,3);
+      el.textContent=(target*eased).toFixed(places).replace('.',to.includes(',')?',':'.');
+      if (t<1) requestAnimationFrame(step); else el.textContent=to;
+    };
+    el.textContent=(0).toFixed(places);
+    requestAnimationFrame(step);
+  }
+  function words(el,text,animate) {
+    if (!animate || reduced()) { el.textContent=text; return; }
+    el.classList.add('di-arrive');
+    text.split(/(\s+)/).forEach((part,index)=>{
+      if (/^\s+$/.test(part)) return el.append(part);
+      const span=element('span','di-word',part);
+      span.style.setProperty('--i',String(Math.min(index>>1,40)));
+      el.append(span);
+    });
+  }
+  function rowIcon(app) {
+    if (icons[app]) { const img=element('img','di-icon'); img.src=icons[app]; img.alt=''; img.width=26; img.height=26; return img; }
+    const glyph=element('span','di-icon di-glyph');
+    glyph.innerHTML=app==='notifications'?MOON:app==='reminders'?BELL:'';
+    if (!glyph.innerHTML) glyph.classList.add('di-dot');
+    return glyph;
+  }
   function paint(state='') {
     if (!active()) return;
     const old = root.contains(document.activeElement) ? [...root.querySelectorAll('button')].indexOf(document.activeElement) : -1;
     const phase = dayPhase(Date.now());
+    const facts = dayFacts(), hero = heroOf(facts), extra = dayFactItems(facts);
+    merge(!!facts);
+    root.dataset.phase = phase;
+    root.dataset.merged = String(!!facts);
+    if (flight) root.dataset.busy='true'; else delete root.dataset.busy;
+    // Hive's own rows wait for a tap. A collapsed merged card shows only what
+    // the day card showed by itself.
+    const open = expanded && !!(last || facts);
+    const items = [...(last?.items||[]),...extra];
+    const lead = last?.full ? last.written || briefLead(items,phase,facts) : facts ? briefLead(extra,phase,facts) : '';
     const primary = element('div','di-primary');
-    const icon = element('img');
+    const icon = element('img','di-hive');
     icon.src='/hive.svg'; icon.alt=''; icon.width=28; icon.height=28;
     const copy = element('span','di-copy');
-    const topic = expanded ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
-    const sub = last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
-    const headline = last && expanded ? (last.full ? phase+' brief' : 'For review') :
-      last?.items[0]?.thread ? 'Mail may need a reply' : last?.full ? last.written || last.lead : last?.items[0]?.title;
+    const topic = open && !facts ? 'Hive Local' : last && !last.full ? 'For review' : phase + ' brief';
+    const sub = facts ? ['Hive Local',last?clock(last.at):'',last?.partial?'Partial':'',state].filter(Boolean).join(' · ') :
+      last ? [topic,clock(last.at),last.partial?'Partial':'',state].filter(Boolean).join(' · ') : 'Hive Local';
+    const headline = facts ? (last && !last.full ? 'For review' : phase+' brief') :
+      last && open ? (last.full ? phase+' brief' : 'For review') :
+      last?.items[0]?.thread ? 'Mail may need a reply' : last?.full ? lead : last?.items[0]?.title;
     copy.append(element('span','di-label',sub),element('strong','',headline || state || phase+' brief'));
     const button=action('',()=>{
-      if (!last) {
+      if (!last && !facts) {
         if (flight) { stop(); paint(); return; }
         requested=true; expanded=true; refresh(true);
-      } else { expanded=!expanded; paint(); }
+      } else if (!last) { if (flight) stop(); else { requested=true; expanded=true; refresh(true); } paint(); }
+      else { expanded=!open; paint(); }
     },'di-main');
-    if (last) button.setAttribute('aria-expanded',String(expanded));
-    button.append(icon,copy,element('span','di-cta',last?(expanded?'Close':last.changed.length?last.changed.length+' changed':'Details'):flight?'Stop':'Brief me'));
+    if (last) button.setAttribute('aria-expanded',String(open));
+    button.append(icon,copy,element('span','di-cta',last?(open?'Close':last?.changed.length?last.changed.length+' changed':'Details'):facts?'':flight?'Stop':'Brief me'));
     primary.append(button);
-    root.replaceChildren(primary);
+    // One aurora element for the card's life, so its drift never restarts.
+    if (!aurora) { aurora=element('div','di-aurora'); aurora.setAttribute('aria-hidden','true'); }
+    root.replaceChildren(aurora,primary);
     root.hidden=false;
-    if (last && expanded) {
-      const panel = element('div','di-panel');
-      if (last.changed.length) panel.append(element('p','di-changes','Changed since your last visit · ' + last.changed.map(k=>names[k]).join(', ')));
-      if (last.full && (last.written || last.lead)) {
-        const lead = element('p','di-lead',last.written || last.lead);
-        lead.dataset.written = String(!!last.written);
-        panel.append(lead);
-        if (last.written) panel.append(element('p','di-source','Written on this device from the checked rows below'));
+    if (hero) {
+      const box=element('div','di-hero');
+      if (hero.chip) box.append(element('span','di-chip',hero.chip));
+      const figure=element('p','di-figure');
+      figure.setAttribute('aria-label',hero.title);
+      if (hero.number) {
+        const value=element('span','di-num',hero.number);
+        value.setAttribute('aria-hidden','true');
+        const unit=element('span','di-unit',hero.unit.trim());
+        unit.setAttribute('aria-hidden','true');
+        figure.append(value,unit);
+        if (shown.figure!==hero.title) countUp(value,hero.number);
+      } else figure.textContent=hero.title;
+      shown.figure=hero.title;
+      box.append(figure);
+      if (hero.stats.length) {
+        const stats=element('dl','di-stats');
+        for (const stat of hero.stats) {
+          const row=element('div');
+          if (stat.tone) row.dataset.tone=stat.tone;
+          row.append(element('dt','',stat.label),element('dd','',stat.value));
+          stats.append(row);
+        }
+        box.append(stats);
       }
-      const top = last.ranked ? last.items[0] : null;
-      for (const section of arrangeBrief(last.items, phase, last.ranked)) {
+      root.append(box);
+    }
+    if (lead && (facts || open && last?.full)) {
+      const para=element('p','di-lead');
+      para.dataset.written=String(!!last?.written);
+      words(para,lead,shown.lead!==lead && !!shown.lead);
+      shown.lead=lead;
+      root.append(para);
+      if (last?.written) root.append(element('p','di-source','Written on this device from the checked rows below'));
+    }
+    // (the day's card alone so far: an invitation to add what's next from the apps, written on this device)
+    if (facts && !last?.full) {
+      const ask=action('',()=>{ if (flight) { stop(); paint(); } else { requested=true; expanded=true; refresh(true); } },'di-ask');
+      ask.append(element('span','di-spark'),element('span','',flight?'Stop':phase==='Evening'?'Brief me on tomorrow':'Brief me on the rest of today'));
+      root.append(ask);
+    }
+    if (open || facts) {
+      const panel = element('div','di-panel');
+      const rows = open ? 'open' : 'day';
+      if (shown.rows!==rows) panel.classList.add('di-rise');
+      shown.rows=rows;
+      if (open && last?.changed.length) panel.append(element('p','di-changes','Changed since your last visit · ' + last.changed.map(k=>names[k]).join(', ')));
+      const top = last?.ranked ? last.items[0] : null;
+      let n=0;
+      for (const section of arrangeBrief(open ? items : extra, phase, open && !!last?.ranked)) {
         const group = element('section','di-section');
         group.dataset.when = section.key;
         group.append(element('h3','di-heading',section.heading));
         const list = element('div','di-list');
         for (const item of section.items) {
-          const target = action('',()=>{
-            if (!localAllowed(item.app)) return;
-            if (item.starter) {
-              if(item.date) {
-                const current=new Date();
-                const shift=Number(item.starter==="rideTomorrow");
-                current.setDate(current.getDate()+shift);
-                const key=[current.getFullYear(),String(current.getMonth()+1).padStart(2,"0"),String(current.getDate()).padStart(2,"0")].join("-");
-                if(key!==item.date || !localAllowed("rides"))return refresh(true);
-              }
-              stageStarter(last.marker,item.starter);
-              navigate("/hive/");
-            } else if (item.thread) navigate('/mail/#thread='+item.thread);
-            else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
-            else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
-            else openDaySource(item.app);
-          },'di-item');
+          let target;
+          if (item.source==='day') {
+            const app=item.app;
+            target = app==='day' || !localAllowed(app) ? element('div','di-item') : action('',()=>openDaySource(app),'di-item');
+          } else {
+            target = action('',()=>{
+              if (!localAllowed(item.app)) return;
+              if (item.starter) {
+                if(item.date) {
+                  const current=new Date();
+                  const shift=Number(item.starter==="rideTomorrow");
+                  current.setDate(current.getDate()+shift);
+                  const key=[current.getFullYear(),String(current.getMonth()+1).padStart(2,"0"),String(current.getDate()).padStart(2,"0")].join("-");
+                  if(key!==item.date || !localAllowed("rides"))return refresh(true);
+                }
+                stageStarter(last.marker,item.starter);
+                navigate("/hive/");
+              } else if (item.thread) navigate('/mail/#thread='+item.thread);
+              else if(item.compare && host.planRide && localAllowed('rides'))host.planRide();
+              else if (item.date) navigate('/'+item.app+'/#'+(item.app==='calendar'?'date':'day')+'='+item.date);
+              else openDaySource(item.app);
+            },'di-item');
+          }
           target.dataset.app = item.app;
+          target.style.setProperty('--i',String(n++));
           if (top && item.title===top.title && item.app===top.app) target.dataset.top = 'true';
-          const mark = element('span','di-mark');
-          mark.setAttribute('aria-hidden','true');
           const text = element('span','di-text');
-          text.append(element('span','di-label',[names[item.app],item.meta,target.dataset.top?'Priority':''].filter(Boolean).join(' · ')),
+          text.append(element('span','di-label',[names[item.app]||'Today',item.meta,target.dataset.top?'Priority':''].filter(Boolean).join(' · ')),
             element('span','di-title',item.title));
           if (item.detail) text.append(element('span','di-detail',item.detail));
           if (item.alert) text.append(element('span','di-alert',item.alert));
-          target.append(mark,text);
+          target.append(rowIcon(item.app),text);
           list.append(target);
         }
         group.append(list);
         panel.append(group);
       }
-      const footer = element('div','di-controls');
-      const rides = host.planRide && localAllowed('rides') && localAllowed('fitness');
-      if (!last.full) footer.append(action('Brief me',()=>{ if (!flight) { requested=true; refresh(true); } }));
-      else if (last.items.some(i=>i.compare)) footer.append(action('Compare departures',()=>openDaySource('rides')));
-      else if (!last.installed) footer.append(action('Set up Writing',()=>navigate('/#settings=hive-local')));
-      // One primary action per row: Plan a ride shares the footer when it's free.
-      if (rides && !footer.childElementCount) footer.append(action('Plan a ride',host.planRide,'di-plan'));
-      else if (rides) panel.append(action('Plan a ride',host.planRide,'di-plan'));
-      const tool = (title,icon,fn) => {
-        const button=action('',fn,'di-tool');
-        button.setAttribute('aria-label',title);
-        button.title=title;
-        button.append(host.icon(icon));
-        return button;
-      };
-      footer.append(tool(flight?'Stop':'Refresh',flight?'x':'refresh',()=>{ if (flight) { stop(); paint(); } else refresh(true); }),
-        tool('Settings','sliders',()=>navigate('/#settings=hive')));
-      panel.append(footer);
-      if (last.partial) panel.append(element('p','di-note','Some checks were unavailable. Open the source apps for full details.'));
-      if (last.items.some(i=>i.app==='mail')) panel.append(element('p','di-note','Ask Hive Local “Which emails need a reply?” to review starred conversations and prepare a draft.'));
+      if (open) {
+        const footer = element('div','di-controls');
+        const rides = host.planRide && localAllowed('rides') && localAllowed('fitness');
+        if (!last?.full && !facts) footer.append(action('Brief me',()=>{ if (!flight) { requested=true; refresh(true); } }));
+        else if (!last?.full) {}
+        else if (last.items.some(i=>i.compare)) footer.append(action('Compare departures',()=>openDaySource('rides')));
+        else if (!last.installed) footer.append(action('Set up Writing',()=>navigate('/#settings=hive-local')));
+        // One primary action per row: Plan a ride shares the footer when it's free.
+        if (rides && !footer.childElementCount) footer.append(action('Plan a ride',host.planRide,'di-plan'));
+        else if (rides) panel.append(action('Plan a ride',host.planRide,'di-plan'));
+        const tool = (title,icon,fn) => {
+          const button=action('',fn,'di-tool');
+          button.setAttribute('aria-label',title);
+          button.title=title;
+          button.append(host.icon(icon));
+          return button;
+        };
+        footer.append(tool(flight?'Stop':'Refresh',flight?'x':'refresh',()=>{ if (flight) { stop(); paint(); } else refresh(true); }),
+          tool('Settings','sliders',()=>navigate('/#settings=hive')));
+        panel.append(footer);
+        if (last?.partial) panel.append(element('p','di-note','Some checks were unavailable. Open the source apps for full details.'));
+        if (last?.items.some(i=>i.app==='mail')) panel.append(element('p','di-note','Ask Hive Local “Which emails need a reply?” to review starred conversations and prepare a draft.'));
+      }
       root.append(panel);
-    }
+    } else shown.rows='';
     if (old>=0) root.querySelectorAll('button')[old]?.focus({preventScroll:true});
   }
 
@@ -519,7 +669,8 @@ export function mountDayInsights(root, host) {
   // through the same answer review as chat; a rejected summary leaves the
   // plain one in place. The same rows reuse the last summary.
   async function writeLead(scope,phase,limits) {
-    const evidence=briefEvidence(last.items,phase);
+    const facts=dayFacts();
+    const evidence=briefEvidence([...last.items,...dayFactItems(facts)],phase,facts);
     const key=JSON.stringify([phase,evidence]);
     if (key===writtenKey) { last.written=written; return; }
     const {insightPrompt}=await import('./local-data.js');
@@ -574,7 +725,7 @@ export function mountDayInsights(root, host) {
   }
   const enter = ()=>{
     if (!active()) {
-      stop(); root.hidden=true; root.replaceChildren();
+      stop(); root.hidden=true; root.replaceChildren(); merge(false);
       last=null; lastCheck=0; baseline=previous || undefined; requested=false; expanded=false;
       if (canCheck()) timer=setTimeout(()=>refresh(),30000);
       return;
@@ -596,6 +747,8 @@ export function mountDayInsights(root, host) {
     update=setTimeout(()=>{if(active() && last?.full)refresh(false,true)},350);
   };
   for(const name of ['inflite:reminders-change','inflite:organise-change'])window.addEventListener(name,changed,{signal});
+  // Today's top card changed (a new phase, a finished ride): show its facts here, or give the card back.
+  window.addEventListener('inflite:day-top',()=>{ if (active() && !root.hidden) paint(); else merge(false); },{signal});
   signal.addEventListener('abort',()=>clearTimeout(update),{once:true});
   const reset = ()=>{ clear(); enter(); };
   const off=host.onRoute(enter);
