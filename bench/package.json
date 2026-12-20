@@ -1,0 +1,7 @@
+{
+  "name": "inflite-bench",
+  "private": true,
+  "type": "module",
+  "description": "Rust pilot benchmarks (docs/superpowers/plans/2026-12-20-rust-pilot.md)",
+  "devDependencies": { "autocannon": "8.0.0" }
+}

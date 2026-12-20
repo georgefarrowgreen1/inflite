@@ -1,0 +1,408 @@
+{
+ "machine": {
+  "cpus": 4,
+  "model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "node": "v22.23.5"
+ },
+ "cases": 30,
+ "rounds": 30,
+ "warmup": 5,
+ "functions": {
+  "indexedWaypoints": {
+   "cases": 30,
+   "inputs": "corridors per call: median 11, max 20",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 231.80300000058196,
+     "p99_us": 1808.5020000007717,
+     "mean_us": 249.71876555553422,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 103.36899999947491,
+     "p99_us": 311.0900000001493,
+     "mean_us": 115.09343777778969,
+     "ratio_to_js": 0.5540766491812764
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 97.96999999980471,
+     "p99_us": 300.5570000004809,
+     "mean_us": 104.2289722222065,
+     "ratio_to_js": 0.5306499333531145
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 104.71500000039669,
+     "p99_us": 305.41900000025635,
+     "mean_us": 110.86760888890647,
+     "ratio_to_js": 0.5861670390916371
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 84.23000000038883,
+     "p99_us": 251.78500000038184,
+     "mean_us": 94.50616111113153,
+     "ratio_to_js": 0.5234268657544191
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 53.51482608697868,
+     "p99_us": 176.3632727272786,
+     "mean_us": 56.965422983103224,
+     "ratio_to_js": 0.22027203378336638
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 45.116590909070844,
+     "p99_us": 157.29309090908248,
+     "mean_us": 50.37212614889211,
+     "ratio_to_js": 0.18169192907639253
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 52.374468888888885,
+     "median_us": 49.169000000000004,
+     "p99_us": 164.193
+    }
+   }
+  },
+  "networkWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 2194, max 22079",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2459.3089999998483,
+     "p99_us": 15109.432999997807,
+     "mean_us": 4348.859191111112,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1020.4439999979513,
+     "p99_us": 7333.1339999967895,
+     "mean_us": 1885.6348366665586,
+     "ratio_to_js": 0.393915209597802
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 721.5890000006766,
+     "p99_us": 3987.993999999162,
+     "mean_us": 1200.5958755555444,
+     "ratio_to_js": 0.28535407427718373
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1911.4640000007057,
+     "p99_us": 17310.427000000345,
+     "mean_us": 4108.741464444432,
+     "ratio_to_js": 0.8519424259601592
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2297.4649999996473,
+     "p99_us": 18620.499000000564,
+     "mean_us": 4921.537128888824,
+     "ratio_to_js": 1.032832887561458
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 625.5743333337401,
+     "p99_us": 5820.170999999391,
+     "mean_us": 1367.855212097543,
+     "ratio_to_js": 0.25797827186799693
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 379.5993333333172,
+     "p99_us": 2358.533000002353,
+     "mean_us": 743.3532730499194,
+     "ratio_to_js": 0.15410942265719793
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 518.8375755555555,
+     "median_us": 290.273,
+     "p99_us": 2033.695
+    }
+   }
+  },
+  "excursionWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 1173, max 4898",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 131.35300000067218,
+     "p99_us": 652.5720000026922,
+     "mean_us": 193.25053111110012,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 222.19500000210246,
+     "p99_us": 2954.2900000014924,
+     "mean_us": 344.29279888895627,
+     "ratio_to_js": 1.6769622639760577
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 130.78700000187382,
+     "p99_us": 731.0749999996915,
+     "mean_us": 183.17831222225828,
+     "ratio_to_js": 1.0578912915548666
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 663.1239999987883,
+     "p99_us": 4080.8319999996456,
+     "mean_us": 1004.1092633333551,
+     "ratio_to_js": 5.583725559724137
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 811.4930000010645,
+     "p99_us": 4773.832000002585,
+     "mean_us": 1204.268517777786,
+     "ratio_to_js": 6.846480335584907
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 198.84058536591488,
+     "p99_us": 1032.051666666828,
+     "mean_us": 281.2797407632706,
+     "ratio_to_js": 1.153003165463191
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 61.76275609757839,
+     "p99_us": 325.4541111111596,
+     "mean_us": 95.3913349636352,
+     "ratio_to_js": 0.4102639382347301
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 61.18956666666666,
+     "median_us": 49.153999999999996,
+     "p99_us": 207.726
+    }
+   }
+  },
+  "terrainWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 1365, max 4008",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.5009999988251366,
+     "p99_us": 496.94199999794364,
+     "mean_us": 76.7817055556063,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.5590000002703164,
+     "p99_us": 786.9989999999234,
+     "mean_us": 111.25817999995989,
+     "ratio_to_js": 1.0728082838036648
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1.3189999990572687,
+     "p99_us": 434.02599999899394,
+     "mean_us": 59.67700555551144,
+     "ratio_to_js": 0.7646740412546109
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 526.9520000001648,
+     "p99_us": 2250.3840000026685,
+     "mean_us": 668.6381033333683,
+     "ratio_to_js": 68.34134176676761
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 725.5179999992833,
+     "p99_us": 3139.1589999984717,
+     "mean_us": 876.1571822222081,
+     "ratio_to_js": 95.36347526484539
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 0.019415236788839562,
+     "p99_us": 780.8389285715488,
+     "mean_us": 102.4136277031605,
+     "ratio_to_js": 0.12438801282947824
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 0.02203740562897298,
+     "p99_us": 332.94285714276026,
+     "mean_us": 45.2661989521082,
+     "ratio_to_js": 0.08998169798269309
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 23.531609999999993,
+     "median_us": 0.026000000000000002,
+     "p99_us": 149.42
+    }
+   }
+  },
+  "connectorWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 6263, max 37678",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1413.710999993782,
+     "p99_us": 7184.014999998908,
+     "mean_us": 1861.4171766664458,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2022.1759999985807,
+     "p99_us": 9829.391999999643,
+     "mean_us": 2637.8573522223464,
+     "ratio_to_js": 1.403502373825992
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 1011.9620000041323,
+     "p99_us": 4564.979000002495,
+     "mean_us": 1261.733663333377,
+     "ratio_to_js": 0.7359240583426504
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 4231.1550000013085,
+     "p99_us": 21427.516999996442,
+     "mean_us": 5472.546837777833,
+     "ratio_to_js": 3.2546809823730958
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 5220.522999996319,
+     "p99_us": 26780.226999995648,
+     "mean_us": 6940.521448888788,
+     "ratio_to_js": 4.2700147311151175
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 2036.675749999631,
+     "p99_us": 9378.1780000063,
+     "mean_us": 2509.255948186374,
+     "ratio_to_js": 1.2071419372968948
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 854.0597499995783,
+     "p99_us": 5329.197000006388,
+     "mean_us": 1125.112833291016,
+     "ratio_to_js": 0.5197188263154419
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 630.5035033333331,
+     "median_us": 581.6089999999999,
+     "p99_us": 1910.603
+    }
+   }
+  },
+  "junctionWaypoints": {
+   "cases": 30,
+   "inputs": "route points per call: median 4856, max 33623",
+   "variants": {
+    "js": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 2403.319000004558,
+     "p99_us": 2748225.9039999917,
+     "mean_us": 98347.6005366656,
+     "ratio_to_js": 1
+    },
+    "rs-flat": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 831.956000009086,
+     "p99_us": 869277.8229999822,
+     "mean_us": 34256.26005777825,
+     "ratio_to_js": 0.9312545887475677
+    },
+    "rs-flat-fdlibm": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 761.5749999822583,
+     "p99_us": 900305.5249999743,
+     "mean_us": 33009.71396110976,
+     "ratio_to_js": 0.7768544376121651
+    },
+    "rs-serde": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 3589.3270000233315,
+     "p99_us": 903865.1020000107,
+     "mean_us": 36902.917612223035,
+     "ratio_to_js": 2.661499029082763
+    },
+    "rs-json": {
+     "identical": 30,
+     "calls": 900,
+     "median_us": 4250.759999995353,
+     "p99_us": 909135.6139999698,
+     "mean_us": 38020.68894555686,
+     "ratio_to_js": 3.6004164144221686
+    },
+    "wasm-loop": {
+     "calls": 210,
+     "median_us": 355.93100000793737,
+     "p99_us": 843047.0330000389,
+     "mean_us": 31803.369519383785,
+     "ratio_to_js": 0.09931420243867778
+    },
+    "wasm-loop-fdlibm": {
+     "calls": 210,
+     "median_us": 201.57850001123734,
+     "p99_us": 846782.0589999901,
+     "mean_us": 30862.278567347326,
+     "ratio_to_js": 0.08180462878601838
+    },
+    "native": {
+     "calls": 900,
+     "mean_us": 13255.285315555557,
+     "median_us": 148.28300000000002,
+     "p99_us": 335983.961
+    }
+   }
+  }
+ }
+}
