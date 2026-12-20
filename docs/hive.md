@@ -1,5 +1,15 @@
 # Hive workspace and deployment
 
+## Hive 8.5.1: a new home
+
+- **Questions first.** The home screen is the questions and nothing above them: no greeting or emblem. The column sits low, over the composer, where a thumb reaches it.
+- **Suggestions in the header.** In the InFlite shell, Suggestions is a header button (✦, between search and Hive tools) while the home screen shows, in the place of New conversation, which the home screen already is; New conversation comes back once a conversation has messages. Standalone, Suggestions stays above the questions.
+- **Questions you can read.** The three starters stay one grouped card, and each row now shows the question it puts in the composer under its name ("Review my inbox" › "Do I have any emails that need attention?"). On a wide screen they sit side by side.
+- **Places, not questions.** Routines, Memory and History share one bar under the card, in equal parts on a phone (and only as wide as they need on a wide screen), so they read as navigation and stay legible over a wallpaper.
+- **Suggestions** open as a wrap of chips instead of a grid of rows.
+- **Composer.** One focus ring around the composer instead of a second ring inside it; Send is a round up-arrow button (its name, "Send", stays for screen readers), green when there is something to send and grey until then, while Set up and Plan ride stay words; the hint under the draft starts with a small Hive marker and lists the apps it reads as "Fitness, Calendar and Weather" instead of "Fitness and Calendar and Weather".
+- **Answers.** An answer's header says "On this device" in quiet type instead of a green "Local" tag ("Partial answer, on this device" when cut short), and the actions under it read as one row.
+
 ## Hive 8.4.1: Hive, steadier on a phone
 
 - **One name.** The interface calls the on-device assistant **Hive** everywhere. Messages that pointed at "Hive Local" now point at **Hive settings** (the sheet Settings › Hive opens), and its entry in Settings is **On this device**.

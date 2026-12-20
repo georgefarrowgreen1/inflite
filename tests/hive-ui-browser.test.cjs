@@ -60,7 +60,8 @@ function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
         actions.replaceChildren(...value.acts.map(action => {
           const button = document.createElement('button');
           button.setAttribute('aria-label', action.label);
-          button.textContent = ({ search: '⌕', plus: '+', more: '…' })[action.icon] || action.label;
+          button.dataset.act = action.icon;
+          button.textContent = ({ search: '⌕', plus: '+', more: '…', sparkle: '✦' })[action.icon] || action.label;
           if (action.label === 'Hive tools') button.id = 'fixture-hive-tools';
           button.onclick = action.run;
           return button;
@@ -1134,21 +1135,27 @@ test('follow-through project briefs show the available baseline and use the late
   } finally { await t.close(); }
 });
 
-test('mobile Hive keeps its welcome controls in one row and shows useful starters without opening Suggestions', async () => {
+test('mobile Hive puts Suggestions in the header row and shows useful starters without opening it', async () => {
   const t = await open({ native: true, shellLayout: true, wallpaper: true, mobile: true, width: 390, height: 844 });
   try {
     const { page } = t;
-    const welcome = page.locator('.welcome'), suggestions = welcome.getByRole('button', { name: 'Suggestions' });
+    const welcome = page.locator('.welcome'), header = page.locator('#fixture-hive-actions');
+    const suggestions = header.getByRole('button', { name: 'Suggestions' });
     const starters = welcome.locator('[data-starter]');
+    await suggestions.waitFor();
+    assert.equal(await header.getByRole('button', { name: 'New conversation' }).count(), 0, 'the home screen is already a new conversation');
     assert.equal(await suggestions.getAttribute('aria-expanded'), 'false');
+    assert.equal(await welcome.locator('.suggestions-toggle').count(), 0);
+    assert.equal(await welcome.locator('.welcome-bar').isVisible(), false);
     assert.equal(await welcome.locator('.mode-caption, .starter small, h2').count(), 0);
     const extras = welcome.locator('#hive-more');
     assert.equal(await extras.isVisible(), false);
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
-    const bounds = await welcome.locator('.welcome-bar').boundingBox();
-    assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the controls take one touch target');
+    await t.screenshot('hive-native-home-390');
     await suggestions.click();
     assert.equal(await extras.isVisible(), true);
+    assert.equal(await suggestions.getAttribute('aria-expanded'), 'true');
+    await t.screenshot('hive-native-suggestions-390');
     await extras.getByRole('button', {name: 'Set a reminder'}).focus();
     await page.keyboard.press('Escape');
     assert.equal(await extras.isVisible(), false);
@@ -1158,8 +1165,7 @@ test('mobile Hive keeps its welcome controls in one row and shows useful starter
     await page.keyboard.press('Enter');
     assert.equal(await suggestions.getAttribute('aria-expanded'), 'true');
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
-    await page.keyboard.press('Tab');
-    assert.ok(await starters.first().evaluate(button => button === document.activeElement));
+    await starters.first().focus();
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('#prompt').inputValue(), await starters.first().getAttribute('data-starter'));
     assert.ok(await page.locator('#prompt').evaluate(prompt => prompt === document.activeElement));
@@ -1425,7 +1431,14 @@ for (const next of ['', 'A newer idea']) test('Hive Local recovery protects a ru
       assert.match(await p.locator('[data-device]').innerText(),/Late output/);
       assert.equal(await p.locator('#prompt').inputValue(),next);
     }
-    await p.getByRole('button',{name:'New conversation',exact:true}).first().click();
+    // The home screen is already a new conversation: its header offers
+    // Suggestions there, so the restored draft is cleared by hand.
+    if (next) await p.getByRole('button',{name:'New conversation',exact:true}).first().click();
+    else {
+      assert.equal(await p.getByRole('button',{name:'New conversation',exact:true}).count(),0);
+      await p.locator('#prompt').fill('');
+      await p.evaluate(()=>window.fixtureHiveFlush());
+    }
     await reloadHive(p);
     assert.equal(await p.locator('#prompt').inputValue(),'');
     assert.equal(await p.locator('[data-device]').count(),0);
@@ -1897,10 +1910,11 @@ for (const width of [320,390,1280]) test('Hive Local chats inline with no mode s
     assert.equal(await send.innerText(),'Send');
     await prompt.fill('');
     const geometry=await p.evaluate(()=>{
-      const bar=document.querySelector('.welcome .welcome-bar').getBoundingClientRect();
-      return {right:bar.right, h:bar.height};
+      const card=document.querySelector('.welcome .starter-grid').getBoundingClientRect();
+      const toggle=document.querySelector('#fixture-hive-actions [aria-label="Suggestions"]');
+      return {right:card.right, header:!!toggle, inPage:!!document.querySelector('.welcome .suggestions-toggle')};
     });
-    assert.ok(geometry.right<=width+1 && geometry.h>=44,JSON.stringify(geometry));
+    assert.ok(geometry.right<=width+1 && geometry.header && !geometry.inPage,JSON.stringify(geometry));
     if(width<600) assert.ok((await p.locator('#composer').boundingBox()).height <= 56);
     if(process.env.WEB_UI_BROWSER!=='webkit') await t.screenshot('chat-mode-'+width);
     await prompt.fill('What does a rain cloud look like?');

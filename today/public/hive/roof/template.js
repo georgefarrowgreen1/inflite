@@ -38,7 +38,7 @@ const historyToggle = `<button class="history-toggle" type="button" aria-label="
 const starter = (icon, title, prompt) => `
   <button type="button" class="starter" data-starter="${prompt}" aria-label="${title}">
     <span class="starter-icon icon-${icon}">${glyph(icon)}</span>
-    <span class="starter-label">${title}</span>${glyph("enter")}
+    <span class="starter-text"><span class="starter-label">${title}</span><span class="starter-prompt" aria-hidden="true">${prompt}</span></span>${glyph("enter")}
   </button>`;
 const shortcut = (icon,title,prompt) => `<button type="button" class="quick-prompt" data-prompt="${prompt}">${glyph(icon)}${title}</button>`;
 
@@ -70,7 +70,7 @@ export function hiveMarkup() {
   <div class="composer-bottom"><div class="composer-controls">
     <button id="composer-options" type="button" class="quiet-button composer-options" data-open="local" aria-haspopup="dialog" aria-label="On-device tools">${glyph("plus")}<span id="composer-context-label">Tools</span></button>
     <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
-  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button" disabled>Send</button></div></div>
+  </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button send-arrow" disabled>${glyph("up")}<span class="sr-only">Send</span></button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p></div>
 </form></main>
 </div>
@@ -86,22 +86,6 @@ export function hiveMarkup() {
       <button type="button" class="suggestions-toggle" aria-expanded="false" aria-controls="hive-more">${glyph("spark")}Suggestions${glyph("chevron")}</button>
     </div>
     <div class="welcome-stage">
-      <div class="welcome-heading">
-        <div class="hive-emblem" aria-hidden="true">
-          <svg viewBox="0 0 128 112" fill="none" focusable="false">
-            <defs>
-              <linearGradient id="hive-silk" x1="21" y1="22" x2="104" y2="93" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#d2c6ff"/><stop offset=".33" stop-color="#a28cf9"/><stop offset=".67" stop-color="#7556de"/><stop offset="1" stop-color="#cebaff"/>
-              </linearGradient>
-              <radialGradient id="hive-amber" cx=".72" cy=".32" r=".75"><stop stop-color="#fffbd1"/><stop offset=".5" stop-color="#ffda78"/><stop offset="1" stop-color="#ffa946"/></radialGradient>
-            </defs>
-            <path d="M44 22H81Q86 22 89 27L105 54Q108 59 105 64L89 91Q86 96 81 96H44Q39 96 36 91L20 64Q17 59 20 54L36 27Q39 22 44 22Z" stroke="url(#hive-silk)" stroke-width="11"/>
-            <path d="M44 17H81Q89 17 93 24L109 52M24 56 40 29Q42 26 46 26H73M86 88 101 62" stroke="#fff" stroke-opacity=".52" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="94" cy="25" r="17" fill="url(#hive-amber)"/>
-            <path d="M78 22H81Q86 22 89 27L97 40" stroke="#fff" stroke-opacity=".55" stroke-width="10"/>
-          </svg>
-        </div>
-      </div>
       <div id="hive-starters" class="starter-grid ifl-list" role="group" aria-label="Start a conversation">
         ${starter("sun","Today’s brief","Brief me on today")}
         ${starter("mail","Review my inbox","Do I have any emails that need attention?")}

@@ -1869,7 +1869,16 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .local-source img { width: 19px; height: 19px; border-radius: 24%; }
 .hive-app .message-actions .local-source + button { color: var(--hive-text); min-height: 44px; }
 .hive-app .turn[data-device] .message-heading .message-status { color: var(--hive-muted); }
-.hive-app .turn[data-device] .message-heading .message-status[data-status="completed"] { color: var(--hive-accent); }
+.hive-app .turn[data-device] .message-heading .message-status:is([data-status="completed"], [data-status="partial"]) {
+  padding-inline: 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--hive-muted);
+  font-size: 13px;
+  font-weight: 560;
+}
+.hive-app .turn[data-device] .message-heading .assistant-label + .message-status { margin-inline-start: 2px; }
 
 /* A single group in the Local conversation. Each row opens its source. */
 .hive-app .day-brief { max-width: 34rem; }
@@ -2195,30 +2204,28 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 .hive-app .suggestions-toggle .hive-glyph:first-child { color: var(--hive-accent); width: 17px; height: 17px; }
 .hive-app .suggestions-toggle .hive-glyph:last-child { width: 13px; height: 13px; transform: rotate(90deg); }
 .hive-app .suggestions-toggle[aria-expanded=true] .hive-glyph:last-child { transform: rotate(-90deg); }
+/* Hive's home: three questions and a quiet way to more. The column sits
+   low, over the composer, where a thumb reaches it. */
 .hive-app .messages:has(.welcome) { padding: 0; scrollbar-gutter: auto; }
+.hive-app { --hive-silk: #a28cf9; }
 .hive-app .welcome {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   margin: 0 auto;
   min-height: 100%;
   max-width: var(--hive-column);
 }
+.hive-app .welcome-bar { justify-content: flex-end; }
+.hive-app .welcome-bar .history-toggle { margin-right: auto; }
 .hive-app .welcome-stage {
   display: grid;
-  width: min(100%, 820px);
-  margin: auto;
-  gap: 14px;
-  padding-block: clamp(14px, 3vh, 32px);
+  width: 100%;
+  margin: 0 auto;
+  gap: 12px;
+  padding-block: clamp(12px, 3vh, 28px) clamp(10px, 2.5vh, 22px);
 }
-.hive-app .welcome-heading {
-  display: grid;
-  text-align: center;
-  justify-items: center;
-  gap: 7px;
-  margin-bottom: 14px;
-}
-.hive-app .hive-emblem { width: clamp(76px, 12cqi, 106px); }
-.hive-app .hive-emblem svg { display: block; width: 100%; filter: drop-shadow(0 5px 12px #916af248); }
+/* The three questions: one grouped card, each row names the question it asks. */
 .hive-app .starter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2227,63 +2234,128 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 }
 .hive-app .starter {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: 22px;
   padding: 16px;
   border: 0;
-  border-radius: var(--hive-row-radius);
+  border-radius: calc(var(--hive-group-radius) - 6px);
   background: transparent;
   text-align: left;
   color: var(--hive-text);
+  transition: background-color .15s ease;
 }
 .hive-app .starter:not([hidden]) + .starter::before {
   content: "";
   position: absolute;
-  inset: 12px auto 12px -4px;
+  inset: 14px auto 14px -4px;
   background: var(--hive-line);
   width: 1px;
 }
 .hive-app .starter-icon {
-  --tint: #9082ff;
+  --tint: var(--hive-silk);
   display: grid;
   place-items: center;
   flex: none;
   width: 42px;
   height: 42px;
-  border-radius: 14px;
-  color: color-mix(in srgb, var(--tint) 70%, var(--hive-text));
-  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  border-radius: 13px;
+  color: color-mix(in srgb, var(--tint) 78%, var(--hive-text));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tint) 30%, transparent), color-mix(in srgb, var(--tint) 10%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 24%, transparent);
 }
 .hive-app .icon-sun { --tint: #ffa31e; }
 .hive-app :is(.icon-mail, .icon-doc) { --tint: #418fff; }
 .hive-app :is(.icon-clock, .icon-bike) { --tint: #fa6946; }
-.hive-app .starter-icon .hive-glyph { width: 23px; height: 23px; }
-.hive-app .starter-label { font-size: 16px; font-weight: 620; letter-spacing: -.018em; }
-.hive-app .starter > .hive-glyph {
+.hive-app .starter-icon .hive-glyph { width: 22px; height: 22px; }
+.hive-app .starter-text { display: grid; gap: 3px; min-width: 0; width: 100%; }
+.hive-app .starter-label { font-size: 16px; font-weight: 650; line-height: 1.25; letter-spacing: -.018em; }
+.hive-app .starter-prompt {
+  overflow: hidden;
   color: var(--hive-muted);
+  font-size: 14px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hive-app .starter > .hive-glyph {
   position: absolute;
-  top: 17px;
+  top: 18px;
   right: 16px;
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
+  color: var(--hive-muted);
+  transition: transform .2s ease, color .2s ease;
 }
-.hive-app .welcome-actions, .hive-app .more-prompts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+
+/* Routines, Memory and History: places, not questions, so they read as links. */
+.hive-app .welcome-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  border: 1px solid var(--hive-border);
+  border-radius: var(--hive-group-radius);
+  background: var(--hive-panel);
+  box-shadow: var(--hive-inset-shadow);
+}
+html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.hive-app .welcome .welcome-actions button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-}
-.hive-app .welcome-actions button, .hive-app .more-prompts .quick-prompt {
+  gap: 7px;
+  min-width: 0;
   min-height: 44px;
-  background: var(--hive-control);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: calc(var(--hive-group-radius) - 4px);
+  background: transparent;
+  box-shadow: none;
   color: var(--hive-text);
   font-size: 14px;
-  padding-inline: 12px;
-  gap: 7px;
+  font-weight: 560;
+  white-space: nowrap;
 }
-.hive-app .quick-prompt .hive-glyph { width: 17px; height: 17px; }
+.hive-app .welcome-actions .hive-glyph { flex: none; width: 17px; height: 17px; color: var(--hive-silk); }
+.hive-app .welcome .welcome-actions button:not([hidden]) ~ button::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px -1px;
+  width: 1px;
+  background: var(--hive-line);
+}
+
+/* More questions open as a wrap of chips under the card. */
+.hive-app .more-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0;
+}
+.hive-app .more-prompts .quick-prompt {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 14px 6px 11px;
+  gap: 7px;
+  border: 1px solid var(--hive-border);
+  border-radius: var(--hive-pill-radius);
+  background: var(--hive-panel);
+  box-shadow: var(--hive-inset-shadow);
+  color: var(--hive-text);
+  font-size: 14px;
+  font-weight: 560;
+  text-align: left;
+}
+.hive-app .more-prompts .quick-prompt .hive-glyph { flex: none; width: 16px; height: 16px; color: var(--hive-silk); }
 /* Keep the mode switch and close control in reach on short screens. */
 .hive-app .welcome:has(.more-prompts:not([hidden])) { height: 100%; }
 .hive-app .welcome:has(.more-prompts:not([hidden])) .welcome-stage {
@@ -2293,88 +2365,76 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
   grid-auto-rows: max-content;
 }
 .hive-app .welcome-stage button:focus-visible { outline-offset: -3px; }
-.hive-app .welcome:has(.more-prompts:not([hidden])) .welcome-heading { display: none; }
-.hive-app .more-prompts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr));
-  gap: 2px;
-  padding: 5px;
-  background: var(--hive-panel);
-  border: 1px solid var(--hive-border);
-  border-radius: var(--hive-group-radius);
-  box-shadow: var(--hive-inset-shadow);
-}
-.hive-app .more-prompts .quick-prompt {
-  justify-content: flex-start;
-  border-radius: var(--hive-row-radius);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-.hive-app .more-prompts .quick-prompt .hive-glyph { flex: none; color: var(--hive-muted); }
 @media (hover: hover) {
   .hive-app .starter:hover, .hive-app .welcome button.quick-prompt:hover,
   .hive-app .history-toggle:hover, .hive-app .suggestions-toggle:hover,
   .hive-app #sidebar-slot #new-chat:hover {
-    background: color-mix(in srgb, var(--hive-accent) 10%, var(--hive-panel));
+    background: color-mix(in srgb, var(--hive-silk) 12%, var(--hive-panel));
   }
+  .hive-app .welcome .welcome-actions button:hover { color: var(--hive-text); background: var(--hive-control); }
+  .hive-app .starter:hover > .hive-glyph { color: var(--hive-text); transform: translate(2px, -2px); }
 }
 .hive-app .starter:active { background: var(--hive-field); }
+
+
 @media (min-width: 721px) {
   .hive-app:not(.ifl-in-pane) .welcome [data-history] { display: none; }
 }
 @media (max-width:720px) {
   .hive-app .history-toggle { display: none; }
 }
+.hive-app .welcome-bar + .welcome-stage { padding-top: 6px; }
+/* In the shell, Suggestions is in the header: the bar keeps only the history toggle. */
+@media (max-width:720px) { .hive-app.hive-native .welcome-bar { display: none; } }
+.hive-app.hive-native.ifl-in-pane .welcome-bar { display: none; }
 .hive-app.ifl-in-pane .history-toggle { display: none; }
+@container hive-chat (min-width: 680px) {
+  .hive-app .welcome-actions { justify-self: start; grid-auto-columns: max-content; }
+  .hive-app .welcome .welcome-actions button { padding-inline: 18px; }
+}
 @container hive-chat (max-width: 679px) {
-  .hive-app .welcome-stage { width: min(100%, 494px); gap: 10px; }
-  .hive-app .welcome-heading { margin-bottom: 10px; }
+  .hive-app .welcome-stage { width: min(100%, 520px); gap: 10px; }
   .hive-app .starter-grid { grid-template-columns: minmax(0, 1fr); padding: 4px; gap: 0; }
-  .hive-app .starter { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; min-height: 58px; }
-  .hive-app .starter:not([hidden]) + .starter::before { inset: 0 12px auto 62px; width: auto; height: 1px; }
-  .hive-app .starter > .hive-glyph { position: static; margin-left: auto; flex: none; }
-  .hive-app .starter-icon { width: 38px; height: 38px; border-radius: 12px; }
-  .hive-app .starter-label { font-size: 15px; line-height: 1.3; }
-  .hive-app .welcome-actions button { font-size: 13px; padding-inline: 10px; gap: 5px; }
+  .hive-app .starter {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 13px;
+    padding: 10px 12px;
+    min-height: 62px;
+  }
+  .hive-app .starter:not([hidden]) + .starter::before { inset: 0 12px auto 67px; width: auto; height: 1px; }
+  .hive-app .starter > .hive-glyph { position: static; }
+  .hive-app .starter-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .hive-app .starter-label { font-size: 16px; }
+  .hive-app .starter-prompt { font-size: 13.5px; }
+  .hive-app .welcome .welcome-actions button { font-size: 13.5px; gap: 6px; }
 
   .hive-app .welcome-bar { gap: 6px; }
-  .hive-app .welcome-bar .suggestions-toggle { order: -1; }
-  .hive-app .welcome-bar .history-toggle { order: -2; }
-  .hive-app .suggestions-toggle { font-size: 13px; gap: 5px; padding: 6px 9px; }
+  .hive-app .suggestions-toggle { font-size: 13px; gap: 5px; padding: 6px 11px; }
 }
 @container hive-chat (max-width: 520px) {
-  .hive-app .more-prompts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hive-app .more-prompts .quick-prompt { padding-inline: 8px; font-size: 13px; }
-  .hive-app .welcome:has(.more-prompts:not([hidden])) .welcome-stage { padding-block: 8px; gap: 6px; }
-  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter { padding-block: 5px; min-height: 44px; }
+  .hive-app .more-prompts { gap: 6px; }
+  .hive-app .more-prompts .quick-prompt { padding-inline: 9px 12px; font-size: 13px; }
+  .hive-app .welcome:has(.more-prompts:not([hidden])) .welcome-stage { padding-block: 8px; gap: 8px; }
+  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter { padding-block: 5px; min-height: 48px; }
+  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter-prompt { display: none; }
   .hive-app .welcome:has(.more-prompts:not([hidden])) .starter-icon { width: 32px; height: 32px; }
-  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter-icon .hive-glyph { width: 20px; height: 20px; }
-  .hive-app .welcome[data-mode=local]:has(.more-prompts:not([hidden])) .welcome-actions .hive-glyph { display: none; }
+  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter-icon .hive-glyph { width: 19px; height: 19px; }
+  .hive-app .welcome:has(.more-prompts:not([hidden])) .starter:not([hidden]) + .starter::before { left: 57px; }
 }
 @container hive-chat (max-width: 349px) {
-  .hive-app .welcome[data-mode=local]:has(.more-prompts:not([hidden])) .welcome-actions { gap: 1px; }
-  .hive-app .welcome[data-mode=local]:has(.more-prompts:not([hidden])) .welcome-actions button {
-    font-size: 12px;
-    padding: 6px;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-  }
-  .hive-app .more-prompts .quick-prompt { font-size: 12px; padding-inline: 5px; }
+  .hive-app .welcome .welcome-actions button { font-size: 13px; padding-inline: 4px; }
+  .hive-app .more-prompts .quick-prompt { font-size: 12px; padding-inline: 8px 10px; }
   .hive-app .suggestions-toggle .hive-glyph:first-child,
   .hive-app .welcome-actions .hive-glyph { display: none; }
-
-  .hive-app .welcome-actions button { padding-inline: 8px; }
+  .hive-app .starter-prompt { display: none; }
 }
 @container hive-feed (max-height: 520px) {
-  .hive-app .welcome-stage { padding-block: 12px; gap: 8px; }
-  .hive-app .hive-emblem { width: 56px; margin-bottom: 0; }
-  .hive-app .welcome-heading { margin-bottom: 6px; }
+  .hive-app .welcome-stage { padding-block: 10px; gap: 8px; }
+  .hive-app .starter-prompt { display: none; }
+  .hive-app .starter { min-height: 52px; }
 }
 @container hive-feed (max-height: 452px) {
-  .hive-app .welcome-heading { display: none; }
   .hive-app .starter { padding-block: 7px; min-height: 48px; gap: 10px; }
 }
 @container hive-feed (max-height: 365px) {
@@ -2386,7 +2446,6 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 @container hive-feed (max-height: 222px) {
   .hive-app .welcome:has(.suggestions-toggle[aria-expanded=false]) .welcome-stage { display: none; }
 }
-.hive-app.hive-keyboard .welcome-heading, #in[data-hive-keyboard] .hive-app .welcome-heading { display: none; }
 
 /* The draft and primary controls share a single row. Hints and attachments
    take the full width only when populated. */
@@ -2409,6 +2468,48 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 }
 .hive-app .composer-assistance:not(:empty) { padding-inline: 8px; min-width: 0; }
 .hive-app .composer #prompt::placeholder { color: var(--hive-muted); opacity: 1; white-space: nowrap; text-overflow: ellipsis; }
+/* One ring around the composer while typing, not a second one inside it. */
+.hive-app .composer #prompt:focus-visible { outline: none; }
+.hive-app .conversation-main .composer:focus-within {
+  border-color: color-mix(in srgb, var(--hive-accent) 72%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hive-accent) 18%, transparent), var(--hive-glass-shadow);
+}
+.hive-app .composer-actions #send { font-weight: 650; padding-inline: 16px; }
+.hive-app .composer-actions #send:disabled { background: var(--hive-control); color: var(--hive-muted); opacity: 1; }
+.hive-app .composer-actions #send.send-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.hive-app .composer-actions #send.send-arrow .hive-glyph { width: 21px; height: 21px; stroke-width: 2.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .hive-app .composer-actions #send.send-arrow { transition: background-color .15s ease, color .15s ease, transform .12s ease; }
+  .hive-app .composer-actions #send.send-arrow:active:not(:disabled) { transform: scale(.92); }
+}
+.hive-app .composer #composer-hint {
+  margin: 2px 4px 3px;
+  color: var(--hive-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.hive-app .composer #composer-hint::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  background: var(--hive-silk);
+  vertical-align: middle;
+}
+@media (forced-colors: active) {
+  .hive-app .composer #prompt:focus-visible { outline: 2px solid CanvasText; }
+  .hive-app .composer #composer-hint::before { background: CanvasText; }
+}
 .hive-app .turn:last-child .message.assistant:last-child { margin-bottom: 0; }
 .hive-app .message.assistant .message-content { line-height: 1.55; }
 .hive-app .message.assistant .message-content > :is(p, ul, ol) { max-width: 78ch; }
@@ -2428,6 +2529,13 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 }
 .hive-app .jump-to-latest span { display: none; }
 .hive-app .message-actions button, .hive-app .local-reference button { scroll-margin-block: 50px; }
+/* Answer actions read as one quiet row under the answer, not scattered labels. */
+.hive-app .turn .message-actions { gap: 2px; margin-inline-start: -6px; }
+.hive-app .turn .message-actions > button:not(.local-source) {
+  padding-inline: 10px;
+  color: color-mix(in srgb, var(--hive-text) 72%, var(--hive-muted));
+  font-weight: 560;
+}
 .hive-app .local-action, .hive-app .local-references, .hive-app .day-brief {
   max-width: none;
   width: 100%;

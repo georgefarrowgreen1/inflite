@@ -476,11 +476,21 @@ function recoverLocal() {
 function reopenEditor() {
   if (editorDraft && !sheets.top() && !disposed && visible()) void showPanel("local");
 }
+// In the InFlite shell, Suggestions is a header button (it takes the place of
+// New conversation while the home screen shows); standalone, it is in the page.
+let welcomeShown = false, headerWelcome = false;
+const suggestionsToggle = () => fw ? globalThis.document?.querySelector?.('[data-act="sparkle"][aria-label="Suggestions"]') : root.querySelector(".suggestions-toggle");
 function expandSuggestions(expand) {
-  const toggle = root.querySelector(".suggestions-toggle");
-  if (!toggle) return;
-  toggle.setAttribute("aria-expanded", String(expand));
-  $("hive-more").hidden = !expand;
+  const more = $("hive-more");
+  if (!more) return;
+  more.hidden = !expand;
+  const toggle = suggestionsToggle();
+  toggle?.setAttribute("aria-expanded", String(expand));
+  toggle?.setAttribute("aria-controls", "hive-more");
+}
+function showWelcome(shown) {
+  welcomeShown = shown;
+  queueMicrotask(() => { if (headerWelcome !== welcomeShown) updateNativeHeader(); });
 }
 function clearLocalTurns(nextId) {
   stopPrivateWork();
@@ -540,7 +550,8 @@ function dayBriefElement(brief) {
 const reminderEdit = input => ["complete","reschedule"].includes(input.action);
 const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
 const isDraft = input => reminderEdit(input) || ["reminder","event","note","mail","command","person","checklist"].includes(input.action);
-const targetNames = input => (input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]).join(" and ");
+const listNames = names => names.length < 3 ? names.join(" and ") : names.slice(0,-1).join(", ")+" and "+names.at(-1);
+const targetNames = input => listNames((input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]));
 const localWhen = time => new Date(time).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
 function localActionAllowed(input) {
   const allowed = key => fw?.localAllowed?.(key) !== false;
@@ -1386,7 +1397,7 @@ function localMessageElement(turn) {
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
   const reading = turn.input.action==="assistant" && readsRecords(turn.input) ? "Checking "+targetNames(turn.input)+"…" : turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const drafting = turn.status === "running" && !!turn.draft;
-  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Local · Partial" : "Local");
+  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Partial answer, on this device" : "On this device");
   badge.dataset.status = turn.status;
   heading.append(assistantLabel(), badge);
   assistant.append(heading);
@@ -1603,7 +1614,7 @@ function paintLocal(turn, latest = false) {
   if (!localTurns.includes(turn)) return;
   if (current) current.replaceWith(localMessageElement(turn));
   else {
-    container.querySelector(".welcome, .empty-conversation")?.remove();
+    container.querySelector(".welcome, .empty-conversation")?.remove(); showWelcome(false);
     container.insertBefore(localMessageElement(turn), $("thread-runs"));
   }
   if (scroll) {
@@ -1910,6 +1921,21 @@ function needsLocalSetup(input) {
   if (input.action && !readsRecords(input)) return !localEnabled;
   return input.app ? !lookupEnabled : input.instant ? !localEnabled : !localWriter;
 }
+// Send is a round arrow with a hidden name; Set up and Plan ride stay words.
+let sendGlyph;
+function setSendLabel(label) {
+  const send = $("send");
+  sendGlyph ||= send.querySelector("svg")?.cloneNode(true);
+  if (send.dataset.label === label) return;
+  send.dataset.label = label;
+  const arrow = label === "Send" && sendGlyph;
+  send.classList.toggle("send-arrow", !!arrow);
+  if (!arrow) { send.textContent = label; return; }
+  const name = document.createElement("span");
+  name.className = "sr-only";
+  name.textContent = label;
+  send.replaceChildren(sendGlyph.cloneNode(true), name);
+}
 function updateComposer() {
   const hasPrompt = !!$("prompt").value.trim();
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
@@ -1917,7 +1943,7 @@ function updateComposer() {
   const setupLocal = request !== null && typeof request === "object" && needsLocalSetup(request);
   const tooLong = !ride && $("prompt").value.trim().length > 1200;
   $("send").disabled = !state.privateReady || !state.owner || !!threadSelection || !!localRun || tooLong || (!hasPrompt && !setupLocal);
-  $("send").textContent = setupLocal ? "Set up" : ride ? "Plan ride" : "Send";
+  setSendLabel(setupLocal ? "Set up" : ride ? "Plan ride" : "Send");
   if (setupLocal) $("send").title = hasPrompt ? "Set up Hive" : "Set up Writing for local chat";
   else $("send").removeAttribute("title");
   $("stop-response").hidden = !localRun;
@@ -2079,7 +2105,7 @@ function renderThreadExtras() {
   const previous = $("thread-runs"), messages = $("messages");
   const receipts = threadView ? [...threadView.receipts] : [];
   if (!receipts.length) { previous?.remove(); updateLatestControl(); return; }
-  messages.querySelector(".welcome, .empty-conversation")?.remove();
+  messages.querySelector(".welcome, .empty-conversation")?.remove(); showWelcome(false);
   const nearBottom = isAtLatest(messages);
   const old = new Map([...previous?.children || []].map(card => [card.dataset.threadKey, card]));
   const list = node("section", "thread-runs");
@@ -2242,6 +2268,7 @@ function jumpToLatest({ focus = false } = {}) {
 }
 function renderMessages() {
   const container = $("messages"); container.replaceChildren();
+  showWelcome(false);
   if (!localTurns.length && !state.messages.length && !threadView?.receipts.size) {
     if (fw && state.activeId) {
       const empty = emptyState("No messages yet");
@@ -2252,12 +2279,13 @@ function renderMessages() {
     }
     const welcome = $("welcome-template").content.cloneNode(true);
     const suggestions = welcome.querySelector(".suggestions-toggle");
-    suggestions.addEventListener("click", () => expandSuggestions($("hive-more").hidden));
+    if (fw) suggestions.remove();
+    else suggestions.addEventListener("click", () => expandSuggestions($("hive-more").hidden));
     welcome.querySelector(".welcome").addEventListener("keydown", event => {
       if (event.key !== "Escape" || $("hive-more").hidden) return;
       event.stopPropagation();
       expandSuggestions(false);
-      suggestions.focus();
+      suggestionsToggle()?.focus();
     });
     for (const starter of welcome.querySelectorAll("[data-starter], [data-prompt]")) starter.addEventListener("click", () => {
       const prompt = $("prompt");
@@ -2269,7 +2297,7 @@ function renderMessages() {
       }
       prompt.focus();
     });
-    container.append(welcome); syncHistory();
+    container.append(welcome); syncHistory(); showWelcome(true);
     updateLatestControl();
     return;
   }
@@ -2367,7 +2395,7 @@ function updateMessage(message, conversationId) {
   const container = $("messages"), nearBottom = isAtLatest(container);
   const old = container.querySelector('[data-message-id="' + CSS.escape(String(message.id)) + '"]');
   if (old) old.replaceWith(messageElement(message));
-  else { container.querySelector(".welcome, .empty-conversation")?.remove(); container.insertBefore(messageElement(message), $("thread-runs")); }
+  else { container.querySelector(".welcome, .empty-conversation")?.remove(); showWelcome(false); container.insertBefore(messageElement(message), $("thread-runs")); }
   if (nearBottom) jumpToLatest();
   else updateLatestControl();
 }
@@ -2619,13 +2647,16 @@ function init() {
 }
 function updateNativeHeader() {
   if (!fw || disposed || !shown) return;
+  headerWelcome = welcomeShown;
   fw.header.set({ title: "Hive", compactTitle: "Hive", line: "", sections: false, crumb: { text: "InFlite", app: "hive" },
     acts: [
       { icon: "search", scope: "app", label: "Find a conversation", run: () => { sheets.closeAll(); navigation(true); } },
-      { icon: "plus", label: "New conversation", run: () => newConversation() },
+      welcomeShown ? { icon: "sparkle", label: "Suggestions", run: () => expandSuggestions(!!$("hive-more")?.hidden) } :
+        { icon: "plus", label: "New conversation", run: () => newConversation() },
       { icon: "more", label: "Hive tools", run: () => showPanel("workspace") },
     ],
   });
+  if (welcomeShown) expandSuggestions(!$("hive-more")?.hidden);
 }
 function hasDraft() {
   return !!editorDraft || !!$("prompt")?.value.trim() || [...state.drafts.values()].some(draft => draft.prompt?.trim());
