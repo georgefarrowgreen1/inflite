@@ -43,8 +43,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.32.3";
-export const NEWS = "Mail reads every message with its new reader: quicker, and steady on unusual mail.";
+export const BUILD = "2.32.4";
+export const NEWS = "No visible change: Mail’s script now comes in parts, and is still sent as one.";
 export const SECTIONS = [["people", "People"], ["updates", "Updates"], ["later", "Later"], ["done", "Done"]];
 
 const LENS_IDS = SECTIONS.map((s) => s[0]);

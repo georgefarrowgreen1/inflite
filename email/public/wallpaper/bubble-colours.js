@@ -1,4 +1,4 @@
-// Copied from InFlite (today/public/roof/bubble-colours.js) by .tools/wallpaper.mjs: change it there, then run that.
+// Copied from InFlite (today/public/roof/bubble-colours.js) by .tools/wallpaper.mjs: change it there, then run that. sha256:1d8940d6d308a4b82c158310ffebc32ce54b925918007d0d17c4f25f31613e1b
 export const defaultBubbleColour = "opal";
 // Rim swatches travel clockwise from the right-hand edge. Keep existing
 // colourways available to people who chose them explicitly in Appearance.

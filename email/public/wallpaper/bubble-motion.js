@@ -1,4 +1,4 @@
-// Copied from InFlite (today/public/roof/bubble-motion.js) by .tools/wallpaper.mjs: change it there, then run that.
+// Copied from InFlite (today/public/roof/bubble-motion.js) by .tools/wallpaper.mjs: change it there, then run that. sha256:e960cc7ed398a74ff10f1271af676000758ed53258e28b7fe411ba9cb58c22be
 // Observe gestures through the page. Controls, text entry and native scrolling keep ownership.
 export function bubbleMotion(canvas, paint) {
   const controls = 'a, button, input, select, textarea, label, summary, form, dialog, iframe, [contenteditable], [role=button], [role=tab], [role=slider], [role=menuitem], [role=switch], [role=link]';
