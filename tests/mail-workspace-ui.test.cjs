@@ -512,7 +512,8 @@ test('Mail opens the newest message and hands a selected quick reply to a saved 
     assert.equal(await row.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
     await row.click();
     const latest = t.page.locator('.mr-msgs .mr-card');
-    assert.equal(await latest.evaluate(el => getComputedStyle(el).backgroundImage), 'none');
+    // (a pane in Fitness's glass: its still top light, never a pointer sheen)
+    assert.doesNotMatch(await latest.evaluate(el => getComputedStyle(el).backgroundImage), /radial-gradient|--ifl-pointer/);
     assert.equal(await latest.getAttribute('data-mid'), newest.id);
     await latest.locator('.mr-mhead').click();
     assert.ok((await latest.locator('.mr-addresses').innerText()).includes(newest.from.email));

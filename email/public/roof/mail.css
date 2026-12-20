@@ -238,3 +238,25 @@
   .m-mail .ml-folder[aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -3px; }
   .m-mail .ml-folders, .m-mail .ml-find { border: 1px solid currentColor; }
 }
+
+/* Liquid Glass (Mail 2.31, with Today 8.1): the list, the conversation's cards and the find bar are panes of InFlite's
+   glass over its orbs, as Fitness's cards are (roof.css's --ifl-pane tokens, solid wherever InFlite's glass is); the
+   rows sit on the pane, and only a row being swiped takes a fill of its own, to cover what's under it. */
+.m-mail .ml-list {
+  background-color: var(--ifl-pane, var(--ml-paper));
+  background-image: var(--ifl-pane-fill, none);
+  -webkit-backdrop-filter: var(--ifl-pane-blur, none); backdrop-filter: var(--ifl-pane-blur, none);
+  box-shadow: var(--ifl-pane-shadow, none); border-color: transparent;
+}
+.m-mail .ml-row { background-color: transparent; }
+.m-mail .ml-wrap:is(.swiping, [data-swipe]) .ml-row { background-color: var(--ifl-surface, var(--ml-paper)); }
+.m-mail .ml-row.selected, .m-mail .ml-wrap.selected .ml-row { background-color: color-mix(in srgb, var(--ifl-nav-tint, var(--ml-action)) 13%, transparent); }
+.m-mail :is(.ml-folders, .ml-find, .ml-search, .ml-sending, .ml-resume-draft) { background-color: var(--ifl-pane-control, var(--ml-control)); }
+.m-mail .ml-folder[aria-pressed=true] { background: color-mix(in srgb, var(--ifl-nav-tint, var(--ml-action)) 15%, transparent); color: var(--ifl-nav-tint, var(--ml-action)); box-shadow: none; }
+.m-mail .ifl-avatar { background: color-mix(in srgb, hsl(var(--ml-hue, 216) 80% 60%) 22%, var(--ifl-pane-control, var(--ml-paper))); }
+@media (prefers-contrast: more) {
+  .m-mail .ml-list { background-image: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 55%, var(--ml-paper)); }
+}
+@media (forced-colors: active) {
+  .m-mail .ml-list { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
+}

@@ -734,3 +734,93 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more) { :root { --ifl-panel-fill:var(--ifl-surface,var(--glass)); --ifl-panel-edge:inset 0 0 0 1px var(--line); } }
 @media (forced-colors:active) { #in .ifl-list { border:1px solid CanvasText; background:Canvas; } }
+
+/* ---- Liquid Glass, everywhere (Today 8.1): Fitness's glass, now every app's ----
+   One recipe for every pane in InFlite, the one Fitness 11.15 drew first: InFlite's glass tint over the orbs, its
+   blur, a lit top edge and the glass's own fine line and lift. The tokens turn solid for Glass off, Reduce
+   transparency and more contrast (app.css), so each of those reaches every pane from here. Apps' own cards opt in
+   with the same tokens (Weather's, Markets', Chats' and Mail's module styles). */
+/* (the --ifl-pane tokens are InFlite's shared tokens: app.css; each app's own colour for its chosen tab is here) */
+.ifl-hd[data-app="fitness"], :is(.ifl-screen, dialog.ifl-sheet)[data-app="fitness"], .m-fitness { --ifl-nav-tint: light-dark(#97452e, #ffac90); }
+.ifl-hd[data-app="weather"], :is(.ifl-screen, dialog.ifl-sheet)[data-app="weather"], .m-weather { --ifl-nav-tint: light-dark(#1f5fb8, #8cc2ff); }
+.ifl-hd[data-app="markets"], :is(.ifl-screen, dialog.ifl-sheet)[data-app="markets"], .m-markets { --ifl-nav-tint: light-dark(#14744a, #7fe0a6); }
+.ifl-hd[data-app="mail"], :is(.ifl-screen, dialog.ifl-sheet)[data-app="mail"], .m-mail { --ifl-nav-tint: light-dark(#0d6e6a, #7fe3d9); }
+.ifl-hd[data-app="chats"], :is(.ifl-screen, dialog.ifl-sheet)[data-app="chats"], .m-chats { --ifl-nav-tint: light-dark(#1d58c4, #8fc0ff); }
+.ifl-hd:is([data-app="calendar"], [data-app="notes"], [data-app="people"]) { --ifl-nav-tint: light-dark(#5246c9, #b3abff); }
+
+/* Every card, tile and list: a pane of glass */
+:is(.ifl-card, .ifl-card.hero, .ifl-tile, .ifl-error),
+#in :is(.ifl-list, .continuation-card, .org-today, .ride-overview section), :is(#today, #apps, #you) :is(.glass, .tcard.wx, .apps-shortcut, .ride-watch-summary),
+.ifl-screen :is(.ifl-list) {
+  background-color: var(--ifl-pane);
+  background-image: var(--ifl-pane-fill);
+  -webkit-backdrop-filter: var(--ifl-pane-blur); backdrop-filter: var(--ifl-pane-blur);
+  box-shadow: var(--ifl-pane-shadow);
+}
+#in .ifl-list .ifl-list, :is(#today, #apps, #you) :is(.ifl-list, .glass, .ifl-card) :is(.ifl-list, .glass), .ifl-screen :is(.ifl-list, .ifl-card, .ifl-tile) .ifl-list { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* (rows, wells and controls on a pane: a lighter pane of the same glass, never a solid block) */
+:is(.ifl-card, .ifl-tile, .ifl-list) :is(.ifl-seg-sm, .ifl-field, .ifl-chip.action, .ifl-icon-btn, .ifs-btn) { background-color: var(--ifl-pane-control); }
+
+/* The section switcher: Fitness's own tabs (a glass capsule, each section's glyph over its name, the chosen one in
+   the app's colour on a wash of it), on the header's second row for every app */
+.ifl-hd .ifl-segs {
+  gap: 0; padding: 4px; border-radius: 28px;
+  background-color: var(--ifl-pane); background-image: none;
+  -webkit-backdrop-filter: var(--ifl-glass-window-blur, var(--ifl-pane-blur)); backdrop-filter: var(--ifl-glass-window-blur, var(--ifl-pane-blur));
+  box-shadow: var(--ifl-pane-shadow);
+}
+.ifl-hd .ifl-sec {
+  flex: 1 1 0; flex-direction: column; gap: 4px; height: auto; min-height: 52px; min-width: 56px; padding: 5px clamp(4px, 1.6vw, 10px);
+  border-radius: 24px; color: var(--ifl-glass-muted, var(--text-2));
+  font: 600 clamp(11px, 3vw, 14px)/1.2 var(--font, system-ui); letter-spacing: -.015em;
+}
+.ifl-hd .ifl-sec .ifl-sec-ic { display: grid; place-items: center; width: 22px; height: 22px; }
+.ifl-hd .ifl-sec .ifl-sec-ic svg { width: 22px; height: 22px; stroke-width: 1.9; }
+.ifl-hd .ifl-sec-l { display: inline-flex; align-items: center; gap: 5px; }
+.ifl-hd .ifl-sec:has(.ifl-sec-ic) .ifl-sec-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px var(--ifl-surface); }
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .ifl-hd .ifl-segs { background-color: var(--ifl-pane); }
+  .ifl-hd .ifl-lens { top: 4px; bottom: 4px; border-radius: 24px; background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); box-shadow: none; }
+  .ifl-hd .ifl-sec[aria-selected="true"] { color: var(--ifl-nav-tint); font-weight: 750; }
+}
+@media (min-width: 740px) {
+  .ifl-hd .ifl-segs { max-width: 790px; margin-inline: auto; }
+  .ifl-hd .ifl-sec { flex-direction: row; gap: 8px; min-height: 48px; font-size: 15px; }
+  .ifl-hd .ifl-sec:has(.ifl-sec-ic) .ifl-sec-badge { position: static; box-shadow: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ifl-hd .ifl-sec:not([aria-selected="true"]):hover { color: var(--ifl-nav-tint); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ifl-hd .ifl-segs { background: var(--ifl-surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--ifl-line); }
+  :is(.ifl-card, .ifl-card.hero, .ifl-tile, .ifl-error), #in :is(.ifl-list, .continuation-card, .org-today, .ride-overview section), :is(#today, #apps, #you) :is(.glass, .tcard.wx, .apps-shortcut, .ride-watch-summary), .ifl-screen .ifl-list { background-image: none; }
+}
+@media (prefers-contrast: more) {
+  :is(.ifl-card, .ifl-card.hero, .ifl-tile, .ifl-error), #in :is(.ifl-list, .continuation-card, .org-today, .ride-overview section), :is(#today, #apps, #you) :is(.glass, .tcard.wx, .apps-shortcut, .ride-watch-summary), .ifl-screen .ifl-list {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ifl-text) 55%, var(--ifl-surface));
+  }
+}
+/* Small switches on a screen choose in the app's own colour too, on a wash of it, as Fitness's do */
+@media (forced-colors: none) {
+  .ifl-screen[data-app]:not([data-app="inflite"]) .ifl-seg-sm [role="radio"][aria-checked="true"] {
+    color: var(--ifl-nav-tint); background: color-mix(in srgb, var(--ifl-nav-tint) 15%, transparent); font-weight: 700;
+  }
+}
+/* (Fitness keeps the five it always fitted on a phone) */
+@media (max-width: 480px) { .ifl-segs:has(#ifl-sec-training) .ifl-sec { padding-inline: 2px; } }
+
+/* Weather (3.1): every card a pane of InFlite's glass over its orbs, as Fitness's are (the shared --ifl-pane tokens:
+   solid wherever InFlite's glass is off, reduced, in more contrast or forced colours); tiles and windows on a card a
+   lighter pane of the same glass; a warning keeps its colour, washed over the glass. Here rather than in weather.css,
+   to keep Weather's first open within its budget; .m-weather doubled to outrank Weather's own rules, loaded after. */
+.m-weather.m-weather :is(.wx-hero, .wx-hero[aria-busy=false], .wx-card, .wx-alert) {
+  background-color: var(--ifl-pane); background-image: var(--ifl-pane-fill);
+  -webkit-backdrop-filter: var(--ifl-pane-blur); backdrop-filter: var(--ifl-pane-blur); box-shadow: var(--ifl-pane-shadow);
+}
+.m-weather.m-weather .wx-alert { background-color: color-mix(in srgb, var(--wx-amber) 18%, var(--ifl-pane)); }
+.m-weather.m-weather .wx-alert[data-level="alert"] { background-color: color-mix(in srgb, var(--wx-red) 20%, var(--ifl-pane)); }
+.m-weather.m-weather .wx-alert[data-colour="yellow"] { background-color: color-mix(in srgb, var(--wx-yellow) 18%, var(--ifl-pane)); }
+.m-weather.m-weather :is(.wx-tile, .wx-win, .wx-card .outlook-best) { background-color: var(--ifl-pane-control); box-shadow: inset 0 0 0 .5px var(--ifl-glass-line); outline: 0; }
+.m-weather.m-weather .hour.now { background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); }
+.m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]:has(+[data-card=hourly]), .m-weather.m-weather .outlook-default .wx-card[data-card=nowcast]+[data-card=hourly] { box-shadow: var(--ifl-pane-shadow); }
+@media (forced-colors: active) { .m-weather.m-weather :is(.wx-hero, .wx-card, .wx-alert) { border: 1px solid ButtonText; } }

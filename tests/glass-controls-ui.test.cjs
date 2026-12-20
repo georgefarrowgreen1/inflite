@@ -77,7 +77,8 @@ test('omitted glass fields preserve the current owner while a different owner st
  }finally{await t.ctx.close()}
 });
 
-test('cards stay matte and pointer light on controls leaves clicks and draft input native',async()=>{
+// (a card keeps Fitness's still lit edge, the pane's --ifl-pane-fill, since Today 8.1: never a sheen that follows the pointer)
+test('cards keep a still light and pointer light on controls leaves clicks and draft input native',async()=>{
  const t=await open();try{
   const card=t.page.locator('#glass-card');
   for(const appearance of ['light','dark']){
@@ -85,7 +86,11 @@ test('cards stay matte and pointer light on controls leaves clicks and draft inp
    const box=await card.boundingBox();
    await t.page.mouse.move(box.x+30,box.y+20);
    await noPointer(t.page);
-   assert.equal(await card.evaluate(n=>getComputedStyle(n).backgroundImage),'none',appearance+' card has no sheen');
+   const still=await card.evaluate(n=>getComputedStyle(n).backgroundImage);
+   assert.doesNotMatch(still,/radial-gradient|--ifl-pointer/,appearance+' card has no pointer sheen');
+   await t.page.mouse.move(box.x+box.width-40,box.y+box.height-30);
+   await noPointer(t.page);
+   assert.equal(await card.evaluate(n=>getComputedStyle(n).backgroundImage),still,appearance+' card light stays still under the pointer');
   }
   await hoverControl(t.page);const first=await t.page.locator('#glass-action').evaluate(n=>({x:n.style.getPropertyValue('--ifl-pointer-x'),y:n.style.getPropertyValue('--ifl-pointer-y'),image:getComputedStyle(n).backgroundImage}));assert.equal(await t.page.locator('[data-ifl-pointer]').count(),1);assert.ok(Number.isFinite(parseFloat(first.x))&&Number.isFinite(parseFloat(first.y)));
   await hoverControl(t.page,.75,.65);const next=await t.page.locator('#glass-action').evaluate(n=>({x:n.style.getPropertyValue('--ifl-pointer-x'),y:n.style.getPropertyValue('--ifl-pointer-y'),image:getComputedStyle(n).backgroundImage}));assert.notDeepEqual(next,first,'light position follows the pointer');assert.notEqual(first.image,'none','pointer light is rendered');assert.notEqual(next.image,first.image,'the rendered gradient resolves the local pointer coordinates');

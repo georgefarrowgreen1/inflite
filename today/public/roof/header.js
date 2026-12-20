@@ -4,7 +4,7 @@
 // screens) and row 2, the section switcher. set(spec) patches it: never drawn again per tap.
 // createHeader(host, F, { me, onMe }) → Header = { el, set(spec), lens(), destroy() }
 //   spec = { back: { label } | null, crumb: { text, app? } | null, title, compactTitle?, pick: { label, run } | null,
-//            line: string | Node, acts: [{ icon, label, run, word? }], sections: [[id, label]] | null, section,
+//            line: string | Node, acts: [{ icon, label, run, word? }], sections: [[id, label, glyph?]] | null, section,
 //            badges?: { [sectionId]: n | { n, say } }, onSection(id) }
 //   Search is always the first act (data-act=search), then up to two; each act a button.ifh-act, data-act = its icon.
 //   count(act, n): a count on that act's button (.ifh-act-badge, aria-hidden, said in its label; none for 0), kept as
@@ -15,6 +15,21 @@
 //   Compaction: --p from the shared block's IFL.watch/settle over the first 64 px; past half way the title shows
 //   compactTitle (class ifh-compact); html.ifl-fill (Radar) leaves it as it is. --hd-h is published from a ResizeObserver.
 import { el, icon } from "./ui.js";
+
+// Each section's glyph, drawn over its name as Fitness's own tabs are (Glass, Fitness 11.15): a section may name its own
+// as a third entry ([id, label, glyph]); one with neither has its name alone.
+export const SECTION_GLYPHS = Object.freeze({
+  now: "sun", days: "calendar", radar: "map", warnings: "warn",
+  today: "trend", holdings: "list", news: "file",
+  feed: "list", routes: "map", you: "person",
+  people: "person", updates: "bell", later: "clock", done: "check",
+  chats: "bubble", friends: "addp", conversations: "bubble",
+  week: "calendar", agenda: "calendar", all: "list", contacts: "person",
+});
+function secIcon(g) {
+  const i = g ? icon(g) : null;
+  return i?.firstChild ? (i.classList.add("ifl-sec-ic"), i) : null;
+}
 
 export function createHeader(host, F, { me, onMe } = {}) {
   const IFL = globalThis.IFL;
@@ -113,7 +128,7 @@ export function createHeader(host, F, { me, onMe } = {}) {
     const reveal = k !== secKey || segs.querySelector("[aria-selected=true]")?.dataset.sec !== section;
     if (k !== secKey) {
       secKey = k;
-      segs.replaceChildren(lensEl, ...(list || []).map(([id, l]) => el("button", { class: "ifl-sec", type: "button", role: "tab", id: `ifl-sec-${id}`, data: { sec: id } }, el("span", { class: "ifl-sec-l", text: l }))));
+      segs.replaceChildren(lensEl, ...(list || []).map(([id, l, g]) => el("button", { class: "ifl-sec", type: "button", role: "tab", id: `ifl-sec-${id}`, data: { sec: id } }, secIcon(g || SECTION_GLYPHS[id]), el("span", { class: "ifl-sec-l", text: l }))));
     }
     row2.hidden = segs.hidden = !list;
     hd.classList.toggle("has-secs", !!list);
