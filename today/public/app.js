@@ -18,7 +18,7 @@ import { createResumeState, RESUME_PREFIX, localChoice, settingsCatalog, recover
 const shellPerformance = createShellPerformance();
 
 // Today's build, shown in InFlite's menu (raised with each release)
-const BUILD = "8.2.3";
+const BUILD = "8.2.5";
 // (what's new in it, said once it's in)
 const NEWS = "Settings describe Hive as on-device only, with no AI connection to set up.";
 // Today, Files and apps share one InFlite shell. Query opt-in is only for local previews.
