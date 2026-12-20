@@ -1,5 +1,14 @@
 # Hive workspace and deployment
 
+## Hive 8.5.1: a new home
+
+- **Greeting first.** The home screen opens on a time-of-day greeting ("Good evening") under the Hive hexagon, with one line on what Hive is for. The column sits low, over the composer, where a thumb reaches it; on short screens the line, then the hexagon, give way to the questions.
+- **Questions you can read.** The three starters stay one grouped card, and each row now shows the question it puts in the composer under its name ("Review my inbox" › "Do I have any emails that need attention?"). On a wide screen they sit side by side.
+- **Places, not questions.** Routines, Memory and History share one capsule under the card, so they read as navigation and stay legible over a wallpaper.
+- **Suggestions** open as a wrap of chips instead of a grid of rows.
+- **Composer.** One focus ring around the composer instead of a second ring inside it; a disabled Send is grey rather than a dim green; the hint under the draft starts with a small Hive marker and lists the apps it reads as "Fitness, Calendar and Weather" instead of "Fitness and Calendar and Weather".
+- **One entrance.** The first time the home screen shows, the hexagon draws itself and the amber lands; nothing moves with reduced motion turned on.
+
 ## Hive 8.4.1: Hive, steadier on a phone
 
 - **One name.** The interface calls the on-device assistant **Hive** everywhere. Messages that pointed at "Hive Local" now point at **Hive settings** (the sheet Settings › Hive opens), and its entry in Settings is **On this device**.

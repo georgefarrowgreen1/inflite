@@ -540,7 +540,10 @@ function dayBriefElement(brief) {
 const reminderEdit = input => ["complete","reschedule"].includes(input.action);
 const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
 const isDraft = input => reminderEdit(input) || ["reminder","event","note","mail","command","person","checklist"].includes(input.action);
-const targetNames = input => (input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]).join(" and ");
+const listNames = names => names.length < 3 ? names.join(" and ") : names.slice(0,-1).join(", ")+" and "+names.at(-1);
+const targetNames = input => listNames((input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]));
+let welcomed = false;
+const greeting = (hour = new Date().getHours()) => hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
 const localWhen = time => new Date(time).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
 function localActionAllowed(input) {
   const allowed = key => fw?.localAllowed?.(key) !== false;
@@ -2251,6 +2254,8 @@ function renderMessages() {
       return;
     }
     const welcome = $("welcome-template").content.cloneNode(true);
+    welcome.querySelector(".welcome-greeting").textContent = greeting();
+    if (!welcomed) { welcome.querySelector(".welcome").dataset.enter = ""; welcomed = true; }
     const suggestions = welcome.querySelector(".suggestions-toggle");
     suggestions.addEventListener("click", () => expandSuggestions($("hive-more").hidden));
     welcome.querySelector(".welcome").addEventListener("keydown", event => {

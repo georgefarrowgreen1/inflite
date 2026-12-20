@@ -38,7 +38,7 @@ const historyToggle = `<button class="history-toggle" type="button" aria-label="
 const starter = (icon, title, prompt) => `
   <button type="button" class="starter" data-starter="${prompt}" aria-label="${title}">
     <span class="starter-icon icon-${icon}">${glyph(icon)}</span>
-    <span class="starter-label">${title}</span>${glyph("enter")}
+    <span class="starter-text"><span class="starter-label">${title}</span><span class="starter-prompt" aria-hidden="true">${prompt}</span></span>${glyph("enter")}
   </button>`;
 const shortcut = (icon,title,prompt) => `<button type="button" class="quick-prompt" data-prompt="${prompt}">${glyph(icon)}${title}</button>`;
 
@@ -95,12 +95,14 @@ export function hiveMarkup() {
               </linearGradient>
               <radialGradient id="hive-amber" cx=".72" cy=".32" r=".75"><stop stop-color="#fffbd1"/><stop offset=".5" stop-color="#ffda78"/><stop offset="1" stop-color="#ffa946"/></radialGradient>
             </defs>
-            <path d="M44 22H81Q86 22 89 27L105 54Q108 59 105 64L89 91Q86 96 81 96H44Q39 96 36 91L20 64Q17 59 20 54L36 27Q39 22 44 22Z" stroke="url(#hive-silk)" stroke-width="11"/>
+            <path class="emblem-ring" pathLength="100" d="M44 22H81Q86 22 89 27L105 54Q108 59 105 64L89 91Q86 96 81 96H44Q39 96 36 91L20 64Q17 59 20 54L36 27Q39 22 44 22Z" stroke="url(#hive-silk)" stroke-width="11"/>
             <path d="M44 17H81Q89 17 93 24L109 52M24 56 40 29Q42 26 46 26H73M86 88 101 62" stroke="#fff" stroke-opacity=".52" stroke-width="1.5" stroke-linecap="round"/>
-            <circle cx="94" cy="25" r="17" fill="url(#hive-amber)"/>
+            <circle class="emblem-amber" cx="94" cy="25" r="17" fill="url(#hive-amber)"/>
             <path d="M78 22H81Q86 22 89 27L97 40" stroke="#fff" stroke-opacity=".55" stroke-width="10"/>
           </svg>
         </div>
+        <p class="welcome-greeting">Hello</p>
+        <p class="welcome-lede">Ask about your day, answered on this device.</p>
       </div>
       <div id="hive-starters" class="starter-grid ifl-list" role="group" aria-label="Start a conversation">
         ${starter("sun","Today’s brief","Brief me on today")}

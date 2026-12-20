@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "8.4.2";
-export const NEWS = "On Today, Hive’s card is just the day’s figure, its stats and the summary: the rows it summarises are under Details.";
+export const BUILD = "8.5.1";
+export const NEWS = "A new home for Hive: a greeting, three questions you can read before you ask, and Routines, Memory and History together under them.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

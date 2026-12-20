@@ -1147,8 +1147,10 @@ test('mobile Hive keeps its welcome controls in one row and shows useful starter
     assert.equal(await welcome.locator('[data-starter]:visible').count(), 3);
     const bounds = await welcome.locator('.welcome-bar').boundingBox();
     assert.ok(bounds.height >= 44 && bounds.height <= 48, 'the controls take one touch target');
+    await t.screenshot('hive-native-home-390');
     await suggestions.click();
     assert.equal(await extras.isVisible(), true);
+    await t.screenshot('hive-native-suggestions-390');
     await extras.getByRole('button', {name: 'Set a reminder'}).focus();
     await page.keyboard.press('Escape');
     assert.equal(await extras.isVisible(), false);
