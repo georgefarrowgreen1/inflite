@@ -6254,6 +6254,19 @@ html.ifl-colour-change::view-transition-new(inflite-dock) { animation: none; mix
   --ease-glide: var(--ifl-motion-glide); --ease-spring: var(--ifl-motion-spring);
   --dur-press: var(--ifl-motion-press); --dur-release: var(--ifl-motion-release);
 }
+/* Panes (Liquid Glass, Fitness's glass for every app): a card, tile or list is InFlite's glass over the orbs, with a lit
+   top edge (--ifl-pane-fill), its blur and the glass's own rim and lift. Controls on a pane use --ifl-pane-control.
+   Every token turns solid with the glass's own (Glass off, Reduce transparency, more contrast, forced colours). */
+:root {
+  --ifl-pane-top: color-mix(in srgb, white 76%, transparent);
+  --ifl-pane-fill: linear-gradient(180deg, var(--ifl-pane-top), transparent 42%);
+  /* (half the content glass, half its surface: text on a pane keeps 4.5:1 over any backdrop, at any intensity) */
+  --ifl-pane: color-mix(in srgb, var(--ifl-glass-strong, var(--ifl-surface)) 50%, var(--ifl-surface));
+  --ifl-pane-blur: var(--ifl-glass-blur, none);
+  --ifl-pane-shadow: var(--ifl-glass-shadow, var(--ifl-shadow-card));
+  --ifl-pane-control: var(--ifl-glass-control, var(--ifl-surface-2));
+  --ifl-nav-tint: var(--ifl-accent-ink);
+}
 :root, [data-ifl-pointer] { --ifl-glass-shine: radial-gradient(180px circle at var(--ifl-pointer-x, 50%) var(--ifl-pointer-y, 0%), color-mix(in srgb, white calc(3% * var(--ifl-glass-strength)), transparent), transparent 72%); }
 :root[data-glass="off"] { --ifl-glass: var(--ifl-surface); --ifl-glass-window: var(--ifl-surface); --ifl-glass-inset: var(--ifl-surface-2); --ifl-glass-strong: var(--ifl-surface); --ifl-glass-control: var(--ifl-surface-2); --ifl-glass-highlight: transparent; --ifl-glass-shadow: var(--ifl-shadow-control); --ifl-glass-blur: none; --ifl-glass-window-blur: none; --ifl-glass-shine: none; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -6270,6 +6283,7 @@ html.ifl-colour-change::view-transition-new(inflite-dock) { animation: none; mix
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --ifl-pane-top: color-mix(in srgb, white 6%, transparent);
     --ifl-glass-brightness: .77; --ifl-glass-tint: color-mix(in srgb, var(--ifl-surface) 25%, black);
     --ifl-page: #101210; --ifl-surface: #1b1b1b; --ifl-surface-2: #262626; --ifl-raised: #303030;
     --ifl-text: #f4f7f2; --ifl-muted: #bac2b9; --ifl-subtle: #a2aba1;
@@ -6281,6 +6295,7 @@ html.ifl-colour-change::view-transition-new(inflite-dock) { animation: none; mix
   }
 }
 :root[data-theme="dark"] {
+  --ifl-pane-top: color-mix(in srgb, white 6%, transparent);
   --ifl-glass-brightness: .77; --ifl-glass-tint: color-mix(in srgb, var(--ifl-surface) 25%, black);
   --ifl-page: #101210; --ifl-surface: #1b1b1b; --ifl-surface-2: #262626; --ifl-raised: #303030;
   --ifl-text: #f4f7f2; --ifl-muted: #bac2b9; --ifl-subtle: #a2aba1;
@@ -6298,6 +6313,12 @@ html.ifl-colour-change::view-transition-new(inflite-dock) { animation: none; mix
   :root[data-ifl-pointer-focus] :is(.settings-search, .wsl-search-field, .org-search-box, .org-date-picker, .row.pick):focus-within {
     outline: none !important;
   }
+}
+
+/* (no lit edge on a solid pane: after the modes, so it holds in either) */
+:root[data-glass="off"], :root[data-glass="off"]:not([data-theme="light"]) { --ifl-pane-top: transparent; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root, :root:not([data-theme="light"]), :root[data-theme="dark"] { --ifl-pane-top: transparent; }
 }
 /* Concentric surfaces: the inset is subtracted from the outer corner. */
 .ifm-pop { padding: var(--ifl-space-2); border-radius: var(--ifl-radius-card);
@@ -6680,3 +6701,56 @@ body {
   .mail-folder.on, .pane .tab.on, .pane .row.selected { outline: 2px solid currentColor; outline-offset: -3px; }
   .mail-find, .mail-folders, .pane .navbar .gbtn, .pane.detail .mcard { border: 1px solid currentColor; }
 }
+
+/* ---------- Liquid Glass (Mail 2.31, with Today 8.1): Fitness's glass, standalone ----------
+   InFlite's orbs (wallpaper/, copied from Today by georgefarrowgreen's .tools/wallpaper.mjs) behind Mail, as they are
+   behind Fitness and InFlite: while they show (html[data-midnight-lava], set by wallpaper.js) the panes are clear, the
+   conversations sit on one pane of glass, and the bars, folders, find and the cards are glass too (the shared
+   --ifl-pane tokens, solid wherever InFlite's glass is off, reduced or in more contrast). Without the orbs (plain
+   wallpaper, more contrast, in the hub's frame) Mail is as it was. */
+.sky > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+html:not([data-midnight-lava]) .sky > canvas { visibility: hidden; }
+html[data-midnight-lava], html[data-midnight-lava] body { background-color: var(--orb-ground); }
+html[data-midnight-lava] .sky { --sky-c: var(--orb-ground); background: var(--orb-ground); bottom: 0; height: auto; min-height: 100lvh; -webkit-mask-image: none; mask-image: none; }
+html[data-midnight-lava] body { --ifl-nav-tint: var(--mail-action); }
+html[data-midnight-lava] .pane:is(.list, .detail) { --sky-c: transparent; --sky-b: transparent; background: transparent; }
+html[data-midnight-lava] body.pad .pane.list { border-right-color: var(--ifl-glass-line, var(--sep)); }
+/* (a conversation sliding over the list: the orbs' own ground under it, so the two never show through each other) */
+html[data-midnight-lava] body.phone .pane.detail::before { background: var(--orb-ground); }
+/* (the bars: clear at the top, glass once the list is scrolled under them) */
+html[data-midnight-lava] .pane .navbar::before {
+  opacity: 0; background-color: var(--ifl-glass-window, var(--mail-paper));
+  -webkit-backdrop-filter: var(--ifl-glass-window-blur, none); backdrop-filter: var(--ifl-glass-window-blur, none);
+  border-color: var(--ifl-glass-line, var(--mail-line));
+}
+html[data-midnight-lava] .pane.scrolled .navbar::before { opacity: 1; }
+html[data-midnight-lava] .pane.list .toolbar::before { background: transparent; }
+html[data-midnight-lava] .pane .navbar :is(.gcap, .gbtn:not(.profile):not(.new-message)),
+html[data-midnight-lava] .pane .toolbar :is(.tabs, .search),
+html[data-midnight-lava] :is(.mail-folders, .mail-find, .pane.detail .mcard, .pane.detail .thread-card),
+html[data-midnight-lava] .rows:has(> .row-wrap) {
+  background-color: var(--ifl-pane, var(--mail-paper));
+  background-image: var(--ifl-pane-fill, none);
+  -webkit-backdrop-filter: var(--ifl-pane-blur, none); backdrop-filter: var(--ifl-pane-blur, none);
+  box-shadow: var(--ifl-pane-shadow, none);
+}
+html[data-midnight-lava] :is(.mail-folders, .mail-find) { border-radius: 24px; }
+html[data-midnight-lava] .mail-folder { border-radius: 20px; }
+html[data-midnight-lava] .mail-folder.on {
+  background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); color: var(--ifl-nav-tint); box-shadow: none; font-weight: 750;
+}
+html[data-midnight-lava] .rows:has(> .row-wrap) { margin-inline: 10px; padding: 4px; border-radius: 26px; }
+html[data-midnight-lava] .pane .row { background-color: transparent; }
+html[data-midnight-lava] .pane .row.selected { background-color: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); }
+@media (hover: hover) {
+  html[data-midnight-lava] .pane .row-wrap:not(.swiping) .row:not(.selected):hover { background-color: color-mix(in srgb, var(--ifl-nav-tint) 7%, transparent); }
+}
+/* (a row being swiped, or held open: a fill of its own over its actions; closed, the actions under it aren't shown) */
+html[data-midnight-lava] .pane .row-wrap:is(.swiping, [data-offset]:not([data-offset="0"])) .row { background-color: var(--mail-paper); }
+html[data-midnight-lava] .pane .row-wrap:not(.swiping):not([data-offset]:not([data-offset="0"])) .swipe-actions { visibility: hidden; }
+html[data-midnight-lava] .pane .avatar { background: color-mix(in srgb, hsl(var(--h) 80% 60%) 22%, var(--ifl-pane-control, var(--mail-paper))); }
+html[data-midnight-lava] .pane .toolbar .tab-pill { background: color-mix(in srgb, var(--ifl-nav-tint) 13%, transparent); }
+html[data-midnight-lava] .pane .toolbar .tab.on { color: var(--ifl-nav-tint); }
+html[data-midnight-lava] .pane .day { color: var(--mail-muted); }
+html[data-midnight-lava] .qr { background-image: var(--ifl-pane-fill, none); }
+html[data-midnight-lava] .pane.detail .mcard :is(.att, .mail-vcard) { background-color: var(--ifl-pane-control, var(--mail-control)); }

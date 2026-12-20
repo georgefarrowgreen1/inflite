@@ -284,9 +284,9 @@
   // ---------------------------------------------------------------------------
 
   // Mail's build, shown in the profile menu (raised with each release)
-  const BUILD = "2.30.1";
+  const BUILD = "2.31.1";
   // (what's new in it, said once it's in)
-  const NEWS = "Mail 2.0 brings Inbox, Sent and Drafts together. Search inside each view and pick up where you left off.";
+  const NEWS = "Mail is in Fitness's glass: its conversations on a pane over InFlite's orbs.";
 
   // ==== InFlite's menu, shared: from .tools/inflite/menu.js by node .tools/iflmenu.mjs (change it there) ====
 // Shared profile menu, updates, navigation and private diagnostics; plain script for modules and Mail.
@@ -2152,10 +2152,13 @@ const IFL = (() => {
   }
 
   // The site's sky (styles in app.css), once, behind the app and the sign-in card alike
+  // (its canvas is in the page, for InFlite's orbs: wallpaper/wallpaper.js paints them, as behind Fitness. In the hub's
+  // frame the hub's own orbs are behind, so none here)
   function ensureSky() {
     if (document.querySelector(".sky")) return;
-    document.body.prepend(h("div.sky", { "aria-hidden": "true" }, h("i.aura.a1"), h("i.aura.a2"), h("i.aura.a3")));
+    document.body.prepend(h("div.sky", { "aria-hidden": "true" }));
   }
+  if (EMBED) document.querySelector(".sky > canvas")?.remove();
 
   function build() {
     ensureSky();

@@ -20,10 +20,16 @@
 /theme.js
   Cache-Control: no-cache
 
+/orbs.js
+  Cache-Control: no-cache
+
 /roof/*
   Cache-Control: no-cache
 
 /parts/*
+  Cache-Control: no-cache
+
+/wallpaper/*
   Cache-Control: no-cache
 
 /body/*
