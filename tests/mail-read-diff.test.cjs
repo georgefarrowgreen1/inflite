@@ -1,5 +1,5 @@
 // Differential test: InFlite Mail's two readers of incoming mail, email/src/read.js (postal-mime, the default) and
-// email/src/read-rs.js (mail-parser compiled to Wasm, used when MAIL_READER = "rust"), read every message in
+// email/src/read-rs.js (mail-parser compiled to Wasm: email/src/reader.js, MAIL_READER), read every message in
 // email/rs/mail-read/corpus/ and are compared field by field. Where they differ is recorded by cause, with which is right
 // per the RFCs, in corpus/disagreements.json; a new disagreement (or one that stops happening) fails here until it is
 // recorded (cd email/rs/mail-read && TZ=UTC node tools/diff-report.mjs --write, then sort it into a cause by hand).
@@ -39,7 +39,7 @@ test('the two mail readers disagree over the corpus only in the recorded ways', 
 test('neither reader is the only one to fail on a message, except where recorded', async () => {
   const s = await survey();
   assert.deepEqual(s.classes['throws-rust-only'] ?? [], []);
-  assert.deepEqual(s.classes['throws-js-only'] ?? [], ['generated/forward-rfc822-bad-date.eml']);
+  assert.deepEqual(s.classes['throws-js-only'] ?? [], []);
   assert.deepEqual(s.classes.shape ?? [], [], 'both readers return the same fields');
 });
 

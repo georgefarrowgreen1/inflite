@@ -233,7 +233,12 @@ impl Json {
     }
 
     fn unit(&mut self, u: u16) {
-        self.out.push_str(&format!("\\u{u:04x}"));
+        // (no format!: a message of control characters writes one of these per character)
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        self.out.push_str("\\u");
+        for shift in [12, 8, 4, 0] {
+            self.out.push(char::from(HEX.get(usize::from((u >> shift) & 0xf)).copied().unwrap_or(b'0')));
+        }
     }
 
     fn char(&mut self, c: char) {
@@ -243,7 +248,7 @@ impl Json {
             '\n' => self.out.push_str("\\n"),
             '\r' => self.out.push_str("\\r"),
             '\t' => self.out.push_str("\\t"),
-            c if c < ' ' => self.out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if c < ' ' => self.unit(c as u16),
             c => self.out.push(c),
         }
     }

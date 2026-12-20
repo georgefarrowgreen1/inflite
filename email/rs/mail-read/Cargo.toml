@@ -18,6 +18,7 @@ swb = ["dep:serde", "dep:serde-wasm-bindgen", "dep:serde_bytes"]
 [dependencies]
 # (mail-parser 1.x declares rust-version 1.98; it builds with 1.97: cargo needs --ignore-rust-version, build.sh)
 mail-parser = { version = "=1.0.6", features = ["full_encoding"] }
+encoding_rs = "0.8.44"
 regex = { version = "1.13", default-features = false, features = ["std", "perf"] }
 wasm-bindgen = "=0.2.130"
 js-sys = "0.3"
@@ -56,3 +57,7 @@ codegen-units = 16
 [[bin]]
 name = "fuzz"
 path = "fuzz/main.rs"
+
+# mail-parser with two options added (off here: src/read.rs, parser), vendor/mail-parser, README.md
+[patch.crates-io]
+mail-parser = { path = "vendor/mail-parser" }

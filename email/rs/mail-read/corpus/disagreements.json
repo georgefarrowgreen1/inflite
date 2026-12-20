@@ -1,158 +1,9 @@
 {
   "note": "Where email/src/read.js (postal-mime) and email/src/read-rs.js (mail-parser, Rust/Wasm) read the corpus differently, by cause. right: which reader is right per the RFCs (rust, js, or neither when the input is invalid and the RFCs leave it open). tests/mail-read-diff.test.cjs fails if a (message, class) pair appears that no cause names, or a named one stops occurring. Regenerate counts and examples with: cd email/rs/mail-read && TZ=UTC node tools/diff-report.mjs --write",
   "total": 390,
-  "identical": 304,
-  "identicalButLineEnds": 40,
+  "identical": 361,
+  "identicalButLineEnds": 4,
   "causes": {
-    "rfc2231-filename": {
-      "right": "rust",
-      "why": "RFC 2231 §3–4 parameter continuations (filename*0*=…; filename*1=…) and charset''value form: mail-parser joins and decodes them; postal-mime leaves the charset prefix in, or drops the quoted continuation.",
-      "count": 2,
-      "example": {
-        "message": "generated/attachments-2231.eml",
-        "field": "attachments[1].filename",
-        "js": "longname.txt",
-        "rust": "long name.txt"
-      },
-      "entries": [
-        "generated/attachments-2231.eml attachment-filename",
-        "mail-parser/eml/regressions/readme-example.eml attachment-filename"
-      ]
-    },
-    "attachment-line-ends": {
-      "right": "rust",
-      "why": "postal-mime decodes 7bit/8bit/quoted-printable attachment bodies line by line, so CRLF becomes LF and a final LF is added; mail-parser keeps the bytes as sent, without the CRLF before the boundary, which RFC 2046 §5.1.1 says belongs to the delimiter. Text bodies are read line by line in the Rust port too (to match), so this is attachments only.",
-      "count": 42,
-      "example": {
-        "message": "generated/attachments-2231.eml",
-        "field": "attachments[0].content",
-        "js": "application/octet-stream 2 bytes",
-        "rust": "application/octet-stream 1 bytes"
-      },
-      "entries": [
-        "generated/attachments-2231.eml attachment-line-ends",
-        "generated/ctype-no-subtype.eml attachment-line-ends",
-        "generated/delivery-report.eml attachment-line-ends",
-        "generated/forward-rfc822-attachment.eml attachment-line-ends",
-        "generated/many-attachments.eml attachment-line-ends",
-        "generated/rfc822-nested-12.eml attachment-line-ends",
-        "mail-parser/eml/issues/70.eml attachment-line-ends",
-        "mail-parser/eml/legacy/016.eml attachment-line-ends",
-        "mail-parser/eml/legacy/017.eml attachment-line-ends",
-        "mail-parser/eml/legacy/023.eml attachment-line-ends",
-        "mail-parser/eml/legacy/026.eml attachment-line-ends",
-        "mail-parser/eml/legacy/048.eml attachment-line-ends",
-        "mail-parser/eml/malformed/015.eml attachment-line-ends",
-        "mail-parser/eml/malformed/022.eml attachment-line-ends",
-        "mail-parser/eml/malformed/023.eml attachment-line-ends",
-        "mail-parser/eml/regressions/alternative-attachment-disposition.eml attachment-line-ends",
-        "mail-parser/eml/regressions/alternative-dropped-footer.eml attachment-line-ends",
-        "mail-parser/eml/regressions/alternative-related-image.eml attachment-line-ends",
-        "mail-parser/eml/regressions/decode-problems.eml attachment-line-ends",
-        "mail-parser/eml/regressions/fold-after-parameter-equals.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-disposition.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-image-attachment.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-image-inline.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-image.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-pdf-inline.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-pdf.eml attachment-line-ends",
-        "mail-parser/eml/regressions/mixed-text-image-html.eml attachment-line-ends",
-        "mail-parser/eml/regressions/related-disposition.eml attachment-line-ends",
-        "mail-parser/eml/rfc/000.eml attachment-line-ends",
-        "mail-parser/eml/rfc/001.eml attachment-line-ends",
-        "mail-parser/eml/rfc/003.eml attachment-line-ends",
-        "mail-parser/eml/rfc/007.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/006.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/007.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/008.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/009.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/012.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/013.eml attachment-line-ends",
-        "mail-parser/eml/thirdparty/015.eml attachment-line-ends",
-        "postal-mime/arf.eml attachment-line-ends",
-        "postal-mime/bounce.eml attachment-line-ends",
-        "postal-mime/mimetorture.eml attachment-line-ends"
-      ]
-    },
-    "base64-junk": {
-      "right": "rust",
-      "why": "Base64 with characters outside the alphabet or data after the padding. RFC 2045 §6.8: characters outside the alphabet are ignored, and \"=\" marks the end of the data. postal-mime strips every non-alphabet character including \"=\" and decodes what's left as one stream, so data after padding shifts and corrupts the end; mail-parser stops at the padding.",
-      "count": 2,
-      "example": {
-        "message": "generated/body-base64-junk.eml",
-        "field": "snippet",
-        "js": "Hello world\bH",
-        "rust": "Hello world!!"
-      },
-      "entries": [
-        "generated/body-base64-junk.eml snippet",
-        "generated/body-base64-junk.eml text",
-        "mail-parser/eml/thirdparty/002.eml snippet",
-        "mail-parser/eml/thirdparty/002.eml text"
-      ]
-    },
-    "qp-transport-padding": {
-      "right": "rust",
-      "why": "Quoted-printable \"= \\r\\n\": RFC 2045 §6.7 rule 3 says trailing whitespace is transport padding to be removed, so this is a soft line break. mail-parser joins the lines; postal-mime keeps \"= \" literally.",
-      "count": 1,
-      "example": {
-        "message": "generated/body-qp-invalid.eml",
-        "field": "snippet",
-        "js": "bad =ZZ escape, =4 short, trailing soft = breakend = equals",
-        "rust": "bad =ZZ escape, =4 short, trailing soft breakend = equals"
-      },
-      "entries": [
-        "generated/body-qp-invalid.eml snippet",
-        "generated/body-qp-invalid.eml text"
-      ]
-    },
-    "unknown-charset": {
-      "right": "neither",
-      "why": "A charset label neither knows (x-unknown, etc.). RFCs 2045/2046 don't say how to read text in an unknown charset; postal-mime guesses windows-1252, mail-parser reads it as UTF-8 (lossy). Each is right for some senders: windows-1252 for Latin-1 bytes, UTF-8 for UTF-8 bytes.",
-      "count": 3,
-      "example": {
-        "message": "generated/body-unknown-charset.eml",
-        "field": "snippet",
-        "js": "plain é",
-        "rust": "plain �"
-      },
-      "entries": [
-        "generated/body-unknown-charset.eml snippet",
-        "generated/body-unknown-charset.eml text",
-        "generated/rfc2047-unknown-charset.eml subject",
-        "mail-parser/eml/regressions/decode-problems.eml snippet",
-        "mail-parser/eml/regressions/decode-problems.eml text"
-      ]
-    },
-    "utf8-bom": {
-      "right": "js",
-      "why": "A UTF-8 byte-order mark at the start of the body. TextDecoder strips it (WHATWG Encoding), mail-parser keeps U+FEFF in the text. RFCs are silent; the BOM isn't content, so stripping it is better.",
-      "count": 1,
-      "example": {
-        "message": "generated/body-utf8-bom.eml",
-        "field": "text",
-        "js": "BOM first\n",
-        "rust": "﻿BOM first\n"
-      },
-      "entries": [
-        "generated/body-utf8-bom.eml text"
-      ]
-    },
-    "unknown-transfer-encoding": {
-      "right": "rust",
-      "why": "Content-Transfer-Encoding: x-base64 (unknown). RFC 2045 §6.4 says a body in an unknown encoding is to be treated as application/octet-stream, not decoded by guess. postal-mime decodes any encoding name containing \"base64\"; mail-parser leaves it as is.",
-      "count": 1,
-      "example": {
-        "message": "generated/cte-x-base64.eml",
-        "field": "snippet",
-        "js": "Hello",
-        "rust": "SGVsbG8="
-      },
-      "entries": [
-        "generated/cte-x-base64.eml snippet",
-        "generated/cte-x-base64.eml text"
-      ]
-    },
     "missing-content-type": {
       "right": "rust",
       "why": "An empty or unparseable Content-Type: RFC 2045 §5.2 says to take it as text/plain; charset=us-ascii, which mail-parser does (the body is text). postal-mime makes it an application/octet-stream attachment.",
@@ -188,43 +39,10 @@
         "generated/date-no-zone.eml date"
       ]
     },
-    "invalid-date-in-forwarded-message": {
-      "right": "rust",
-      "why": "A forwarded (message/rfc822, inline) message with an unparseable Date: postal-mime's header block formats it with Intl.DateTimeFormat, which throws RangeError: Invalid time value, so JS can't read the message at all (mail would be lost). Rust leaves the date out.",
-      "count": 1,
-      "example": {
-        "message": "generated/forward-rfc822-bad-date.eml",
-        "field": "error",
-        "js": "Invalid time value",
-        "rust": "null"
-      },
-      "entries": [
-        "generated/forward-rfc822-bad-date.eml throws-js-only"
-      ]
-    },
-    "comment-in-display-name": {
-      "right": "js",
-      "why": "RFC 5322 §3.2.2: comments (in parentheses) are not part of a display name. mail-parser appends the comment to the name (\"John Doe (comment)\"); postal-mime drops it. Also shows in the From line of a forwarded message's header block, which changes the width of its dashed rule.",
-      "count": 3,
-      "example": {
-        "message": "generated/from-comment.eml",
-        "field": "from.name",
-        "js": "Art Vandelay",
-        "rust": "Art Vandelay (Vandelay Industries)"
-      },
-      "entries": [
-        "generated/from-comment.eml from-name",
-        "generated/from-comment.eml from-name-raw",
-        "mail-parser/eml/regressions/readme-example.eml from-name",
-        "mail-parser/eml/regressions/readme-example.eml from-name-raw",
-        "mail-parser/eml/rfc/002.eml snippet",
-        "mail-parser/eml/rfc/002.eml text"
-      ]
-    },
     "header-whitespace": {
       "right": "rust",
-      "why": "RFC 5322 §2.2.3 unfolding removes only the CRLF; the remaining spaces and tabs are part of the value, and RFC 2047 §6.2 keeps whitespace between ordinary text and an encoded word. postal-mime collapses every run of whitespace in a header to one space; mail-parser keeps it. Shows in subjects and in forwarded messages' header blocks.",
-      "count": 3,
+      "why": "RFC 5322 §2.2.3 unfolding removes only the CRLF; the remaining spaces and tabs are part of the value, and RFC 2047 §6.2 keeps whitespace between ordinary text and an encoded word. read.js collapses every run of whitespace in a header to one space (as postal-mime 2 did; postal-mime 4 keeps it, and read.js asBefore collapses it again so stored mail reads as before); mail-parser keeps it.",
+      "count": 2,
       "example": {
         "message": "generated/rfc2047-adjacent.eml",
         "field": "subject",
@@ -233,9 +51,7 @@
       },
       "entries": [
         "generated/rfc2047-adjacent.eml subject",
-        "generated/subject-whitespace.eml subject",
-        "postal-mime/mimetorture.eml html",
-        "postal-mime/mimetorture.eml text"
+        "generated/subject-whitespace.eml subject"
       ]
     },
     "rfc2047-split-character": {
@@ -252,6 +68,20 @@
         "generated/rfc2047-split-char.eml subject"
       ]
     },
+    "unknown-charset": {
+      "right": "neither",
+      "why": "An encoded word in a charset label neither knows (x-unknown). RFC 2047 doesn't say how to read it; postal-mime 4 guesses windows-1252, mail-parser reads it as UTF-8 (lossy). (Bodies in an unknown charset agree: the Rust reader decodes text as postal-mime 4 does, charset.rs.)",
+      "count": 1,
+      "example": {
+        "message": "generated/rfc2047-unknown-charset.eml",
+        "field": "subject",
+        "js": "café plain",
+        "rust": "caf� plain"
+      },
+      "entries": [
+        "generated/rfc2047-unknown-charset.eml subject"
+      ]
+    },
     "unterminated-quote-in-address": {
       "right": "neither",
       "why": "An address list ending in an unterminated quoted string (\"unterminated, g@h). Invalid per RFC 5322 §3.4; postal-mime keeps it as one address, mail-parser drops it.",
@@ -266,60 +96,31 @@
         "generated/to-malformed.eml to-count"
       ]
     },
-    "mid-line-delimiter": {
-      "right": "js",
-      "why": "RFC 2046 §5.1.1: a boundary delimiter must start a line. mail-parser falls back to finding \"--boundary\" mid-line when a part never closes properly, cutting text there; postal-mime only splits at line starts (leaving \"--BND--\" in the text).",
-      "count": 4,
-      "example": {
-        "message": "mail-parser/eml/issues/156-fallback.eml",
-        "field": "snippet",
-        "js": "first part second part ends here--BND--",
-        "rust": "first part second part ends here"
-      },
-      "entries": [
-        "mail-parser/eml/issues/156-fallback.eml snippet",
-        "mail-parser/eml/issues/156-fallback.eml text",
-        "mail-parser/eml/regressions/fallback-delimiter-after-text.eml html",
-        "mail-parser/eml/regressions/fallback-delimiter-after-text.eml snippet",
-        "mail-parser/eml/regressions/fallback-delimiter-mid-line.eml snippet",
-        "mail-parser/eml/regressions/fallback-delimiter-mid-line.eml text",
-        "mail-parser/eml/thirdparty/005.eml snippet",
-        "mail-parser/eml/thirdparty/005.eml text"
-      ]
-    },
     "utf-7": {
       "right": "rust",
       "why": "UTF-7 (RFC 2152) is a registered MIME charset; mail-parser decodes it. postal-mime uses TextDecoder, which (per the WHATWG Encoding standard) has no UTF-7, so it falls back and leaves \"+APw-\" etc. in the text.",
-      "count": 4,
+      "count": 2,
       "example": {
         "message": "mail-parser/eml/legacy/001.eml",
-        "field": "snippet",
-        "js": "Die Hasen und die Fr+APY-sche Die Hasen klagten einst +APw-ber ihre mi+AN8-liche Lage+ADs- +ACI-wir leben+ACI-, sprach ein Redner, +ACI-in steter Furcht vor Menschen und Tieren, eine Beute der Hunde, der Adler, ja fast aller Raubtiere+ACE- ",
-        "rust": "Die Hasen und die Frösche Die Hasen klagten einst über ihre mißliche Lage; \"wir leben\", sprach ein Redner, \"in steter Furcht vor Menschen und Tieren, eine Beute der Hunde, der Adler, ja fast aller Raubtiere! Unsere stete Angst ist ärger als"
+        "field": "subject",
+        "js": "Die Hasen und die Fr+APY-sche (Microsoft Outlook 00)",
+        "rust": "Die Hasen und die Frösche (Microsoft Outlook 00)"
       },
       "entries": [
-        "mail-parser/eml/legacy/001.eml snippet",
         "mail-parser/eml/legacy/001.eml subject",
-        "mail-parser/eml/legacy/001.eml text",
         "mail-parser/eml/legacy/001.eml to-name",
-        "mail-parser/eml/legacy/005.eml snippet",
         "mail-parser/eml/legacy/005.eml subject",
-        "mail-parser/eml/legacy/005.eml text",
-        "mail-parser/eml/legacy/005.eml to-name",
-        "mail-parser/eml/legacy/034.eml snippet",
-        "mail-parser/eml/legacy/034.eml text",
-        "mail-parser/eml/regressions/utf7-terminators.eml snippet",
-        "mail-parser/eml/regressions/utf7-terminators.eml text"
+        "mail-parser/eml/legacy/005.eml to-name"
       ]
     },
     "8bit-in-encoded-word": {
       "right": "rust",
-      "why": "Raw 8-bit bytes inside an encoded word (=?iso-8859-1?Q?Fr\\xf6sche?=), which RFC 2047 §5 forbids. mail-parser decodes the byte in the declared charset (\"Frösche\"); postal-mime first reads it as UTF-8 (U+FFFD) and then mis-decodes that (\"Frï¿½sche\").",
+      "why": "Raw 8-bit bytes inside an encoded word (=?iso-8859-1?Q?Fr\\xf6sche?=), which RFC 2047 §5 forbids. mail-parser decodes the byte in the declared charset (\"Frösche\"); postal-mime 4 reads the whole line as windows-1252 first and then decodes the word's (now UTF-8) bytes as ISO-8859-1 (\"FrÃ¶sche\"). The Rust reader reads such lines as windows-1252 too, but for the encoded words in them.",
       "count": 10,
       "example": {
         "message": "mail-parser/eml/legacy/009.eml",
         "field": "subject",
-        "js": "Die Hasen und die Frï¿½sche",
+        "js": "Die Hasen und die FrÃ¶sche",
         "rust": "Die Hasen und die Frösche"
       },
       "entries": [
@@ -345,21 +146,6 @@
         "mail-parser/eml/legacy/051.eml to-name"
       ]
     },
-    "boundary-prefix": {
-      "right": "js",
-      "why": "RFC 2046 §5.1.1: the delimiter is \"--\" + the whole boundary; \"--ab\" is not a delimiter for boundary \"a\". mail-parser matches it as one; postal-mime doesn't.",
-      "count": 1,
-      "example": {
-        "message": "mail-parser/eml/malformed/004.eml",
-        "field": "snippet",
-        "js": "",
-        "rust": "body"
-      },
-      "entries": [
-        "mail-parser/eml/malformed/004.eml snippet",
-        "mail-parser/eml/malformed/004.eml text"
-      ]
-    },
     "unterminated-multipart": {
       "right": "neither",
       "why": "A multipart without a closing delimiter: postal-mime ends the text with one more empty line than mail-parser (an empty last part). Input invalid (RFC 2046 §5.1.1); line ends only.",
@@ -367,8 +153,8 @@
       "example": {
         "message": "mail-parser/eml/malformed/013.eml",
         "field": "text",
-        "js": "hello, world\n\nhello, world\n\nhello, world\n\nhello, world\n\n",
-        "rust": "hello, world\n\nhello, world\n\nhello, world\n\nhello, world\n"
+        "js": "hello, world\nhello, world\nhello, world\nhello, world\n",
+        "rust": "hello, world\nhello, world\nhello, world\nhello, world"
       },
       "entries": [
         "mail-parser/eml/malformed/013.eml text-line-ends",
@@ -377,7 +163,7 @@
     },
     "parameter-without-semicolon": {
       "right": "neither",
-      "why": "Content-Type: multipart/mixed folded onto a line with boundary=… but no ';'. Invalid per RFC 2045 §5.1; mail-parser still finds the boundary and the image attachment, postal-mime treats it as a single part with no boundary. Rust recovers what the sender meant.",
+      "why": "Content-Type: multipart/mixed folded onto a line with boundary=… but no ';'. Invalid per RFC 2045 §5.1; mail-parser still finds the boundary and shows the image as an attachment, postal-mime 4 takes the type as having no boundary and shows the whole MIME source as text. Rust recovers what the sender meant.",
       "count": 1,
       "example": {
         "message": "mail-parser/eml/malformed/017.eml",
@@ -386,7 +172,9 @@
         "rust": "[\"image/png\"]"
       },
       "entries": [
-        "mail-parser/eml/malformed/017.eml attachments-count"
+        "mail-parser/eml/malformed/017.eml attachments-count",
+        "mail-parser/eml/malformed/017.eml snippet",
+        "mail-parser/eml/malformed/017.eml text"
       ]
     },
     "military-zone": {
@@ -403,63 +191,33 @@
         "mail-parser/eml/regressions/date-zone-military.eml date"
       ]
     },
-    "headerless-nested-message": {
+    "empty-nested-message": {
       "right": "neither",
-      "why": "A message/rfc822 part with no header block. mail-parser doesn't parse it as a message, postal-mime reads an empty message; one blank line fewer in Rust's text. Line ends only.",
+      "why": "A message/rfc822 part with an empty body: postal-mime 4 renders an empty forwarded message with one more blank line than the Rust reader. Line ends only.",
       "count": 2,
       "example": {
-        "message": "mail-parser/eml/regressions/empty-nested-message-base64.eml",
+        "message": "mail-parser/eml/regressions/empty-nested-message-in-multipart.eml",
         "field": "text",
         "js": "\n\n\n\n\n",
         "rust": "\n\n\n\n"
       },
       "entries": [
-        "mail-parser/eml/regressions/empty-nested-message-base64.eml text-line-ends",
-        "mail-parser/eml/regressions/encoded-message-without-header.eml text-line-ends"
+        "mail-parser/eml/regressions/empty-nested-message-in-multipart.eml text-line-ends",
+        "mail-parser/eml/regressions/empty-nested-message.eml text-line-ends"
       ]
     },
-    "line-before-fold": {
-      "right": "js",
-      "why": "A header continuation line (starting with whitespace) after a line that isn't a header. postal-mime folds it into the previous header as RFC 5322 §2.2.3 unfolding says; mail-parser drops it.",
-      "count": 1,
-      "example": {
-        "message": "mail-parser/eml/regressions/garbage-line-before-fold.eml",
-        "field": "subject",
-        "js": "",
-        "rust": "x"
-      },
-      "entries": [
-        "mail-parser/eml/regressions/garbage-line-before-fold.eml subject"
-      ]
-    },
-    "utf16-body": {
+    "rfc2231-filename": {
       "right": "rust",
-      "why": "UTF-16 text (here quoted-printable inside a nested message): postal-mime decodes quoted-printable line by line, charset first, so the UTF-16 code units are split across lines and come out as mojibake; mail-parser decodes the bytes then the charset and gets the text.",
+      "why": "RFC 2231 §3–4 parameter continuations (filename*0*=…; filename*1=…) and charset''value form: mail-parser joins and decodes them; postal-mime leaves the charset prefix in, or drops the quoted continuation.",
       "count": 1,
       "example": {
         "message": "mail-parser/eml/regressions/readme-example.eml",
-        "field": "html",
-        "js": "<html><p>I was thinking about quitting the &ldquo;exporting&rdquo; to focus just on the &ldquo;importing&rdquo;,</p><p>but then I thought, why not do both? &#x263A;</p></html>\n<div class=\"postal-email-header\"><div class=\"postal-email-header-row\"><div class=\"postal-email-header-key\">From</div><div cl…",
-        "rust": "<html><p>I was thinking about quitting the &ldquo;exporting&rdquo; to focus just on the &ldquo;importing&rdquo;,</p><p>but then I thought, why not do both? &#x263A;</p></html>\n<div class=\"postal-email-header\"><div class=\"postal-email-header-row\"><div class=\"postal-email-header-key\">From</div><div cl…"
+        "field": "attachments[0].filename",
+        "js": "Book about utf-8''☕ tables.gif",
+        "rust": "Book about ☕ tables.gif"
       },
       "entries": [
-        "mail-parser/eml/regressions/readme-example.eml html",
-        "mail-parser/eml/regressions/readme-example.eml text"
-      ]
-    },
-    "utf16-dangling-byte": {
-      "right": "rust",
-      "why": "A UTF-16LE part with an odd number of bytes: postal-mime appends its line-end \"\\n\" before decoding, so the dangling byte pairs with it and makes a spurious CJK character (\"੣\"); mail-parser decodes the bytes as sent and gives U+FFFD for the dangling byte, as the WHATWG decoder does.",
-      "count": 1,
-      "example": {
-        "message": "mail-parser/eml/regressions/utf16-dangling-byte.eml",
-        "field": "snippet",
-        "js": "ab੣ a�",
-        "rust": "ab� a�"
-      },
-      "entries": [
-        "mail-parser/eml/regressions/utf16-dangling-byte.eml snippet",
-        "mail-parser/eml/regressions/utf16-dangling-byte.eml text"
+        "mail-parser/eml/regressions/readme-example.eml attachment-filename"
       ]
     }
   }

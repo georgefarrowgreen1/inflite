@@ -2,6 +2,7 @@
 //! (email/src/read-rs.js). No `unsafe` here, and nothing in it panics on what a message holds: no unwrap, expect or
 //! indexing (the lints in Cargo.toml hold it to that).
 
+pub mod charset;
 mod entities;
 pub mod js;
 pub mod read;

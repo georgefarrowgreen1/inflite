@@ -1,6 +1,6 @@
 import { bodyUpTo } from "../../shared/bounded-body.js";
 import { ensureSchema, findThread, upsertContacts, bumpVersion } from "./db.js";
-import { readMessage } from "./read.js";
+import { readIncoming } from "./reader.js";
 import { pushMailNotice, noticeInflite } from "./push.js";
 import { arrivalFor } from "./addresses.js";
 import { quietNow } from "./auth.js";
@@ -131,9 +131,8 @@ export async function retryPending(env, ctx) {
 }
 
 async function store(message, env, ctx, id, raw, address) {
-  // (what's worked out from the message itself: read.js, or the Rust reader where MAIL_READER says so, read-rs.js)
-  const read = env.MAIL_READER === "rust" ? (await import("./read-rs.js")).readMessage : readMessage;
-  const email = await read(raw, { envelopeFrom: message.from || "", id, domain: env.DOMAIN });
+  // (what's worked out from the message itself: read.js, the Rust reader (read-rs.js), or both, by MAIL_READER: reader.js)
+  const email = await readIncoming(raw, { envelopeFrom: message.from || "", id, domain: env.DOMAIN }, env.MAIL_READER);
   const { from, to, cc, replyTo, messageId, inReplyTo, date, attachments } = email;
   const to1 = (message.to || "").toLowerCase();
   // (the same message delivered again: kept once. Only the same one, though: the same ID from the same sender with the

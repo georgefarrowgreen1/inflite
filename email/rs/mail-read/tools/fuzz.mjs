@@ -3,10 +3,11 @@
 // Counts throws, Wasm traps and hangs (over 1 s; an input still running after 30 s is stopped), and saves the inputs
 // that hang or trap to fuzz/crashes/ (at most 5 of each kind) (with --save-throws, the first of each kind of throw too).
 // From email/rs/mail-read, after cargo build --profile fuzz --bin fuzz --ignore-rust-version and ./build.sh:
-//   TZ=UTC node tools/fuzz.mjs [--seed 1] [--count 200000] [--from 0] [--secs N] [--no-wasm] [--save-throws] [--json]
+//   TZ=UTC node tools/fuzz.mjs [--seed 1] [--count 200000] [--from 0] [--secs N] [--hang 1000] [--prefix js]
+//     [--no-wasm] [--save-throws] [--out DIR] [--json]
 import { spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, createWriteStream } from "node:fs";
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(name); return i < 0 ? dflt : process.argv[i + 1]; };
 const flag = (name) => process.argv.includes(name);
@@ -14,7 +15,9 @@ const seed = +arg("--seed", 1), count = +arg("--count", 200000), from = +arg("--
 const wasm = !flag("--no-wasm"), saveThrows = flag("--save-throws");
 const root = new URL("../", import.meta.url).pathname;
 const outDir = arg("--out", root + "fuzz/crashes/");
-const HANG = 1000, STUCK = 30000;
+// (--log FILE: a line per input, "index jsMs wasmMs js-error", for choosing receive.js's bounds)
+const log = arg("--log", "") ? createWriteStream(arg("--log", "")) : null;
+const HANG = +arg("--hang", 1000), STUCK = 30000, prefix = arg("--prefix", "js");
 
 const tally = { inputs: 0, bytes: 0, js: { ok: 0, throws: 0, hangs: 0, stuck: 0, kinds: {}, slowestMs: 0, slowest: -1 },
   wasm: wasm ? { ok: 0, errors: 0, traps: 0, hangs: 0, stuck: 0, kinds: {}, slowestMs: 0, slowest: -1 } : null, saved: [] };
@@ -67,9 +70,10 @@ for await (const chunk of gen.stdout) {
       startWorker();
     } else {
       const j = tally.js;
-      if (r.js) { j.throws++; const k = kind(r.js); if (!j.kinds[k]) { j.kinds[k] = 0; if (saveThrows) save("js-throw", i, bytes); } j.kinds[k]++; } else j.ok++;
+      if (r.js) { j.throws++; const k = kind(r.js); if (!j.kinds[k]) { j.kinds[k] = 0; if (saveThrows) save(`${prefix}-throw`, i, bytes); } j.kinds[k]++; } else j.ok++;
       if (r.jsMs > j.slowestMs) { j.slowestMs = r.jsMs; j.slowest = i; }
-      if (r.jsMs > HANG) { j.hangs++; save("js-hang", i, bytes); }
+      if (r.jsMs > HANG) { j.hangs++; (j.hangList ||= []).push([i, Math.round(r.jsMs)]); save(`${prefix}-hang`, i, bytes); }
+      log?.write(`${i} ${r.jsMs.toFixed(2)} ${r.wasmMs?.toFixed(2) ?? "-"} ${r.js ? JSON.stringify(kind(r.js)) : "-"}\n`);
       if (wasm) {
         const w = tally.wasm;
         if (r.trap) { w.traps++; save("wasm-trap", i, bytes); }
@@ -86,17 +90,18 @@ for await (const chunk of gen.stdout) {
 }
 gen.kill();
 await worker.terminate();
+log?.end();
 tally.seconds = +((performance.now() - started) / 1000).toFixed(1);
 tally.range = [from, i];
 if (flag("--json")) console.log(JSON.stringify(tally, null, 2));
 else {
   console.log(`seed ${seed} inputs ${from}..${i}: ${tally.inputs} read in ${tally.seconds}s (${(tally.bytes / 1e6).toFixed(1)} MB)`);
   const j = tally.js;
-  console.log(`JS (postal-mime): ok ${j.ok}, throws ${j.throws}, hangs (>1s) ${j.hangs}, stuck (>30s) ${j.stuck}; slowest input ${j.slowest} in ${j.slowestMs.toFixed(0)} ms`);
+  console.log(`JS (postal-mime): ok ${j.ok}, throws ${j.throws}, hangs (>${HANG} ms) ${j.hangs}, stuck (>30s) ${j.stuck}; slowest input ${j.slowest} in ${j.slowestMs.toFixed(0)} ms`);
   for (const [k, v] of Object.entries(j.kinds).sort((a, b) => b[1] - a[1])) console.log(`  throw ${v}× ${k}`);
   if (wasm) {
     const w = tally.wasm;
-    console.log(`Rust (Wasm): ok ${w.ok}, errors ${w.errors}, traps ${w.traps}, hangs (>1s) ${w.hangs}, stuck (>30s) ${w.stuck}; slowest input ${w.slowest} in ${w.slowestMs.toFixed(0)} ms`);
+    console.log(`Rust (Wasm): ok ${w.ok}, errors ${w.errors}, traps ${w.traps}, hangs (>${HANG} ms) ${w.hangs}, stuck (>30s) ${w.stuck}; slowest input ${w.slowest} in ${w.slowestMs.toFixed(0)} ms`);
     for (const [k, v] of Object.entries(w.kinds).sort((a, b) => b[1] - a[1])) console.log(`  error ${v}× ${k}`);
   }
   for (const p of tally.saved) console.log(`  saved ${p}`);

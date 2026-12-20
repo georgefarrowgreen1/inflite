@@ -519,29 +519,31 @@ pub fn text_to_html(s: &str) -> String {
     format!("<div>{}</div>", escape_html(s).replace('\n', "<br />"))
 }
 
-/// postal-mime mime-node.js `decodeFlowedText` (RFC 3676)
+/// postal-mime 4 `decodeFlowedText` (RFC 3676 §4.1): a line is its quote marks, a space of stuffing and its content; a
+/// line whose content ends in a space flows into the next line of the same quote depth (which brings its content only).
+/// A fixed line, a change of depth and the signature separator end the paragraph. The first line of a paragraph keeps its
+/// quote marks and stuffing when quoted; an unquoted one loses its stuffing.
 pub fn decode_flowed(s: &str, del_sp: bool) -> String {
-    let mut lines = split_crlf(s);
-    let mut acc = lines.next().unwrap_or_default().to_string();
-    for cur in lines {
-        if acc.ends_with(' ') && acc != "-- " && !acc.ends_with("\n-- ") {
-            if del_sp {
-                acc.pop();
+    let mut out = String::with_capacity(s.len());
+    let (mut flowed, mut depth) = (false, 0usize);
+    for (i, line) in s.split('\n').enumerate() {
+        let quote = line.bytes().take_while(|&b| b == b'>').count();
+        let rest = line.get(quote..).unwrap_or_default();
+        let content = rest.strip_prefix(' ').unwrap_or(rest);
+        let signature = content == "-- ";
+        if flowed && quote == depth && !signature {
+            if del_sp && out.ends_with(' ') {
+                out.pop();
             }
-            acc.push_str(cur);
+            out.push_str(content);
         } else {
-            acc.push('\n');
-            acc.push_str(cur);
+            if i > 0 {
+                out.push('\n');
+            }
+            out.push_str(if quote > 0 { line } else { content });
         }
-    }
-    // (.replace(/^ /gm, ""): one space off the start of every line, lines ending at any JS line terminator)
-    let mut out = String::with_capacity(acc.len());
-    let mut at_start = true;
-    for c in acc.chars() {
-        if !(at_start && c == ' ') {
-            out.push(c);
-        }
-        at_start = js::is_lt(c);
+        flowed = !signature && content.ends_with(' ');
+        depth = quote;
     }
     out
 }
@@ -596,6 +598,9 @@ pub struct HeaderBlock {
     pub subject: String,
     /// milliseconds since the epoch, where its Date reads as one
     pub date: Option<i64>,
+    /// its Date as written (unfolded, trimmed), shown as it is where it doesn't read as a date (postal-mime 4
+    /// `formatDate`)
+    pub raw_date: String,
     pub to: Vec<Addr>,
     pub cc: Vec<Addr>,
     pub bcc: Vec<Addr>,
@@ -715,6 +720,8 @@ pub fn text_header(m: &HeaderBlock) -> String {
     }
     if let Some(ms) = m.date {
         rows.push(("Date", intl_date(ms)));
+    } else if !m.raw_date.is_empty() {
+        rows.push(("Date", m.raw_date.clone()));
     }
     for (key, list) in [("To", &m.to), ("Cc", &m.cc), ("Bcc", &m.bcc)] {
         if !list.is_empty() {
@@ -756,6 +763,13 @@ pub fn html_header(m: &HeaderBlock) -> String {
             key("Date"),
             escape_html(&iso_date(ms)),
             escape_html(&intl_date(ms))
+        ));
+    } else if !m.raw_date.is_empty() {
+        rows.push(format!(
+            "{}<div class=\"postal-email-header-value postal-email-header-date\" data-date=\"{}\">{}</div>",
+            key("Date"),
+            escape_html(&m.raw_date),
+            escape_html(&m.raw_date)
         ));
     }
     for (k, list) in [("To", &m.to), ("Cc", &m.cc), ("Bcc", &m.bcc)] {

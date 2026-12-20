@@ -30,7 +30,19 @@ export async function readMessage(raw, { envelopeFrom = "", id, domain, now = Da
 }
 
 // The same, once the reader's started (as bench.mjs measures it)
-export function readNow(raw, { envelopeFrom = "", id, domain, now = Date.now() } = {}) {
+export function readNow(raw, opts) {
+  return readShaped(raw, opts).read;
+}
+
+// The Read, and the message's shape: how it's built, in the counts (bytes and lines read, over every reading of a message
+// forwarded inline; parts; nesting; header fields; longest line) that receive.js's shadow reading weighs postal-mime's
+// cost by. Starts the reader first, as readMessage does.
+export async function readMessageShaped(raw, opts = {}) {
+  await start();
+  return readShaped(raw, opts);
+}
+
+function readShaped(raw, { envelopeFrom = "", id, domain, now = Date.now() } = {}) {
   const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
   let out;
   try {
@@ -41,7 +53,7 @@ export function readNow(raw, { envelopeFrom = "", id, domain, now = Date.now() }
     if (err instanceof WebAssembly.RuntimeError) __wbg_reset_state();
     throw err;
   }
-  const read = JSON.parse(out[0]);
+  const { shape, ...read } = JSON.parse(out[0]);
   for (let i = 0; i < read.attachments.length; i++) read.attachments[i].content = out[i + 1];
-  return read;
+  return { read, shape };
 }

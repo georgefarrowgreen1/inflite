@@ -5,7 +5,7 @@ import { readMessage } from "../../../src/read.js";
 import { readMessage as readRs, readNow } from "../../../src/read-rs.js";
 
 const OPTS = { envelopeFrom: "envelope@sender.example", id: "MSGID", domain: "inflite.ai", now: Date.UTC(2026, 11, 20) };
-const failure = (err) => `${err?.name || "Error"}: ${err?.message ?? err}`;
+const failure = (err) => `${err?.name || "Error"}${err?.code ? ` [${err.code}]` : ""}: ${err?.message ?? err}`;
 if (workerData.wasm) await readRs(new Uint8Array(0), OPTS).catch(() => {}); // (starts the reader)
 
 parentPort.on("message", async ({ i, bytes }) => {

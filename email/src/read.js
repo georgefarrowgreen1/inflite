@@ -1,4 +1,4 @@
-import PostalMime from "postal-mime";
+import PostalMime, { addressParser, decodeWords } from "postal-mime";
 import { cleanMessageId } from "./db.js";
 
 // Reading an incoming message: everything store() (receive.js) keeps that's worked out from the message itself, and
@@ -17,7 +17,7 @@ const READ_LIMITS = { maxHeadersSize: 64 * 1024 };
 export const line = (v, n = 998) => String(v || "").replace(/[\x00-\x1f\x7f]+/g, " ").slice(0, n);
 
 export async function readMessage(raw, { envelopeFrom = "", id, domain, now = Date.now() } = {}) {
-  const email = await PostalMime.parse(raw, READ_LIMITS);
+  const email = asBefore(await PostalMime.parse(raw, READ_LIMITS));
   const subject = line(email.subject);
   const references = line(email.references, 20000);
   const from = mailbox(email.from) || { name: "", email: envelopeFrom || "" };
@@ -67,6 +67,32 @@ export async function readMessage(raw, { envelopeFrom = "", id, domain, now = Da
     // that failed DMARC, spot.js)
     authResults: (email.headers || []).filter((h) => h.key === "authentication-results").map((h) => h.value || ""),
   };
+}
+
+// The message's own headers as Mail has always read them (postal-mime 2), from what postal-mime 4 gives: each value's
+// runs of whitespace one space; "Subject :" the subject (RFC 5322's obsolete syntax lets space come before the colon);
+// where a header comes twice, the last one (the one DKIM signs: RFC 6376 §5.4.2; and the one the Rust reader takes),
+// and every To, Cc and Reply-To, the last first. postal-mime 4 keeps the whitespace, keys "Subject " apart, takes the
+// first and lists in order; what it reads of each value (addresses, encoded words) is its own, and better
+function asBefore(email) {
+  const headers = (email.headers || []).map((h) => ({ key: h.key.trim(), value: String(h.value ?? "").replace(/\s+/g, " ").trim() }));
+  const last = (k) => headers.findLast((h) => h.key === k && h.value)?.value;
+  const out = { ...email, headers };
+  for (const k of ["from", "sender"]) {
+    const v = last(k);
+    out[k] = v ? addressParser(v)[0] : undefined;
+  }
+  for (const [k, name] of [["to", "to"], ["cc", "cc"], ["bcc", "bcc"], ["reply-to", "replyTo"]]) {
+    const list = headers.filter((h) => h.key === k && h.value).reverse().flatMap((h) => addressParser(h.value) || []);
+    out[name] = list.length ? list : undefined;
+  }
+  for (const [k, name] of [["subject", "subject"], ["message-id", "messageId"], ["in-reply-to", "inReplyTo"], ["references", "references"]]) {
+    const v = last(k);
+    out[name] = v ? decodeWords(v) : undefined;
+  }
+  const date = headers.findLast((h) => h.key === "date")?.value;
+  out.date = date === undefined ? undefined : isNaN(new Date(date)) ? date : new Date(date).toISOString();
+  return out;
 }
 
 // The signs bulk mail carries (an unsubscribe link, a list, "bulk" precedence, an automated sender): Updates, unless a
