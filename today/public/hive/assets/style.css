@@ -2334,14 +2334,12 @@ dialog.ifl-sheet.hive-native-sheet .conversation-navigation { padding: 0; }
 
 /* Routines, Memory and History: places, not questions, so they read as links. */
 .hive-app .welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-self: start;
-  max-width: 100%;
-  gap: 0;
-  padding: 0 2px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
   border: 1px solid var(--hive-border);
-  border-radius: var(--hive-pill-radius);
+  border-radius: var(--hive-group-radius);
   background: var(--hive-panel);
   box-shadow: var(--hive-inset-shadow);
 }
@@ -2352,13 +2350,16 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   -webkit-backdrop-filter: none;
 }
 .hive-app .welcome .welcome-actions button {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
+  min-width: 0;
   min-height: 44px;
-  padding: 6px 13px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: var(--hive-pill-radius);
+  border-radius: calc(var(--hive-group-radius) - 4px);
   background: transparent;
   box-shadow: none;
   color: var(--hive-text);
@@ -2366,7 +2367,14 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   font-weight: 560;
   white-space: nowrap;
 }
-.hive-app .welcome-actions .hive-glyph { width: 17px; height: 17px; }
+.hive-app .welcome-actions .hive-glyph { flex: none; width: 17px; height: 17px; color: var(--hive-silk); }
+.hive-app .welcome .welcome-actions button:not([hidden]) ~ button::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px -1px;
+  width: 1px;
+  background: var(--hive-line);
+}
 
 /* More questions open as a wrap of chips under the card. */
 .hive-app .more-prompts {
@@ -2428,11 +2436,19 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 }
 @media (max-width:720px) {
   .hive-app .history-toggle { display: none; }
-  /* Where the bar holds only Suggestions, the hexagon shares its row. */
-  .hive-app .welcome-bar + .welcome-stage { padding-top: 0; }
-  .hive-app .welcome-heading { margin-top: -46px; pointer-events: none; }
+}
+/* Where the bar holds only Suggestions, the hexagon shares its row. */
+.hive-app .welcome-bar + .welcome-stage { padding-top: 0; }
+.hive-app .welcome-heading { margin-top: -46px; pointer-events: none; }
+@media (min-width: 721px) {
+  .hive-app.hive-native:not(.ifl-in-pane) .welcome-bar + .welcome-stage { padding-top: clamp(12px, 3vh, 28px); }
+  .hive-app.hive-native:not(.ifl-in-pane) .welcome-heading { margin-top: 0; }
 }
 .hive-app.ifl-in-pane .history-toggle { display: none; }
+@container hive-chat (min-width: 680px) {
+  .hive-app .welcome-actions { justify-self: start; grid-auto-columns: max-content; }
+  .hive-app .welcome .welcome-actions button { padding-inline: 18px; }
+}
 @container hive-chat (max-width: 679px) {
   .hive-app .welcome-stage { width: min(100%, 520px); gap: 10px; }
   .hive-app .starter-grid { grid-template-columns: minmax(0, 1fr); padding: 4px; gap: 0; }
@@ -2448,7 +2464,7 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   .hive-app .starter-icon { width: 40px; height: 40px; border-radius: 12px; }
   .hive-app .starter-label { font-size: 16px; }
   .hive-app .starter-prompt { font-size: 13.5px; }
-  .hive-app .welcome-actions button { font-size: 13px; padding-inline: 10px; gap: 5px; }
+  .hive-app .welcome .welcome-actions button { font-size: 13.5px; gap: 6px; }
 
   .hive-app .welcome-bar { gap: 6px; }
   .hive-app .suggestions-toggle { font-size: 13px; gap: 5px; padding: 6px 11px; }
@@ -2464,7 +2480,7 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
   .hive-app .welcome:has(.more-prompts:not([hidden])) .starter:not([hidden]) + .starter::before { left: 57px; }
 }
 @container hive-chat (max-width: 349px) {
-  .hive-app .welcome .welcome-actions button { font-size: 12px; padding-inline: 7px; }
+  .hive-app .welcome .welcome-actions button { font-size: 13px; padding-inline: 4px; }
   .hive-app .more-prompts .quick-prompt { font-size: 12px; padding-inline: 8px 10px; }
   .hive-app .suggestions-toggle .hive-glyph:first-child,
   .hive-app .welcome-actions .hive-glyph { display: none; }
