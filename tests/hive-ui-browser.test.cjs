@@ -1845,7 +1845,8 @@ test('Hive 9.3 reads a photo on the device into text to correct, then a reviewed
     assert.equal(seen.jpeg, true, 'the engine gets a JPEG the page made');
     assert.equal(seen.keys, 'image,task', 'and nothing else');
     assert.ok(seen.bytes > 1000 && seen.bytes < 3 * 1024 * 1024);
-    assert.equal(await turn.locator('.local-photo img').count(), 1);
+    await p.waitForFunction(() => { const img = [...document.querySelectorAll('.local-photo img')].at(-1); return img?.complete && img.naturalWidth > 0; });
+    assert.match(await turn.locator('.local-photo img').getAttribute('src'), /^data:image\/jpeg;base64,/, 'allowed by the page\'s image policy');
     const field = turn.getByLabel('Text read from your photo · not checked');
     assert.equal(await field.inputValue(), 'Norwich Cycling Club\nWinter social\nFriday 9 January · 7:30pm');
     // The event comes from the text as it stands: its first line, and the date and time written in it.

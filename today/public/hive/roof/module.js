@@ -2,7 +2,7 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "9.3.1";
+export const BUILD = "9.3.2";
 export const NEWS = "Hive 9.3: Hive sees. Read the text in a photo on this device, correct it, and save it as a note or an event; dates like 9 January are now read as that date; and Share sends an answer to the share sheet.";
 export const SECTIONS = [["conversations", "Conversations"]];
 

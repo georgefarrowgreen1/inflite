@@ -1,5 +1,9 @@
 # Hive workspace and deployment
 
+## Hive 9.3.2: the photo shows on the standalone page
+
+- The photo's thumbnail is a `data:` URL. A `blob:` URL, as 9.3.1 used, is outside the standalone Hive page's image policy, so the photo didn't show there (it did in the shell).
+
 ## Hive 9.3.1: Sees, and dates
 
 The 9.3 release on the [Hive roadmap](hive-roadmap.md).

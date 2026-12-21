@@ -1120,10 +1120,15 @@ function localActionCard(turn) {
   if (input.action === "photo" && extra.thumb instanceof Blob) {
     // Hive 9.3: the text read from a photo is unchecked. It's shown beside the photo to correct; a note or an event
     // is made only from the text as it stands, and only through the usual review card.
-    const figure = node("figure", "local-photo"), image = document.createElement("img"), url = URL.createObjectURL(extra.thumb);
-    image.alt = "The photo you chose"; image.src = url; image.decoding = "async";
-    image.addEventListener("load", () => URL.revokeObjectURL(url), { once:true });
-    image.addEventListener("error", () => URL.revokeObjectURL(url), { once:true });
+    // A data: URL, which the standalone page's image policy allows (blob: it doesn't).
+    const figure = node("figure", "local-photo"), image = document.createElement("img");
+    image.alt = "The photo you chose"; image.decoding = "async";
+    if (extra.thumbUrl) image.src = extra.thumbUrl;
+    else {
+      const reader = new FileReader();
+      reader.onload = () => { if (typeof reader.result === "string" && reader.result.startsWith("data:image/jpeg;base64,")) image.src = extra.thumbUrl = reader.result; };
+      reader.readAsDataURL(extra.thumb);
+    }
     figure.append(image);
     card.append(figure);
     if (!extra.photoText) return card;
