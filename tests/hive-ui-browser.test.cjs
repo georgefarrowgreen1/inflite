@@ -3191,3 +3191,27 @@ test('Hive 9.0 Stop keeps the complete sentences written so far when they pass r
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
 });
+
+test('Hive 10.0.1 checks this device for sync, on the device, sending nothing',async()=>{
+  const t=await localFixture(390,false,true),p=t.page;
+  try {
+    p.setDefaultTimeout(9000);
+    await enableWriting(p);
+    const before=t.fixture.requests.length, streams=await p.evaluate(()=>window.__hiveStream.requests.length);
+    await p.locator('#composer-options').click();
+    await p.locator('#local-manage').click();
+    const button=p.locator('#local-sync-check');
+    await button.scrollIntoViewIfNeeded();
+    assert.match(await p.locator('#local-sync-info').innerText(),/Nothing is sent/);
+    await button.click();
+    await p.waitForFunction(()=>/ready for sync|can’t/.test(document.querySelector('#local-sync-info').textContent));
+    assert.match(await p.locator('#local-sync-info').innerText(),/^This device is ready for sync/);
+    assert.equal(await button.isDisabled(),false);
+    // The throwaway keys are gone, and nothing went to the server.
+    assert.ok(!(await p.evaluate(async()=>(await indexedDB.databases()).map(d=>d.name))).includes('hive-sync-check'));
+    assert.equal(t.fixture.requests.slice(before).filter(r=>/sync/.test(JSON.stringify(r))).length,0);
+    assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),streams);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
+});

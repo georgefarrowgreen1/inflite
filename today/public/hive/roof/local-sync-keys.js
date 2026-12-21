@@ -436,3 +436,52 @@ export const fromWire = account => {
   out.grants = (account.grants ?? []).map(g => ({ to: g.to, epoch: g.epoch, grant: unb64(g.grant) }));
   return out;
 };
+
+// ---- Hive 10.0.1: can this browser keep sync's keys? Runs every step on this device with throwaway keys and a
+// throwaway account, keeping the device keys where sync will (IndexedDB), and sends nothing. `store` is for tests.
+const CHECK_DB = "hive-sync-check";
+const idbStore = () => ({
+  async put(value) {
+    const db = await new Promise((ok, bad) => { const o = indexedDB.open(CHECK_DB, 1); o.onupgradeneeded = () => o.result.createObjectStore("k"); o.onsuccess = () => ok(o.result); o.onerror = () => bad(o.error); });
+    try {
+      await new Promise((ok, bad) => { const t = db.transaction("k", "readwrite"); t.objectStore("k").put(value, "device"); t.oncomplete = ok; t.onerror = t.onabort = () => bad(t.error); });
+      return await new Promise((ok, bad) => { const r = db.transaction("k").objectStore("k").get("device"); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+    } finally { db.close(); }
+  },
+  clear: () => new Promise(ok => { const r = indexedDB.deleteDatabase(CHECK_DB); r.onsuccess = r.onerror = r.onblocked = () => ok(); }),
+});
+export async function readinessCheck({ store = idbStore() } = {}) {
+  const marker = newId(), steps = [], started = Date.now();
+  const step = async (name, run) => {
+    try { await run(); steps.push({ name, ok: true }); return true; } catch { steps.push({ name, ok: false }); return false; }
+  };
+  let one, two, setup, joined, account;
+  const ok = await step("keys", async () => {
+    const made = { id: newId(), ...await newMemberKeys() };
+    one = await store.put(made);
+    check(one?.e?.type === "private" && one.e.extractable === false && one.a.extractable === false && one.ePublic instanceof Uint8Array);
+    let exported = false;
+    try { await subtle().exportKey("pkcs8", one.e); exported = true; } catch {}
+    check(!exported);
+  }) && await step("recovery", async () => {
+    setup = await startSync({ marker, device: one });
+    account = { ...setup.upload, grants: [...setup.upload.grants] };
+    two = { id: newId(), ...await newMemberKeys() };
+    joined = await joinWithRecovery({ marker, device: two, text: setup.text.toLowerCase(), account });
+    account = { ...account, log: [...account.log, ...joined.upload.entries], grants: [...account.grants, ...joined.upload.grants] };
+    const sealed = await sealRecord(setup.keys, marker, "history", "check", 1, { ok: true });
+    check((await openRecord(joined.keys, marker, "history", "check", 1, sealed)).ok === true);
+  }) && await step("devices", async () => {
+    const again = await openAsMember({ marker, device: one, account, trust: setup.trust });
+    check((await checkHeads(marker, again.state, [await signHead(marker, joined.state, two)], { self: one.id })).ok);
+    const nonce = newNonce(), other = newNonce(), head = again.state.head;
+    check(await checkReveal(marker, await pairCommit(marker, nonce, two), nonce, two));
+    const a = await pairWords(marker, { memberNonce: other, deviceNonce: nonce, device: two, head });
+    const b = await pairWords(marker, { memberNonce: other, deviceNonce: nonce, device: { id: two.id, ePublic: two.ePublic, aPublic: two.aPublic }, head });
+    check(a.first.join() === b.first.join() && a.second.join() === b.second.join());
+    const removed = await removeDevice({ marker, device: one, account, trust: again.trust, remove: two.id });
+    check(removed.state.epoch === 2);
+  });
+  await store.clear?.().catch?.(() => {});
+  return { ok, steps, ms: Date.now() - started };
+}

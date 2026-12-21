@@ -247,3 +247,22 @@ test("a sealed record opens only where it was sealed", async () => {
   const flipped = sealed.slice(); flipped[20] ^= 1;
   await assert.rejects(keys.openRecord(setup.keys, marker, "memory", "m1", 4, flipped), /refused/);
 });
+
+test("the readiness check runs every step on this device and sends nothing", async () => {
+  let cleared = false;
+  const store = { async put(v) { return structuredClone(v); }, async clear() { cleared = true; } };
+  const sent = [];
+  const saved = globalThis.fetch;
+  globalThis.fetch = (...args) => { sent.push(args); throw Error("no network"); };
+  try {
+    const result = await keys.readinessCheck({ store });
+    assert.equal(result.ok, true, JSON.stringify(result.steps));
+    assert.deepEqual(result.steps.map(s => s.name), ["keys", "recovery", "devices"]);
+    assert.ok(cleared, "the throwaway keys are deleted");
+    assert.equal(sent.length, 0);
+    // A browser that hands keys back extractable (or not at all) isn't ready.
+    const leaky = await keys.readinessCheck({ store: { async put() { return { ...(await keys.newMemberKeys(true)), id: keys.newId() }; } } });
+    assert.equal(leaky.ok, false);
+    assert.deepEqual(leaky.steps, [{ name: "keys", ok: false }]);
+  } finally { globalThis.fetch = saved; }
+});

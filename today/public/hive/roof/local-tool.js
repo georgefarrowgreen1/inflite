@@ -404,6 +404,25 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   // (the Hive app owns the account's conversations; it asks before deleting them)
   listen(el("history-clear"), "click", () => window.dispatchEvent(new Event("hive-history-clear")));
   listen(el("index-clear"), "click", () => window.dispatchEvent(new Event("hive-index-clear")));
+  // Hive 10.0.1: every step of sync's keys, run here with throwaway keys (hive/roof/local-sync-keys.js). Nothing is sent.
+  listen(el("sync-check"), "click", async () => {
+    const button = el("sync-check"), info = el("sync-info");
+    if (button.disabled) return;
+    button.disabled = true;
+    info.textContent = "Checking this device…";
+    let text;
+    try {
+      const { readinessCheck } = await import("./local-sync-keys.js");
+      const result = await readinessCheck();
+      const failed = result.steps.find(s => !s.ok)?.name;
+      const kept = await navigator.storage?.persisted?.().catch(() => null);
+      text = result.ok
+        ? "This device is ready for sync: it keeps its keys where they can’t be copied, and recovery and approving devices work (" + (result.ms / 1000).toFixed(1) + " s)." +
+          (kept === false ? " Add Hive to your Home Screen so the browser keeps them." : "")
+        : "This browser can’t sync yet: " + ({ keys: "it can’t keep keys safely", recovery: "the recovery key didn’t work", devices: "approving devices didn’t work" }[failed] || "a check failed") + ". Nothing was sent.";
+    } catch { text = "This browser can’t run the sync check. Nothing was sent."; }
+    if (!signal?.aborted) { info.textContent = text; button.disabled = false; }
+  });
   listen(el("home"), "click", () => { library = false; status(""); update(); });
   listen(el("manage"), "click", () => { library = true; keepShown = false; status(""); update(); });
   listen(el("packs"), "click", async event => {

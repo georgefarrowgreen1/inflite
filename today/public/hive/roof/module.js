@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "9.5.1";
-export const NEWS = "Hive 9.5: Hive knows your world. It keeps an index of your Notes, People, Calendar and History on this device, encrypted, so Search and Hive find things by what they mean. Ask “What do I have about…?” for the matches with links. And when you tell Hive something about yourself, it offers to remember it, once you’ve checked it.";
+export const BUILD = "10.0.1";
+export const NEWS = "Hive 10.0 begins with the keys for syncing between your devices, end to end encrypted: InFlite never holds a key that opens your data. Nothing syncs yet. In Hive settings, Check this device for sync runs every step here, sends nothing, and tells you if this browser is ready.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

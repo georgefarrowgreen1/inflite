@@ -1,5 +1,14 @@
 # Hive workspace and deployment
 
+## Hive 10.0.1: Yours, everywhere begins with the keys
+
+10.0 on the [Hive roadmap](hive-roadmap.md), first step: the keys that end-to-end encrypted sync depends on, reviewed and tested before any data syncs. Nothing syncs yet.
+
+- **Sync keys** ([design](hive-sync-keys.md), `roof/local-sync-keys.js`). Your devices share one account key the server never holds and can't choose: a device accepts a key only against a commitment in a log of devices, each entry signed by one of your devices. Removing a device moves the others to a new key it can't open. A recovery key you keep (32 characters and two check characters, which catch every single typo and every swap of neighbours) opens sync on a new device. Approving a device from another shows words on both screens, and each side picks the other's from three. Each device signs its view of the log, so a log held back from a device, or a fork made with a removed device, is noticed.
+- **Reviewed twice on its own.** Each review's findings, and what changed for each, are in the design's Review section.
+- **Server** (`src/hive-sync.js`, migration 0017, applied by the release schema on the next scheduled run): `/hive/api/sync` stores only values it can't open, and checks every change with the devices' own code, so a session alone can't add a device.
+- **Check this device for sync**, in Hive settings, runs every step here with throwaway keys and a throwaway account: keys kept in IndexedDB where they can't be copied, turning on, the recovery key on a second device, approving and removing a device. It deletes them after and sends nothing. On an iPhone it's the Safari check sync needs before it turns on; if Safari may clear the site's storage, it suggests adding Hive to the Home Screen.
+
 ## Hive 9.5.1: Knows your world
 
 9.5 on the [Hive roadmap](hive-roadmap.md).

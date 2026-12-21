@@ -91,6 +91,8 @@ The biggest release yet. Everything above becomes one assistant that follows you
 
 First: 9.1 to 9.5 shipped, a sync key design reviewed on its own, and the recovery flow tested before any data syncs.
 
+Hive 10.0.1 ([release notes](hive.md)) shipped that first step: the [sync key design](hive-sync-keys.md), reviewed twice on its own, its keys, log and server routes, the recovery flow tested end to end through the routes, and **Check this device for sync** in settings, which runs the whole flow on the device. Data sync waits for that check to pass in Safari on a real iPhone.
+
 ## Risks
 
 - **Real devices.** Playwright's WebKit isn't iPhone Safari. Engine, tier and context changes need real-device runs.
