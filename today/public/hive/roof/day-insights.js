@@ -43,11 +43,20 @@ export function dayFactItems(facts) {
 // The hero: a leading figure ("29 km") counts up; any other title is shown as it is.
 // (the morning plan's heading, "Your day, joined up", says nothing the card doesn't: only its stats are shown)
 const GENERIC=/^your day, joined up$/i;
+// A title that leads with a figure splits into the figure, its unit and the words after it: "5° · Dry until 15:00" is
+// 5, ° and "Dry until 15:00" (a clock time, "1:08 training", is words). A stat that only repeats a number the title
+// already says ("Now 5°", "Rain From 15:00" beside "Dry until 15:00") is left out.
+const NUMBERS=/\d{1,2}:\d\d|\d+(?:[.,]\d+)?/g;
 export function heroOf(facts) {
   if (!facts?.title) return null;
   const title=GENERIC.test(facts.title.trim()) ? '' : facts.title;
-  const m=/^(\d{1,6}(?:[.,]\d{1,2})?)(\s?\S.*)?$/.exec(title.trim());
-  return {chip:facts.chip,title,number:m?m[1]:'',unit:m?(m[2]||''):'',stats:facts.stats||[]};
+  const m=/^(\d{1,6}(?:[.,]\d{1,2})?)(°[CF]?|%|\s?[A-Za-z]{1,4}\b)?(?:\s*[·•—–,]\s*|\s+|$)(.*)$/.exec(title.trim());
+  const said=new Set(title.match(NUMBERS)||[]);
+  const stats=(facts.stats||[]).filter(stat=>{
+    const own=String(stat?.value??'').match(NUMBERS)||[];
+    return !own.length || !own.every(n=>said.has(n));
+  });
+  return {chip:facts.chip,title,number:m?m[1]:'',unit:m?(m[2]||''):'',headline:m?m[3].trim():'',stats};
 }
 export function dayPhase(now) {
   const h = new Date(now).getHours();
@@ -198,8 +207,9 @@ const sentence = text => { const t=String(text||'').trim(); return t && /[.!?]$/
 export function briefLead(checked, phase, facts = null) {
   const items = arrangeBrief(checked, phase).flatMap(section=>section.items);
   const hero = heroOf(facts);
-  // (a figure opens the summary; a title in words, "Your day, joined up", is already the card's heading)
-  const opening = hero?.number ? sentence(hero.title + (hero.number && /^\s?(?:km|mi|miles?|h|min|m)\b/i.test(hero.unit) ? ' today' : '') +
+  // (a bare figure opens the summary, "29 km today"; a title in words, "Your day, joined up", or a figure with its own
+  // words, "5° · Dry until 15:00", is already said in large type just above)
+  const opening = hero?.number && !hero.headline ? sentence(hero.title + (hero.number && /^\s?(?:km|mi|miles?|h|min|m)\b/i.test(hero.unit) ? ' today' : '') +
     (hero.stats[0] ? ', ' + hero.stats[0].label.toLowerCase() + ' ' + hero.stats[0].value.replace(/\s*[↑↓]$/,'') +
       (hero.stats[0].tone==='up' ? ' and rising' : hero.stats[0].tone==='down' ? ' and falling' : '') : '')) : '';
   const focus = phase==='Evening' && items.some(i=>whenOf(i)==='tomorrow') ? 'tomorrow' : 'today';
@@ -470,13 +480,23 @@ export function mountDayInsights(root, host) {
       const figure=element('p','di-figure');
       figure.setAttribute('aria-label',hero.title);
       if (hero.number) {
-        const value=element('span','di-num',hero.number);
-        value.setAttribute('aria-hidden','true');
-        const unit=element('span','di-unit',hero.unit.trim());
-        unit.setAttribute('aria-hidden','true');
-        figure.append(value,unit);
+        // (the figure counts up; the words after it are a headline beside it, not part of its unit)
+        const big=element('span','di-big'), value=element('span','di-num',hero.number);
+        big.setAttribute('aria-hidden','true');
+        big.append(value);
+        if (hero.unit.trim()) {
+          const unit=element('span','di-unit',hero.unit.trim());
+          if (hero.unit.startsWith('°')) unit.dataset.deg='';
+          big.append(unit);
+        }
+        figure.append(big);
+        if (hero.headline) {
+          const say=element('span','di-say',hero.headline);
+          say.setAttribute('aria-hidden','true');
+          figure.append(say);
+        }
         if (shown.figure!==hero.title) countUp(value,hero.number);
-      } else figure.textContent=hero.title;
+      } else { figure.classList.add('di-words'); figure.textContent=hero.title; }
       shown.figure=hero.title;
       if (hero.title) box.append(figure);
       if (hero.stats.length) {

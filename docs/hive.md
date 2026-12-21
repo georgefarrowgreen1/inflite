@@ -1,5 +1,12 @@
 # Hive workspace and deployment
 
+## Hive 8.6.1: the morning card, fixed and in Liquid Glass
+
+- A figure with words after it ("5° · Dry until 15:00") is the figure, its unit and a headline: 5° in large type, set up by its shoulder as on a weather app, and "Dry until 15:00" beside it. The words were laid out as the figure's unit, so they ran under the facts beside them.
+- The facts are a row of glass chips under the figure (to its right on a wide card), never over the words, and each stays on one line.
+- A fact that only repeats a number the title says ("Now 5°", "Rain From 15:00" beside "Dry until 15:00") isn't shown again; nor does the summary open by repeating the headline. A bare figure ("29 km") still opens it.
+- Details is a glass button with a chevron that turns when the rows are open.
+
 ## Hive 8.5.2: one card in the morning too
 
 - Today's top card used to join Hive's brief only when it had nothing to tap, so a morning card with a button (Ride Then, Keep, Undo, Ride overview) stayed beside a small "Morning brief" strip. Now it joins unless someone wrote or it asks about a ride to plan: its buttons come along into Hive's card (`.di-acts`) as copies that tap the originals, so `day.js` still does what each one does, and they follow the card when it changes (Take becoming Undo).

@@ -505,8 +505,15 @@ test('Today’s day card joins the brief: its figure leads, its lines become row
   assert.deepEqual(rows.map(r=>[r.app,r.when,r.title]),[
     ['markets','today','London shut today'],['fitness','today','1:08 training, stress 57'],
     ['weather','tomorrow','First thing: dry and a light breeze at 07:00'],['notifications','today','Quiet hours until 07:00']]);
-  assert.deepEqual(heroOf(facts),{chip:'The day closed',title:'29 km',number:'29',unit:' km',stats:facts.stats});
+  assert.deepEqual(heroOf(facts),{chip:'The day closed',title:'29 km',number:'29',unit:' km',headline:'',stats:facts.stats});
   assert.equal(heroOf({title:'Dry until 15:00'}).number,'');
+  // (the figure is the number and its unit; the words are its headline; a stat that repeats the title is said once)
+  const weather=heroOf({title:'5° · Dry until 15:00',stats:[{label:'Now',value:'5°'},{label:'Rain',value:'From 15:00'},{label:'Heaviest',value:'23:00'}]});
+  assert.deepEqual([weather.number,weather.unit,weather.headline],['5','°','Dry until 15:00']);
+  assert.deepEqual(weather.stats.map(x=>x.label),['Heaviest']);
+  assert.equal(heroOf({title:'1:08 training'}).number,'','a clock time is words');
+  assert.deepEqual([heroOf({title:'12 km'}).unit,heroOf({title:'64%'}).unit],[' km','%']);
+  assert.doesNotMatch(briefLead([],'Morning',{title:'5° · Dry until 15:00',stats:[{label:'Now',value:'5°'}]}),/Dry until/,'the hero says it once');
   assert.equal(briefLead(rows,'Evening',facts),'29 km today, fitness 7 and rising. First thing: dry and a light breeze at 07:00.');
   const hive={app:'weather',when:'tomorrow',title:'North Walsham · Rain',detail:'8°C / 5°C · 70% rain'};
   const sections=arrangeBrief([hive,...rows],'Evening');

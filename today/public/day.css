@@ -395,27 +395,43 @@ button.dm-quiet:active { background: var(--press); }
 #insights[data-busy] .di-hive { animation:di-think 1.6s ease-in-out infinite; }
 @keyframes di-think { 50% { transform:scale(.9); filter:drop-shadow(0 0 8px color-mix(in srgb,var(--di-a) 70%,transparent)); } }
 
-/* (the hero: the day's figure, counting up the first time it's shown, and its stats) */
-/* (the figure and its stats side by side) */
-.di-hero { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"fig stats";
-  align-items:end; gap:10px 14px; padding:4px var(--ifl-row-inset,16px) 8px; }
-.di-hero .di-figure { grid-area:fig; }
-.di-hero .di-stats { grid-area:stats; justify-content:flex-end; padding-bottom:4px; }
-/* (no figure: the stats lead, from the left) */
-.di-hero:not(:has(.di-figure)) { grid-template-columns:minmax(0,1fr); grid-template-areas:"stats"; }
-.di-hero:not(:has(.di-figure)) .di-stats { justify-content:flex-start; padding-bottom:0; }
-.di-figure { margin:0; display:flex; align-items:baseline; gap:6px; line-height:1; font-weight:720; letter-spacing:-.045em;
-  font-size:clamp(44px,13vw,64px); font-variant-numeric:tabular-nums; color:var(--text);
+/* (the hero: the day's figure, counting up the first time it's shown, its headline beside it, and its stats as a row
+   of glass chips under it: on a wide card the chips stand to the right, but never over the words) */
+#insights { container:di / inline-size; }
+.di-hero { display:grid; gap:14px; padding:2px var(--ifl-row-inset,16px) 10px; }
+@container di (min-width:620px) {
+  .di-hero:has(.di-figure):has(.di-stats) { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+  .di-hero .di-stats { justify-content:flex-end; max-width:320px; }
+}
+.di-figure { margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; min-width:0; color:var(--text); }
+.di-big { display:inline-flex; align-items:baseline; line-height:.92; font-weight:720; letter-spacing:-.05em;
+  font-size:clamp(56px,16vw,76px); font-variant-numeric:tabular-nums;
   background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 62%,var(--di-a)));
   -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
-.di-unit { font-size:.46em; letter-spacing:-.02em; font-weight:650; }
+.di-unit { font-size:.42em; letter-spacing:-.02em; font-weight:650; margin-left:.08em; }
+/* (a degree sign sits up by the figure's shoulder, as on a weather app, not down on its baseline) */
+.di-unit[data-deg] { align-self:flex-start; font-size:.5em; margin:.06em 0 0 .02em; }
+.di-say { flex:1 1 9em; min-width:0; font-size:clamp(22px,6.4vw,28px); line-height:1.12; font-weight:700; letter-spacing:-.022em;
+  text-wrap:balance; }
+.di-figure.di-words { display:block; font-size:clamp(24px,7vw,30px); line-height:1.12; font-weight:700; letter-spacing:-.022em; text-wrap:balance; }
 .di-stats { margin:0; display:flex; flex-wrap:wrap; gap:8px; }
-.di-stats div { display:flex; align-items:baseline; gap:7px; padding:7px 13px; border-radius:999px;
-  background:color-mix(in srgb,var(--text) 7%,transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 6%,transparent); }
+.di-stats div { display:inline-flex; align-items:baseline; gap:7px; padding:7px 14px; border-radius:999px; white-space:nowrap;
+  background:var(--ifl-glass-control,color-mix(in srgb,var(--text) 7%,transparent));
+  border:1px solid var(--ifl-glass-line,color-mix(in srgb,var(--text) 8%,transparent));
+  box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,transparent);
+  -webkit-backdrop-filter:var(--ifl-glass-blur,none); backdrop-filter:var(--ifl-glass-blur,none); }
 .di-stats dt { font-size:12px; font-weight:580; color:var(--text-2); }
-.di-stats dd { margin:0; font-size:17px; font-weight:700; letter-spacing:-.02em; }
+.di-stats dd { margin:0; font-size:16px; font-weight:700; letter-spacing:-.02em; }
 .di-stats [data-tone=up] dd, .di-stats [data-tone=good] dd { color:var(--good-text); }
 .di-stats [data-tone=down] dd { color:var(--danger); } .di-stats [data-tone=warn] dd { color:var(--warn); }
+/* (Details is a glass control, with a chevron that turns when the rows are open) */
+#insights .di-main .di-cta { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:0 12px 0 14px; border-radius:999px;
+  color:var(--text); background:var(--ifl-glass-control,var(--inset)); border:1px solid var(--ifl-glass-line,transparent);
+  box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,transparent); white-space:nowrap; }
+#insights .di-main[aria-expanded] .di-cta::after { content:""; width:7px; height:7px; margin:-3px 1px 0 0; border:solid currentColor;
+  border-width:0 1.8px 1.8px 0; transform:rotate(45deg); opacity:.7; }
+#insights .di-main[aria-expanded=true] .di-cta::after { transform:rotate(-135deg); margin:3px 1px 0 0; }
+@media(prefers-reduced-motion:no-preference) { #insights .di-main .di-cta::after { transition:transform .2s ease; } }
 
 /* (the summary: written on the device, its words arriving when it's new) */
 #insights .di-ask { display:inline-flex; align-items:center; gap:9px; margin:8px var(--ifl-row-inset,16px) 4px; padding:10px 16px 10px 12px;
@@ -491,7 +507,8 @@ button.dm-quiet:active { background: var(--press); }
 @media(forced-colors:active) {
   #insights,.di-controls button {border:1px solid ButtonText}
   #insights .di-aurora { display:none; }
-  .di-figure { background:none; -webkit-text-fill-color:CanvasText; color:CanvasText; }
+  .di-big { background:none; -webkit-text-fill-color:CanvasText; color:CanvasText; }
+  .di-stats div, #insights .di-main .di-cta { border:1px solid ButtonText; background:none; }
 }
 #insights .di-panel > button.di-plan {margin-top:12px}
 #insights button.di-plan {font-size:14px;font-weight:600;color:var(--tint-text)}
