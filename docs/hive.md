@@ -3,7 +3,7 @@
 ## Hive 8.5.2: one card in the morning too
 
 - Today's top card used to join Hive's brief only when it had nothing to tap, so a morning card with a button (Ride Then, Keep, Undo, Ride overview) stayed beside a small "Morning brief" strip. Now it joins unless someone wrote or it asks about a ride to plan: its buttons come along into Hive's card (`.di-acts`) as copies that tap the originals, so `day.js` still does what each one does, and they follow the card when it changes (Take becoming Undo).
-- Those buttons and "Brief me on the rest of today" are one row of the same height and shape, each a full row when they don't fit side by side (`#insights .di-acts`).
+- Those buttons and "Brief me on the rest of today" are one row of the same height and shape, each a full row when they don't fit side by side (`#insights .di-acts`), and the last of them stands as far from the card's bottom edge as from its sides.
 - The morning plan's heading, "Your day, joined up", isn't shown in Hive's card: its stats lead instead (`heroOf`). A title in words no longer opens the summary; a figure ("29 km") still does. A line's first clause is always kept, and a line about a ride counts as Fitness, so the summary says the weather and the ride the button is about.
 
 ## Hive 8.5.1: a new home

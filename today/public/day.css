@@ -431,6 +431,8 @@ button.dm-quiet:active { background: var(--press); }
 #insights .di-acts > :is(button, a) { flex:1 1 auto; justify-content:center; min-height:44px; margin:0; padding:0 18px;
   border-radius:999px; font-size:15px; font-weight:620; }
 #insights .di-acts > .di-ask { padding:0 18px 0 14px; }
+/* (the card's last buttons stand as far from its bottom edge as from its sides) */
+#insights > :is(.di-acts, .di-ask):last-child { margin-bottom:var(--ifl-row-inset,16px); }
 #insights .di-acts > .pill::after { content:none; }
 @media(forced-colors:active) { #insights .di-ask { border:1px solid ButtonText; background:none; } }
 #insights > .di-lead { margin:6px var(--ifl-row-inset,16px) 4px; font-size:17px; line-height:1.42; font-weight:520;
