@@ -49,6 +49,9 @@ export function capabilityRequest(raw,prior,allowed=()=>true) {
   if(person)return assistant("contact",{query:person[1],apps:["people","mail","calendar","notes"].filter(allowed)});
   const recall=text.match(/^(?:(?:search|browse|manage|find|edit|review) (?:my |hive )?(?:memory|memories)(?: for)?|what do you remember about|what have i told you about|what am i waiting (?:for|on))(?: (.{1,120}))?$/i);
   if(recall)return assistant("recall",{query:recall[1]||"",pending:s.startsWith("what am i waiting")});
+  // Hive 9.5: the personal index, searched by meaning ("What do I have about the Lisbon trip?").
+  const find=text.match(/^(?:what do i (?:have|know) (?:about|on)|what have i (?:got|written|noted|saved|said) (?:about|on)|find (?:anything|everything|things|stuff|what i have) (?:about|on|related to)|search (?:my )?(?:index|everything) for|look through my (?:things|stuff|notes) for|where did i (?:write|note|put|mention|save)(?: about)?) (.{2,160})$/iu);
+  if(find)return assistant("find",{query:find[1]});
   const fact=text.match(/^(?:remember|save) (?:a |my )?(preference|relationship|pending action|commitment|decision):?\s+(.{2,260})$/i);
   if(fact)return assistant("recall",{category:fact[1].toLowerCase(),fact:fact[2]});
   if(/^why (?:that|this|did you (?:pick|choose|suggest|recommend) (?:that|it|this))(?: time)?$/.test(s) && p?.action==="assistant" && !(prior.grounding && /^why (that|this)$/.test(s)))return assistant("explain",{reason:prior.extra?.reason,apps:p.apps});
@@ -57,4 +60,22 @@ export function capabilityRequest(raw,prior,allowed=()=>true) {
     const threadId=p?.threadId||item?.id,messageId=p?.messageId||item?.messageId;
     if(threadId && messageId && (p.app==="mail" || p.kind==="threads"))return assistant("threads",{threadId,messageId});
   }
+}
+
+// Hive 9.5: memory you review. A plain personal statement in a message ("I prefer aisle seats", "My sister is called
+// Anna") is offered as a memory with a "Remember this?" control; nothing is kept until you review and save it.
+const relations="wife|husband|partner|girlfriend|boyfriend|sister|brother|mum|mom|mother|dad|father|son|daughter|boss|manager|friend|colleague|doctor|dentist|landlord|neighbour|neighbor|coach|cousin|aunt|uncle|grandma|grandpa|grandmother|grandfather";
+export function memoryProposal(raw) {
+  if(typeof raw!=="string" || raw.length<8 || raw.length>200 || /[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(raw) || raw.includes("?"))return null;
+  const text=raw.trim().replace(/’/g,"'").replace(/\s+/g," ").replace(/[.!]+$/,"");
+  if(/^(?:remember|save|forget|don't|do not|please|can you|could you|would you|will you|hive)\b/i.test(text))return null;
+  // (only the person's own lasting facts; "I need to…" and "I think…" are not)
+  if(/^my (?:favou?rite [\p{L} ]{2,30}|preferred [\p{L} ]{2,30}) (?:is|are) .{2,80}$/iu.test(text) ||
+    /^i(?: (?:always|never|usually|prefer|like|love|hate|dislike|can't stand|don't (?:like|eat|drink)|am (?:allergic|vegetarian|vegan|lactose|gluten))|'m (?:allergic|vegetarian|vegan|lactose|gluten))\b.{2,120}$/iu.test(text))
+    return {category:"preference",fact:text};
+  if(new RegExp("^[Mm]y (?:"+relations+")(?:'s name)? (?:is|is called|'s called|'s) [\\p{Lu}][\\p{L}'-]+(?: [\\p{Lu}][\\p{L}'-]+)?(?: .{0,60})?$","u").test(text))
+    return {category:"relationship",fact:text};
+  if(/^i(?: have)? (?:promised|agreed|committed) (?:to )?.{4,120}$/iu.test(text))return {category:"commitment",fact:text};
+  if(/^(?:i|we)(?:'ve| have)? decided (?:to|on|that) .{4,120}$/iu.test(text))return {category:"decision",fact:text};
+  return null;
 }

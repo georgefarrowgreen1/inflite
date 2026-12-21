@@ -64,6 +64,16 @@ async function load(pack, gpu = false) {
       if (tokens.length > context-4) throw Error("long");
       return (await llm.createEmbedding({ input })).data[0].embedding;
     };
+    // Hive 9.5: the personal index (roof/local-index.js) keeps each short line's meaning, and a question's.
+    if (task === "vectors") {
+      const lines = text.split("\n");
+      if (lines.length > 6 || lines.some(line => !line.trim() || line.length > 190)) throw Error("invalid");
+      return (async () => {
+        const vectors = [];
+        for (const line of lines) vectors.push(Array.from(await embed(line)));
+        return { vectors };
+      })();
+    }
     if (["topics","digest"].includes(task)) return reviewLines(task,text,embed);
     if (!["highlights","search"].includes(task)) throw Error("invalid");
     return passages(task,text,query,embed);

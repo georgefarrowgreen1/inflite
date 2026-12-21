@@ -76,6 +76,8 @@ Ask Hive shipped in Hive 9.4.1, from Search, which every app's header has, rathe
 - **Memory you review.** Hive proposes what to remember; you approve, edit or reject each item.
 - **Ask Hive in shell search**, answering from the index with links to each source.
 
+Shipped in Hive 9.5.1 ([release notes](hive.md)). The index covers Notes, People, Calendar and History; People came in place of starred Mail and Fitness, which read from other services and move to 10.0. Search shows the index's matches in **From your index**, and Ask Hive answers from them.
+
 ## 10.0: Yours, everywhere
 
 The biggest release yet. Everything above becomes one assistant that follows you between devices and acts across InFlite.

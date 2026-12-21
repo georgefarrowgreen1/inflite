@@ -91,6 +91,8 @@ fw = F.forModule(app) (§5.2), what a module gets in mount(root, fw):
     person's own examples as style. Nothing leaves the device; show the result for the person to check (review says
     what to check) and never apply it without them. Rejects "unavailable" while the app isn't showing or Hive is off.
 
+Hive 9.5: in the shell, Hive's `fw.workspace.localTools.indexSource(app, cursor, signal) → Promise<{ records, cursor }>` reads one page of Notes, People or Calendar for Hive's personal index, each record cut down to `{ id, title, text, at, version }` (`recordOf` in `hive/roof/local-index.js`). It answers only while Hive is on screen and the app is one Hive may read.
+
 History state the frame writes: { ifl: { d: depth, k: key, b: the entry before's name or null } }, kept with whatever
 else the entry holds. Scroll is kept per entry and per app section in memory; sessionStorage["ifl-roof-y"] = { p: formatted route, y } on pagehide.
 ```

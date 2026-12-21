@@ -1,6 +1,6 @@
 import { localActionRequest, eventDuration, examples, suggestedApps, writtenDates, names as localAppNames } from "../roof/local-actions.js";
 import { planClauses, command as planCommand } from "../roof/local-plan.js";
-import { assistant as assistantStep, capabilityRequest, workflows } from "../roof/local-capabilities.js";
+import { assistant as assistantStep, capabilityRequest, workflows, memoryProposal } from "../roof/local-capabilities.js";
 import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
 /* Hive client. Every message runs on this device. Server ownership is checked on
    every response. Approved preferences and bounded checkpoints are encrypted separately. */
@@ -479,6 +479,104 @@ async function persistLocal() {
     renderThreads();
   } catch {}
 }
+// Hive 9.5: the personal index (roof/local-index.js). Hive builds it a slice at a time while it's open and on screen,
+// from Notes, People and Calendar (through the workspace, only the apps you allow) and the conversations in History,
+// and reads each line's meaning with Search & highlights. It stops when Hive is hidden or busy and picks up later.
+let indexOwner = null, indexHandle = null, indexTimer = 0, indexWork = null;
+function deviceIndex() {
+  if (!state.owner || !state.privateReady || disposed) return null;
+  if (indexOwner !== state.owner) {
+    const owner = indexOwner = state.owner, epoch = state.epoch;
+    indexHandle = import("../roof/local-index.js")
+      .then(m => m.personalIndex(owner, () => !disposed && state.owner === owner && state.epoch === epoch))
+      .catch(() => null);
+  }
+  return indexHandle;
+}
+async function indexing() {
+  const prefs = (await routingPreferences)?.preferences();
+  return !!(localEnabled && prefs?.enabled && prefs.index && fw?.workspace?.localTools?.indexSource && fw.workspace.active?.());
+}
+function scheduleIndex(delay) {
+  clearTimeout(indexTimer);
+  if (!disposed) indexTimer = setTimeout(buildIndexSlice, delay);
+}
+async function indexSource(app, cursor, signal) {
+  if (app === "history") {
+    const store = await deviceHistory();
+    if (!store || !await keepsHistory()) return { records: [], cursor: null };
+    const { threadOf, indexLimits } = await import("../roof/local-index.js");
+    const all = await store.list(), from = Number(cursor) || 0, page = all.slice(from, from + indexLimits.slice);
+    const records = [];
+    for (const row of page) { signal.throwIfAborted(); const thread = threadOf(await store.get(row.id)); if (thread) records.push(thread); }
+    return { records, cursor: from + page.length < all.length ? String(from + page.length) : null };
+  }
+  // (an app you don't allow Hive to read leaves the index at its next pass)
+  if (fw?.localAllowed?.(app) === false) return { records: [], cursor: null };
+  return fw.workspace.localTools.indexSource(app, cursor, signal);
+}
+async function buildIndexSlice() {
+  if (indexWork || disposed) return;
+  if (localRun || document.visibilityState !== "visible") return scheduleIndex(8000);
+  const owner = state.owner;
+  const controller = indexWork = new AbortController();
+  let next = 0;
+  try {
+    if (!await indexing()) return;
+    const { sharedEmbedder } = await import("../roof/local-tool.js");
+    const embedder = sharedEmbedder();
+    if (!await embedder.ready()) return;
+    const index = await deviceIndex();
+    if (!index || controller.signal.aborted || owner !== state.owner) return;
+    const step = await index.slice({ readSource: indexSource, embed: (lines, signal) => embedder.vectors(lines, signal), signal: controller.signal });
+    // (between slices a pause, so typing and answers stay quick; once built, a check now and then for what changed)
+    next = step.done ? 600000 : 700;
+    if (step.done || step.app) void showIndexStatus();
+  } catch (error) {
+    if (!controller.signal.aborted && !["busy", "permission", "unavailable", "changed", "session"].includes(error?.message)) next = 60000;
+    else if (!controller.signal.aborted) next = 15000;
+  } finally {
+    if (indexWork === controller) indexWork = null;
+    if (next && !disposed) scheduleIndex(next);
+  }
+}
+function stopIndexing() { clearTimeout(indexTimer); indexWork?.abort(); indexWork = null; }
+async function showIndexStatus() {
+  if (disposed) return;
+  try {
+    const info = $("local-index-info");
+    if (!info) return;
+    const prefs = (await routingPreferences)?.preferences();
+    const { sharedEmbedder } = await import("../roof/local-tool.js");
+    if (!prefs?.index) { info.textContent = "Off. Search and Hive find things by their words only."; return; }
+    if (!await sharedEmbedder().ready()) { info.textContent = "Download Search & highlights to build the index."; return; }
+    const status = await (await deviceIndex())?.status();
+    if (!status || disposed) return;
+    const parts = [["notes","Notes"],["people","People"],["calendar","Calendar"],["history","History"]].filter(([key]) => status.counts[key]).map(([key, name]) => name + " " + status.counts[key]);
+    info.textContent = (status.count ? status.count + " items" + (parts.length ? " · " + parts.join(", ") : "") : "Nothing indexed yet") +
+      (status.complete ? ". Read and kept on this device, encrypted." : ". Building while Hive is open.");
+  } catch {}
+}
+async function findInIndex(query, signal, limit = 5) {
+  const prefs = (await routingPreferences)?.preferences();
+  if (!localEnabled || !prefs?.index) throw Error("index-off");
+  const [m, { sharedEmbedder }] = await Promise.all([import("../roof/local-index.js"), import("../roof/local-tool.js")]);
+  if (!await sharedEmbedder().ready()) throw Error("missing");
+  const index = await deviceIndex();
+  if (!index) throw Error("unavailable");
+  const apps = m.sources.filter(app => app === "history" || fw?.localAllowed?.(app) !== false);
+  const [status, rows] = await Promise.all([index.status(), m.findInIndex(index, sharedEmbedder(), query, { apps, limit, signal })]);
+  return { rows, count: status.count, complete: status.complete };
+}
+listen(window, "hive-index-clear", async () => {
+  if (!state.owner || disposed) return;
+  if (!await confirmAction(fw, "Delete the index kept in this browser for your account? Your notes, people, events and conversations stay.")) return;
+  stopIndexing();
+  try { await (await deviceIndex())?.clear(); } catch { toast("Couldn’t delete the index on this device."); return; }
+  toast("Index on this device deleted. Hive builds it again while it’s open, unless you turn it off.");
+  void showIndexStatus();
+  scheduleIndex(30000);
+});
 async function openLocalThread(id) {
   if (localRun || threadSelection || disposed) return;
   let thread = null;
@@ -626,7 +724,7 @@ function dayBriefElement(brief) {
   return card;
 }
 const reminderEdit = input => ["complete","reschedule"].includes(input.action);
-const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain","voice"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
+const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain","voice","find"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
 const isDraft = input => reminderEdit(input) || ["reminder","event","note","mail","command","person","checklist"].includes(input.action);
 const listNames = names => names.length < 3 ? names.join(" and ") : names.slice(0,-1).join(", ")+" and "+names.at(-1);
 const targetNames = input => listNames((input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]));
@@ -819,6 +917,7 @@ async function prepareIntelligence(input,signal,turn) {
           return explainLocally({topic,facts:evidence.join("\n").slice(0,800)},question,signal,current);
         },
         preview:day=>api("ride-watch/preview","POST",{day},{signal,timeout:20000}),
+        index:query=>findInIndex(query,signal),
         find:async(app,q)=>{
           const editor=await fw?.workspace?.localTools?.editors();
           if(!editor || !current() || !lookupEnabled)throw Error("permission");
@@ -1239,6 +1338,7 @@ function localActionCard(turn) {
         turn.answer=text;turn.extra=null;turn.replaced=true;paintLocal(turn);
       },
       go:path=>fw?.nav.go(path),ride:date=>openRideWatch(null,date,true),
+      openLocal:id=>openLocalThread(id),settings:()=>showPanel("local"),
       replace:()=>{turn.replaced=true;turn.answer="Updated on this device.";paintLocal(turn);}
     });
     card.append(status);
@@ -1802,6 +1902,17 @@ function localMessageElement(turn) {
       void sendLocal(confirmed, turn);
     }));
   } else if (turn.answer && (!turn.input.action || insight)) actions.append(...[copyAnswer(spoken), turn.status === "completed" && shareAnswer(spoken)].filter(Boolean));
+  // Hive 9.5: a personal fact in what you wrote is offered as a memory; it's saved only from the review that follows.
+  const proposal = turn.fromComposer && !turn.saved && !turn.memoryOffered && turn.status === "completed" && turn.input.kind !== "recall" && localEnabled ? memoryProposal(turn.prompt) : null;
+  if (proposal && localActionAllowed(assistantStep("recall", proposal))) {
+    const offer = button("Remember this?", async () => {
+      if (localRun || threadSelection || !localTurns.includes(turn)) return;
+      turn.memoryOffered = true; paintLocal(turn);
+      await sendLocal(assistantStep("recall", proposal), null, "Remember: " + proposal.fact);
+    }, "local-source local-remember");
+    offer.title = "Review this " + proposal.category + " before Hive keeps it on this device";
+    actions.append(offer);
+  }
   if (turn.status==="completed" && turn.answer && !turn.committed && (insight || !turn.input.action || ["performance","allocation","ridePlan"].includes(turn.input.action)) && window.speechSynthesis?.getVoices?.().some(v=>v.localService && /^en[-_]/i.test(v.lang))) {
     const read=button("Read aloud",()=>{
       if (!visible() || !localEnabled || !localTurns.includes(turn)) return;
@@ -2105,6 +2216,7 @@ async function refreshWriting() {
   }
 }
 listen(window, "hive-local-catalog", refreshWriting);
+listen(window, "hive-local-catalog", () => { scheduleIndex(5000); void showIndexStatus(); });
 listen(window, "hive-history-clear", async () => {
   if (!state.owner || disposed) return;
   if (!await confirmAction(fw, "Delete the conversations kept in this browser for your account? Saved conversations in History stay.")) return;
@@ -2127,6 +2239,8 @@ function refreshLocalSettings() {
     if (!lookupEnabled) activeLookup?.abort();
     updateComposer();
     void loadSavedThreads();
+    if (localEnabled && prefs.index) scheduleIndex(5000); else stopIndexing();
+    void showIndexStatus();
   });
   void refreshWriting();
 }
@@ -2791,6 +2905,7 @@ async function showPanel(name, trigger, request = "", settingsHost = null, downl
     const local = new AbortController();
     const host = settingsHost || fw;
     let leaving = false;
+    setTimeout(() => void showIndexStatus(), 0);
     const sheet = openDialog("local", trigger, { framework: host, onClose: () => {
       local.abort();
       if (!leaving && editorDraft) { editorDraft = null; void checkpoint(); }
@@ -2980,7 +3095,7 @@ function init() {
   $("archive-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; await api("conversations/" + encodeURIComponent(id), "PATCH", { archived: !state.conversation.archived }); newConversation(); await loadThreads(); }));
   $("delete-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id || !await confirmAction(fw, "Delete this conversation and its saved messages?")) return; await api("conversations/" + encodeURIComponent(id), "DELETE"); state.drafts.delete(id); newConversation(); await loadThreads(); }));
   $("export-conversation").addEventListener("click", e => busy(e.currentTarget, () => download("conversations/" + encodeURIComponent(state.activeId) + "/export", titleFilename(state.conversation.title))));
-  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { stopPrivateWork(); activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else verifyVisibleSession(); });
+  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { stopPrivateWork(); stopIndexing(); activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else { verifyVisibleSession(); scheduleIndex(5000); } });
   listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
   return bootstrap();
 }
@@ -3013,6 +3128,10 @@ async function workspaceRun(intent, object, lease = {}) {
   if (intent === "handoff") return receiveHandoff(object, lease);
   await ready; if (!current()) return { ok: false };
   if (intent === "ask") return askFromSearch(object, current);
+  if (intent === "open-local") {
+    if (typeof object !== "string" || !/^[0-9a-f-]{36}$/.test(object)) return { ok: false };
+    await openLocalThread(object); return { ok: true };
+  }
   if (intent === "new") { newConversation(); return { ok: true }; }
   if (["briefs", "settings", "local"].includes(intent)) { await showPanel(intent === "briefs" ? "briefs" : "local"); return { ok: true }; }
   if (!["open", "download"].includes(intent) || typeof object !== "string") return { ok: false };
@@ -3041,7 +3160,7 @@ function unmount() {
   clearNativeKeyboard();
   clearTimeout(threadSearchTimer);
   shown = false; ++routeEpoch; disposed = true; ++state.epoch;
-  clearLocalTurns();
+  clearLocalTurns(); stopIndexing();
   lifetime.abort(); clearThreadView();
   for (const controller of state.controllers) controller.abort(); state.controllers.clear();
   sheets?.closeAll(); activeToast?.close(); providerOff?.(); providerOff = null;

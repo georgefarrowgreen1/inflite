@@ -5554,6 +5554,58 @@ test('Hive 9.4 Ask Hive from Search puts the question in Hive without sending it
   } finally {await ctx.close();}
 });
 
+test('Hive 9.5 Search finds things by meaning from the personal index on this device',async()=>{
+  const apps={hive:true,mail:true,notes:true,calendar:true,people:true};
+  const id='d84670f1-1b2c-4321-8e9f-123456789abc';
+  const {page,ctx,errors,requests}=await open({width:390,initialPath:'/?os=1',viewApps:apps,hubApps:apps,user:{id,name:'Jordan Patel',first:'Jordan'}});
+  try {
+    page.setDefaultTimeout(9000);
+    await page.evaluate(async id=>{
+      const {packs}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(packs.meaning,await caches.open(cacheName(packs.meaning)));
+      const topics=[['bike','bicycle','brakes'],['dentist','teeth']];
+      const meaningOf=line=>Array.from({length:384},(_,i)=>{const n=topics.findIndex(t=>t.some(w=>line.toLowerCase().includes(w)));return i===(n>=0?n:50)?1:0.01;});
+      window.engineSeen=[];
+      window.Worker=class{
+        constructor(url){this.url=url;}
+        terminate(){this.terminated=true;}
+        postMessage(m){
+          engineSeen.push(m);
+          const reply=data=>{if(!this.terminated)this.onmessage?.({data});};
+          if(m.load)reply({type:'ready',gpu:false});
+          else reply({type:'result',vectors:m.text.split('\n').map(meaningOf)});
+        }
+      };
+      const {personalIndex}=await import('/hive/roof/local-index.js');
+      const index=personalIndex(id);
+      const records={notes:[{id:'a'.repeat(32),title:'Bike service',text:'New brakes and chain',version:1}],calendar:[{id:'b'.repeat(32),title:'Check-up',text:'Dentist at 9am',version:1}]};
+      for(let i=0;i<5;i++)await index.slice({readSource:async app=>({records:records[app]||[],cursor:null}),embed:async lines=>lines.map(meaningOf)});
+      engineSeen.length=0;
+    },id);
+    await page.keyboard.press('Control+k');
+    const dialog=page.locator('dialog[open]');
+    await dialog.locator('input[type=search]').fill('fix my bicycle');
+    await dialog.getByText('From your index',{exact:true}).waitFor();
+    const row=dialog.getByRole('option',{name:/Bike service/});
+    await row.waitFor();
+    assert.match(await row.innerText(),/Notes · Bike service · New brakes/);
+    assert.equal(await dialog.getByRole('option',{name:/Check-up/}).count(),0);
+    assert.deepEqual(await page.evaluate(()=>engineSeen.filter(m=>m.task).map(m=>m.text)),['fix my bicycle'],'the question was read on this device');
+    // (Search's other providers send what's typed, as before; nothing from the index, or its meanings, is sent)
+    assert.doesNotMatch(JSON.stringify(requests),/brakes|Bike service|Dentist|vectors/,'the index stays on this device');
+    await row.click();
+    await page.waitForFunction(()=>location.pathname==='/notes/' && location.hash==='#item='+'a'.repeat(32));
+    // Turned off in Hive settings, the index isn't searched.
+    await page.evaluate(()=>localStorage.setItem('inflite-hive-local-preferences',JSON.stringify({index:false})));
+    await page.keyboard.press('Control+k');
+    await dialog.locator('input[type=search]').fill('fix my bicycle repairs');
+    await page.waitForTimeout(900);
+    assert.equal(await dialog.getByText('From your index',{exact:true}).count(),0);
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+});
+
 test('Hive 9.4 Rewrite with Hive rewrites text selected in any app on this device, after review',async()=>{
   const apps={hive:true,mail:true,fitness:true,calendar:true,weather:true};
   const owner='hive-rewrite-account',hiveCalls=[];

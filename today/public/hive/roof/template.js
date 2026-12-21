@@ -191,6 +191,8 @@ export function hiveMarkup() {
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
           <label class="local-pref"><span>Keep conversations on this device<small id="local-history-info">Encrypted for your account in this browser. Listed in History.</small></span><input type="checkbox" id="local-history" role="switch" aria-label="Keep conversations on this device" aria-describedby="local-history-info"></label>
           <button id="local-history-clear" type="button" class="quiet-button">Delete conversations on this device</button>
+          <label class="local-pref"><span>Index Notes, People, Calendar and History<small id="local-index-info">Uses Search &amp; highlights. Read and kept on this device, encrypted, never sent.</small></span><input type="checkbox" id="local-index" role="switch" aria-label="Index Notes, People, Calendar and History" aria-describedby="local-index-info"></label>
+          <button id="local-index-clear" type="button" class="quiet-button">Delete the index on this device</button>
         </div>
         <p class="field-help" id="local-keep">Downloads are shared across InFlite apps. Your browser may remove them.</p>
         <div class="local-legal">

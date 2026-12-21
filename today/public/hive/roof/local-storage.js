@@ -120,8 +120,9 @@ export function weatherUnits() {
 export const settingsKey = "inflite-hive-local-preferences";
 export const tierChoices = Object.freeze(["auto", ...tierOrder]);
 export function preferences() {
-  // (history: keep conversations on this device, encrypted; Hive 9.0. tier: which Writing model; Hive 9.1)
-  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true, history:true, tier:"auto" };
+  // (history: keep conversations on this device, encrypted; Hive 9.0. tier: which Writing model; Hive 9.1.
+  // index: the personal index, roof/local-index.js; Hive 9.5)
+  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true, history:true, index:true, tier:"auto" };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
     for (const key of Object.keys(prefs)) {

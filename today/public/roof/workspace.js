@@ -221,6 +221,19 @@ export async function createWorkspace(F, options = {}) {
         commands:() => active() && commands ? commands.forHive(key => usable() && allowed('drafts') && allowed(key)) : [],
         editors,
         openFiles:() => active() && allowed('files') && openFiles(),
+        // Hive 9.5: one page of Notes, People or Calendar for the personal index (hive/roof/local-index.js), each record
+        // cut down to its title, a little text and its version. Only while Hive is open and the app is allowed.
+        async indexSource(app,cursor,signal) {
+          if (!['notes','people','calendar'].includes(app) || !active() || !allowed(app) || (cursor!==null && typeof cursor!=='string')) throw Error('permission');
+          const [{recordOf,indexLimits},store] = await Promise.all([import('../hive/roof/local-index.js'),organiseStore(app)]);
+          if (!store?.ready() || !active() || !allowed(app)) throw Error('unavailable');
+          const iso = ms => { const d=new Date(ms); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+          const range = app==='calendar' ? [iso(Date.now()-30*864e5),iso(Date.now()+366*864e5)] : null;
+          const page = await store.list({cursor,...(range&&{range}),signal});
+          if (!page || !active() || !allowed(app)) throw Error('changed');
+          const records = (page.records||[]).slice(0,indexLimits.page).map(row=>recordOf(app,row)).filter(Boolean);
+          return {records,cursor:typeof page.cursor==='string' && page.cursor ? page.cursor : null};
+        },
       })}),
       ...(['mail','chats','notes'].includes(app) && appOn('hive') && {
         local:Object.freeze({enabled:()=>usable() && allowed(app),review:spec=>usable() && localReview(app,spec)})
@@ -689,6 +702,24 @@ export async function createWorkspace(F, options = {}) {
     return Object.freeze(api);
   }, destroy() { dialogInstance?.destroy(); } };
   offs.push(activity.subscribe(paint),files.subscribe(paint));
+  // Hive 9.5: Search finds things by what they mean, from the personal index Hive keeps on this device. The question's
+  // meaning is read here too (Search & highlights); nothing leaves the device. A conversation opens in Hive.
+  let indexed=null;
+  offs.push(F.search.provide({id:'hive-index',group:'From your index',order:70,search:async(q,{signal}={})=>{
+    if (!live() || !appOn('hive') || !/\p{L}.*\p{L}.*\p{L}/u.test(q) || q.trim().length<4) return [];
+    await new Promise(r=>setTimeout(r,220));
+    if (!live() || signal?.aborted) return [];
+    indexed ||= Promise.all([import('../hive/roof/local-index.js'),import('../hive/roof/local-tool.js'),import('../hive/roof/local-storage.js')]).catch(e=>{indexed=null;throw e});
+    const [index,tool,storage] = await indexed;
+    const prefs = storage.preferences();
+    if (!live() || signal?.aborted || !prefs.enabled || !prefs.index || !await tool.sharedEmbedder().ready()) return [];
+    const apps = index.sources.filter(a=>appOn(a==='history'?'hive':a));
+    const rows = await index.findInIndex(index.personalIndex(owner,live),tool.sharedEmbedder(),q,{apps,limit:6}).catch(()=>[]);
+    if (!live() || signal?.aborted) return [];
+    const names = {notes:'Notes',people:'People',calendar:'Calendar',history:'Hive'};
+    return rows.map(row=>({title:row.title,sub:names[row.app]+' · '+row.line.slice(0,90),icon:row.app==='history'?'hive':row.app,
+      key:'index:'+row.id,...(row.href?{href:row.href}:{run:()=>runIntent('hive','open-local',row.ref)})}));
+  }}));
   offs.push(F.search.provide({id:'reminders350',group:'Reminders',order:12,scope:'account',search:(q,lease)=>q.trim().length<2?[]:system().then(s=>live()&&s?s.search(q,lease):[])}));
   offs.push(F.search.provide({id:'document-contents',group:'Document contents',order:90,search:q=>q.trim().length<2?[]:[{title:'Search inside documents',offer:true,layer:true,sub:'Text, Markdown, CSV and JSON · open content search',run:current=>lifeTools().then(v=>live()&&current()&&v?.searchDocuments(q))}]}));
   F.search.useDiscovery?.(createDiscoveryView);

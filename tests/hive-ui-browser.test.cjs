@@ -74,7 +74,8 @@ function nativeHivePage(withWallpaper, shellLayout, withHandoffs) {
       fw.sheet = createSheets(fw);
       ${withHandoffs ? `window.__runHandoffs = []; fw.toast = message => { window.__toast = message; };
         fw.localAllowed = app => window.__block !== app;
-        fw.workspace = { localTools:{commands:()=>[],editors:()=>({find:async (app,q)=>{window.__find=[app,q];return [{title:"Invoice.pdf",sub:"Files",run:()=>window.__picked=true}]}})},
+        fw.workspace = { localTools:{commands:()=>[],editors:()=>({find:async (app,q)=>{window.__find=[app,q];return [{title:"Invoice.pdf",sub:"Files",run:()=>window.__picked=true}]}}),
+          indexSource:async (app,cursor)=>{(window.__indexReads ||= []).push([app,cursor]);return window.__indexSource ? window.__indexSource(app,cursor) : {records:[],cursor:null};}},
           active: () => true, changed() {}, provide: provider => { window.__workspaceRun=provider.run; return () => {}; },
           handoffs: { take: token => token === "race" ? {kind:"race-question"} : null, send: async (app, kind, payload) => { window.__runHandoffs.push({ app, kind, payload }); return { ok: true }; } } };` : ''}
       const hive = mount(root, fw);
@@ -2978,6 +2979,67 @@ for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, rank
     await last.getByLabel('Message',{exact:true}).fill('Confirmed');
     await tap('Review send');await tap('Cancel');
     assert.equal(writes.length,1);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
+test('Hive 9.5 builds a personal index on this device, finds things by meaning and offers memories for review',async()=>{
+  const t=await localFixture(390,false,true),p=t.page;
+  try {
+    p.setDefaultTimeout(9000);
+    await enableWriting(p);
+    await p.evaluate(async()=>{
+      const {packs}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(packs.meaning,await caches.open(cacheName(packs.meaning)));
+      const topics=['bike','dentist','budget'];
+      window.meaningOf=line=>Array.from({length:384},(_,i)=>{const n=topics.findIndex(w=>line.toLowerCase().includes(w));return i===(n>=0?n:50)?1:0.01;});
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(m){
+        if(m.task==='insight'){window.localCalls.push([this.url,m]);return this.onmessage?.({data:{type:'result',text:'Your dentist check-up is at 9am.'}});}
+        if(m.task!=='vectors')return post.call(this,m);
+        window.localCalls.push([this.url,m]);
+        this.onmessage?.({data:{type:'result',vectors:m.text.split('\n').map(window.meaningOf)}});
+      };
+      window.__indexSource=async app=>({cursor:null,records:app==='notes'?[{id:'a'.repeat(32),title:'Bike service',text:'New brakes and chain',version:1,at:1}]:
+        app==='calendar'?[{id:'b'.repeat(32),title:'Check-up',text:'Dentist at 9am',version:1,at:2}]:app==='people'?[{id:'c'.repeat(32),title:'Sam Lee',text:'Budget review',version:1,at:3}]:[]});
+      window.fixtureHiveNav.go=path=>{window.__went=path;};
+      dispatchEvent(new Event('hive-local-catalog'));
+    });
+    await p.waitForFunction(()=>window.localCalls.filter(([,m])=>m.task==='vectors').length>=3,null,{timeout:20000});
+    const vectors=await p.evaluate(()=>window.localCalls.filter(([,m])=>m.task==='vectors').map(([,m])=>m.text));
+    assert.deepEqual(vectors,['Bike service · New brakes and chain','Sam Lee · Budget review','Check-up · Dentist at 9am']);
+    assert.deepEqual(await p.evaluate(()=>window.__indexReads.map(r=>r[0])),['notes','people','calendar']);
+    const stored=await p.evaluate(()=>new Promise(done=>{const r=indexedDB.open('ifl:hive:index:v1');r.onsuccess=()=>{const q=r.result.transaction('items').objectStore('items').getAll();q.onsuccess=()=>done(q.result.map(row=>({key:row.key,plain:new TextDecoder().decode(row.sealed)})));};}));
+    assert.equal(stored.length,4,'three items and the build\'s progress');
+    assert.doesNotMatch(JSON.stringify(stored),/Bike|brakes|Dentist|Sam Lee/,'kept encrypted');
+    await p.waitForTimeout(1500);
+    const turns=p.locator('[data-device]'),last=turns.last();
+    const ask=async text=>{
+      const n=await turns.count();
+      await p.locator('#prompt').fill(text);await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();
+      return last.locator('.message.assistant').innerText();
+    };
+    const found=await ask('What do I have about my dentist appointment?');
+    assert.match(found,/1 match from your index/);
+    assert.match(found,/Check-up/);
+    assert.match(found,/Your dentist check-up is at 9am/);
+    assert.doesNotMatch(found,/still building/);
+    assert.doesNotMatch(found,/Bike service|Sam Lee/);
+    await last.getByRole('button',{name:'Open in Calendar',exact:true}).click();
+    assert.equal(await p.evaluate(()=>window.__went),'/calendar/#item='+'b'.repeat(32));
+    const question=await p.evaluate(()=>window.localCalls.filter(([,m])=>m.task==='vectors').at(-1)[1].text);
+    assert.equal(question,'my dentist appointment');
+    assert.match(await ask('Find anything about knitting'),/Nothing in your index matches that closely/);
+    await ask('I prefer aisle seats on long flights');
+    await last.getByRole('button',{name:'Remember this?',exact:true}).click();
+    await turns.last().locator('[data-status=completed]').waitFor();
+    assert.match(await last.locator('.message.assistant').innerText(),/Review this memory before saving it/);
+    assert.equal(await last.getByRole('textbox',{name:'Preference'}).inputValue(),'I prefer aisle seats on long flights');
+    assert.equal(await turns.nth(-2).getByRole('button',{name:'Remember this?'}).count(),0,'offered once');
+    assert.doesNotMatch(JSON.stringify(t.fixture.requests),/brakes|Dentist|dentist|aisle/);
     assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}

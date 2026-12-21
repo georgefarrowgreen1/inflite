@@ -1,5 +1,16 @@
 # Hive workspace and deployment
 
+## Hive 9.5.1: Knows your world
+
+9.5 on the [Hive roadmap](hive-roadmap.md).
+
+- **Your personal index.** Hive keeps an index of Notes, People, Calendar and the conversations in History, on this device (`roof/local-index.js`). Each record is read as one short line (its title and the start of its text; for a person, their organisation and details, never their email or phone), and Search & highlights reads what that line means. Each item is one sealed row in IndexedDB, encrypted with the browser's non-extractable device key and bound to the account and the item. It's built a slice at a time while Hive is open and on screen (24 records a slice, six lines a batch), saved after each slice, and picks up where it stopped; it pauses while Hive answers or is hidden. Every two hours it looks again: only changed records are read again, and records gone from their app leave it. An app you don't let Hive read leaves it at the next pass. 1,500 items at most; the oldest go first. Turn it off, or delete it, in Hive settings (**Index Notes, People, Calendar and History**), which also shows what it holds.
+- **Search finds by meaning.** Search's **From your index** group finds things by what they're about, not only their words: "fix my bicycle" finds the note "Bike service". The question's meaning is read on this device too; nothing from the index is sent. A conversation opens in Hive (the `open-local` intent).
+- **Ask Hive about your world.** "What do I have about the Lisbon trip?", "Where did I write about the boiler?" and "Find anything about passport renewal" list the matches with links to each, and Hive answers from them with Writing, checked by the same review as every answer, with a note to check the matches. Nothing is sent.
+- **Memory you review.** Tell Hive something about yourself ("I prefer aisle seats", "My sister is called Anna", "I promised to send Sam the slides by Friday") and the answer has a **Remember this?** control. It opens the memory review, prefilled; nothing is kept until you save it there. Only plain personal statements are offered (`memoryProposal` in `roof/local-capabilities.js`), never questions, requests or passing remarks ("I need to…", "I think…").
+- **Measured** with `tools/hive-engine-probe.mjs meaning … index` on Search & highlights (MiniLM L6 v2), on a desktop processor: loading in 0.6 s, six lines in 0.11 s, a question in about 12 ms. It ranked the right line first for 9 of 10 questions ("heating is broken" → Boiler, "travel documents" → Passport renewal, "pet appointments" → Vet). The right lines scored 0.33–0.68 and the two unrelated questions' best lines at most 0.34, so an item shows from 0.36, and only within 0.15 of the best (`indexLimits.floor`, `spread`). With that, 8 of the 10 show the right item and neither unrelated question shows anything; "pet appointments" (0.33) falls just under, and "what is my boss like" found nothing rather than something wrong (the person whose details say "Manager" scored 0.24).
+- Mail and Fitness aren't in the index yet: they come with 10.0.
+
 ## Hive 9.4.2: Rewrite any selection, one model, your voice
 
 The rest of 9.4 on the [Hive roadmap](hive-roadmap.md).

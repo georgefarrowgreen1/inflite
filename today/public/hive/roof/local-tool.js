@@ -403,6 +403,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   listen(el("enable"), "click", () => el("enabled").click());
   // (the Hive app owns the account's conversations; it asks before deleting them)
   listen(el("history-clear"), "click", () => window.dispatchEvent(new Event("hive-history-clear")));
+  listen(el("index-clear"), "click", () => window.dispatchEvent(new Event("hive-index-clear")));
   listen(el("home"), "click", () => { library = false; status(""); update(); });
   listen(el("manage"), "click", () => { library = true; keepShown = false; status(""); update(); });
   listen(el("packs"), "click", async event => {
@@ -647,6 +648,45 @@ export async function voiceExamples(owner, current, text, signal) {
   signal?.throwIfAborted();
   return voiceFor(text, rows);
 }
+
+// Hive 9.5: meanings for the personal index (local-index.js) and for what's searched, from Search & highlights. One
+// worker, kept for half a minute between calls, and one call at a time: the index's slices and a search's question
+// take turns. It never starts a download, and it doesn't release a warm Writing model (it's 20 MB beside it).
+export function createLocalEmbedder() {
+  let engine, idle, queue = Promise.resolve();
+  const release = () => { clearTimeout(idle); engine?.terminate(); engine = null; };
+  function vectors(lines, signal = new AbortController().signal) {
+    const work = queue.catch(() => {}).then(async () => {
+      signal.throwIfAborted();
+      if (!preferences().enabled || !window.caches || !navigator.locks || !window.Worker) throw Error("disabled");
+      if (!Array.isArray(lines) || !lines.length || lines.length > 6) throw Error("invalid");
+      const pack = packs.meaning;
+      if (!await entry(pack)) throw Error("missing");
+      return exclusive(pack, async () => {
+        clearTimeout(idle);
+        try {
+          if (!engine) {
+            engine = new Worker("/hive/local/engine.js", { type: "module" });
+            await exchange(engine, { load: pack.id }, "ready", signal);
+          }
+          const out = await exchange(engine, { task: "vectors", text: lines.join("\n") }, "result", signal);
+          if (!Array.isArray(out.vectors) || out.vectors.length !== lines.length) throw Error("engine");
+          idle = setTimeout(release, 30000);
+          return out.vectors;
+        } catch (error) {
+          release();
+          if (error.message === "integrity") await removed(pack);
+          throw error;
+        }
+      });
+    });
+    queue = work;
+    return work;
+  }
+  return { vectors, release, ready: async () => preferences().enabled && !!await entry(packs.meaning) };
+}
+let embedder;
+export const sharedEmbedder = () => embedder ??= createLocalEmbedder();
 
 // Hive 9.3: Photos reads the text in a photo on this device. It shares Writing's lock and releases any warm Writing
 // worker before it loads, so the two never hold memory together. The image is a JPEG the page made (photoJpeg); the

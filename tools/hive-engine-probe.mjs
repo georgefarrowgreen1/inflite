@@ -5,7 +5,7 @@
 //   node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [script] [/path/to/projector.gguf]
 //
 // Scripts: cache (prompt caching between turns and workers), schema (typed output), speed (one timed answer),
-// rewrite (Hive 9.4's writing tasks and Your voice, with the page's review), photo (Photos: a rendered poster and receipt through the real reader; give the projector file too).
+// rewrite (Hive 9.4's writing tasks and Your voice, with the page's review), index (Hive 9.5's personal index: speed and ranking on Search & highlights), photo (Photos: a rendered poster and receipt through the real reader; give the projector file too).
 import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { packFor } from '../today/public/hive/roof/local-model.js';
 const [id, file, script = 'cache', projectorFile] = process.argv.slice(2);
 const pack = packFor(id);
 if (pack.projector && (!projectorFile || !existsSync(projectorFile) || statSync(projectorFile).size !== pack.projector.bytes)) throw Error('Give the projector file as the fourth argument');
-if (!file || !existsSync(file) || statSync(file).size !== pack.bytes) throw Error('Usage: node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [cache|schema|speed|rewrite]');
+if (!file || !existsSync(file) || statSync(file).size !== pack.bytes) throw Error('Usage: node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [cache|schema|speed|rewrite|index]');
 const root = fileURLToPath(new URL('../today/public/', import.meta.url));
 const assets = mkdtempSync(join(tmpdir(), 'hive-probe-'));
 buildLocalRuntime(assets);
@@ -132,6 +132,34 @@ try {
       for (const text of ['check haircut friday', 'sort the bike brakes on Monday', 'the bins go out tonight',
         'pick up the parcel tomorrow at 5pm', 'what is the capital of France', 'grab coffee with Ana thursday at 10:30'])
         await step(w, 'plan: ' + text, { task: 'plan', text });
+      w.terminate();
+    }
+    if (script === 'index') {
+      // Hive 9.5: the personal index's lines, read in batches of six as the index reads them, then questions ranked
+      // the way local-index.js ranks them (one-byte meanings, a floor below which nothing is shown).
+      const { quantize, similarity, indexLimits } = await import('/hive/roof/local-index.js');
+      const lines = ['Bike service · New brakes and chain before the sportive', 'Dentist · Check-up at Riverside Dental, 9am',
+        'Sam Lee · Cycling coach, Tuesdays and Thursdays', 'Budget 2027 · Rent, bills, savings for the holiday',
+        'Lisbon trip · Flights booked, hotel in Alfama, 3 nights', 'Boiler · Engineer said the pressure valve needs replacing',
+        'Priya Shah · Manager at Northwind, prefers email', 'Passport renewal · Photos done, form to post by Friday',
+        'Book club · Reading The Overstory for January', 'Car insurance · Renews 14 March, compare quotes first',
+        'Mum’s birthday · Dinner at Rosa’s on Saturday', 'Garden · Plant the tulip bulbs before the frost',
+        'Team offsite · Agenda: roadmap, hiring, budget review', 'Vet · Max’s vaccinations due in February',
+        'Running plan · 10k on Sunday, easy 5k midweek', 'Recipe · Lentil soup with cumin and lemon',
+        'Ana Costa · Neighbour, has the spare key', 'Tax return · Gather receipts and P60 by 31 January'];
+      const w = await start(), vectors = [];
+      for (let i = 0; i < lines.length; i += indexLimits.batch) {
+        const r = await step(w, 'vectors ' + (i / indexLimits.batch + 1), { task: 'vectors', text: lines.slice(i, i + indexLimits.batch).join('\n') });
+        vectors.push(...(r.vectors || []).map(quantize));
+      }
+      for (const [question, expected] of [['when is my dentist appointment', 1], ['who coaches my cycling', 2], ['fix my bicycle', 0],
+        ['what do I have about the Portugal holiday', 4], ['heating is broken', 5], ['travel documents', 7], ['what is my boss like', 6],
+        ['pet appointments', 13], ['what should I cook tonight', 15], ['knitting patterns', -1], ['quantum physics lecture', -1]]) {
+        const s0 = performance.now(), r = await ask(w, { task: 'vectors', text: question }), q = quantize(r.vectors[0]);
+        const ranked = vectors.map((v, n) => [n, similarity(q, v)]).sort((a, b) => b[1] - a[1]);
+        log.push({ step: 'ask: ' + question, ms: Math.round(performance.now() - s0), top: lines[ranked[0][0]].split(' · ')[0], score: +ranked[0][1].toFixed(3),
+          second: +ranked[1][1].toFixed(3), right: expected < 0 ? 'none' : ranked[0][0] === expected, expectedScore: expected < 0 ? null : +ranked.find(([n]) => n === expected)[1].toFixed(3) });
+      }
       w.terminate();
     }
     if (script === 'rewrite') {

@@ -62,6 +62,22 @@ export async function workspaceData(input,ctx) {
       if(input.pending)found.rows=found.rows.filter(r=>["pending action","commitment"].includes(r.category));
       return result(input.fact?"Review this memory before saving it.":found.rows.length?found.rows.length+(found.semantic?" matches ranked by Meaning":" saved items"):"No saved matches.",found);
     }
+    case "find":{
+      // Hive 9.5: the personal index, read by meaning on this device; the answer only from what it found.
+      let found;
+      try { found=await ctx.index(input.query); }
+      catch(e) {
+        signal.throwIfAborted();
+        if(e?.message==="index-off")return result("The index is off. Turn on “Index Notes, People, Calendar and History” in Hive settings.",{rows:[],off:true});
+        if(e?.message==="missing")return result("Download Search & highlights in Hive settings, and Hive builds your index while it’s open.",{rows:[],off:true});
+        throw e;
+      }
+      const lines=found.rows.map(r=>({notes:"Note",people:"Person",calendar:"Event",history:"Conversation"})[r.app]+": "+r.line);
+      const summary=lines.length?await ctx.answer(lines,input.query).catch(e=>optional(e,signal)):null;
+      const head=found.rows.length?found.rows.length+(found.rows.length===1?" match":" matches")+" from your index":
+        found.count?"Nothing in your index matches that closely.":"Your index is still empty. Hive builds it while it’s open.";
+      return result(summary?head+"\n\n"+summary:head,{rows:found.rows,partial:!found.complete,summary:!!summary});
+    }
     case "voice":{
       const rows=await voiceBook(ctx.owner,current).list();
       return result(input.sample?"Review this example before Hive keeps it.":rows.length?rows.length+" of your messages show Hive how you write.":"Add a few messages you’ve written, and Hive writes drafts and rewrites the way you do.",{rows});
@@ -193,6 +209,7 @@ function draw(o) {
   if(kind==="routines")return scheduleCard(o);
   if(kind==="recall")return memories(o);
   if(kind==="voice")return voiceCard(o);
+  if(kind==="find")return findCard(o);
   if(kind==="settings"){
     for(const row of x.settings) {
       const box=panel(card,row.title,row.on?"On":"Off");
@@ -416,6 +433,19 @@ function scheduleCard(o) {
 
 // Hive 9.4: Your voice. Each example is the person's own words, kept encrypted on this device for a year. Hive reads
 // them for how they write (voiceStyle in local-model.js); the model gets that description, never the examples.
+function findCard(o) {
+  const {extra:x,card,control,go}=o;
+  const names={notes:"Notes",people:"People",calendar:"Calendar",history:"History"};
+  if(x.summary)card.append(el("small","Written by Hive from the matches below. Check them before you rely on it."));
+  for(const row of x.rows||[]){
+    const box=panel(card,row.title,names[row.app]+" · "+row.line);
+    if(row.href)box.append(control("Open in "+names[row.app],()=>go(row.href)));
+    else if(row.app==="history")box.append(control("Open conversation",()=>o.openLocal?.(row.ref)));
+  }
+  if(x.partial)card.append(el("small","Hive is still building your index, so some things may be missing."));
+  if(x.off)card.append(control("Open Hive settings",()=>o.settings?.()));
+  card.append(el("small","Found on this device by meaning. Nothing was sent anywhere."));
+}
 function voiceCard(o) {
   const {input,extra:x,card,current,owner,status}=o;
   const book=voiceBook(owner,current);
