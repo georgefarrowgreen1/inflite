@@ -2731,6 +2731,27 @@ async function receiveHandoff(token, lease = {}) {
     return {ok:true};
   } finally { routeSyncSuppressed--; }
 }
+// Hive 9.4: Ask Hive from Search, in any app. The question is put in the composer of a new conversation for the
+// person to send or change; a draft already there is never replaced.
+function askFromSearch(question, current) {
+  if (typeof question !== "string" || question.trim().length < 2 || question.length > 300 || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(question)) return { ok:false };
+  if (!state.privateReady) return { ok:false };
+  if (isBusy()) { toast("Your draft is still here. Send or clear it, then ask again."); return { ok:false }; }
+  const ownerEpoch = state.epoch, episode = routeEpoch;
+  routeSyncSuppressed++;
+  try {
+    newConversation();
+    $("prompt").value = question.trim();
+    saveDraft(); resizePrompt(); updateComposer();
+    $("prompt").focus({ preventScroll:true });
+    toast("Review the question, then send it to Hive.");
+    const generation = state.navigation;
+    setTimeout(() => {
+      if (current() && ownerEpoch === state.epoch && episode === routeEpoch && generation === state.navigation && !state.activeId) replaceConversationUrl(null);
+    }, 0);
+    return { ok:true };
+  } finally { routeSyncSuppressed--; }
+}
 // A ride plan opens the ride planner; every other message runs on this device.
 async function sendMessage(event) {
   event?.preventDefault();
@@ -2984,6 +3005,7 @@ async function workspaceRun(intent, object, lease = {}) {
   if (!current() || !fw?.workspace?.active()) return { ok: false };
   if (intent === "handoff") return receiveHandoff(object, lease);
   await ready; if (!current()) return { ok: false };
+  if (intent === "ask") return askFromSearch(object, current);
   if (intent === "new") { newConversation(); return { ok: true }; }
   if (["briefs", "settings", "local"].includes(intent)) { await showPanel(intent === "briefs" ? "briefs" : "local"); return { ok: true }; }
   if (!["open", "download"].includes(intent) || typeof object !== "string") return { ok: false };

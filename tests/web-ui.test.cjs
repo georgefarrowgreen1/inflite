@@ -5506,6 +5506,54 @@ test('Hive 6 Today checks use only opted-in sources and tapping a goal prefills 
   } finally {await ctx.close();}
 });
 
+test('Hive 9.4 Ask Hive from Search puts the question in Hive without sending it',async()=>{
+  const apps={hive:true,mail:true,fitness:true,calendar:true,weather:true};
+  const reads=[],writes=[],owner='hive-ask-account';
+  const {page,ctx,errors}=await open({width:390,initialPath:'/?os=1',viewApps:apps,hubApps:apps,
+    beforeNavigate:async page=>{
+      await page.route('**/hive/api/**',route=>{
+        const req=route.request(),path=new URL(req.url()).pathname.slice('/hive/api/'.length);
+        const reply=json=>route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json});
+        if(path==='local/data'){reads.push(req.postDataJSON());return reply({state:'ready',items:[]});}
+        if(req.method()!=='GET')writes.push(path);
+        return reply(({
+          health:{owner,storage:{ready:true,schemaVersion:16},provider:{keySaved:false},github:{},coding:{ready:false}},
+          session:{owner,signedIn:true,available:true},repositories:{repositories:[]},environments:{environments:[]},
+          conversations:{conversations:[]},'coding/inbox':{runs:[]},runs:{runs:[]},alerts:{alerts:[]},
+        })[path]||{});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(9000);
+    await page.keyboard.press('Control+k');
+    const dialog=page.locator('dialog[open]');
+    const search=page.getByRole('combobox',{name:'Search everything',exact:true});await search.waitFor();
+    // Today's own suggestions come first; each one is a question Hive answers from app data.
+    await dialog.getByText('Ask Hive',{exact:true}).first().waitFor();
+    await dialog.getByText('Brief me on today',{exact:true}).waitFor();
+    // Anything typed can be asked too.
+    await search.fill('What’s on my calendar next week?');
+    const row=dialog.getByText('Ask Hive: “What’s on my calendar next week?”');
+    await row.waitFor();
+    await search.fill('bad\u202etext');
+    await dialog.getByText(/^Ask Hive: /).waitFor({state:'detached'});
+    await search.fill('');
+    await dialog.getByText('Brief me on today',{exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#prompt')?.value==='Brief me on today');
+    assert.equal(await page.locator('.hive-app [data-device]').count(),0,'nothing is sent');
+    assert.deepEqual(reads,[]);assert.deepEqual(writes,[]);
+    // A draft the person has written is never replaced.
+    await page.locator('#prompt').fill('My own draft');
+    await page.evaluate(()=>document.activeElement?.blur());
+    await page.keyboard.press('Control+k');
+    await search.waitFor();await search.fill('Find free time tomorrow');
+    await dialog.getByText('Ask Hive: “Find free time tomorrow”').click();
+    await page.getByText(/Your draft is still here/).first().waitFor();
+    assert.equal(await page.locator('#prompt').inputValue(),'My own draft');
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
+});
+
 test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as history moves', async () => {
   const owner = 'layout-owner', apps = {hive:true, mail:true}, calls = [];
   const {page, ctx, errors} = await open({

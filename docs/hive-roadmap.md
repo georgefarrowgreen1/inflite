@@ -63,6 +63,8 @@ Shipped in Hive 9.3.1. Photos is LFM2.5-VL 450M with its projector (332 MB), and
 
 ## 9.4: In every app
 
+Ask Hive shipped in Hive 9.4.1, from Search, which every app's header has, rather than a button in each app: the header has room for Search and two of an app's own actions, and Search needs no change in the apps. Search suggests questions for the app you're in, and a typed question opens Hive with it in the composer, not sent. Still to come: the shared model, rewriting a selection and your voice.
+
 - **Ask Hive** in Mail, Notes, Calendar, Fitness, Markets and Weather, through one shell handoff each. Apps hand over a reference, never a body.
 - **One model.** `fw.hive.generate({task, input, schema})` lets every app use the already-loaded model; two copies never load on an iPhone.
 - **Rewrite any selection**: expand, condense, tone, translate, checklist.

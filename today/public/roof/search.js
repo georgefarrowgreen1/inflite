@@ -235,13 +235,26 @@ export function forget(F) {
 // the apps, in the Apps tab's order: Weather, then the apps beside (Chats, Fitness, Markets, Mail), each by its hub page
 const APPS = () => ["weather", "chats", "fitness", "markets", "mail"].filter((a) => REGISTRY[a]);
 // a few places people go most (the app's own where the account has it)
+// Hive 9.4: Ask Hive from anywhere. Typed words become an "Ask Hive" row; with the field empty, the app you're in
+// offers a few questions Hive answers on this device (each one is routed by Hive's own rules: see hive-ask.test.mjs).
+// Choosing one opens Hive with the question in its composer, not sent.
+export const ASK = Object.freeze({
+  today: ["Brief me on today", "What needs my attention today?"],
+  weather: ["What’s the weather like tomorrow?", "Do I need an umbrella tomorrow?"],
+  markets: ["How is my portfolio doing?", "Which stocks moved my portfolio today?"],
+  fitness: ["Review my cycling performance", "When can I ride tomorrow?", "Plan my training week"],
+  mail: ["Which emails need a reply?", "Review my commitments"],
+  calendar: ["What’s on my calendar tomorrow?", "Find free time tomorrow"],
+  chats: ["Show unread chats"],
+});
+export const askable = q => typeof q === "string" && q.trim().length >= 2 && q.length <= 300 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(q);
 const SHORTCUTS = [["Rain radar", "weather", "/weather/#radar", "rain"], ["Add a friend", "chats", "/chats/#add", "addp"], ["Activities", "fitness", "/fitness/#activities", "ride"],
   ["Holdings", "markets", "/markets/#holdings", "trend"], ["Quiet Hours", null, "/#you=quiet", "moon"]];
 let n = 0;
 export function createSearch(F, { chatReady = () => true } = {}) {
   let renderer, searchProviders;
   const provs = new Set();
-  let h = null, t = 0, gen = 0, discoveryView;
+  let h = null, t = 0, gen = 0, discoveryView, asker = null;
   const canRemember = entry => privateApp(entry) !== "chats" || chatReady();
   const visibleRecents = () => recents(F).filter(canRemember);
   readKept(F); // Remove private rows created by older builds.
@@ -313,7 +326,11 @@ export function createSearch(F, { chatReady = () => true } = {}) {
         c.prepend(ui.icon(glyph));
         return option(c, { title, sub: a ? REGISTRY[a]?.name || "" : "Settings", icon: a || undefined, href }, `cut-${i}`);
       });
+      const here = F.route?.kind === "app" ? F.route.app : F.route?.tab === "today" || F.route?.tab === "workspace" && !F.route.tool ? "today" : null;
+      const questions = asker?.can() && here !== "hive" ? ASK[here] || [] : [];
+      const asks = questions.map((q, i) => option(ui.chip(q, { kind: "action", app: "hive", run: () => { close(); asker.ask(q); } }), { title: q, sub: "Ask Hive" }, `ask-${i}`));
       list.replaceChildren(...[
+        asks.length ? group("ask", "Ask Hive", ui.el("div", { class: "ifl-sr-cuts" }, asks), null, "cuts") : null,
         group("apps", "Apps", ui.el("div", { class: "ifl-sr-apps" }, apps), null, "apps"),
         kept.length ? group("recent", "Recent", kept.map((e, i) => rowOf(e, `recent-${i}`)), wipe, "recent") : null,
         cuts.length ? group("shortcuts", "Shortcuts", ui.el("div", { class: "ifl-sr-cuts" }, cuts), null, "cuts") : null].filter(Boolean));
@@ -328,6 +345,11 @@ export function createSearch(F, { chatReady = () => true } = {}) {
       if (!last) return;
       const selected = q === was && pinned ? opts[at]?.dataset.result : null;
       renderer.showResults(last, { ui, input, group, rowOf, wide, draw }, list, say, q, view, visibleRecents());
+      if (asker?.can() && askable(q)) {
+        const row = ui.row({ lead: { app: "hive" }, title: "Ask Hive: “" + q + "”", sub: "Answers on this device", trail: "chevron", run: () => { close(); asker.ask(q); } });
+        list.append(group("ask", "Hive", [option(row, { title: q, sub: "Ask Hive" }, "ask-typed")]));
+        if (say.textContent) say.textContent = "";
+      }
       done(0);
       if (selected) { const i = opts.findIndex(o => o.dataset.result === selected); if (i >= 0) mark(i, false); }
       was = q;
@@ -392,6 +414,8 @@ export function createSearch(F, { chatReady = () => true } = {}) {
   function close() { h?.close(); }
   return {
     open, close, useDiscovery(factory) { discoveryView = factory; },
+    // { can() → boolean, ask(question) }: set by the workspace, which can open Hive.
+    useAsk(handler) { asker = handler && typeof handler.can === "function" && typeof handler.ask === "function" ? handler : null; },
     invalidate({ app, clearAll = false } = {}) {
       if (clearAll) privateRecents.delete(F);
       else if (app) {

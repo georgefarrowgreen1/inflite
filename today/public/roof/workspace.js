@@ -692,6 +692,8 @@ export async function createWorkspace(F, options = {}) {
   offs.push(F.search.provide({id:'reminders350',group:'Reminders',order:12,scope:'account',search:(q,lease)=>q.trim().length<2?[]:system().then(s=>live()&&s?s.search(q,lease):[])}));
   offs.push(F.search.provide({id:'document-contents',group:'Document contents',order:90,search:q=>q.trim().length<2?[]:[{title:'Search inside documents',offer:true,layer:true,sub:'Text, Markdown, CSV and JSON · open content search',run:current=>lifeTools().then(v=>live()&&current()&&v?.searchDocuments(q))}]}));
   F.search.useDiscovery?.(createDiscoveryView);
+  // Hive 9.4: Ask Hive from Search in any app. Hive opens with the question in its composer; nothing is sent.
+  F.search.useAsk?.({ can: () => live() && appOn('hive'), ask: question => runIntent('hive', 'ask', question) });
   for (const app of ['files','calendar','notes','people','mail','chats','fitness','markets','weather','hive']) {
     offs.push(F.search.provide({
       id: 'discover-' + app, group: REGISTRY[app]?.name || 'Files', order: 22, scope: 'account',

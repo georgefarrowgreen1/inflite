@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "9.3.2";
-export const NEWS = "Hive 9.3: Hive sees. Read the text in a photo on this device, correct it, and save it as a note or an event; dates like 9 January are now read as that date; and Share sends an answer to the share sheet.";
+export const BUILD = "9.4.1";
+export const NEWS = "Hive 9.4: Ask Hive from any app. Search suggests questions for the app you’re in, and anything you type there can be asked too. Hive opens with the question ready to send, and never replaces a draft you’ve started.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

@@ -1,5 +1,16 @@
 # Hive workspace and deployment
 
+## Hive 9.4.1: Ask Hive from any app
+
+The first part of 9.4 on the [Hive roadmap](hive-roadmap.md).
+
+- **Ask Hive in Search.** Search is in the header of every InFlite app, so that's where Hive is asked from. With the field empty, Search starts with two or three questions for the app you're in (Today, Weather, Markets, Fitness, Mail, Calendar and Chats; `ASK` in `roof/search.js`). Anything you type also gets an **Ask Hive: "…"** row. Apps need no changes, so Weather, Markets and Fitness work without a change in their own repository.
+- **Nothing is sent for you.** Hive opens a new conversation with the question in the composer, to send or change. A draft you've already written is never replaced: Hive says so and keeps it (`askFromSearch`). Only plain text of 2–300 characters is passed on, with no control or direction characters (`askable`), and it travels as the `ask` intent, inside this page.
+- **Each suggestion is one Hive answers from your own data.** `tests/hive-ask.test.mjs` checks every suggested question against Hive's rules: each reads the app it's suggested in (none is general chat or just opens an app). "Brief me on today", "What needs my attention today?", "Do I need an umbrella tomorrow?", "Which emails need a reply?" and "Find free time tomorrow" are among them.
+- Search only offers Hive where Hive is on for the account, and not inside Hive itself.
+
+Not in this release, still planned for 9.4: one shared model for other apps (`fw.hive.generate`), **Rewrite any selection** inside other apps, and drafts in your own voice.
+
 ## Hive 9.3.2: the photo shows on the standalone page
 
 - The photo's thumbnail is a `data:` URL. A `blob:` URL, as 9.3.1 used, is outside the standalone Hive page's image policy, so the photo didn't show there (it did in the shell).
