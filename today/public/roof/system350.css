@@ -12,3 +12,59 @@
 @media(prefers-reduced-motion:reduce){.system350 button:active{transform:none}.system350 button{transition:none}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.system350 :is(input:not([type=checkbox]),textarea,select),.s350-choice,.s350-file-chip,.s350-segments{background:var(--ifl-surface-2)}}
 @media(forced-colors:active){.s350-today,.s350-card,.s350-suggestion,.s350-device,.s350-action-row,.s350-choice,.s350-file-chip,.s350-segments{background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none}.system350 :is(input:not([type=checkbox]),textarea,select){background:Field;color:FieldText;border-color:ButtonText}.s350-segments>.ifl-btn[aria-pressed=true]{background:Highlight;color:HighlightText}}
+/* For your day, in Liquid Glass (Today 8.8): one sheet of glass over the wallpaper, its reminders and suggestions set
+   into it as inset glass, each suggestion one large target that opens its app. */
+.system350.s350-today{position:relative;isolation:isolate;padding:18px 18px 14px;border-radius:32px;border:1px solid var(--ifl-glass-line);background:var(--ifl-glass-window,var(--ifl-glass));-webkit-backdrop-filter:var(--ifl-glass-window-blur,var(--ifl-glass-blur));backdrop-filter:var(--ifl-glass-window-blur,var(--ifl-glass-blur));box-shadow:var(--ifl-glass-shadow),0 18px 54px -28px rgb(0 0 0/.3);color:var(--ifl-glass-text,inherit);overflow:hidden}
+.system350.s350-today::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:var(--ifl-glass-shine,none),linear-gradient(180deg,var(--ifl-glass-highlight,#fff3),transparent 38%)}
+.s350-head{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding-inline:4px}
+.s350-head-tx{flex:1;min-width:0}
+.s350-head h2{margin:0;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.s350-head-sub{margin:3px 0 0;font-size:13px;color:var(--ifl-glass-muted,var(--text-2,#777))}
+.s350-today .s350-add.ifl-icon-btn{width:40px;height:40px;border-radius:50%;flex:none;background:var(--ifl-glass-control);border:1px solid var(--ifl-glass-line);box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,#fff3)}
+.s350-today .s350-add svg{width:20px;height:20px}
+/* reminders */
+.s350-today .s350-action-row{margin-block:8px;padding:10px 12px 10px 10px;border-radius:22px;background:var(--ifl-glass-inset);border:1px solid var(--ifl-glass-line);box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,#fff2)}
+.s350-today .s350-action-row>.ifl-icon-btn{background:var(--ifl-glass-control);border-color:var(--ifl-glass-line)}
+.s350-today .s350-action-row[data-overdue=true] small{color:var(--ifl-danger,#e5484d)}
+/* suggestions */
+.s350-today .s350-suggestion{--s350-tint:var(--ifl-glass-accent,#0a84ff);position:relative;padding:0;margin-block:8px;border-radius:24px;border:1px solid color-mix(in srgb,var(--s350-tint) 26%,var(--ifl-glass-line));background:linear-gradient(135deg,color-mix(in srgb,var(--s350-tint) 16%,transparent),transparent 62%),var(--ifl-glass-inset);box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,#fff2);overflow:hidden}
+.s350-today .s350-suggestion[data-app=fitness]{--s350-tint:var(--c-fitness,#f0542e)}
+.s350-today .s350-suggestion[data-app=markets]{--s350-tint:var(--c-markets,#30d158)}
+.s350-today .s350-suggestion[data-app=mail]{--s350-tint:var(--c-mail,#0a84ff)}
+.s350-sugg-main{all:unset;box-sizing:border-box;display:grid;gap:12px;width:100%;padding:14px 16px 14px 14px;cursor:pointer;color:inherit;border-radius:inherit}
+.s350-sugg-main:focus-visible{outline:2px solid var(--ifl-glass-accent,Highlight);outline-offset:-3px}
+.s350-sugg-top{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;padding-inline-end:36px}
+.s350-sugg-ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:var(--s350-tint);box-shadow:inset 0 1px 0 #fff5,0 6px 16px -8px var(--s350-tint)}
+.s350-suggestion[data-app=fitness] .s350-sugg-ic{background:var(--ft-ride,var(--s350-tint))}
+.s350-sugg-ic svg{width:22px;height:22px}
+.s350-sugg-tx{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.s350-sugg-kicker{font-size:12px;font-weight:600;letter-spacing:.02em;color:color-mix(in srgb,var(--s350-tint) 70%,var(--ifl-glass-text,currentColor))}
+.s350-sugg-headline{font-size:20px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.s350-sugg-why{font-size:14px;color:var(--ifl-glass-muted,var(--text-2,#777))}
+.s350-sugg-go{justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 12px 0 14px;border-radius:999px;font-size:14px;font-weight:600;background:var(--ifl-glass-control);border:1px solid var(--ifl-glass-line);box-shadow:inset 0 1px 0 var(--ifl-glass-highlight,#fff3)}
+.s350-sugg-go svg{width:14px;height:14px;opacity:.7}
+.s350-sugg-main:hover .s350-sugg-go{background:color-mix(in srgb,var(--s350-tint) 16%,var(--ifl-glass-control))}
+.s350-today .s350-sugg-dismiss.ifl-icon-btn{position:absolute;top:10px;right:10px;width:30px;height:30px;min-width:0;min-height:0;border-radius:50%;background:var(--ifl-glass-control);border:1px solid var(--ifl-glass-line);color:var(--ifl-glass-muted,currentColor)}
+.s350-sugg-dismiss::after{content:"";position:absolute;inset:-7px;border-radius:50%}
+.s350-sugg-dismiss svg{width:14px;height:14px}
+.s350-sugg-dismiss:hover{color:var(--ifl-glass-text,currentColor)}
+/* the hours strip */
+.s350-hours{display:grid;gap:4px}
+.s350-hours-bar{position:relative;display:block;height:14px}
+.s350-hours-cells{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;height:100%;border-radius:7px;overflow:hidden}
+.s350-hours-cells i{display:block;opacity:.85}
+.s350-hours-cells .great{background:var(--ft-great,#30d158)}.s350-hours-cells .good{background:var(--ft-good,#a3d94a)}.s350-hours-cells .fair{background:var(--ft-fair,#ffcc00)}.s350-hours-cells .poor{background:var(--ft-poor,#ff6b5e)}
+.s350-hours-win{position:absolute;top:-3px;bottom:-3px;left:calc(var(--x)*1%);width:calc(var(--w)*1%);border:2px solid var(--ifl-glass-text,currentColor);border-radius:9px;box-shadow:0 0 0 1px rgb(0 0 0/.18)}
+.s350-hours-now{position:absolute;top:-5px;bottom:-5px;left:calc(var(--x)*1%);width:2px;margin-left:-1px;border-radius:1px;background:var(--ifl-glass-text,currentColor);box-shadow:0 0 0 1px rgb(0 0 0/.25)}
+.s350-hours-axis{display:flex;justify-content:space-between;font-size:11px;font-variant-numeric:tabular-nums;color:var(--ifl-glass-muted,var(--text-2,#777))}
+/* all reminders */
+.s350-all{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:46px;margin-top:6px;padding:0 12px 0 16px;border-radius:18px;font-size:15px;font-weight:600;cursor:pointer;color:inherit}
+.s350-all>span:first-child{flex:1}
+.s350-all-n{min-width:22px;padding:2px 8px;border-radius:999px;text-align:center;font-size:12px;background:var(--ifl-glass-control);border:1px solid var(--ifl-glass-line)}
+.s350-all svg{width:16px;height:16px;opacity:.6}
+.s350-all:hover{background:var(--ifl-glass-inset)}
+.s350-all:focus-visible{outline:2px solid var(--ifl-glass-accent,Highlight);outline-offset:-2px}
+.s350-today .s350-inline-status,.s350-today>.s350-muted{padding-inline:4px}
+@media(prefers-reduced-motion:no-preference){.s350-today .s350-suggestion{transition:opacity .2s ease,transform .2s ease}.s350-today .s350-suggestion.s350-leaving{opacity:0;transform:scale(.97)}.s350-sugg-main:active,.s350-all:active{transform:scale(.99)}.s350-sugg-main,.s350-all,.s350-sugg-go{transition:background .16s ease,transform .16s ease}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.system350.s350-today{background:var(--ifl-surface);-webkit-backdrop-filter:none;backdrop-filter:none}.system350.s350-today::before{display:none}.s350-today .s350-suggestion,.s350-today .s350-action-row{background:var(--ifl-surface-2,var(--ifl-surface))}}
+@media(forced-colors:active){.system350.s350-today,.s350-today .s350-suggestion,.s350-today .s350-action-row{background:Canvas;border:1px solid CanvasText;box-shadow:none}.system350.s350-today::before{display:none}.s350-sugg-ic,.s350-sugg-go,.s350-all-n,.s350-today .s350-sugg-dismiss.ifl-icon-btn,.s350-today .s350-add.ifl-icon-btn{forced-color-adjust:auto;background:ButtonFace;color:ButtonText;border:1px solid ButtonText}.s350-hours{display:none}}

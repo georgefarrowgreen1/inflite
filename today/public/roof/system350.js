@@ -19,22 +19,61 @@ export async function createSystem350(F,options){
   const answer=options.day?.(),cards=answer?.cards||{},out=[],now=Date.now(),fresh=Number.isFinite(answer?.at)&&Math.abs(now-answer.at)<30*60000;
   if(!fresh)return out;
   const fitness=cards.fitness,best=fitness?.best,day=fitness?.day||new Date().toISOString().slice(0,10);
-  if(hasRideOverview(fitness)&&best?.said){const id='ride:'+day;out.push({id,title:best.poor?'Review your ride conditions':'A weather window for your ride',why:[best.said,best.sub].filter(Boolean).join(' · '),label:'Review ride',run:()=>import('./ride-overview.js').then(m=>live()&&m.openRideOverview(F,options.day?.()?.cards||{},{planEvent:options.planEvent}))})}
-  const dividend=cards.markets?.dividend;if(Number.isFinite(dividend?.at)&&dividend.at>=now-864e5&&dividend.at<=now+7*864e5)out.push({id:'income:'+new Date(dividend.at).toISOString().slice(0,10),title:'Income coming up',why:dividend.name+' · expected around '+new Date(dividend.at).toLocaleDateString(),label:'Review in Markets',run:()=>options.openSource({app:'markets'})});
-  const mail=options.snapshots?.().get('mail');if(mail?.status==='ready'&&(mail.availability?.draft||mail.drafts>0))out.push({id:'draft:mail',title:'Finish your draft in Mail',why:'Mail has unfinished work ready for review.',label:'Open Mail',run:()=>options.openSource({app:'mail',id:mail.draftId||null})});
+  if(hasRideOverview(fitness)&&best?.said){const id='ride:'+day,span=!best.poor&&typeof best.span==='string'&&best.span?best.span.replace(/\s*[–-]\s*/,' – '):'';out.push({id,app:'fitness',glyph:'ride',title:best.poor?'Review your ride conditions':'A weather window for your ride',kicker:best.poor?'Ride conditions':'Ride window'+(typeof best.rating==='string'&&best.rating?' · '+best.rating:''),headline:span||best.said,why:best.sub||'',hours:{grid:best.grid,start:best.start,end:best.end,poor:!!best.poor,tz:fitness.tz},label:'Review ride',run:()=>import('./ride-overview.js').then(m=>live()&&m.openRideOverview(F,options.day?.()?.cards||{},{planEvent:options.planEvent}))})}
+  const dividend=cards.markets?.dividend;if(Number.isFinite(dividend?.at)&&dividend.at>=now-864e5&&dividend.at<=now+7*864e5)out.push({id:'income:'+new Date(dividend.at).toISOString().slice(0,10),app:'markets',glyph:'trend',title:'Income coming up',kicker:'Income coming up',headline:String(dividend.name||'A dividend'),why:'Expected around '+new Date(dividend.at).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}),label:'Review in Markets',run:()=>options.openSource({app:'markets'})});
+  const mail=options.snapshots?.().get('mail');if(mail?.status==='ready'&&(mail.availability?.draft||mail.drafts>0))out.push({id:'draft:mail',app:'mail',glyph:'compose',title:'Finish your draft in Mail',kicker:'Unfinished in Mail',headline:'Finish your draft',why:'Mail has unfinished work ready for review.',label:'Open Mail',run:()=>options.openSource({app:'mail',id:mail.draftId||null})});
   return out.filter(x=>!dismissed.has(x.id)).slice(0,2);
+ }
+ // A suggestion from an app: the whole card opens it; ✕ puts it away for today (at once, and back again if the account
+ // can't keep that).
+ function suggestion(item){
+  const strip=item.hours?hours(item.hours):null;
+  const main=el('button',{type:'button',class:'s350-sugg-main',data:{s350Focus:item.id+':open'},on:{click:item.run}},
+   el('span',{class:'s350-sugg-top'},
+    el('span',{class:'s350-sugg-ic','aria-hidden':'true'},ui.icon(item.glyph||'sparkle')),
+    el('span',{class:'s350-sugg-tx'},el('span',{class:'s350-sugg-kicker',text:item.kicker||item.title}),el('strong',{class:'s350-sugg-headline',text:item.headline||item.title}),item.why?el('span',{class:'s350-sugg-why',text:item.why}):null)),
+   strip,
+   el('span',{class:'s350-sugg-go'},el('span',{text:item.label}),ui.icon('chev')));
+  const close=ui.iconBtn('x',{label:'Dismiss '+item.title,run:()=>dismiss(item,card)});close.classList.add('s350-sugg-dismiss');close.dataset.s350Focus=item.id+':dismiss';
+  const card=el('article',{class:'s350-suggestion',data:{app:item.app||null,poor:item.hours?.poor?'true':null},'aria-label':item.title},main,close);
+  return card;
+ }
+ // (each daylight hour coloured by how good it is, Fitness's ratings as Today's ride card has them, the best window
+ // outlined and now marked: a picture of what the words already say, so it's hidden from screen readers)
+ function hours({grid,start,end,poor,tz}){
+  const g=(Array.isArray(grid)?grid:[]).filter(x=>x&&Number.isFinite(x.t));if(g.length<3)return null;
+  const HR=36e5,n=g.length,t0=g[0].t,pos=t=>Math.max(0,Math.min(100,(t-t0)/(n*HR)*100)),set=(node,k,v)=>(node.style.setProperty(k,String(v)),node);
+  const cells=set(el('span',{class:'s350-hours-cells'}),'--n',n);for(const x of g){const r=String(x.rating||'').toLowerCase();cells.append(el('i',{class:['great','good','fair','poor'].includes(r)?r:'fair'}))}
+  const bar=el('span',{class:'s350-hours-bar'},cells);
+  if(!poor&&Number.isFinite(start)&&Number.isFinite(end)&&end>start){bar.append(set(set(el('span',{class:'s350-hours-win'}),'--x',pos(start)),'--w',pos(end)-pos(start)))}
+  const p=(Date.now()-t0)/(n*HR)*100;if(p>0&&p<100)bar.append(set(el('span',{class:'s350-hours-now'}),'--x',p));
+  let hm;try{hm=new Intl.DateTimeFormat(undefined,{hour:'2-digit',hourCycle:'h23',...(tz?{timeZone:tz}:{})})}catch(_){hm=new Intl.DateTimeFormat(undefined,{hour:'2-digit',hourCycle:'h23'})}
+  const axis=el('span',{class:'s350-hours-axis'},el('span',{text:hm.format(t0)}),el('span',{text:hm.format(t0+Math.round(n/2)*HR)}),el('span',{text:hm.format(t0+n*HR)}));
+  return el('span',{class:'s350-hours','aria-hidden':'true'},bar,axis);
+ }
+ async function dismiss(item,card){
+  if(dismissed.has(item.id))return;dismissed.add(item.id);
+  const next=card.nextElementSibling?.querySelector?.('.s350-sugg-main')||panel.querySelector('.s350-add');
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;card.classList.add('s350-leaving');
+  setTimeout(()=>{if(!live()||!dismissed.has(item.id))return;paint();(panel.querySelector('[data-s350-focus="'+CSS.escape(next?.dataset?.s350Focus||'new')+'"]')||panel.querySelector('.s350-add'))?.focus({preventScroll:true})},quiet?0:200);
+  try{await client.request('focus-dismiss',{method:'POST',body:{id:item.id}})}
+  catch(e){if(!live())return;dismissed.delete(item.id);const back=panel.contains(document.activeElement)||document.activeElement===document.body;paint();if(back)panel.querySelector('[data-s350-focus="'+CSS.escape(item.id+':open')+'"]')?.focus({preventScroll:true});F.toast(e.message||'That suggestion could not be put away.')}
  }
  function paint(){
   if(!live()||gone)return;const focused=panel.contains(document.activeElement)?document.activeElement?.dataset?.s350Focus:null;
   const values=store.snapshot().filter(a=>a.status==='open'&&(a.dueAt==null||a.dueAt<Date.now()+2*864e5)).sort((a,b)=>(a.dueAt??Infinity)-(b.dueAt??Infinity)||b.createdAt-a.createdAt),queued=store.queued();
   if(!values.length&&!queued.length&&!recommendations().length){panel.remove();return}panel.hidden=false;if(panel.parentNode!==root)root.append(panel);
-  const header=el('div',{class:'s350-toolbar'},el('h2',{text:'For your day'}),ui.btn('New reminder',{small:true,run:()=>capture()}));panel.replaceChildren(header);
+  const recs=recommendations(),overdue=values.filter(a=>a.dueAt!=null&&a.dueAt<Date.now()).length,shown=Math.min(values.length,3);
+  const summary=[shown?shown+(shown===1?' reminder':' reminders'):'',overdue?overdue+' overdue':'',recs.length&&shown<3?Math.min(recs.length,3-shown)+(Math.min(recs.length,3-shown)===1?' suggestion':' suggestions'):''].filter(Boolean).join(' · ');
+  const add=ui.iconBtn('plus',{label:'New reminder',run:()=>capture()});add.classList.add('s350-add');add.dataset.s350Focus='new';
+  const header=el('header',{class:'s350-head'},el('div',{class:'s350-head-tx'},el('h2',{text:'For your day'}),summary?el('p',{class:'s350-head-sub',text:summary}):null),add);panel.replaceChildren(header);
   if(readError)panel.append(el('div',{class:'s350-inline-status',role:'status'},el('span',{text:readError}),ui.btn('Retry',{small:true,run:refresh})));
   if(queued.length)panel.append(ui.btn(queued.length+' changes kept on this device',{small:true,run:()=>views().then(v=>live()&&v?.queue())}));
   if(actionsUI){for(const a of values.slice(0,3)){const row=actionsUI.row(a);row.querySelector('.s350-row-main').dataset.s350Focus=a.id+':open';row.querySelector('.ifl-icon-btn')?.setAttribute('data-s350-focus',a.id+':complete');panel.append(row)}}else if(values.length)views().then(()=>paint());
-  const remaining=Math.max(0,3-Math.min(values.length,3));for(const item of recommendations().slice(0,remaining)){const card=el('article',{class:'s350-suggestion'},el('div',{},el('strong',{text:item.title}),el('p',{text:item.why})),el('div',{class:'s350-toolbar'},ui.btn(item.label,{small:true,run:item.run}),ui.iconBtn('x',{label:'Dismiss '+item.title,run:async()=>{try{await client.request('focus-dismiss',{method:'POST',body:{id:item.id}});if(live()){dismissed.add(item.id);paint()}}catch(e){if(live())F.toast(e.message)}}})));panel.append(card)}
-  if(!values.length&&!recommendations().length&&!readError)panel.append(el('p',{class:'s350-muted',text:'Keep a reminder here, or make one from Mail, Chats, Fitness or Files.'}));
-  panel.append(ui.btn('All reminders',{small:true,run:openList}));
+  for(const item of recs.slice(0,Math.max(0,3-shown)))panel.append(suggestion(item));
+  if(!values.length&&!recs.length&&!readError)panel.append(el('p',{class:'s350-muted',text:'Keep a reminder here, or make one from Mail, Chats, Fitness or Files.'}));
+  const all=el('button',{type:'button',class:'s350-all',data:{s350Focus:'all'},on:{click:openList}},el('span',{text:'All reminders'}),values.length>shown?el('span',{class:'s350-all-n',text:String(values.length)}):null,ui.icon('chev'));
+  panel.append(all);
   if(focused)panel.querySelector('[data-s350-focus="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});
  }
  async function refresh(){if(!live()||refreshing)return;refreshing=true;try{await store.load({view:'today'});if(!live())return;readError='';if(!focusLoaded){try{const r=await client.request('focus');if(live()){dismissed=new Set(r.dismissed||[]);focusLoaded=true}}catch(_){}}}catch(e){if(live())readError=navigator.onLine===false?'Reminders are kept on this device. Connect to refresh.':'Reminders could not refresh.'}finally{refreshing=false;paint()}}
