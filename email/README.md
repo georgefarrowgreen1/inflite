@@ -12,18 +12,19 @@ Cloudflare Email Sending.
   open Mail, with a passkey on the account, and Mail asks you to confirm it's you every 12 hours (the same
   rule as Admin). Signing in from Mail goes to the account page and comes back, which also works for Mail
   added to the Home Screen. The account-side code is `functions/_mailapp.js` in the georgefarrowgreen repo.
-- **Inbox, Sent and Drafts** share a search field. Inbox combines active People and Updates conversations.
-  In Sent, each conversation shows the latest matching outgoing message and who received it, even if a
-  reply arrived later. Open a draft to continue writing it. Filters and searches stay in the selected mailbox.
-- **People and Updates** group incoming conversations. Mail separates **People** and
-  **Updates** as it arrives (by a sender rule you set, or by the signs bulk mail carries: an
-  unsubscribe link, a mailing list, no-reply senders). A floating tab bar at the foot of the screen
-  holds People, Updates, Later and Done, with search beside it (it opens into a field); the title is
-  the tab you're on, and tapping it shows only Unread, Flagged or With Attachments, narrows to one
-  @inflite.ai address, or opens the Trash. Conversations are grouped
-  by day, Updates read as a one-line digest, and clearing People shows what's still around
-  elsewhere. Swipe right for **Done**; a new reply brings a conversation back. Search takes
-  `from:`, `to:`, `file:`, `has:attachment`, `has:image`, `has:pdf`, `is:unread`, `is:flagged`,
+- **Five places, as tabs:** Inbox, Later, Done, Sent and Trash (in InFlite, `/mail/`, `/mail/#later`, `#done`, `#sent`
+  and `#trash`). **Inbox** is one inbox for every @inflite.ai address, People and Updates together; the split under the
+  tabs narrows it to **People** or **Updates** (`/mail/#people`, `/mail/#updates`), and Inbox keeps the split last chosen.
+  **Sent** splits into Sent and **Drafts** (`/mail/#drafts`): each conversation shows the latest outgoing message and who
+  received it, even if a reply arrived later, and a draft opens to carry on writing it. **Trash** says how long things
+  stay (30 days) and has Empty Trash at the top. The title's ▾ shows only Unread, Flagged or With Attachments in Inbox,
+  narrows to one @inflite.ai address, marks all as read and opens Mail Settings. (Mail at its own address,
+  email.inflite.ai, keeps its earlier People, Updates, Later and Done tabs for now.)
+- **People and Updates:** Mail separates **People** and **Updates** as it arrives (by a sender rule you set, or by the
+  signs bulk mail carries: an unsubscribe link, a mailing list, no-reply senders). Conversations are grouped by day, and
+  clearing Inbox shows what's still around elsewhere. Swipe right for **Done**; a new reply brings a conversation back.
+  Search from Inbox, Later or Done looks through all your mail but the Trash; from Sent, Drafts or Trash, through that
+  place alone. Search takes `from:`, `to:`, `file:`, `has:attachment`, `has:image`, `has:pdf`, `is:unread`, `is:flagged`,
   `is:done`, `before:` and `after:`; plain words match file names too. Before you type it shows
   your recent searches, and as you type a name it suggests the people you write to. A search that finds nothing says
   so in words, offers the searches beside it that do find something (sent to them, mentioning them, in Trash),

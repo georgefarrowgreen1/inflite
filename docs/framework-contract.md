@@ -95,14 +95,18 @@ else the entry holds. Scroll is kept per entry and per app section in memory; se
 Loading the apps that are modules (One roof, spec §3.12, D2, D14, D15, D21). Loaded lazily by the frame (the first
 app opened, or the idle preload).
 loadModule(app, F) → Promise<{ m, instance }>: asks /api/hub again through app.js first (F.hubAgain, D14) and refuses
-  unless F.session.apps[app] (each app's flag, ANDed with hub; s24 §2); import(REGISTRY[app].entry) within 12 s; m.CONTRACT === 1; each of
+  unless F.session.apps[app] (each app's flag, ANDed with hub; s24 §2); where preload hinted the app's files at a build
+  and /<app>/version now answers another, no import: F.stale, and a StalePreload error, on which the frame reloads the
+  page at its route once nothing is unsaved (at most once a minute for an app, sessionStorage ifl-preload-reload: a
+  modulepreloaded file stays in the document's module map, so new files would run beside it); import(REGISTRY[app].entry) within 12 s; m.CONTRACT === 1; each of
   REGISTRY[app].css linked and awaited (failure/5 s timeout reaches recovery; at once if already in); instance = await
   m.mount(root, F.forModule(app)); IFL.built(R.id || app, m.BUILD, m.NEWS) once it's in (Chats: "chat", its data id); then watchVersion and keepOffline. On a failure the screen shows ui.error: Try Again
   (data-act=retry: the entry asked for again, ?retry=<n>) and Open <App> on Its Own (data-act=own: the app's own
   address, links[R.link || app], same path, query and hash); after a second failure, Reload (data-act=reload), which is the real recovery
   (a failed dependency stays failed in the document's module map).
 loadConnector(app) → Promise<Connector>: import(REGISTRY[app].connector) → its `connector` export.
-preload(app): loadConnector(app), then a <link rel=modulepreload> per connector.preload entry (else connector.files)
+preload(app): /<app>/version (no-store, 3 s; the build its hints are, for loadModule's check) beside loadConnector(app),
+  then a <link rel=modulepreload> for the entry and per connector.preload entry (else connector.files)
   ending .js (stage 3, S3-C1: Chats preloads only its entry and connector, as its graph's asked for under stamped URLs).
 watchVersion(app, build, F): asks /<app>/version as the page becomes visible (at most every 10 minutes); a build
   other than this one sets F.stale (D21).

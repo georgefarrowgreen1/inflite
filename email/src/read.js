@@ -1,4 +1,5 @@
 import PostalMime, { addressParser, decodeWords } from "postal-mime";
+import { withoutCss } from "./without-css.js";
 import { cleanMessageId } from "./db.js";
 
 // Reading an incoming message: everything store() (receive.js) keeps that's worked out from the message itself, and
@@ -158,7 +159,7 @@ export function snippet(text, html) {
       .replace(/&quot;/g, '"');
   }
   // Drop quoted replies (and the "On … wrote:" line before them) so the preview shows what's new.
-  const lines = s.split("\n");
+  const lines = withoutCss(s).split("\n");
   const cut = lines.findIndex((l) => /^\s*>/.test(l) || /^\s*(on\b.+\bwrote:|-{2,}\s*original message\s*-{2,})\s*$/i.test(l));
   return (cut > 0 ? lines.slice(0, cut) : lines.filter((l) => !/^\s*>/.test(l)))
     .join(" ")

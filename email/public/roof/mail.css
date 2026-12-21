@@ -16,15 +16,6 @@
 .m-mail .ml-search input { color: var(--text); }
 .m-mail .ml-search input::placeholder { color: var(--text-2); }
 .m-mail .ml-search:focus-within { box-shadow: inset 0 0 0 2px var(--ml-action); }
-.m-mail .ml-return:not([hidden]) {
-  background: transparent; box-shadow: none; border: 0;
-  min-height: 44px; padding: 0 6px; margin-bottom: 6px;
-  color: var(--ml-action);
-}
-.m-mail .ml-return::before {
-  content: ""; width: .5em; height: .5em; border-left: 2px solid;
-  border-bottom: 2px solid; transform: rotate(45deg);
-}
 .m-mail .ml-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--ml-gap); }
 .m-mail .ml-chips:empty { display: none; }
 .m-mail .ml-chips .ifl-chip::after { position:static; content: "✕"; margin-left: 6px; opacity: .7; }
@@ -99,6 +90,12 @@
 
 /* caught up, empty, no results */
 .m-mail .ml-caught, .m-mail .ml-none { display: grid; gap: 12px; }
+/* the Trash's line: how long things stay, and Empty Trash */
+.m-mail .ml-trashbar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 6px 6px 6px 14px; border-radius: 15px;
+  background-color: var(--ifl-pane-control, var(--ml-control)); }
+.m-mail .ml-trashbar[hidden] { display: none; }
+.m-mail .ml-trashbar p { flex: 1; margin: 0; font-size: 13px; color: var(--text-2); }
+.m-mail .ml-trashbar .ifl-btn { flex: none; }
 .m-mail .ml-none { padding: 24px 0; }
 .m-mail .ml-alts:empty { display: none; }
 
@@ -185,9 +182,11 @@
 }
 .m-mail .ml-folders {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   padding: 4px;
 }
+.m-mail .ml-folders[hidden] { display: none; }
 .m-mail .ml-find, .m-mail .ml-folder {
   font: inherit;
   font-size: 14px;
@@ -197,6 +196,7 @@
   overflow-wrap: anywhere;
 }
 .m-mail .ml-folder {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   text-align: center;
   border: 0;
   border-radius: 12px;
@@ -210,6 +210,13 @@
   font-weight: 650;
   box-shadow: 0 1px 4px rgb(11 33 58 / .09);
 }
+/* a split's count: unread from people or in Updates, or the drafts kept */
+.m-mail .ml-folder-n {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; box-sizing: border-box;
+  font-size: 12px; font-weight: 650; line-height: 20px; font-variant-numeric: tabular-nums;
+  color: var(--text-2); background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.m-mail .ml-folder[aria-pressed=true] .ml-folder-n { color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); }
 .m-mail .ml-find {
   display: none;
   color: var(--text-2);
@@ -260,10 +267,9 @@
 @media (forced-colors: active) {
   .m-mail .ml-list { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
 }
-/* (its buttons Liquid Glass, as every InFlite button is (Mail 2.32), with the shared --ifl-button tokens: the way back
-   to a folder a capsule of the glass control lit along its top edge; the chosen folder a lens on its wash) */
+/* (its buttons Liquid Glass, as every InFlite button is (Mail 2.32), with the shared --ifl-button tokens: the chosen
+   split a lens on its wash) */
 @media (forced-colors: none) {
-  .m-mail .ml-return:not([hidden]) { padding: 0 14px 0 12px; background-color: var(--ifl-pane-control, var(--ml-control)); box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line, var(--line))); }
   .m-mail .ml-folder[aria-pressed=true] { box-shadow: var(--ifl-button-edge, none); }
   .m-mail .ml-refine button { border-color: transparent; background-color: var(--ifl-pane-control, var(--ml-control)); box-shadow: var(--ifl-button-edge, inset 0 0 0 1px var(--ifl-glass-line)); }
   .m-mail .ml-refine button[aria-pressed=true] { background: var(--ifl-button-prominent, var(--acc-fill)); box-shadow: var(--ifl-button-prominent-shadow, none); }

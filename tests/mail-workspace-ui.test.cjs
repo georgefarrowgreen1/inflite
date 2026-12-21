@@ -21,10 +21,10 @@ const fw=T.fw={ui,signal:controller.signal,theme:()=> 'light',on:(event,fn)=>{co
  session:{user:{id:T.owner},lost(){},hubAgain(){}},header:{set:s=>T.headers.push(s)},
  search:{provide:p=>{T.search=p;return()=>{T.search=null}}},lazy:fn=>T.holdLazy?new Promise(r=>T.lazyRelease=()=>r(fn(''))):fn(''),
  sheet:{open:spec=>F.sheet.open({...spec,app:'mail'})},
- nav:{depth:()=>0,href:(key,id)=>key==='thread'?'/mail/#thread='+id:'/mail/',section:lens=>T.go(lens==='people'?'/mail/':'/mail/#'+lens),
+ nav:{depth:()=>0,href:(key,id)=>key==='thread'?'/mail/#thread='+id:'/mail/',section:lens=>T.go(lens==='inbox'?'/mail/':'/mail/#'+lens),
  go:path=>T.go(path),back:()=>T.go('/mail/')},
  workspace:{enabled:true,active:()=>T.active,provide:p=>{T.provider=p;return()=>{T.removed++;T.provider=null}},changed:()=>T.changes++}};
-T.instance=await mount(root,fw);T.go=path=>{T.navigations.push(path);let hash=path.split('#')[1]||'',id=new URLSearchParams(hash).get('thread');T.route=id?{key:'thread',arg:id,section:'people'}:{key:hash||'people',section:hash||'people'};return T.instance.show(T.route)};
+T.instance=await mount(root,fw);T.go=path=>{T.navigations.push(path);let hash=path.split('#')[1]||'',id=new URLSearchParams(hash).get('thread');T.route=id?{key:'thread',arg:id,section:'inbox'}:{key:hash||'inbox',section:({people:'inbox',updates:'inbox',drafts:'sent'})[hash]||hash||'inbox'};return T.instance.show(T.route)};
 T.openSettings=()=>T.instance.settingsPanel({...fw,sheet:{open:spec=>F.sheet.open({...spec,app:'settings'})}},()=>true);
 await T.go('/mail/');await T.instance.workspace();
 T.setPane=async pane=>{T.instance.hide();const full=document.getElementById('full');slot.hidden=!pane;full.hidden=pane;root.classList.toggle('ifl-in-pane',pane);(pane?slot:full).append(root);await T.instance.show(T.route);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))};
@@ -63,9 +63,14 @@ test('Mail empty tabs match the position and style of the Updates message', asyn
     const { page } = t;
     await page.evaluate(() => T.setPane(false));
     const list = page.locator('.ml-list');
+    // (the height alike among tabs with the same controls above: Inbox's and Sent's splits, or none)
     let reference;
-    for (const [view, title] of [['updates', 'No updates waiting'], ['people', 'All caught up'], ['later', 'Nothing in Later'], ['done', 'Nothing done yet']]) {
-      await page.evaluate(path => T.go(path), view === 'people' ? '/mail/' : `/mail/#${view}`);
+    const heights = {};
+    for (const [view, title] of [['updates', 'No updates waiting'], ['inbox', 'All caught up'], ['people', 'All caught up'], ['later', 'Nothing in Later'], ['done', 'Nothing done yet'],
+      ['sent', 'Nothing sent yet'], ['drafts', 'No drafts'], ['trash', 'Trash is empty']]) {
+      await page.evaluate(path => T.go(path), view === 'inbox' ? '/mail/' : `/mail/#${view}`);
+      // (Inbox's tab keeps the split last chosen: All is chosen under it)
+      if (view === 'inbox') await list.locator('.ml-folder[data-folder=inbox]').click();
       const message = list.getByText(title, { exact: true });
       await message.waitFor();
       const layout = await message.evaluate(node => {
@@ -75,8 +80,10 @@ test('Mail empty tabs match the position and style of the Updates message', asyn
           font: style.font, color: style.color };
       });
       reference ??= layout;
+      const split = await list.locator('.ml-folders').isVisible();
+      heights[split] ??= layout.y;
       assert.ok(Math.abs(layout.center - reference.center) < 1, `${view} centers its message`);
-      assert.equal(layout.y, reference.y, `${view} puts its message at the same height`);
+      assert.equal(layout.y, heights[split], `${view} puts its message at the same height`);
       assert.equal(layout.font, reference.font);
       assert.equal(layout.color, reference.color);
       assert.equal(await list.locator('.ml-rows :is(svg, p)').count(), 0);
@@ -261,7 +268,7 @@ for (const action of ['done','trash','later']) {
       await page.locator('dialog[open][data-sheet=mail-rowmenu] [data-act='+action+']').click();
       if (action==='later') await page.locator('dialog[open][data-sheet=mail-later] .ifs-body button').first().click();
       assert.equal(await page.evaluate(()=>T.blocked),false);
-      await page.waitForFunction(()=>T.route.key==='people');
+      await page.waitForFunction(()=>T.route.key==='inbox');
       await row.waitFor({state:'detached'});
       await t.clean();
     } finally { await t.ctx.close(); }

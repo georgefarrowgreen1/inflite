@@ -10,7 +10,7 @@
 // (APP_SESSION_KEPT). All mail:* together ≤ CAP bytes (local.put refuses past it, as a QuotaExceededError).
 
 export const KEYS = ["access", "me", "counts", "version", "offline", "updatedAt", "lens", "filter", "address", "box", "query", "list", "threadId", "thread", "layout", "compose", "sending", "outbox"];
-export const STORAGE = { replies: "mail:replies:v1", unsent: "mail:unsent:v1", outbox: "mail:outbox:v1", owner: "mail:owner", remoteImages: "mail:remote-images", lens: "mail:lens" };
+export const STORAGE = { replies: "mail:replies:v1", unsent: "mail:unsent:v1", outbox: "mail:outbox:v1", owner: "mail:owner", remoteImages: "mail:remote-images", lens: "mail:place" };
 
 // The settings switch and new message frames must agree, even on a device
 // whose storage can still be read but no longer accepts writes.
@@ -62,7 +62,7 @@ export const CAP = 262144;
 
 export const initial = () => ({
   access: null, me: null, counts: null, version: null, offline: false, updatedAt: null,
-  lens: "people", filter: "all", address: null, box: null, query: "",
+  lens: "inbox", filter: "all", address: null, box: null, query: "",
   list: { rows: [], more: false, loading: false, err: null },
   threadId: null, thread: { t: null, metas: {}, loading: false, err: null },
   layout: "phone", compose: false, sending: 0, outbox: [],

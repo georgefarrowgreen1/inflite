@@ -1,4 +1,5 @@
 import { initSync, read_message, __wbg_reset_state } from "../rs/mail-read/pkg/mail_read.js";
+import { withoutCss } from "./without-css.js";
 
 // The Rust reader: readMessage as read.js has it (the same input, the same Read), done by email/rs/mail-read (the
 // mail-parser crate, compiled to WebAssembly) in place of postal-mime. store() (receive.js) uses it where MAIL_READER is
@@ -59,5 +60,8 @@ function readShaped(raw, { envelopeFrom = "", id, domain, now = Date.now() } = {
   if (bytes.length > RESET_OVER) __wbg_reset_state();
   const { shape, ...read } = JSON.parse(out[0]);
   for (let i = 0; i < read.attachments.length; i++) read.attachments[i].content = out[i + 1];
+  // (the preview without a stylesheet said as words, as read.js makes it)
+  const plain = withoutCss(read.snippet);
+  if (plain !== read.snippet) read.snippet = plain.replace(/\s+/g, " ").trim();
   return { read, shape };
 }

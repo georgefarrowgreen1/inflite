@@ -17,7 +17,7 @@ export function threadRow(t, ctx) {
       ui.el("span", { class: "ml-tx" },
         ui.el("span", { class: "ml-top" }, ui.el("b", { class: "ml-from" }, ui.el("span", { class: "ml-tag", text: "Draft" }), who), ui.el("span", { class: "ml-date", text: logic.fmtListDate(t.date) })),
         ui.el("span", { class: "ml-subj", text: t.subject || "(No Subject)" }),
-        ui.el("span", { class: "ml-snip", text: t.snippet || " " })));
+        ui.el("span", { class: "ml-snip", text: logic.withoutCss(t.snippet) || " " })));
     return ui.el("div", { class: "ml-wrap", data: { key: `d:${t.id}` } }, row);
   }
   const sent = s.box === "sent";
@@ -39,7 +39,7 @@ export function threadRow(t, ctx) {
       t.count > 1 ? ui.el("span", { class: "ml-n", text: String(t.count) }) : null,
       ui.el("span", { class: t.snoozeUntil ? "ml-date later" : "ml-date" }, t.snoozeUntil ? icon("later") : null, when)),
     ui.el("span", { class: "ml-subj" }, t.hasAttachments ? icon("attachment") : null, t.starred ? icon("flag") : null, ui.el("span", { text: t.subject || "(No Subject)" })),
-    ui.el("span", { class: "ml-snip" }, !sent && t.latest?.folder === "sent" ? ui.el("span", { class: "ml-you", text: "You: " }) : null, t.latest?.snippet || t.snippet || " ")));
+    ui.el("span", { class: "ml-snip" }, !sent && t.latest?.folder === "sent" ? ui.el("span", { class: "ml-you", text: "You: " }) : null, logic.withoutCss(t.latest?.snippet || t.snippet) || " ")));
   const under = ui.el("div", { class: "ml-under" },
     ui.el("button", { type: "button", class: "ml-l", inert: true }, icon(lead.act === "done" ? "done" : "inbox"), lead.label),
     ui.el("button", { type: "button", class: "ml-r", inert: true }, t.trashed ? icon("flag") : icon("later"), t.trashed ? (t.starred ? "Unflag" : "Flag") : "Later"));

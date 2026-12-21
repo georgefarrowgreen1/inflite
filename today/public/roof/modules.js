@@ -22,6 +22,18 @@ function dispose(instance) {
   try { instance.unmount?.()?.catch?.((e) => console.error(e)); } catch (e) { console.error(e); }
 }
 const abs = (p) => new URL(p, location.origin).pathname;
+// The build preload hinted an app's files at: a modulepreloaded file stays in the module map, so a new build by the
+// first load reloads the page (StalePreload; at most once a minute an app) rather than run new files beside it.
+const preloadedAt = {}, imported = new Set(), RELOADED = "ifl-preload-reload";
+async function deployedBuild(app, signal) {
+  try {
+    const r = await until(fetch(`${REGISTRY[app].path}version`, { cache: "no-store", signal }), 3000, "", signal), b = r.ok && (await r.json())?.build;
+    return typeof b === "string" || typeof b === "number" ? String(b) : null;
+  } catch (_) { return null; }
+}
+function reloadedLately(app) {
+  try { const [a, t] = (sessionStorage.getItem(RELOADED) || "").split(" "); return a === app && Date.now() - t < 60e3; } catch (_) { return true; }
+}
 const radarStyles = "/weather/roof/radar.css";
 const openingStyles = route => route.css.filter(path => path !== radarStyles);
 
@@ -71,17 +83,30 @@ export async function loadModule(app, F) {
   let instance = null;
   try {
     check(fw.signal);
+    const was = !imported.has(app) && Object.hasOwn(preloadedAt, app) && !reloadedLately(app) ? preloadedAt[app] : null;
+    const deployed = was ? deployedBuild(app, fw.signal) : null;
     if (n === 0 && F.session.apps?.[app] === true) hint(R.entry, "modulepreload");
     await until(F.hubAgain?.(), 2000, "the hub", fw.signal, true);
     check(fw.signal);
     const s = F.session;
     if (!s.apps?.[app]) throw new Error(`the hub or the roof is off (${app}'s switch)`);
+    if (was) {
+      const now = await deployed;
+      check(fw.signal);
+      if (now && now !== was) {
+        F.stale = true;
+        try { sessionStorage.setItem(RELOADED, `${app} ${Date.now()}`); } catch (_) {}
+        throw Object.assign(new Error(`${app}: build ${now} went out after its files were preloaded at ${was}`), { name: "StalePreload" });
+      }
+    }
     // Code and styles are independent once the app switch is confirmed. Fetch
     // them together; mounting still waits for both and the same lifetime checks.
     const [m] = await Promise.all([
       until(import(n ? `${R.entry}?retry=${n}` : R.entry), 12e3, "the module", fw.signal),
       until(Promise.all(openingStyles(R).map(css)), 0, "the stylesheets", fw.signal),
     ]);
+    imported.add(app);
+    delete preloadedAt[app];
     // Older Weather modules still expect the framework to install this sheet.
     if (R.css.includes(radarStyles) && m?.deferRadarStyles !== true) await until(css(radarStyles), 0, "Radar’s stylesheet", fw.signal);
     check(fw.signal);
@@ -118,6 +143,7 @@ export async function loadModule(app, F) {
   } catch (e) {
     dispose(instance);
     if (fw.signal?.aborted || e?.name === "AbortError") throw released();
+    if (e?.name === "StalePreload") throw e;
     tries[app] = n + 1;
     failed(app, F, root, n + 1);
     throw e;
@@ -157,9 +183,12 @@ export async function loadService(app, F, { signal = F.signal } = {}) {
 export function preload(app, { signal, current = () => true } = {}) {
   const route = REGISTRY[app];
   if (signal?.aborted || !current() || !route) return Promise.resolve(null);
-  hintEntry(route);
-  return loadConnector(app).then((c) => {
+  const first = !imported.has(app) && !Object.hasOwn(preloadedAt, app);
+  return Promise.all([first ? deployedBuild(app, signal) : null, loadConnector(app).catch(() => null)]).then(([build, c]) => {
     if (signal?.aborted || !current()) return null;
+    if (build && !imported.has(app) && !Object.hasOwn(preloadedAt, app)) preloadedAt[app] = build;
+    hintEntry(route);
+    if (!c) return null;
     // Only the entry and a few first-view helpers; never an entire app's lazy
     // graph, editors, maps or data. Real navigation owns the rest.
     const files = (c.preload || c.files || []).filter(f => f !== route.entry && /\.js$/.test(f));
@@ -172,17 +201,12 @@ export function watchVersion(app, build, F, { signal = F.signal } = {}) {
   if (signal?.aborted) return;
   const w = watching.get(F) || new Map();
   w.get(app)?.(); watching.set(F, w);
-  const R = REGISTRY[app];
   let at = 0;
   const ask = async () => {
     if (signal?.aborted || document.visibilityState !== "visible" || Date.now() - at < 10 * 60e3) return;
     at = Date.now();
-    try {
-      const r = await fetch(`${R.path}version`, { cache: "no-store", credentials: "same-origin", signal });
-      if (!r.ok) return;
-      const j = await r.json();
-      if (!signal?.aborted && j?.build && String(j.build) !== String(build)) F.stale = true;
-    } catch (_) {}
+    const b = await deployedBuild(app, signal);
+    if (!signal?.aborted && b && b !== String(build)) F.stale = true;
   };
   const off = F.on("visible", ask), drop = () => { off(); signal?.removeEventListener("abort", drop); if (w.get(app) === drop) w.delete(app); };
   w.set(app, drop); signal?.addEventListener("abort", drop, { once: true });

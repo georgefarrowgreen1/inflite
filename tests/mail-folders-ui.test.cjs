@@ -204,23 +204,43 @@ for (const [width, theme] of sizes) test('Unified Mail folders at ' + width, asy
   const { p, errors, shot, checkUnread } = await setup(t, width, theme, true);
   try {
     const rows = p.locator('.ml-row');
+    // (the places are the header's tabs; a split, the buttons under them)
+    const place = async name => {
+      await p.locator('#ifl-sec-' + name).click();
+      await p.locator('#ifl-sec-' + name + '[aria-selected=true]').waitFor();
+    };
     const pick = async name => {
       const button = p.locator('.ml-folder[data-folder="' + name + '"]');
       await button.press('Enter');
-      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      await p.locator('.ml-folder[aria-pressed=true][data-folder="' + name + '"]').waitFor();
     };
+    const tabs = await p.locator('#hd [role=tab]').evaluateAll(t => t.map(b => b.dataset.sec));
+    assert.deepEqual(tabs, ['inbox', 'later', 'done', 'sent', 'trash']);
     await rows.first().waitFor();
-    await pick('inbox');
+    await p.locator('.ml-folder[aria-pressed=true][data-folder=inbox]').waitFor();
+    // One inbox: People and Updates together, to every address
     await rows.filter({ hasText: 'Your morning forecast' }).waitFor();
+    await rows.filter({ hasText: 'Saturday by the sea' }).waitFor();
     await shot('inbox');
+    await pick('people');
+    await rows.filter({ hasText: 'Your morning forecast' }).waitFor({ state: 'detached' });
+    await rows.filter({ hasText: 'Spring cycling club' }).waitFor();
+    await pick('updates');
+    await rows.filter({ hasText: 'Spring cycling club' }).waitFor({ state: 'detached' });
+    await rows.filter({ hasText: 'Your morning forecast' }).waitFor();
+    await pick('inbox');
+    await rows.filter({ hasText: 'Spring cycling club' }).waitFor();
+    // Inbox's search looks through all mail but the Trash
     const field = p.locator('.ml-list input[type=search]');
     await p.locator('.ml-find').click();
     await query(p, field, 'gallery');
     await rows.filter({ hasText: 'Studio proofs' }).waitFor();
-    await rows.nth(1).waitFor({ state: 'detached' });
-    assert.equal(await rows.count(), 1, 'a matching Sent-only thread stays out of Inbox search');
+    await rows.filter({ hasText: 'Coastal photographs' }).waitFor();
+    assert.equal(await rows.count(), 2, 'a search from Inbox finds sent mail too');
+    await place('sent');
     await pick('drafts');
     await p.getByText('No drafts', { exact: true }).waitFor();
+    await shot('drafts-empty');
     await p.locator('#hd [data-act="compose"]').click();
     const dialog = p.getByRole('dialog', { name: 'New message' });
     const subject = dialog.getByRole('textbox', { name: 'Subject', exact: true });
@@ -238,7 +258,23 @@ for (const [width, theme] of sizes) test('Unified Mail folders at ' + width, asy
     assert.equal(await body.inputValue(), 'I’ll bring a picnic.');
     await p.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
-    await pick('sent');
+    // The Trash: a place of its own, with how long things stay and Empty Trash
+    await place('trash');
+    await p.getByText('Trash is empty', { exact: true }).waitFor();
+    assert.equal(await p.locator('.ml-folders').isVisible(), false, 'the Trash has no split');
+    await shot('trash-empty');
+    await place('inbox');
+    await rows.filter({ hasText: 'Long weekend' }).focus();
+    await post(p, 'threads/batch', () => p.keyboard.press('Delete'));
+    await rows.filter({ hasText: 'Long weekend' }).waitFor({ state: 'detached' });
+    await place('trash');
+    await rows.filter({ hasText: 'Long weekend' }).waitFor();
+    await p.locator('.ml-trashbar').getByRole('button', { name: 'Empty Trash' }).waitFor();
+    await shot('trash');
+    await place('later');
+    await p.getByText('Nothing in Later', { exact: true }).waitFor();
+    await shot('later');
+    await place('sent');
     await rows.filter({ hasText: 'Train tickets' }).waitFor();
     assert.equal(await rows.count(), 4);
     assert.match(await rows.first().innerText(), /Ada Ellis/);

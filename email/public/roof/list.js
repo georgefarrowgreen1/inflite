@@ -26,27 +26,48 @@ export function view(el, ctx) {
   field.classList.add("ml-search");
   field.hidden = true;
   field.input.maxLength = 300;
-  function switchMailbox(box) {
+  // The split under the tabs: Inbox's All, People and Updates; Sent's Sent and Drafts. Each keeps the place's tab.
+  function switchSplit(value) {
     if (ctx.canRead?.() === false) return;
+    const s = store.get(), place = logic.placeOf(s);
+    // (the split that's on, chosen again: asked for afresh, as a pull would)
+    if ((place === "sent" ? s.box : s.lens) === value && !s.query && !s.address) { actions.load({ quiet: true }); return; }
     adopt("");
     field.hidden = refinements.hidden = true;
-    store.set({ box, filter: "all", address: null, query: "", threadId: null }, "mailbox");
+    store.set(place === "sent" ? { box: value, filter: "all", address: null, query: "", threadId: s.layout === "pad" ? null : s.threadId }
+      : { lens: value, box: null, address: null, query: "", threadId: s.layout === "pad" ? null : s.threadId }, "split");
+    ctx.remember?.(value);
     actions.load();
   }
-  const folders = ui.el("div", { class: "ml-folders", role: "group", "aria-label": "Mailboxes" });
-  const folderButtons = Object.entries(logic.MAILBOXES).map(([box, text]) => {
-    const button = ui.el("button", { class: "ml-folder", type: "button", data: { folder: box }, text });
-    button.addEventListener("click", () => switchMailbox(box));
-    folders.append(button);
-    return button;
-  });
-  const back = ui.btn("Back", { small: true, run: () => {
-    switchMailbox(null);
-    folderButtons[0].focus({ preventScroll: true });
+  const folders = ui.el("div", { class: "ml-folders", role: "group", "aria-label": "Show" });
+  let splitKey = "";
+  function drawSplit(s) {
+    const split = logic.splitOf(s), c = s.counts || {};
+    folders.hidden = !split;
+    if (!split) { splitKey = ""; return; }
+    const n = { people: c.people, updates: c.updates, drafts: c.drafts };
+    const key = JSON.stringify([split.place, split.on, n]);
+    if (key === splitKey) return;
+    const had = folders.contains(doc.activeElement) ? doc.activeElement.dataset.folder : null;
+    splitKey = key;
+    folders.replaceChildren(...split.list.map(([value, text]) => {
+      const on = value === split.on, count = Number(n[value]) || 0;
+      const button = ui.el("button", { class: "ml-folder" + (on ? " on" : ""), type: "button", data: { folder: value }, "aria-pressed": String(on),
+        "aria-label": count ? `${text}, ${count} ${value === "drafts" ? (count === 1 ? "draft" : "drafts") : "unread"}` : null },
+        ui.el("span", { text }), count ? ui.el("span", { class: "ml-folder-n", "aria-hidden": "true", text: count > 99 ? "99+" : String(count) }) : null);
+      button.addEventListener("click", () => switchSplit(value));
+      return button;
+    }));
+    if (had) folders.querySelector(`[data-folder="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+  }
+  // The Trash: how long things stay, and Empty Trash
+  const emptyTrash = ui.btn("Empty Trash", { small: true, destructive: true, act: "empty", run: async () => {
+    const s = store.get(), n = s.counts?.trash || s.list.rows.length;
+    if (await ctx.open.confirm({ title: "Empty Trash?", text: `${n === 1 ? "1 conversation" : `${n || "All"} conversations`} will be deleted. This can’t be undone.`, yes: "Empty Trash", danger: true })) actions.emptyTrash();
   } });
-  back.classList.add("ml-return");
-  back.hidden = true;
-  const find = ui.el("button", { class: "ml-find", type: "button" }, ui.icon("search"), "Search messages");
+  const trashBar = ui.el("div", { class: "ml-trashbar", hidden: true }, ui.el("p", { text: "Conversations in Trash are deleted after 30 days." }), emptyTrash);
+  const findText = ui.el("span", { text: "Search all mail" });
+  const find = ui.el("button", { class: "ml-find", type: "button" }, ui.icon("search"), findText);
   find.addEventListener("click", () => focusSearch(find));
   function focusSearch(button) {
     searchOpener = button || doc.activeElement;
@@ -101,7 +122,7 @@ export function view(el, ctx) {
   }});
   review.classList.add('ci-unread');
   review.hidden=true;
-  el.append(back, folders, find, field, refinements, chips, review, box, reminders, rows, foot, sentinel);
+  el.append(folders, trashBar, find, field, refinements, chips, review, box, reminders, rows, foot, sentinel);
 
   function adopt(value) {
     const parts=logic.searchParts(value);
@@ -149,27 +170,27 @@ export function view(el, ctx) {
   const io = globalThis.IntersectionObserver ? new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting) && store.get().list.more) actions.load({ more: true }); }, { rootMargin: "400px" }) : null;
   io?.observe(sentinel);
 
+  // (each place's empty words: a title alone, in the same place and style in every tab)
   const words = (s) => {
-    if (s.box === "trash") return ["Trash is empty", "What you put here goes for good after 30 days."];
-    if (s.box === "drafts") return ["No drafts", "Saved drafts will appear here."];
-    if (s.box === "sent") return ["No sent messages", "Messages you send will appear here."];
-    if (s.filter !== "all" && (s.box === "inbox" || s.lens === "people" || s.lens === "updates")) return [`Nothing ${s.filter === "unread" ? "unread" : s.filter === "flagged" ? "flagged" : "with attachments"} here`, null];
-    if (s.address) return [`Nothing waiting for ${s.address}`, null];
-    if (s.box === "inbox") return ["Your inbox is clear", null];
-    return { updates: ["No updates waiting", null], later: ["Nothing in Later", null], done: ["Nothing done yet", null] }[s.lens] || ["Nothing here", null];
+    if (s.box === "trash") return "Trash is empty";
+    if (s.box === "drafts") return "No drafts";
+    if (s.box === "sent") return "Nothing sent yet";
+    if (s.filter !== "all" && logic.INBOX_LENSES.includes(s.lens)) return `Nothing ${s.filter === "unread" ? "unread" : s.filter === "flagged" ? "flagged" : "with attachments"} here`;
+    if (s.address) return `Nothing waiting for ${s.address}`;
+    return { updates: "No updates waiting", later: "Nothing in Later", done: "Nothing done yet" }[s.lens] || "Nothing here";
   };
   function caughtUp(s) {
     const c = s.counts || {}, n = c.nextLater, ups = [...new Set((c.updatesFrom || []).map((p) => logic.displayName(p).trim()).filter(Boolean))].slice(0, 3);
     return ui.el("div", { class: "ml-caught" },
       ui.empty({ title: "All caught up" }),
       n?.at ? ui.row({ lead: { time: logic.fmtWhen(n.at) }, title: `${logic.displayName(n.from) || "A conversation"} is back from Later`, sub: n.subject || "", run: () => fw.nav.section("later"), label: `Later: ${logic.displayName(n.from) || "a conversation"}, back ${logic.fmtWhen(n.at)}` }) : null,
-      ups.length ? ui.row({ lead: { icon: "bell" }, title: "Newest in Updates", sub: ups.join(", "), run: () => fw.nav.section("updates") }) : null);
+      ups.length && s.lens === "people" ? ui.row({ lead: { icon: "bell" }, title: "Newest in Updates", sub: ups.join(", "), run: () => switchSplit("updates") }) : null);
   }
   // (a search that finds nothing: the searches beside it that do, each with its count, asked for by POST)
   let alts = { q: null, found: null };
   function noResults(s) {
     const q = s.query, inTrash = /\bin:trash\b/i.test(q);
-    if (logic.MAILBOXES[s.box]) return ui.empty({ title: "No Results", body: `Nothing matches in ${logic.MAILBOXES[s.box]}.` });
+    if (logic.MAILBOXES[s.box] && s.box !== "trash") return ui.empty({ title: "No Results", body: `Nothing matches in ${logic.MAILBOXES[s.box]}.` });
     const altBox = ui.el("div", { class: "ml-alts" });
     const fill = () => altBox.replaceChildren(...(alts.found?.length ? [ui.label("Try instead"), ui.list(alts.found.map((a) => ui.row({ title: a.label, sub: a.sub, value: a.n > 998 ? "999+" : String(a.n), trail: "chevron", run: () => search(a.q), label: `${a.label}: ${a.n} conversation${a.n === 1 ? "" : "s"}` })))] : []));
     if (alts.q !== q) {
@@ -187,9 +208,8 @@ export function view(el, ctx) {
 
   function drawChips(s) {
     const c = [];
-    if (s.filter !== "all" && (!s.box || s.box === "inbox") && !s.query) c.push(ui.chip(logic.FILTERS.find((f) => f.k === s.filter)?.label || s.filter, { run: () => { store.set({ filter: "all" }, "chip"); actions.load(); }, label: "Show all mail" }));
+    if (s.filter !== "all" && !s.box && logic.INBOX_LENSES.includes(s.lens) && !s.query) c.push(ui.chip(logic.FILTERS.find((f) => f.k === s.filter)?.label || s.filter, { run: () => { store.set({ filter: "all" }, "chip"); actions.load(); }, label: "Show all mail" }));
     if (s.address && !s.query) c.push(ui.chip(`${logic.outgoing(s) ? "from" : "to"} ${s.address.split("@")[0]}@`, { run: () => { store.set({ address: null }, "chip"); actions.load(); }, label: "Show all addresses" }));
-    if (s.box === "trash" && !s.query) c.push(ui.chip("Trash", { run: () => { store.set({ box: null }, "chip"); actions.load(); }, label: "Leave Trash" }));
     if (s.query) c.push(ui.chip(logic.sayQuery(s.query), { run: () => search(""), label: "Clear Search" }));
     chips.replaceChildren(...c);
     chips.hidden = !c.length;
@@ -241,8 +261,8 @@ export function view(el, ctx) {
       else if (filter) rows.replaceChildren(ui.empty({ title: "Nothing loaded matches", body: logic.MAILBOXES[s.box] ? `Press Return to search ${logic.MAILBOXES[s.box]}.` : "Press Return to search all your mail." }));
       else if (s.query) rows.replaceChildren(noResults(s));
       else if (L.followups?.length && s.lens === "people" && s.filter === "all" && !s.address && !s.box) rows.replaceChildren();
-      else if (s.lens === "people" && s.filter === "all" && !s.address && !s.box) rows.replaceChildren(caughtUp(s));
-      else { const [t, b] = words(s); rows.replaceChildren(ui.empty({ title: t, body: b })); }
+      else if ((s.lens === "people" || s.lens === "inbox") && s.filter === "all" && !s.address && !s.box) rows.replaceChildren(caughtUp(s));
+      else rows.replaceChildren(ui.empty({ title: words(s) }));
     } else {
       rows.setAttribute("role", "list");
       let out = built.get(sig);
@@ -279,14 +299,9 @@ export function view(el, ctx) {
   function draw() {
     if (ctx.canRead?.() === false) return;
     const s = store.get();
-    back.hidden = !logic.MAILBOXES[s.box];
-    if (!back.hidden) back.textContent = "Back to " + (logic.LENSES.find(l => l.k === s.lens)?.label || "People");
-    for (const button of folderButtons) {
-      const on = button.dataset.folder === s.box;
-      button.classList.toggle("on", on);
-      button.setAttribute("aria-pressed", String(on));
-    }
-    field.input.placeholder = logic.MAILBOXES[s.box] ? `Search ${logic.MAILBOXES[s.box]}` : "Search Mail";
+    drawSplit(s);
+    trashBar.hidden = s.box !== "trash" || !s.list.rows.length || !!s.query;
+    field.input.placeholder = findText.textContent = logic.MAILBOXES[s.box] ? `Search ${logic.MAILBOXES[s.box]}` : "Search all mail";
     if (applied!==s.query) adopt(s.query || "");
     refinements.hidden=field.hidden || s.box==="drafts";
     for (const [code,b] of buttons) b.setAttribute("aria-pressed",String(filters.has(code)));
@@ -305,6 +320,7 @@ export function view(el, ctx) {
 
   function clear() {
     review.hidden=true;
+    splitKey = "";
     offSwipe.reset();
     built.clear();
     shownView = "";

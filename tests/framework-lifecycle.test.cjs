@@ -10,6 +10,8 @@ const { chromium, webkit } = require('playwright');
 
 const publicDir = resolve(__dirname, '../today/public');
 let browser, server, origin;
+// (the build /weather/version answers: a test deploys another with /__deploy/<build>)
+let deployed = 'lifecycle-test';
 const fixtureModule = `
   const t = window.trial;
   ++t.imports;
@@ -54,7 +56,8 @@ before(async () => {
       else if (pathname === '/chats/roof/service.js') body = fixtureService;
       else if (/^\/(weather|chats)\/roof\/connector\.js$/.test(pathname)) body = 'export const connector = { files: [], lazy: [] };';
       else if (/^\/(weather|chats)\/.+\.css$/.test(pathname)) { body = '/* Sample module styles. */'; type = 'text/css'; }
-      else if (/^\/(weather|chats)\/version$/.test(pathname)) { body = JSON.stringify({ build: 'lifecycle-test' }); type = 'application/json'; }
+      else if (/^\/__deploy\/[\w.-]+$/.test(pathname)) { deployed = pathname.slice(10); body = 'ok'; type = 'text/plain'; }
+      else if (/^\/(weather|chats)\/version$/.test(pathname)) { body = JSON.stringify({ build: deployed }); type = 'application/json'; }
       else {
         const file = resolve(publicDir, '.' + decodeURIComponent(pathname));
         if (!file.startsWith(publicDir + '/')) throw new Error('outside public');
@@ -330,4 +333,49 @@ test('first app opening fetches styles while its module import is still pending'
   await page.evaluate(()=>trial.gates.import.resolve());await page.waitForFunction(()=>trial.result);
   assert.equal(await page.evaluate(()=>trial.mounts),1);assert.deepEqual(errors,[]);await page.evaluate(()=>trial.frame.destroy());
  }finally{await ctx.close()}
+});
+
+test('a build that goes out after an app’s files were preloaded reloads the page instead of importing beside them', async () => {
+  const { ctx, page, errors } = await open();
+  try {
+    const result = await page.evaluate(async () => {
+      const t = trial, { preload } = await import('/roof/modules.js');
+      await preload('weather');
+      const hinted = [...document.querySelectorAll('link[rel="modulepreload"]')].some(l => l.href.endsWith('/weather/roof/weather.js'));
+      await fetch('/__deploy/next-build');
+      t.load(); const how = await t.loading;
+      return { hinted, how, error: t.error, stale: t.frame.forModule('weather').stale(), reload: sessionStorage.getItem('ifl-preload-reload')?.split(' ')[0], ...t.snapshot() };
+    });
+    assert.equal(result.hinted, true);
+    assert.equal(result.how, 'rejected');
+    assert.match(result.error, /build next-build went out after its files were preloaded at lifecycle-test/);
+    assert.equal(result.imports, 0, 'never imported beside the preloaded files');
+    assert.equal(result.errorActions, 0, 'no error screen: the frame reloads instead');
+    assert.equal(result.reload, 'weather');
+    assert.equal(result.stale, true, 'the page marked behind');
+    // (reloaded a moment ago: no second reload for it, so a deployment still going out can't keep a page reloading)
+    const again = await page.evaluate(async () => { const t = trial; t.load(); return [await t.loading, t.imports]; });
+    assert.deepEqual(again, ['resolved', 1]);
+    assert.deepEqual(errors, []);
+  } finally { await fetch(origin + '/__deploy/lifecycle-test'); await ctx.close(); }
+});
+
+test('the same build as was preloaded loads as ever; the routed path reloads at the route when it has changed', async () => {
+  const { ctx, page, errors } = await open();
+  try {
+    assert.equal(await page.evaluate(async () => {
+      const t = trial, { preload } = await import('/roof/modules.js');
+      await preload('weather'); t.load(); return [await t.loading, t.imports].join(' ');
+    }), 'resolved 1');
+    await page.evaluate(() => trial.frame.destroy());
+  } finally { await ctx.close(); }
+  const second = await open();
+  try {
+    await second.page.evaluate(async () => { const { preload } = await import('/roof/modules.js'); await preload('weather'); await fetch('/__deploy/next-build'); });
+    const reloaded = second.page.waitForEvent('load', { timeout: 5000 });
+    await second.page.evaluate(() => trial.frame.nav.go('/weather/'));
+    await reloaded;
+    assert.equal(new URL(second.page.url()).pathname, '/weather/', 'the page again, at the route');
+    assert.deepEqual([...errors, ...second.errors], []);
+  } finally { await fetch(origin + '/__deploy/lifecycle-test'); await second.ctx.close(); }
 });

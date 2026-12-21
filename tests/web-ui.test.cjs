@@ -1546,8 +1546,8 @@ test('quick launch has four app rows, working destinations and reachable shortcu
       assert.equal(await rows.count(), 4);
       assert.deepEqual(await rows.evaluateAll(a => a.map(n => new URL(n.href).pathname)), ['/weather/', '/fitness/', '/markets/', '/mail/']);
       assert.match(await rows.first().innerText(), /9°, rain from 15:00/);
-      assert.deepEqual(await quickIds(page), ['weather:radar', 'fitness:activities', 'markets:holdings', 'mail:people']);
-      assert.match(await page.getByRole('link', { name: 'People in Mail', exact: true }).getAttribute('href'), /\/mail\/#people$/);
+      assert.deepEqual(await quickIds(page), ['weather:radar', 'fitness:activities', 'markets:holdings', 'mail:inbox']);
+      assert.match(await page.getByRole('link', { name: 'Inbox in Mail', exact: true }).getAttribute('href'), /\/mail\/(#inbox)?$/);
       for (const b of await page.locator('#apps .apps-shortcut, #apps .apps-edit, #apps .apps-list .ifl-row').all()) {
         const r = await b.boundingBox(); assert.ok(r.width >= 44 && r.height >= 44, 'comfortable tap target');
       }
@@ -1567,7 +1567,7 @@ test('quick launch has four app rows, working destinations and reachable shortcu
 
 test('quick access edits use toggles, enforce four choices, cancel cleanly, persist, and reset', async () => {
   const { ctx, page, requests, errors } = await open({ viewApps: { mail: true }, hubApps: { mail: true } });
-  const initial = ['weather:radar', 'fitness:activities', 'markets:holdings', 'mail:people'];
+  const initial = ['weather:radar', 'fitness:activities', 'markets:holdings', 'mail:inbox'];
   try {
     await appsScreen(page);
     const edit = page.getByRole('button', { name: 'Edit quick access', exact: true });
@@ -1585,7 +1585,7 @@ test('quick access edits use toggles, enforce four choices, cancel cleanly, pers
     await dialog.getByRole('switch', { name: 'Radar', exact: true }).focus(); await page.keyboard.press('Space');
     await dialog.getByRole('switch', { name: 'Warnings', exact: true }).check();
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-    const saved = ['fitness:activities', 'markets:holdings', 'mail:people', 'weather:warnings'];
+    const saved = ['fitness:activities', 'markets:holdings', 'mail:inbox', 'weather:warnings'];
     assert.deepEqual(await quickIds(page), saved);
     assert.equal(await edit.evaluate(el => el === document.activeElement), true, 'focus returns to Edit');
     await page.reload(); await appsScreen(page);
@@ -1758,7 +1758,7 @@ test('fresh statuses arrive under an open shortcut editor without changing its d
       assert.equal(await dialog.evaluate(d => d === __liveEditor && d.scrollTop === __liveScroll && document.activeElement === __liveInput && __liveInput.checked), true);
       assert.equal(await dialog.getByRole('switch', { name: 'Radar', exact: true }).isChecked(), false);
       await dialog.getByRole('button', { name: action, exact: true }).click();
-      assert.deepEqual(await quickIds(page), action === 'Cancel' ? initial : ['fitness:activities', 'markets:holdings', 'mail:people', 'weather:warnings']);
+      assert.deepEqual(await quickIds(page), action === 'Cancel' ? initial : ['fitness:activities', 'markets:holdings', 'mail:inbox', 'weather:warnings']);
     }
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
