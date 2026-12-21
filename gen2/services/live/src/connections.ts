@@ -1,0 +1,32 @@
+// What's kept about each connection, and how a person sees it.
+import { Refused, type Actor, type Connector } from '@inflite/contract';
+import { iso, isoOr } from '@inflite/server';
+import { setting, type Deps, type Env } from './types.ts';
+
+export interface Row { account: string; id: string; state: 'on' | 'failing' | 'signed-out' | 'ending' | 'off'; paused: number; secret: string | null; key_hash: string | null; who: string | null; cursor: string | null; note: string | null; keep: number; fails: number; read: number; changed: number; last: number | null; next: number | null; made: number }
+export const rowOf = (env: Env, account: string, id: string) => env.DB.prepare('SELECT * FROM connections WHERE account = ?1 AND id = ?2').bind(account, id).first<Row>();
+export const rowsOf = async (env: Env, account: string) => (await env.DB.prepare('SELECT * FROM connections WHERE account = ?1').bind(account).all<Row>()).results;
+export const live = (r: Row | null): r is Row => !!r && !r.paused && (r.state === 'on' || r.state === 'failing');
+export const going = (r: Row | null | undefined): r is Row => !!r && r.state !== 'off' && r.state !== 'ending';
+
+export function connectorOf(d: Deps, id: string): Connector { const c = d.connectors.find((x) => x.id === id); if (!c) throw new Refused('not_found', 'InFlite doesn’t have that connection.'); return c; }
+/** Why it can't be connected yet, or undefined when it can. */
+export const waiting = (env: Env, c: Connector): string | undefined => c.soon ?? (c.signIn.how === 'oauth' && !setting(env, c.signIn.id) ? 'Coming once this service has approved InFlite.' : undefined);
+export function view(env: Env, c: Connector, r: Row | null | undefined) {
+  const soon = waiting(env, c), on = going(r);
+  const state: 'off' | 'on' | 'paused' | 'signed-out' | 'failing' | 'soon' = !on ? soon ? 'soon' : 'off' : r.state === 'signed-out' ? 'signed-out' : r.paused ? 'paused' : r.state as 'on' | 'failing';
+  return { id: c.id, name: c.name, kind: c.kind, gives: c.gives, reads: c.reads, writes: c.writes ?? [], signIn: c.signIn.how, ...c.signIn.how === 'fields' && { fields: c.signIn.fields },
+    state, note: on ? r.note ?? undefined : soon, account: on ? r.who ?? undefined : undefined, connected: on ? iso(r.made) : undefined, lastSync: on ? isoOr(r.last) : undefined, nextSync: state === 'on' || state === 'failing' ? isoOr(r!.next) : undefined, read: on ? r.read : 0, changed: on ? r.changed : 0 };
+}
+/** A first-generation app is there for someone who has a first-generation account, and nobody else. */
+export const offered = (c: Connector, a: Actor, r: Row | undefined) => c.kind !== 'inflite' || !!a.gen1 || going(r);
+export async function list(env: Env, d: Deps, a: Actor) { const rows = new Map((await rowsOf(env, a.account)).map((r) => [r.id, r])); return d.connectors.filter((c) => offered(c, a, rows.get(c.id))).map((c) => view(env, c, rows.get(c.id))); }
+
+export type Did = 'read' | 'changed' | 'connected' | 'paused' | 'failed' | 'removed';
+export const logged = (env: Env, account: string, connection: string, now: number, did: Did, say: string, count = 0) => env.DB.batch([
+  env.DB.prepare('INSERT INTO log (account, connection, at, did, say, count) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(account, connection, now, did, say.slice(0, 300), count),
+  env.DB.prepare('DELETE FROM log WHERE account = ?1 AND connection = ?2 AND id <= (SELECT id FROM log WHERE account = ?1 AND connection = ?2 ORDER BY id DESC LIMIT 1 OFFSET 200)').bind(account, connection),
+]);
+export const readLog = async (env: Env, account: string, connection: string) => (await env.DB.prepare('SELECT at, did, say, count FROM log WHERE account = ?1 AND connection = ?2 ORDER BY id DESC LIMIT 200').bind(account, connection).all<{ at: number; did: Did; say: string; count: number }>()).results.map((l) => ({ ...l, at: iso(l.at) }));
+/** '3 new, 1 changed' */
+export const counted = (n: { added: number; changed: number; removed: number }) => [n.added && `${n.added} new`, n.changed && `${n.changed} changed`, n.removed && `${n.removed} gone`].filter(Boolean).join(', ');

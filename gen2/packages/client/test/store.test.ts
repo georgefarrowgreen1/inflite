@@ -1,0 +1,113 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import type { ItemOf } from '@inflite/contract';
+import { CallFailed } from '../src/call.ts'; import { memoryDb } from '../src/db.ts'; import type { Op } from '../src/queue.ts'; import { browser, core, person, rest, until } from './core.ts';
+const dinner = { type: 'event' as const, title: 'Dinner', starts: '2026-12-21T19:00:00Z', ends: '2026-12-21T21:00:00Z', data: {} };
+const note = (body: string) => ({ type: 'document' as const, title: 'Packing', data: { kind: 'note' as const, body } });
+async function signed(server = core(), db = memoryDb(), o: { reachable?: () => boolean } = {}) { const b = browser(server, db), t = b.tab(o); await t.signedIn(person()); return { server, b, t, db }; }
+
+test('something made here shows at once, and is sent once', async () => {
+  const { server, t } = await signed(), made = t.items.make(dinner);
+  assert.equal(t.item(made.id).item.value?.title, 'Dinner'); assert.equal(t.waiting.value, 1);
+  const done = await made.saved; assert.equal(done.item?.title, 'Dinner'); assert.equal(t.waiting.value, 0); assert.equal(server.log.length, 1); assert.equal(server.items.get(made.id)?.version, 1);
+});
+test('offline changes survive closing, and go in the order they were made', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db); const kept = await t.items.make(note('<p>One</p>')).saved;
+  server.net = 'down'; const a = t.items.make(dinner), b = t.items.make({ ...dinner, title: 'Lunch', links: [a.id] }); t.items.change(kept.id, { title: 'Bags' }); t.items.remove(b.id); const c = t.items.make({ ...dinner, title: 'Tea' }); t.items.change(c.id, { starts: '2026-12-22T15:00:00Z' });
+  await until(async () => (await db.all('queue')).length === 3); assert.equal(t.item(c.id).item.value?.ends, '2026-12-22T17:00:00.000Z', 'moving the start keeps the length');
+  // closed and opened again, still offline: it's all there
+  const again = browser(server, db).tab(); await again.start(); assert.equal(again.me.value?.name, 'Ada'); assert.equal(again.waiting.value, 3); await until(() => again.item(kept.id).item.value?.title === 'Bags'); assert.equal(again.item(a.id).item.value?.title, 'Dinner');
+  server.net = 'up'; server.log.length = 0; await again.flush(); assert.equal(again.waiting.value, 0);
+  assert.deepEqual(server.log.map((l) => l.name), ['items.make', 'items.change', 'items.make']); assert.deepEqual(server.log.map((l) => (l.body as { title?: string }).title), ['Dinner', 'Bags', 'Tea']); assert.equal(server.items.size, 3); assert.equal(server.items.get(c.id)?.starts, '2026-12-22T15:00:00Z');
+});
+test('an answer that never came back doesn’t do it twice, even once the key has been forgotten', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(note('<p>One</p>')).saved).id; server.log.length = 0;
+  server.net = 'lost'; const ch = t.items.change(i, { title: 'Bags' }); await until(() => server.log.length === 1); server.net = 'up'; await ch.saved;
+  assert.equal(server.log.length, 1); assert.equal(server.items.get(i)?.version, 2);
+  // a week later: the key means nothing any more, and the version has moved on because of our own change
+  server.net = 'lost'; const more = t.items.change(i, { data: { body: '<p>Two</p>' } }); await until(() => server.log.length === 2); await rest(); server.net = 'down'; const ops = await until(async () => (await t.changes.value.size) && 1); assert.ok(ops);
+  server.refuse = (n, a) => { if (n === 'items.change' && a.key) { server.refuse = null; return new CallFailed('changed_elsewhere', undefined, { current: 3 }); } return undefined; }; server.net = 'up'; await t.flush(); await more.saved; assert.equal(server.items.get(i)?.version, 3); assert.equal(server.log.length, 2);
+});
+test('two devices change different fields: both are kept', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.net = 'down'; t.items.change(i, { title: 'Dinner at Maya’s' }); await rest();
+  server.there(i, { data: { location: '12 Elm Road' } }); server.net = 'up'; await t.flush();
+  const now = server.items.get(i) as unknown as ItemOf<'event'>; assert.equal(now.title, 'Dinner at Maya’s'); assert.equal(now.data.location, '12 Elm Road'); assert.equal(t.problems.value.length, 0); assert.equal(now.version, 3);
+});
+test('both ticked and added to one list: every tick and every line stands', async () => {
+  const { server, t } = await signed(), line = (id: string, done = false) => ({ id, text: id, done }), i = (await t.items.make({ type: 'document', title: 'Shopping', data: { kind: 'list', checks: [line('milk'), line('oil'), line('stamps')] } }).saved).id;
+  server.net = 'down'; t.items.change(i, { data: { checks: [line('milk', true), line('oil'), line('stamps'), line('bread')] } }); await rest();
+  server.there(i, { data: { checks: [line('milk'), line('oil', true), line('tea')] } }); server.net = 'up'; await t.flush();
+  assert.deepEqual((server.items.get(i) as unknown as ItemOf<'document'>).data.checks, [line('milk', true), line('oil', true), line('tea'), line('bread')]);
+});
+test('both changed the time: this device’s is kept, and it says so', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.net = 'down'; t.items.change(i, { starts: '2026-12-21T20:00:00Z' }); await rest(); server.there(i, { starts: '2026-12-22T18:00:00Z' }); server.net = 'up'; await t.flush();
+  assert.equal(server.items.get(i)?.starts, '2026-12-21T20:00:00Z'); assert.equal(server.items.get(i)?.ends, '2026-12-21T22:00:00.000Z'); assert.match(t.said.join(), /changed on another device too. The time from this one was kept/);
+});
+for (const how of ['mine', 'theirs', 'both'] as const) test(`both wrote in one note: it asks, and “${how}” does what it says`, async () => {
+  const { server, t } = await signed(), i = (await t.items.make(note('<p>One</p>')).saved).id; server.net = 'down'; t.items.change(i, { title: 'Bags', data: { body: '<p>Mine</p>' } }); await rest(); server.there(i, { data: { body: '<p>Theirs</p>' } }); server.net = 'up'; await t.flush();
+  const p = t.problems.value[0]!; assert.equal(p.kind, 'both-edited'); assert.deepEqual(p.clashes, [{ field: 'body', mine: '<p>Mine</p>', theirs: '<p>Theirs</p>' }]); assert.equal((server.items.get(i) as unknown as ItemOf<'document'>).data.body, '<p>Theirs</p>', 'nothing is written over while it asks');
+  // typing on while it asks isn't lost either
+  if (how === 'mine') t.items.change(i, { data: { body: '<p>Mine, and more</p>' } }); await rest();
+  await p.answer(how); await until(() => !t.waiting.value && !t.problems.value.length); await t.flush(); const now = server.items.get(i) as unknown as ItemOf<'document'>;
+  assert.equal(now.title, 'Bags'); assert.equal(now.data.body, how === 'mine' ? '<p>Mine, and more</p>' : '<p>Theirs</p>'); assert.equal(server.items.size, how === 'both' ? 2 : 1);
+  if (how === 'both') { const copy = [...server.items.values()].find((x) => x.id !== i) as unknown as ItemOf<'document'>; assert.equal(copy.data.body, '<p>Mine</p>'); assert.equal(copy.title, 'Bags (from this device)'); }
+});
+test('core tidying up a note isn’t taken for someone else’s edit', async () => {
+  const { server, t } = await signed(); server.tidy = (x) => x.type === 'document' && x.data.body ? { ...x, data: { ...x.data, body: x.data.body.replace(/<p>\s*/g, '<p>').replace(/ style="[^"]*"/g, '') } } : x;
+  const m = t.items.make(note('<p>  One</p>')); let free = () => {}; server.hold = new Promise((r) => { free = r; }); await rest(); const c = t.items.change(m.id, { data: { body: '<p>  One two</p>' } }); await rest(); server.hold = null; free();
+  await c.saved; assert.equal(t.problems.value.length, 0); assert.equal((server.items.get(m.id) as unknown as ItemOf<'document'>).data.body, '<p>One two</p>');
+});
+test('typing makes one change, not one for every letter', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(note('')).saved).id; server.net = 'down'; for (const x of ['H', 'He', 'Hel', 'Hell', 'Hello']) t.items.change(i, { data: { body: x } }); await rest(); assert.equal(t.waiting.value, 1); server.log.length = 0; server.net = 'up'; await t.flush(); assert.equal(server.log.length, 1);
+});
+test('changed here, removed there: it asks, and can be kept as a new one', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.net = 'down'; t.items.change(i, { title: 'Dinner, seven o’clock' }); await rest(); server.thereGone(i); server.net = 'up'; await t.catchUp(); await until(() => t.problems.value[0]?.kind === 'gone');
+  await t.problems.value[0]!.answer('again'); await until(() => server.items.size === 1 && !t.waiting.value); const now = [...server.items.values()][0]!; assert.equal(now.title, 'Dinner, seven o’clock'); assert.notEqual(now.id, i); assert.equal(t.problems.value.length, 0);
+});
+test('a change that’s refused goes back, says why, and doesn’t hold up the rest', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.refuse = (n) => n === 'items.change' ? new CallFailed('cannot', 'It comes from somewhere that doesn’t take changes.') : undefined;
+  const ch = t.items.change(i, { title: 'Supper' }); await assert.rejects(ch.saved, /doesn’t take changes/); assert.equal(t.item(i).item.value?.title, 'Dinner'); assert.match(t.problems.value[0]!.message, /“Supper” couldn’t be saved. It comes from/);
+  await t.items.make({ ...dinner, title: 'Tea' }).saved; server.refuse = null; await t.problems.value[0]!.answer('again'); await until(() => server.items.get(i)?.title === 'Supper'); assert.equal(t.problems.value.length, 0);
+});
+test('undo: before it’s sent, after it’s sent, and while there’s no connection', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.log.length = 0;
+  server.net = 'down'; const a = t.items.change(i, { title: 'Supper' }); await rest(); await a.undo(); await rest(); assert.equal(t.waiting.value, 2, 'it may have gone, so it’s taken back properly'); assert.equal(t.item(i).item.value?.title, 'Dinner'); server.net = 'up'; await t.flush(); assert.equal(server.items.get(i)?.title, 'Dinner');
+  const b = t.items.change(i, { starts: '2026-12-22T19:00:00Z' }); await b.saved; assert.equal(server.items.get(i)?.starts, '2026-12-22T19:00:00Z'); await b.undo(); await until(() => server.items.get(i)?.starts === '2026-12-21T19:00:00Z');
+  const c = t.items.remove(i); await c.saved; assert.equal(t.item(i).item.value, null); server.net = 'down'; await c.undo(); assert.equal(t.item(i).item.value?.title, 'Dinner'); server.net = 'up'; await t.flush(); assert.equal(server.items.get(i)?.title, 'Dinner');
+});
+test('undoing one that never left this device sends nothing at all', async () => {
+  let up = true; const { server, t } = await signed(core(), memoryDb(), { reachable: () => up }), i = (await t.items.make(dinner).saved).id; server.log.length = 0; up = false;
+  const a = t.items.change(i, { title: 'Supper' }), m = t.items.make({ ...dinner, title: 'Tea' }); await rest(); assert.equal(t.waiting.value, 2); await a.undo(); await m.undo(); assert.equal(t.waiting.value, 0); assert.equal(t.item(i).item.value?.title, 'Dinner'); assert.equal(t.item(m.id).item.value, null); up = true; await t.flush(); assert.equal(server.log.length, 0);
+});
+test('lists and days show this device’s changes until core’s answer has them', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id, day = t.route('day.get', { query: { from: '2026-12-21' } }), off = day.use(); await until(() => day.data.value); const titles = () => day.data.value!.days[0]!.moments.map((m) => m.title); assert.deepEqual(titles(), ['Dinner']);
+  const seen: string[] = []; const stop = (await import('@preact/signals')).effect(() => { seen.push(titles().join()); });
+  await t.items.change(i, { title: 'Supper' }).saved; await t.items.make({ ...dinner, title: 'Lunch', starts: '2026-12-21T12:00:00Z', ends: undefined }).saved; await day.refresh(); assert.deepEqual(titles(), ['Lunch', 'Supper']);
+  assert.deepEqual([...new Set(seen)], ['Dinner', 'Supper', 'Lunch,Supper'], 'and never flicker back'); t.items.change(i, { starts: '2026-12-24T19:00:00Z' }); assert.deepEqual(titles(), ['Lunch']); stop(); off();
+});
+test('an answer is kept for when there’s no connection, and says it’s from before', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db); await t.items.make(dinner).saved; const l = t.route('items.list'); l.use(); await until(() => l.data.value && !l.stale.value); await rest();
+  server.net = 'down'; const again = browser(server, db).tab(); await again.start(); const m = again.route('items.list'); m.use(); assert.equal(m.waiting.value, true); await until(() => m.data.value); assert.equal(m.data.value!.items[0]!.title, 'Dinner'); await until(() => m.error.value?.code === 'offline'); assert.equal(m.stale.value, true);
+  server.net = 'up'; await m.refresh(); assert.equal(m.stale.value, false); assert.equal(m.error.value, null);
+});
+test('two tabs: one queue, sent once, and each shows what the other did', async () => {
+  const server = core(), b = browser(server), one = b.tab(), two = b.tab(); await one.signedIn(person()); await until(() => two.me.value?.name === 'Ada');
+  server.net = 'down'; const m = one.items.make(dinner); await until(() => two.item(m.id).item.value?.title === 'Dinner'); two.items.change(m.id, { title: 'Supper' }); await until(() => one.item(m.id).item.value?.title === 'Supper');
+  server.net = 'up'; server.log.length = 0; await Promise.all([one.flush(), two.flush()]); await until(() => !one.waiting.value && !two.waiting.value); assert.equal(server.items.get(m.id)?.title, 'Supper'); assert.equal(server.log.filter((l) => l.name === 'items.make').length, 1); assert.equal((await m.saved).item?.id, m.id, 'the tab that made it hears, whoever sent it');
+  await two.items.change(m.id, { title: 'Tea' }).saved; await until(() => one.item(m.id).item.value?.title === 'Tea');
+});
+test('signing out empties this device, in every tab, and nothing on its way is written after', async () => {
+  const server = core(), b = browser(server), one = b.tab(), two = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; await one.kept.set('device', { secret: 1 }); const l = two.route('items.list'); l.use(); await until(() => l.data.value);
+  let free = () => {}; server.hold = new Promise((r) => { free = r; }); const late = l.refresh(), pull = one.pull(); await rest(); await one.signedOut(); server.hold = null; free(); await Promise.allSettled([late, pull]); await rest(40);
+  for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), [], t); assert.equal(two.me.value, null); assert.equal(l.data.value, undefined); assert.equal(two.outs(), 1); assert.equal(one.outs(), 1);
+});
+test('a sign-in ended elsewhere: nothing left to read, and what wasn’t sent waits for the same person only', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db); await t.items.make(dinner).saved; server.net = 'down'; t.items.make({ ...dinner, title: 'Tea' }); await rest();
+  server.net = 'up'; const who = server.who; server.who = null; t.heard({ t: 'signed-out' }); await until(() => t.outs() === 1); assert.equal(t.me.value, null); assert.deepEqual(await db.all('items'), []); assert.deepEqual(await db.all('answers'), []); assert.equal((await db.all<Op>('queue')).length, 1);
+  server.who = who; const back = browser(server, db).tab(); await back.signedIn(person()); await back.flush(); assert.deepEqual([...server.items.values()].map((i) => i.title), ['Dinner', 'Tea']);
+  // and never for anyone else
+  server.net = 'down'; back.items.make({ ...dinner, title: 'Private' }); await rest(); server.net = 'up'; const other = browser(server, db).tab(); await other.signedIn(person('acc_tom', 'Tom')); await other.flush(); assert.equal(server.items.size, 2); assert.equal(other.waiting.value, 0);
+});
+test('someone else’s change arrives, on the item and in the list', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id, l = t.route('items.list'); l.use(); await until(() => l.data.value); server.there(i, { title: 'Dinner at eight' }); t.heard({ t: 'changed', kind: 'items', space: 'me' }); await until(() => t.item(i).item.value?.title === 'Dinner at eight' && l.data.value!.items[0]!.title === 'Dinner at eight');
+  server.thereGone(i); t.heard({ t: 'changed', kind: 'items', space: 'me' }); await until(() => t.item(i).item.value === null && !l.data.value!.items.length);
+});

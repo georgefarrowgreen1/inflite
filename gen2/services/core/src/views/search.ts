@@ -1,0 +1,19 @@
+// Finding anything by its words. Sealed things have none here, and nothing outside someone's own spaces is ever matched.
+import type { Handlers } from '@inflite/server';
+import type { Env } from '../env.ts';
+import { brief, toItem, typesFor, visible, type Row } from '../store.ts';
+import { clip } from './say.ts';
+import { zoneOr } from './when.ts';
+
+/** What someone typed as words to look for, each one or the start of one. Quoted, so that nothing in it can be a command. */
+export function wordsFor(q: string): string[] { return [...new Set(q.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu) ?? [])].slice(0, 12).map((w) => `"${w}"*`); }
+export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
+  async search(c) {
+    const { q, type, limit } = c.query, types = typesFor(c.actor).filter((t) => !type || t === type), words = wordsFor(q); if (!words.length || !types.length) return { results: [] };
+    const spaces = JSON.stringify(await visible(c.env.DB, c.actor)), zone = zoneOr(c.actor.zone);
+    // (a name counts for more than a mention, and of two that match as well, the one touched last comes first)
+    const look = async (match: string) => (await c.env.DB.prepare("SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3)) ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4").bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
+    let rows = await look(words.join(' ')); if (!rows.length && words.length > 1) rows = await look(words.join(' OR '));
+    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(r.snip ?? '', 200); return { ...b, ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
+  },
+};

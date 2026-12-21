@@ -1,0 +1,219 @@
+// What this device knows: every item it may see, the last answer to each thing it asked, and what it hasn't sent yet.
+// Screens read signals from here and never wait for the network to show what's already known. Signing out empties it.
+import { batch, computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
+import type { AnswerOf, Item, LiveNote, RouteName, Service } from '@inflite/contract';
+import type { Patch } from './apply.ts';
+import { CallFailed, factOf, failed, type Ask, type Call, type Extra } from './call.ts';
+import type { Db, Table, Write } from './db.ts';
+import { overlay, type Changes, type Now } from './overlay.ts';
+import { queue, type Done } from './queue.ts';
+
+export type Me = AnswerOf<'me.get'>;
+type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
+/** What tabs tell each other. */
+export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' };
+export interface StoreDeps {
+  db: Db; call: Call;
+  lock<T>(name: string, go: () => Promise<T>): Promise<T>;
+  tabs: { post(m: TabNote): void; hear(f: (m: TabNote) => void): void };
+  say(text: string, undo?: () => void): void;
+  /** this account's sign-in has ended: here, in another tab, or from another device */
+  out(): void;
+  now?(): number; reachable?(): boolean; later?(go: () => void, ms: number): void;
+}
+export interface RouteOptions { /** false: never written to this device */ keep?: boolean; /** ask again after this many ms while it's on the screen */ every?: number; /** an answer this young (ms) isn't asked for again */ fresh?: number }
+/** One thing asked of InFlite, as signals. */
+export interface Asked<T> {
+  /** the answer, with this device's own changes in it; undefined until there is one */
+  data: ReadonlySignal<T | undefined>;
+  /** why the last try failed; there may still be `data` from before */
+  error: ReadonlySignal<CallFailed | null>;
+  /** nothing to show yet, and it's being asked for */
+  waiting: ReadonlySignal<boolean>;
+  /** `data` is from before, and hasn't been checked since */
+  stale: ReadonlySignal<boolean>;
+  /** when `data` was answered, ms */
+  at: ReadonlySignal<number>;
+  refresh(): Promise<void>;
+}
+interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; used: number; pub: Asked<unknown> }
+interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number }
+/** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
+const NEVER = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+const MOST = 300, CORE: Service[] = ['core'];
+const spell = (v: unknown): unknown => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== 'signal' && k !== 'key').sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, spell(x)])) : v;
+export const keyOf = (name: RouteName, ask: object = {}) => `${name} ${JSON.stringify(spell(ask))}`;
+
+export function store(d: StoreDeps) {
+  const now = d.now ?? Date.now, later = d.later ?? ((go: () => void, ms: number) => { setTimeout(go, ms); }), reachable = d.reachable ?? (() => true);
+  const me = signal<Me | null>(null), online = signal(true), ready = signal(false);
+  let life = 0, commits = 0;
+  const items = new Map<string, Signal<Item | null | undefined>>(), entries = new Map<string, Entry>(), hearers = new Set<(n: LiveNote) => void>();
+  const account = () => me.peek()?.account ?? '';
+
+  /** The item as core last had it: undefined until this device has looked, null when it isn't there. */
+  function held(id: string): Signal<Item | null | undefined> {
+    let s = items.get(id); if (s) return s; items.set(id, s = signal(undefined)); const at = s, mine = life;
+    d.db.get<Item>('items', id).then((i) => { if (mine === life && at.peek() === undefined) at.value = i ?? null; }, () => { if (mine === life && at.peek() === undefined) at.value = null; }); return s;
+  }
+
+  /* ---- answers ---- */
+  const q = queue({ db: d.db, call: d.call, now, account, lock: d.lock, reachable, later, held, settled, tell: (m) => d.tabs.post(m), say: d.say, signedOut: () => { void check(); } });
+  function entry(name: RouteName, ask: Ask<RouteName>, o: RouteOptions): Entry {
+    const key = keyOf(name, ask), had = entries.get(key); if (had) { had.used = now(); return had; }
+    if (entries.size > MOST) for (const [k, e] of [...entries].sort(([, a], [, b]) => a.used - b.used).slice(0, 50)) if (!e.users) entries.delete(k);
+    const raw = signal<unknown>(undefined), error = signal<CallFailed | null>(null), busy = signal(false), at = signal(0), old = signal(false);
+    const data = computed(() => raw.value === undefined ? undefined : overlay(name, ask as object, raw.value, q.changes.value));
+    const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
+      pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
+    entries.set(key, e);
+    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((k) => { if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); }, () => {});
+    return e;
+  }
+  function load(e: Entry, force = false): Promise<void> {
+    if (e.load) { if (force) e.again = true; return e.load; }
+    const mine = life; e.busy.value = true;
+    return e.load = (async () => {
+      try {
+        await e.disk;
+        for (let i = 0; i < 4; i++) {
+          e.again = false; const seen = commits;
+          const raw = await (d.call as (n: RouteName, a: unknown) => Promise<unknown>)(e.name, e.ask); if (mine !== life) return;
+          // (a change of ours was settled while this was on its way, so this may be from before it)
+          if ((seen !== commits && CORE.includes(factOf(e.name).service) || e.again) && i < 3) continue;
+          batch(() => { e.raw.value = raw; e.error.value = null; e.old.value = false; e.at.value = now(); });
+          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek() } }], mine).catch(() => {}); return;
+        }
+      } catch (x) {
+        if (mine !== life) return; const f = failed(x); batch(() => { e.error.value = f; if (e.raw.peek() !== undefined) e.old.value = true; });
+        if (f.code === 'signed_out' && account()) void check();
+      } finally { if (mine === life) e.busy.value = false; e.load = undefined; }
+    })();
+  }
+  /** An answer to keep and watch. It's asked for once, however many places show it. */
+  function route<N extends RouteName>(name: N, ask: Ask<N> & Extra = {} as never, o: RouteOptions = {}): Asked<AnswerOf<N>> & { use(): () => void } {
+    const e = entry(name, ask as Ask<RouteName>, o);
+    return { ...e.pub as Asked<AnswerOf<N>>, use: () => {
+      e.users++; e.used = now(); const due = () => now() - e.at.peek() >= (o.fresh ?? 3000) || e.old.peek(); if (due()) void load(e);
+      let on = true; const again = () => { if (!on) return; if (e.users) void load(e); later(again, o.every!); }; if (o.every) later(again, o.every);
+      return () => { on = false; e.users--; e.used = now(); };
+    } };
+  }
+  /** Asks again for what's on the screen; the rest is asked for when it's next looked at. */
+  function refresh(want: (name: RouteName, service: Service) => boolean): Promise<unknown> { return Promise.all([...entries.values()].map((e) => { if (!want(e.name, factOf(e.name).service)) return; if (e.users) return load(e, true); e.old.value = true; return; })); }
+  const write = async (w: Write[], mine = life, clear?: Table[]) => { if (mine === life) await d.db.write(w, clear); };
+  /** Puts a settled change into every answer that has the item, so nothing flickers back while core is asked again. */
+  let toDisk: Map<string, Now> | null = null;
+  function settled(all: Map<string, Now>) {
+    commits++; for (const e of entries.values()) if (e.raw.peek() !== undefined) e.raw.value = overlay(e.name, e.ask as object, e.raw.peek(), all);
+    if (toDisk) { for (const [k, v] of all) toDisk.set(k, v); return; }
+    toDisk = new Map(all); const mine = life;
+    later(() => { const some = toDisk ?? new Map(); toDisk = null; if (mine === life) void tidy(some).catch(() => {}); }, 1500);
+  }
+  /** The answers written down: put right, and the oldest let go. */
+  async function tidy(changed: Changes) {
+    const mine = life, all = (await d.db.all<Kept>('answers')).sort(([, a], [, b]) => b.at - a.at);
+    await write([...all.slice(0, MOST).flatMap(([key, k]): Write[] => { const e = entries.get(key), raw = overlay(k.name, k.ask as object, k.raw, changed); return raw === k.raw || (e && e.at.peek() > k.at) ? [] : [{ in: 'answers', key, put: { ...k, raw } }]; }), ...all.slice(MOST).map(([key]): Write => ({ in: 'answers', key }))], mine);
+  }
+
+  /* ---- items ---- */
+  /** Everything that has changed since last time, a page at a time, into this device's copy. One tab does it for all. */
+  function pull(): Promise<void> {
+    const mine = life; if (!account()) return Promise.resolve();
+    return d.lock('inflite:pull', async () => {
+      for (let more = true; more && mine === life;) {
+        const seqs = await d.db.get<Record<string, number>>('meta', 'seq') ?? {}, seen = commits;
+        const r = await d.call('sync.pull', { query: { since: Object.entries(seqs).map(([s, n]) => `${s}:${n}`).join(',') } }); if (mine !== life) return;
+        const w: Write[] = [], news = new Map<string, Item | null>(), next = { ...seqs }; let whole: [string, Item][] | null = null;
+        for (const s of r.spaces) {
+          if (s.reset) { whole ??= await d.db.all<Item>('items'); for (const [id, i] of whole) if (i.space === s.space) news.set(id, null); }
+          for (const id of s.gone) news.set(id, null); if (s.reset && !s.seq && !s.items.length) delete next[s.space]; else next[s.space] = s.seq;
+        }
+        for (const s of r.spaces) for (const i of s.items) news.set(i.id, i);
+        for (const [id, i] of news) {
+          // (this device settled a change while the page was on its way: what it was told then is newer)
+          if (seen !== commits && i) { const had = await d.db.get<Item>('items', id); if (had && had.version > i.version) { news.delete(id); continue; } }
+          w.push({ in: 'items', key: id, put: i ?? undefined });
+        }
+        await write([...w, { in: 'meta', key: 'seq', put: next }], mine); if (mine !== life) return;
+        batch(() => { for (const [id, i] of news) { const s = items.get(id); if (s) s.value = i; } }); if (news.size) d.tabs.post({ t: 'items', ids: [...news.keys()] });
+        more = r.more;
+      }
+    }).catch((e) => { const f = failed(e); if (mine === life && f.code === 'signed_out') void check(); });
+  }
+  const all = async (want: (i: Item) => boolean = () => true): Promise<Item[]> => { const c = q.changes.peek(), out = (await d.db.all<Item>('items')).flatMap(([id, i]) => c.has(id) ? [] : [i]); for (const n of c.values()) if (n.item) out.push(n.item); return out.filter(want); };
+
+  /* ---- who ---- */
+  /** Someone is signed in: `me` is them. What a different person left on this device goes first. */
+  async function signedIn(who: Me): Promise<void> {
+    const had = await d.db.get<string>('meta', 'account');
+    if (had !== who.account) { await wipe(); if (had) d.tabs.post({ t: 'out' }); }
+    await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }]);
+    me.value = who; d.tabs.post({ t: 'me', me: who }); await q.show(); ready.value = true; void q.flush(); void pull();
+  }
+  /** Opens what's kept, before anything is asked: the person who was here last, or null. */
+  async function start(): Promise<Me | null> {
+    const [who, had] = await Promise.all([d.db.get<Me>('meta', 'me'), d.db.get<string>('meta', 'account')]).catch(() => [undefined, undefined]);
+    if (who && who.account === had) { me.value = who; await q.show(); ready.value = true; return who; }
+    ready.value = true; return null;
+  }
+  /** Asks who this is. Gives null when nobody is signed in; keeps going with what's here when it can't be asked. */
+  let checking: Promise<Me | null> | null = null;
+  function check(): Promise<Me | null> {
+    return checking ??= (async () => {
+      const mine = life;
+      try { const who = await d.call('me.get'); if (mine === life) await signedIn(who); return who; }
+      catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && account()) await ended(); return null; }
+    })().finally(() => { checking = null; });
+  }
+  function forget() { life++; commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
+  /** Everything of theirs, off this device. */
+  async function wipe() { forget(); await d.lock('inflite:queue', () => d.db.write([], ['items', 'answers', 'queue', 'meta', 'keys'])); }
+  /** The sign-in was ended from somewhere else, or ran out. Nothing of theirs stays to be read, but what they hadn't sent waits for them to come back. */
+  async function ended() { forget(); await d.lock('inflite:queue', async () => { const who = await d.db.get<string>('meta', 'account'), left = await d.db.all('queue'); await d.db.write(who && left.length ? [{ in: 'meta', key: 'account', put: who }] : [], ['items', 'answers', 'meta', 'keys']); }); d.tabs.post({ t: 'out' }); d.out(); }
+  /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
+  async function signedOut() {
+    await wipe(); d.tabs.post({ t: 'out' }); d.out();
+    // (another tab may have been writing as it was told)
+    await new Promise<void>((ok) => { later(ok, 300); }); if (!account() && !await d.db.get('meta', 'account')) await wipe();
+  }
+
+  /* ---- the stream, and other tabs ---- */
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false };
+  const due = new Set<Kind>(); let soon = false;
+  /** Something changed, somewhere. Several in a moment are one look. */
+  function changed(kind: Kind) {
+    due.add(kind); if (soon) return; soon = true; const mine = life;
+    later(() => { soon = false; if (mine !== life) return; const kinds = [...due]; due.clear(); void (async () => { if (kinds.includes('items')) await pull(); if (kinds.includes('account')) void check(); await refresh((n, s) => kinds.some((k) => about[k](n, s))); })(); }, 60);
+  }
+  function heard(n: LiveNote) { for (const f of hearers) f(n); if (n.t === 'changed') changed(n.kind); else if (n.t === 'signed-out') void check(); }
+  /** Back after being away, asleep or offline: anything may have changed. */
+  async function catchUp() { if (!account()) return; await Promise.all([q.flush(), pull()]); await refresh(() => true); }
+  d.tabs.hear((m) => {
+    if (m.t === 'queue') void q.show(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
+    else if (m.t === 'me') { if (!account()) { me.value = m.me; void q.show(); } else if (m.me.account === account()) me.value = m.me; else { forget(); d.out(); } }
+    else if (!account()) return;
+    else if (m.t === 'done') { q.heard(m); if (m.done?.id) { const { id, item } = m.done, was = items.get(id)?.peek() ?? undefined; batch(() => { held(id).value = item; settled(new Map([[id, { item, made: !was, was }]])); }); } void q.show(); }
+    else if (m.t === 'items') { const mine = life; for (const id of m.ids) { const s = items.get(id); if (s) d.db.get<Item>('items', id).then((i) => { if (mine === life) s.value = i ?? null; }, () => {}); } void refresh((_, s) => s === 'core'); }
+  });
+
+  /** One item, as it is on this device now. Asks core when this device hasn't got it. */
+  function item(id: string): { item: ReadonlySignal<Item | null | undefined>; look(): void } {
+    const at = held(id), view = computed(() => { const c = q.changes.value.get(id); return c ? c.item : at.value; });
+    return { item: view, look: () => { const mine = life; void d.db.get<Item>('items', id).then(async (i) => { if (i || mine !== life || q.changes.peek().has(id)) return; at.value = undefined; try { const r = await d.call('items.get', { params: { id } }); if (mine === life && !(await d.db.get('items', id))) { await write([{ in: 'items', key: id, put: r.item }], mine); at.value = r.item; } } catch (e) { if (mine === life && at.peek() === undefined) at.value = null; if (failed(e).code === 'signed_out') void check(); } }).catch(() => {}); } };
+  }
+  return {
+    me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, problems: q.problems, changes: q.changes,
+    route, refresh, item, pull, flush: q.flush, catchUp, changed, heard, start, check, signedIn, signedOut, ended,
+    /** whether InFlite answered last time */
+    reached(yes: boolean) { if (online.peek() === yes) return; online.value = yes; if (yes) void catchUp(); },
+    /** what the stream says, for anything that isn't an item or an answer: chats, say */
+    onLive(f: (n: LiveNote) => void) { hearers.add(f); return () => { hearers.delete(f); }; },
+    items: { make: q.make, change: q.change, remove: q.remove, undoEntry: q.undoEntry, all },
+    /** for keys and the like: this device's own table, wiped with the rest */
+    kept: { get: <T>(k: string) => d.db.get<T>('keys', k), set: (k: string, v: unknown) => write([{ in: 'keys', key: k, put: v }]) },
+    lasting: d.db.lasting,
+  };
+}
+export type Store = ReturnType<typeof store>;
+export type { Patch };

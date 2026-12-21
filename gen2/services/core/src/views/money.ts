@@ -1,0 +1,110 @@
+// Money: what's due, what renews, what's gone in and out, and what's held. And reading a bank's statement: each payment
+// is kept once however often it's sent, and one that settles a bill marks it paid.
+import { Refused, type Actor, type AnswerOf, type ItemData, type ItemOf } from '@inflite/contract';
+import { gen1Json, iso, newId, type Handlers } from '@inflite/server';
+import type { Ctx, Env } from '../env.ts';
+import { said } from '../journal.ts';
+import { Stale, change, commit, journalled, settled, toItem, visible, type Row, type Write } from '../store.ts';
+import { current, paidPatch } from './day.ts';
+import { clip, count, money } from './say.ts';
+import { payeeKey, readStatement, type Payment } from './statement.ts';
+import { addDays, dayAt, daysFrom, instantOn, monthOf, nextDay, shortOf, zoneOr } from './when.ts';
+
+type Money = AnswerOf<'money.get'>; type Cash = ItemOf<'money'>;
+/* ---- what's held ---- */
+const CREDIT = 'Prices from Yahoo Finance, which may be delayed.';
+interface Markets { signedIn?: boolean; at?: number; holdings?: { symbol?: unknown; name?: unknown; qty?: unknown }[]; quotes?: Record<string, { name?: string; price?: number; chg?: number; chgPct?: number; cur?: string; time?: number } | undefined>; rates?: Record<string, number | undefined> }
+type Held = NonNullable<Money['investments']>;
+async function markets(env: Env, actor: Actor): Promise<Held | null> {
+  if (!actor.gen1) return null; let m: Markets; try { m = await gen1Json<Markets>(env, actor, 'markets', '/api/markets/me'); } catch { return null; } if (!m.signedIn || !Array.isArray(m.holdings)) return null;
+  let value = 0, change = 0, time = 0; const out: Held['holdings'] = [];
+  for (const h of m.holdings) {
+    const units = Number(h.qty), symbol = String(h.symbol ?? ''); if (!(units > 0) || !symbol) continue; const q = m.quotes?.[symbol], rate = m.rates?.[q?.cur ?? 'GBP'], worth = q?.price !== undefined && rate !== undefined ? Math.round(units * q.price * rate * 100) : NaN;
+    // (one with no price just now is listed without a value, and left out of the total, never counted as nothing)
+    if (!Number.isSafeInteger(worth)) { out.push({ name: String(h.name || symbol), symbol, units, value: null, change: null }); continue; }
+    value += worth; change += Math.round(units * (q!.chg ?? 0) * rate! * 100); time = Math.max(time, q!.time ?? 0); out.push({ name: String(h.name || q!.name || symbol), symbol, units, value: worth, change: typeof q!.chgPct === 'number' ? Math.round(q!.chgPct * 100) / 100 : null });
+  }
+  return out.length ? { value, currency: 'GBP', change, holdings: out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1)), priced: time ? iso(time * 1000) : null, credit: CREDIT } : null;
+}
+/** What connectors have said is held, for someone Markets doesn't know or while it isn't answering. */
+function held(items: Cash[]): Held | null {
+  if (!items.length) return null; const by = new Map<string, number>(); for (const i of items) by.set(i.data.currency, (by.get(i.data.currency) ?? 0) + Math.abs(i.data.amount)); const currency = [...by].sort((a, b) => b[1] - a[1])[0]![0], mine = items.filter((i) => i.data.currency === currency);
+  return { value: mine.reduce((n, i) => n + i.data.amount, 0), currency, change: 0, holdings: items.map((i) => ({ name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, value: i.data.currency === currency ? i.data.amount : null, change: null })), priced: items.map((i) => i.updated).sort()[0]!, credit: 'As your connections last gave it.' };
+}
+
+/* ---- statements ---- */
+const words = (s: string) => new Set(s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !NOISE.has(w)));
+const NOISE = new Set(['the', 'and', 'ltd', 'plc', 'limited', 'bill', 'payment', 'direct', 'debit', 'card', 'com', 'www', 'services', 'service', 'group']);
+/** Whether two names are likely the same payee: one runs on from the other, or they share a telling word. */
+export function alike(a: string, b: string): boolean { const [x, y] = [payeeKey(a), payeeKey(b)]; if (x && y && Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))) return true; const w = words(b); return [...words(a)].some((v) => w.has(v)); }
+/** The part of a payment's ref that says which account it's in. */
+const accountKey = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60);
+const refOf = (account: string, p: Payment, nth: number) => `${account}|${p.date}|${p.amount}|${p.currency}|${payeeKey(p.payee).slice(0, 80)}|${nth}`;
+interface Known { at: string; payee: string; nth: number; used: boolean }
+/** Which payments aren't here yet. Three identical ones on a statement are three payments; the same three sent again are none. */
+export function freshOf(rows: Payment[], refs: string[], account: string): { p: Payment; ref: string }[] {
+  // (by day and amount, so that a long statement isn't compared with all of itself)
+  const known = refs.map((r): Known => { const [, date, amount, currency, payee, nth] = r.split('|'); return { at: `${date}|${amount}|${currency}`, payee: payee!, nth: Number(nth), used: false }; }), by = new Map<string, Known[]>(); for (const k of known) { const had = by.get(k.at); if (had) had.push(k); else by.set(k.at, [k]); }
+  const take = (all: Payment[], ok: (a: string, b: string) => boolean) => all.filter((p) => { const had = by.get(`${p.date}|${p.amount}|${p.currency}`)?.find((k) => !k.used && ok(payeeKey(p.payee).slice(0, 80), k.payee)); if (had) had.used = true; return !had; });
+  // (another kind of file from the same bank can cut the name short)
+  const fresh = take(take(rows, (a, b) => a === b), (a, b) => a.startsWith(b) || b.startsWith(a));
+  const top = new Map<string, number>(); for (const k of known) { const at = `${k.at}|${k.payee}`; top.set(at, Math.max(top.get(at) ?? -1, k.nth)); }
+  return fresh.map((p) => { const at = `${p.date}|${p.amount}|${p.currency}|${payeeKey(p.payee).slice(0, 80)}`, nth = (top.get(at) ?? -1) + 1; top.set(at, nth); return { p, ref: refOf(account, p, nth) }; });
+}
+export interface Settles { row: Row; due: string; p: Payment }
+/** Unpaid bills these payments settle: the same money, near the day, to a payee that sounds like it; or to anyone, on the day itself, if it's the only one. */
+export function settles(rows: { row: Row; item: Cash }[], all: Payment[], fresh: Set<Payment>, zone: string): Settles[] {
+  const used = new Set<Payment>(), out: Settles[] = [];
+  for (const { row, item: i } of rows.toSorted((a, b) => (a.item.data.due ?? '') < (b.item.data.due ?? '') ? -1 : 1)) {
+    const d = i.data, paidOn = d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, due = d.due && current(d.due, d.repeat, paidOn, shortOf(row)); if (!due || !d.amount) continue;
+    // (a bill that comes again has moved on once it's paid, so only a payment that's new here can settle it)
+    const gap = d.repeat ? daysFrom(due, nextDay(d.repeat, d.due!, due, shortOf(row)) ?? addDays(due, 60)) : 60, early = Math.min(10, Math.floor(gap / 2)), late = Math.min(21, Math.ceil(gap / 2)), near = all.filter((p) => !used.has(p) && (!d.repeat || fresh.has(p)) && p.amount === -Math.abs(d.amount) && p.currency === d.currency && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
+    const name = [i.title, d.payee ?? ''].join(' '), away = (p: Payment) => Math.abs(daysFrom(due, p.date)), sure = near.filter((p) => alike(p.payee, name) || (d.payee && alike(p.payee, d.payee))).sort((a, b) => away(a) - away(b))[0], only = near.filter((p) => away(p) <= 2), p = sure ?? (only.length === 1 && near.length === 1 ? only[0] : undefined);
+    if (p) { used.add(p); out.push({ row, due, p }); }
+  }
+  return out;
+}
+/** Payments in one file, and in one write. */
+const MOST = 20_000, LOT = 300;
+const blank = (c: Ctx): Omit<Row, 'id' | 'title' | 'ref' | 'data' | 'all_day'> => ({ type: 'money', space: c.actor.account, owner: c.actor.account, source: 'statement', sealed: 0, readonly: 0, starts: null, ends: null, all_day_until: null, repeats: 0, links: '[]', because: null, mark: null, chip: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: null, gone: null });
+
+export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import'> = {
+  async 'money.get'(c) {
+    const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), month = monthOf(today), spaces = JSON.stringify(await visible(db, c.actor));
+    const ask = async (where: string, ...v: (string | number)[]) => (await db.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND ${where}`).bind(spaces, ...v).all<Row>()).results.map((r) => ({ r, i: toItem(r, c.actor) as Cash }));
+    const [bills, paid, sums, rest, live] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
+      db.prepare("SELECT json_extract(data, '$.currency') AS currency, count(*) AS n, sum(CASE WHEN json_extract(data, '$.amount') > 0 THEN json_extract(data, '$.amount') ELSE 0 END) AS got, sum(CASE WHEN json_extract(data, '$.amount') < 0 THEN -json_extract(data, '$.amount') ELSE 0 END) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1 ORDER BY n DESC").bind(spaces, month.from, month.to).all<{ currency: string; n: number; got: number; went: number }>(),
+      ask("json_extract(data, '$.kind') IN ('holding', 'account') ORDER BY title, id"), markets(c.env, c.actor)]);
+    const next = (r: Row, d: ItemData['money']) => d.due ? current(d.due, d.repeat, d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, shortOf(r)) : d.paid ? null : '9999';
+    const line = (kind: string) => bills.filter((x) => x.i.data.kind === kind).flatMap(({ r, i }) => { let on = next(r, i.data); if (kind === 'subscription' && on && i.data.repeat && i.data.due && on < today) on = nextDay(i.data.repeat, i.data.due, addDays(today, -1), shortOf(r)); return on ? [{ on, i: on === '9999' ? i : { ...i, data: { ...i.data, due: on } } }] : []; }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.i.title < b.i.title ? -1 : 1).map((x) => x.i);
+    const main = sums.results[0], others = rest.filter(({ r, i }) => i.data.kind === 'holding' && !(live && r.source === 'gen1-markets')).map((x) => x.i), more = held(live ? others.filter((i) => i.data.currency === 'GBP') : others);
+    return {
+      due: line('bill'), subscriptions: line('subscription'), payments: paid.map((x) => x.i),
+      accounts: rest.filter((x) => x.i.data.kind === 'account').map(({ i }) => ({ name: i.data.account && i.data.account !== i.title ? `${i.title}, ${i.data.account}` : i.title, balance: i.data.amount, currency: i.data.currency, asOf: i.allDay ? iso(instantOn(zone, i.allDay, '12:00')) : i.updated })),
+      investments: live && more ? { ...live, value: live.value + more.value, holdings: [...live.holdings, ...more.holdings] } : live ?? more, month: { in: main?.got ?? 0, out: main?.went ?? 0, currency: main?.currency ?? 'GBP' },
+    };
+  },
+  async 'money.import'(c) {
+    const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), name = clip(c.body.account, 100), account = accountKey(name), s = readStatement(c.body.text, { currency: c.body.currency.toUpperCase(), today }); if (s.rows.length > MOST) throw new Refused('too_big', `That file has more than ${MOST.toLocaleString('en-GB')} payments. Export a shorter stretch of it.`);
+    const days = s.rows.map((r) => r.date).sort(), first = days[0]!, last = days[days.length - 1]!;
+    // (one that was removed here is still known, so sending the file again doesn't bring it back)
+    const refs = (await db.prepare("SELECT ref FROM items WHERE owner = ?1 AND source = 'statement' AND ref >= ?2 AND ref < ?3").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<{ ref: string }>()).results.map((r) => r.ref), fresh = freshOf(s.rows, refs, account);
+    const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND i.readonly = 0 AND i.type = 'money' AND json_extract(i.data, '$.kind') = 'bill' AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>();
+    const paid = settles(open.map((row) => ({ row, item: toItem(row, c.actor) as Cash })), s.rows, new Set(fresh.map((x) => x.p)), zone);
+    const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount })), matched: paid.length, skipped: s.skipped }; if (!c.body.save) return answer;
+    const writes = fresh.map(({ p, ref }): Write => ({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: p.payee || 'Payment', ref, all_day: p.date, data: JSON.stringify({ kind: p.amount < 0 ? 'payment' : 'income', amount: p.amount, currency: p.currency, account: name, ...(p.payee ? { payee: clip(p.payee, 200) } : {}), ...(p.category ? { category: clip(p.category, 60) } : {}) } satisfies ItemData['money']) }) }));
+    if (s.balance) {
+      const ref = `${account}|balance`, was = await db.prepare("SELECT * FROM items WHERE owner = ?1 AND source = 'statement' AND ref = ?2").bind(c.actor.account, ref).first<Row>(), data = JSON.stringify({ kind: 'account', amount: s.balance.amount, currency: s.balance.currency } satisfies ItemData['money']), day = s.balance.day <= today ? s.balance.day : today;
+      if (!was) writes.push({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: name, ref, all_day: day, data }) }); else if (was.deleted === null && (was.all_day ?? '') <= day && was.data !== data) writes.push({ was, now: settled({ ...was, all_day: day, data, version: was.version + 1, updated: +c.now }) });
+    }
+    const told = fresh.length ? journalled(db, [{ ...said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name), after: JSON.stringify({ type: 'money' }) }]) : [];
+    try { for (let i = 0; i < writes.length; i += LOT) { const lot = writes.slice(i, i + LOT); await commit(db, lot, i ? [] : told); c.touch(c.actor.account, 'items', lot[lot.length - 1]!.now.seq); } }
+    catch (e) { if (e instanceof Stale) throw new Refused('busy', 'That statement is being read somewhere else too. Try again in a moment.'); throw e; }
+    for (const { row, due, p } of paid) {
+      const i = toItem(row, c.actor) as Cash; try { await change(c, row.id, { version: row.version, data: paidPatch(i, due, instantOn(zone, p.date, '12:00'), shortOf(row)) }, { say: `Marked “${clip(row.title, 80)}” paid: ${money(p.amount, p.currency)} left your ${name} account` }); }
+      // (someone changed the bill in the meantime: their change stands, and the payment is here either way)
+      catch (e) { if (!(e instanceof Refused) || !['changed_elsewhere', 'not_found', 'not_allowed', 'cannot'].includes(e.code)) throw e; answer.matched--; }
+    }
+    return answer;
+  },
+};

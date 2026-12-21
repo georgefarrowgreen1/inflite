@@ -1,0 +1,111 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { Refused, type RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { OWN, answerOf, codeOf, names, requestFor, specOf, stage } from './fake.ts';
+const closed = (n: RouteName) => specOf(n).access === 'internal' || !specOf(n).path.startsWith('/v2/'), open = names.filter((n) => !closed(n));
+const outside = (n: RouteName) => specOf(n).access === 'public' && specOf(n).raw === 'in', write = (n: RouteName) => specOf(n).method !== 'GET';
+/** Asked of a service itself, or done here: either way, what the front door must never do for someone it refused. */
+const nothing = (s: ReturnType<typeof stage>, n: RouteName) => assert.deepEqual(s.names(), [], `${n} reached a service`);
+
+test('what’s for the services alone is never served, whoever asks', async () => {
+  const inside = names.filter(closed); assert.ok(inside.length > 15 && inside.includes('actor.resolve') && inside.includes('identity.remove'));
+  for (const n of inside) { const s = stage({ actor: { role: 'owner', via: 'session' } }), r = await s.go(requestFor(n, { headers: s.as('good') })); assert.equal(r.status, 404, n); nothing(s, n); }
+});
+test('signed out: every route but the public ones says so, and nothing is asked', async () => {
+  for (const n of open.filter((x) => specOf(x).access !== 'public')) for (const headers of [{}, { cookie: '__Host-inflite=ended' }] as Record<string, string>[]) {
+    const s = stage(), r = await s.go(requestFor(n, { headers: n === 'live' ? { ...headers, upgrade: 'websocket', origin: OWN } : headers })); assert.equal(await codeOf(r), 'signed_out', n); assert.match(r.headers.get('www-authenticate') ?? '', /resource_metadata="https:\/\/2\.inflite\.ai\/\.well-known\/oauth-protected-resource\/v2"/); nothing(s, n);
+  }
+});
+test('another site can’t write as someone, whatever it leaves out', async () => {
+  for (const n of open.filter((x) => write(x) && !outside(x))) for (const [origin, site] of [['https://evil.example', 'cross-site'], ['https://inflite.ai', 'same-site'], ['null', 'cross-site'], [null, 'cross-site'], [null, ''], [OWN, 'cross-site']] as const) {
+    const s = stage(), r = await s.go(requestFor(n, { origin, headers: { ...s.as('good'), ...(site ? { 'sec-fetch-site': site } : {}) } })); assert.equal(await codeOf(r), 'not_allowed', `${n} from ${origin} ${site}`); nothing(s, n);
+  }
+});
+test('another site can’t read as someone either', async () => {
+  for (const n of open.filter((x) => !write(x) && x !== 'live')) for (const site of ['cross-site', 'same-site']) { const s = stage(), r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'sec-fetch-site': site } })); assert.equal(await codeOf(r), 'not_allowed', n); nothing(s, n); }
+  const s = stage(); s.answers['connections.back'] = () => new Response(null, { status: 303, headers: { location: '/settings/connections' } });
+  const back = await s.go(requestFor('connections.back', { headers: { ...s.as('good'), 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' } })); assert.equal(back.status, 303, 'coming back from signing in to a service is another site’s link'); assert.equal(back.headers.get('location'), '/settings/connections');
+  s.answers['connections.back'] = () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }); const old = console.error; console.error = () => {}; assert.equal(await codeOf(await s.go(requestFor('connections.back', { headers: s.as('good') }))), 'broken', 'never sent on somewhere else'); console.error = old;
+});
+test('a passkey older than ten minutes has to be used again', async () => {
+  const some = open.filter((n) => specOf(n).access === 'fresh'); assert.ok(some.includes('me.delete') && some.includes('app.allow'));
+  for (const n of some) { const s = stage({ actor: { fresh: false } }); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'confirm', n); nothing(s, n); }
+});
+test('guests, and keys without the permission, are refused', async () => {
+  for (const n of open.filter((x) => specOf(x).guests === false)) { const s = stage({ actor: { role: 'guest' } }); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
+  for (const n of open.filter((x) => specOf(x).access !== 'public' && x !== 'live')) { const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: [], fresh: false }); assert.equal(await codeOf(await s.go(requestFor(n, { origin: null, headers: { authorization: 'Bearer if2_key12345' } }))), 'not_allowed', n); nothing(s, n); }
+});
+test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
+  const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'me.export', 'me.delete', 'access.notme']);
+  for (const n of open.filter((x) => !here.has(x))) {
+    const s = stage(); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
+    const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' } })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
+    const mine = s.asked.filter((a) => a.name === n); assert.equal(mine.length, 1, n); assert.equal(mine[0]!.service, specOf(n).service, n); if (write(n)) assert.equal(mine[0]!.call.key, 'key-12345678', n);
+    if (!specOf(n).raw) { const want = specOf(n).output.parse(answerOf(n)); if (!['day.get', 'access.list'].includes(n)) assert.deepEqual(await r.json(), JSON.parse(JSON.stringify(want)), n); assert.equal(r.headers.get('cache-control'), 'no-store'); }
+  }
+});
+test('input is checked before anyone is asked, and the refusal says where but not what', async () => {
+  const s = stage(), post = (body: string, type = 'application/json') => s.go('/v2/spaces', { method: 'POST', headers: { ...s.as('good'), origin: OWN, 'content-type': type }, body });
+  const r = await post(JSON.stringify({ name: 'Private words', kind: 'cult' })), t = await r.text(); assert.equal(r.status, 400); assert.equal((JSON.parse(t) as { error: { field: string } }).error.field, 'kind'); assert.doesNotMatch(t, /Private|cult/);
+  assert.equal((await post('{')).status, 400); assert.equal((await post(JSON.stringify({ name: 'x', kind: 'group' }), 'text/plain')).status, 400, 'a form can send text/plain from anywhere');
+  assert.equal((await s.go('/v2/day?from=yesterday', { headers: s.as('good') })).status, 400); assert.equal((await s.go('/v2/day?from=2026-12-21&from=2026-12-22', { headers: s.as('good') })).status, 400);
+  assert.equal((await s.go('/v2/items/%E0%A4%A', { headers: s.as('good') })).status, 400); assert.equal((await s.go('/v2/nothing')).status, 404); assert.deepEqual(s.names(), []);
+});
+test('too much is refused, whether or not it says how much it is', async () => {
+  const s = stage(), h = { ...s.as('good'), origin: OWN, 'content-type': 'application/json' }, much = JSON.stringify({ name: 'x'.repeat(1 << 21), kind: 'group' });
+  assert.equal(await codeOf(await s.go('/v2/spaces', { method: 'POST', headers: h, body: much })), 'too_big');
+  const drip = new ReadableStream({ start(c) { for (let i = 0; i < 40; i++) c.enqueue(new Uint8Array(1 << 16)); c.close(); } }); assert.equal(await codeOf(await s.go('/v2/spaces', { method: 'POST', headers: h, body: drip, duplex: 'half' } as RequestInit)), 'too_big');
+  assert.equal(await codeOf(await s.go(new Request(`${OWN}/v2/files/up1/parts/1`, { method: 'PUT', headers: { ...h, 'content-length': String(200 << 20) }, body: 'x' }))), 'too_big'); assert.deepEqual(s.names(), []);
+  assert.equal((await s.go('/v2/mail/files?name=a.pdf', { method: 'POST', headers: { ...h, 'content-type': 'application/octet-stream' }, body: new Uint8Array(15 << 20) })).status, 200, 'as much as a message may carry');
+});
+test('a route’s own limit holds for one person and not the next', async () => {
+  const s = stage(); s.people.other = testActor({ account: 'acc_other' }); const go = (who: string) => s.go(requestFor('money.import', { headers: s.as(who) }));
+  for (let i = 0; i < 10; i++) assert.equal((await go('good')).status, 200); const r = await go('good'); assert.equal(await codeOf(r), 'slow_down'); assert.ok(Number(r.headers.get('retry-after')) > 0); assert.equal((await go('other')).status, 200);
+});
+test('the bindings count too, by the step that fits, and one that’s down lets people in', async () => {
+  const keys: string[] = [], no = { limit: async (o: { key: string }) => { keys.push(o.key); return { success: false }; } }, s = stage({ env: { RATE_10: no, RATE: { limit: async () => { throw new Error('down'); } } } });
+  assert.equal(await codeOf(await s.go(requestFor('money.import', { headers: s.as('good') }))), 'slow_down'); assert.deepEqual(keys, ['money.import:acc_test1']); assert.equal((await s.go(requestFor('spaces.list', { headers: s.as('good') }))).status, 200);
+});
+test('what changed is told to the stream, and never sent out', async () => {
+  const s = stage(); s.answers['plans.dismiss'] = () => ({ ok: true, body: { ok: true }, touched: [{ space: 'acc_test1', seq: 9 }], tell: [{ account: 'acc_2', title: 't', url: '/' }] });
+  const r = await s.go(requestFor('plans.dismiss', { headers: s.as('good') })); assert.deepEqual(await r.json(), { ok: true }); await s.settle(); const t = s.asked.find((a) => a.name === 'live.tell')!; assert.deepEqual((t.call.body as unknown as { touched: unknown }).touched, [{ space: 'acc_test1', seq: 9 }]); assert.equal(t.call.actor!.via, 'system');
+  s.asked.length = 0; s.answers['file.part'] = () => Response.json({ etag: 'e', extra: 'secret' }, { headers: { 'x-inflite-after': encodeURIComponent(JSON.stringify({ touched: [{ space: 'spc_1' }], tell: [] })), 'x-other': '1' } });
+  const f = await s.go(requestFor('file.part', { headers: s.as('good') })); assert.deepEqual(await f.json(), { etag: 'e' }); assert.equal(f.headers.get('x-inflite-after'), null); assert.equal(f.headers.get('x-other'), null); await s.settle(); assert.ok(s.names().includes('live.tell'));
+});
+test('telling the stream is tried again, and never spoils the answer', async () => {
+  const s = stage(); let n = 0; s.answers['live.tell'] = () => { if (n++ < 1) throw new Error('gone'); return { ok: true }; }; s.answers['plans.dismiss'] = () => ({ ok: true, body: { ok: true }, touched: [{ space: 'acc_test1' }] });
+  assert.equal((await s.go(requestFor('plans.dismiss', { headers: s.as('good') }))).status, 200); await s.settle(); assert.equal(n, 2);
+});
+test('refusals keep their one shape; a service that dies is busy, not a stack', async () => {
+  const s = stage(), old = console.error; console.error = () => {};
+  s.answers['items.change'] = () => ({ ok: false, error: { code: 'changed_elsewhere', message: 'This was edited on another device.', current: 7 } }); const r = await s.go(requestFor('items.change', { headers: s.as('good') })), b = await r.json() as { error: { current: number; request: string } }; assert.equal(r.status, 409); assert.equal(b.error.current, 7); assert.equal(b.error.request, r.headers.get('x-request'));
+  s.answers['spaces.list'] = () => { throw new Error('SELECT secret'); }; const x = await s.go(requestFor('spaces.list', { headers: s.as('good') })); assert.equal(x.status, 503); assert.doesNotMatch(await x.text(), /secret/);
+  s.answers['rules.list'] = () => ({ rules: 'nonsense' }); assert.equal(await codeOf(await s.go(requestFor('rules.list', { headers: s.as('good') }))), 'broken', 'an answer the contract doesn’t describe'); console.error = old;
+  s.answers['push.key'] = () => ({ key: null, internal: 'x' }); assert.deepEqual(await (await s.go(requestFor('push.key', { headers: s.as('good') }))).json(), { key: null }, 'what the contract doesn’t mention is dropped');
+});
+test('a key stands alone: it’s never mixed with a session, and a wrong one isn’t signed out quietly', async () => {
+  const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: ['weather:read'], fresh: false, account: 'acc_key' });
+  const r = await s.go('/v2/weather', { headers: { ...s.as('good'), authorization: 'Bearer if2_key12345' } }); assert.equal(r.status, 200); assert.equal(s.asked[0]!.call.actor!.account, 'acc_key');
+  assert.equal((await s.go('/v2/weather', { headers: { authorization: 'Bearer if2_wrong123' } })).status, 401); assert.equal((await s.go('/v2/weather', { headers: { authorization: 'Bearer good' } })).status, 401); assert.equal((await s.go('/v2/weather', { headers: { authorization: 'Basic abc' } })).status, 401);
+  assert.equal((await s.go('/v2/spaces', { headers: { authorization: 'Bearer x', cookie: '__Host-inflite=good' } })).status, 401); s.people.if2_session1 = testActor(); assert.equal((await s.go('/v2/spaces', { headers: { authorization: 'Bearer if2_session1' } })).status, 401, 'only a key’s own actor');
+  assert.equal((await s.go('/v2/weather')).status, 200, 'signed out, the forecast is for anyone'); assert.equal((await s.go('/v2/spaces', { headers: { cookie: '__Host-inflite=good; __Host-inflite=bad' } })).status, 401, 'two cookies are none');
+});
+test('something a service sends from outside comes in with its own key and nobody’s session', async () => {
+  const s = stage(), r = await s.go('/v2/in/apple-health', { method: 'POST', headers: { ...s.as('good'), authorization: 'Bearer theirs', 'x-signature': 'sig', 'x-inflite-call': 'forged', origin: 'https://phone.example', 'content-length': '2' }, body: '{}' });
+  assert.equal(r.status, 200); const a = s.asked[0]!; assert.equal(a.call.actor, null); assert.equal(a.request!.headers.get('authorization'), 'Bearer theirs'); assert.equal(a.request!.headers.get('cookie'), null); assert.notEqual(a.request!.headers.get('x-inflite-call'), 'forged'); assert.equal(await a.request!.text(), '{}');
+});
+test('the stream opens only from this site', async () => {
+  const s = stage(), go = (h: Record<string, string>) => s.go('/v2/live', { headers: { ...s.as('good'), ...h } });
+  assert.equal(await codeOf(await go({ origin: OWN })), 'bad_request'); for (const o of [undefined, 'https://evil.example', 'https://inflite.ai', 'null']) assert.equal(await codeOf(await go({ upgrade: 'websocket', ...(o ? { origin: o } : {}) })), 'not_allowed', o);
+  assert.deepEqual(s.names(), []); s.answers.live = () => new Response('hello'); assert.equal((await go({ upgrade: 'websocket', origin: OWN })).status, 200); assert.equal(s.asked[0]!.request!.headers.get('upgrade'), 'websocket');
+});
+test('Gen 1’s cookie is read once, for carrying on, and nowhere else', async () => {
+  const gen1 = 'g'.repeat(43), s = stage(), head = { cookie: `__Secure-account=${gen1}` };
+  const r = await s.go(requestFor('signin.gen1', { headers: head })); assert.equal(r.status, 200, await r.clone().text()); assert.deepEqual(s.asked[0]!.call.headers, { gen1 }); assert.equal(await codeOf(await s.go(requestFor('signin.gen1'))), 'signed_out');
+  s.asked.length = 0; await s.go(requestFor('signin.start', { headers: head })); assert.doesNotMatch(JSON.stringify(s.asked), new RegExp(gen1));
+});
+test('cookies: only this site’s own go out, on refusals too', async () => {
+  const s = stage(); s.answers['signin.start'] = () => ({ ok: true, body: { ceremony: 'c', options: {} }, cookie: ['__Host-inflite=new; Path=/; Secure; HttpOnly', 'account=x; Domain=inflite.ai', '__Host-x=1; Domain=inflite.ai'] });
+  assert.deepEqual((await s.go(requestFor('signin.start'))).headers.getSetCookie(), ['__Host-inflite=new; Path=/; Secure; HttpOnly']);
+  s.answers['actor.resolve'] = () => ({ ok: true, body: { actor: null, cookie: ['__Host-inflite=; Max-Age=0; Path=/; Secure'] } }); const r = await s.go('/v2/spaces', { headers: s.as('old') }); assert.equal(r.status, 401); assert.equal(r.headers.getSetCookie().length, 1);
+});
+test('Refused is told apart by its code even from another copy of the contract', () => { assert.equal(new Refused('busy').name, 'Refused'); });

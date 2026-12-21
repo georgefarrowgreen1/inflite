@@ -1,0 +1,26 @@
+// The pages anyone can read: what InFlite is, what it knows and who can read it, and whether it's working.
+import { Button, Card, Line, Prose, Stack, Text, Welcome } from '@inflite/ui';
+import { online, state } from '../data.ts';
+import type { ScreenProps } from '../router.ts';
+const Home = () => <Line><Button href="/">{state.value === 'in' ? 'Go to your day' : 'Open InFlite'}</Button></Line>;
+const pages = {
+  about: () => <Welcome title="About InFlite" orb lead="One product for your day, shared with your people." actions={<Home />}><Prose>
+    <p>InFlite puts your calendar, reminders, notes, rides, messages, trips and bills in one place, and does the small jobs between them. It’s for its owner and the people they invite.</p>
+    <p>Anything it changes by itself says why, and can be undone.</p></Prose></Welcome>,
+  privacy: () => <Welcome title="Privacy" lead="Everything here is one of three things, and says which." actions={<Home />}><Stack>
+    <Card title="Sealed">Only your devices can read it: your chats, what Ask remembers, and your sealed notes. InFlite keeps it locked and hasn’t got the key.</Card>
+    <Card title="Private">InFlite reads it to do its job, and shows it to nobody else: your calendar, your mail, your rides.</Card>
+    <Card title="Shared">People in that space can read it.</Card>
+    <Prose><h2>What leaves InFlite</h2><p>The weather needs to know which place to look up, and maps need to know which part of the map to draw, so the services they come from are told that and not who asked. A service you connect yourself is told what you agree to when you connect it, and stops being told when you disconnect it.</p>
+      <h2>What it doesn’t do</h2><p>There are no adverts and nothing follows you around. Nothing is sold.</p>
+      <h2>What you can do</h2><p>In Settings you can take a copy of everything InFlite holds about you, see and end anything that can get in, and delete your account with everything in it.</p></Prose></Stack></Welcome>,
+  terms: () => <Welcome title="Terms" lead="InFlite is by invitation, and it’s free." actions={<Home />}><Prose>
+    <p>Your account is yours: don’t let someone else use it, and tell the person who invited you if you think someone has. What you put in stays yours.</p>
+    <p>Don’t use InFlite to harm anyone, to break the law, or to get at things that aren’t yours. An account that does can be ended.</p>
+    <p>Weather, routes and leaving times are the best InFlite can work out, and they can be wrong. Check for yourself before you rely on one for your safety.</p>
+    <p>InFlite can stop or change. If it’s going to close, you’ll be told in time to take a copy of what’s yours.</p></Prose></Welcome>,
+  status: () => <Welcome title="Status" actions={<Home />}><Stack>
+    <Card title={online.value ? 'InFlite is answering' : 'InFlite can’t be reached from here'}>{online.value ? 'If one part of it isn’t working, that part says so.' : 'Check your connection. What this device already has still works.'}</Card>
+    <Text tone="mut">Each app’s last ninety days are on the status page.</Text><Line><Button href="https://status.inflite.ai/">Open the status page</Button></Line></Stack></Welcome>,
+};
+export default function About({ params }: ScreenProps) { const Page = pages[params.page as keyof typeof pages] ?? pages.about; return <Page />; }

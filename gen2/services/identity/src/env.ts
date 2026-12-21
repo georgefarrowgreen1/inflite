@@ -1,0 +1,20 @@
+import type { Context, Gen1Env } from '@inflite/server';
+import type { RouteName } from '@inflite/contract';
+export interface Env extends Gen1Env {
+  DB: D1Database;
+  /** locks first-generation sign-ins at rest; at least 32 characters, and never changed */
+  KEEP_KEY: string;
+  /** whose passkeys these are: inflite.ai */
+  RP_ID: string;
+  /** the addresses a passkey may be used from, comma separated: https://2.inflite.ai */
+  ORIGINS: string;
+  /** the first-generation account that's InFlite's owner */
+  OWNER_GEN1?: string;
+}
+export type C<N extends RouteName> = Context<N, Env>;
+/** What handlers share, whichever route they're for. */
+export type Any = Pick<Context<RouteName, Env>, 'env' | 'origin' | 'agent' | 'place' | 'now' | 'touch' | 'tell' | 'cookie' | 'later'>;
+export const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+export const origins = (env: Env) => env.ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+/** Where links go: the page that asked, if it's one of ours. */
+export const homeOf = (env: Env, origin: string) => { const all = origins(env); return all.includes(origin) ? origin : all[0]!; };

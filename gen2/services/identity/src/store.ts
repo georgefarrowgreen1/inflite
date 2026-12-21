@@ -1,0 +1,98 @@
+// Accounts and sign-ins: what every handler here is made of.
+import { Refused, type Access, type Actor, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
+import type { z } from 'zod';
+import { DAY, HOUR, MIN, type Any, type Env } from './env.ts';
+export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wrap>; export type SealedOut = z.infer<typeof Sealed>; export type Way = z.infer<typeof Access>;
+
+export interface Account {
+  id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
+  epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; created: number; gone_seen: number | null; gone: number | null;
+}
+export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
+export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
+interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number }
+
+export const FRESH = 10 * MIN, IDLE = 180 * DAY, LONGEST = 365 * DAY, COOKIE = '__Host-inflite';
+const line = (value: string, age: number) => `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+export const giveCookie = (token: string) => line(token, IDLE / 1000), dropCookie = line('', 0);
+
+/** In a batch: this must be so when the batch runs, or none of it happens. */
+export const must = (db: D1Database, sql: string, ...v: unknown[]) => db.prepare(`INSERT INTO guard (ok) SELECT EXISTS (${sql})`).bind(...v);
+/** A batch with `must` in it. False: something it relied on had changed. */
+export async function sure(db: D1Database, all: (D1PreparedStatement | null | undefined | false)[]): Promise<boolean> {
+  try { await together(db, [...all, db.prepare('DELETE FROM guard')]); return true; } catch (e) { if (/\bstale\b/.test(String(e))) return false; throw e; }
+}
+export const taken = (e: unknown, what: string) => /UNIQUE constraint failed/.test(String(e)) && String(e).includes(what);
+export const parsed = <T>(s: string | null): T | null => { if (s === null) return null; try { return JSON.parse(s) as T; } catch { return null; } };
+/** Words someone typed, for a list or a notification: one line of plain text. */
+export const plain = (s: string, most = 80) => s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
+export const knownAs = (s: string) => plain(s, 320).toLocaleLowerCase('en');
+export const whereabouts = (device: string, place: string | null) => place ? `${device}, near ${place}` : device;
+
+export async function accountOf(db: D1Database, id: string): Promise<Account> {
+  const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(id).first<Account>(); if (!a) throw new Refused('not_found', 'That account isn’t here any more.'); return a;
+}
+export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now()) => db.prepare('INSERT INTO events (account, at, say, place) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1').bind(account, at, say, place);
+/** Something that opens or closes a way in: kept in the list of what's happened, and said to their devices. */
+export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access' }); c.touch(account, 'account'); }
+
+/* ---- sign-ins ---- */
+export interface NewSession { account: string; device: string; proved?: boolean; at?: number; lone?: boolean; passkey?: string; say: string }
+/** A sign-in is always a new one, with a token nobody had before. Any this browser already had is ended with it. */
+export async function newSession(c: Any & { actor: Actor | null }, s: NewSession) {
+  const db = c.env.DB, token = secret(), id = newId('ses'), now = c.now.getTime(), device = plain(s.device) || 'A device';
+  return {
+    id, cookie: giveCookie(token), fresh: now - (s.proved ? now : s.at ?? 0) < FRESH,
+    statements: [
+      c.actor?.via === 'session' && db.prepare('DELETE FROM sessions WHERE id = ?').bind(c.actor.access),
+      db.prepare('INSERT INTO sessions (id, hash, account, created, seen, proved, lone, passkey, device, place) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)').bind(id, await hashText(token), s.account, now, s.proved ? now : Math.min(s.at ?? 0, now), Number(!!s.lone), s.passkey ?? null, device, c.place),
+      noted(db, s.account, `${s.say} on ${device}`, c.place, now),
+    ],
+  };
+}
+
+/* ---- who's asking ---- */
+type Found = Account & { s_id: string; s_seen: number; s_created: number; s_proved: number };
+async function gen1Of(env: Env, a: Account): Promise<Actor['gen1']> {
+  if (!a.gen1 || !a.gen1_kept || !env.GEN1) return undefined;
+  try { const k = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', a.id, a.gen1_kept)) as { cookie: string; bearer: string }; return { id: a.gen1, ...k }; }
+  catch { console.error(JSON.stringify({ where: 'identity', what: 'a kept first-generation sign-in wouldn’t open' })); return undefined; }
+}
+export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh'>): Promise<Actor> {
+  const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a);
+  return { account: a.id, name: a.name, role: a.role, ...o, zone: a.zone, ...(home ? { home } : {}), ...(gen1 ? { gen1 } : {}) };
+}
+export async function bySession(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account; cookie?: string } | null> {
+  if (!/^[\w-]{43}$/.test(token)) return null;
+  const f = await env.DB.prepare(`SELECT a.*, s.id AS s_id, s.seen AS s_seen, s.created AS s_created, s.proved AS s_proved FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.hash = ?1 AND s.seen > ?2 AND s.created > ?3 AND a.gone IS NULL`)
+    .bind(await hashText(token), now - IDLE, now - LONGEST).first<Found>();
+  if (!f) return null;
+  // (written at most hourly; the browser's copy is renewed with it, so it lasts as long as it's used)
+  const renew = now - f.s_seen > HOUR; if (renew) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(now, f.s_id).run();
+  return { actor: await actorFrom(env, f, { via: 'session', access: f.s_id, scopes: '*', fresh: now - f.s_proved < FRESH }), account: f, ...(renew ? { cookie: giveCookie(token) } : {}) };
+}
+/** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. */
+export async function byToken(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account } | null> {
+  const own = token.startsWith('if2_'), table = own ? 'tokens' : 'apps'; if (token.length < 20) return null;
+  const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.used AS s_used FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2' : ''}`)
+    .bind(...own ? [await hashText(token), now] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_used: number | null }>();
+  if (!f) return null;
+  if (now - (f.s_used ?? 0) > HOUR) await env.DB.prepare(`UPDATE ${table} SET used = ? WHERE id = ?`).bind(now, f.s_id).run();
+  return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };
+}
+
+/* ---- what screens are told ---- */
+export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {
+  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'recovery') AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted`).bind(a.id, env.RP_ID).first<{ passkeys: number; recovery: number; trusted: number }>();
+  return {
+    account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
+    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted }, fresh, created: iso(a.created),
+  };
+}
+export const wrapOut = (w: WrapRow): WrapOut => ({ id: w.id, kind: w.kind, for: w.whose, alg: w.alg, ...(w.salt === null ? {} : { salt: w.salt }), ...(w.iv === null ? {} : { iv: w.iv }), box: w.box, epoch: w.epoch, created: iso(w.created) });
+export async function lockedOf(db: D1Database, account: string): Promise<{ wraps: WrapOut[]; sealed: SealedOut[] }> {
+  const [w, s] = await db.batch<unknown>([db.prepare('SELECT * FROM wraps WHERE account = ? ORDER BY created, id').bind(account), db.prepare('SELECT name, iv, box, epoch FROM sealed WHERE account = ? ORDER BY name').bind(account)]);
+  return { wraps: (w!.results as WrapRow[]).map(wrapOut), sealed: s!.results as SealedOut[] };
+}
+export const usedAt = (t: number | null) => isoOr(t) ? { used: iso(t!) } : {};

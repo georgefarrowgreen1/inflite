@@ -1,0 +1,56 @@
+// The app itself. One page for every place in it, its files, and the few addresses other programs look for.
+import type { Env, World } from './env.ts';
+import { b64std } from './hash.ts';
+import { mailFrame, pagePolicy, policyOf } from './headers.ts';
+import { resourceInfo, resourcesOf } from './apps.ts';
+
+/** The first part of every address the app has. Anything else gets the same page, which says it isn't here, and a 404. */
+export const PLACES = new Set(['', ...'day people library ask weather fitness money mail astra status settings welcome join signin qr recover apps about privacy terms chat chats markets item items trip trips space spaces note notes list lists file files search add new alerts changes connections'.split(' ')]);
+const text = (s: string, type = 'text/plain; charset=utf-8', cache = 'public, max-age=3600') => new Response(s, { headers: { 'content-type': type, 'cache-control': cache } });
+const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'cross-origin-resource-policy': 'cross-origin' } });
+const go = (to: string, status = 302) => new Response(null, { status, headers: { location: to } });
+
+function wellKnown(w: World, path: string): Response | null {
+  switch (path) {
+    case '/.well-known/security.txt': case '/security.txt': return text(`Contact: https://inflite.ai/contact/\nExpires: ${new Date(Math.floor(Date.now() / 864e5) * 864e5 + 180 * 864e5).toISOString()}\nPreferred-Languages: en\nCanonical: ${w.own}/.well-known/security.txt\n`);
+    case '/robots.txt': return text('User-agent: *\nDisallow: /v2/\nDisallow: /api/\nDisallow: /gen1/\nDisallow: /join/\nAllow: /\n');
+    case '/.well-known/change-password': return go(`${w.own}/settings`);
+    case '/.well-known/passkey-endpoints': return json({ enroll: `${w.own}/settings`, manage: `${w.own}/settings` });
+    case '/.well-known/oauth-protected-resource': case '/.well-known/oauth-protected-resource/mcp': return open(resourceInfo(w.own, resourcesOf(w.own).mcp));
+    case '/.well-known/oauth-protected-resource/v2': return open(resourceInfo(w.own, resourcesOf(w.own).api));
+    case '/.well-known/apple-app-site-association': return w.env.APPLE_APP ? json({ applinks: { details: [{ appIDs: [w.env.APPLE_APP], components: [...['/v2/*', '/oauth/*', '/mcp', '/apps/*', '/api/*', '/gen1/*', '/.well-known/*'].map((x) => ({ '/': x, exclude: true })), { '/': '/*' }] }] }, webcredentials: { apps: [w.env.APPLE_APP] } }) : null;
+    default: return null;
+  }
+}
+/** Read by programs on other sites, and says nothing private. */
+const open = (x: unknown) => { const r = json(x); r.headers.set('access-control-allow-origin', '*'); return r; };
+
+const asset = (env: Env, own: string, path: string, r?: Request) => env.ASSETS.fetch(new Request(own + path, { headers: Object.fromEntries(['if-none-match', 'range'].flatMap((k) => { const v = r?.headers.get(k); return v ? [[k, v]] : []; })) }));
+let kept: { html: string; policy: string } | undefined;
+async function shell(w: World, status: number): Promise<Response> {
+  let a = await asset(w.env, w.own, '/index.html'); if (a.status >= 300 && a.status < 400) a = await asset(w.env, w.own, '/');
+  if (a.status !== 200) return new Response('InFlite is being updated. Try again in a moment.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '10' } });
+  const html = await a.text();
+  // (anything written into the page itself is allowed by its hash, never by allowing all of it)
+  if (kept?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept = { html, policy: pagePolicy(w.own, { scripts, styles }) }; }
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': kept.policy } });
+}
+/** One of the app's own files, if there's one at that address. */
+export async function file(w: World, r: Request, path: string): Promise<Response | null> {
+  const a = await asset(w.env, w.own, path, r);
+  if (a.status !== 200 && a.status !== 206 && a.status !== 304) { a.body?.cancel().catch(() => {}); return null; }
+  const out = new Response(a.body, a), h = out.headers;
+  // (a name with its content's hash in it never changes; anything else is asked about each time)
+  h.set('cache-control', /-[A-Z2-7]{8}\.\w+$/.test(path) || path.startsWith('/assets/hive-local/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  const p = policyOf(path); if (p) h.set('content-security-policy', p); return out;
+}
+export async function page(w: World, r: Request): Promise<Response> {
+  const u = new URL(r.url), path = u.pathname;
+  if (r.method !== 'GET' && r.method !== 'HEAD') return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const known = wellKnown(w, path); if (known) return known;
+  if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
+  if (path === '/index.html') return go(`${w.own}/`, 308);
+  if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  if (path.length > 1 && path.endsWith('/')) return go(w.own + (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search, 308);
+  return shell(w, PLACES.has(path.split('/')[1]!) ? 200 : 404);
+}

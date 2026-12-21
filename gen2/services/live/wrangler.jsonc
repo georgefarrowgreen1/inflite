@@ -1,0 +1,33 @@
+// Streams, timers, connections to other services, notifications and webhooks. One Durable Object for each account.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-live",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-live", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "inflite2-jobs" }],
+    // (it gives up on a job itself, after eight tries: these only catch what it couldn't)
+    "consumers": [{ "queue": "inflite2-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-jobs-dead" }]
+  },
+  "services": [{ "binding": "CORE", "service": "inflite2-core" }, { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "GEN1", "service": "inflite-apps" }],
+  "vars": { "ORIGIN": "https://2.inflite.ai" },
+  // KEEP_KEY locks people's sign-ins to other services at rest: never change it. A service people sign in to is there to connect once
+  // its own two are set: GOOGLE_ID and GOOGLE_SECRET, MICROSOFT_, STRAVA_, WAHOO_.
+  "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] },
+
+  "env": { "next": {
+    "name": "inflite2-next-live", "workers_dev": false, "preview_urls": false,
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-live", "migrations_dir": "migrations" }],
+    "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
+    "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }] },
+    "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }],
+    "vars": { "ORIGIN": "https://2-next.inflite.ai" },
+    "secrets": { "required": ["KEEP_KEY"] }
+  } }
+}

@@ -1,0 +1,28 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { addressOf, caller, CallFailed, factOf, newId } from '../src/call.ts'; import { live } from '../src/live.ts'; import { rest, until } from './core.ts';
+const answers = (...all: (Response | Error)[]) => { const sent: { url: string; init: RequestInit & { headers: Record<string, string> } }[] = []; const reached: boolean[] = []; return { sent, reached, call: caller({ fetch: async (url, init) => { sent.push({ url, init: init as never }); const a = all.shift()!; if (a instanceof Error) throw a; return a; }, reached: (y) => { reached.push(y); } }) }; };
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
+
+test('an address carries its parts, safely', () => {
+  assert.equal(addressOf('items.get', { params: { id: 'itm_a/b' } }), '/v2/items/itm_a%2Fb'); assert.match(addressOf('day.get', { query: { from: '2026-12-21', to: undefined } }), /^\/v2\/day\?from=2026-12-21$/);
+  assert.equal(factOf('day.get').service, 'core'); assert.throws(() => factOf('actor.resolve'), /No route/, 'a service’s own routes aren’t the browser’s');
+});
+test('a dropped connection is tried again with the same key', async () => {
+  const a = answers(new TypeError('gone'), json({ ok: true })); await a.call('journal.undo', { params: { id: 'jrn_1' } }); assert.equal(a.sent.length, 2); assert.ok(a.sent[0]!.init.headers['idempotency-key']); assert.equal(a.sent[0]!.init.headers['idempotency-key'], a.sent[1]!.init.headers['idempotency-key']); assert.deepEqual(a.reached, [true]);
+});
+test('no connection says so, and a sign-in is never sent twice', async () => {
+  const a = answers(new TypeError(), new TypeError()); await assert.rejects(a.call('me.get'), (e: CallFailed) => e.code === 'offline'); assert.deepEqual(a.reached, [false]);
+  const b = answers(new TypeError()); await assert.rejects(b.call('signin.finish', { body: {} as never }), (e: CallFailed) => e.code === 'offline'); assert.equal(b.sent.length, 1);
+});
+test('an error keeps what came with it, and one that isn’t ours never shows its own page', async () => {
+  await assert.rejects(answers(json({ error: { code: 'changed_elsewhere', message: 'It changed.', current: 4 } }, 409)).call('me.get'), (e: CallFailed) => e.code === 'changed_elsewhere' && e.current === 4 && e.message === 'It changed.');
+  await assert.rejects(answers(new Response('<h1>Bad gateway</h1>', { status: 502 })).call('me.get'), (e: CallFailed) => e.code === 'busy' && !/gateway/i.test(e.message));
+  await assert.rejects(answers(new Response('<h1>Sign in to the wifi</h1>')).call('me.get'), (e: CallFailed) => e.code === 'offline');
+});
+test('ids are the contract’s, and don’t meet', () => { assert.match(newId('event'), /^[a-z]+_[0-9a-hjkmnp-tv-z]{20}$/); assert.equal(new Set(Array.from({ length: 500 }, () => newId('event'))).size, 500); });
+test('the stream says what changed, and catches up after a gap', async (t) => {
+  t.mock.method(Math, 'random', () => 0); const made: { onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: () => void; close(): void; send(): void; readyState: number }[] = [], heard: unknown[] = []; let caught = 0, wanted = true;
+  const l = live({ open: () => { const w = { close() {}, send() {}, readyState: 1 }; made.push(w); return w as never; }, heard: (n) => { heard.push(n); }, catchUp: () => { caught++; }, wanted: () => wanted });
+  l.start(); l.start(); assert.equal(made.length, 1); made[0]!.onopen!(); assert.equal(caught, 0); made[0]!.onmessage!({ data: 'pong' }); made[0]!.onmessage!({ data: '{"t":"changed","kind":"items","space":"me"}' }); assert.equal(heard.length, 1);
+  made[0]!.onclose!(); await until(() => made.length === 2); made[1]!.onopen!(); assert.equal(caught, 1, 'anything may have been missed'); l.stop(); wanted = false; l.start(); await rest(); assert.equal(made.length, 2);
+});

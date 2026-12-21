@@ -1,0 +1,144 @@
+// The five shared patterns (moment, person, plan, receipt, sheet), and the frame they sit in.
+import type { ComponentChildren } from 'preact';
+import { signal } from '@preact/signals';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { Avatar, Button, Check, Orb, RoundButton, Source } from './base.tsx';
+import { Glyph, type GlyphName } from './glyphs.tsx';
+
+type Kids = { children?: ComponentChildren };
+/** Opening something is a link when it has an address, a button when it doesn't. */
+const Open = ({ href, onOpen, children }: Kids & { href?: string; onOpen?: () => void }) =>
+  href ? <a class="i-open" href={href}>{children}</a> : onOpen ? <button type="button" class="i-open" onClick={onOpen}>{children}</button> : <b>{children}</b>;
+
+/* 1. moment: one line of a day */
+export interface MomentProps { time: string; dateTime?: string; title: ComponentChildren; detail?: ComponentChildren; source?: string; sealed?: boolean; shared?: boolean; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; past?: boolean }
+export function Moment({ time, dateTime, title, detail, source, sealed, shared, actions, href, onOpen, on, past }: MomentProps) {
+  const from = source && <Source sealed={sealed} shared={shared}>{source}</Source>;
+  return <div class="i-moment" data-past={past || undefined}>{dateTime ? <time dateTime={dateTime}>{time}</time> : <span>{time}</span>}
+    <div class="i-card" data-on={on || undefined}><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}{actions ? <div class="i-acts">{actions}{from}</div> : from}</div></div>;
+}
+/** The line between what has happened and what is next. */
+export const Now = ({ children }: Kids) => <div class="i-now">{children}</div>;
+
+/* 2. person, and the row every list is made of */
+export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean }
+export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{end !== undefined && end !== null && end !== false && <div class="i-li-end">{end}</div>}</div>;
+export const Rows = ({ children }: Kids) => <div class="i-ls">{children}</div>;
+export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group }: { group?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
+  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
+
+/* 3. plan: what Ask proposes. Nothing happens until it's approved. */
+export interface PlanLine { id: string; when?: string; text: ComponentChildren; on: boolean }
+export function Plan({ title = 'Here’s a plan', lines, onApprove, onChange, onToggle, busy, note = 'Nothing happens until you approve.' }: { title?: string; lines: PlanLine[]; onApprove: () => void; onChange: () => void; onToggle?: (id: string, on: boolean) => void; busy?: boolean; note?: ComponentChildren }) {
+  const n = lines.filter((l) => l.on).length;
+  return <div class="i-card i-plan"><b>{title}</b><ol>{lines.map((l) => <li key={l.id} data-off={l.on ? undefined : true}><span>{l.when && <><strong>{l.when}</strong> </>}{l.text}</span>{onToggle && lines.length > 1 && <Check label={`Include: ${l.when ?? ''} ${typeof l.text === 'string' ? l.text : ''}`} on={l.on} onChange={(v) => onToggle(l.id, v)} />}</li>)}</ol>
+    <div class="i-acts"><Button kind="go" onClick={onApprove} disabled={busy || !n}>{lines.length === 1 ? 'Approve' : n === lines.length ? `Approve all ${n}` : `Approve ${n}`}</Button><Button onClick={onChange} disabled={busy}>Change</Button></div><p class="i-note" aria-live="polite">{note}</p></div>;
+}
+
+/* 4. receipt: what was done, and the way back */
+export const Receipt = ({ title, children, onUndo, undone, action, undoLabel = 'Undo' }: Kids & { title: string; onUndo?: () => void; undone?: boolean; action?: ComponentChildren; undoLabel?: string }) =>
+  <div class="i-card" role="status"><b>{undone ? 'Undone' : title}</b>{children && <p>{children}</p>}<div class="i-acts">{onUndo && !undone && <Button onClick={onUndo}>{undoLabel}</Button>}{action}</div></div>;
+interface Toast { id: number; text: string; undo?: () => void; undoLabel?: string }
+const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0;
+/** A receipt that passes: one line, with Undo when there's a way back. It stays while focus or a pointer is on it. */
+export function say(text: string, undo?: () => void, undoLabel = 'Undo') { clearTimeout(toastTimer); toast.value = { id: ++toastId, text, undo, undoLabel }; toastTimer = setTimeout(() => { toast.value = null; }, undo ? 9000 : 5000); }
+export function Toasts() {
+  const t = toast.value, hold = () => clearTimeout(toastTimer), go = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = null; }, 4000); };
+  return <div aria-live="polite">{t && <div class="i-toast" key={t.id} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
+}
+
+/* 5. sheet: one job, over whatever you were doing */
+export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null), id = useId();
+  useEffect(() => { const d = ref.current; if (!d || !open) return; if (!d.open) d.showModal(); return () => { if (d.open) d.close(); }; }, [open]);
+  if (!open) return null;
+  return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}</dialog>;
+}
+
+/** A short list of actions from one button. */
+export interface MenuItem { label: string; glyph?: GlyphName; onPick?: () => void; href?: string; on?: boolean }
+export function Menu({ label, glyph = 'more', items, title }: { label: string; glyph?: GlyphName; items: MenuItem[]; title?: ComponentChildren }) {
+  const [open, set] = useState(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return; const el = box.current!; (el.querySelector('.i-pop [aria-current], .i-pop button, .i-pop a') as HTMLElement | null)?.focus();
+    const away = (e: Event) => { if (!el.contains(e.target as Node)) set(false); }; document.addEventListener('pointerdown', away); return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const shut = () => { set(false); (box.current!.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); };
+  return <div class="i-anchor" ref={box} onKeyDown={(e) => {
+    if (!open) return; if (e.key === 'Escape') { e.stopPropagation(); return shut(); } const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return;
+    e.preventDefault(); const all = [...box.current!.querySelectorAll<HTMLElement>('.i-pop button, .i-pop a')]; all[(all.indexOf(document.activeElement as HTMLElement) + d + all.length) % all.length]?.focus();
+  }}>{title ? <button type="button" class="i-menu-title" aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}><h1>{title}</h1><Glyph name="down" /><span class="i-sr">{label}</span></button> : <RoundButton glyph={glyph} label={label} popup="menu" expanded={open} onClick={() => set(!open)} kind="plain" />}
+    {open && <div class="i-pop" role="menu" style={title ? { insetInlineStart: 0, top: '100%' } : { insetInlineEnd: 0, top: '100%' }}>{items.map((m) => m.href ? <a role="menuitem" key={m.label} href={m.href} aria-current={m.on ? 'page' : undefined} onClick={() => set(false)}>{m.glyph && <Glyph name={m.glyph} />}{m.label}</a> : <button type="button" role="menuitem" key={m.label} aria-current={m.on ? 'true' : undefined} onClick={() => { shut(); m.onPick?.(); }}>{m.glyph && <Glyph name={m.glyph} />}{m.label}</button>)}</div>}</div>;
+}
+
+/* the frame */
+export type Place = 'day' | 'people' | 'library' | 'ask';
+export const places: { id: Place; label: string; href: string }[] = [{ id: 'day', label: 'Day', href: '/' }, { id: 'people', label: 'People', href: '/people' }, { id: 'library', label: 'Library', href: '/library' }, { id: 'ask', label: 'Ask', href: '/ask' }];
+export interface SideLink { label: string; href: string; on?: boolean }
+/** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. `wide` gives a deep app both columns. */
+export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; wide?: boolean; paneTitle?: string }) {
+  // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
+  const covered = useCovered(!!pane && !!paneOpen);
+  // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
+  const close = useRef(onClosePane); close.current = onClosePane;
+  useEffect(() => {
+    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input, textarea, select, [contenteditable]')) close.current?.(); };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, [!!pane, paneOpen]);
+  const group = (name: string, all: SideLink[]) => all.length > 0 && <><small>{name}</small>{all.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>)}</>;
+  return <div class="i-frame" data-wide={wide || undefined} data-solo={!wide && !pane || undefined}>
+    <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings">Settings</a></div></nav>
+    <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main></div>
+    {pane && <section class="i-pane" id="pane" tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
+    <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
+}
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 699.98px)').matches;
+function useCovered(open: boolean) { const [on, set] = useState(phone); useEffect(() => { const m = matchMedia('(max-width: 699.98px)'), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return open && on; }
+/** A place's title: large at the top, a slim bar once it has scrolled away. `sections` turns it into a menu. */
+export function Title({ title, detail, end, sections }: { title: string; detail?: ComponentChildren; end?: ComponentChildren; sections?: MenuItem[] }) {
+  const mark = useRef<HTMLElement>(null), [slim, set] = useState(false);
+  useEffect(() => { if (!mark.current || !('IntersectionObserver' in globalThis)) return; const o = new IntersectionObserver(([e]) => set(!e!.isIntersecting)); o.observe(mark.current); return () => o.disconnect(); }, []);
+  return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{title}</div></div><header class="i-title" ref={mark}><div>{sections ? <Menu label="Sections" title={title} items={sections} /> : <h1>{title}</h1>}{detail && <p>{detail}</p>}</div>{end && <div class="i-title-end">{end}</div>}</header></>;
+}
+/** You: opens settings, from every place. */
+export const You = ({ id, name, src }: { id: string; name: string; src?: string }) => <a class="i-open" href="/settings" aria-label="Settings"><Avatar id={id} name={name} src={src} hue="navy" /></a>;
+
+/** The open item. */
+export const Detail = ({ title, lead, children, actions, from }: Kids & { title: ComponentChildren; lead?: ComponentChildren; actions?: ComponentChildren; from?: ComponentChildren }) =>
+  <article class="i-detail"><header class="i-detail-h"><h2>{title}</h2>{lead && <p>{lead}</p>}</header>{children}{actions && <div class="i-acts">{actions}</div>}{from && <p class="i-note">{from}</p>}</article>;
+export const Facts = ({ items }: { items: [string, ComponentChildren][] }) => <dl class="i-dl">{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+/** Why something is where it is: the rule or person that moved it, with Undo. */
+export const Why = ({ title, children, onUndo }: Kids & { title: string; onUndo?: () => void }) => <div class="i-card"><b>{title}</b>{children && <p>{children}</p>}{onUndo && <div class="i-acts"><Button onClick={onUndo}>Undo</Button></div>}</div>;
+export const Card = ({ title, children, actions, href, onOpen, on }: Kids & { title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
+  <div class="i-card" data-on={on || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
+
+export interface Hour { time: string; temp: number; rain?: boolean; label?: string }
+export const WeatherStrip = ({ hours, label = 'Weather by the hour' }: { hours: Hour[]; label?: string }) => <div class="i-wx" role="list" aria-label={label} tabIndex={0}>{hours.map((h) => <div role="listitem" key={h.time} data-rain={h.rain || undefined}>{h.time}<b>{Math.round(h.temp)}°</b><i />{h.rain && <span class="i-sr">{h.label ?? 'rain'}</span>}</div>)}</div>;
+export type AppId = 'weather' | 'fitness' | 'money' | 'mail' | 'astra' | 'status';
+const appNames: Record<AppId, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra', status: 'Status' };
+export const Apps = ({ show = ['weather', 'fitness', 'money', 'mail'] }: { show?: AppId[] }) => <nav class="i-apps" aria-label="Apps">{show.map((a) => <a href={`/${a}`} key={a}><i style={{ '--app': `var(--app-${a})` }}><Glyph name={a} /></i>{appNames[a]}</a>)}</nav>;
+
+/* messages */
+export const Thread = ({ children, label }: Kids & { label: string }) => <div class="i-thread" role="log" aria-label={label}>{children}</div>;
+export const DayMark = ({ children }: Kids) => <span class="i-day-mark">{children}</span>;
+export const Message = ({ mine, who, children, foot }: Kids & { mine?: boolean; who?: string; foot?: ComponentChildren }) => <div class="i-msg" data-me={mine || undefined}><span class="i-sr">{mine ? 'You' : who}: </span>{children}{foot && <small>{foot}</small>}</div>;
+/** One box that takes words: Ask, a chat, a reply. Enter sends; Shift+Enter makes a line. */
+export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock }: { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean }) {
+  return <form class={dock ? 'i-say i-say-dock' : 'i-say'} onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>{start}<textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}<RoundButton glyph="send" label="Send" type="submit" kind="go" disabled={busy || !value.trim()} /></form>;
+}
+/** Joining and signing in. `actions` sit at the foot. */
+export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
+
+/** A small line or bar chart that says itself in words. `points` are drawn evenly from left to right. */
+export function Chart({ kind = 'line', points, labels, summary, height = 120, tone, min, format = (n) => String(Math.round(n)) }: { kind?: 'line' | 'bar'; points: number[]; labels?: string[]; summary: string; height?: number; tone?: 'ink'; min?: number; format?: (n: number) => string }) {
+  if (!points.length) return null;
+  const W = 600, H = 100, hi = Math.max(...points), lo = Math.min(min ?? (kind === 'bar' ? 0 : Math.min(...points)), hi), span = hi - lo || 1, step = W / points.length;
+  const x = (i: number) => points.length === 1 ? W / 2 : i * W / (points.length - 1), y = (v: number) => H - (v - lo) / span * H;
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p).toFixed(1)}`).join('');
+  return <figure class="i-chart" role="img" aria-label={summary} style={{ '--h': `${height}px` }}><figcaption aria-hidden="true"><span>{format(hi)}</span></figcaption>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true"><path data-part="grid" d={`M0 ${H}H${W}`} />{kind === 'bar' ? points.map((p, i) => <rect key={i} data-part="bar" data-tone={tone} x={(i + .18) * step} width={step * .64} y={y(p)} height={Math.max(0, H - y(p))} />) : <><path data-part="area" d={`${line}L${x(points.length - 1)} ${H}L${x(0)} ${H}Z`} /><path data-part="line" d={line} /></>}</svg>
+    {labels && <figcaption aria-hidden="true">{labels.map((l, i) => <span key={i}>{l}</span>)}</figcaption>}</figure>;
+}
+/** Where a first-generation app is mounted while it moves across. */
+export const Host = ({ inner }: { inner: (el: HTMLElement) => void | (() => void) }) => { const ref = useRef<HTMLDivElement>(null); useEffect(() => inner(ref.current!), []); return <div class="i-host" ref={ref} />; };

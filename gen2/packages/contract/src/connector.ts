@@ -1,0 +1,68 @@
+// One kind of connector, for your apps and everyone else's: how it signs in, what it reads, what it can change,
+// and how to fetch only what changed. From that one file come the connection screen, the permission check, the
+// sync schedule, Day entries, search results and Ask's tools. (connectors/index.ts gives them all to live, as
+// `connectors: Connector[]`, in the order they're shown.)
+import type { Item, ItemData, ItemType, NewItem } from './items.ts';
+
+export type SignIn =
+  | { how: 'none' }
+  /** OAuth 2 with PKCE where the service has it. `id` and `secret` name settings of the live Worker, never the values. */
+  | { how: 'oauth'; authorize: string; token: string; revoke?: string; scopes: string[]; id: string; secret: string; extra?: Record<string, string>; pkce?: boolean }
+  | { how: 'fields'; fields: { id: string; label: string; type: 'text' | 'email' | 'password' | 'url'; hint?: string; /** may be left empty */ optional?: boolean }[] }
+  /** InFlite makes a key; the service sends to /v2/in/{id} with it. */
+  | { how: 'key' };
+export const oauth = (o: Omit<Extract<SignIn, { how: 'oauth' }>, 'how'>): SignIn => ({ how: 'oauth', ...o });
+export const fields = (...f: Extract<SignIn, { how: 'fields' }>['fields']): SignIn => ({ how: 'fields', fields: f });
+export const key = (): SignIn => ({ how: 'key' });
+
+/** One record as a connector gives it: an item without the parts InFlite adds. `ref` is its id at the source, and never changes.
+ *  A field left out of `data` is one the source doesn't hold: what InFlite has there is kept. One it holds, now empty, is given empty or named in `clear`.
+ *  `updated` is the source's own mark or time of the last change: the same one as last time, or as a push answered with, means there's nothing new to write.
+ *  `links` are refs of this connector's own records, or `connector-id:ref` for another's; one that isn't here is left out. They're added to the links it has in InFlite. */
+export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } }[ItemType];
+export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean }
+export interface Change { did: 'made' | 'changed' | 'removed'; item: Item; before?: Item }
+/** What a connector may use. It has no database, no other connector's data and no way to reach the rest of InFlite. */
+export interface Api {
+  /** fetch with this connection's sign-in added and refreshed (an `oauth` one; with `fields`, add your own header); throws SignedOut when the person must sign in again, and TryLater for a 429 or a 503, or when the service can't be reached */
+  fetch(url: string, init?: RequestInit): Promise<Response>;
+  /** the same, read as JSON; an answer that isn't 2xx throws an Error with its `status` */
+  get<T>(url: string, init?: RequestInit): Promise<T>;
+  /** what the person typed, for a connector with fields */
+  fields: Record<string, string>;
+  zone: string; now: Date;
+  /** a first-generation app, asked as this person. The path starts at the site's root: '/api/account/today/…', or with a site before it, 'fitness:/api/fitness/me' (account, chat, weather, fitness or markets) */
+  gen1(path: string, init?: RequestInit): Promise<Response>;
+  /** outbound TLS, for mailboxes. On port 587 it opens in the clear, with `secure` to turn TLS on (STARTTLS), which must come before any sign-in */
+  connect(host: string, port: number): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void>; secure?(): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void> }> }>;
+  /** hands a whole message to the mail service */
+  mail(raw: Uint8Array, at: { uid: string; seen: boolean }): Promise<void>;
+  log(say: string): void;
+}
+export class SignedOut extends Error { constructor(m = 'signed out') { super(m); this.name = 'SignedOut'; } }
+export class TryLater extends Error { seconds: number; constructor(seconds = 300, m = 'try later') { super(m); this.name = 'TryLater'; this.seconds = seconds; } }
+export interface Connector {
+  id: string; name: string; kind: 'inflite' | 'calendar' | 'contacts' | 'mail' | 'rides' | 'health' | 'files' | 'other';
+  /** one line for the Connections page */
+  gives: string;
+  /** the chip on a moment, when `from` isn't given */
+  label?: string;
+  signIn: SignIn; reads: ItemType[]; writes?: ItemType[];
+  /** hosts it may reach; anything else is refused. `*.example.com` is any address under it; `*` is any public one, for an address the person types */
+  hosts: string[];
+  /** minutes between syncs */
+  every?: number;
+  /** set while a service still has to approve InFlite: shown as coming, not connectable */
+  soon?: string;
+  /** who signed in, for the Connections page; also proves the sign-in works */
+  who?(o: { api: Api }): Promise<string>;
+  pull?(o: { since: string | null; api: Api }): Promise<Pull>;
+  /** Makes a change at the source, and answers with its id there (a new one, if moving it changed that; nothing, if the source has no place for it and it stays only in InFlite). Sent twice, it happens once. Throws Refused when it can't be done (its message is for the person), TryLater when it's worth another go. */
+  push?(o: { change: Change; api: Api }): Promise<{ ref: string; updated?: string } | void>;
+  /** a mailbox that can send: hands over one whole message. Everyone it's for is in its headers, Bcc too, which must be taken out before it goes: `envelope` and `smtpSend` in packages/server/src/smtp.ts do both */
+  send?(o: { raw: Uint8Array; api: Api }): Promise<void>;
+  /** something the service sent, for `key` connectors and webhooks */
+  receive?(o: { body: unknown; api: Api }): Promise<Pull>;
+}
+export const connector = (c: Connector): Connector => c;
+export type { NewItem };

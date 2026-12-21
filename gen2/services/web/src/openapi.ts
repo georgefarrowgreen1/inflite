@@ -1,0 +1,46 @@
+// The API's own description, made from the same table it runs on.
+import { ErrorBody, errors, routes, scopes, type RouteName, type RouteSpec } from '@inflite/contract';
+import * as shapes from '@inflite/contract';
+import { z } from 'zod';
+import { ALLOW, TOKEN } from './apps.ts';
+type Json = { [k: string]: unknown };
+
+/** Everything this address serves: nothing that's for the services alone. */
+export const served = (Object.entries(routes) as [RouteName, RouteSpec][]).filter(([, r]) => r.access !== 'internal' && r.path.startsWith('/v2/'));
+
+const NAMED = ['Item', 'NewItem', 'ItemPatch', 'Brief', 'Because', 'Repeat', 'Poll', 'Action', 'Hour', 'Moment', 'DayView', 'Missing', 'ThreadRow', 'Member', 'Space', 'Step', 'Plan', 'Entry', 'Rule', 'Connection', 'Access', 'Me', 'Wrap', 'Sealed', 'MailRow', 'MailMessage', 'Compose'] as const;
+const names = z.registry<{ id: string }>(); for (const n of NAMED) names.add(shapes[n], { id: n });
+/** JSON Schema of a shape as it's sent, or as it's answered, with the shared ones named once in `$defs`. */
+export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json; return x; };
+
+export function openapi(own: string): Json {
+  const all: Json = {};
+  // (what a shape has by default is optional to send and always there in an answer, so the two are named apart. A name given as `id` is the library’s; a property called `id` is a shape)
+  const put = (s: z.ZodType, io: 'input' | 'output') => {
+    const end = io === 'input' ? 'Sent' : '', rename = (x: unknown): unknown => Array.isArray(x) ? x.map(rename) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Json).filter(([k, v]) => !(k === 'additionalProperties' && v === false) && !(k === 'id' && typeof v === 'string')).map(([k, v]) => [k, k === '$ref' && typeof v === 'string' ? v.replace(/^#\/\$defs\/(.+)$/, `#/components/schemas/$1${end}`) : rename(v)])) : x;
+    const { $defs, ...top } = schema(s, io); for (const [k, v] of Object.entries(($defs ?? {}) as Json)) all[k + end] ??= rename(v); return rename(top) as Json;
+  };
+  const fields = (s: z.ZodType | undefined, where: 'path' | 'query') => { if (!s) return []; const j = put(s, 'input') as { properties?: Json; required?: string[] }; return Object.entries(j.properties ?? {}).map(([name, x]) => ({ name, in: where, required: where === 'path' || !!j.required?.includes(name), schema: x })); };
+  const paths: Record<string, Json> = {};
+  for (const [name, r] of served) {
+    const write = r.method !== 'GET', bytes = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } };
+    (paths[r.path] ??= {})[r.method.toLowerCase()] = {
+      operationId: name, summary: r.summary, tags: [r.path.split('/')[2]],
+      parameters: [...fields(r.params, 'path'), ...fields(r.query, 'query'), ...(write ? [{ $ref: '#/components/parameters/Once' }] : [])],
+      ...(r.raw === 'in' ? { requestBody: { required: true, content: bytes } } : r.body ? { requestBody: { required: !r.body.safeParse(undefined).success, content: { 'application/json': { schema: put(r.body, 'input') } } } } : {}),
+      responses: { '200': { description: 'Done', content: r.raw === 'out' ? bytes : { 'application/json': { schema: put(r.output, 'output') } } }, default: { $ref: '#/components/responses/Error' } },
+      security: r.access === 'public' ? [{}, ...(r.scope ? [{ token: [] }, { app: [r.scope] }] : [])] : r.scope ? [{ session: [] }, { token: [] }, { app: [r.scope] }] : [{ session: [] }],
+      ...(r.access === 'fresh' ? { description: 'Needs a passkey confirmed in the last ten minutes.' } : {}), ...(r.limit ? { 'x-limit': r.limit } : {}), ...(r.guests === false ? { 'x-guests': false } : {}),
+    };
+  }
+  return {
+    openapi: '3.1.0', info: { title: 'InFlite', version: '2', description: 'Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version.' },
+    servers: [{ url: own }], paths,
+    components: {
+      schemas: { ...all, ErrorBody: put(ErrorBody, 'output') },
+      parameters: { Once: { name: 'Idempotency-Key', in: 'header', required: false, description: 'A new random value for each change, the same one each time it’s sent again.', schema: { type: 'string', pattern: '^[A-Za-z0-9_.:-]{8,100}$' } } },
+      responses: { Error: { description: `It wasn’t done. The code is one of: ${Object.entries(errors).map(([k, [n]]) => `${k} (${n})`).join(', ')}.`, content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorBody' } } } } },
+      securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: '__Host-inflite' }, token: { type: 'http', scheme: 'bearer', description: 'A personal token, made in Settings.' }, app: { type: 'oauth2', description: `OAuth 2.1 with PKCE. Ask for the resource ${own}/v2.`, flows: { authorizationCode: { authorizationUrl: own + ALLOW, tokenUrl: own + TOKEN, refreshUrl: own + TOKEN, scopes } } } },
+    },
+  };
+}

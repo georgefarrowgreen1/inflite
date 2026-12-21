@@ -1,0 +1,64 @@
+// Gmail, by its own API: the last three months, then what its history says has arrived. It can read and send, and it
+// asks for no more than that, so nothing there can be changed or deleted.
+import { connector, oauth, Refused, type Api, type Pull } from '@inflite/contract';
+import { json } from './lib/json.ts';
+import { BIG, MB, notice } from './lib/letter.ts';
+import { cursorOf, each } from './lib/text.ts';
+import { DAY } from './lib/time.ts';
+
+interface Message { id: string; labelIds?: string[]; sizeEstimate?: number; raw?: string; payload?: { headers?: { name: string; value: string }[] } }
+interface Ids { messages?: { id: string }[]; nextPageToken?: string }
+interface History { history?: { messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string; historyId?: string }
+/** a first reading goes forward a few days at a time (`day`: where it's got to; `last`: the last one read of those days), so that an answer never arrives before what it answers */
+interface Cursor { history?: string; page?: string; todo?: string[]; day?: number; last?: string }
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me', MANY = 25, SPAN = 3 * DAY, MUCH = 10 * MB, NOT = ['DRAFT', 'SPAM', 'TRASH', 'CHAT'];
+const unbase64 = (s: string) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+
+/** Copies them in order, and answers with how many were dealt with before that was enough for one go. */
+async function copy(api: Api, ids: string[]): Promise<number> {
+  const about = await each(ids, 5, async (id) => { const r = await json<Message>(api, `${API}/messages/${id}?format=minimal`, { take: [404] }); return r.status === 404 ? null : r.body; }); let size = 0;
+  for (const [i, m] of about.entries()) {
+    if (!m || m.labelIds?.some((l) => NOT.includes(l))) continue; const big = (m.sizeEstimate ?? 0) * 0.98 > BIG; if (size && size + (m.sizeEstimate ?? 0) > MUCH) return i; size += big ? 0 : m.sizeEstimate ?? 0;
+    const { status, body } = await json<Message>(api, `${API}/messages/${m.id}?format=${big ? 'metadata' : 'raw'}`, { take: [404] }); if (status === 404) continue;
+    const raw = big ? notice(new TextEncoder().encode((body.payload?.headers ?? []).map((h) => `${h.name}: ${h.value.replace(/[\r\n]+[ \t]*/g, ' ')}`).join('\r\n')), m.sizeEstimate!) : body.raw ? unbase64(body.raw) : null;
+    if (raw) await api.mail(raw, { uid: m.id, seen: !m.labelIds?.includes('UNREAD') || !!m.labelIds.includes('SENT') });
+  }
+  return ids.length;
+}
+/** The first reading: a few days at a time, oldest first. */
+async function first(api: Api, c: Cursor): Promise<Pull> {
+  // (where its history had got to before the first was read: what arrives meanwhile is in there)
+  const history = c.history ?? (await json<{ historyId: string }>(api, `${API}/profile`)).body.historyId, day = c.day ?? +api.now - 90 * DAY, end = day + SPAN, last = end >= +api.now, all: string[] = []; let pageToken = '';
+  do { const { body } = await json<Ids>(api, `${API}/messages?maxResults=500&q=${encodeURIComponent(`after:${Math.floor(day / 1000)}${last ? '' : ` before:${Math.floor(end / 1000)}`}`)}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`); all.push(...(body.messages ?? []).map((m) => m.id)); pageToken = body.nextPageToken ?? ''; } while (pageToken);
+  // (it lists the newest first)
+  all.reverse(); const left = all.slice(all.indexOf(c.last ?? '') + 1), now = left.slice(0, MANY), did = await copy(api, now), more = did < left.length;
+  const next: Cursor = more ? { history, day, last: now[did - 1] ?? c.last } : last ? { history } : { history, day: end }; return { items: [], cursor: JSON.stringify(next), ...(more || !last ? { more: true } : {}) };
+}
+
+export default connector({
+  id: 'gmail', name: 'Gmail', kind: 'mail', gives: 'Your Gmail, to read and to send from', soon: 'Coming once Google has reviewed how InFlite handles mail.', label: 'Gmail',
+  signIn: oauth({ authorize: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', revoke: 'https://oauth2.googleapis.com/revoke', scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'], id: 'GOOGLE_ID', secret: 'GOOGLE_SECRET', extra: { access_type: 'offline', prompt: 'consent' } }),
+  reads: ['message'], hosts: ['gmail.googleapis.com'], every: 5,
+  who: async ({ api }) => (await json<{ emailAddress: string }>(api, `${API}/profile`)).body.emailAddress,
+  async pull({ since, api }) {
+    const c = cursorOf<Cursor>(since); if (!c.history || c.day !== undefined) return first(api, c);
+    let { history, page, todo = [] } = c;
+    if (!todo.length) {
+      const { status, body: h } = await json<History>(api, `${API}/history?startHistoryId=${encodeURIComponent(history)}&historyTypes=messageAdded&maxResults=500${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { take: [404] });
+      // (it keeps about a week of history. Past that, it's all looked at again, and mail knows what it already has)
+      if (status === 404) return first(api, {});
+      todo = [...new Set((h.history ?? []).flatMap((x) => x.messagesAdded ?? []).map((x) => x.message.id))]; page = h.nextPageToken; if (!page) history = h.historyId ?? history;
+    }
+    const now = todo.slice(0, MANY), rest = todo.slice(await copy(api, now)), more = !!rest.length || !!page;
+    return { items: [], cursor: JSON.stringify({ history, ...(page ? { page } : {}), ...(rest.length ? { todo: rest } : {}) }), ...(more ? { more } : {}) };
+  },
+  async send({ raw, api }) {
+    // (an answer can be lost after it was sent. Its own id says whether this is a second go)
+    const head = new TextDecoder('latin1').decode(raw.subarray(0, 65536)).split(/\r?\n\r?\n/)[0]!, id = /^message-id[ \t]*:\s*<([^<>\s]+)>/im.exec(head)?.[1];
+    if (id && (await json<Ids>(api, `${API}/messages?q=${encodeURIComponent(`in:sent rfc822msgid:${id}`)}`)).body.messages?.length) return;
+    // (it's sent to everyone in To, Cc and Bcc, and Gmail takes Bcc out of what they get)
+    const r = await api.fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { 'content-type': 'message/rfc822' }, body: raw as Uint8Array<ArrayBuffer> }); await r.body?.cancel();
+    if (r.status === 413) throw new Refused('cannot', 'It’s too big for Gmail. Send fewer files, or share them from Files.');
+    if (r.status >= 400 && r.status < 500) throw new Refused('cannot', 'Gmail wouldn’t send it. Check the addresses.'); if (!r.ok) throw new Refused('cannot', 'InFlite couldn’t confirm it was sent. Look in your Sent folder before you send it again.');
+  },
+});

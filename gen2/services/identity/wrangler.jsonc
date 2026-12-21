@@ -1,0 +1,26 @@
+// Accounts, passkeys, keys and permissions.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-identity",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-identity", "migrations_dir": "migrations" }],
+  // the first generation: only its bridge, functions/_gen2.js, asked with GEN2_KEY
+  "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
+  "vars": { "RP_ID": "inflite.ai", "ORIGINS": "https://2.inflite.ai" },
+  // KEEP_KEY locks first-generation sign-ins at rest: never change it. OWNER_GEN1 is the owner's first-generation account.
+  "secrets": { "required": ["GEN2_KEY", "KEEP_KEY", "OWNER_GEN1"] },
+  "triggers": { "crons": ["17 3 * * *"] },
+
+  // Staging: its own database, keys and passkeys (they're made for its own address, so none of the live ones work there).
+  "env": { "next": {
+    "name": "inflite2-next-identity", "workers_dev": false, "preview_urls": false,
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-identity", "migrations_dir": "migrations" }],
+    "vars": { "RP_ID": "2-next.inflite.ai", "ORIGINS": "https://2-next.inflite.ai" },
+    "secrets": { "required": ["KEEP_KEY"] },
+    "triggers": { "crons": ["17 3 * * *"] }
+  } }
+}

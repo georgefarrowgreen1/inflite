@@ -1,0 +1,36 @@
+// What the front door is given, and what one request carries through it.
+import type { Actor, ParamsOf, QueryOf, BodyOf, RouteName, ServiceBinding } from '@inflite/contract';
+import type { Gen1Env } from '@inflite/server';
+import type { OAuth } from './apps.ts';
+export interface Limiter { limit(o: { key: string }): Promise<{ success: boolean }> }
+export interface Files { fetch(r: Request): Promise<Response> }
+export interface Env extends Gen1Env {
+  IDENTITY: ServiceBinding; CORE: ServiceBinding; MAIL: ServiceBinding; LIVE: ServiceBinding; ROUTES: ServiceBinding;
+  /** the built app, asked for only through here: `run_worker_first` */
+  ASSETS: Files;
+  /** outside apps' sign-ins (the OAuth library's own store) */
+  OAUTH_KV?: KVNamespace;
+  /** the address people type, https://2.inflite.ai: what a request's Origin is held to */
+  ORIGIN?: string;
+  /** every request, by address: at least 600 a minute */
+  RATE?: Limiter;
+  /** a route's own limit, across isolates: the number is the most in a minute each allows */
+  RATE_5?: Limiter; RATE_10?: Limiter; RATE_30?: Limiter; RATE_120?: Limiter;
+  /** lets Gen 1's apps believe what this says of where someone is */
+  HUB_KEY?: string;
+  /** '1' in tests and staging: an answer the contract doesn't describe is refused, not just logged */
+  STRICT?: string;
+  /** the iPhone app, TEAMID.bundle.id, for links that open it */
+  APPLE_APP?: string;
+}
+export interface Input { params: unknown; query: unknown; body: unknown }
+/** A route the front door does some or all of itself: the services' part is asked for with `send`. */
+export type Special = Partial<{ [N in RouteName]: (w: World, actor: Actor, input: { params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N> }) => Promise<unknown> }>;
+/** One request: who sent it from where, and what to put on its answer. */
+export interface World {
+  env: Env; own: string; request: string; ip: string; agent: string; place?: string; key?: string;
+  oauth: OAuth | null; special: Special;
+  cookies: string[]; status: number;
+  /** finish this after answering */
+  wait(p: Promise<unknown>): void;
+}

@@ -1,0 +1,26 @@
+import type { z } from 'zod';
+import type { Actor } from './actor.ts';
+import type { ErrorCode } from './errors.ts';
+import type { RouteName, Routes } from './routes.ts';
+import type { Found } from './connector.ts';
+/** What the front door hands a service. Everything in it has been checked against the contract. */
+export interface Call<N extends RouteName = RouteName> { route: N; actor: Actor | null; params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N>; request: string; key?: string; origin: string; agent?: string; place?: string; raw?: ReadableStream<Uint8Array> | null; /** raw routes: the few of the request's that matter. signin.gen1: `gen1`, the first generation's own sign-in cookie */ headers?: Record<string, string> }
+/** Which spaces changed, so that the front door can tell the live stream. 'me' is spelt acc_…: an account's private space. */
+export interface Touched { space: string; seq?: number; kind?: 'items' | 'mail' | 'connections' | 'account' | 'chat' }
+export type Reply<T = unknown> = { ok: true; body: T; status?: number; touched?: Touched[]; cookie?: string[]; tell?: { account: string; title: string; body?: string; url: string; tag?: string }[] } | { ok: false; error: { code: ErrorCode; message: string; current?: number; field?: string; retry?: number }; cookie?: string[] };
+export interface ServiceBinding { call(c: Call): Promise<Reply>; /** answers that are bytes, and the live stream */ fetch(r: Request): Promise<Response> }
+type Spec<N extends RouteName> = Routes[N];
+export type ParamsOf<N extends RouteName> = Spec<N> extends { params: infer P extends z.ZodType } ? z.output<P> : Record<string, never>;
+export type QueryOf<N extends RouteName> = Spec<N> extends { query: infer P extends z.ZodType } ? z.output<P> : Record<string, never>;
+export type BodyOf<N extends RouteName> = Spec<N> extends { body: infer P extends z.ZodType } ? z.output<P> : undefined;
+export type OutputOf<N extends RouteName> = Spec<N> extends { output: infer P extends z.ZodType } ? z.input<P> : never;
+export type AnswerOf<N extends RouteName> = Spec<N> extends { output: infer P extends z.ZodType } ? z.output<P> : never;
+export type SendParams<N extends RouteName> = Spec<N> extends { params: infer P extends z.ZodType } ? z.input<P> : undefined;
+export type SendQuery<N extends RouteName> = Spec<N> extends { query: infer P extends z.ZodType } ? z.input<P> : undefined;
+export type SendBody<N extends RouteName> = Spec<N> extends { body: infer P extends z.ZodType } ? z.input<P> : undefined;
+/** What mail puts on live's queue (its FOUND binding): items it made from a message, for core to keep; threads that just arrived, for webhooks; and what to tell the person's devices. */
+export interface FoundJob { do: 'found'; account: string; items: Found[]; gone?: string[]; received?: string[]; touched?: Touched[]; tell?: { account: string; title: string; body?: string; url: string; tag?: string }[] }
+/** A message to send through a connected mailbox, on the same queue once it can no longer be taken back: live asks for it with mail.out and answers with mail.sent. */
+export interface SendJob { do: 'send'; account: string; mailbox: string; id: string }
+/** What the live stream says. It never carries content, only that something changed and where to look. */
+export type LiveNote = { t: 'hello'; at: string } | { t: 'changed'; kind: NonNullable<Touched['kind']>; space?: string; seq?: number } | { t: 'signed-out' };

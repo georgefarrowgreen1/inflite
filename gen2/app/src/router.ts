@@ -1,0 +1,135 @@
+// Addresses, and what each one shows. A screen is a list or a page in the middle; an open item is a pane beside it on a
+// wide screen and over it on a phone, where Back always goes to the list it was opened from.
+//
+//   go('/item/itm_1')            also what any <a href> to a place in the app does by itself
+//   go('/library', { replace: true });  back()
+//   at.value                     { path, list, pane?, … }: what's on the screen now
+//   useTitle('Lisbon')           names the browser's tab, once the screen knows better than the table below
+import { signal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
+import type { Place } from '@inflite/ui';
+
+export type ScreenName = 'welcome' | 'day' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'not-found';
+/** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
+export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
+export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
+export interface Where {
+  path: string; list: Shown; pane?: Shown; /** the address of what's in the middle: `path` itself, or the list a pane was opened from */ under: string;
+  place?: Place; /** a deep app: both columns */ wide: boolean; /** no places beside it: joining, and letting something in */ bare: boolean; /** can be seen without signing in */ open: boolean;
+}
+
+interface Way {
+  at: string; screen: ScreenName; title: string; params?: Record<string, string>; place?: Place;
+  /** an open item: the list it belongs beside when it's the first thing opened */ beside?: string;
+  /** always beside its own list, wherever it was opened from */ own?: boolean;
+  wide?: boolean; bare?: boolean; open?: boolean;
+}
+/** `:name` is one part, `*name` is the rest. The first that fits. */
+export const ways: Way[] = [
+  { at: '/', screen: 'day', title: 'Day', place: 'day' }, { at: '/day', screen: 'day', title: 'Day', place: 'day' }, { at: '/day/:date', screen: 'day', title: 'Day', place: 'day' }, { at: '/new', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } }, { at: '/new/:type', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } },
+  { at: '/item/:id', screen: 'item', title: 'Item', beside: '/' },
+  { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/chat/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'chat' } }, { at: '/people/group/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'group' } }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' }, { at: '/people/:id', screen: 'person', title: 'Person', beside: '/people' },
+  { at: '/library', screen: 'library', title: 'Library', place: 'library' }, { at: '/library/folder/:folder', screen: 'library', title: 'Library', place: 'library' }, { at: '/search', screen: 'library', title: 'Search', place: 'library', params: { search: 'yes' } },
+  { at: '/note/:id', screen: 'note', title: 'Note', beside: '/library' }, { at: '/list/:id', screen: 'note', title: 'List', beside: '/library' }, { at: '/file/:id', screen: 'item', title: 'File', beside: '/library' }, { at: '/trip/:id', screen: 'trip', title: 'Trip', beside: '/library' },
+  { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
+  { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
+  { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
+  { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/*rest', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/astra', screen: 'fitness', title: 'Astra', wide: true, params: { rest: 'astra' } },
+  { at: '/money', screen: 'money', title: 'Money', wide: true }, { at: '/money/*rest', screen: 'money', title: 'Money', wide: true },
+  { at: '/mail', screen: 'mail', title: 'Mail', wide: true }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail', wide: true }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
+  { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true },
+  { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
+  { at: '/welcome', screen: 'welcome', title: 'Welcome', bare: true, open: true }, { at: '/join', screen: 'welcome', title: 'Join', bare: true, open: true, params: { step: 'join' } }, { at: '/signin', screen: 'welcome', title: 'Sign in', bare: true, open: true, params: { step: 'signin' } }, { at: '/recover', screen: 'welcome', title: 'Get back in', bare: true, open: true, params: { step: 'recover' } },
+  ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: x === 'terms' ? 'Terms' : x === 'privacy' ? 'Privacy' : x === 'status' ? 'Status' : 'About', bare: true, open: true, params: { page: x } })),
+];
+/** Addresses that are written down elsewhere, or that people guess. */
+export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/alerts': '/', '/add': '/new', '/items': '/library' };
+const ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|assets|hive)(\/|$)/;
+/** Whether this app shows what's there: files and the API aren't screens. */
+export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);
+
+const partsOf = (p: string) => p.split('/').filter(Boolean);
+function fits(way: string, path: string[]): Record<string, string> | null {
+  const w = partsOf(way), out: Record<string, string> = {};
+  for (let i = 0; i < w.length; i++) { const x = w[i]!, p = path[i]; if (x[0] === '*') { if (p === undefined) return null; out[x.slice(1)] = path.slice(i).join('/'); return out; } if (p === undefined) return null; if (x[0] === ':') out[x.slice(1)] = p; else if (x !== p) return null; }
+  return w.length === path.length ? out : null;
+}
+const split = (url: string) => { const u = new URL(url, 'https://in.app'); return { path: u.pathname.replace(/\/+$/, '') || '/', query: Object.fromEntries(u.searchParams), search: u.search }; };
+function find(url: string): { way: Way; shown: Shown } {
+  const { path, query } = split(url); let parts: string[]; try { parts = partsOf(path).map(decodeURIComponent); } catch { parts = ['', '']; }
+  for (const way of ways) { const p = fits(way.at, parts); if (p) return { way, shown: { screen: way.screen, params: { ...p, ...way.params }, query, title: way.title } }; }
+  return { way: { at: '', screen: 'not-found', title: 'Nothing here' }, shown: { screen: 'not-found', params: { path }, query, title: 'Nothing here' } };
+}
+/** What an address shows. `under`: the list that was in the middle when it was opened. */
+export function look(url: string, under?: string): Where {
+  const { way, shown } = find(url), here = { path: url, open: !!way.open, bare: !!way.bare }; if (!way.beside) return { ...here, list: shown, under: url, place: way.place, wide: !!way.wide };
+  const was = under ? find(under).way : null, own = find(way.beside).way.screen;
+  const stays = was && !was.beside && !was.bare && was.at && (way.own ? was.screen === own : was.screen !== 'settings'), base = stays ? under! : way.beside, list = find(base);
+  return { ...here, list: list.shown, pane: shown, under: base, place: list.way.place, wide: !!list.way.wide };
+}
+
+/* ---- in the browser ---- */
+/** `n`: how far along this visit's history; `under`, `list`: the list beneath a pane, and how far along that is, when it's there to go back to. */
+interface Trail { n: number; under?: string; list?: number }
+export const at = signal<Where>(look('/'));
+const trail = (): Trail => { const s = history.state as Partial<Trail> | null; return s && typeof s.n === 'number' ? s as Trail : { n: 0 }; };
+const here = () => location.pathname + location.search;
+interface Scroll { page: number; list: number; pane: number }
+const TOP: Scroll = { page: 0, list: 0, pane: 0 }, scrolls = new Map<number, Scroll>(), boxes = () => ({ list: document.querySelector<HTMLElement>('#main')?.parentElement, pane: document.querySelector<HTMLElement>('#pane') });
+const mark = () => { const b = boxes(); scrolls.set(trail().n, { page: scrollY, list: b.list?.scrollTop ?? 0, pane: b.pane?.scrollTop ?? 0 }); };
+const soon = (go: () => void) => { requestAnimationFrame(() => requestAnimationFrame(go)); };
+/** Puts a screen back where it was. What's in it may still be arriving, so it's tried for a second. */
+function scrollBack(to: Scroll, n: number, tries = 60) {
+  const b = boxes(); if (Math.abs(scrollY - to.page) > 1) scrollTo(0, to.page); if (b.list && b.list.scrollTop !== to.list) b.list.scrollTop = to.list; if (b.pane && b.pane.scrollTop !== to.pane) b.pane.scrollTop = to.pane;
+  const there = Math.abs(scrollY - to.page) <= 1 && (!b.list || Math.abs(b.list.scrollTop - to.list) <= 1); if (!there && tries && trail().n === n) requestAnimationFrame(() => scrollBack(to, n, tries - 1));
+}
+/** Shows an address, and puts focus and scrolling where someone would expect them. */
+function show(next: Where, back?: Scroll) {
+  const was = at.peek(); at.value = next; document.title = titled((next.pane ?? next.list).title); const n = trail().n;
+  const list = was.under !== next.under, pane = was.pane && was.path !== next.path && !next.pane ? 'shut' : next.pane && (was.path !== next.path) ? 'new' : '';
+  soon(() => {
+    if (trail().n !== n) return; const b = boxes();
+    if (back) scrollBack(back, n); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } if (pane === 'new' && b.pane) b.pane.scrollTop = 0; }
+    // (a screen that has put the cursor somewhere itself knows best)
+    const on = document.activeElement; if (on && on !== document.body && on.matches('input, textarea, select, [contenteditable], dialog *')) return;
+    if (pane === 'new') b.pane?.focus({ preventScroll: true });
+    else if (pane === 'shut') (document.querySelector<HTMLElement>(`#main a[href="${CSS.escape(was.path)}"]`) ?? document.querySelector<HTMLElement>('#main'))?.focus({ preventScroll: true });
+    else if (list) document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
+  });
+}
+const titled = (t: string) => `${t} · InFlite`;
+/** Names the browser's tab after what's on the screen, once it's known. */
+export function useTitle(title: string | null | undefined) { useEffect(() => { if (title) document.title = titled(title); }, [title]); }
+
+export function go(to: string, o: { replace?: boolean } = {}): void {
+  const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u.href); return; }
+  const moved = MOVED[u.pathname]; if (moved) return go(moved, { replace: o.replace });
+  const url = u.pathname + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
+  // (the same place again is a way back to the top of it)
+  if (url === here() && u.hash === location.hash && !o.replace) { const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
+  const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath };
+  if (o.replace) history.replaceState(state, '', url + u.hash); else { for (const k of scrolls.keys()) if (k > now.n) scrolls.delete(k); history.pushState(state, '', url + u.hash); }
+  show(next);
+}
+export const back = (): void => { if (trail().n > 0) history.back(); else go('/', { replace: true }); };
+/** Closes the open item: back to its list, the way it was, or to the list it belongs beside when this was the first thing opened. */
+export function closePane(): void { const s = trail(), w = at.peek(); if (!w.pane) return; if (s.list !== undefined && s.list < s.n) history.go(s.list - s.n); else go(w.under, { replace: true }); }
+
+/** Which <a> is a way to somewhere in the app: a plain click on this site's own link. */
+export function linkOf(e: MouseEvent): string | null {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+  const a = (e.target as Element | null)?.closest?.('a'); if (!a || !a.href || a.hasAttribute('download') || (a.target && a.target !== '_self')) return null;
+  const u = new URL(a.href, location.href); return u.origin === location.origin && isPlace(u.pathname) && !(a.getAttribute('href') ?? '').startsWith('#') ? u.pathname + u.search + u.hash : null;
+}
+/** Starts from the address the page was opened at. Once. */
+export function start(): void {
+  history.scrollRestoration = 'manual'; const moved = MOVED[location.pathname], s = trail();
+  if (moved || history.state === null) history.replaceState({ n: s.n, under: s.under } satisfies Trail, '', moved ?? location.href);
+  at.value = look(here(), trail().under); document.title = titled((at.peek().pane ?? at.peek().list).title);
+  document.addEventListener('click', (e) => { const to = linkOf(e); if (to !== null) { e.preventDefault(); go(to); } });
+  addEventListener('popstate', () => { const t = trail(); show(look(here(), t.under), scrolls.get(t.n) ?? TOP); });
+  addEventListener('scroll', mark, { capture: true, passive: true });
+  // (reloaded, or put away by a phone and opened again)
+  addEventListener('pagehide', () => { mark(); try { sessionStorage.setItem('scroll', JSON.stringify([here(), scrolls.get(trail().n)])); } catch { /* storage is off */ } });
+  try { const [path, to] = JSON.parse(sessionStorage.getItem('scroll') ?? '[]') as [string?, Scroll?]; if (path === here() && to) scrollBack(to, trail().n, 240); } catch { /* storage is off */ }
+}

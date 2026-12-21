@@ -1,0 +1,73 @@
+// What live answers. Anything about one account's streams or connections is done inside that account's own object.
+import { Refused, type LiveNote } from '@inflite/contract';
+import { hashText, iso, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
+import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
+import * as hooks from './hooks.ts';
+import { comeBack } from './oauth.ts';
+import { remember, vapid, type Sub } from './push.ts';
+import { TooBig } from './safe.ts';
+import { tellAll } from './tell.ts';
+import { broke, inside, type Deps, type Env } from './types.ts';
+
+const ok = { ok: true } as const, SENT = 10 * 1024 * 1024;
+/** Back on the Connections page, which says how it went: `on` or `not`, and which. */
+const home = (o: Record<string, string>) => new Response(null, { status: 303, headers: { location: `/settings/connections?${new URLSearchParams(o)}`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+async function whole(raw: ReadableStream<Uint8Array> | null, most: number): Promise<string> {
+  if (!raw) return ''; const read = raw.getReader(), text = new TextDecoder(); let out = '', n = 0;
+  for (;;) { const { done, value } = await read.read(); if (done) return out + text.decode(); n += value.byteLength; if (n > most) { read.cancel().catch(() => {}); throw new TooBig(); } out += text.decode(value, { stream: true }); }
+}
+/** JSON or a form, as services send. */
+async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
+  let text: string; try { text = await whole(c.raw, SENT); } catch { throw new Refused('too_big'); }
+  if (/^application\/x-www-form-urlencoded/i.test(c.headers['content-type'] ?? '')) return Object.fromEntries(new URLSearchParams(text));
+  try { return JSON.parse(text); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
+}
+
+export const handlers = (d: Deps): Handlers<'live', Env> => ({
+  'live': async (c) => {
+    if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
+    const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
+    if (r.status !== 101) throw new Refused('signed_out'); return r;
+  },
+  'connections.list': async (c) => ({ connections: await list(c.env, d, c.actor) }),
+  'connections.start': async (c) => { const r = await inside(c.env, c.mine, 'start', c.actor, c.params.id, c.body.fields ?? {}, c.origin); if (r.state === 'on') c.touch(c.mine, 'connections'); return r; },
+  'connections.back': async (c) => {
+    const id = c.params.id;
+    try {
+      const s = await comeBack(c.env, c.mine, id, c.query.state, d.now()); if (!s) return home({ not: id, why: 'late' });
+      if (c.query.error || !c.query.code) return home({ not: id, why: c.query.error === 'access_denied' ? 'no' : 'failed' });
+      await inside(c.env, c.mine, 'back', c.actor, id, c.query.code, s.verifier, s.back); return home({ on: id });
+    } catch (e) { if (!(e instanceof Refused)) broke('back', e, { connector: id.slice(0, 40) }); return home({ not: id, why: e instanceof Refused && e.code === 'source_down' ? 'down' : 'failed' }); }
+  },
+  'connections.set': async (c) => {
+    await inside(c.env, c.mine, 'set', c.params.id, c.body); return { connection: view(c.env, connectorOf(d, c.params.id), await rowOf(c.env, c.mine, c.params.id)) };
+  },
+  'connections.end': async (c) => { await inside(c.env, c.mine, 'stop', c.params.id, !!c.query.keep); return ok; },
+  'connections.log': async (c) => { const x = connectorOf(d, c.params.id); if (!offered(x, c.actor, await rowOf(c.env, c.mine, x.id) ?? undefined)) throw new Refused('not_found'); return { log: await readLog(c.env, c.mine, x.id) }; },
+  'connections.send': async (c) => {
+    // (the key says whose it is. A wrong one and a connection that isn't there answer alike)
+    const key = /^Bearer\s+(ifk_[\w-]{20,100})$/i.exec(c.headers.authorization ?? '')?.[1], row = key ? await c.env.DB.prepare('SELECT account FROM connections WHERE key_hash = ?1 AND id = ?2').bind(await hashText(key), c.params.id).first<{ account: string }>() : null;
+    if (!row) throw new Refused('signed_out', 'That key isn’t right. Make a new one in InFlite’s settings, under Connections.');
+    await inside(c.env, row.account, 'receive', c.params.id, await sent(c)); return ok;
+  },
+
+  'hooks.list': async (c) => ({ hooks: await hooks.list(c.env, c.mine) }),
+  'hooks.make': (c) => hooks.make(c.env, d, c.mine, c.body.url, c.body.events),
+  'hooks.remove': async (c) => { if (!(await c.env.DB.prepare('DELETE FROM hooks WHERE id = ?1 AND account = ?2').bind(c.params.id, c.mine).run()).meta.changes) throw new Refused('not_found'); return ok; },
+
+  'push.key': async (c) => ({ key: (await vapid(c.env)).pub }),
+  'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return ok; },
+  'push.off': async (c) => { await c.env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(await hashText(c.body.endpoint), c.mine).run(); await inside(c.env, c.mine, 'devices'); return ok; },
+
+  'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell, { now: d.now() }); return ok; },
+  'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
+  'live.end': async (c) => { await inside(c.env, c.mine, 'end', c.body.access); return ok; },
+  'live.remove': async (c) => { await inside(c.env, c.mine, 'remove'); return ok; },
+  'live.export': async (c) => {
+    const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');
+    return {
+      connections: await Promise.all(connections.map(async (x) => ({ ...x, log: await readLog(c.env, c.mine, x.id) }))), webhooks: await hooks.list(c.env, c.mine),
+      notifications: await Promise.all(devices.map(async (v) => ({ device: v.name, service: new URL((JSON.parse(await reveal(c.env.KEEP_KEY, 'push', c.mine, v.sub)) as Sub).endpoint).hostname, since: iso(v.made) }))),
+    };
+  },
+});

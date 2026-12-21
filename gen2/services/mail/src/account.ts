@@ -1,0 +1,73 @@
+// Everything mail holds about someone: written out for them, or gone for good.
+import { Refused } from '@inflite/contract';
+import { b64u, iso } from '@inflite/server';
+import { nameHash, plainOf } from './receive.ts';
+import { filesOf, rethread } from './store.ts';
+import { binned, bodyOf, broke, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
+
+const enc = new TextEncoder(), plain64 = (b: Uint8Array) => { const s = b64u(b).replaceAll('-', '+').replaceAll('_', '/'); return s + '='.repeat((4 - s.length % 4) % 4); };
+/** How much is read from storage for one answer: one request can only ask for so many things. */
+const READS = 3000, PAGE = 100;
+const TABLES = { mailboxes: 'id, address, name, state', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, ref, number', bills: 'id, message, kind, payee, category, amount, due, per' };
+
+/** As JSON, written as it's read, so that however much there is only a little is ever held at once. */
+export async function exported(env: Env, account: string, cursor: string | undefined, wait: (p: Promise<unknown>) => void): Promise<Response> {
+  if (cursor && !/^[\w-]{1,100}$/.test(cursor)) throw new Refused('bad_request');
+  const first = cursor ? null : await env.DB.batch([env.DB.prepare('SELECT address, at FROM addresses WHERE account = ?1').bind(account), ...Object.entries(TABLES).map(([t, cols]) => env.DB.prepare(`SELECT ${cols} FROM ${t} WHERE account = ?1`).bind(account))]);
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>(), w = writable.getWriter(), put = (s: string) => w.write(enc.encode(s));
+  wait((async () => {
+    try {
+      await put('{'); if (first) { await put(`"addresses":${JSON.stringify(first[0]!.results)}`); for (const [i, t] of Object.keys(TABLES).entries()) await put(`,${JSON.stringify(t)}:${JSON.stringify(first[i + 1]!.results)}`); await put(','); }
+      await put('"messages":['); let from = cursor ?? '', reads = 0, some = false, next: string | null = null;
+      for (;;) {
+        const { results } = await env.DB.prepare('SELECT m.*, t.box FROM messages m LEFT JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.id > ?2 ORDER BY m.id LIMIT ?3').bind(account, from, PAGE).all<Row & { box: string | null }>(), files = await filesOf(env.DB, account, results.map((m) => m.id));
+        for (const m of results) { await put(some ? ',' : ''); await one(env, m, files.get(m.id)!, put); some = true; from = m.id; reads += 2 + files.get(m.id)!.length; if (reads >= READS) break; }
+        if (reads >= READS) { next = from; break; } if (results.length < PAGE) break;
+      }
+      await put(`],"next":${JSON.stringify(next)}}`); await w.close();
+    } catch (e) { broke('export', e); await w.abort(e).catch(() => {}); }
+  })());
+  return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
+async function one(env: Env, m: Row & { box: string | null }, files: FileRow[], put: (s: string) => Promise<void>) {
+  const b = await bodyOf(env, m), people = (s: string) => parsed<Who[]>(s, []);
+  await put(JSON.stringify({ id: m.id, thread: m.thread, box: m.state === 'draft' ? 'drafts' : m.box, state: m.state, mailbox: m.mailbox, at: iso(m.at), from: { name: m.from_name, address: m.from_address }, to: people(m.to_json), cc: people(m.cc_json), bcc: people(m.bcc_json), subject: m.subject, unread: !!m.unread, found: parsed<Chip[]>(m.found, []), text: b.written?.text ?? b.text, html: b.written ? b.written.html ?? null : b.html || null }).slice(0, -1));
+  // (as it came, it has its files in it already)
+  const raw = m.raw ? await env.MAIL.get(keyOf.raw(m.account, m.id)) : null; await put(',"files":[');
+  for (const [i, f] of files.entries()) { await put(`${i ? ',' : ''}${JSON.stringify({ name: f.name, type: f.mime, size: f.size }).slice(0, -1)}`); if (!raw) await contents(await env.MAIL.get(f.key), put); await put('}'); }
+  await put(']'); if (raw) { await put(',"original":'); await contents(raw, put, false); } await put('}');
+}
+/** Bytes as base64, a piece at a time. */
+async function contents(o: R2ObjectBody | null, put: (s: string) => Promise<void>, named = true) {
+  if (!o) { if (!named) await put('null'); return; } await put(named ? ',"content":"' : '"'); let left = new Uint8Array(); const read = o.body.getReader();
+  for (;;) { const { done, value } = await read.read(); if (done) break; const all = new Uint8Array(left.length + value.length); all.set(left); all.set(value, left.length); const n = all.length - all.length % 3; if (n) await put(plain64(all.subarray(0, n))); left = all.slice(n); }
+  await put(`${plain64(left)}"`);
+}
+
+/** Messages and all that's theirs, a few hundred at a time until none are left. */
+export async function dropped(env: Env, account: string, where: string, ...v: string[]) {
+  const db = env.DB; for (;;) {
+    const { results } = await db.prepare(`SELECT id, thread, body, raw FROM messages WHERE account = ?1 AND ${where} LIMIT 200`).bind(account, ...v).all<Pick<Row, 'id' | 'thread' | 'body' | 'raw'>>(); if (!results.length) return;
+    const files = await filesOf(db, account, results.map((m) => m.id)), ids = JSON.stringify(results.map((m) => m.id)), those = '(SELECT value FROM json_each(?2))';
+    // (what's stored goes first: stopped halfway, the rows are still here to say what's left)
+    await binned(env, results.flatMap((m) => [m.body, m.raw ? keyOf.raw(account, m.id) : null, ...files.get(m.id)!.map((f) => f.key)]));
+    await db.batch([db.prepare(`DELETE FROM words WHERE rowid IN (SELECT word FROM messages WHERE account = ?1 AND id IN ${those})`).bind(account, ids), db.prepare(`DELETE FROM files WHERE account = ?1 AND message IN ${those}`).bind(account, ids), db.prepare(`DELETE FROM messages WHERE account = ?1 AND id IN ${those}`).bind(account, ids)]);
+    const threads = [...new Set(results.map((m) => m.thread))]; for (let i = 0; i < threads.length; i += 40) await db.batch(threads.slice(i, i + 40).flatMap((t) => rethread(db, account, t)));
+  }
+}
+/** What was found in messages that have gone goes too. */
+const orphans = (db: D1Database, account: string, ids?: string) => ['bookings', 'occasions', 'parcels', 'bills'].map((t) => ids ? db.prepare(`DELETE FROM ${t} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND mailbox = ?2)`).bind(account, ids) : db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account));
+/** A connected mailbox, and what came by it. What was being written stays, to be sent from another address. */
+export async function unboxed(env: Env, account: string, mailbox: string): Promise<void> {
+  const db = env.DB; if (mailbox === 'inflite' || mailbox === 'gen1') throw new Refused('not_found');
+  await db.batch([db.prepare('DELETE FROM mailboxes WHERE account = ?1 AND id = ?2').bind(account, mailbox), ...orphans(db, account, mailbox), db.prepare("UPDATE messages SET state = 'failed', problem = 'That mailbox isn’t connected any more.', leaves = NULL WHERE account = ?1 AND mailbox = ?2 AND state = 'sending'").bind(account, mailbox), db.prepare("UPDATE messages SET mailbox = '', from_address = '' WHERE account = ?1 AND mailbox = ?2 AND state IN ('draft', 'failed')").bind(account, mailbox)]);
+  await dropped(env, account, 'mailbox = ?2', mailbox);
+}
+export async function removed(env: Env, account: string): Promise<void> {
+  const db = env.DB, address = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(account).first<string>('address');
+  // (first, so that nothing more comes in while the rest goes. The name is never given to anyone else)
+  await db.batch([...(address ? [db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(await nameHash(plainOf(address.split('@')[0]!)), Date.now())] : []), db.prepare('DELETE FROM addresses WHERE account = ?1').bind(account), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
+  await dropped(env, account, '1 = 1');
+  for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
+  await db.batch([...orphans(db, account), ...['threads', 'files', 'unwanted', 'told', 'accounts', 'once'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
+}

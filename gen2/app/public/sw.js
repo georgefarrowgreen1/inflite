@@ -1,0 +1,51 @@
+// Keeps the app itself on this device, so it opens at once and with no connection, and shows notifications. It never
+// keeps anything of anyone's: what a person has is in the page's own store, and goes when they sign out.
+// tools/build.mjs fills in the version and the list of files.
+const VERSION = '__VERSION__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
+const wanted = new Set(FILES), ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|hive)(\/|$)/;
+
+self.addEventListener('install', (e) => e.waitUntil((async () => {
+  const cache = await caches.open(NAME);
+  await Promise.all(FILES.map(async (f) => {
+    // (a file whose name has its content in it hasn't changed since the last version kept it)
+    const had = /-[A-Z2-7]{8}\.\w+$/.test(f) && await caches.match(f); if (had) return cache.put(f, had);
+    const r = await fetch(f, { cache: 'no-cache', credentials: 'same-origin' }); if (r.status !== 200 || r.redirected) throw new Error('not all there'); await cache.put(f, r);
+  }));
+  if (!self.registration.active) await self.skipWaiting();
+})()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  // (the one before stays: another tab may still be running it, and want a screen it hasn't opened yet)
+  const old = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== NAME); await Promise.all(old.slice(0, -1).map((k) => caches.delete(k))); await self.clients.claim();
+})()));
+self.addEventListener('message', (e) => { if (e.data?.t === 'now') self.skipWaiting(); });
+
+/** The same page can come with newer rules about what it may do. A different page waits for its own version. */
+async function fresher(cache, had) { try { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); if (r.status === 200 && await r.clone().text() === await had.text()) await cache.put('/', r); } catch { /* no connection */ } }
+self.addEventListener('fetch', (e) => {
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
+  if (r.mode === 'navigate') {
+    if (/\.\w{1,12}$/.test(u.pathname)) return;
+    e.respondWith((async () => { const cache = await caches.open(NAME), had = await cache.match('/'); if (!had) return fetch(r); e.waitUntil(fresher(cache, had.clone())); return had; })()); return;
+  }
+  if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetch(r))());
+});
+
+/** Only ever somewhere in InFlite, whatever a notification says. */
+const inside = (url) => { try { const u = new URL(url ?? '/', location.origin); return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/'; } catch { return '/'; } };
+self.addEventListener('push', (e) => {
+  let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
+  // (a browser wants something shown for every push)
+  e.waitUntil(self.registration.showNotification(String(m.title || 'InFlite'), { body: m.body ? String(m.body) : undefined, tag: m.tag ? String(m.tag) : undefined, icon: '/icon-192.png', data: { url: inside(m.url) } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const url = inside(e.notification.data?.url);
+  e.waitUntil((async () => {
+    const [page] = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).sort((a, b) => Number(b.focused) - Number(a.focused));
+    if (!page) return self.clients.openWindow(url); page.postMessage({ t: 'go', url }); return page.focus().catch(() => self.clients.openWindow(url));
+  })());
+});
+self.addEventListener('pushsubscriptionchange', (e) => e.waitUntil((async () => {
+  const options = e.oldSubscription?.options; if (!options) return;
+  const s = (e.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey })).toJSON();
+  await fetch('/v2/push', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, device: 'A device that changed its address' }) });
+})()));

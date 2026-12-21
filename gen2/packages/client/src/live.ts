@@ -1,0 +1,24 @@
+// The live stream: one WebSocket that says something changed and where, never what. While it's down the store looks
+// for itself now and then, and once it's back it catches up, since anything may have been missed.
+import type { LiveNote } from '@inflite/contract';
+export interface LiveDeps {
+  open(): WebSocket; heard(n: LiveNote): void; catchUp(): void;
+  /** the page is on the screen, someone is signed in, and there's a connection */
+  wanted(): boolean;
+}
+export const POLL = 60e3, QUIET = 90e3;
+export function live(d: LiveDeps) {
+  let ws: WebSocket | null = null, tries = 0, timer: ReturnType<typeof setTimeout> | undefined, poll: ReturnType<typeof setInterval> | undefined, beat: ReturnType<typeof setInterval> | undefined, last = 0, been = false;
+  const drop = () => { clearInterval(beat); const w = ws; ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* never opened */ } } };
+  function lost() { drop(); if (!d.wanted()) return; clearTimeout(timer); timer = setTimeout(start, Math.min(60e3, 1000 * 2 ** Math.min(tries++, 6)) * (.5 + Math.random() / 2)); poll ??= setInterval(() => { if (d.wanted()) d.catchUp(); }, POLL); }
+  function start() {
+    clearTimeout(timer); if (ws || !d.wanted()) return;
+    let w: WebSocket; try { w = d.open(); } catch { return lost(); } ws = w; last = Date.now();
+    w.onopen = () => { tries = 0; last = Date.now(); clearInterval(poll); poll = undefined; if (been) d.catchUp(); been = true;
+      // (a network that has gone quietly never says so: ask, and give up on it when nothing comes back)
+      beat = setInterval(() => { if (Date.now() - last > QUIET) return lost(); try { w.send('ping'); } catch { lost(); } }, QUIET / 3); };
+    w.onmessage = (e) => { last = Date.now(); if (typeof e.data !== 'string' || e.data === 'pong') return; try { d.heard(JSON.parse(e.data) as LiveNote); } catch { /* not a note */ } };
+    w.onclose = w.onerror = lost;
+  }
+  return { start, /** closes it until `start` */ stop() { clearTimeout(timer); clearInterval(poll); poll = undefined; drop(); }, get open() { return ws?.readyState === 1; } };
+}

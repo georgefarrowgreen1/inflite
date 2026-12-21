@@ -1,0 +1,88 @@
+// Every change, who made it and why, and the way back. Undo writes what was there before, as a change of its own, if
+// nothing has changed since; otherwise it says why it can't.
+import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
+import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
+import type { Ctx, Env } from './env.ts';
+import { count } from './views/say.ts';
+import { quoted } from './words.ts';
+import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, restore, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+
+type Core = Handlers<'core', Env>;
+type Kept = Entry & { undone: number | null };
+type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
+/** How long a change can be taken back. After that, what was there before is forgotten (tidy). */
+export const KEPT = 30 * 864e5;
+/** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments. */
+const many = (e: Kept) => e.did === 'said' && e.after !== null;
+/** Why this can't be undone, or null when it can. `row` is the item as it is now. */
+function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number): string | null {
+  if (!many(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
+  if (e.at < now - KEPT) return 'It was too long ago.';
+  if (many(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
+  if (e.by === 'connector' && e.did === 'made') return 'It came from another service. Remove it instead.';
+  if (e.did !== 'made' && !e.before) return 'What was there before wasn’t kept.';
+  if (!row) return 'It isn’t here any more.';
+  if (!mine(row.space)) return 'You can’t change it where it is now.';
+  if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
+  if (e.did === 'removed') return row.deleted !== null ? null : 'It’s been put back already.';
+  if (row.deleted !== null) return 'It’s been removed since.';
+  // (a source repeating what it was told isn't a change)
+  if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
+  if (row.readonly) return 'It comes from somewhere that doesn’t take changes.';
+  return null;
+}
+async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Promise<Shown[]> {
+  if (!all.length) return [];
+  const rows = await findAll(db, all.flatMap((e) => e.item ? [e.item] : []));
+  const { results } = await db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
+  return all.map((e) => {
+    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now);
+    return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.who, ...(e.why ? { why: e.why } : {}), say: e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
+  });
+}
+const typeOf = (e: Kept): ItemType | null => { const r = e.after ?? e.before; return r ? (JSON.parse(r) as Row).type : null; };
+const readable = (actor: Actor, e: Kept) => { const t = typeOf(e); return actor.scopes === '*' || (t !== null && mayRead(actor, t)); };
+export async function history(db: D1Database, actor: Actor, item: string, now: Date, limit = 20): Promise<Shown[]> {
+  const { results } = await db.prepare(`SELECT * FROM journal WHERE item = ?1 AND space IN (SELECT value FROM json_each(?2)) ORDER BY at DESC, rowid DESC LIMIT ?3`).bind(item, JSON.stringify(await visible(db, actor)), limit).all<Kept>();
+  return shown(db, actor, results, +now);
+}
+/** Takes back what was made together. Anything that's been changed or shared since was meant to stay. */
+async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null }> {
+  const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+  const reason = stopped(e, undefined, (s) => s === me, +c.now); if (reason) throw new Refused('cannot', reason);
+  const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND version = 1", binds: [me, type, e.at], keep: false, now: +c.now });
+  await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, `Took back ${count(r.count, 'payment')} read from a statement`, 'you', c.actor.name), undoes: e.id }])]);
+  c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null };
+}
+/** Undoes one entry. Throws `cannot`, with the reason, if it can't be done. */
+export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: Shown; item: Item | null }> {
+  const db = c.env.DB, e = await db.prepare('SELECT * FROM journal WHERE id = ?1').bind(id).first<Kept>();
+  if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
+  if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
+  if (many(e)) return takeBack(c, e);
+  const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
+  for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
+  const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now); if (reason) throw new Refused('cannot', reason);
+  const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
+  let done;
+  if (e.did === 'made') done = await erase(c, now, why, e.id);
+  else if (e.did === 'removed') done = await restore(c, before!, now, e.id);
+  else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
+  else done = await write(c, now, { ...before!, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
+  await db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now).run();
+  const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now);
+  return { entry: entry!, item: done.row.deleted === null ? done.item : null };
+}
+/** An entry about no one item: "Google Calendar added 212 things". */
+export const said = (c: Ctx, space: string, say: string, by: Entry['by'], who: string): Entry => ({ id: `jrn_${crypto.randomUUID().replaceAll('-', '')}`, at: +c.now, account: c.actor.account, space, item: null, by, who, why: null, say, did: 'said', before: null, after: null, version: null, plan: null, undoes: null });
+
+export const journal: Pick<Core, 'journal.list' | 'journal.undo'> = {
+  async 'journal.list'(c) {
+    const { item, space, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor);
+    const { results } = await db.prepare(`SELECT *, rowid AS n FROM journal WHERE space IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR item = ?2) AND (?3 IS NULL OR at < ?3 OR (at = ?3 AND rowid < ?4)) ORDER BY at DESC, rowid DESC LIMIT ?5`)
+      .bind(JSON.stringify(await visible(db, c.actor, space)), item ?? null, at?.[0] ?? null, at?.[1] ?? null, limit + 1).all<Kept & { n: number }>();
+    const page = results.slice(0, limit), last = page.at(-1);
+    return { entries: await shown(db, c.actor, page, +c.now), next: results.length > limit && last ? cursorOf(last.at, last.n) : null };
+  },
+  async 'journal.undo'(c) { return undo(c, c.params.id); },
+};

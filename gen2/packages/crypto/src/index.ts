@@ -1,0 +1,10 @@
+// Only your devices can open it. Everything the server mustn't read is locked and opened here, in browsers, Workers and
+// Node alike, on Web Crypto. docs/keys.md describes every format, and what a caller has to check for itself.
+export { LockError, type LockCode } from './bytes.ts';
+export { PRF_SALT, newAccountKey, openPasskey, openRecovery, openTo, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Wrap } from './wraps.ts';
+export { newRecoveryKey, recoveryHint, recoveryProof } from './recovery.ts';
+export { checkOpened, lockChat, lockSecret, newKeys, openKeys, openSecret, proveOpened, type Opened, type Sealed, type SecretName } from './keys.ts';
+export { oneTimePair, type PrivateJwk, type PublicJwk } from './pairs.ts';
+export { lockNote, openNote, type Note } from './notes.ts';
+export { askWords, twoWords } from './words.ts';
+export { gen1, type Vault } from './gen1.ts';

@@ -1,0 +1,74 @@
+/* InFlite 2 design tokens. The only place a colour, a text size, a radius or a breakpoint is written down.
+   Seven text sizes, three widths (phone < 700px, middle < 1080px, wide), one set of colours by meaning.
+   tools/lint-design.mjs fails the build if anything outside packages/ui names a literal. */
+:root {
+  color-scheme: light dark;
+  /* ground: the calm page; surface: what content sits on; sunk: behind the ground (sidebar, quiet buttons) */
+  --ground: light-dark(#f3f1ee, #0d1020);
+  --surface: light-dark(#ffffff, #1d2240);
+  --sunk: light-dark(#eae8e3, #151930);
+  --quiet: light-dark(#f0f0ec, #2b3154);
+  --btn: light-dark(#e6e4de, #262c4e);
+  --chip: light-dark(#f1f1ee, #2a3052);
+  --ink: light-dark(#171a18, #eef0f7);
+  --mut: light-dark(#5d6460, #a9afc6);
+  --line: light-dark(#e6e5e1, #2b3050);
+  --hair: light-dark(#eeeeea, #2a2f50);
+  --navy: #141938;
+  --on-navy: #ffffff;
+  --on-navy-mut: #c6cbe4;
+  --lime: #b0e52f;
+  --on-lime: #10150d;
+  --lime-tint: light-dark(#eef7d6, #34431c);
+  --me: light-dark(#171a18, #eef0f7);
+  --on-me: light-dark(#ffffff, #10132a);
+  --link: light-dark(#2b55c4, #9db9ff);
+  --focus: #5a8bff;
+  --rain: light-dark(#2f7bd6, #6ba6ef);
+  --dry: light-dark(#e4e4e0, #3a4066);
+  --bad: light-dark(#b3261e, #ffb4ab);
+  --bad-tint: light-dark(#fbe9e7, #4a1f22);
+  --good: light-dark(#1f7a3a, #8fdc9f);
+  --warn: light-dark(#8a5a00, #f3c969);
+  --scrim: #0a0c1899;
+  --shade: 0 8px 24px -12px #00000055;
+  --lift: 0 24px 60px -24px #00000080;
+
+  /* people and apps: white text and glyphs pass 3:1 on every one at 14px bold or larger */
+  --hue-navy: #2e3a70; --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
+  --hue-violet: #5a4fe0; --hue-amber: #a86f00; --hue-slate: #6b7180; --hue-green: #177f47;
+  --app-weather: linear-gradient(#5aa9ff, #2b69de);
+  --app-fitness: linear-gradient(#ff8f62, #ef5236);
+  --app-money: linear-gradient(#4bd487, #199a55);
+  --app-mail: linear-gradient(#4fdcd0, #119a95);
+  --app-astra: linear-gradient(#9a8cff, #5a4fe0);
+  --app-status: linear-gradient(#6a78b8, #2e3a70);
+
+  /* seven sizes, in rem so they follow the device's text-size setting */
+  --t1: .8125rem;  /* 13: chips, times beside a row, dock labels */
+  --t2: .875rem;   /* 14: the second line of anything */
+  --t3: .9375rem;  /* 15: the first line of anything; the default */
+  --t4: 1.0625rem; /* 17: reading text, small headings */
+  --t5: 1.3125rem; /* 21: a panel's title */
+  --t6: 1.6875rem; /* 27: a place's title */
+  --t7: 2.5rem;    /* 40: one figure on a screen, the welcome */
+  --bold: 650;
+
+  /* spaces: a 4px step */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 28px; --s7: 40px;
+  /* corners */
+  --r-tile: 15px; --r-field: 14px; --r-card: 20px; --r-sheet: 28px; --r-dock: 30px; --r-pill: 99px;
+  --tap: 44px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --quick: .18s; --calm: .32s;
+  --font: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* iOS: the reader's own text size */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) { :root { font: -apple-system-body; } }
+@media (prefers-contrast: more) {
+  :root { --mut: light-dark(#3c423e, #d3d8ea); --line: light-dark(#8b908c, #7f88b5); --hair: light-dark(#b9bdb9, #5f6897); }
+}
+@media (prefers-reduced-motion: reduce) { :root { --quick: 0s; --calm: 0s; } }

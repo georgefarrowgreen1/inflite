@@ -1,0 +1,46 @@
+// The checks catch what they're for, and let through what's allowed.
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports } from '../lint-walls.mjs';
+
+const screen = (text: string) => lint({ 'app/src/screens/day.tsx': text });
+test('a look outside packages/ui is found, and named by its line', () => {
+  for (const [bad, what] of [
+    ["const a = 1;\nconst c = '#1a2b3c';", 'a colour'], ["go('x', 'rgb(0 0 0 / 20%)')", 'a colour'], ["const w = '12px';", 'a size'], ["matchMedia('(min-width: 60rem)')", 'a size'], ["x('font-size: big')", 'type'],
+    ['<div style={{ a: 1 }}>', 'style='], ['<div class="x">', 'class='], ['<p className={x}>', 'class='], ['<style>{x}</style>', '<style>'], ["el.style.color = 'red'", 'by hand'], ['el.classList.add(x)', 'by hand'],
+    ['<button onClick={f}>Go</button>', 'raw control'], ['<input />', 'raw control'], ['<select>', 'raw control'], ['<textarea/>', 'raw control'], ['<dialog open>', 'raw control'], ['<svg viewBox="0 0 1 1"/>', 'raw control'], ["h('button', {})", '<button>'], ["import './day.css';", 'a stylesheet'],
+  ] as const) { const f = screen(bad); assert.ok(f.some((x) => x.includes(what)), `${bad} → ${f}`); }
+  assert.match(screen("const a = 1;\nconst c = '#1a2b3c';")[0]!, /^app\/src\/screens\/day\.tsx:2: /);
+  assert.equal(lint({ 'app/src/x.css': '', 'services/web/src/y.css': '' }).length, 2);
+  assert.ok(lint({ 'app/public/index.html': '<p style="color:red">' }).length);
+});
+test('what a screen really says is let through', () => {
+  for (const good of ["go('/join#code')", "<a href='#pane'>", "// a colour like '#fff', 12px, <button>", "/* <style> */ const style = pick();", "<Button tone=\"go\">5 km</Button>", "new Intl.NumberFormat('en-GB', { style: 'currency' })", "const why = 'It’s 20 km away'", "location.hash === '#invite'", "<Input label=\"Name\" />"]) assert.deepEqual(screen(good), [], good);
+});
+
+const at = (name: string, text: string) => lintImports({ [name]: text });
+test('a part can’t reach into another', () => {
+  for (const [name, text] of [
+    ['app/src/data.ts', "import { routes } from '@inflite/contract';"], ['app/src/a.ts', "import { type Item, routes } from '@inflite/contract';"], ['app/src/a.ts', "const x = await import('@inflite/contract');"], ['app/src/a.ts', "import { z } from 'zod';"], ['app/src/a.ts', "import x from '../../services/core/src/day.ts';"],
+    ['services/core/src/a.ts', "import x from '../../mail/src/store.ts';"], ['services/core/src/a.ts', "import { env } from 'cloudflare:workers';"], ['services/core/src/a.ts', "import { x } from '@inflite/connectors';"], ['services/core/src/a.ts', "import { readFileSync } from 'node:fs';"], ['services/core/src/a.ts', "import { x } from '@inflite/server/testing.ts';"],
+    ['services/live/src/a.ts', "import x from '../../../../email/src/read.js';"], ['services/web/src/a.ts', 'const a = 1; import b from "@inflite/ui";'], ['packages/ui/src/a.tsx', "import { call } from '@inflite/client';"], ['packages/contract/src/a.ts', "export * from '@inflite/server';"], ['packages/client/src/a.ts', "import './x';"], ['services/web/src/a.ts', "import { x } from '@inflite/core';"],
+  ] as const) assert.equal(at(name, text).length, 1, `${name}: ${text} → ${at(name, text)}`);
+  for (const [name, text] of [
+    ['app/src/a.ts', "import type { Item } from '@inflite/contract';\nimport { type Me } from '@inflite/contract';\nlet a: import('@inflite/contract').Item;"], ['app/src/a.ts', "// import x from 'zod'\nconst a = await import('./session.ts');"], ['services/core/src/index.ts', "import { env } from 'cloudflare:workers';"],
+    ['services/mail/src/a.ts', "import x from '../../../../email/src/read.js';"], ['packages/server/src/testing.ts', "import { readFileSync } from 'node:fs';"], ['services/identity/src/keys/a.ts', "import x from '../store.ts';"],
+  ] as const) assert.deepEqual(at(name, text), [], `${name}: ${text}`);
+});
+
+type Config = { [k: string]: unknown };
+const flat = { workers_dev: false, preview_urls: false }, web = (more: Config = {}, next: Config = {}) => ({ name: 'inflite2-web', ...flat, routes: [{ pattern: '2.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-core' }, { binding: 'GEN1', service: 'inflite-apps' }], vars: { ORIGIN: 'https://2.inflite.ai' }, ...more, env: { next: { name: 'inflite2-next-web', ...flat, routes: [{ pattern: '2-next.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-next-core' }], vars: { ORIGIN: 'https://2-next.inflite.ai' }, ...next } } });
+const plain = (n: string, more: Config = {}, next: Config = {}) => ({ name: `inflite2-${n}`, ...flat, ...more, env: { next: { name: `inflite2-next-${n}`, ...flat, ...next } } });
+const bindings = (over: Record<string, Config> = {}) => lintBindings(Object.fromEntries(Object.entries({ web: web(), identity: plain('identity'), core: plain('core'), mail: plain('mail'), live: plain('live'), routes: plain('routes'), ...over }).map(([n, c]) => [n, { text: `// ${n}\n${JSON.stringify(c)}`, src: 'env.CORE env.GEN1 env.ORIGIN env.DB env.WEB env.MAIL_KEY' }])));
+test('bindings: only web has an address, calls go one way, and staging has nothing live', () => {
+  assert.deepEqual(bindings(), []);
+  const db = (n: string) => ({ d1_databases: [{ binding: 'DB', database_name: n }] });
+  for (const [over, what] of [
+    [{ core: plain('core', { routes: [{ pattern: 'core.inflite.ai' }] }) }, 'only web may'], [{ core: plain('core', { workers_dev: true }) }, 'address of Cloudflare'], [{ core: plain('core', { services: [{ binding: 'WEB', service: 'inflite2-web' }] }, { services: [{ binding: 'WEB', service: 'inflite2-next-web' }] }) }, 'core may not call inflite2-web'],
+    [{ core: plain('core', { services: [{ binding: 'GEN1', service: 'inflite-email' }] }) }, 'may not call inflite-email'], [{ web: web({}, { services: [{ binding: 'CORE', service: 'inflite2-core' }] }) }, 'it\'s live'], [{ web: web({}, { services: [{ binding: 'CORE', service: 'inflite2-next-core' }, { binding: 'GEN1', service: 'inflite-apps' }] }) }, 'it\'s live'],
+    [{ core: plain('core', db('one'), db('one')) }, 'staging uses one'], [{ core: plain('core', db('one')) }, 'staging has no DB'], [{ web: web({}, { vars: { ORIGIN: 'https://2.inflite.ai' } }) }, 'ORIGIN is the live one'], [{ core: { ...plain('core'), env: {} } }, 'no staging'],
+    [{ core: plain('core', { vars: { MAIL_KEY: 'x' } }, { vars: { MAIL_KEY: 'y' } }) }, 'is a secret'], [{ core: plain('core', { r2_buckets: [{ binding: 'SPARE', bucket_name: 'a' }] }, { r2_buckets: [{ binding: 'SPARE', bucket_name: 'b' }] }) }, 'nothing uses'],
+  ] as [Record<string, Config>, string][]) { const f = bindings(over); assert.ok(f.some((x) => x.includes(what)), `${what} → ${f}`); }
+});

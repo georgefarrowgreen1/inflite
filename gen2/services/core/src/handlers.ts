@@ -1,0 +1,22 @@
+import type { Handlers } from '@inflite/server';
+import type { Env } from './env.ts';
+import { outside } from './apply.ts';
+import { households } from './households.ts';
+import { items } from './items.ts';
+import { journal } from './journal.ts';
+import { leave } from './leave.ts';
+import { plans } from './plans.ts';
+import { rules } from './rules.ts';
+import { sync } from './sync.ts';
+import { alertViews } from './views/alerts.ts';
+import { dayViews } from './views/day.ts';
+import { fileViews } from './views/files.ts';
+import { fitnessViews } from './views/fitness.ts';
+import { libraryViews } from './views/library.ts';
+import { moneyViews } from './views/money.ts';
+import { morningViews } from './views/morning.ts';
+import { peopleViews } from './views/people.ts';
+import { searchViews } from './views/search.ts';
+import { weatherViews } from './views/weather.ts';
+/** Every route core answers. The type is the check that none is missing. */
+export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...journal, ...rules, ...outside, ...leave, ...dayViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews };

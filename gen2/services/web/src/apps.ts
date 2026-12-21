@@ -1,0 +1,112 @@
+// Outside apps: OAuth 2.1 with PKCE. The library keeps clients, codes and tokens; who allowed what is identity's, so
+// ending an app in the list of access stops it at once. The page that asks is the app's own screen, /apps/allow.
+import { Refused, routes, scopes, type Actor, type RouteSpec, type Scope } from '@inflite/contract';
+import { secret } from '@inflite/server';
+import type * as Library from '@cloudflare/workers-oauth-provider';
+import { itself, say, send } from './calls.ts';
+import type { Env, Special, World } from './env.ts';
+import { readUpTo } from './guard.ts';
+
+export const ALLOW = '/apps/allow', TOKEN = '/oauth/token', REGISTER = '/oauth/register', DAY = 86400;
+interface Props { grant: string }
+interface Kept { access: string }
+export interface OAuth {
+  fetch(r: Request, env: Env, ctx: ExecutionContext): Promise<Response>;
+  api(env: Env): Library.OAuthHelpers;
+  check(resource: string, token: string, env: Env): Promise<Library.ValidatedAccessToken<Props> | null>;
+  tidy(env: Env): Promise<{ done: boolean }>;
+  deniedTo(r: Library.AuthRequest): string;
+}
+/** What an app may ask for when it doesn't say: what the tools over MCP use. */
+export const usual = [...new Set((Object.values(routes) as RouteSpec[]).filter((r) => r.tool && r.scope).map((r) => r.scope!))];
+export const resourcesOf = (own: string) => ({ mcp: `${own}/mcp`, api: `${own}/v2` });
+
+/** The library is handed in because it can only be imported inside a Worker. `stands` says whether an app is still allowed. */
+export function provider(lib: Pick<typeof Library, 'OAuthAuthorizationServer' | 'OAuthError' | 'authorizationErrorRedirect'>, own: string, stands: (env: Env, grant: string) => Promise<boolean>): OAuth {
+  const { mcp, api } = resourcesOf(own);
+  const server = new lib.OAuthAuthorizationServer<Env>({
+    issuer: own, authorizeEndpoint: ALLOW, tokenEndpoint: TOKEN, clientRegistrationEndpoint: REGISTER,
+    // (an MCP client from before resources were named leaves it out; anything else calling the API is told to name it)
+    resources: [mcp, api], defaultResource: mcp, scopesSupported: Object.keys(scopes),
+    clientIdMetadataDocumentEnabled: true, accessTokenTTL: 3600, refreshTokenTTL: 90 * DAY, refreshTokenIdleTTL: 90 * DAY,
+    tokenExchangeCallback: async ({ grantType, props, env }) => {
+      if (grantType !== 'refresh_token') return;
+      let ok: boolean; try { ok = await stands(env, (props as Props).grant); } catch { throw new lib.OAuthError('temporarily_unavailable', { description: 'Try again in a moment.', statusCode: 503, headers: { 'Retry-After': '10' } }); }
+      if (!ok) throw new lib.OAuthError('invalid_grant', { description: 'This app is no longer allowed.' });
+    },
+    onError: (e) => { if (e.status >= 500) say('oauth', { code: e.code }); },
+  });
+  return { fetch: (r, env, ctx) => server.fetch(r, env, ctx), api: (env) => server.getOAuthApi(env), check: (r, t, env) => server.validateToken<Props>(r, t, env), tidy: (env) => server.purgeExpiredData(env, { batchSize: 50 }), deniedTo: (r) => lib.authorizationErrorRedirect(r, 'access_denied') };
+}
+const need = (w: World): OAuth => { if (!w.oauth || !w.env.OAUTH_KV) throw new Refused('busy', 'Connecting outside apps isn’t set up here yet.'); return w.oauth; };
+
+/** An app's token: allowed for this address, still in the person's list, and only for what both it and the token may do. */
+export async function appActor(w: World, token: string, resources: string[]): Promise<Actor | null> {
+  if (!w.oauth || !w.env.OAUTH_KV) return null;
+  for (const r of resources) {
+    const v = await w.oauth.check(r, token, w.env); if (!v) continue;
+    const { actor } = await send(w, 'actor.resolve', null, { body: { token: v.props.grant } });
+    if (!actor || actor.account !== v.userId) return null;
+    const has = v.scope.filter((s): s is Scope => s in scopes);
+    return { ...actor, via: 'app', fresh: false, scopes: actor.scopes === '*' ? has : has.filter((s) => (actor.scopes as Scope[]).includes(s)) };
+  }
+  return null;
+}
+
+/** The request as the library sees it, checked again each time: it's never taken on trust from the page. */
+async function asked(w: World, request: string) {
+  const api = need(w).api(w.env); let r: Library.AuthRequest, about: Library.ConsentDescription;
+  try { r = await api.parseAuthRequest(new Request(`${w.own}${ALLOW}?${request.replace(/^\?/, '')}`)); about = await api.describeConsent(r); }
+  catch (e) { const n = (e as Error).name; if (n !== 'AuthorizationError' && n !== 'CimdFetchError') throw e; throw new Refused('cannot', 'That app’s request isn’t right, so nothing was connected. Start again from the app.'); }
+  if (!r.codeChallenge || r.codeChallengeMethod !== 'S256') throw new Refused('cannot', 'That app doesn’t connect safely enough, so nothing was connected.');
+  const known = r.scope.filter((s): s is Scope => s in scopes);
+  if (!known.length && r.scope.some((s) => s !== 'offline_access')) throw new Refused('cannot', 'That app asked for something InFlite doesn’t have.');
+  return { api, r, about, wants: known.length ? [...new Set(known)] : usual };
+}
+export const allow: Special = {
+  'app.ask': async (w, _a, i) => {
+    const { about, wants } = await asked(w, i.query.request);
+    return { name: about.clientName.trim().slice(0, 100) || 'An app', site: about.clientDomain ? `https://${about.clientDomain}` : null, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known: !!about.clientDomain };
+  },
+  'app.allow': async (w, a, i) => {
+    const { api, r, about, wants } = await asked(w, i.body.request);
+    if (!i.body.yes) return { url: need(w).deniedTo(r) };
+    const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
+    if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
+    const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);
+    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: about.clientName.trim().slice(0, 100) || 'An app', scopes: agreed } });
+    let url: string;
+    try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
+    catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }
+    // (an app connecting again takes the place of its last time; one known only by its site may be on several devices)
+    if (!r.clientId.startsWith('https://')) w.wait(Promise.all(before.map(async (g) => { await api.revokeGrant(g.id, a.account); await send(w, 'access.end', a, { params: { id: g.access } }); })).catch(() => {}));
+    return { url };
+  },
+};
+
+interface Grant { id: string; access: string; clientId: string; resource?: string }
+async function grants(w: World, account: string): Promise<Grant[]> {
+  if (!w.oauth || !w.env.OAUTH_KV) return [];
+  const api = w.oauth.api(w.env), all: Grant[] = []; let cursor: string | undefined;
+  do { const r = await api.listUserGrants(account, { cursor, limit: 100 }); for (const g of r.items) all.push({ id: g.id, clientId: g.clientId, resource: Array.isArray(g.resource) ? g.resource[0] : g.resource, access: (g.metadata as Kept | null)?.access ?? '' }); cursor = r.cursor; } while (cursor && all.length < 1000);
+  return all;
+}
+export async function endApp(w: World, account: string, access: string) { for (const g of await grants(w, account)) if (g.access === access) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
+export async function endApps(w: World, account: string) { for (const g of await grants(w, account)) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
+
+/** The library's own addresses. An app that signs itself out leaves the person's list too. */
+export const isOAuth = (path: string) => path === TOKEN || path === REGISTER || path === '/.well-known/oauth-authorization-server';
+export async function oauth(w: World, sent: Request, ctx: ExecutionContext): Promise<Response> {
+  const o = need(w); let leaving: { account: string; grant: Grant } | undefined, r = sent;
+  if (r.method === 'POST') {
+    const b = await readUpTo(sent, 64 << 10); r = new Request(sent.url, { method: 'POST', headers: sent.headers, body: b });
+    const f = new URLSearchParams(new URL(r.url).pathname === TOKEN ? new TextDecoder().decode(b) : ''), [account, id] = (f.get('token') ?? '').split(':');
+    if (!f.has('grant_type') && account && id) { const grant = (await grants(w, account)).find((g) => g.id === id); if (grant) leaving = { account, grant }; }
+  }
+  const res = await o.fetch(r, w.env, ctx);
+  if (leaving && res.ok) { const { account, grant } = leaving; w.wait((async () => { if (!(await grants(w, account)).some((g) => g.id === grant.id)) await send(w, 'access.end', itself(account), { params: { id: grant.access } }); })().catch(() => {})); }
+  return res;
+}
+/** How an app that got a 401 finds out where to sign in. */
+export const resourceInfo = (own: string, resource: string) => ({ resource, authorization_servers: [own], scopes_supported: usual, bearer_methods_supported: ['header'], resource_name: 'InFlite' });
+export const challenge = (own: string, resource: string, bad: boolean) => `Bearer realm="InFlite", ${bad ? 'error="invalid_token", ' : ''}resource_metadata="${own}/.well-known/oauth-protected-resource${new URL(resource).pathname}", scope="${usual.join(' ')}"`;
