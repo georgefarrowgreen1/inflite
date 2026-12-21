@@ -1,6 +1,6 @@
 # Proposal: Hive 9, an iPhone-first on-device assistant
 
-Status: proposal. Hive 8.1 shipped the first part (see below). Hive runs on the device only, and most of the time that device is an iPhone running Safari. Every choice here starts from what Safari on an iPhone can do. Desktop browsers get the same features, often faster.
+Status: superseded by the [Hive roadmap](hive-roadmap.md), which sets the releases from 9.0 to 10.0. The constraints and principles below still hold. Hive 8.1 shipped the first part (see below). Hive runs on the device only, and most of the time that device is an iPhone running Safari. Every choice here starts from what Safari on an iPhone can do. Desktop browsers get the same features, often faster.
 
 ## What Safari on an iPhone gives us, and what it doesn't
 

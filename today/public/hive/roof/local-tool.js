@@ -1,4 +1,4 @@
-import { packs, model, maxInput, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
+import { packs, model, maxInput, maxChat, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
 import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
 import { useGpu, gpuStarting, gpuSettled, gpuFailed, gpuReset, gpuPaused, filesKept, storageAdvice } from "./local-device.js";
@@ -362,6 +362,8 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     update();
   });
   listen(el("enable"), "click", () => el("enabled").click());
+  // (the Hive app owns the account's conversations; it asks before deleting them)
+  listen(el("history-clear"), "click", () => window.dispatchEvent(new Event("hive-history-clear")));
   listen(el("home"), "click", () => { library = false; status(""); update(); });
   listen(el("manage"), "click", () => { library = true; keepShown = false; status(""); update(); });
   listen(el("packs"), "click", async event => {
@@ -484,7 +486,7 @@ export function createLocalChat() {
     signal.throwIfAborted();
     const prefs = preferences();
     if (!prefs.enabled) throw Error("disabled");
-    if (input.text.length > maxInput) throw Error("long");
+    if (input.text.length > (input.task === "chat" ? maxChat : maxInput)) throw Error("long");
     if (input.task === "chat") {
       const route = routeLocal("auto", input.text, "", { writing:{ ready:true } });
       if (["calculate","dates"].includes(route.task))
@@ -548,7 +550,8 @@ export function createLocalChat() {
         idle = keepWarm(release,input.idle);
         const notes = [
           result.partial && "Partial reply. Ask for a shorter answer.",
-          result.omitted && "The previous exchange was too long to include.",
+          result.omitted && "Earlier messages didn’t fit, so this answer uses the latest ones.",
+          result.brief && "A shorter answer while this device cools down.",
           review,
         ];
         return { text:result.text, review:notes.filter(Boolean).join(" "), partial:!!result.partial };

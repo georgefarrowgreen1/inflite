@@ -1,5 +1,17 @@
 # Hive workspace and deployment
 
+## Hive 9.0.1: Hive remembers
+
+The first release on the [Hive roadmap](hive-roadmap.md) to 10.0.
+
+- **History on this device.** Local conversations are kept in IndexedDB (`ifl:hive:history:v1`), one sealed row each, encrypted with AES-GCM under the browser's non-extractable device key (`browserKey`, as the resume checkpoint and memory use). The additional data binds each row to the account (a SHA-256 of the owner) and to the conversation's id, so another account's rows aren't listed or opened and a row moved between conversations doesn't decrypt (`roof/local-history.js`). Only the question and the reviewed answer are kept; an app lookup keeps its question and which app it checked, never the app's data, and opens as "Checked Weather on 21 Dec. Ask again for the latest" with **Check again**. Drafts, actions and unreviewed text are never kept. At most 100 conversations of 80 turns; the oldest go first.
+- History lists them under **On this device**, each with **Delete**, above saved conversations. Opening one shows its turns as "Kept on this device" and you can carry on. **Settings → Hive → Keep conversations on this device** (on by default) and **Delete conversations on this device** control them. Signing out doesn't delete them; another account on the same browser can't see them.
+- **Stop keeps checked words.** Stopping a written answer reviews the complete sentences written so far with the same checks as a finished chat answer (`reviewLocalAnswer`, `withoutFiller`). If they pass they stay, marked "Stopped early, on this device"; otherwise they go, as before. The words after the last full stop never stay.
+- **Longer conversations.** Writing has 2,048 tokens of context on the processor and 4,096 on the graphics processor (`contextFor`), a chat message may be 4,000 characters (`maxChat`; other tasks keep 1,200), and a chat carries the unbroken run of up to six completed written exchanges that ends at the last turn, dropping the oldest first until the reply has room. An app lookup, an action, or a partial, stopped or failed answer ends the run, so app data and unfinished text never reach the model as context.
+- **Answers that fit a warm phone.** The engine measures tokens a second on every streamed answer (`speedTracker`). Below two thirds of the session's best, chat answers are asked for in two short sentences (96 tokens) until speed is back above 85%, and the answer says "A shorter answer while this device cools down." Only the engine sets this; the page can't.
+
+Check on real iPhones before a wider rollout: the larger context's memory use on the GPU, and prompt time on the processor for a long message.
+
 ## Hive 8.6.1: the morning card, fixed and in Liquid Glass
 
 - A figure with words after it ("5° · Dry until 15:00") is the figure, its unit and a headline: 5° in large type, set up by its shoulder as on a weather app, and "Dry until 15:00" beside it. The words were laid out as the figure's unit, so they ran under the facts beside them.

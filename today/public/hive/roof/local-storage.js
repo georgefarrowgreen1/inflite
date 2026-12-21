@@ -102,7 +102,8 @@ export function weatherUnits() {
 
 export const settingsKey = "inflite-hive-local-preferences";
 export function preferences() {
-  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true };
+  // (history: keep conversations on this device, encrypted; Hive 9.0)
+  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true, history:true };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
     for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];

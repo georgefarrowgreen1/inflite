@@ -2812,3 +2812,14 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 @container hive-chat (max-width: 350px) {
   .hive-app .routine-report { --scene-width: 68px; }
 }
+
+/* Hive 9.0: History's "On this device" section. A conversation kept in this browser is a row with its own Delete,
+   under a quiet heading; saved conversations follow under "Saved". */
+.hive-app .conversation-list .thread-section { margin: 14px 12px 4px; font-size: 12px; font-weight: 650; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--hive-muted); }
+.hive-app .conversation-list .thread-section:first-child { margin-top: 4px; }
+.hive-app .conversation-list .thread-local { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hive-app .conversation-list .thread-local > .ifl-row { flex: 1 1 auto; min-width: 0; }
+.hive-app .conversation-list button.thread-delete { flex: none; display: inline-flex; align-items: center; width: auto; min-height: 44px;
+  padding: 0 12px; font-size: 13px; color: var(--danger, #d14343); }
+.hive-app .message-status[data-status=stopped] { color: var(--hive-muted); }

@@ -239,6 +239,7 @@ async function busy(control, action, feedbackId) {
 }
 function clearPrivateState(message = "Your session changed. Checking access…") {
   clearLocalTurns();
+  historyOwner = historyStore = savedThreadsOwner = null; savedThreads = [];
   localWriter = null;
   ++catalogRevision;
   window.dispatchEvent(new Event("hive-local-revoked"));
@@ -426,6 +427,80 @@ let localRun = null, chatEngine = null, activeLookup = null;
 let localEnabled = false, lookupEnabled = false;
 const localTurns = [];
 const localResume = localRecovery();
+// Hive 9.0: conversations kept on this device (roof/local-history.js), encrypted and bound to the account.
+// localThread is the conversation the local turns on screen belong to; savedThreads is History's "On this device".
+let historyOwner = null, historyStore = null, localThread = null, savedThreads = [], savedThreadsOwner = null;
+function deviceHistory() {
+  if (!state.owner || !state.privateReady || disposed) return null;
+  if (historyOwner !== state.owner) {
+    const owner = historyOwner = state.owner, epoch = state.epoch;
+    historyStore = import("../roof/local-history.js")
+      .then(m => m.localHistory(owner, () => !disposed && state.owner === owner && state.epoch === epoch))
+      .catch(() => null);
+  }
+  return historyStore;
+}
+async function keepsHistory() { return localEnabled && !!(await routingPreferences)?.preferences().history; }
+async function loadSavedThreads() {
+  const owner = state.owner;
+  try {
+    const store = await deviceHistory();
+    if (!store) return;
+    const rows = await keepsHistory() ? await store.list() : [];
+    if (owner !== state.owner || disposed) return;
+    savedThreads = rows; savedThreadsOwner = owner;
+  } catch {
+    if (owner !== state.owner || disposed) return;
+    savedThreads = []; savedThreadsOwner = owner;
+  }
+  renderThreads();
+}
+// What a turn leaves in History: the question and the reviewed answer, or for an app lookup only which app it
+// checked. Drafts, actions and anything unreviewed are never kept.
+function historyTurn(t) {
+  if (!t.fromComposer || t.replaced || t.input?.action || !["completed","partial","stopped"].includes(t.status)) return null;
+  const app = t.input?.app || t.savedApp;
+  if (app) return { prompt:t.prompt, app, status:t.status, at:t.at };
+  return t.answer ? { prompt:t.prompt, answer:t.answer, status:t.status, at:t.at } : null;
+}
+async function persistLocal() {
+  if (state.activeId || disposed) return;
+  const turns = localTurns.map(historyTurn).filter(Boolean);
+  if (!turns.length) return;
+  try {
+    const store = await deviceHistory();
+    if (!store || !await keepsHistory() || state.activeId) return;
+    const thread = localThread ??= { id:uuid(), created:Date.now() };
+    const saved = await store.save({ ...thread, turns });
+    if (!saved || disposed) return;
+    thread.title = saved.title;
+    savedThreads = [saved, ...savedThreads.filter(t => t.id !== saved.id)];
+    renderThreads();
+  } catch {}
+}
+async function openLocalThread(id) {
+  if (localRun || threadSelection || disposed) return;
+  let thread = null;
+  try { thread = await (await deviceHistory())?.get(id); } catch {}
+  if (disposed) return;
+  if (!thread) { toast("This conversation can’t be opened on this device."); savedThreads = savedThreads.filter(t => t.id !== id); renderThreads(); return; }
+  newConversation();
+  localThread = { id:thread.id, title:thread.title, created:thread.created };
+  for (const t of thread.turns) localTurns.push({ id:uuid(), prompt:t.prompt, input:{}, fromComposer:true, saved:true, at:t.at,
+    status:t.status, canRestoreAnswer:!t.app, savedApp:t.app || "",
+    answer:t.app ? "Checked " + (appNames[t.app] || t.app) + " on " + shortDate(t.at) + ". Ask again for the latest." : t.answer });
+  setConversationTitle(thread.title, { localOnly: true });
+  renderMessages(); renderThreads(); updateComposer();
+  if (fw) navigation(false);
+}
+async function forgetLocalThread(id, title) {
+  try { await (await deviceHistory())?.remove(id); } catch { toast("Couldn’t delete this conversation."); return; }
+  if (disposed) return;
+  savedThreads = savedThreads.filter(t => t.id !== id);
+  if (localThread?.id === id) localThread = null;
+  renderThreads();
+  toast("Deleted “" + title + "” from this device.");
+}
 let restored, localDraft = "", recentRequest, editorDraft, recoveryHint = "";
 function checkpoint() {
   if (!localEnabled || !state.privateReady || disposed) return;
@@ -499,6 +574,7 @@ function clearLocalTurns(nextId) {
   localRun = activeLookup = null;
   chatEngine?.release();
   localTurns.length = 0;
+  localThread = null;
 }
 function lastVisibleTurn() {
   const web = state.messages.at(-1), last = localTurns.at(-1);
@@ -600,7 +676,7 @@ async function requestDictation() {
     await dictate(scope.signal,toast,text=>{
       if (!visible() || state.owner!==owner || field.value!==before || localRun) return;
       const next=[before,text].filter(Boolean).join(" ");
-      if (next.length>1200) return toast("Dictation exceeds the local message limit.");
+      if (next.length>4000) return toast("Dictation exceeds the local message limit.");
       field.value=next;
       field.dispatchEvent(new Event("input",{bubbles:true}));
       field.focus();
@@ -1397,7 +1473,7 @@ function localMessageElement(turn) {
   const assistant = node("article", "message assistant"), heading = node("div", "message-heading");
   const reading = turn.input.action==="assistant" && readsRecords(turn.input) ? "Checking "+targetNames(turn.input)+"…" : turn.input.action ? "Preparing locally…" : turn.input.app === "day" ? "Checking your day…" : turn.input.app ? "Checking " + appNames[turn.input.app] + "…" : "Working locally…";
   const drafting = turn.status === "running" && !!turn.draft;
-  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Partial answer, on this device" : "On this device");
+  const badge = node("span", "message-status", drafting ? "Writing… not checked yet" : turn.status === "running" ? turn.progress || reading : turn.status === "partial" ? "Partial answer, on this device" : turn.status === "stopped" ? "Stopped early, on this device" : turn.saved ? "Kept on this device" : "On this device");
   badge.dataset.status = turn.status;
   heading.append(assistantLabel(), badge);
   assistant.append(heading);
@@ -1588,6 +1664,11 @@ function localMessageElement(turn) {
     }));
     answerDestinations(actions, links);
   }
+  // (an app answer kept in History says which app it checked; asking again reads the latest)
+  if (turn.savedApp) actions.append(button("Check again", () => {
+    if (localRun || threadSelection || $("prompt").value.trim()) return toast("Send or clear your draft first.");
+    $("prompt").value = turn.prompt; resizePrompt(); void sendMessage();
+  }));
   if (turn.error || (turn.brief && turn.status !== "running")) actions.append(button(turn.brief ? "Refresh brief" : "Retry locally", async () => {
     if (localRun || threadSelection || !localTurns.includes(turn)) return;
     if (turn.status === "interrupted") {
@@ -1687,7 +1768,7 @@ async function sendLocal(input, retry, actionPrompt) {
     if (!state.activeId) setConversationTitle("Local chat", { localOnly: true });
     if (!actionPrompt) { recoveryHint = ""; $("prompt").value = localDraft = ""; saveDraft(); resizePrompt(); }
   }
-  Object.assign(turn, { input, status:"running", progress:"", draft:"", error:"", answer:"", insight:"", summaries:null, grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
+  Object.assign(turn, { input, at:Date.now(), status:"running", progress:"", draft:"", error:"", answer:"", insight:"", summaries:null, grounding:null, review:"", source:"", brief:null, items:null, reply:false, needsPlace:false });
   const report = progress => {
     if (!disposed && localRun === controller && !controller.signal.aborted) {
       turn.progress = progress;
@@ -1781,7 +1862,12 @@ async function sendLocal(input, retry, actionPrompt) {
     turn.status = result.partial ? "partial" : "completed";
   } catch (error) {
     turn.brief = null;
+    // Stop keeps what was written so far when it passes the same review as a finished answer: complete sentences
+    // only, marked as stopped early. Anything else goes, as before.
+    const kept = controller.signal.aborted && localTurns.includes(turn) && !input.app && !input.action && !input.instant
+      ? await keptOnStop(input, turn.draft) : "";
     turn.draft = "";
+    if (kept) { turn.answer = kept; turn.status = "stopped"; turn.review = "Stopped early. Checked on this device."; return; }
     turn.status = controller.signal.aborted ? "cancelled" : "failed";
     turn.error = controller.signal.aborted ? "Stopped on this device." :
       error.message === "unverified" ? "I don’t have a confirmed result. Ask me to check an app directly. Changes need your approval in a preview." :
@@ -1813,7 +1899,8 @@ async function sendLocal(input, retry, actionPrompt) {
         void checkpoint();
       }
       paintLocal(turn); updateComposer();
-      $("toast").textContent = turn.status === "partial" ? "Partial reply. Ask for a shorter answer." :
+      void persistLocal();
+      $("toast").textContent = turn.status === "stopped" ? "Stopped. The checked words are kept." : turn.status === "partial" ? "Partial reply. Ask for a shorter answer." :
         turn.answer ? "Local answer ready." : turn.error;
     }
   }
@@ -1841,6 +1928,13 @@ async function refreshWriting() {
   }
 }
 listen(window, "hive-local-catalog", refreshWriting);
+listen(window, "hive-history-clear", async () => {
+  if (!state.owner || disposed) return;
+  if (!await confirmAction(fw, "Delete the conversations kept in this browser for your account? Saved conversations in History stay.")) return;
+  try { await (await deviceHistory())?.clear(); } catch { toast("Couldn’t delete conversations on this device."); return; }
+  savedThreads = []; localThread = null; renderThreads();
+  toast("Conversations on this device deleted.");
+});
 function refreshLocalSettings() {
   void routingPreferences.then(storage => {
     if (disposed) return;
@@ -1855,6 +1949,7 @@ function refreshLocalSettings() {
     else checkpointDraft();
     if (!lookupEnabled) activeLookup?.abort();
     updateComposer();
+    void loadSavedThreads();
   });
   void refreshWriting();
 }
@@ -1913,9 +2008,22 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
     const writing = localWriter(message, completed?.input?.app ? "" : completed?.answer || "");
     if (writing) return writing;
   }
-  const last = completed && !completed.input?.app && completed.prompt?.length + completed.answer?.length <= 1200
-    ? { prompt:completed.prompt, answer:completed.answer } : undefined;
-  return { task:"chat", text:message, previous:last };
+  // (Hive 9.0: the conversation's earlier written exchanges, oldest first; the engine keeps as many as fit)
+  const earlier = completed && localTurns.includes(completed) ? chatHistory(completed) : [];
+  return { task:"chat", text:message, previous:earlier.length ? earlier : undefined };
+}
+// The unbroken run of completed written exchanges that ends at the last turn. An app lookup, an action, a partial,
+// stopped or failed answer, or an answer from History about an app ends the run: app data and unfinished text never
+// reach the model as context.
+function chatHistory(last) {
+  const out = [];
+  for (let i = localTurns.indexOf(last); i >= 0 && out.length < 6; i--) {
+    const t = localTurns[i];
+    if (t.afterId !== last.afterId || t.status !== "completed" || t.input?.app || t.input?.action || t.savedApp ||
+        t.replaced || !t.prompt || !t.answer || t.prompt.length + t.answer.length > 4000) break;
+    out.unshift({ prompt:t.prompt, answer:t.answer });
+  }
+  return out;
 }
 function needsLocalSetup(input) {
   if (input.action && !readsRecords(input)) return !localEnabled;
@@ -1941,7 +2049,7 @@ function updateComposer() {
   const ride = state.privateReady && !!state.owner && !threadSelection && isRideRequest();
   const request = ride ? null : localRequest();
   const setupLocal = request !== null && typeof request === "object" && needsLocalSetup(request);
-  const tooLong = !ride && $("prompt").value.trim().length > 1200;
+  const tooLong = !ride && $("prompt").value.trim().length > 4000;
   $("send").disabled = !state.privateReady || !state.owner || !!threadSelection || !!localRun || tooLong || (!hasPrompt && !setupLocal);
   setSendLabel(setupLocal ? "Set up" : ride ? "Plan ride" : "Send");
   if (setupLocal) $("send").title = hasPrompt ? "Set up Hive" : "Set up Writing for local chat";
@@ -1991,6 +2099,24 @@ function renderThreads() {
     return words.every(word => searchable.includes(word));
   });
   const content = [];
+  const mine = !archived && savedThreadsOwner === state.owner ? savedThreads.filter(t => words.every(word => t.title.toLowerCase().includes(word))) : [];
+  if (mine.length) {
+    content.push(node("h3", "thread-section", "On this device"));
+    for (const t of mine) {
+      const row = node("div", "thread-local");
+      const b = button("", () => openLocalThread(t.id), "ifl-row hive-disclosure");
+      b.setAttribute("aria-current", String(!state.activeId && localThread?.id === t.id));
+      b.title = t.title;
+      const text = node("span", "ifl-tx");
+      text.append(node("b", "thread-name", t.title), node("small", "thread-date", ["Encrypted on this device", shortDate(t.updated)].join(" · ")));
+      b.append(text);
+      const remove = button("Delete", () => forgetLocalThread(t.id, t.title), "quiet-button thread-delete");
+      remove.setAttribute("aria-label", "Delete “" + t.title + "” from this device");
+      row.append(b, remove);
+      content.push(row);
+    }
+    if (rows.length) content.push(node("h3", "thread-section", "Saved"));
+  }
   for (const c of rows.slice(0,threadListLimit)) {
     const b = button("", () => selectConversation(c.id), "ifl-row hive-disclosure");
     b.setAttribute("aria-current", String(c.id === state.activeId));
@@ -2010,7 +2136,7 @@ function renderThreads() {
     threadListLimit+=50; renderThreads();
     list.children[previousLimit]?.focus();
   }, "quiet-button"));
-  if (!rows.length && !threadsError) content.push(emptyState(threadsRequest ? "Loading conversations…" :
+  if (!rows.length && !mine.length && !threadsError) content.push(emptyState(threadsRequest ? "Loading conversations…" :
     words.length ? "No matching conversations" : archived ? "No archived conversations" : "No conversations yet"));
   $("clear-conversation-search").hidden = !$("conversation-search").value;
   if (threadsError) {
@@ -2027,6 +2153,7 @@ async function loadThreads({more=false,search=false}={}) {
   if(loadingBaseHistory)threadSearch=null;
   const cursor=more ? (query ? threadSearch?.cursor : threadCursor) : null;
   threadsRequest = request; threadsError = ""; renderThreads();
+  if (!more && !search) void loadSavedThreads();
   try {
     const params=new URLSearchParams({archived:archived?"1":"0",view:"index"});
     if(cursor)params.set("before",cursor);
@@ -2442,6 +2569,17 @@ async function sendMessage(event) {
   else if (local.app || local.text || local.instant) await sendLocal(local);
 }
 function stopResponse() { localRun?.abort(); }
+async function keptOnStop(input, draft) {
+  const words = typeof draft === "string" ? draft.trim().match(/^[^]*[.!?](?=\s|$)/)?.[0].trim() : "";
+  if (!words || input.task !== "chat" || typeof input.text !== "string") return "";
+  try {
+    const { reviewLocalAnswer, withoutFiller } = await import("../roof/local-model.js");
+    const text = withoutFiller(words);
+    if (!text) return "";
+    reviewLocalAnswer("chat", input.text, text);
+    return text;
+  } catch { return ""; }
+}
 async function refreshHealth() { const data = await api("health", "GET", undefined, { timeout: 20000 }); state.health = data; renderHealth(); return data; }
 async function showPanel(name, trigger, request = "", settingsHost = null, downloads = false) {
   if (name === "local") {
@@ -2563,14 +2701,14 @@ async function bootstrap() {
     }
     window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
-      state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); renderHealth();
+      state.privateReady = true; void refreshWriting(); void loadSavedThreads(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); renderHealth();
       if (!fw) reopenEditor();
       if (!fw && location.hash === "#ride-watch") await openRideWatch();
       if (!fw && location.hash === "#follow-through") await openFollowThrough();
       return;
     }
     const history = loadThreads();
-    state.privateReady = true; void refreshWriting(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
+    state.privateReady = true; void refreshWriting(); void loadSavedThreads(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
     const id = fw ? null : new URL(location.href).searchParams.get("conversation"); if (id) await selectConversation(id); else renderMessages();
     if (!fw && location.hash === "#ride-watch") await openRideWatch();
     if (!fw && location.hash === "#follow-through") await openFollowThrough();

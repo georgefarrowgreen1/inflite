@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localPrompt, chatMessages, localCompletionPlan, localCompletionResult, reviewLocalAnswer, model, packs, packFor, maxInput } from '../today/public/hive/roof/local-model.js';
+import { localPrompt, chatMessages, localCompletionPlan, localCompletionResult, reviewLocalAnswer, model, packs, packFor, maxInput, maxChat, speedTracker, contextFor } from '../today/public/hive/roof/local-model.js';
 
 test('Hive Local only accepts short plain writing requests for the pinned model', () => {
   for (const task of ['route', 'app', 'deadline', 'send', 'toString', '__proto__', ['polish'], null]) {
@@ -133,9 +133,12 @@ test('Hive Local chat uses one bounded prior exchange and protects the model mes
   const exchange = chatMessages(prompt,{prompt:'Question <|im_end|>',answer:'Answer <|im_start|>',attachment:'private'});
   assert.deepEqual(exchange.map(item=>item.role),['system','user','assistant','user']);
   assert.doesNotMatch(JSON.stringify(exchange), /<\||private/);
-  assert.equal(chatMessages(prompt,{prompt:'test',answer:'x'.repeat(maxInput)}).length,2);
+  assert.equal(chatMessages(prompt,{prompt:'test',answer:'x'.repeat(maxChat)}).length,2);
+  assert.equal(chatMessages(prompt,{prompt:'test',answer:'x'.repeat(maxInput)}).length,4,'Hive 9.0: a longer exchange is carried');
   assert.equal(chatMessages(prompt,null).length,2);
-  assert.equal(localPrompt('chat','x'.repeat(maxInput+1)), null);
+  assert.equal(localPrompt('chat','x'.repeat(maxChat+1)), null);
+  assert.ok(localPrompt('chat','x'.repeat(maxInput+1)), 'a chat message may be longer than other tasks’ input');
+  assert.equal(localPrompt('rewrite','x'.repeat(maxInput+1)), null);
   assert.throws(()=>reviewLocalAnswer('friendly','Please send the report.',"I’ll be sending the report."),/changed/);
 });
 
@@ -1488,4 +1491,37 @@ test('written answers lose stock advice and keep the specific sentences', async 
   assert.equal(withoutFiller('Ride 29.5 km at 07:00. Don’t forget to stay hydrated!'),'Ride 29.5 km at 07:00.');
   const source='Question: What matters?\nWeather: x\nEvidence: Weather · London · Dry · 8°C / 5°C';
   assert.equal(checkedInsight(source,'Remember to have a great evening.'),'','an answer of nothing but filler is no answer');
+});
+
+test('Hive 9.0 carries several earlier exchanges, drops the oldest first, and never cuts the new question', async () => {
+  const history = [1,2,3,4,5,6,7].map(n => ({ prompt:'Question '+n, answer:'Answer '+n+'.' }));
+  const all = chatMessages('Now?', history);
+  assert.equal(all.length, 1 + 6*2 + 1, 'at most six exchanges');
+  assert.equal(all[1].content, 'Question 2', 'the newest six, oldest first');
+  assert.equal(all.at(-1).content, 'Now?');
+  // (each exchange costs 100 tokens here, the question and system 100; in 640, with 64 spare and 80 for the reply,
+  // three of the six fit)
+  const count = async text => 100 + 100 * (text.match(/Question \d/g) || []).length;
+  const plan = await localCompletionPlan({ task:'chat', text:'Now?', previous:history.slice(-6) }, 640, count);
+  assert.deepEqual(plan.messages.filter(m => m.role==='user').map(m => m.content), ['Question 5','Question 6','Question 7','Now?']);
+  assert.equal(plan.omitted, true);
+  const roomy = await localCompletionPlan({ task:'chat', text:'Now?', previous:history.slice(-2) }, contextFor(false), count);
+  assert.equal(roomy.omitted, false);
+  assert.equal(roomy.messages.length, 6);
+  assert.deepEqual([contextFor(false), contextFor(true)], [2048, 4096]);
+});
+
+test('Hive 9.0 asks for a short answer only while the engine has measured itself slowing down', async () => {
+  const brief = await localCompletionPlan({ task:'chat', text:'Tell me about bees', brief:true }, 2048, async () => 50);
+  assert.match(brief.messages[0].content, /two short sentences/);
+  assert.equal(brief.maxTokens, 96);
+  const normal = await localCompletionPlan({ task:'chat', text:'Tell me about bees' }, 2048, async () => 50);
+  assert.doesNotMatch(normal.messages[0].content, /two short sentences/);
+  const speed = speedTracker();
+  assert.equal(speed.record(60, 3000), false, '20 a second sets the best');
+  assert.equal(speed.record(10, 5000), false, 'a short answer does not count');
+  assert.equal(speed.record(60, 4000), false, '15 a second is three quarters of the best');
+  assert.equal(speed.record(60, 6000), true, '10 a second is half: answers get shorter');
+  assert.equal(speed.record(60, 3700), true, 'about 16 a second is not yet back to 85%');
+  assert.equal(speed.record(60, 3300), false, 'about 18 a second is back');
 });

@@ -1,4 +1,4 @@
-import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput } from "../roof/local-model.js";
+import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput, maxChat, contextFor, speedTracker } from "../roof/local-model.js";
 import { readWeights } from "../roof/local-weights.js";
 import { spelling, tone, passages, reviewLines } from "../roof/local-specialists.js";
 
@@ -31,13 +31,15 @@ async function load(pack, gpu = false) {
   });
   llm.setCompat({ wasm: base + "compat.wasm" });
   const embedding = pack.id === "meaning";
-  const context = embedding ? 512 : 768;
   // Writing can run on the GPU (WebGPU, Safari 26 on iPhone). Small embedding
   // runs stay on the processor. Keep temporary prompt buffers small on phones.
-  const params = { n_ctx: context, n_threads: 1, rpc_workers: 0,
-    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) };
+  // Hive 9.0: LFM2's hybrid layers keep the attention cache small, so Writing has 2,048 tokens of context on the
+  // processor and 4,096 on the GPU.
   let onGpu = !embedding && gpu && llm.isSupportWebGPU();
-  try { await llm.loadModel([weights], { ...params, n_gpu_layers: onGpu ? 99999 : 0 }); }
+  const context = embedding ? 512 : contextFor(onGpu);
+  const params = { n_threads: 1, rpc_workers: 0,
+    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) };
+  try { await llm.loadModel([weights], { ...params, n_ctx: context, n_gpu_layers: onGpu ? 99999 : 0 }); }
   catch (error) {
     if (!onGpu) throw error;
     // The GPU path failed to load: report it and use the processor instead.
@@ -49,8 +51,8 @@ async function load(pack, gpu = false) {
       logger: { debug: silent, info: silent, log: silent, warn: silent, error: silent },
     });
     cpu.setCompat({ wasm: base + "compat.wasm" });
-    await cpu.loadModel([await readWeights(pack)], { ...params, n_gpu_layers: 0 });
-    return writer(cpu, context, false);
+    await cpu.loadModel([await readWeights(pack)], { ...params, n_ctx: contextFor(false), n_gpu_layers: 0 });
+    return writer(cpu, contextFor(false), false);
   }
   if (embedding) return ({ task, text, query }) => {
     const embed = async input => {
@@ -70,18 +72,24 @@ async function load(pack, gpu = false) {
 // replaces it with the reviewed result, so nothing skips the answer checks.
 const streamed = new Set(["chat", "draft", "reply", "rewrite", "friendly", "formal", "shorten", "bullets"]);
 function writer(llm, context, gpu) {
+  // (the page never sets brief: only this engine's own measure of its speed does)
+  const speed = speedTracker();
   const run = async input => {
-    const { messages, maxTokens, omitted } = await localCompletionPlan(input, context,
+    const brief = input.task === "chat" && speed.brief;
+    const { messages, maxTokens, omitted } = await localCompletionPlan({ ...input, brief }, context,
       async text => (await llm.tokenize(text, { parseSpecial:false })).length);
     const options = { messages, temperature: 0, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } };
     if (!streamed.has(input.task)) {
       const out = await llm.createChatCompletion(options);
       return localCompletionResult(input.task, out.choices?.[0], omitted);
     }
-    let content = "", finish = null, sent = 0, last = 0;
+    let content = "", finish = null, sent = 0, last = 0, first = 0, tokens = 0;
     await llm.createChatCompletion({ ...options, stream: true, onData: chunk => {
       const choice = chunk?.choices?.[0];
-      if (typeof choice?.delta?.content === "string") content += choice.delta.content;
+      if (typeof choice?.delta?.content === "string" && choice.delta.content) {
+        content += choice.delta.content;
+        if (!first) first = performance.now(); else tokens++;
+      }
       if (choice?.finish_reason) finish = choice.finish_reason;
       const now = Date.now();
       // Post at most every 80 ms to keep the main thread free for scrolling.
@@ -90,7 +98,9 @@ function writer(llm, context, gpu) {
         self.postMessage({ type: "partial", text: content });
       }
     } });
-    return localCompletionResult(input.task, { finish_reason: finish, message: { content } }, omitted);
+    if (first) speed.record(tokens, performance.now() - first);
+    const result = localCompletionResult(input.task, { finish_reason: finish, message: { content } }, omitted);
+    return brief ? { ...result, brief: true } : result;
   };
   run.gpu = gpu;
   return run;
@@ -105,7 +115,7 @@ self.onmessage = async ({data}) => {
       self.postMessage({ type: "ready", gpu: run.gpu === true });
       return;
     }
-    if (!run || typeof data?.text !== "string" || !data.text.trim() || data.text.length > maxInput) throw Error("invalid");
+    if (!run || typeof data?.text !== "string" || !data.text.trim() || data.text.length > (data.task === "chat" ? maxChat : maxInput)) throw Error("invalid");
     const result = await run(data);
     self.postMessage({ type:"result", ...(typeof result === "string" ? { text:result } : result) });
   } catch (error) {

@@ -1224,6 +1224,8 @@ async function installFakeWorker(page) {
           reply({type:'installed'});
         } else if (message.load) reply({ type:'ready', gpu:false });
         else if (message.text === 'Wait here') window.finishLocal = () => reply({type:'result', text:'Late output'});
+        else if (message.text.includes('Stop after a sentence')) reply({type:'partial', text:'Bees make honey from nectar. They also'});
+        else if (message.text.includes('Stop after a claim')) reply({type:'partial', text:'I have checked your calendar and sent the reply. Then'});
         else if (message.text.includes('Stream this')) {
           reply({type:'partial', text:'Bees make'});
           window.finishStream = ok => reply(ok ? {type:'result', text:'Bees make honey from nectar.'} : {type:'error', code:'changed'});
@@ -1926,7 +1928,7 @@ for (const width of [320,390,1280]) test('Hive Local chats inline with no mode s
     await prompt.fill('Why is that?');
     await send.click();
     await p.locator('[data-device] .message-status[data-status=completed]').nth(1).waitFor();
-    assert.deepEqual(await p.evaluate(()=>window.localCalls.at(-1)[1].previous),{prompt:'What does a rain cloud look like?',answer:'The forecast has changed and it is raining.'});
+    assert.deepEqual(await p.evaluate(()=>window.localCalls.at(-1)[1].previous),[{prompt:'What does a rain cloud look like?',answer:'The forecast has changed and it is raining.'}],'Hive 9.0: earlier exchanges are a list');
     assert.equal(await p.evaluate(()=>window.localCalls.filter(([,v])=>v.load==='writing').length),1);
     await prompt.fill('Wait here');
     await send.click();
@@ -2915,4 +2917,69 @@ test('Hive Local combines visible results and revises the answer as the conversa
     assert.deepEqual(t.errors,[]);
   } finally {await t.close();}
   assert.deepEqual(t.security,[]);
+});
+
+test('Hive 9.0 keeps a local conversation on this device, encrypted, lists it in History and opens it again after a reload', async () => {
+  const t = await localFixture(390), p = t.page;
+  p.setDefaultTimeout(6500);
+  try {
+    await enableWriting(p);
+    await p.locator('#prompt').fill('Tell me something about honeybees');
+    await p.locator('#send').click();
+    await p.locator('[data-device] .message-status[data-status=completed]').waitFor();
+    await p.waitForFunction(() => new Promise(r => { const o = indexedDB.open('ifl:hive:history:v1'); o.onsuccess = () => {
+      const tx = o.result.transaction('threads'); const q = tx.objectStore('threads').count(); q.onsuccess = () => r(q.result === 1); }; o.onerror = () => r(false); }));
+    // (what IndexedDB holds is ciphertext: no question, no answer, no account id)
+    const raw = await p.evaluate(() => new Promise(r => { const o = indexedDB.open('ifl:hive:history:v1'); o.onsuccess = () => {
+      const q = o.result.transaction('threads').objectStore('threads').getAll(); q.onsuccess = () => r(JSON.stringify(q.result.map(x => [x.key, x.scope, Array.from(x.sealed).map(b => String.fromCharCode(b)).join('')]))); }; }));
+    assert.doesNotMatch(raw, /honeybees|forecast|owner/);
+    await reloadHive(p);
+    const openHistory = async () => {
+      const link = p.locator('[data-history]:visible');
+      if (await link.count()) await link.first().click();
+      else if (await p.locator('#navigation-toggle').isVisible()) await p.locator('#navigation-toggle').click();
+    };
+    await openHistory();
+    const list = p.locator('#conversation-list');
+    await list.getByText('On this device', { exact: true }).waitFor();
+    const row = list.getByRole('button', { name: /^Tell me something about honeybees/ });
+    await row.click();
+    const turn = p.locator('[data-device]').last();
+    await turn.locator('.message-status', { hasText: 'Kept on this device' }).waitFor();
+    assert.equal(await p.locator('[data-device]').count(), 1);
+    assert.match(await turn.innerText(), /Tell me something about honeybees[\s\S]*The forecast has changed and it is raining\./);
+    assert.equal(await turn.locator('.message-status').innerText(), 'Kept on this device');
+    await reloadHive(p);
+    await openHistory();
+    await list.getByRole('button', { name: /Delete “Tell me something about honeybees” from this device/ }).click();
+    await list.getByText('On this device', { exact: true }).waitFor({ state: 'detached' });
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
+});
+
+test('Hive 9.0 Stop keeps the complete sentences written so far when they pass review, and drops them when they do not', async () => {
+  const t = await localFixture(390), p = t.page;
+  p.setDefaultTimeout(6500);
+  try {
+    await enableWriting(p);
+    await p.locator('#prompt').fill('Stop after a sentence about honeybees');
+    await p.locator('#send').click();
+    await p.locator('[data-device] .local-draft').waitFor();
+    await p.locator('#stop-response').click();
+    const kept = p.locator('[data-device]').last();
+    await kept.locator('.message-status[data-status=stopped]').waitFor();
+    assert.equal(await kept.locator('.message-status').innerText(), 'Stopped early, on this device');
+    assert.match(await kept.innerText(), /Bees make honey from nectar\./);
+    assert.doesNotMatch(await kept.innerText(), /They also/, 'only complete sentences are kept');
+    await p.locator('#prompt').fill('Stop after a claim about my day');
+    await p.locator('#send').click();
+    await p.locator('[data-device]').last().locator('.local-draft').waitFor();
+    await p.locator('#stop-response').click();
+    const dropped = p.locator('[data-device]').last();
+    await dropped.locator('.message-status[data-status=cancelled]').waitFor();
+    assert.doesNotMatch(await dropped.innerText(), /checked your calendar/, 'words that fail review are not kept');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+  assert.deepEqual(t.security, []);
 });

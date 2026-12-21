@@ -184,6 +184,8 @@ export function hiveMarkup() {
           <label class="local-pref"><span>Check InFlite data<small>Manage sources in Settings → Hive. Only lookup details leave this device.</small></span><input type="checkbox" id="local-lookups" role="switch" aria-label="Check InFlite data"></label>
           <label class="local-pref"><span>Use the graphics processor<small id="local-gpu-info">Faster on recent iPhones. Hive uses the processor if it fails.</small></span><input type="checkbox" id="local-gpu" role="switch" aria-label="Use the graphics processor" aria-describedby="local-gpu-info"></label>
           <label class="local-pref">Remove after 30 days unused<input type="checkbox" id="local-cleanup" role="switch"></label>
+          <label class="local-pref"><span>Keep conversations on this device<small id="local-history-info">Encrypted for your account in this browser. Listed in History.</small></span><input type="checkbox" id="local-history" role="switch" aria-label="Keep conversations on this device" aria-describedby="local-history-info"></label>
+          <button id="local-history-clear" type="button" class="quiet-button">Delete conversations on this device</button>
         </div>
         <p class="field-help" id="local-keep">Downloads are shared across InFlite apps. Your browser may remove them.</p>
         <div class="local-legal">
