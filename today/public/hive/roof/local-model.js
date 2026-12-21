@@ -1,13 +1,34 @@
 // The cache contains only the public weights, shared by this browser profile.
 // Never accept a URL, model name or instruction from a message or the model.
 export const model = Object.freeze({
-  id: "writing", title: "Writing", description: "Chat, explain app results, summarise and draft.",
+  id: "writing", kind: "writing", tier: "standard", title: "Writing", description: "Chat, explain app results, summarise and draft.",
   name: "LFM2.5-1.2B-Instruct",
   label: "LFM2.5 · 1.2B Instruct",
   bytes: 730895168,
   sha256: "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
   url: "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
 });
+
+// Hive 9.1: Writing comes in three sizes, each pinned by revision and SHA-256 and ranked on tools/hive-local-eval.mjs.
+// Compact runs anywhere; Plus needs the graphics processor. Standard (above) keeps its original id and cache.
+export const compact = Object.freeze({
+  id: "compact", kind: "writing", tier: "compact", title: "Writing · Compact", description: "A smaller Writing model for older iPhones.",
+  name: "LFM2.5-350M",
+  label: "LFM2.5 · 350M",
+  bytes: 229312224,
+  sha256: "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+  url: "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_K_M.gguf",
+});
+export const plus = Object.freeze({
+  id: "plus", kind: "writing", tier: "plus", gpuOnly: true, title: "Writing · Plus", description: "A larger Writing model for recent iPhones with a fast graphics processor.",
+  name: "LFM3-1.7B",
+  label: "LFM3 · 1.7B",
+  bytes: 1099627808,
+  sha256: "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+  url: "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+});
+export const tiers = Object.freeze({ compact, standard: model, plus });
+export const isWriting = pack => pack?.kind === "writing";
 
 export const runtime = "/assets/hive-local/4.0.0/";
 export const packs = Object.freeze({
@@ -30,14 +51,17 @@ export const packs = Object.freeze({
     url: "https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF/resolve/544f204f2eaa2d71361ffc74d6df7170285b286a/all-MiniLM-L6-v2-Q4_0.gguf",
   }),
   writing: model,
+  compact,
+  plus,
 });
 export function packFor(id) {
   if (typeof id !== "string" || !Object.hasOwn(packs, id)) throw Error("invalid");
   return packs[id];
 }
 export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB" :
+  bytes >= 1000000000 ? Number((bytes / 1000000000).toFixed(1)) + " GB" :
   Number((bytes / 1000000).toFixed(bytes < 100000000 ? 1 : 0)) + " MB";
-export const usesWasm = pack => pack === model || pack === packs.meaning;
+export const usesWasm = pack => isWriting(pack) || pack === packs.meaning;
 export const maxInput = 1200;
 // Hive 9.0: a chat message, and each earlier exchange carried with it, may be longer than other tasks' input. The
 // engine has 2,048 tokens of context on the processor and 4,096 on the graphics processor (see engine.js).
@@ -59,11 +83,19 @@ export const localTasks = Object.freeze({
   polish: ["Correct spelling, capitalisation and punctuation. Keep the original meaning and wording. Only output the corrected text.", 48],
   summary: ["Summarise this text in one short sentence. Retain the facts, names, times, units and negations. Only output the summary.", 56],
   title: ["Give this note a specific title of at most six words. Output just the title.", 20],
+  // Hive 9.2: one step of a plan the rules couldn't read. The model only says what kind of step it is: the schema
+  // below is enforced while decoding, and the title, day and time always come from the request (local-plan.js).
+  plan: ["Is this request a reminder (a task to do), an event (something happening at a time, such as dinner, coffee or a meeting with someone) or a note (information to keep)? Answer none if it is a question or none of these.", 16],
+});
+export const planSchema = Object.freeze({
+  type: "object", additionalProperties: false, required: ["type"],
+  properties: { type: { enum: ["reminder", "event", "note", "none"] } },
 });
 
 export function localPrompt(task, text) {
   if (typeof task !== "string" || !Object.hasOwn(localTasks, task) || typeof text !== "string" || !text.trim() || text.length > (task === "chat" ? maxChat : maxInput)) return null;
   if (task === "chat" || task === "insight") return text.trim().replaceAll("<", "\\u003c");
+  if (task === "plan") return localTasks.plan[0] + "\n\nRequest: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
   if (task === "draft") return text.trim().replaceAll("<", "\\u003c") + "\n\n" + localTasks.draft[0];
   return localTasks[task][0] + "\n\nText: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
 }
@@ -74,15 +106,26 @@ export const exchangesOf = previous => (Array.isArray(previous) ? previous : pre
   .filter(x => typeof x?.prompt === "string" && typeof x.answer === "string" && x.prompt && x.answer && x.prompt.length + x.answer.length <= maxChat)
   .slice(-maxHistory);
 // (brief: the phone has slowed, so ask for a short answer)
+// Hive 9.1: the system message never changes, so every chat begins with the same tokens and the engine can reuse
+// them (see local-prompt-cache.js). The brief request goes with the new question instead.
+export const briefNote = "\n\n(Answer in two short sentences.)";
 export function chatMessages(content, previous, brief = false) {
-  const messages = [{ role:"system", content:localTasks.chat[0] + (brief ? " Keep this answer to two short sentences." : "") }];
+  const messages = [{ role:"system", content:localTasks.chat[0] }];
   for (const x of exchangesOf(previous)) {
     messages.push({ role:"user", content:localPrompt("chat", x.prompt) },
       { role:"assistant", content:localPrompt("chat", x.answer) });
   }
-  messages.push({ role:"user", content });
+  messages.push({ role:"user", content:brief ? content + briefNote : content });
   return messages;
 }
+
+// Hive 9.1: the engine keeps two slots. Chat has its own, so a follow-up continues from what the previous turn left
+// in the cache; every other task shares the second, which never needs more than sideContext tokens.
+export const sideContext = 1024;
+export const slotFor = task => task === "chat" ? 0 : 1;
+export const contextOf = (task, context) => task === "chat" ? context : Math.min(context, sideContext);
+// The fixed system message each slot starts with, for the prompt cache.
+export const cachedSystem = slot => slot === 0 ? localTasks.chat[0] : localTasks.insight[0];
 
 // Count with the installed tokenizer. Reserve room for the chat template and
 // the reply before accepting optional history. Never cut up the new question.
@@ -135,6 +178,11 @@ export function localCompletionResult(task, choice, omitted) {
   if (["priority","guide"].includes(task) && ["stop","length"].includes(choice?.finish_reason) &&
       typeof choice.message?.content === "string" && /^[A-H]$/.test(choice.message.content.trim()))
     return { text:choice.message.content.trim(), partial:false, omitted:false };
+  // A plan must be complete JSON: the schema was enforced while decoding, and the caller validates it again.
+  if (task === "plan") {
+    if (choice?.finish_reason !== "stop" || typeof choice.message?.content !== "string") throw Error("incomplete");
+    return { text:choice.message.content.trim(), partial:false, omitted:false };
+  }
   // Keep only complete sentences when the small model overruns its budget.
   if (task==="insight" && ["length","stop"].includes(choice?.finish_reason) && typeof choice.message?.content==="string") {
     const complete=choice.message.content.trim().match(/[^]*?[.!?](?=\s|$)/g);

@@ -1,4 +1,5 @@
 import { localActionRequest, eventDuration, examples, suggestedApps, names as localAppNames } from "../roof/local-actions.js";
+import { planClauses } from "../roof/local-plan.js";
 import { assistant as assistantStep, capabilityRequest, workflows } from "../roof/local-capabilities.js";
 import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
 /* Hive client. Every message runs on this device. Server ownership is checked on
@@ -876,6 +877,22 @@ async function prepareLocalAction(input, signal, turn) {
     for(const d of last.extra?.plan?.sessions||[])lines.push(d.range.date+" · "+d.title+" · "+d.minutes+" min");
     return {text:[last.answer,...lines].filter(Boolean).join("\n")||"There’s no verified result to show yet.",source:last.source};
   }
+  if (input.action === "steps") {
+    // Hive 9.2: the rules read each clause; only a clause they can't read is offered to Writing, if installed.
+    const { planSteps, proposal } = await import("../roof/local-plan.js");
+    const typed = localWriter ? async (text, scope) => {
+      const { createLocalChat } = await import("../roof/local-tool.js");
+      chatEngine ??= createLocalChat();
+      return proposal((await chatEngine.run({ task:"plan", text }, scope)).text);
+    } : null;
+    const plan = await planSteps(input.text, { typed, signal });
+    signal.throwIfAborted();
+    const steps = (plan?.steps || []).filter(step => localActionAllowed(step.input));
+    if (!steps.length) return {text:"I couldn’t turn that into steps I can check. Try one request at a time."};
+    const missed = plan.skipped.length ? " I couldn’t read: “"+plan.skipped.join("”, “")+"”." : "";
+    return {text:(steps.length === 1 ? "One step" : steps.length+" steps")+" to review. Nothing is saved until you approve."+missed,
+      extra:{steps, skipped:plan.skipped}};
+  }
   const extra=await prepareIntelligence(input,signal,turn);
   if(extra) return {text:extra.text,extra};
   if (input.action === "discard") return {text:"I’ve dismissed the draft in Hive."};
@@ -1051,6 +1068,41 @@ function localActionCard(turn) {
     parent.append(section);
     return section;
   };
+  if (input.action === "steps" && Array.isArray(extra.steps)) {
+    // Hive 9.2: each step opens as its own draft with the usual checks; Approve all saves each one that's ready, in
+    // order, through the same controls, and leaves the rest for you to finish.
+    const describe = step => {
+      const x = step.input;
+      if (x.action === "overview") return "Check " + targetNames(x) + " · " + x.period;
+      const when = x.dueAt ? localWhen(x.dueAt) : x.ambiguous ? "Needs am or pm" : x.day ? "Needs a time on " + x.day : x.action === "note" ? "" : "Needs a time";
+      return [localAppNames[x.app], (x.title || x.body || "").slice(0, 120), when].filter(Boolean).join(" · ");
+    };
+    const list = node("ol", "local-steps");
+    for (const step of extra.steps) {
+      const item = node("li", "local-step");
+      item.append(node("span", "", describe(step)), control("Review", () => next(step.input, step.label)));
+      list.append(item);
+    }
+    card.append(list);
+    const approve = control("Approve all", async () => {
+      let saved = 0, waiting = 0;
+      for (const step of extra.steps) {
+        if (!current()) break;
+        let shown = localTurns.findLast(t => t.input === step.input);
+        if (!shown) { await sendLocal(step.input, null, step.label); shown = localTurns.findLast(t => t.input === step.input); }
+        if (shown?.committed) { saved++; continue; }
+        if (shown?.approve && shown.status === "completed" && !shown.replaced) {
+          await shown.approve();
+          if (shown.committed) { saved++; continue; }
+        }
+        if (step.input.action !== "overview") waiting++;
+      }
+      status.textContent = (saved ? saved + " saved." : "Nothing saved yet.") + (waiting ? " " + waiting + " still need" + (waiting === 1 ? "s" : "") + " your answer below." : "");
+    });
+    approve.classList.add("local-confirm");
+    card.append(approve, status);
+    return card;
+  }
   const pin=(title,source,apps=[])=>control("Link to project",()=>next({app:"hive",action:"workspace",kind:"pin",
     title:title.slice(0,600),source,apps},"Review excerpt from "+source));
   function addFollowUps(rows,parent=card) {
@@ -1404,7 +1456,7 @@ function localActionCard(turn) {
     if (!input.lockedTime && durationOK && !(input.title?.length>160) && !input.invalid && !input.ambiguous && (!input.dueAt || timed) && (input.title || input.body)) {
       if (canSave) {
         const title = input.title || input.body?.split("\n")[0].slice(0,160);
-        const save = control(label,()=>commit(async()=>{
+        const saveRun = ()=>commit(async()=>{
           if(!await available())return false;
           if (input.rideCheck) {
             const check=input.rideCheck, controller=privateTask=new AbortController();
@@ -1417,7 +1469,10 @@ function localActionCard(turn) {
             } finally {if(privateTask===controller) privateTask=null;}
           }
           return (await tools.editors()).save({...input,title},current);
-        },title));
+        },title);
+        const save = control(label,saveRun);
+        // (Hive 9.2: a plan's Approve all uses this same save, with the same checks)
+        turn.approve = () => !localRun && current() && !turn.saving ? saveRun() : Promise.resolve();
         save.classList.add("local-confirm");
         card.append(save);
       }
@@ -1913,12 +1968,12 @@ async function refreshWriting() {
   const current = () => !disposed && epoch === state.epoch && revision === catalogRevision;
   let route = null;
   try {
-    if (state.privateReady && state.owner && window.WebAssembly && window.Worker && navigator.locks && window.caches && await caches.has("inflite-hive-weights")) {
-      const [storage, {model}, router] = await Promise.all([
-        import("../roof/local-storage.js"), import("../roof/local-model.js"), import("../roof/local-router.js"),
-      ]);
+    // (Hive 9.1: any Writing size counts: Standard, Compact or Plus)
+    const any = async () => (await Promise.all(["", "-compact", "-plus"].map(end => caches.has("inflite-hive-weights" + end)))).some(Boolean);
+    if (state.privateReady && state.owner && window.WebAssembly && window.Worker && navigator.locks && window.caches && await any()) {
+      const [storage, router] = await Promise.all([import("../roof/local-storage.js"), import("../roof/local-router.js")]);
       const prefs = storage.preferences();
-      if (prefs.enabled && await storage.entry(model)) route = router.writingRequest;
+      if (prefs.enabled && await storage.anyWriting()) route = router.writingRequest;
     }
   } catch {}
   if (current() && localWriter !== route) {
@@ -1996,7 +2051,9 @@ function localRequest(message = $("prompt").value.trim(), previous = recoveryHin
     if(request.app==="mail" || request.attention || !standard)return request;
     if(standard.app===request.app)return standard;
   }
-  const action = intelligenceRequest(message,prior?.input,localActionRequest) || localActionRequest(message,prior);
+  // (Hive 9.2: a request with several steps becomes a plan of drafts, each reviewed on its own card)
+  const action = intelligenceRequest(message,prior?.input,localActionRequest) ||
+    (planClauses(message) ? {app:"hive",action:"steps",text:message} : null) || localActionRequest(message,prior);
   if (action) return action;
   const lookup = localDataRequest(message, completed?.input, completed?.needsPlace);
   if (lookup) return lookup;
@@ -2061,7 +2118,7 @@ function updateComposer() {
     !("processLocally" in ((window.SpeechRecognition||window.webkitSpeechRecognition)?.prototype || {}));
   if (fw) updateNativeHeader();
   $("composer-hint").textContent = recoveryHint && hasPrompt && !setupLocal ? recoveryHint :
-    tooLong ? "Local supports up to 1,200 characters." :
+    tooLong ? "Local supports up to 4,000 characters." :
     ride || !hasPrompt && !setupLocal ? "" :
     request?.action ? (setupLocal ? (readsRecords(request) ? "Enable InFlite data in Hive settings." : "Turn on on-device tools in Hive settings.") :
       request.kind==="person" ? targetNames(request)+" · Search by name" :

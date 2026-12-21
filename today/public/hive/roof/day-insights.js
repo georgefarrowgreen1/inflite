@@ -608,7 +608,7 @@ export function mountDayInsights(root, host) {
   }
 
   async function load(scope,manual,watch,full,force) {
-    const [{createDayStore,dayBrief,choosePriority},{model:pack},storage,{lookupBody}] = await Promise.all([
+    const [{createDayStore,dayBrief,choosePriority},,storage,{lookupBody}] = await Promise.all([
       import('./local-answers.js'),import('./local-model.js'),
       import('./local-storage.js'),import('./local-data.js'),
     ]);
@@ -717,7 +717,8 @@ export function mountDayInsights(root, host) {
     const items=[...visible,...details.filter(i=>i.reason!=='Completed workout' &&
       !visible.some(a=>a.app===i.app && (a.title===i.title || i.app==='reminders')))];
     let installed=false;
-    try { installed=!!(window.caches && await storage.entry(pack)); } catch {}
+    // (Hive 9.1: any Writing size)
+    try { installed=!!(window.caches && await storage.anyWriting()); } catch {}
     scope.throwIfAborted();
     if (!canCheck() || !permitted()) return;
     if (before && after.date===before.date) after.marks={...before.marks,...after.marks};

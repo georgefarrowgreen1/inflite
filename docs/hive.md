@@ -1,5 +1,25 @@
 # Hive workspace and deployment
 
+## Hive 9.2.1: Fits your phone, and Hive acts
+
+Two releases on the [Hive roadmap](hive-roadmap.md), 9.1 and 9.2, shipped together.
+
+**9.1, Fits your phone**
+
+- **Three Writing sizes.** Compact (LFM2.5 350M, 229 MB, processor or GPU), Standard (LFM2.5 1.2B Instruct, 731 MB, the default) and Plus (LFM3 1.7B, 1.1 GB, graphics processor only). Each is pinned by Hugging Face revision and SHA-256 (`roof/local-model.js`, `tiers`) and has its own cache, and one lock covers every size. **Settings → Hive → Writing model** chooses Automatic or a size, and Downloads lists each one.
+- **Chosen by what this device has done.** Every streamed answer of 24 tokens or more records its speed per size and processor (`hive-local-speed`, the last 8 for 30 days, median of 3 or more). A load sets a guard that a finished, hidden or closed page clears; a guard still set on the next visit counts as a crash (`hive-local-crashes`, 14 days). Automatic uses Standard, steps down one size after two crashes and says why, and offers Plus, never picks it, when the GPU has written at 18 tokens a second or more with no crash (`chooseTier`). If Plus can't load on the GPU, Hive tries the next size once. Settings shows "About N words a second here."
+- **Prompt caching.** Writing runs two slots in one unified cache (`n_parallel: 2`, `kv_unified`): chat keeps slot 0 and its conversation, other tasks use slot 1 with 1,024 extra tokens. Each slot's system prompt is evaluated once and its state saved in IndexedDB (`ifl:hive:prompt:v1`, newest 6, at most 64 MB each, `roof/local-prompt-cache.js`), so a new worker restores it instead of reading it again. The brief note now goes on the last message, keeping the system prompt the same. A state that gives no reuse is marked and not tried again.
+- Measured on a desktop processor with the real engine (`tools/hive-engine-probe.mjs`): Compact writes 21 tokens a second, Standard 6.8 and Plus 4.3. A follow-up reuses 155 cached tokens and a restored worker 120. On the insight eval, Compact passed 7 of 8 checks (median 5.5 s), Standard 8 of 8 (19.5 s) and Plus 6 of 8 (25.2 s) with the fullest answers, which is why Standard stays the default.
+
+**9.2, Hive acts**
+
+- **One request, several steps.** "Remind me to book the table tomorrow at 9am and add dinner with Sam on Friday at 19:30" becomes two drafts on one card (`roof/local-plan.js`), with **Review** for each and **Approve all**. "Plan Saturday around the long ride and dinner at 7" makes events on Saturday. Up to four steps: reminders, events, notes, checklists and app checks.
+- **The request is the only source.** A request is split only before a command word ("remind me to buy milk and eggs" stays one reminder). Each part is read by Hive's own action rules. A part they can't read but that names a day or time becomes a reminder, or an event when it's a meal, a meeting or with someone. The title, day and time are always the owner's words.
+- Only a part with no day or time goes to Writing, which may say only what kind of step it is: a JSON schema with one field, enforced while decoding. Its answer is read again by the same rules, and a question is never sent. Compact isn't asked: measured, it called every step a note.
+- **Approve all** saves each ready step in order through that step's own save control, with the same checks and queues, and says how many were saved and how many still need an answer. Nothing is saved before you approve.
+
+Check on real iPhones: memory with two slots and the side context, the size of saved prompt states, and Plus on the GPU of an older and a current phone.
+
 ## Hive 9.0.1: Hive remembers
 
 The first release on the [Hive roadmap](hive-roadmap.md) to 10.0.

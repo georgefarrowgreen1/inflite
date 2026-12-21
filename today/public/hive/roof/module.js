@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "9.0.1";
-export const NEWS = "Hive 9: Hive remembers. Your conversations are kept on this device, encrypted, and listed in History; Stop keeps the checked words written so far; conversations carry several earlier messages; and answers get shorter while a warm phone slows down.";
+export const BUILD = "9.2.1";
+export const NEWS = "Hive 9.2: Hive acts, and fits your phone. Ask for several things at once and each becomes a draft you review, with Approve all; Writing comes in Compact, Standard and Plus, picked by this device's measured speed and crashes; and follow-ups start sooner with prompt caching.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

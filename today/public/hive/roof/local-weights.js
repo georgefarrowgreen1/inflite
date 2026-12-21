@@ -1,4 +1,5 @@
 import { sha256 } from "/assets/hive-local/4.0.0/hash.js";
+import { isWriting } from "./local-model.js";
 import { cacheName, cacheKey, chunkSize, part, touch, storedBytes } from "./local-storage.js";
 
 function verify(pack, hash) {
@@ -135,7 +136,7 @@ export async function readWeights(pack) {
   const cache = await caches.open(cacheName(pack));
   if (!await cache.match(cacheKey(pack))) throw Error("missing");
   const hash = sha256.create(), parts = [];
-  const paged = pack.id === "writing" && !!crypto.subtle;
+  const paged = isWriting(pack) && !!crypto.subtle;
   const saved = await prefix(pack, cache, hash, async (blob, bytes) => {
     parts.push(paged ? await digest(bytes) : blob);
   });

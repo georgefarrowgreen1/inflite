@@ -46,5 +46,13 @@
     "file": "gemma-3-270m-it-Q4_K_M.gguf",
     "size": 253115424,
     "sha256": "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39"
+  },
+  "LFM3-1.7B": {
+    "name": "LFM3 1.7B",
+    "repo": "LiquidAI/LFM3-1.7B-GGUF",
+    "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+    "file": "LFM3-1.7B-Q4_K_M.gguf",
+    "size": 1099627808,
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4"
   }
 }

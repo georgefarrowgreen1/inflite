@@ -94,3 +94,81 @@ export function storageAdvice(state, nav = globalThis.navigator, media = globalT
   }
   return "Your browser may remove these files if space runs low. Hive downloads them again when needed.";
 }
+
+// Hive 9.1: what this device has shown it can do. Speeds come from real answers (tokens a second, from the engine's
+// own timings), kept per model and processor; crashes are loads or first answers that took the page down. Both stay
+// in this browser and hold no text.
+const SPEED = "hive-local-speed";
+const LOAD = "hive-local-load-guard";
+const CRASHES = "hive-local-crashes";
+const DAY = 24 * 60 * 60 * 1000;
+export const crashWindow = 14 * DAY;
+function readJson(storage, key, fallback) {
+  try { const value = JSON.parse(store(storage)?.getItem(key) || "null"); return value ?? fallback; } catch { return fallback; }
+}
+function writeJson(storage, key, value) {
+  try { value == null ? store(storage)?.removeItem(key) : store(storage)?.setItem(key, JSON.stringify(value)); } catch {}
+}
+
+// Keep the last eight answers of at least 24 tokens for each model and processor, for 30 days.
+export function recordSpeed(pack, backend, pace, now = Date.now(), storage) {
+  if (!pack || !["gpu","cpu"].includes(backend) || !(pace?.tokens >= 24) || !(pace.rate > 0) || pace.rate > 1000) return;
+  const all = readJson(storage, SPEED, {}), key = pack + ":" + backend;
+  const kept = (Array.isArray(all[key]) ? all[key] : []).filter(([at, rate]) => now - at < 30 * DAY && rate > 0);
+  kept.push([now, Math.round(pace.rate * 10) / 10]);
+  all[key] = kept.slice(-8);
+  writeJson(storage, SPEED, all);
+}
+// The median of the kept speeds, or 0 before three answers.
+export function measuredSpeed(pack, backend, now = Date.now(), storage) {
+  const rates = (readJson(storage, SPEED, {})[pack + ":" + backend] || [])
+    .filter(([at, rate]) => now - at < 30 * DAY && rate > 0).map(([, rate]) => rate).sort((a, b) => a - b);
+  if (rates.length < 3) return 0;
+  const mid = rates.length >> 1;
+  return rates.length % 2 ? rates[mid] : (rates[mid - 1] + rates[mid]) / 2;
+}
+// Words a second, for people: about three words for every four tokens.
+export const wordsPerSecond = rate => Math.max(1, Math.round(rate * 0.75));
+
+// The load guard works like the GPU guard, for every Writing load on either processor: written before the load,
+// cleared once the first answer is back or the page is hidden or closed normally.
+export function loadStarting(pack, now = Date.now(), storage) { writeJson(storage, LOAD, { pack, at: now }); }
+export function loadSettled(storage) { writeJson(storage, LOAD, null); }
+// Call under the model's cross-tab lock, as for gpuBlocked: a guard that's still there is a crash. With settle false
+// (for display, outside the lock) a guard is left alone, since another tab may be part-way through a load.
+export function crashesOf(now = Date.now(), storage, settle = true) {
+  let log = readJson(storage, CRASHES, []);
+  log = Array.isArray(log) ? log.filter(x => typeof x?.pack === "string" && now - x.at < crashWindow) : [];
+  const guard = readJson(storage, LOAD, null);
+  if (settle && guard && typeof guard.pack === "string") {
+    log.push({ pack: guard.pack, at: Number(guard.at) || now });
+    writeJson(storage, LOAD, null);
+  }
+  if (settle) writeJson(storage, CRASHES, log.length ? log.slice(-20) : null);
+  const counts = {};
+  for (const { pack } of log) counts[pack] = (counts[pack] || 0) + 1;
+  return counts;
+}
+export function clearCrashes(storage) { writeJson(storage, CRASHES, null); writeJson(storage, LOAD, null); }
+
+// Hive 9.1: which Writing model to use. Tiers run smallest to largest; only pinned ones are available.
+//   - A tier chosen in Settings is used unless it took the page down twice in 14 days; then the next smaller one.
+//   - Automatic uses Standard, and steps down the same way.
+//   - Plus is never chosen automatically (it's a 1 GB download). It's offered when the graphics processor has
+//     measured at least plusSpeed tokens a second on Standard and nothing has crashed in 14 days.
+export const tierOrder = Object.freeze(["compact", "standard", "plus"]);
+export const plusSpeed = 18;
+export function chooseTier({ preference = "auto", available = ["standard"], crashes = {}, gpuSpeed = 0, gpu = false } = {}) {
+  const usable = tierOrder.filter(t => available.includes(t));
+  if (!usable.length) return { tier: null, steppedDown: false, offerPlus: false };
+  let wanted = preference !== "auto" && usable.includes(preference) ? preference : usable.includes("standard") ? "standard" : usable[0];
+  let steppedDown = false;
+  while ((crashes[wanted] || 0) >= 2) {
+    const smaller = usable[usable.indexOf(wanted) - 1];
+    if (!smaller) break;
+    wanted = smaller; steppedDown = true;
+  }
+  const quiet = !Object.values(crashes).some(n => n > 0);
+  const offerPlus = usable.includes("plus") && wanted !== "plus" && gpu && gpuSpeed >= plusSpeed && quiet;
+  return { tier: wanted, steppedDown, offerPlus };
+}

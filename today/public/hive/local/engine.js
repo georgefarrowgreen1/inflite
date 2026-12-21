@@ -1,4 +1,5 @@
-import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput, maxChat, contextFor, speedTracker } from "../roof/local-model.js";
+import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput, maxChat, contextFor, speedTracker, sideContext, slotFor, contextOf, cachedSystem, planSchema } from "../roof/local-model.js";
+import { promptCache, systemPrefix, keyOf, MAX_STATE } from "../roof/local-prompt-cache.js";
 import { readWeights } from "../roof/local-weights.js";
 import { spelling, tone, passages, reviewLines } from "../roof/local-specialists.js";
 
@@ -37,9 +38,11 @@ async function load(pack, gpu = false) {
   // processor and 4,096 on the GPU.
   let onGpu = !embedding && gpu && llm.isSupportWebGPU();
   const context = embedding ? 512 : contextFor(onGpu);
+  // Hive 9.1: two slots share one cache (chat, and everything else), with room for both at once.
   const params = { n_threads: 1, rpc_workers: 0,
-    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64 }) };
-  try { await llm.loadModel([weights], { ...params, n_ctx: context, n_gpu_layers: onGpu ? 99999 : 0 }); }
+    ...(embedding ? { n_batch: 512, embeddings: true, pooling_type: "mean" } : { n_batch: 128, n_ubatch: 64, n_parallel: 2, kv_unified: true }) };
+  const room = c => embedding ? c : c + sideContext;
+  try { await llm.loadModel([weights], { ...params, n_ctx: room(context), n_gpu_layers: onGpu ? 99999 : 0 }); }
   catch (error) {
     if (!onGpu) throw error;
     // The GPU path failed to load: report it and use the processor instead.
@@ -51,8 +54,8 @@ async function load(pack, gpu = false) {
       logger: { debug: silent, info: silent, log: silent, warn: silent, error: silent },
     });
     cpu.setCompat({ wasm: base + "compat.wasm" });
-    await cpu.loadModel([await readWeights(pack)], { ...params, n_ctx: contextFor(false), n_gpu_layers: 0 });
-    return writer(cpu, contextFor(false), false);
+    await cpu.loadModel([await readWeights(pack)], { ...params, n_ctx: room(contextFor(false)), n_gpu_layers: 0 });
+    return writer(cpu, contextFor(false), false, pack);
   }
   if (embedding) return ({ task, text, query }) => {
     const embed = async input => {
@@ -64,43 +67,107 @@ async function load(pack, gpu = false) {
     if (!["highlights","search"].includes(task)) throw Error("invalid");
     return passages(task,text,query,embed);
   };
-  return writer(llm, context, onGpu);
+  return writer(llm, context, onGpu, pack);
 }
 
 // Longer writing tasks stream their text as it's produced: on a phone the whole
 // answer can take many seconds. The page shows partial text as unchecked and
 // replaces it with the reviewed result, so nothing skips the answer checks.
 const streamed = new Set(["chat", "draft", "reply", "rewrite", "friendly", "formal", "shorten", "bullets"]);
-function writer(llm, context, gpu) {
+// What the page may keep about an answer's speed: counts and rates, never text.
+function measured(timings, tokens, ms) {
+  const n = Number(timings?.predicted_n), rate = Number(timings?.predicted_per_second);
+  const out = Number.isFinite(n) && n > 0 && Number.isFinite(rate) && rate > 0
+    ? { tokens:n, rate, ms:Number(timings.predicted_ms) || n / rate * 1000 }
+    : tokens > 0 && ms > 0 ? { tokens, rate:tokens / (ms / 1000), ms } : null;
+  if (!out) return null;
+  const read = Number(timings?.prompt_per_second), cached = Number(timings?.cache_n), fresh = Number(timings?.prompt_n);
+  if (Number.isFinite(read) && read > 0) out.read = read;
+  if (Number.isFinite(cached) && cached >= 0) out.cached = cached;
+  if (Number.isFinite(fresh) && fresh >= 0) out.fresh = fresh;
+  return out;
+}
+
+function writer(llm, context, gpu, pack) {
   // (the page never sets brief: only this engine's own measure of its speed does)
   const speed = speedTracker();
+  // Hive 9.1: each slot starts from its processed system prompt, restored from the last worker or read once and
+  // saved. Any failure here only costs the time it would have saved: the request then runs as before.
+  const cache = promptCache();
+  let template = "";
+  try { template = llm.getChatTemplate() || ""; } catch {}
+  let pinned = true;
+  const primed = new Map();
+  async function prime(slot) {
+    const prefix = systemPrefix(template, cachedSystem(slot));
+    if (!prefix || !crypto?.subtle) return null;
+    const key = await keyOf([pack.sha256, gpu ? "gpu" : "cpu", context + sideContext, slot, prefix, runtime]);
+    const saved = await cache.get(key);
+    if (saved && !saved.byteLength) return null;
+    if (saved) {
+      try { if (await llm.restoreSlotState(saved, slot) > 0) return key; } catch {}
+      await cache.drop(key);
+    }
+    // Read the prompt alone into the slot (n_predict 0 writes nothing), then keep that state for the next worker.
+    await llm.createCompletion({ prompt:prefix, n_predict:0, max_tokens:0, temperature:0, cache_prompt:true, id_slot:slot });
+    // (wllama 4.0.0 returns a near-empty state for the second slot; only a real one is worth keeping)
+    const state = await llm.saveSlotState(slot);
+    if (state?.byteLength >= 4096 && state.byteLength <= MAX_STATE) await cache.put(key, state);
+    return key;
+  }
+  const primedFor = slot => {
+    if (!primed.has(slot)) primed.set(slot, prime(slot).catch(() => null));
+    return primed.get(slot);
+  };
+  // Only chat and insight begin with a fixed system message; each is checked once, on its first request.
+  const checked = new Set();
+  async function complete(options, task) {
+    const slot = slotFor(task);
+    const key = pinned && ["chat","insight"].includes(task) && !checked.has(slot) ? await primedFor(slot) : null;
+    checked.add(slot);
+    try { return { out: await options.send(pinned ? { id_slot:slot, cache_prompt:true } : {}), key }; }
+    catch (error) {
+      if (!pinned || options.started()) throw error;
+      // A build that refuses a pinned slot answers unpinned from now on.
+      pinned = false;
+      return { out: await options.send({}), key:null };
+    }
+  }
   const run = async input => {
     const brief = input.task === "chat" && speed.brief;
-    const { messages, maxTokens, omitted } = await localCompletionPlan({ ...input, brief }, context,
+    const { messages, maxTokens, omitted } = await localCompletionPlan({ ...input, brief }, contextOf(input.task, context),
       async text => (await llm.tokenize(text, { parseSpecial:false })).length);
-    const options = { messages, temperature: 0, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } };
-    if (!streamed.has(input.task)) {
-      const out = await llm.createChatCompletion(options);
-      return localCompletionResult(input.task, out.choices?.[0], omitted);
-    }
-    let content = "", finish = null, sent = 0, last = 0, first = 0, tokens = 0;
-    await llm.createChatCompletion({ ...options, stream: true, onData: chunk => {
-      const choice = chunk?.choices?.[0];
-      if (typeof choice?.delta?.content === "string" && choice.delta.content) {
-        content += choice.delta.content;
-        if (!first) first = performance.now(); else tokens++;
-      }
-      if (choice?.finish_reason) finish = choice.finish_reason;
-      const now = Date.now();
-      // Post at most every 80 ms to keep the main thread free for scrolling.
-      if (content.length > sent && now - last >= 80) {
-        sent = content.length; last = now;
-        self.postMessage({ type: "partial", text: content });
-      }
-    } });
-    if (first) speed.record(tokens, performance.now() - first);
-    const result = localCompletionResult(input.task, { finish_reason: finish, message: { content } }, omitted);
-    return brief ? { ...result, brief: true } : result;
+    const options = { messages, temperature: 0, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false },
+      // Hive 9.2: a plan can only be JSON in this shape (the server turns the schema into a grammar).
+      ...(input.task === "plan" ? { response_format: { type: "json_schema", json_schema: { name: "plan", schema: planSchema, strict: true } } } : {}) };
+    let content = "", finish = null, sent = 0, last = 0, first = 0, tokens = 0, timings = null;
+    const send = extra => streamed.has(input.task)
+      ? llm.createChatCompletion({ ...options, ...extra, stream: true, onData: chunk => {
+          const choice = chunk?.choices?.[0];
+          if (chunk?.timings) timings = chunk.timings;
+          if (typeof choice?.delta?.content === "string" && choice.delta.content) {
+            content += choice.delta.content;
+            if (!first) first = performance.now(); else tokens++;
+          }
+          if (choice?.finish_reason) finish = choice.finish_reason;
+          const now = Date.now();
+          // Post at most every 80 ms to keep the main thread free for scrolling.
+          if (content.length > sent && now - last >= 80) {
+            sent = content.length; last = now;
+            self.postMessage({ type: "partial", text: content });
+          }
+        } })
+      : llm.createChatCompletion({ ...options, ...extra });
+    const { out, key } = await complete({ send, started: () => !!content }, input.task);
+    if (out?.timings) timings = out.timings;
+    const pace = measured(timings, tokens, first ? performance.now() - first : 0);
+    // A restored prompt the server didn't reuse is no help: stop restoring it.
+    if (key && timings && Number(timings.cache_n) === 0) { void cache.useless(key); primed.set(slotFor(input.task), Promise.resolve(null)); }
+    if (pace && streamed.has(input.task)) speed.record(pace.tokens, pace.ms);
+    const result = streamed.has(input.task)
+      ? localCompletionResult(input.task, { finish_reason: finish, message: { content } }, omitted)
+      : localCompletionResult(input.task, out.choices?.[0], omitted);
+    return { ...result, ...(brief ? { brief: true } : {}), ...(pace ? { pace } : {}) };
   };
   run.gpu = gpu;
   return run;

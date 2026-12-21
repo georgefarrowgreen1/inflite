@@ -1,7 +1,7 @@
-import { packs, model, maxInput, maxChat, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
-import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus } from "./local-storage.js";
+import { packs, model, tiers, isWriting, maxInput, maxChat, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
+import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus, writingPack, wantedWriting, anyWriting } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
-import { useGpu, gpuStarting, gpuSettled, gpuFailed, gpuReset, gpuPaused, filesKept, storageAdvice } from "./local-device.js";
+import { useGpu, gpuStarting, gpuSettled, gpuFailed, gpuReset, gpuPaused, filesKept, storageAdvice, recordSpeed, measuredSpeed, wordsPerSecond, loadStarting, loadSettled, crashesOf } from "./local-device.js";
 
 const errors = {
   storage: "This browser couldn’t keep all the files. Free up space or use a regular tab, then try again.",
@@ -43,8 +43,8 @@ function keepWarm(release,delay=90000) {
 }
 if (typeof document !== "undefined") {
   // A page that's hidden or closed normally didn't crash: clear the GPU guard.
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { idleWorker?.(); gpuSettled(); } });
-  window.addEventListener("pagehide", () => { idleWorker?.(); gpuSettled(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { idleWorker?.(); gpuSettled(); loadSettled(); } });
+  window.addEventListener("pagehide", () => { idleWorker?.(); gpuSettled(); loadSettled(); });
 }
 
 export function mountLocalTool(root, { signal, session, draft, resume, onDraft, confirmRemove, openApp, request = "", manage = false }) {
@@ -53,40 +53,72 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   const listen = (target, event, action) => target.addEventListener(event, action, { signal });
   const capable = !!(window.isSecureContext && window.Worker && navigator.locks && window.caches);
   const prefs = preferences(), states = {};
+  // Hive 9.1: the Writing size this tool runs (see writingPack), and the one a background download fetches.
+  let active = model;
+  const packOf = id => isWriting(packs[id]) ? active : packs[id];
+  const backgroundPack = () => writingStatus.pack || tiers[wantedWriting(null, prefs).tier] || model;
+  async function resolveWriting() {
+    const found = await writingPack(prefs.gpu ? null : false);
+    active = found.pack || found.wanted || model;
+    return found;
+  }
   let phase = "checking", library = manage, pending, afterInstall, operation, engine, loaded, idle, path, keepShown = false;
   const downloading = () => prefs.background && prefs.enabled && ["busy","downloading"].includes(writingStatus.phase);
   function setPreference(key, value) {
     const next = { ...preferences(), [key]:value };
     try { savePreferences(next); }
-    catch { el(key).checked = prefs[key]; status("This browser could not save preferences.", true); return false; }
+    catch { if (key === "tier") el(key).value = prefs[key]; else el(key).checked = prefs[key]; status("This browser could not save preferences.", true); return false; }
     Object.assign(prefs, next);
     // Turning the graphics processor back on clears an earlier crash pause.
     if (key === "gpu" && value) gpuReset();
     if (prefs.background && prefs.enabled) watchWriting(session);
     if (!prefs.enabled) reset();
+    if (key === "tier" || key === "gpu") void resolveWriting().then(() => { if (!signal.aborted) update(); });
     update();
     return true;
   }
   function downloadInfo() {
     const elInfo = el("background-info");
-    const progress = writingStatus.phase;
+    const progress = writingStatus.phase, size = sizeOf(backgroundPack().bytes);
     elInfo.textContent = !capable || !window.WebAssembly ? "This browser does not support local downloads."
-      : !prefs.background || !prefs.enabled ? "731 MB · Uses mobile data or Wi-Fi while InFlite is open."
-      : progress === "downloading" ? (writingStatus.percent === 100 ? "Verifying download…" : "Downloading · " + writingStatus.percent + "% of 731 MB")
+      : !prefs.background || !prefs.enabled ? size + " · Uses mobile data or Wi-Fi while InFlite is open."
+      : progress === "downloading" ? (writingStatus.percent === 100 ? "Verifying download…" : "Downloading · " + writingStatus.percent + "% of " + size)
       : progress === "busy" ? "Writing is in use in another tab."
       : progress === "storage" ? errors.storage
       : progress === "paused" ? "Paused. Reconnect or turn this off and on to retry."
-      : states.writing?.ready ? "Installed on this device." : "Waiting to download · 731 MB";
+      : states[backgroundPack().id]?.ready ? "Installed on this device." : "Waiting to download · " + size;
+  }
+  // Hive 9.1: which Writing size is in use, and why.
+  function tierInfo() {
+    const choice = wantedWriting(ranOn ? ranOn === "gpu" : null, prefs), wanted = tiers[choice.tier] || model;
+    const sizes = { auto:"Automatic", compact:"Compact · " + sizeOf(tiers.compact.bytes), standard:"Standard · " + sizeOf(tiers.standard.bytes), plus:"Plus · " + sizeOf(tiers.plus.bytes) };
+    const select = el("tier");
+    if (select.options.length !== 4) select.replaceChildren(...Object.entries(sizes).map(([key, name]) => new Option(name, key)));
+    select.value = prefs.tier;
+    select.disabled = !prefs.enabled;
+    const using = states[active.id]?.ready ? "Using " + active.title.replace("Writing · ", "") + (active === model ? " (" + model.label + ")" : " (" + active.label + ")") + "." : "";
+    el("tier-info").textContent = [
+      choice.steppedDown ? wanted.title.replace("Writing · ", "") + " is smaller: the larger model stopped this page twice in two weeks." : "",
+      prefs.tier === "plus" && !prefs.gpu ? "Plus needs the graphics processor." : "",
+      choice.offerPlus ? "Plus would suit this device: its graphics processor is fast enough." : "",
+      using || (prefs.tier === "auto" ? "Hive picks the size that runs well here." : ""),
+      !states[wanted.id]?.ready && states[active.id]?.ready && wanted !== active ? "Get " + wanted.title.replace("Writing · ", "") + " in Downloads to switch." : "",
+    ].filter(Boolean).join(" ");
+  }
+  // Hive 9.1: the speed this device has measured on real answers, once there are three.
+  function speedNote() {
+    const backend = ranOn || (prefs.gpu && navigator.gpu ? "gpu" : "cpu"), rate = measuredSpeed(active.tier, backend);
+    return rate ? " About " + wordsPerSecond(rate) + " words a second here." : "";
   }
   function gpuInfo() {
     const supported = !!navigator.gpu;
     el("gpu").disabled = !prefs.enabled || !supported;
-    el("gpu-info").textContent = !supported ? "This browser can’t use the graphics processor. Writing runs on the processor."
+    el("gpu-info").textContent = (!supported ? "This browser can’t use the graphics processor. Writing runs on the processor."
       : !prefs.gpu ? "Writing runs on the processor."
       : gpuPaused() ? "Paused after a problem. Writing uses the processor for now. Turn this off and on to try again."
       : ranOn === "gpu" ? "Writing ran on the graphics processor."
       : ranOn === "cpu" ? "Writing ran on the processor. This device’s graphics processor wasn’t suitable."
-      : "Faster on recent iPhones. Hive uses the processor if it fails.";
+      : "Faster on recent iPhones. Hive uses the processor if it fails.") + speedNote();
   }
   async function keepInfo() {
     if (keepShown) return;
@@ -128,7 +160,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     el("install").textContent = (state?.bytes ? "Resume" : "Download") + (afterInstall ? " and run" : "");
   }
   function update() {
-    const busy = phase !== "idle", input = current(), pack = packs[input.pack], saved = states[input.pack];
+    const busy = phase !== "idle", input = current(), pack = packOf(input.pack), saved = pack && states[pack.id];
     const installing = phase === "install", running = phase === "generate" || phase === "load";
     el("tabs").hidden = !!pending || busy;
     el("home").setAttribute("aria-pressed", String(!library));
@@ -150,11 +182,11 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       : text.value.length + " / " + maxInput;
     el("count").classList.toggle("local-error", text.value.length > maxInput);
     const ready = !pack || saved?.ready;
-    const waiting = pack === model && !ready && downloading();
+    const waiting = isWriting(pack) && pack === backgroundPack() && !ready && downloading();
     el("background").disabled = !prefs.enabled || !capable || !window.WebAssembly;
     el("automatic").disabled = !prefs.enabled;
     el("lookups").disabled = !prefs.enabled;
-    downloadInfo(); gpuInfo();
+    downloadInfo(); gpuInfo(); tierInfo();
     if (library) void keepInfo();
     const canRun = !pack || (capable && (!usesWasm(pack) || !!window.WebAssembly));
     el("run").hidden = busy;
@@ -174,7 +206,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
   function renderTotal() {
     const total = available.reduce((bytes, pack) => {
       const saved = states[pack.id]?.bytes || 0;
-      return bytes + (pack === model && writingStatus.phase === "downloading"
+      return bytes + (pack === backgroundPack() && writingStatus.phase === "downloading"
         ? Math.max(saved, Math.floor(pack.bytes * writingStatus.percent / 100)) : saved);
     }, 0);
     el("total").textContent = sizeOf(total);
@@ -189,8 +221,8 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       const title = document.createElement("strong"), summary = document.createElement("p");
       row.className = "local-item"; summary.className = "field-help";
       title.textContent = pack.title;
-      const transferring = pack === model && !state?.ready && downloading();
-      summary.textContent = transferring ? "731 MB · Downloading in the background" : state?.ready ? sizeOf(pack.bytes) + (stale(state) ? " · Unused for 30 days" : " · Installed") :
+      const transferring = pack === backgroundPack() && !state?.ready && downloading();
+      summary.textContent = transferring ? sizeOf(pack.bytes) + " · Downloading in the background" : state?.ready ? sizeOf(pack.bytes) + (stale(state) ? " · Unused for 30 days" : " · Installed") :
         (state?.bytes ? sizeOf(state.bytes) + " of " + sizeOf(pack.bytes) + " · Paused" : sizeOf(pack.bytes) + " · " + pack.description);
       info.append(title, summary); row.append(info);
       function action(label, kind) {
@@ -225,7 +257,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     if (path) el("open").textContent = "Open " + result;
     el("copy").disabled = false;
     el("reuse").disabled = false;
-    el("reuse").hidden = !!path || (loaded !== model && !states.writing?.ready) || result.length > maxInput;
+    el("reuse").hidden = !!path || (!isWriting(loaded) && !states[active.id]?.ready) || result.length > maxInput;
     el("result").hidden = false;
   }
   async function generate(pack, input, abort) {
@@ -239,14 +271,15 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     if (loaded !== pack) {
       release();
       phase = "load"; status("Loading " + pack.title + "…"); update();
-      const gpu = pack === model && await useGpu({ enabled: prefs.gpu });
+      const gpu = isWriting(pack) && await useGpu({ enabled: prefs.gpu });
       abort.throwIfAborted();
       engine = new Worker("/hive/local/engine.js", { type:"module" });
       if (gpu) gpuStarting();
+      if (isWriting(pack)) { crashesOf(); loadStarting(pack.tier); }
       let ready;
       try { ready = await exchange(engine, {load:pack.id, gpu}, "ready", abort, undefined, data => { if (data.type === "backend" && data.failed) gpuFailed(); }); }
-      catch (error) { if (gpu && !abort.aborted) gpuFailed(); else if (gpu) gpuSettled(); throw error; }
-      if (pack === model) ranOn = ready?.gpu === true ? "gpu" : "cpu";
+      catch (error) { if (gpu && !abort.aborted) gpuFailed(); else if (gpu) gpuSettled(); loadSettled(); throw error; }
+      if (isWriting(pack)) ranOn = ready?.gpu === true ? "gpu" : "cpu";
       guarded = gpu;
       loaded = pack;
     }
@@ -264,12 +297,15 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     } catch (error) {
       output.value = ""; el("result").hidden = true;
       if (guarded) ranOn === "gpu" && error.message === "engine" ? gpuFailed() : gpuSettled();
+      loadSettled();
       throw error;
     }
     finally { output.readOnly = false; delete output.dataset.unchecked; }
     if (guarded) gpuSettled();
+    loadSettled();
+    if (isWriting(pack)) recordSpeed(pack.tier, ranOn, result.pace);
     abort.throwIfAborted();
-    const review = pack === model ? reviewLocalAnswer(input.task, input.text, result.text) : reviews[input.task];
+    const review = isWriting(pack) ? reviewLocalAnswer(input.task, input.text, result.text) : reviews[input.task];
     show({ result:result.text, review });
     idle = keepWarm(release);
   }
@@ -317,7 +353,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
         : installing ? "Download paused. Resume in Downloads." : "Stopped.";
     } finally {
       await refresh(pack).catch(() => { delete states[pack.id]; });
-      if (pack === model) window.dispatchEvent(new Event("hive-local-catalog"));
+      if (isWriting(pack)) { await resolveWriting().catch(() => {}); window.dispatchEvent(new Event("hive-local-catalog")); }
       operation = null;
       if (!signal.aborted) {
         if (abort.aborted && installing && !states[pack.id]?.bytes) message = "Download stopped.";
@@ -341,9 +377,10 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
 
   mode.replaceChildren(...Object.entries(modes).map(([key, name]) => new Option(name, key)));
   for (const key of Object.keys(prefs)) {
-    const checkbox = el(key);
-    checkbox.checked = prefs[key];
-    listen(checkbox, "change", () => setPreference(key, checkbox.checked));
+    const control = el(key);
+    if (key === "tier") { listen(control, "change", () => setPreference(key, control.value)); continue; }
+    control.checked = prefs[key];
+    listen(control, "change", () => setPreference(key, control.checked));
   }
   let priorPhase = writingStatus.phase;
   listen(window, "hive-local-progress", async () => {
@@ -351,13 +388,13 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     if (!el("library").hidden) renderTotal();
     if (priorPhase === writingStatus.phase) return;
     priorPhase = writingStatus.phase;
-    if (capable) await refresh(model).catch(() => {});
+    if (capable) await Promise.all([refresh(backgroundPack()), resolveWriting()]).catch(() => {});
     if (!signal.aborted) update();
   });
   listen(window, "storage", event => {
     if (event.key && event.key !== settingsKey) return;
     Object.assign(prefs, preferences());
-    for (const key of Object.keys(prefs)) el(key).checked = prefs[key];
+    for (const key of Object.keys(prefs)) if (key !== "tier") el(key).checked = prefs[key];
     if (!prefs.enabled) { operation?.abort(); reset(); }
     update();
   });
@@ -374,7 +411,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       if (setPreference("background", false)) el("background").checked = false;
     } else if (button.dataset.operation === "remove") {
       if (!await confirmRemove(pack.title) || signal.aborted) return;
-      if (pack === model && prefs.background) {
+      if (pack === backgroundPack() && prefs.background) {
         if (!setPreference("background", false)) return;
         el("background").checked = false;
       }
@@ -417,8 +454,8 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     if (!input.pack) {
       try { show(builtIn(input)); el("result").scrollIntoView({block:"nearest"}); }
       catch (e) { status(errors[e.message] || "Try a different tool.", true); }
-    } else if (!states[input.pack]?.ready) requestDownload(packs[input.pack], input);
-    else void act("load", packs[input.pack], input);
+    } else if (!states[packOf(input.pack).id]?.ready) requestDownload(packOf(input.pack), input);
+    else void act("load", packOf(input.pack), input);
   });
   listen(el("open"), "click", () => { if (path) openApp(path); });
   listen(el("copy"), "click", async () => {
@@ -438,16 +475,17 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
         if (signal.aborted || !latest.ready) return;
         if (!latest.used) await touch(pack, await caches.open(cacheName(pack)));
         else if (prefs.cleanup && stale(latest)) {
-          if (pack === model && prefs.background) {
+          if (pack === backgroundPack() && prefs.background) {
             if (!setPreference("background", false)) return;
             el("background").checked = false;
           }
           await removed(pack);
-          if (pack === model) window.dispatchEvent(new Event("hive-local-catalog"));
+          if (isWriting(pack)) window.dispatchEvent(new Event("hive-local-catalog"));
         }
         await refresh(pack);
       }).catch(() => {});
     }));
+    if (capable) await resolveWriting().catch(() => {});
   }
   start().catch(() => status("Some downloads could not be checked.", true)).finally(() => {
     if (signal.aborted) return;
@@ -473,12 +511,12 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
 // The main conversation has its own short-lived worker. Nothing here starts
 // a download, calls the conversation API or writes text to browser storage.
 export function createLocalChat() {
-  let engine, idle;
+  let engine, idle, loadedPack = null;
   function release() {
     if (idleWorker === release) idleWorker = null;
     clearTimeout(idle);
     engine?.terminate();
-    engine = null;
+    engine = loadedPack = null;
   }
   // Which processor answered last: "gpu", "cpu", or null before the first load.
   let backend = null;
@@ -493,12 +531,20 @@ export function createLocalChat() {
         return { text:builtIn(route).result };
     }
     if (!window.isSecureContext || !window.Worker || !navigator.locks || !window.caches || !window.WebAssembly) throw Error("engine");
+    // (one lock for every Writing size: see exclusive)
     return exclusive(model, async () => {
       beginWork(release);
       clearTimeout(idle);
+      let trying = null;
       try {
         signal.throwIfAborted();
-        if (!await entry(model)) throw Error("missing");
+        // Hive 9.1: the size this device should use, among those installed. A warm worker keeps answering only
+        // while it still holds that size.
+        let chosen = (await writingPack(backend ? backend === "gpu" : null)).pack;
+        if (!chosen) throw Error("missing");
+        // Measured (tools/hive-engine-probe.mjs): Compact calls every plan step a note, so it isn't asked.
+        if (input.task === "plan" && chosen.tier === "compact") throw Error("unsupported");
+        if (engine && chosen !== loadedPack) release();
         signal.throwIfAborted();
         // Mobile browsers can reclaim a previously loaded worker between
         // turns. Only a failed warm worker gets one fresh attempt.
@@ -518,29 +564,46 @@ export function createLocalChat() {
             report("Restarting Hive…");
           }
         } else report("Loading on-device model…");
-        if (!result) {
+        for (let attempt = 0; !result; attempt++) {
           signal.throwIfAborted();
+          crashesOf();
           const gpu = await useGpu({ enabled: prefs.gpu });
           signal.throwIfAborted();
+          chosen = trying = (await writingPack(gpu)).pack;
+          if (!chosen) throw Error("missing");
           engine = new Worker("/hive/local/engine.js", { type:"module" });
           // If iOS ends the page during a GPU load, the guard stays behind and
           // the next load uses the processor (see local-device.js).
           if (gpu) gpuStarting();
+          // Hive 9.1: the same kind of guard, on either processor, counts crashes for the model size.
+          loadStarting(chosen.tier);
           let ready;
-          try { ready = await exchange(engine, { load:model.id, gpu }, "ready", signal, undefined, notice); }
-          catch (error) { if (gpu && !signal.aborted) gpuFailed(); else if (gpu) gpuSettled(); throw error; }
+          try { ready = await exchange(engine, { load:chosen.id, gpu }, "ready", signal, undefined, notice); }
+          catch (error) {
+            if (gpu && !signal.aborted) gpuFailed(); else if (gpu) gpuSettled();
+            loadSettled();
+            // Plus runs only on the graphics processor: if that failed, try once more with the next size down.
+            if (chosen.gpuOnly && gpu && !signal.aborted && !attempt && error.message === "engine") { release(); continue; }
+            throw error;
+          }
           ranOn = backend = ready?.gpu ? "gpu" : "cpu";
+          loadedPack = chosen;
           signal.throwIfAborted();
           report("Writing locally…");
           // The guard also covers the first answer, when memory use peaks.
           try { result = await exchange(engine, input, "result", signal, undefined, notice); }
           catch (error) {
             if (backend === "gpu" && error.message === "engine") gpuFailed(); else if (gpu) gpuSettled();
+            loadSettled();
             throw error;
           }
           if (gpu) gpuSettled();
+          loadSettled();
         }
+        recordSpeed(loadedPack.tier, backend, result.pace);
         signal.throwIfAborted();
+        // Hive 9.2: a plan step is JSON the caller checks against the request (local-plan.js); it's never shown.
+        if (input.task==="plan") { idle = keepWarm(release,input.idle); return {text:result.text}; }
         if (input.task==="insight") {
           // Rejected commentary does not invalidate a healthy, loaded model.
           idle = keepWarm(release,input.idle);
@@ -556,9 +619,10 @@ export function createLocalChat() {
         ];
         return { text:result.text, review:notes.filter(Boolean).join(" "), partial:!!result.partial };
       } catch (error) {
+        const attempted = loadedPack || trying;
         release();
         if (["missing","integrity"].includes(error.message)) {
-          if (error.message === "integrity") await removed(model);
+          if (error.message === "integrity" && attempted) await removed(attempted);
           window.dispatchEvent(new Event("hive-local-catalog"));
         }
         throw error;
@@ -578,7 +642,7 @@ export async function selectLocalLines(task,text,signal,query) {
   if (!await entry(pack)) {
     // A device with just Writing installed can still rank a preview. As
     // with Today, accept one selection, never model-authored commitments.
-    if (task!=='digest' || !await entry(model)) return null;
+    if (task!=='digest' || !await anyWriting()) return null;
     signal.throwIfAborted();
     const input=text.split('\n').slice(0,8).map((line,i)=>String.fromCharCode(65+i)+') '+line.slice(0,140)).join('\n');
     const chat=createLocalChat();

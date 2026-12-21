@@ -1587,7 +1587,7 @@ test('Hive Local resumes a verified prefix and rejects invalid downloads and alt
       const data = new Uint8Array(size);
       data.set([1,2,3,4,5], size-5);
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data));
-      const pack = {id:'writing',bytes:size,sha256:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')};
+      const pack = {id:'writing',kind:'writing',bytes:size,sha256:Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')};
       const cache = await caches.open(cacheName(pack));
       try {
         await cache.put(part(pack,0),new Response(data.subarray(0,size-3)));
@@ -1772,6 +1772,36 @@ test('Hive Local Downloads explains Safari storage on an iPhone and lets the GPU
     await p.locator('#local-library').waitFor({ timeout:4000 });
     await p.waitForFunction(() => document.getElementById('local-gpu').disabled);
     assert.match(await info.innerText(), /can’t use the graphics processor/);
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Hive 9.1 lets you choose the Writing model size, shows measured speed and explains a step-down', async () => {
+  const t = await localFixture(390), p = t.page;
+  try {
+    await p.evaluate(() => {
+      Object.defineProperty(navigator, 'gpu', { configurable:true, value:{ requestAdapter: async () => null } });
+      const now = Date.now();
+      // Standard took the page down twice this week, and three answers were measured on the processor.
+      localStorage.setItem('hive-local-crashes', JSON.stringify([{ pack:'standard', at:now - 1000 }, { pack:'standard', at:now - 2000 }]));
+      localStorage.setItem('hive-local-speed', JSON.stringify({ 'compact:gpu':[[now,12],[now,14],[now,16]] }));
+    });
+    await p.evaluate(() => window.fixtureHiveSettings('local'));
+    await p.locator('#local-library').waitFor({ timeout:4000 });
+    const tier = p.locator('#local-tier'), info = p.locator('#local-tier-info');
+    assert.deepEqual(await tier.locator('option').allInnerTexts(), ['Automatic', 'Compact · 229 MB', 'Standard · 731 MB', 'Plus · 1.1 GB']);
+    assert.equal(await tier.inputValue(), 'auto');
+    assert.match(await info.innerText(), /Compact is smaller: the larger model stopped this page twice in two weeks\./);
+    assert.match(await p.locator('#local-background-info').innerText(), /^229 MB · /, 'the background download fetches the smaller model');
+    assert.match(await p.locator('#local-gpu-info').innerText(), /About 11 words a second here\./, 'the speed of the model in use');
+    for (const name of ['Writing · Compact', 'Writing', 'Writing · Plus'])
+      await p.locator('#local-packs .local-item strong', { hasText:new RegExp('^' + name + '$') }).waitFor({ timeout:4000 });
+    await tier.selectOption('plus');
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('inflite-hive-local-preferences')).tier), 'plus');
+    await p.locator('#local-gpu').uncheck();
+    await p.waitForFunction(() => /Plus needs the graphics processor\./.test(document.getElementById('local-tier-info').textContent));
+    await tier.selectOption('auto');
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('inflite-hive-local-preferences')).tier), 'auto');
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

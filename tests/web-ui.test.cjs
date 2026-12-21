@@ -5380,6 +5380,22 @@ for (const inline of [false,true]) test(inline ? 'Hive confirms actions in chat 
       await reconnect;
       assert.equal(saves.length,8);
       assert.equal(saves.at(-1).title,'stretch');
+      // Hive 9.2: one request, two steps, each a reviewed draft; Approve all saves both through the same controls.
+      await send('Remind me to book the table tomorrow at 9am and add dinner with Sam on Friday at 19:30');
+      const plan=page.locator('[data-device]').filter({hasText:'and add dinner with Sam'}).last();
+      await plan.getByText('2 steps to review. Nothing is saved until you approve.').waitFor();
+      const steps=await plan.locator('.local-step > span').allInnerTexts();
+      assert.equal(steps.length,2);
+      assert.match(steps[0],/^Reminders · book the table · /);
+      assert.match(steps[1],/^Calendar · Dinner with Sam · /);
+      assert.equal(saves.length,8,'nothing is saved before approval');
+      await plan.getByRole('button',{name:'Approve all',exact:true}).click();
+      await plan.getByText('2 saved.').waitFor();
+      assert.equal(saves.length,10);
+      assert.equal(saves.at(-2).title,'book the table');
+      assert.equal(saves.at(-1).kind,'calendar');
+      assert.equal(saves.at(-1).value.title,'Dinner with Sam');
+      assert.equal(new Date(saves.at(-1).value.start).getDay(),5);
       await send('Review a document');
       const stream='BT /F1 14 Tf 10 150 Td (Invoice 123 Total GBP 45) Tj ET';
       const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
@@ -5405,7 +5421,7 @@ for (const inline of [false,true]) test(inline ? 'Hive confirms actions in chat 
       clash=true;
       await eventCard.getByRole('button',{name:'Add event',exact:true}).click();
       await eventCard.getByText(/Availability or conditions changed/).waitFor();
-      assert.equal(saves.length,8);
+      assert.equal(saves.length,10);
       clash=false;
       const reviewed=await confirm('Add event','/api/organise/record');
       assert.equal(reviewed.value.title,'Focused work');

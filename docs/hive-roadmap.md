@@ -1,6 +1,6 @@
 # Hive roadmap: 9.0 to 10.0
 
-Status: in progress. Hive 9.0 is the first release on this roadmap. It replaces the release table in [hive-9-proposal.md](hive-9-proposal.md), whose principles and iPhone constraints still hold.
+Status: in progress. 9.0, 9.1 and 9.2 have shipped (Hive 9.0.1 and 9.2.1). Hive 9.0 is the first release on this roadmap. It replaces the release table in [hive-9-proposal.md](hive-9-proposal.md), whose principles and iPhone constraints still hold.
 
 Hive runs on the device only, and most of the time that device is an iPhone in Safari. Each release below says what it adds, how we know it works, and what has to be true first. Hive 10.0 brings the line together: Hive remembers, acts across every app, sees and hears, and stays yours on every device you own, with no cloud model.
 
@@ -41,6 +41,8 @@ Done when: History round-trips across reloads and refuses another account's rows
 
 First: real-device runs on an older and a current iPhone for every tier.
 
+Shipped in Hive 9.2.1. Compact is LFM2.5 350M, Plus is LFM3 1.7B. Automatic keeps Standard and steps down one size, not straight to Compact, after two crashes; Plus is offered on a measured GPU speed, not chosen. Speed comes from every answer rather than a fixed timing prompt. Still to do: the real-iPhone runs.
+
 ## 9.2: Hive acts
 
 - **Tool registry** from the shell's workspace providers: Calendar, Reminders, Notes, People, Mail drafts, Fitness, Markets, Weather, Files.
@@ -48,6 +50,8 @@ First: real-device runs on an older and a current iPhone for every tier.
 - **Plans.** "Plan Saturday around the long ride and dinner at 7" runs the reads at once and shows each write as a review card. Approve all is a separate control; every write is rechecked and undoable through the existing queues.
 
 Done when: no plan can write without a control, and the eval suite has plan cases with zero unsupported facts.
+
+Shipped in Hive 9.2.1, narrower than planned, because measurement said so. Asked for whole plans or `{type, title}` per step, the Writing models invented times and titles; the rules read the same requests correctly. So the owner's request is split and read by Hive's action rules, and the model, under a one-field JSON schema, only says what kind a leftover step is. Still to do: a tool registry from the workspace providers (People, Mail drafts, Files), and plan cases in the eval suite.
 
 ## 9.3: Sees and hears
 

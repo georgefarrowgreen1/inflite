@@ -44,7 +44,14 @@ import { passages, spelling } from '../today/public/hive/roof/local-specialists.
 
 test('Hive Local has independent verified storage and reuses the prior writing download', () => {
   assert.equal(cacheName(model), 'inflite-hive-weights');
-  assert.equal(new Set(Object.values(packs).map(cacheName)).size, 4);
+  // Hive 9.1: Compact and Plus each have their own cache; Standard keeps the original one.
+  assert.equal(new Set(Object.values(packs).map(cacheName)).size, 6);
+  assert.deepEqual([cacheName(packs.compact), cacheName(packs.plus)], ['inflite-hive-weights-compact', 'inflite-hive-weights-plus']);
+  for (const pack of [packs.compact, packs.writing, packs.plus]) {
+    assert.equal(pack.kind, 'writing');
+    assert.match(pack.url, /^https:\/\/huggingface\.co\/LiquidAI\/[\w.-]+-GGUF\/resolve\/[0-9a-f]{40}\/[\w.-]+\.gguf$/, 'pinned by revision');
+  }
+  assert.equal(packs.plus.gpuOnly, true);
   assert.ok(packs.meaning.bytes < 20000000);
   for (const pack of Object.values(packs)) {
     assert.equal(packFor(pack.id),pack);
@@ -1513,10 +1520,13 @@ test('Hive 9.0 carries several earlier exchanges, drops the oldest first, and ne
 
 test('Hive 9.0 asks for a short answer only while the engine has measured itself slowing down', async () => {
   const brief = await localCompletionPlan({ task:'chat', text:'Tell me about bees', brief:true }, 2048, async () => 50);
-  assert.match(brief.messages[0].content, /two short sentences/);
+  // Hive 9.1: the system message stays the same so its cached tokens are reused; the request goes with the question.
+  assert.doesNotMatch(brief.messages[0].content, /two short sentences/);
+  assert.match(brief.messages.at(-1).content, /^Tell me about bees\n\n\(Answer in two short sentences\.\)$/);
   assert.equal(brief.maxTokens, 96);
   const normal = await localCompletionPlan({ task:'chat', text:'Tell me about bees' }, 2048, async () => 50);
-  assert.doesNotMatch(normal.messages[0].content, /two short sentences/);
+  assert.doesNotMatch(normal.messages.at(-1).content, /two short sentences/);
+  assert.equal(normal.messages[0].content, brief.messages[0].content);
   const speed = speedTracker();
   assert.equal(speed.record(60, 3000), false, '20 a second sets the best');
   assert.equal(speed.record(10, 5000), false, 'a short answer does not count');

@@ -1,7 +1,7 @@
 // Each capability has its own storage. Keep the original Hive writing
 // cache so an existing installation does not download the same model twice.
-import { model, usesWasm } from "./local-model.js";
-import { keepFiles } from "./local-device.js";
+import { model, usesWasm, isWriting, tiers } from "./local-model.js";
+import { keepFiles, chooseTier, crashesOf, measuredSpeed, tierOrder } from "./local-device.js";
 export const cacheName = pack => "inflite-hive-weights" + (pack === model ? "" : "-" + pack.id);
 export const cacheKey = pack => "/hive/local/model-" + pack.sha256;
 export const chunkSize = pack => pack.bytes > 100000000 ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
@@ -10,8 +10,10 @@ export const removed = pack => caches.delete(cacheName(pack));
 export const entry = pack => caches.match(cacheKey(pack), { cacheName: cacheName(pack) });
 export const stale = state => !!state.used && Date.now() - state.used > 30 * 86400000;
 
+// Every Writing size shares one lock (Standard's original one): only one Writing model loads at a time, and the
+// GPU and crash guards are checked under it.
 export function exclusive(pack, action) {
-  return navigator.locks.request(cacheName(pack), { ifAvailable: true }, lock => {
+  return navigator.locks.request(isWriting(pack) ? cacheName(model) : cacheName(pack), { ifAvailable: true }, lock => {
     if (!lock) throw Error("busy");
     return action();
   });
@@ -101,14 +103,43 @@ export function weatherUnits() {
 }
 
 export const settingsKey = "inflite-hive-local-preferences";
+export const tierChoices = Object.freeze(["auto", ...tierOrder]);
 export function preferences() {
-  // (history: keep conversations on this device, encrypted; Hive 9.0)
-  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true, history:true };
+  // (history: keep conversations on this device, encrypted; Hive 9.0. tier: which Writing model; Hive 9.1)
+  const prefs = { enabled:true, background:false, automatic:true, lookups:true, cleanup:false, gpu:true, history:true, tier:"auto" };
   try {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
-    for (const key of Object.keys(prefs)) if (typeof saved?.[key] === "boolean") prefs[key] = saved[key];
+    for (const key of Object.keys(prefs)) {
+      if (typeof prefs[key] === "boolean" && typeof saved?.[key] === "boolean") prefs[key] = saved[key];
+      if (key === "tier" && tierChoices.includes(saved?.tier)) prefs.tier = saved.tier;
+    }
   } catch {}
   return prefs;
+}
+
+// Hive 9.1: the Writing model this device should use. gpu: true or false once known, null before (then Plus,
+// which needs the graphics processor, still counts). Crashes are read without settling a guard (see crashesOf).
+const crashTiers = counts => Object.fromEntries(Object.values(tiers).map(pack => [pack.tier, counts[pack.tier] || 0]));
+export function wantedWriting(gpu = null, prefs = preferences()) {
+  const usable = Object.values(tiers).filter(pack => !pack.gpuOnly || (gpu !== false && prefs.gpu)).map(pack => pack.tier);
+  return chooseTier({ preference:prefs.tier, available:usable, crashes:crashTiers(crashesOf(Date.now(), undefined, false)),
+    gpuSpeed:measuredSpeed("standard", "gpu"), gpu:gpu !== false && prefs.gpu && !!globalThis.navigator?.gpu });
+}
+// The installed model to run: the wanted size, else the nearest smaller one, else a larger one that can run here.
+export async function writingPack(gpu = null) {
+  const choice = wantedWriting(gpu), wanted = choice.tier || "standard";
+  const at = tierOrder.indexOf(wanted);
+  const order = [wanted, ...tierOrder.slice(0, at).reverse(), ...tierOrder.slice(at + 1)];
+  for (const tier of order) {
+    const pack = tiers[tier];
+    if (pack.gpuOnly && (gpu === false || !preferences().gpu)) continue;
+    if (await entry(pack)) return { ...choice, pack, wanted:tiers[wanted], fallback:tier !== wanted };
+  }
+  return { ...choice, pack:null, wanted:tiers[wanted], fallback:false };
+}
+export async function anyWriting() {
+  for (const pack of Object.values(tiers)) if (await entry(pack)) return true;
+  return false;
 }
 export function savePreferences(prefs) {
   localStorage.setItem(settingsKey, JSON.stringify(prefs));
@@ -120,7 +151,7 @@ export function savePreferences(prefs) {
 let scope;
 export let writingStatus = { phase:"idle" };
 function publish(phase, percent = 0) {
-  writingStatus = { phase, percent };
+  writingStatus = { phase, percent, pack:tiers[wantedWriting().tier] || model };
   if (phase === "ready") window.dispatchEvent(new Event("hive-local-catalog"));
   window.dispatchEvent(new Event("hive-local-progress"));
 }
@@ -149,20 +180,22 @@ export function watchWriting(signal) {
     clearTimeout(retry);
     const controller = task = new AbortController();
     const abort = controller.signal;
+    // Hive 9.1: the size this device should use (Standard unless chosen otherwise or stepped down).
+    const pack = tiers[wantedWriting().tier] || model;
     try {
-      if (await entry(model)) {
+      if (await entry(pack)) {
         if (!abort.aborted) publish("ready", 100);
         return;
       }
       abort.throwIfAborted();
-      await exclusive(model, async () => {
+      await exclusive(pack, async () => {
         abort.throwIfAborted();
         if (!wanted()) return;
         publish("downloading");
         try {
-          await install(model, abort, value => publish("downloading", value));
+          await install(pack, abort, value => publish("downloading", value));
         } catch (error) {
-          if (error.message === "integrity") await removed(model);
+          if (error.message === "integrity") await removed(pack);
           throw error;
         }
       });
