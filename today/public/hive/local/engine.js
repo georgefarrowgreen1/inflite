@@ -1,4 +1,4 @@
-import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput, maxChat, contextFor, speedTracker, sideContext, slotFor, contextOf, cachedSystem, planSchema } from "../roof/local-model.js";
+import { localCompletionPlan, localCompletionResult, packFor, runtime, maxInput, maxChat, contextFor, speedTracker, sideContext, slotFor, contextOf, cachedSystem, planSchema, isVision, maxPhoto, photoPrompt, photoSampling, photoText } from "../roof/local-model.js";
 import { promptCache, systemPrefix, keyOf, MAX_STATE } from "../roof/local-prompt-cache.js";
 import { readWeights } from "../roof/local-weights.js";
 import { spelling, tone, passages, reviewLines } from "../roof/local-specialists.js";
@@ -31,6 +31,7 @@ async function load(pack, gpu = false) {
     logger: { debug: silent, info: silent, log: silent, warn: silent, error: silent },
   });
   llm.setCompat({ wasm: base + "compat.wasm" });
+  if (isVision(pack)) return reader(llm, pack, gpu && llm.isSupportWebGPU(), base);
   const embedding = pack.id === "meaning";
   // Writing can run on the GPU (WebGPU, Safari 26 on iPhone). Small embedding
   // runs stay on the processor. Keep temporary prompt buffers small on phones.
@@ -68,6 +69,42 @@ async function load(pack, gpu = false) {
     return passages(task,text,query,embed);
   };
   return writer(llm, context, onGpu, pack);
+}
+
+// Hive 9.3: Photos reads the text in one JPEG the page made from a photo the person chose. The fixed prompt is the
+// only text the model sees, and its answer is returned as unchecked text for the person to compare with the photo.
+// A JPEG starts FF D8 FF; anything else, or anything larger than maxPhoto, is refused.
+const jpeg = bytes => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+async function reader(llm, pack, gpu, base) {
+  const files = async () => [await readWeights(pack), await readWeights(pack.projector)];
+  const params = { n_threads: 1, rpc_workers: 0, n_batch: 512, n_ubatch: 512, n_ctx: 4096 };
+  let onGpu = gpu;
+  try { await llm.loadModel(await files(), { ...params, n_gpu_layers: onGpu ? 99999 : 0 }); }
+  catch (error) {
+    if (!onGpu) throw error;
+    onGpu = false;
+    self.postMessage({ type: "backend", gpu: false, failed: true });
+    try { await llm.exit(); } catch {}
+    const { Wllama } = await import("/assets/hive-local/4.0.0/wllama.js");
+    llm = new Wllama({ default: base + "wllama.wasm" }, {
+      cacheManager: Object.freeze({}), modelManager: Object.freeze({}),
+      logger: { debug: silent, info: silent, log: silent, warn: silent, error: silent },
+    });
+    llm.setCompat({ wasm: base + "compat.wasm" });
+    await llm.loadModel(await files(), { ...params, n_gpu_layers: 0 });
+  }
+  const read = async ({ task, image }) => {
+    if (task !== "photo" || !(image instanceof ArrayBuffer) || !image.byteLength || image.byteLength > maxPhoto || !jpeg(new Uint8Array(image, 0, 4))) throw Error("invalid");
+    const started = performance.now();
+    const out = await llm.createChatCompletion({ ...photoSampling,
+      messages: [{ role: "user", content: [{ type: "image", data: image }, { type: "text", text: photoPrompt }] }] });
+    const choice = out.choices?.[0];
+    if (typeof choice?.message?.content !== "string") throw Error("incomplete");
+    const pace = measured(out.timings, 0, performance.now() - started);
+    return { text: photoText(choice.message.content, choice.finish_reason), partial: choice.finish_reason === "length", ...(pace ? { pace } : {}) };
+  };
+  read.gpu = onGpu;
+  return read;
 }
 
 // Longer writing tasks stream their text as it's produced: on a phone the whole
@@ -182,7 +219,8 @@ self.onmessage = async ({data}) => {
       self.postMessage({ type: "ready", gpu: run.gpu === true });
       return;
     }
-    if (!run || typeof data?.text !== "string" || !data.text.trim() || data.text.length > (data.task === "chat" ? maxChat : maxInput)) throw Error("invalid");
+    if (!run) throw Error("invalid");
+    if (data?.task !== "photo" && (typeof data?.text !== "string" || !data.text.trim() || data.text.length > (data.task === "chat" ? maxChat : maxInput))) throw Error("invalid");
     const result = await run(data);
     self.postMessage({ type:"result", ...(typeof result === "string" ? { text:result } : result) });
   } catch (error) {

@@ -28,6 +28,44 @@ export const plus = Object.freeze({
   url: "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
 });
 export const tiers = Object.freeze({ compact, standard: model, plus });
+
+// Hive 9.3: Photos reads the text in a photo you choose, on this device. Two pinned files: the language model and
+// its image projector, which installs, loads and is removed with it and isn't listed on its own. Measured with
+// tools/hive-vision-probe.mjs before it shipped.
+export const projector = Object.freeze({
+  id: "photos-projector", kind: "projector", title: "Photos · image projector", description: "Part of Photos.",
+  name: "LFM2.5-VL-450M mmproj",
+  label: "LFM2.5-VL · 450M projector",
+  bytes: 102815168,
+  sha256: "ebfc428baa37efad8bae93864f914b2634a09009f91ad59f974fe1a1565d8561",
+  url: "https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/resolve/1abed04b6fe71314d8c446a1371c03d7c332266d/mmproj-LFM2.5-VL-450m-Q8_0.gguf",
+});
+export const photos = Object.freeze({
+  id: "photos", kind: "vision", title: "Photos", description: "Read the text in a photo you choose: a receipt, a poster, a whiteboard or a screenshot.",
+  name: "LFM2.5-VL-450M",
+  label: "LFM2.5-VL · 450M",
+  bytes: 229313568,
+  sha256: "1093f1331319199bbcacdbd7ecc9aa6e5678db6b55073948d0f508be90c8ab68",
+  url: "https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/resolve/1abed04b6fe71314d8c446a1371c03d7c332266d/LFM2.5-VL-450M-Q4_K_M.gguf",
+  projector,
+});
+export const isVision = pack => pack?.kind === "vision";
+// What a pack takes on the device, with any part that comes with it.
+export const fullSize = pack => pack.bytes + (pack.projector?.bytes || 0);
+// The page sends a JPEG it made itself, at most this long on its longest side and this many bytes.
+export const photoSide = 1024, maxPhoto = 3 * 1024 * 1024;
+export const photoPrompt = "Write out all the text in this image, line by line, exactly as written. Output only the text. If there is no text, say: No text.";
+// Measured: without it, dot leaders on a receipt repeat until the answer runs out.
+export const photoSampling = Object.freeze({ temperature: 0, max_tokens: 320, dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 256 });
+// The text read from a photo, tidied: dot leaders shortened, blank runs and trailing space removed, an answer cut off
+// by its length ends at its last whole line, and "No text" is nothing.
+export function photoText(raw, finish) {
+  if (typeof raw !== "string") return "";
+  let lines = raw.replace(/\r/g, "").split("\n").map(line => line.replace(/([.·_\-=*])\1{3,}/g, " … ").replace(/[ \t]+/g, " ").trim());
+  if (finish === "length" && lines.length > 1) lines = lines.slice(0, -1);
+  const text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
+  return /^no text\.?$/i.test(text) ? "" : text;
+}
 export const isWriting = pack => pack?.kind === "writing";
 
 export const runtime = "/assets/hive-local/4.0.0/";
@@ -53,6 +91,8 @@ export const packs = Object.freeze({
   writing: model,
   compact,
   plus,
+  photos,
+  "photos-projector": projector,
 });
 export function packFor(id) {
   if (typeof id !== "string" || !Object.hasOwn(packs, id)) throw Error("invalid");
@@ -61,7 +101,7 @@ export function packFor(id) {
 export const sizeOf = bytes => bytes < 1000000 ? Math.ceil(bytes / 1000) + " KB" :
   bytes >= 1000000000 ? Number((bytes / 1000000000).toFixed(1)) + " GB" :
   Number((bytes / 1000000).toFixed(bytes < 100000000 ? 1 : 0)) + " MB";
-export const usesWasm = pack => isWriting(pack) || pack === packs.meaning;
+export const usesWasm = pack => isWriting(pack) || isVision(pack) || pack === packs.meaning;
 export const maxInput = 1200;
 // Hive 9.0: a chat message, and each earlier exchange carried with it, may be longer than other tasks' input. The
 // engine has 2,048 tokens of context on the processor and 4,096 on the graphics processor (see engine.js).

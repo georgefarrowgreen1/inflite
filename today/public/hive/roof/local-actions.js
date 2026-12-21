@@ -51,13 +51,35 @@ const native = [
   ["markets","add-cash","Add cash savings",/^add (?:a )?(?:cash|cash savings|savings account)$/i],
 ];
 const weekdays = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
-const days = "today|tomorrow|tonight|the day after tomorrow|day after tomorrow|" + weekdays.join("|");
+// Hive 9.3: a date written out ("9 January", "January 9th", "Fri 9 Jan 2027", "2027-01-09", "on 9/1", day first) is
+// rewritten as one day token, "9 january 2027", that the rules below read like "friday". Without a year it's the
+// next such date. A weekday written with the date is dropped: the date decides.
+const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+const monthWord = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const dayToken = "\\d{1,2} (?:" + months.join("|") + ") \\d{4}";
+const weekdayWord = "(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|rsday|urday|sday)?\\.?,? ";
+const written = new RegExp(`(^| )(?:on )?(?:${weekdayWord})?(?:(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${monthWord})\\.?|(${monthWord})\\.? (\\d{1,2})(?:st|nd|rd|th)?)(?:,? (\\d{4}))?(?= |$)|(^| )(?:on )?(\\d{4})-(\\d{2})-(\\d{2})(?= |$)|(^| )on (?:${weekdayWord})?(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?(?= |$)`, "gi");
+export function writtenDates(text, now = new Date()) {
+  return text.replace(written, (all, lead1, d1, m1, m2, d2, y1, lead2, y2, mo2, d3, lead3, d4, mo4, y4) => {
+    const lead = lead1 ?? lead2 ?? lead3 ?? "";
+    const month = mo2 ? +mo2 - 1 : mo4 ? +mo4 - 1 : months.findIndex(m => m.startsWith((m1 || m2).toLowerCase().slice(0, 3)));
+    const day = +(d1 || d2 || d3 || d4);
+    let year = +(y1 || y2 || (y4 && (y4.length === 2 ? "20" + y4 : y4)) || 0);
+    if (month < 0 || month > 11 || day < 1 || day > 31) return all;
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!year) { year = now.getFullYear(); if (new Date(year, month, day) < today) year++; }
+    const date = new Date(year, month, day);
+    if (date.getMonth() !== month || date.getDate() !== day || year < 2000 || year > 2100) return all;
+    return lead + "on " + day + " " + months[month] + " " + year;
+  });
+}
+const days = "today|tomorrow|tonight|the day after tomorrow|day after tomorrow|" + weekdays.join("|") + "|" + dayToken;
 const times = "(?:noon|midnight|(?:[01]?\\d|2[0-3])(?::[0-5]\\d)?(?: ?[ap]\\.?m\\.?)?)";
 const when = new RegExp(`(?:^| )(?:(?:on )?(${days})(?: (?:at )?(${times}))?|at (${times})(?: (?:on )?(${days}))?|in (\\d{1,4}) (mins?|minutes?|hours?|days?))$`,"i");
 const prefix = new RegExp(`^((?:(?:on )?(?:${days})(?: (?:at )?${times})?|at ${times}(?: (?:on )?(?:${days}))?|in \\d{1,4} (?:mins?|minutes?|hours?|days?))) to (.+)$`,"i");
 
 export function timing(raw, now = new Date(), baseDay = "") {
-  let title = naturalTime(raw.trim()), repeat;
+  let title = writtenDates(naturalTime(raw.trim()), now), repeat;
   title = title.replace(/(?:^| )(?:every (day|week|month|year)|daily|weekly|monthly|yearly)(?= |$)/i, word => {
     repeat = word.trim().replace(/^every /i,"").toLowerCase();
     repeat = ({day:"daily",week:"weekly",month:"monthly",year:"yearly"})[repeat] || repeat;
@@ -85,7 +107,8 @@ export function timing(raw, now = new Date(), baseDay = "") {
     if (/^day/i.test(m[6])) date.setDate(date.getDate()+Number(m[5]));
     else date.setTime(Math.ceil(now.getTime()/60000)*60000 + Number(m[5])*60000*(/^hour/i.test(m[6])?60:1));
   } else {
-    const weekday = weekdays.indexOf(day);
+    const weekday = weekdays.indexOf(day), dated = /^(\d{1,2}) ([a-z]+) (\d{4})$/.exec(day);
+    if (dated) date.setFullYear(+dated[3], months.indexOf(dated[2]), +dated[1]);
     if (day==="tomorrow") date.setDate(date.getDate()+1);
     if (day.endsWith("day after tomorrow")) date.setDate(date.getDate()+2);
     if (weekday>=0) date.setDate(date.getDate()+(weekday-date.getDay()+7)%7);

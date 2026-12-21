@@ -1,6 +1,6 @@
 # Hive roadmap: 9.0 to 10.0
 
-Status: in progress. 9.0, 9.1 and 9.2 have shipped (Hive 9.0.1 and 9.2.1). Hive 9.0 is the first release on this roadmap. It replaces the release table in [hive-9-proposal.md](hive-9-proposal.md), whose principles and iPhone constraints still hold.
+Status: in progress. 9.0 to 9.3 have shipped (Hive 9.0.1, 9.2.1 and 9.3.1). Hive 9.0 is the first release on this roadmap. It replaces the release table in [hive-9-proposal.md](hive-9-proposal.md), whose principles and iPhone constraints still hold.
 
 Hive runs on the device only, and most of the time that device is an iPhone in Safari. Each release below says what it adds, how we know it works, and what has to be true first. Hive 10.0 brings the line together: Hive remembers, acts across every app, sees and hears, and stays yours on every device you own, with no cloud model.
 
@@ -58,6 +58,8 @@ Shipped in Hive 9.2.1, narrower than planned, because measurement said so. Asked
 - **Photos.** Take or choose a photo; a small vision pack (LFM2-VL class) reads a receipt, a whiteboard or a screenshot into a draft: an expense note, an event or a reply. The vision pack and Plus never load together.
 - **Voice.** A local speech pack (Moonshine or Whisper tiny) for private dictation; Safari's recogniser stays opt-in and labelled.
 - **Share out** through the Web Share sheet.
+
+Shipped in Hive 9.3.1. Photos is LFM2.5-VL 450M with its projector (332 MB), and it reads text rather than writing drafts itself: the text is shown to correct, and notes and events come from the corrected text through the usual rules and review cards. Measured first with `tools/hive-vision-probe.mjs`. Written dates came with it, because a poster's date was booked as today. Voice: dictation stays on Safari's on-device recogniser; a local speech pack (about 0.9 GB) waits until it fits beside Writing.
 
 ## 9.4: In every app
 

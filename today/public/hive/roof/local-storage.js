@@ -1,19 +1,22 @@
 // Each capability has its own storage. Keep the original Hive writing
 // cache so an existing installation does not download the same model twice.
-import { model, usesWasm, isWriting, tiers } from "./local-model.js";
+import { model, usesWasm, isWriting, isVision, tiers, fullSize } from "./local-model.js";
 import { keepFiles, chooseTier, crashesOf, measuredSpeed, tierOrder } from "./local-device.js";
 export const cacheName = pack => "inflite-hive-weights" + (pack === model ? "" : "-" + pack.id);
 export const cacheKey = pack => "/hive/local/model-" + pack.sha256;
 export const chunkSize = pack => pack.bytes > 100000000 ? 8 * 1024 * 1024 : 2 * 1024 * 1024;
 export const part = (pack, offset) => cacheKey(pack) + "/" + offset;
-export const removed = pack => caches.delete(cacheName(pack));
-export const entry = pack => caches.match(cacheKey(pack), { cacheName: cacheName(pack) });
+// Hive 9.3: a pack with a projector (Photos) is removed, checked and counted with it.
+export const removed = async pack => { const gone = await caches.delete(cacheName(pack)); if (pack.projector) await caches.delete(cacheName(pack.projector)); return gone; };
+const entryOf = pack => caches.match(cacheKey(pack), { cacheName: cacheName(pack) });
+export const entry = async pack => { const own = await entryOf(pack); return own && (!pack.projector || await entryOf(pack.projector)) ? own : undefined; };
 export const stale = state => !!state.used && Date.now() - state.used > 30 * 86400000;
 
 // Every Writing size shares one lock (Standard's original one): only one Writing model loads at a time, and the
 // GPU and crash guards are checked under it.
+// Photos takes the same lock: it and a Writing model never load together.
 export function exclusive(pack, action) {
-  return navigator.locks.request(isWriting(pack) ? cacheName(model) : cacheName(pack), { ifAvailable: true }, lock => {
+  return navigator.locks.request(isWriting(pack) || isVision(pack) ? cacheName(model) : cacheName(pack), { ifAvailable: true }, lock => {
     if (!lock) throw Error("busy");
     return action();
   });
@@ -22,7 +25,12 @@ export async function touch(pack, cache) {
   await cache.put(cacheKey(pack), new Response(pack.sha256, { headers: { "X-Last-Used": String(Date.now()) } }));
 }
 export async function stateOf(pack) {
-  const saved = await entry(pack);
+  if (!pack.projector) return stateOfOne(pack);
+  const [own, part] = await Promise.all([stateOfOne(pack), stateOfOne(pack.projector)]);
+  return { ready: own.ready && part.ready, bytes: own.bytes + part.bytes, used: own.used };
+}
+async function stateOfOne(pack) {
+  const saved = await entryOf(pack);
   if (saved) return { ready: true, bytes: pack.bytes, used: Number(saved.headers.get("X-Last-Used")) };
   if (!await caches.has(cacheName(pack))) return { ready: false, bytes: 0 };
   return { ready:false, bytes:await storedBytes(pack, await caches.open(cacheName(pack))) };
@@ -75,19 +83,26 @@ export async function install(pack, abort, progress) {
   const state = await stateOf(pack);
   if (state.ready) return;
   const storage = await navigator.storage?.estimate?.().catch(() => null);
-  const left = pack.bytes - state.bytes;
+  const left = fullSize(pack) - state.bytes;
   if (storage?.quota && storage.quota - storage.usage < left + (usesWasm(pack) ? 20000000 : 100000)) throw Error("storage");
   abort.throwIfAborted();
   // Ask the browser to keep the files before writing hundreds of megabytes.
   // Safari may still evict them unless InFlite is on the Home Screen.
   await keepFiles();
   abort.throwIfAborted();
-  const downloader = new Worker("/hive/local/download.js", { type: "module" });
-  try {
-    await exchange(downloader, pack.id, "installed", abort, progress);
-    // Observe the marker from the page before terminating the download worker.
-    if (!await entry(pack)) throw Error("download");
-  } finally { downloader.terminate(); }
+  // The projector first (the smaller file), then the model; progress covers both by size.
+  const total = fullSize(pack);
+  let done = 0;
+  for (const file of pack.projector ? [pack.projector, pack] : [pack]) {
+    if (await entryOf(file)) { done += file.bytes; continue; }
+    const downloader = new Worker("/hive/local/download.js", { type: "module" });
+    try {
+      await exchange(downloader, file.id, "installed", abort, progress && (percent => progress(Math.floor((done + file.bytes * percent / 100) * 100 / total))));
+      // Observe the marker from the page before terminating the download worker.
+      if (!await entryOf(file)) throw Error("download");
+    } finally { downloader.terminate(); }
+    done += file.bytes;
+  }
 }
 
 // Public display preferences only. Keep place lists and location access

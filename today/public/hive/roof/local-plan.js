@@ -7,13 +7,13 @@
 // say what kind of step it is (the schema in local-model.js is enforced while decoding). The title, day and time are
 // always the clause's own, never the model's, and the result is read again by the same rules. Nothing here writes:
 // each step is a draft.
-import { localActionRequest } from "./local-actions.js";
+import { localActionRequest, writtenDates } from "./local-actions.js";
 
 export const maxSteps = 4;
 const verbs = "remind|add|put|schedule|book|note|save|write|create|set|make|plan|check|block|pop|jot";
 const split = new RegExp(`\\s*[,;]?\\s+(?:and then|then|and also|and|also)\\s+(?=(?:${verbs})\\b)|\\s*;\\s*|,\\s*(?=(?:${verbs})\\b)`, "i");
-const dayWord = "today|tonight|tomorrow|the day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday";
-const around = new RegExp(`^(?:plan|organi[sz]e|sort out|arrange) (?:my )?(?:this )?(${dayWord}) around (.+)$`, "i");
+const dayWord = "today|tonight|tomorrow|the day after tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\\d{1,2} (?:january|february|march|april|may|june|july|august|september|october|november|december) \\d{4}";
+const around = new RegExp(`^(?:plan|organi[sz]e|sort out|arrange) (?:my )?(?:this )?(?:on )?(${dayWord}) around (.+)$`, "i");
 const dayIn = new RegExp(`\\b(?:on |this )?(${dayWord})\\b`, "i");
 const timeIn = /\b(?:at )((?:[01]?\d|2[0-3])(?::[0-5]\d)?(?: ?[ap]\.?m\.?)?|noon|midnight)\b|\b((?:[01]?\d|2[0-3])(?::[0-5]\d)? ?[ap]\.?m\.?|(?:[01]?\d|2[0-3]):[0-5]\d)\b/i;
 const kinds = new Set(["reminder", "event", "note", "checklist", "overview"]);
@@ -21,9 +21,9 @@ const plain = s => s.trim().replace(/[’]/g, "'").replace(/^(?:please[, ]+)?(?:
 const unsafe = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>`]/;
 
 // The clauses of a request with two to four steps, or null for an ordinary single request.
-export function planClauses(raw) {
+export function planClauses(raw, now = new Date()) {
   if (typeof raw !== "string" || raw.length > 1200 || unsafe.test(raw)) return null;
-  const text = plain(raw);
+  const text = writtenDates(plain(raw), now);
   const plan = around.exec(text);
   if (plan) {
     const items = plan[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(s => s.trim()).filter(Boolean);
@@ -91,7 +91,7 @@ export function guessed(text, now) {
 // typed(clause, signal) asks the Writing model what kind of step a clause is; it's only called for a clause the rules
 // can't read, and only its kind is used: the title, day and time are the clause's own.
 export async function planSteps(raw, { now = new Date(), typed = null, signal } = {}) {
-  const clauses = planClauses(raw);
+  const clauses = planClauses(raw, now);
   if (!clauses) return null;
   const steps = [], skipped = [];
   for (const clause of clauses) {

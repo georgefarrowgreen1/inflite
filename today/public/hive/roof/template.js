@@ -1,6 +1,8 @@
 // Hive uses the same glyph paths as the InFlite header.
 const glyphPaths = {
   copy: '<rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v8a3 3 0 0 0 3 3h2"/>',
+  share: '<path d="M12 15V3m-4 4 4-4 4 4"/><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>',
   speaker: '<path d="M3 9v6h4l5 4V5L7 9ZM16 9q3 3 0 6m3-9q5.5 6 0 12"/>',
   silence: '<rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
@@ -69,6 +71,7 @@ export function hiveMarkup() {
   <label class="sr-only" for="prompt">Message Hive</label><textarea id="prompt" rows="1" maxlength="12000" placeholder="Message Hive…" autocomplete="off"></textarea>
   <div class="composer-bottom"><div class="composer-controls">
     <button id="composer-options" type="button" class="quiet-button composer-options" data-open="local" aria-haspopup="dialog" aria-label="On-device tools">${glyph("plus")}<span id="composer-context-label">Tools</span></button>
+    <button id="local-photo" type="button" hidden class="quiet-button composer-options" aria-label="Read a photo on device">${glyph("camera")}</button><input id="local-photo-file" type="file" accept="image/*" hidden tabindex="-1" aria-hidden="true">
     <button id="local-dictate" type="button" hidden class="quiet-button composer-options" aria-label="Dictate on device" aria-pressed="false">${glyph("mic")}</button>
   </div><div class="composer-actions"><button id="stop-response" type="button" class="quiet-button" hidden>Stop</button><button id="send" type="submit" class="primary-button send-arrow" disabled>${glyph("up")}<span class="sr-only">Send</span></button></div></div>
   <div class="composer-assistance"><p id="composer-hint" class="field-help"></p></div>
@@ -76,6 +79,7 @@ export function hiveMarkup() {
 </div>
 <template id="answer-icons">
   <span data-symbol="copy">${glyph("copy")}</span>
+  <span data-symbol="share">${glyph("share")}</span>
   <span data-symbol="speaker">${glyph("speaker")}</span>
   <span data-symbol="silence">${glyph("silence")}</span>
 </template>

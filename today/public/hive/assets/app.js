@@ -1,5 +1,5 @@
-import { localActionRequest, eventDuration, examples, suggestedApps, names as localAppNames } from "../roof/local-actions.js";
-import { planClauses } from "../roof/local-plan.js";
+import { localActionRequest, eventDuration, examples, suggestedApps, writtenDates, names as localAppNames } from "../roof/local-actions.js";
+import { planClauses, command as planCommand } from "../roof/local-plan.js";
 import { assistant as assistantStep, capabilityRequest, workflows } from "../roof/local-capabilities.js";
 import { takeStarter, intelligenceRequest, deviceBudget, commitments, checkedHighlights, semanticOrder, rankWindows, watchLabels } from "../roof/local-intelligence.js";
 /* Hive client. Every message runs on this device. Server ownership is checked on
@@ -424,7 +424,7 @@ function renderLocalStatus() {
   status.dataset.state = ready && localEnabled ? "ready" : "attention";
 }
 const routingPreferences = import("../roof/local-storage.js").catch(() => null);
-let localRun = null, chatEngine = null, activeLookup = null;
+let localRun = null, chatEngine = null, photoReader = null, activeLookup = null;
 let localEnabled = false, lookupEnabled = false;
 const localTurns = [];
 const localResume = localRecovery();
@@ -574,6 +574,7 @@ function clearLocalTurns(nextId) {
   localRun?.abort();
   localRun = activeLookup = null;
   chatEngine?.release();
+  photoReader?.release();
   localTurns.length = 0;
   localThread = null;
 }
@@ -688,6 +689,34 @@ async function requestDictation() {
   }
 }
 listen($("local-dictate"),"click",requestDictation);
+// Hive 9.3: read the text in a photo on this device. The photo is drawn again as a small JPEG (which leaves its
+// location and other details behind) and kept only in this page; History never keeps it or the text read from it.
+async function choosePhoto(event) {
+  if (!visible() || !state.privateReady || !localEnabled || localRun) return;
+  const trigger = event.currentTarget;
+  try {
+    const [{ entry }, { packs }] = await Promise.all([import("../roof/local-storage.js"), import("../roof/local-model.js")]);
+    if (!await entry(packs.photos)) {
+      toast("Get Photos in Downloads to read photos on this device.");
+      return showPanel("local", trigger, "", null, true);
+    }
+  } catch { return toast("Reconnect and open Hive again."); }
+  const picker = $("local-photo-file");
+  picker.value = "";
+  picker.click();
+}
+async function readPhoto() {
+  const picker = $("local-photo-file"), file = picker.files?.[0];
+  picker.value = "";
+  if (!file || !visible() || !state.privateReady || !localEnabled || localRun) return;
+  let photo;
+  try { photo = await (await import("../roof/local-tool.js")).photoJpeg(file); }
+  catch { return toast("Hive couldn’t open that photo. Try a JPEG, PNG or HEIC image."); }
+  if (!visible() || !localEnabled || localRun) return;
+  void sendLocal({ app:"hive", action:"photo", photo }, null, "Read a photo");
+}
+listen($("local-photo"),"click",choosePhoto);
+listen($("local-photo-file"),"change",readPhoto);
 
 // Commentary is optional. The worker has no tool access and its prose is
 // never used as a receipt, source for the next answer, or input to a write.
@@ -876,6 +905,26 @@ async function prepareLocalAction(input, signal, turn) {
       .map(item=>[item.app && localAppNames[item.app],item.title,item.text,item.sub].filter(v=>typeof v==="string").join(" · ")).filter(Boolean);
     for(const d of last.extra?.plan?.sessions||[])lines.push(d.range.date+" · "+d.title+" · "+d.minutes+" min");
     return {text:[last.answer,...lines].filter(Boolean).join("\n")||"There’s no verified result to show yet.",source:last.source};
+  }
+  if (input.action === "photo") {
+    const { createLocalReader } = await import("../roof/local-tool.js");
+    photoReader ??= createLocalReader();
+    const image = input.photo;
+    let read;
+    try {
+      read = await photoReader.run(image, signal, progress => { if (!signal.aborted) { turn.progress = progress; paintLocal(turn); } });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      const { errors } = await import("../roof/local-tool.js").catch(() => ({}));
+      return { text:(errors?.[error.message] || "Hive couldn’t read this photo. Free up device memory and try again.") };
+    }
+    signal.throwIfAborted();
+    // The photo stays with this turn only as its small JPEG, for the thumbnail; the input no longer holds it.
+    delete input.photo;
+    const thumb = new Blob([image], { type:"image/jpeg" });
+    if (!read.text) return { text:"I couldn’t find any text in this photo.", extra:{ thumb, photoText:"" } };
+    return { text:(read.partial ? "Read the start of the text on this device." : "Read on this device.")+" Check it against your photo and correct anything before you use it.",
+      extra:{ thumb, photoText:read.text } };
   }
   if (input.action === "steps") {
     // Hive 9.2: the rules read each clause; only a clause they can't read is offered to Writing, if installed.
@@ -1068,6 +1117,57 @@ function localActionCard(turn) {
     parent.append(section);
     return section;
   };
+  if (input.action === "photo" && extra.thumb instanceof Blob) {
+    // Hive 9.3: the text read from a photo is unchecked. It's shown beside the photo to correct; a note or an event
+    // is made only from the text as it stands, and only through the usual review card.
+    const figure = node("figure", "local-photo"), image = document.createElement("img"), url = URL.createObjectURL(extra.thumb);
+    image.alt = "The photo you chose"; image.src = url; image.decoding = "async";
+    image.addEventListener("load", () => URL.revokeObjectURL(url), { once:true });
+    image.addEventListener("error", () => URL.revokeObjectURL(url), { once:true });
+    figure.append(image);
+    card.append(figure);
+    if (!extra.photoText) return card;
+    const id = "photo-text-" + turn.id, label = node("label", "local-photo-label", "Text read from your photo · not checked"), field = document.createElement("textarea");
+    label.htmlFor = id; field.id = id; field.className = "local-photo-text"; field.rows = Math.min(10, Math.max(3, extra.photoText.split("\n").length + 1));
+    field.maxLength = 4000; field.spellcheck = false;
+    field.value = turn.photoEdit ?? extra.photoText;
+    const event = node("p", "field-help local-photo-event");
+    const controls = node("div", "local-photo-actions");
+    const text = () => field.value.trim();
+    const eventDraft = () => {
+      const lines = text().split("\n").map(line => line.trim()).filter(Boolean);
+      if (!lines.length) return null;
+      const flat = lines.join(" ").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, 600);
+      const title = lines[0].replace(/[^\p{L}\p{N} '&,.!?()\-–:]/gu, "").slice(0, 100).trim();
+      if (!title) return null;
+      const request = planCommand("event", title, writtenDates(flat));
+      const draft = request && localActionRequest(request);
+      // A time alone (a receipt's) isn't an event: the text must name a day or a date.
+      return draft?.action === "event" && draft.day && localActionAllowed(draft) ? draft : null;
+    };
+    const refresh = () => {
+      turn.photoEdit = field.value;
+      const draft = eventDraft();
+      addEvent.hidden = !draft;
+      event.textContent = draft ? "Event: " + draft.title + " · " + (draft.dueAt ? localWhen(draft.dueAt) : "Needs a time on " + draft.day) : "";
+    };
+    const note = { app:"notes", action:"note" };
+    const saveNote = control("Save as note", () => {
+      const body = text();
+      if (body && localActionAllowed(note)) return next({ ...note, title:"From a photo", body }, "Save text from a photo");
+    });
+    const addEvent = control("Add event", () => { const draft = eventDraft(); if (draft) return next(draft, "Add event from a photo"); });
+    const copy = control("Copy text", async () => {
+      try { await navigator.clipboard.writeText(text()); toast("Text copied."); } catch { toast("Select the text to copy it."); }
+    });
+    saveNote.hidden = !localActionAllowed(note);
+    addEvent.hidden = true;
+    controls.append(saveNote, addEvent, copy);
+    field.addEventListener("input", refresh);
+    card.append(label, field, event, controls);
+    refresh();
+    return card;
+  }
   if (input.action === "steps" && Array.isArray(extra.steps)) {
     // Hive 9.2: each step opens as its own draft with the usual checks; Approve all saves each one that's ready, in
     // order, through the same controls, and leaves the rest for you to finish.
@@ -1503,6 +1603,16 @@ function copyAnswer(text) {
   labelAnswerButton(control, "copy", "Copy answer");
   return control;
 }
+// Hive 9.3: Share out hands the answer's text to the system share sheet; the person chooses where it goes.
+function shareAnswer(text) {
+  if (typeof navigator.share !== "function" || !text) return null;
+  const control = button("", async () => {
+    try { await navigator.share({ text }); }
+    catch (error) { if (error?.name !== "AbortError") toast("Couldn’t open the share sheet. Copy the answer instead."); }
+  });
+  labelAnswerButton(control, "share", "Share answer");
+  return control;
+}
 function answerDestinations(actions, links) {
   if (!links.childElementCount) return;
   const group = node("details", "local-share");
@@ -1684,7 +1794,7 @@ function localMessageElement(turn) {
       const { clarify, ...confirmed } = turn.input;
       void sendLocal(confirmed, turn);
     }));
-  } else if (turn.answer && (!turn.input.action || insight)) actions.append(copyAnswer(spoken));
+  } else if (turn.answer && (!turn.input.action || insight)) actions.append(...[copyAnswer(spoken), turn.status === "completed" && shareAnswer(spoken)].filter(Boolean));
   if (turn.status==="completed" && turn.answer && !turn.committed && (insight || !turn.input.action || ["performance","allocation","ridePlan"].includes(turn.input.action)) && window.speechSynthesis?.getVoices?.().some(v=>v.localService && /^en[-_]/i.test(v.lang))) {
     const read=button("Read aloud",()=>{
       if (!visible() || !localEnabled || !localTurns.includes(turn)) return;
@@ -2114,6 +2224,7 @@ function updateComposer() {
   $("stop-response").hidden = !localRun;
   $("send").hidden = !$("stop-response").hidden;
   $("composer-options").disabled = !!localRun;
+  $("local-photo").hidden = !localEnabled || !!localRun || hasPrompt || typeof createImageBitmap !== "function";
   $("local-dictate").hidden = !localEnabled || !!localRun || hasPrompt ||
     !("processLocally" in ((window.SpeechRecognition||window.webkitSpeechRecognition)?.prototype || {}));
   if (fw) updateNativeHeader();
@@ -2558,7 +2669,7 @@ function messageElement(message) {
   const used = messageContext(message);
   if (used) assistant.append(used);
   const actions = node("div", "message-actions");
-  if (message.answer) actions.append(copyAnswer(message.answer));
+  if (message.answer) actions.append(...[copyAnswer(message.answer), shareAnswer(message.answer)].filter(Boolean));
   if (message.answer && fw?.workspace?.handoffs) {
     const title = (state.conversation?.title || "Hive answer").slice(0, 160);
     const handoff = (app, kind, payload) => async event => busy(event.currentTarget, async () => {

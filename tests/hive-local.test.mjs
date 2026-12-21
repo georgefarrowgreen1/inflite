@@ -45,7 +45,12 @@ import { passages, spelling } from '../today/public/hive/roof/local-specialists.
 test('Hive Local has independent verified storage and reuses the prior writing download', () => {
   assert.equal(cacheName(model), 'inflite-hive-weights');
   // Hive 9.1: Compact and Plus each have their own cache; Standard keeps the original one.
-  assert.equal(new Set(Object.values(packs).map(cacheName)).size, 6);
+  assert.equal(new Set(Object.values(packs).map(cacheName)).size, 8);
+  // Hive 9.3: Photos and its projector each have a cache; the projector comes with Photos.
+  assert.deepEqual([cacheName(packs.photos), cacheName(packs['photos-projector'])], ['inflite-hive-weights-photos', 'inflite-hive-weights-photos-projector']);
+  assert.equal(packs.photos.projector, packs['photos-projector']);
+  assert.equal(packs.photos.kind, 'vision');
+  assert.equal(packs.photos.bytes + packs.photos.projector.bytes, 332128736);
   assert.deepEqual([cacheName(packs.compact), cacheName(packs.plus)], ['inflite-hive-weights-compact', 'inflite-hive-weights-plus']);
   for (const pack of [packs.compact, packs.writing, packs.plus]) {
     assert.equal(pack.kind, 'writing');

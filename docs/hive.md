@@ -1,5 +1,20 @@
 # Hive workspace and deployment
 
+## Hive 9.3.1: Sees, and dates
+
+The 9.3 release on the [Hive roadmap](hive-roadmap.md).
+
+- **Photos.** A camera button in the composer reads the text in a photo you choose, on this device. Photos is one download in Downloads (332 MB): LFM2.5-VL 450M (Q4_K_M) and its image projector (Q8_0), each pinned by Hugging Face revision and SHA-256. The projector installs, is checked, counts and is removed with Photos and isn't listed on its own (`projector`, `fullSize`, `roof/local-storage.js`). Photos shares Writing's lock and releases a warm Writing worker first, so the two never hold memory together.
+- **Only a small JPEG reaches the engine.** The page draws the photo again at most 1,024 pixels on its longest side (`photoJpeg`), which leaves its location and other metadata behind, and sends only that and the task. The engine refuses anything that isn't a JPEG or is over 3 MB, and gives the model one fixed prompt. The photo and the text read from it stay with the turn in this page: History, the resume checkpoint and the server never see them.
+- **The text is shown to correct, not trusted.** It appears beside the photo as "Text read from your photo · not checked", in a field you can edit. **Save as note** and **Add event** make the usual review cards from the text as it stands. An event needs a day or date in the text (a receipt's time alone isn't one), takes its title from the first line, and its date and time from what's written. "I couldn't find any text in this photo" offers nothing to save.
+- **Measured** with `tools/hive-vision-probe.mjs` on rendered images. It read a whiteboard, a message screenshot and a receipt in full and a poster at 94% (St Benedicts read as "St Benedict's"), and it said "No text" for a picture without text. Each took 9–24 seconds on a desktop processor. Without llama.cpp's DRY sampling, a receipt's dot leaders repeated until the answer ran out; with it (`photoSampling`) the receipt read in full. `tools/hive-engine-probe.mjs photos … photo` runs the real download, engine and reader.
+- **Written dates.** The action rules now read "9 January", "January 9th", "Fri 9 Jan 2027", "2027-01-09" and "on 9/1" (day first) as that date (`writtenDates`). Before, "add event Winter social on 9 January at 7:30pm" was booked for today at 19:30 with the date left in the title. Without a year it's the next such date; with a weekday as well, the date decides. Plans read dates the same way ("Plan 9 January around the ride and lunch at 1pm").
+- **Share out.** Answers have **Share answer**, which opens the system share sheet with the answer's text, where the browser supports it.
+
+Not in this release: a local voice pack. Hive's dictation already uses Safari's on-device recogniser, and the smallest local speech model measured (LFM2.5-Audio 1.5B with its projector) is about 0.9 GB, too large to add beside Writing on a phone for that.
+
+Check on real iPhones: Photos' load time and memory on the processor and the GPU, and that the camera button's picker offers the camera.
+
 ## Hive 9.2.1: Fits your phone, and Hive acts
 
 Two releases on the [Hive roadmap](hive-roadmap.md), 9.1 and 9.2, shipped together.

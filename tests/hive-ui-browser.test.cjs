@@ -1223,6 +1223,11 @@ async function installFakeWorker(page) {
           await touch(packs[message], await caches.open(cacheName(packs[message])));
           reply({type:'installed'});
         } else if (message.load) reply({ type:'ready', gpu:false });
+        else if (message.task === 'photo') {
+          const head = message.image instanceof ArrayBuffer ? [...new Uint8Array(message.image, 0, 3)] : [];
+          window.photoSeen = { bytes:message.image?.byteLength || 0, jpeg:head.join(',') === '255,216,255', keys:Object.keys(message).sort().join(',') };
+          reply({ type:'result', text:window.photoReply ?? 'Norwich Cycling Club\nWinter social\nFriday 9 January · 7:30pm' });
+        }
         else if (message.text === 'Wait here') window.finishLocal = () => reply({type:'result', text:'Late output'});
         else if (message.text.includes('Stop after a sentence')) reply({type:'partial', text:'Bees make honey from nectar. They also'});
         else if (message.text.includes('Stop after a claim')) reply({type:'partial', text:'I have checked your calendar and sent the reply. Then'});
@@ -1802,6 +1807,73 @@ test('Hive 9.1 lets you choose the Writing model size, shows measured speed and 
     await p.waitForFunction(() => /Plus needs the graphics processor\./.test(document.getElementById('local-tier-info').textContent));
     await tier.selectOption('auto');
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('inflite-hive-local-preferences')).tier), 'auto');
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+
+test('Hive 9.3 reads a photo on the device into text to correct, then a reviewed note or event, and shares answers', async () => {
+  const t = await localFixture(390), p = t.page;
+  p.setDefaultTimeout(6000);
+  try {
+    // A real image for the picker: the page draws it again as a small JPEG before the engine sees it.
+    const shot = await t.page.context().newPage();
+    await shot.setContent('<div style="width:900px;height:1400px;background:#1d3557;color:#fff;font:60px Arial;padding:40px">Winter social</div>');
+    const png = await shot.screenshot({ type:'png' });
+    await shot.close();
+    await p.evaluate(() => { window.shared = []; Object.defineProperty(navigator, 'share', { configurable:true, value:async data => { window.shared.push(data); } }); });
+    await enableWriting(p);
+    const photo = p.locator('#local-photo');
+    await photo.waitFor();
+    // Without Photos, the button opens Downloads, where Photos is one row of 332 MB and its projector isn't listed.
+    await photo.click();
+    await p.locator('#local-packs .local-item strong', { hasText:/^Photos$/ }).waitFor();
+    const row = p.locator('#local-packs .local-item', { has:p.locator('strong', { hasText:/^Photos$/ }) });
+    assert.match(await row.innerText(), /332 MB/);
+    assert.equal(await p.locator('#local-packs .local-item strong', { hasText:/projector/i }).count(), 0);
+    await closeTool(p.locator('#local-dialog[open]'));
+    await p.evaluate(async () => {
+      const { packs } = await import('/hive/roof/local-model.js');
+      const { cacheName, touch } = await import('/hive/roof/local-storage.js');
+      for (const pack of [packs.photos, packs['photos-projector']]) await touch(pack, await caches.open(cacheName(pack)));
+    });
+    const chooser = p.waitForEvent('filechooser');
+    await photo.click();
+    await (await chooser).setFiles({ name:'poster.png', mimeType:'image/png', buffer:png });
+    const turn = p.locator('[data-device]').filter({ hasText:'Read a photo' }).last();
+    await turn.getByText(/^Read on this device\. Check it against your photo/).waitFor();
+    const seen = await p.evaluate(() => window.photoSeen);
+    assert.equal(seen.jpeg, true, 'the engine gets a JPEG the page made');
+    assert.equal(seen.keys, 'image,task', 'and nothing else');
+    assert.ok(seen.bytes > 1000 && seen.bytes < 3 * 1024 * 1024);
+    assert.equal(await turn.locator('.local-photo img').count(), 1);
+    const field = turn.getByLabel('Text read from your photo · not checked');
+    assert.equal(await field.inputValue(), 'Norwich Cycling Club\nWinter social\nFriday 9 January · 7:30pm');
+    // The event comes from the text as it stands: its first line, and the date and time written in it.
+    await turn.locator('.local-photo-event').filter({ hasText:/^Event: Norwich Cycling Club · / }).waitFor();
+    await field.fill('Winter social\nFriday 9 January · 7:30pm');
+    await turn.locator('.local-photo-event').filter({ hasText:/^Event: Winter social · .*(9 Jan|Jan 9)/ }).waitFor();
+    await field.fill('Winter social');
+    assert.equal(await turn.getByRole('button', { name:'Add event', exact:true }).isHidden(), true, 'no day, no event');
+    await field.fill('Winter social\nFriday 9 January · 7:30pm');
+    await turn.getByRole('button', { name:'Add event', exact:true }).click();
+    const event = p.locator('[data-device]').filter({ hasText:'Add event from a photo' }).last();
+    await event.getByText('Winter social').first().waitFor();
+    await event.getByText('Save this to Calendar?').waitFor();
+    assert.match(await event.innerText(), /(Jan 9, 2027|9 Jan 2027).*(7:30 PM|19:30)/, 'on the date written in the photo, not the next Friday');
+    // A photo with no text says so and offers nothing to save.
+    await p.evaluate(() => { window.photoReply = ''; }); // the engine turns "No text." into nothing (photoText)
+    const again = p.waitForEvent('filechooser');
+    await photo.click();
+    await (await again).setFiles({ name:'blank.png', mimeType:'image/png', buffer:png });
+    const blank = p.locator('[data-device]').filter({ hasText:'Read a photo' }).last();
+    await blank.getByText('I couldn’t find any text in this photo.').waitFor();
+    assert.equal(await blank.locator('textarea').count(), 0);
+    // Share out: an answer goes to the system share sheet.
+    await p.locator('#prompt').fill('Tell me something about honeybees');
+    await p.locator('#send').click();
+    const answer = p.locator('[data-device]').filter({ hasText:'Tell me something about honeybees' }).last();
+    await answer.getByRole('button', { name:'Share answer' }).click();
+    assert.deepEqual(await p.evaluate(() => window.shared.map(d => Object.keys(d).join())), ['text']);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

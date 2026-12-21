@@ -2,9 +2,10 @@
 // The page installs the model through the real download code, from a copy of local-model.js whose URL for this pack
 // points at the local file, which must still match the pinned SHA-256. Nothing else is fetched.
 //
-//   node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [script]
+//   node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [script] [/path/to/projector.gguf]
 //
-// Scripts: cache (prompt caching between turns and workers), schema (typed output), speed (one timed answer).
+// Scripts: cache (prompt caching between turns and workers), schema (typed output), speed (one timed answer),
+// photo (Photos: a rendered poster and receipt through the real reader; give the projector file too).
 import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -14,8 +15,9 @@ import { chromium } from 'playwright';
 import { buildLocalRuntime } from './hive-local-assets.mjs';
 import { packFor } from '../today/public/hive/roof/local-model.js';
 
-const [id, file, script = 'cache'] = process.argv.slice(2);
+const [id, file, script = 'cache', projectorFile] = process.argv.slice(2);
 const pack = packFor(id);
+if (pack.projector && (!projectorFile || !existsSync(projectorFile) || statSync(projectorFile).size !== pack.projector.bytes)) throw Error('Give the projector file as the fourth argument');
 if (!file || !existsSync(file) || statSync(file).size !== pack.bytes) throw Error('Usage: node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [cache|schema|speed]');
 const root = fileURLToPath(new URL('../today/public/', import.meta.url));
 const assets = mkdtempSync(join(tmpdir(), 'hive-probe-'));
@@ -25,13 +27,16 @@ const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (path === '/') { res.setHeader('Content-Type', 'text/html'); return res.end('<!doctype html><title>Hive engine probe</title>'); }
   // The model is served from here: local-model.js is sent with this pack's Hugging Face URL pointing at /model.gguf.
-  if (path === '/model.gguf') {
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': statSync(file).size });
-    return createReadStream(file).pipe(res);
+  if (path === '/model.gguf' || (path === '/projector.gguf' && projectorFile)) {
+    const served = path === '/model.gguf' ? file : projectorFile;
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': statSync(served).size });
+    return createReadStream(served).pipe(res);
   }
   if (path === '/hive/roof/local-model.js') {
     res.setHeader('Content-Type', 'text/javascript');
-    return res.end(readFileSync(join(root, path), 'utf8').replace(pack.url, '/model.gguf'));
+    let source = readFileSync(join(root, path), 'utf8').replace(pack.url, '/model.gguf');
+    if (pack.projector) source = source.replace(pack.projector.url, '/projector.gguf');
+    return res.end(source);
   }
   const base = path.startsWith('/assets/hive-local/') ? assets : root;
   const target = normalize(join(base, path));
@@ -50,7 +55,18 @@ try {
   page.on('console', m => console.error('[page]', m.text()));
   page.on('crash', () => console.error('[page] crashed'));
   await page.goto('http://127.0.0.1:' + server.address().port + '/');
-  const out = await page.evaluate(async ({ id, script }) => {
+  const images = [];
+  if (script === 'photo') {
+    const shot = await context.newPage();
+    for (const html of [
+      `<div style="width:520px;padding:40px;background:#1d3557;color:#fff;font:600 26px/1.35 Arial;text-align:center"><div style="font-size:36px">Norwich Cycling Club</div><div style="font-size:48px;margin:18px 0">Winter social</div><div>Friday 9 January · 7:30pm</div><div>The Plough, St Benedicts Street</div></div>`,
+      `<div style="width:360px;padding:28px;background:#fbfaf6;font:20px/1.5 'Courier New',monospace;color:#222"><b>THE CORNER CAFE</b><br>21/12/2026 10:42<br><br>Flat white ....... 3.40<br>Croissant ........ 2.80<br><br><b>TOTAL £6.20</b></div>`]) {
+      await shot.setContent('<body style="margin:0;padding:24px;background:#777;display:inline-block">' + html + '</body>');
+      images.push([...(await shot.locator('body').screenshot({ type: 'jpeg', quality: 85 }))]);
+    }
+    await shot.close();
+  }
+  const out = await page.evaluate(async ({ id, script, images }) => {
     const { install } = await import('/hive/roof/local-storage.js');
     const { packFor } = await import('/hive/roof/local-model.js');
     const t0 = performance.now();
@@ -118,13 +134,19 @@ try {
         await step(w, 'plan: ' + text, { task: 'plan', text });
       w.terminate();
     }
+    if (script === 'photo') {
+      const w = await start();
+      await step(w, 'not a JPEG', { task: 'photo', image: new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]).buffer });
+      for (const [i, bytes] of images.entries()) await step(w, 'photo ' + (i + 1), { task: 'photo', image: new Uint8Array(bytes).buffer });
+      w.terminate();
+    }
     if (script === 'speed') {
       const w = await start();
       await step(w, 'chat', { task: 'chat', text: 'Explain in a few sentences why the sky looks blue.' });
       w.terminate();
     }
     return log;
-  }, { id, script });
+  }, { id, script, images });
   for (const line of out) console.log(JSON.stringify(line));
 } finally {
   await browser.close();

@@ -1,9 +1,9 @@
-import { packs, model, tiers, isWriting, maxInput, maxChat, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
+import { packs, model, tiers, isWriting, isVision, fullSize, maxPhoto, photoSide, maxInput, maxChat, sizeOf, checkedInsight, reviewLocalAnswer, usesWasm } from "./local-model.js";
 import { stateOf, entry, stale, exclusive, removed, cacheName, touch, exchange, install, preferences, settingsKey, savePreferences, watchWriting, writingStatus, writingPack, wantedWriting, anyWriting } from "./local-storage.js";
 import { builtIn, modes, routeLocal } from "./local-router.js";
 import { useGpu, gpuStarting, gpuSettled, gpuFailed, gpuReset, gpuPaused, filesKept, storageAdvice, recordSpeed, measuredSpeed, wordsPerSecond, loadStarting, loadSettled, crashesOf } from "./local-device.js";
 
-const errors = {
+export const errors = {
   storage: "This browser couldn’t keep all the files. Free up space or use a regular tab, then try again.",
   download: "The download stopped. Check your connection and try again. Complete parts are saved.",
   missing: "Some files are missing. Open Downloads to resume or reinstall this tool.",
@@ -24,7 +24,8 @@ const reviews = {
   search: "Closest sentences from your text. Check the original for context.",
   highlights: "Selected sentences in their original order. Important details may be missing.",
 };
-const available = Object.values(packs);
+// A projector comes with its pack and isn't listed on its own.
+const available = Object.values(packs).filter(pack => pack.kind !== "projector");
 
 // Today, the editor and chat each have a client. The model lock serialises
 // inference, but it doesn't cover idle workers, each of which holds the model.
@@ -150,10 +151,10 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
     states[pack.id] = await stateOf(pack);
   }
   function renderDownload() {
-    const state = states[pending.id], left = pending.bytes - (state?.bytes || 0);
+    const state = states[pending.id], left = fullSize(pending) - (state?.bytes || 0);
     el("name").textContent = pending.title;
     el("source").textContent = pending.label;
-    el("size").textContent = left === pending.bytes ? sizeOf(left) + " download" : sizeOf(left) + " remaining of " + sizeOf(pending.bytes);
+    el("size").textContent = left === fullSize(pending) ? sizeOf(left) + " download" : sizeOf(left) + " remaining of " + sizeOf(fullSize(pending));
     el("storage").textContent = pending.description + (usesWasm(pending)
       ? " The model comes from Hugging Face. The shared runtime may need another 11–18 MB."
       : " Downloaded from InFlite. No language model needed.");
@@ -196,7 +197,7 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       ? "Ask Hive to check tone, find dates or open an app. Plain text gets a spelling check."
       : !canRun ? "This tool needs browser storage and worker support."
       : modes[input.task] + " · " + (!pack ? "Built in" : ready ? pack.title + " installed" :
-          pack.title + " · " + sizeOf(Math.max(0, pack.bytes - (saved?.bytes || 0))) + (saved?.bytes ? " left" : ""));
+          pack.title + " · " + sizeOf(Math.max(0, fullSize(pack) - (saved?.bytes || 0))) + (saved?.bytes ? " left" : ""));
     if (mode.value === "auto" && input.task === "highlights" && /^summar/i.test(text.value.trim())) {
       el("route").textContent += ". Select Summarise for a rewritten summary.";
     }
@@ -222,8 +223,9 @@ export function mountLocalTool(root, { signal, session, draft, resume, onDraft, 
       row.className = "local-item"; summary.className = "field-help";
       title.textContent = pack.title;
       const transferring = pack === backgroundPack() && !state?.ready && downloading();
-      summary.textContent = transferring ? sizeOf(pack.bytes) + " · Downloading in the background" : state?.ready ? sizeOf(pack.bytes) + (stale(state) ? " · Unused for 30 days" : " · Installed") :
-        (state?.bytes ? sizeOf(state.bytes) + " of " + sizeOf(pack.bytes) + " · Paused" : sizeOf(pack.bytes) + " · " + pack.description);
+      const size = sizeOf(fullSize(pack));
+      summary.textContent = transferring ? size + " · Downloading in the background" : state?.ready ? size + (stale(state) ? " · Unused for 30 days" : " · Installed") :
+        (state?.bytes ? sizeOf(state.bytes) + " of " + size + " · Paused" : size + " · " + pack.description);
       info.append(title, summary); row.append(info);
       function action(label, kind) {
         const button = document.createElement("button");
@@ -630,6 +632,79 @@ export function createLocalChat() {
     });
   }
   return { run, release, backend: () => backend, explain: error => errors[error.message] || errors.engine };
+}
+
+// Hive 9.3: Photos reads the text in a photo on this device. It shares Writing's lock and releases any warm Writing
+// worker before it loads, so the two never hold memory together. The image is a JPEG the page made (photoJpeg); the
+// text comes back unchecked, for the person to compare with their photo.
+export function createLocalReader() {
+  let engine, idle;
+  function release() {
+    if (idleWorker === release) idleWorker = null;
+    clearTimeout(idle);
+    engine?.terminate();
+    engine = null;
+  }
+  async function run(image, signal, report = () => {}) {
+    signal.throwIfAborted();
+    const prefs = preferences(), pack = packs.photos;
+    if (!prefs.enabled) throw Error("disabled");
+    if (!(image instanceof ArrayBuffer) || !image.byteLength || image.byteLength > maxPhoto) throw Error("invalid");
+    if (!window.isSecureContext || !window.Worker || !navigator.locks || !window.caches || !window.WebAssembly) throw Error("engine");
+    return exclusive(pack, async () => {
+      beginWork(release);
+      clearTimeout(idle);
+      try {
+        if (!await entry(pack)) throw Error("missing");
+        signal.throwIfAborted();
+        if (!engine) {
+          report("Loading Photos…");
+          const gpu = await useGpu({ enabled: prefs.gpu });
+          signal.throwIfAborted();
+          engine = new Worker("/hive/local/engine.js", { type:"module" });
+          if (gpu) gpuStarting();
+          loadStarting(pack.id);
+          try { await exchange(engine, { load:pack.id, gpu }, "ready", signal, undefined, data => { if (data.type === "backend" && data.failed) gpuFailed(); }); }
+          catch (error) { if (gpu && !signal.aborted) gpuFailed(); else if (gpu) gpuSettled(); loadSettled(); throw error; }
+          if (gpu) gpuSettled();
+          loadSettled();
+        }
+        report("Reading your photo on this device…");
+        const result = await exchange(engine, { task:"photo", image }, "result", signal);
+        idle = keepWarm(release, 60000);
+        return { text: typeof result.text === "string" ? result.text : "", partial: !!result.partial };
+      } catch (error) {
+        release();
+        if (["missing","integrity"].includes(error.message)) {
+          if (error.message === "integrity") await removed(pack);
+          window.dispatchEvent(new Event("hive-local-catalog"));
+        }
+        throw error;
+      }
+    });
+  }
+  return { run, release };
+}
+
+// Make the JPEG Photos reads from a photo the person chose: drawn again at most photoSide on its longest side, which
+// also leaves behind the photo's location and other metadata. Returns an ArrayBuffer, or throws "invalid".
+export async function photoJpeg(file) {
+  if (!(file instanceof Blob) || !/^image\//.test(file.type || "image/") || file.size > 40 * 1024 * 1024) throw Error("invalid");
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => { throw Error("invalid"); });
+  try {
+    const scale = Math.min(1, photoSide / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(width, height) : Object.assign(document.createElement("canvas"), { width, height });
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+    for (const quality of [0.86, 0.7, 0.55]) {
+      const blob = canvas.convertToBlob ? await canvas.convertToBlob({ type:"image/jpeg", quality })
+        : await new Promise(ok => canvas.toBlob(ok, "image/jpeg", quality));
+      if (blob && blob.size <= maxPhoto) return await blob.arrayBuffer();
+    }
+    throw Error("invalid");
+  } finally { bitmap.close?.(); }
 }
 
 // A brief, isolated selection. Reuse the installed Search & highlights
