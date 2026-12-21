@@ -563,7 +563,11 @@ export function createFrame(opts = {}) {
         if (!liveModule(m)) { T(() => instance.unmount?.()); return; }
         m.instance = instance; m.build = M?.BUILD;
         if (m.host && !m.host.visible) T(() => instance.hide?.());
-      }, (e) => { if (liveModule(m) && e?.name !== "AbortError") console.error(e); }).finally(() => { m.loading = null; });
+      }, (e) => {
+        // (a new build went out after this page preloaded the app's files: the page again at this route, once nothing's unsaved)
+        if (liveModule(m) && e?.name === "StalePreload") return safely(reloadStale, 1 / 0);
+        if (liveModule(m) && e?.name !== "AbortError") console.error(e);
+      }).finally(() => { m.loading = null; });
     }
     return m.loading ? m.loading.then(() => m.instance) : Promise.resolve(m.instance);
   }
