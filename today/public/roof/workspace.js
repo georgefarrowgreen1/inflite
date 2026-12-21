@@ -694,6 +694,8 @@ export async function createWorkspace(F, options = {}) {
   F.search.useDiscovery?.(createDiscoveryView);
   // Hive 9.4: Ask Hive from Search in any app. Hive opens with the question in its composer; nothing is sent.
   F.search.useAsk?.({ can: () => live() && appOn('hive'), ask: question => runIntent('hive', 'ask', question) });
+  // Hive 9.4: Rewrite with Hive, for text selected in any app. It runs on this device, in roof/hive-writing.js.
+  F.search.useWriter?.({ can: () => live() && appOn('hive'), rewrite: picked => import('./hive-writing.js').then(m => live() && m.openRewrite(F, picked, { owner, downloads: () => runIntent('hive', 'local') })) });
   for (const app of ['files','calendar','notes','people','mail','chats','fitness','markets','weather','hive']) {
     offs.push(F.search.provide({
       id: 'discover-' + app, group: REGISTRY[app]?.name || 'Files', order: 22, scope: 'account',

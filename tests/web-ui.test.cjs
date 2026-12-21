@@ -5554,6 +5554,91 @@ test('Hive 9.4 Ask Hive from Search puts the question in Hive without sending it
   } finally {await ctx.close();}
 });
 
+test('Hive 9.4 Rewrite with Hive rewrites text selected in any app on this device, after review',async()=>{
+  const apps={hive:true,mail:true,fitness:true,calendar:true,weather:true};
+  const owner='hive-rewrite-account',hiveCalls=[];
+  const {page,ctx,errors}=await open({width:390,initialPath:'/?os=1',viewApps:apps,hubApps:apps,
+    beforeNavigate:async page=>{
+      await page.route('**/hive/api/**',route=>{
+        hiveCalls.push(new URL(route.request().url()).pathname);
+        return route.fulfill({headers:{'X-Hive-Owner':owner,'Cache-Control':'no-store'},json:{}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(9000);
+    await page.evaluate(async()=>{
+      const {model}=await import('/hive/roof/local-model.js');
+      const {cacheName,touch}=await import('/hive/roof/local-storage.js');
+      await touch(model,await caches.open(cacheName(model)));
+      window.engineSeen=[];
+      window.Worker=class{
+        constructor(url){this.url=url;}
+        terminate(){this.terminated=true;}
+        postMessage(message){
+          engineSeen.push(message);
+          const reply=data=>{if(!this.terminated)this.onmessage?.({data});};
+          if(message.load)reply({type:'ready',gpu:false});
+          else reply({type:'result',text:message.task==='translate'?'Un paragraphe écrit par quelqu’un d’autre, à lire.':'Could you send me the report by Friday, please?'});
+        }
+      };
+      const field=Object.assign(document.createElement('textarea'),{value:'Note: can u send me the report by friday. Thanks',id:'rewrite-field'});
+      const words=Object.assign(document.createElement('p'),{textContent:'A paragraph someone else wrote, to read.',id:'rewrite-read',style:'user-select:text;-webkit-user-select:text'});
+      // (an app's own text, somewhere in the page)
+      const app=Object.assign(document.createElement('section'),{style:'position:fixed;left:0;top:120px;width:300px;z-index:1'});
+      app.append(field,words);document.body.append(app);
+    });
+    const field=page.locator('#rewrite-field');
+    const select=async()=>{await field.evaluate(f=>{f.focus();f.setSelectionRange(6,41);});await page.waitForTimeout(80);await field.evaluate(f=>f.blur());};
+    await select();
+    await page.keyboard.press('Control+k');
+    const dialog=page.locator('dialog[open]');
+    await dialog.getByText('Selected text',{exact:true}).waitFor();
+    await dialog.getByText('Rewrite with Hive').click();
+    const sheet=page.getByRole('dialog',{name:'Rewrite with Hive'});
+    await sheet.waitFor();
+    await sheet.locator('.hw-source').getByText('can u send me the report by friday.').waitFor();
+    // Keep the original as an example of how you write, then rewrite: the example goes with it, as style.
+    await sheet.getByRole('button',{name:'Keep my original as my voice'}).click();
+    await sheet.getByText('Kept on this device. Hive will write more like you.').waitFor();
+    await sheet.locator('.hw-tasks').getByText('Friendlier',{exact:true}).click();
+    const result=sheet.getByRole('textbox',{name:/Hive’s rewrite/});
+    await page.waitForFunction(()=>document.querySelector('.hw-result')?.value==='Could you send me the report by Friday, please?');
+    const asked=await page.evaluate(()=>engineSeen.filter(m=>!m.load));
+    assert.equal(asked.length,1);
+    assert.deepEqual({task:asked[0].task,text:asked[0].text,voice:asked[0].voice},{task:'friendly',text:'can u send me the report by friday.',voice:['can u send me the report by friday.']});
+    assert.equal(await field.inputValue(),'Note: can u send me the report by friday. Thanks','nothing changes before Replace');
+    await result.fill('Could you send me the report by Friday, please? 🙏');
+    await sheet.getByRole('button',{name:'Replace selection'}).click();
+    await sheet.waitFor({state:'detached'});
+    await page.getByText('Replaced with Hive’s rewrite.').first().waitFor();
+    assert.equal(await field.inputValue(),'Note: Could you send me the report by Friday, please? 🙏 Thanks');
+    // A selection that changed afterwards isn't offered.
+    await select();
+    await field.evaluate(f=>{f.value='Something else entirely now';});
+    await page.keyboard.press('Control+k');
+    await dialog.getByText('Apps',{exact:true}).waitFor();
+    assert.equal(await dialog.getByText('Rewrite with Hive').count(),0);
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'detached'});
+    // Words that aren't yours can be read differently, never replaced or kept as your voice.
+    await page.evaluate(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('#rewrite-read'));getSelection().removeAllRanges();getSelection().addRange(r);});
+    await page.waitForTimeout(80);
+    await page.keyboard.press('Control+k');
+    await dialog.getByText('Rewrite with Hive').click();
+    await sheet.waitFor();
+    assert.deepEqual(await sheet.locator('.hw-tasks .ifl-chip').allTextContents(),['Clearer','Shorter','Checklist','Summarise','Translate']);
+    await sheet.locator('.hw-tasks').getByText('Translate',{exact:true}).click();
+    await sheet.getByText('Choose a language.').waitFor();
+    await sheet.getByRole('combobox',{name:'Translate into'}).selectOption('French');
+    await page.waitForFunction(()=>document.querySelector('.hw-result')?.hidden===false);
+    assert.equal(await page.evaluate(()=>engineSeen.filter(m=>!m.load).at(-1).language),'French');
+    assert.equal(await sheet.getByRole('button',{name:'Replace selection'}).count(),0);
+    assert.equal(await sheet.getByRole('button',{name:'Keep my original as my voice'}).isVisible(),false);
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/report by friday/i,'the example is kept encrypted');
+    assert.deepEqual(hiveCalls.filter(p=>/local|rewrite|generate/.test(p)),[],'nothing is sent to a server');
+    assert.deepEqual(errors,[]);
+  } finally {await ctx.close();}
+});
+
 test('Hive 7.5 uses the signed-in shell width and preserves the Local draft as history moves', async () => {
   const owner = 'layout-owner', apps = {hive:true, mail:true}, calls = [];
   const {page, ctx, errors} = await open({

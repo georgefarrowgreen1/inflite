@@ -119,6 +119,9 @@ export const localTasks = Object.freeze({
   bullets: ["Convert the text to a short bullet list. Use only information in the text. Return the list alone.", 144],
   friendly: ["Rewrite this politely. Keep the same speaker, request and facts. Output only the revised message.", 144],
   formal: ["Rewrite the message in a professional tone. Keep the facts and commitments unchanged. Output only the message.", 144],
+  // Hive 9.4: Rewrite any selection. Expand may add words, never facts: the review below refuses a new name, number or day.
+  expand: ["Expand this into a fuller, well-written message. Use only the information given. Add no new facts, names, dates, times or numbers. Output only the message.", 200],
+  translate: ["Translate the text into {language}. Keep names, numbers, dates and times as they are. Output only the translation.", 240],
   draft: ["Reply with just the short message. Keep the names and details provided. Do not invent dates or times.", 148],
   polish: ["Correct spelling, capitalisation and punctuation. Keep the original meaning and wording. Only output the corrected text.", 48],
   summary: ["Summarise this text in one short sentence. Retain the facts, names, times, units and negations. Only output the summary.", 56],
@@ -132,12 +135,54 @@ export const planSchema = Object.freeze({
   properties: { type: { enum: ["reminder", "event", "note", "none"] } },
 });
 
-export function localPrompt(task, text) {
+// Hive 9.4: the languages Translate offers (the Writing models are trained on each).
+export const languages = Object.freeze(["English", "French", "German", "Spanish", "Italian", "Portuguese", "Japanese", "Chinese", "Korean", "Arabic"]);
+// Hive 9.4: Your voice. The person's own messages (local-voice.js) are read here, on the device, for how they write:
+// greeting, sign-off, contractions, exclamation marks, sentence length. Only that description goes to the model,
+// never the messages: measured with tools/hive-engine-probe.mjs, a small model given the messages themselves copied
+// their sentences into the draft and took twice as long.
+export const voiceTasks = Object.freeze(["draft", "reply", "rewrite", "friendly", "formal", "expand"]);
+export const voiceSample = 280, voiceMax = 8;
+export const greetings = Object.freeze(["hi", "hey", "hello", "morning", "afternoon", "evening", "dear", "hiya", "yo"]);
+export const signoffs = Object.freeze(["cheers", "thanks", "thank", "best", "regards", "speak", "talk", "see", "love", "x", "xx", "ta", "warmly", "sincerely"]);
+const plainSample = v => typeof v === "string" && v.trim().length >= 12 && v.length <= voiceSample && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(v);
+const most = (items, n) => items.length && items.filter(Boolean).length * 2 >= n;
+export function voiceStyle(voice) {
+  const lines = voice.map(v => v.trim()), n = lines.length;
+  const first = lines.map(l => l.toLowerCase().match(/^\p{L}+/u)?.[0]);
+  const lastWords = lines.map(l => (l.toLowerCase().match(/\p{L}+/gu) || []).slice(-2));
+  const greet = greetings.find(g => first.filter(w => w === g).length * 2 >= n);
+  const signoff = signoffs.find(w => lastWords.filter(ws => ws.includes(w)).length * 2 >= n);
+  const sentences = lines.flatMap(l => l.split(/(?<=[.!?])\s+/)).filter(Boolean);
+  const words = sentences.reduce((sum, x) => sum + (x.match(/\S+/g) || []).length, 0) / Math.max(1, sentences.length);
+  const style = [];
+  style.push(most(lines.map(l => /\b\w+['’](?:s|re|ll|m|ve|d|t)\b/i.test(l)), n) ? "relaxed, with contractions" : "careful, with few contractions");
+  style.push(words <= 11 ? "short sentences" : words >= 20 ? "long sentences" : "medium-length sentences");
+  if (most(lines.map(l => l.includes("!")), n)) style.push("exclamation marks");
+  if (most(lines.map(l => /\p{Extended_Pictographic}/u.test(l)), n)) style.push("an emoji or two");
+  if (lines.every(l => !/^\p{Lu}/u.test(l))) style.push("all lower case");
+  if (greet) style.push("start with “" + greet[0].toUpperCase() + greet.slice(1) + "”");
+  if (signoff) style.push("end with “" + signoff[0].toUpperCase() + signoff.slice(1) + "”");
+  return style;
+}
+export function voiceNote(task, voice) {
+  if (voice == null || !voiceTasks.includes(task)) return "";
+  if (!Array.isArray(voice) || voice.length > voiceMax || !voice.every(plainSample)) throw Error("invalid");
+  if (!voice.length) return "";
+  return "\n\nWrite it the way this person writes: " + voiceStyle(voice).join(", ") + ".";
+}
+export function localPrompt(task, text, { voice, language } = {}) {
   if (typeof task !== "string" || !Object.hasOwn(localTasks, task) || typeof text !== "string" || !text.trim() || text.length > (task === "chat" ? maxChat : maxInput)) return null;
   if (task === "chat" || task === "insight") return text.trim().replaceAll("<", "\\u003c");
   if (task === "plan") return localTasks.plan[0] + "\n\nRequest: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
-  if (task === "draft") return text.trim().replaceAll("<", "\\u003c") + "\n\n" + localTasks.draft[0];
-  return localTasks[task][0] + "\n\nText: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
+  const style = voiceNote(task, voice);
+  if (task === "draft") return text.trim().replaceAll("<", "\\u003c") + style + "\n\n" + localTasks.draft[0];
+  let instruction = localTasks[task][0];
+  if (task === "translate") {
+    if (!languages.includes(language)) return null;
+    instruction = instruction.replace("{language}", language);
+  }
+  return instruction + style + "\n\nText: " + JSON.stringify(text.trim()).replaceAll("<", "\\u003c");
 }
 
 // Carry complete, bounded earlier exchanges (one, or up to maxHistory of them, oldest first). Never pass
@@ -169,8 +214,8 @@ export const cachedSystem = slot => slot === 0 ? localTasks.chat[0] : localTasks
 
 // Count with the installed tokenizer. Reserve room for the chat template and
 // the reply before accepting optional history. Never cut up the new question.
-export async function localCompletionPlan({ task, text, previous, brief: short }, context, count) {
-  const content = localPrompt(task, text);
+export async function localCompletionPlan({ task, text, previous, brief: short, voice, language }, context, count) {
+  const content = localPrompt(task, text, { voice, language });
   if (!content) throw Error("invalid");
   const brief = short === true, earlier = task === "chat" ? exchangesOf(previous) : [];
   let messages = task === "chat" ? chatMessages(content, earlier, brief) : [{role:"user", content}];
@@ -324,8 +369,19 @@ export function checkedInsight(source,answer) {
   }
 }
 
-export function reviewLocalAnswer(task, source, answer) {
+// (a word from the person's examples that isn't in the text: only a greeting or a sign-off, which the style note asks for)
+function borrowedName(answer, source, voice) {
+  if (!Array.isArray(voice) || !voice.length) return false;
+  const known = new Set(source.toLowerCase().match(/\p{L}+/gu) || []);
+  const theirs = new Set(voice.join(" ").toLowerCase().match(/\p{L}+/gu) || []);
+  return [...answer.matchAll(/\b\p{Lu}\p{L}+\b/gu)].some(m => {
+    const w = m[0].toLowerCase();
+    return !known.has(w) && theirs.has(w) && !greetings.includes(w) && !signoffs.includes(w);
+  });
+}
+export function reviewLocalAnswer(task, source, answer, voice) {
   if (typeof answer !== "string" || !answer.trim()) throw Error("incomplete");
+  if (borrowedName(answer, source, voice)) throw Error("changed");
   if (["priority","guide"].includes(task)) {
     if (!/^[A-H]$/.test(answer.trim())) throw Error("incomplete");
     return "";
@@ -361,7 +417,12 @@ export function reviewLocalAnswer(task, source, answer) {
     const cancellations = text => (text.match(/\bcancell?ed\b/gi) || []).length;
     if (remaining.length || negatives(source) !== negatives(answer) || cancellations(source) !== cancellations(answer)) throw Error("changed");
   }
-  if (task === "polish") {
+  if (task === "expand") {
+    const cancellations = text => (text.match(/\bcancell?ed\b/gi) || []).length;
+    if (cancellations(source) !== cancellations(answer)) throw Error("changed");
+  }
+  if (task === "translate" && answer.trim() === source.trim()) throw Error("incomplete");
+  if (task === "polish" || task === "expand") {
     // A mid-sentence capitalised word can be a name. A conservative refusal
     // is preferable to silently changing the recipient in a corrected draft.
     const original = new Set(source.toLowerCase().match(/\p{L}+/gu));

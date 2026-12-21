@@ -2854,6 +2854,49 @@ test('Hive routines can run and open a Mail result even when scheduling is unava
   }finally{await t.close();}
 });
 
+test('Hive 9.4 keeps your voice on this device after approval and writes drafts with it',async()=>{
+  const t=await localFixture(390),p=t.page;
+  try {
+    p.setDefaultTimeout(9000);
+    await enableWriting(p);
+    const turns=p.locator('[data-device]'),last=turns.last();
+    const ask=async text=>{
+      const n=await turns.count();
+      await p.locator('#prompt').fill(text);await p.locator('#send').click();
+      await turns.nth(n).locator('[data-status=completed]').waitFor();
+      return last.locator('.message.assistant').innerText();
+    };
+    const tap=async name=>last.getByRole('button',{name,exact:true}).click();
+    const drafts=()=>p.evaluate(()=>localCalls.map(([,m])=>m).filter(m=>m.task==='draft'));
+    assert.match(await ask('Show my voice'),/Add a few messages you’ve written/);
+    assert.match(await ask('Learn my voice from: Cheers both, back on Monday with the numbers!'),/Review this example/);
+    assert.equal(await last.getByRole('textbox',{name:'A message you wrote'}).inputValue(),'Cheers both, back on Monday with the numbers!');
+    await tap('Keep this example');
+    assert.equal((await drafts()).length,0);
+    await tap('Confirm change');
+    await last.getByText('Kept on this device. Hive will write more like this.').waitFor();
+    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/back on Monday/,'kept encrypted');
+    assert.match(await ask('Show my voice'),/1 of your messages/);
+    await last.getByText('Cheers both, back on Monday with the numbers!').waitFor();
+    await ask('Write a short message to Ana saying thanks for the lift home');
+    let sent=await drafts();
+    assert.equal(sent.length,1);
+    assert.deepEqual(sent[0].voice,['Cheers both, back on Monday with the numbers!']);
+    await last.getByText(/Written in your voice/).waitFor();
+    const history=await p.evaluate(()=>JSON.stringify(localStorage)+document.querySelector('#prompt').value);
+    assert.doesNotMatch(history,/back on Monday/);
+    await ask('Show my voice');
+    await tap('Forget');await tap('Confirm change');
+    await last.getByText('Forgot this example on this device.').waitFor();
+    await ask('Write a short message to Ana saying thanks for the lift home');
+    sent=await drafts();
+    assert.equal(sent.length,2);
+    assert.equal(sent[1].voice,undefined);
+    assert.deepEqual(await p.evaluate(()=>window.__hiveStream.requests),[]);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.close();}
+});
+
 for(const width of [320,390,1190]) test('Hive 7 schedules only on approval, ranks race windows, reads conversations and recalls approved facts at '+width,async()=>{
   const t=await localFixture(width,true),p=t.page,writes=[];
   t.fixture.overrides.set('POST local/routines',({reply,body})=>{

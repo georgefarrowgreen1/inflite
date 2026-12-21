@@ -1,4 +1,4 @@
-import { maxInput } from "./local-model.js";
+import { maxInput, languages } from "./local-model.js";
 
 // Select a bounded tool before any model or runtime is fetched. Only the
 // explicit user request is routed. Never interpret text returned by a model.
@@ -13,6 +13,7 @@ export const modes = Object.freeze({
 // Route only self-contained requests or an explicit reference to the last
 // visible answer. Never pull private app context or infer a write permission.
 const writingIntents = [
+  ["expand", /^(?:expand|lengthen|flesh (?:this|it|that) out|make (?:this|it|that|the (?:text|message)) longer|write (?:this|it|that) out in full)$/i],
   ["shorten", /^(?:shorten|make (?:this|it|that|the (?:text|message)) (?:shorter|more concise)|condense)$/i],
   ["bullets", /^(?:(?:turn|put|convert) (?:this|it|that) (?:in)?to (?:a list of )?bullet points|bullet points|bullet list|list (?:the )?key points)$/i],
   ["friendly", /^(?:(?:make|rewrite) (?:this|it|that)(?:(?: to)? sound)? (?:friendlier|warmer|more friendly|more politely|more polite)|rewrite in a friendly tone)$/i],
@@ -34,6 +35,13 @@ export function writingRequest(source, previous = "") {
   }
   const subject = (parts ? parts[1] : request).trim().replace(/[.?!]+$/, "");
   const follow = !parts && /\b(?:this|that|it|your (?:last |previous )?(?:answer|reply|response))\b/i.test(subject);
+  // Hive 9.4: "Translate into French: …", or "translate that into Spanish" for the last answer.
+  const into = /^translate(?: (?:this|it|that|the following|your (?:last |previous )?(?:answer|reply|response)))? (?:in)?to (\p{L}+)$/iu.exec(subject);
+  const language = into && languages.find(l => l.toLowerCase() === into[1].toLowerCase());
+  if (language) {
+    const text = (parts ? parts[2] : follow && previous.length <= maxInput ? previous : "").trim();
+    if (text) return { task:"translate", text, language, previous:!parts };
+  }
   const action = subject.replace(/\s+(?:this(?: (?:text|email|message|note|draft))?|the following(?: (?:text|email|message|note|draft))?|it|that|your (?:last |previous )?(?:answer|reply|response))$/i, "");
   if (parts || follow && previous && previous.length <= maxInput) {
     const rule = writingIntents.find(([, pattern]) => pattern.test(action) || pattern.test(subject));

@@ -1,5 +1,15 @@
 # Hive workspace and deployment
 
+## Hive 9.4.2: Rewrite any selection, one model, your voice
+
+The rest of 9.4 on the [Hive roadmap](hive-roadmap.md).
+
+- **Rewrite with Hive, in any app.** Select text in any app, open Search, and the first row is **Rewrite with Hive**. Its sheet offers Clearer, Shorter, Longer, Friendlier, More formal, Checklist, Fix spelling, Summarise and Translate (ten languages). The rewrite appears in a field you can edit, with what to check. **Replace selection** puts it in place of the text you selected, and only if that text hasn't changed since: the field's own Undo still works. Text that isn't yours to edit (selected on a page, not in a field) gets Clearer, Shorter, Checklist, Summarise and Translate, with **Copy**. Search keeps the selection in the page's memory for two minutes and never takes it from a password field or a sheet (`pickSelection` in `roof/search.js`; the sheet is `roof/hive-writing.js`). It needs no change in the apps.
+- **One model.** Hive and every app share the page's one Writing engine (`sharedLocalChat` in `roof/local-tool.js`), so a model that's already loaded answers them all and two copies never load. Apps reach it as `fw.hive.generate({ task, text, language, voice, signal })`, for writing tasks only (see `docs/framework-contract.md`). Nothing leaves the device.
+- **Your voice.** Keep a few messages you wrote ("Learn my voice from: …", or **Keep my original as my voice** in the rewrite sheet), and Hive writes drafts and rewrites the way you do. They're kept on this device for a year, encrypted with the browser's device key, eight at most; "Show my voice" lists them and forgets any (`roof/local-voice.js`). The model never sees them: Hive reads them for your greeting, sign-off, contractions, exclamation marks and sentence length, and passes only that description (`voiceStyle`). Measured first with the messages themselves in the prompt, the Standard model copied their sentences into the draft ("Count me in, I'll bring the snacks") and took more than twice as long; with the description it doesn't, and a draft takes 8 seconds instead of 5. A name in an answer that came from your examples, not the text, is refused.
+- **Longer and Translate in chat too.** "Make this longer: …", "Translate into French: …" and "translate that into Spanish" work in Hive. Longer may add words, never facts: a new name, number, day or cancellation is refused.
+- **Measured** with `tools/hive-engine-probe.mjs writing … rewrite` on the Standard model, on a desktop processor: Longer 10 s, Translate 6 s, Friendlier 6 s, Shorter 8 s. The review refused the two answers that were wrong: Longer turning "running late, there by 7:15pm" into a sentence about a delay, and a French translation that wrote 3pm as 15 heures (Hive then says it changed a time and shows nothing).
+
 ## Hive 9.4.1: Ask Hive from any app
 
 The first part of 9.4 on the [Hive roadmap](hive-roadmap.md).

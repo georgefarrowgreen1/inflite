@@ -250,11 +250,38 @@ export const ASK = Object.freeze({
 export const askable = q => typeof q === "string" && q.trim().length >= 2 && q.length <= 300 && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(q);
 const SHORTCUTS = [["Rain radar", "weather", "/weather/#radar", "rain"], ["Add a friend", "chats", "/chats/#add", "addp"], ["Activities", "fitness", "/fitness/#activities", "ride"],
   ["Holdings", "markets", "/markets/#holdings", "trend"], ["Quiet Hours", null, "/#you=quiet", "moon"]];
+// Hive 9.4: the text last selected in an app, for Rewrite with Hive. Kept in this page's memory only, for two
+// minutes, and offered only while it's still there, unchanged. Never a password field, never text in a sheet.
+export const PICK_MS = 120000, PICK_MAX = 1200;
+const typing = a => a?.tagName === "TEXTAREA" || a?.tagName === "INPUT" && (a.type === "text" || a.type === "search");
+const outside = node => !!node && !node.closest?.("dialog, [data-no-hive], input[type=password]");
+export function pickSelection(doc = document) {
+  const a = doc.activeElement;
+  if (typing(a)) {
+    if (!outside(a)) return null;
+    const start = a.selectionStart, end = a.selectionEnd, text = start == null ? "" : a.value.slice(start, end);
+    if (text.trim().length >= 3) return { kind: a.readOnly || a.disabled ? "text" : "field", el: a, start, end, text, at: Date.now() };
+    // (a field that has the focus with nothing selected in it: the selection, if any, is in the page)
+  } else if (a && a !== doc.body && !outside(a) && !a.isContentEditable) return null;
+  const sel = doc.getSelection?.();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0), node = range.commonAncestorContainer, host = node.nodeType === 1 ? node : node.parentElement;
+  if (!outside(host)) return null;
+  const text = sel.toString();
+  if (text.trim().length < 3) return null;
+  const edit = host.closest("[contenteditable]");
+  return { kind: edit?.isContentEditable ? "rich" : "text", host: edit?.isContentEditable ? edit : host, range: range.cloneRange(), text, at: Date.now() };
+}
+export const stillPicked = p => !!p && Date.now() - p.at <= PICK_MS && p.text.length <= PICK_MAX &&
+  ((p.kind === "field" || p.kind === "text" && p.el) ? p.el.isConnected && p.el.value.slice(p.start, p.end) === p.text : p.host?.isConnected && p.range?.toString() === p.text);
 let n = 0;
 export function createSearch(F, { chatReady = () => true } = {}) {
   let renderer, searchProviders;
   const provs = new Set();
-  let h = null, t = 0, gen = 0, discoveryView, asker = null;
+  let h = null, t = 0, gen = 0, discoveryView, asker = null, writer = null, picked = null;
+  const notice = () => { if (h) return; const p = pickSelection(); if (p) picked = p; };
+  document.addEventListener("selectionchange", notice, { signal: F.signal });
+  document.addEventListener("select", notice, { capture: true, signal: F.signal });
   const canRemember = entry => privateApp(entry) !== "chats" || chatReady();
   const visibleRecents = () => recents(F).filter(canRemember);
   readKept(F); // Remove private rows created by older builds.
@@ -329,7 +356,11 @@ export function createSearch(F, { chatReady = () => true } = {}) {
       const here = F.route?.kind === "app" ? F.route.app : F.route?.tab === "today" || F.route?.tab === "workspace" && !F.route.tool ? "today" : null;
       const questions = asker?.can() && here !== "hive" ? ASK[here] || [] : [];
       const asks = questions.map((q, i) => option(ui.chip(q, { kind: "action", app: "hive", run: () => { close(); asker.ask(q); } }), { title: q, sub: "Ask Hive" }, `ask-${i}`));
+      const chosen = writer?.can() && stillPicked(picked) ? picked : null;
+      const rewrite = chosen ? option(ui.row({ lead: { app: "hive" }, title: "Rewrite with Hive", sub: "“" + (chosen.text.trim().length > 60 ? chosen.text.trim().slice(0, 57).trimEnd() + "…" : chosen.text.trim()) + "” · on this device", trail: "chevron",
+        run: () => { close(); writer.rewrite(chosen); } }), { title: "Rewrite with Hive", sub: "Selected text" }, "rewrite") : null;
       list.replaceChildren(...[
+        rewrite ? group("selected", "Selected text", [rewrite], null, "recent") : null,
         asks.length ? group("ask", "Ask Hive", ui.el("div", { class: "ifl-sr-cuts" }, asks), null, "cuts") : null,
         group("apps", "Apps", ui.el("div", { class: "ifl-sr-apps" }, apps), null, "apps"),
         kept.length ? group("recent", "Recent", kept.map((e, i) => rowOf(e, `recent-${i}`)), wipe, "recent") : null,
@@ -416,6 +447,8 @@ export function createSearch(F, { chatReady = () => true } = {}) {
     open, close, useDiscovery(factory) { discoveryView = factory; },
     // { can() → boolean, ask(question) }: set by the workspace, which can open Hive.
     useAsk(handler) { asker = handler && typeof handler.can === "function" && typeof handler.ask === "function" ? handler : null; },
+    // { can() → boolean, rewrite(picked) }: Rewrite with Hive for the text last selected in an app (pickSelection).
+    useWriter(handler) { writer = handler && typeof handler.can === "function" && typeof handler.rewrite === "function" ? handler : null; },
     invalidate({ app, clearAll = false } = {}) {
       if (clearAll) privateRecents.delete(F);
       else if (app) {

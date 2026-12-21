@@ -37,6 +37,11 @@ export function capabilityRequest(raw,prior,allowed=()=>true) {
   if(/^(?:review|show|check|summari[sz]e|read|prioriti[sz]e|manage|snooze|dismiss|reply to) (?:my |the )?(?:unread |waiting |recent |new )?(?:chat messages|chats?|conversations in chats)$/.test(s))return assistant("chat");
   if(/^(?:manage|prioriti[sz]e|triage|snooze|dismiss|sort|clear|review and manage) (?:my |the )?(?:unread )?(?:notifications|alerts)$/.test(s))return assistant("alerts");
   if(/^(?:manage|edit|show|change|review) (?:my )?(?:hive settings|hive preferences|alert settings|watch settings)$/.test(s))return assistant("settings");
+  // Hive 9.4: Your voice. A sample is typed or pasted by the person; nothing is taken from an answer or an app.
+  // (from the message as typed, so its own punctuation stays)
+  const sample=raw.trim().match(/^(?:please )?(?:learn my voice from|learn how i write from|add (?:this )?to my voice|use this as my voice|save (?:this )?(?:as|to) my voice)[:\s]+(.{12,280})$/iu);
+  if(sample)return assistant("voice",{sample:sample[1].trim()});
+  if(/^(?:(?:show|manage|review|edit|set up|open|change) (?:my )?(?:writing )?(?:voice|writing style)|(?:my|your) voice|write like me|learn how i write|learn my (?:voice|writing style))$/.test(s))return assistant("voice");
   if(/^(?:manage|compare|read|organise|organize|review|rename|summari[sz]e|generate|create|write) (?:my |the |a )?(?:recent |new |two |last two )?(?:drive |text )?(?:files?|documents in files)(?: in files)?$/.test(s))return assistant("drive");
   if(/^(?:consolidate|merge|edit|update|combine|append to|revise) (?:my |the )?(?:recent |two )?notes?$/.test(s))return assistant("edit");
   if(/^(?:move|reschedule|change|resolve|fix|show|review) (?:my |the |an? )?(?:calendar |today's |tomorrow's )?(?:events?|meetings?|conflicts?|clashes)(?: today| tomorrow)?$/.test(s))return assistant("move",{offset:+s.includes("tomorrow")});

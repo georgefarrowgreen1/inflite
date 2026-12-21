@@ -4,6 +4,7 @@ import {workspaceData as cards} from "./local-cards.js";
 import {today,dateAt,timeTrial,optional} from "./local-goals.js";
 import {memoryVault,analyseDocument,compareDocuments,readDocument} from "./local-private.js";
 import {deviceBudget,watchLabels} from "./local-intelligence.js";
+import {voiceBook,voiceText,voiceRows} from "./local-voice.js";
 
 const names={mail:"Mail",chats:"Chats",weather:"Weather",calendar:"Calendar",fitness:"Fitness",markets:"Markets",reminders:"Reminders",rides:"Saved route"};
 const prompts={morning:"Morning briefing",inbox:"Inbox review",training:"Plan my training week",markets:"Review my portfolio",race:"Compare race times this weekend"};
@@ -60,6 +61,10 @@ export async function workspaceData(input,ctx) {
       const found=await recall(ctx,input.query);
       if(input.pending)found.rows=found.rows.filter(r=>["pending action","commitment"].includes(r.category));
       return result(input.fact?"Review this memory before saving it.":found.rows.length?found.rows.length+(found.semantic?" matches ranked by Meaning":" saved items"):"No saved matches.",found);
+    }
+    case "voice":{
+      const rows=await voiceBook(ctx.owner,current).list();
+      return result(input.sample?"Review this example before Hive keeps it.":rows.length?rows.length+" of your messages show Hive how you write.":"Add a few messages you’ve written, and Hive writes drafts and rewrites the way you do.",{rows});
     }
     case "settings":{
       const settings=await Promise.all(Object.entries(watchLabels).map(async([key,title])=>({key,title,on:await fw?.hiveWatch?.(key)})));
@@ -187,6 +192,7 @@ function draw(o) {
   if(x.at)card.append(el("small","Checked "+stamp(x.at)));
   if(kind==="routines")return scheduleCard(o);
   if(kind==="recall")return memories(o);
+  if(kind==="voice")return voiceCard(o);
   if(kind==="settings"){
     for(const row of x.settings) {
       const box=panel(card,row.title,row.on?"On":"Off");
@@ -406,6 +412,30 @@ function scheduleCard(o) {
       if(!rows.some(r=>r.kind===kind))return recipe.title+" stopped.";
     });
   }
+}
+
+// Hive 9.4: Your voice. Each example is the person's own words, kept encrypted on this device for a year. Hive reads
+// them for how they write (voiceStyle in local-model.js); the model gets that description, never the examples.
+function voiceCard(o) {
+  const {input,extra:x,card,current,owner,status}=o;
+  const book=voiceBook(owner,current);
+  card.append(el("small","Kept on this device, encrypted, and never sent anywhere. Hive reads them for how you write (your greeting, sign-off and tone) and gives the model only that, for drafts and rewrites."));
+  for(const row of x.rows||[]){
+    const box=panel(card,"Your words",row.text);
+    box.append(el("small","Kept until "+date(row.until)));
+    review(o,box,"Forget",()=>"Remove this example from this device.",async()=>{
+      await book.remove(row);
+      return "Forgot this example on this device.";
+    });
+  }
+  if((x.rows||[]).length>=voiceRows){card.append(el("small","Hive keeps up to "+voiceRows+" examples. Forget one to add another."));return;}
+  const box=panel(card,input.sample?"New example":"Add an example",null,!input.sample);
+  const text=field(box,"A message you wrote",input.sample||"","area");
+  text.maxLength=280;
+  review(o,box,"Keep this example",()=>voiceText(text.value)||error(status,"Enter 12 to 280 characters you wrote."),async()=>{
+    await book.add(text.value);
+    return "Kept on this device. Hive will write more like this.";
+  });
 }
 
 function memories(o) {

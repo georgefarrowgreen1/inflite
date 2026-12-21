@@ -611,12 +611,13 @@ export function createLocalChat() {
           idle = keepWarm(release,input.idle);
           return {text:checkedInsight(input.text,result.text)};
         }
-        const review = reviewLocalAnswer(input.task, input.text, result.text);
+        const review = reviewLocalAnswer(input.task, input.text, result.text, input.voice);
         idle = keepWarm(release,input.idle);
         const notes = [
           result.partial && "Partial reply. Ask for a shorter answer.",
           result.omitted && "Earlier messages didn’t fit, so this answer uses the latest ones.",
           result.brief && "A shorter answer while this device cools down.",
+          input.voice?.length && "Written in your voice, from your own examples on this device.",
           review,
         ];
         return { text:result.text, review:notes.filter(Boolean).join(" "), partial:!!result.partial };
@@ -632,6 +633,19 @@ export function createLocalChat() {
     });
   }
   return { run, release, backend: () => backend, explain: error => errors[error.message] || errors.engine };
+}
+
+// Hive 9.4: one Writing engine for the page. Hive and every other app (fw.hive.generate, Rewrite with Hive) use this
+// same instance, so a model that's already loaded answers them all, and two copies never load.
+let shared;
+export const sharedLocalChat = () => shared ??= createLocalChat();
+
+// Hive 9.4: Your voice for one piece of writing: the person's examples closest to it (local-voice.js).
+export async function voiceExamples(owner, current, text, signal) {
+  const { voiceBook, voiceFor } = await import("./local-voice.js");
+  const rows = await voiceBook(owner, current).list().catch(() => []);
+  signal?.throwIfAborted();
+  return voiceFor(text, rows);
 }
 
 // Hive 9.3: Photos reads the text in a photo on this device. It shares Writing's lock and releases any warm Writing

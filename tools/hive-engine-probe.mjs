@@ -5,7 +5,7 @@
 //   node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [script] [/path/to/projector.gguf]
 //
 // Scripts: cache (prompt caching between turns and workers), schema (typed output), speed (one timed answer),
-// photo (Photos: a rendered poster and receipt through the real reader; give the projector file too).
+// rewrite (Hive 9.4's writing tasks and Your voice, with the page's review), photo (Photos: a rendered poster and receipt through the real reader; give the projector file too).
 import { createReadStream, existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { packFor } from '../today/public/hive/roof/local-model.js';
 const [id, file, script = 'cache', projectorFile] = process.argv.slice(2);
 const pack = packFor(id);
 if (pack.projector && (!projectorFile || !existsSync(projectorFile) || statSync(projectorFile).size !== pack.projector.bytes)) throw Error('Give the projector file as the fourth argument');
-if (!file || !existsSync(file) || statSync(file).size !== pack.bytes) throw Error('Usage: node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [cache|schema|speed]');
+if (!file || !existsSync(file) || statSync(file).size !== pack.bytes) throw Error('Usage: node tools/hive-engine-probe.mjs <pack> /path/to/model.gguf [cache|schema|speed|rewrite]');
 const root = fileURLToPath(new URL('../today/public/', import.meta.url));
 const assets = mkdtempSync(join(tmpdir(), 'hive-probe-'));
 buildLocalRuntime(assets);
@@ -132,6 +132,31 @@ try {
       for (const text of ['check haircut friday', 'sort the bike brakes on Monday', 'the bins go out tonight',
         'pick up the parcel tomorrow at 5pm', 'what is the capital of France', 'grab coffee with Ana thursday at 10:30'])
         await step(w, 'plan: ' + text, { task: 'plan', text });
+      w.terminate();
+    }
+    if (script === 'rewrite') {
+      // Hive 9.4: Rewrite with Hive's new tasks and Your voice, each checked by the same review the page uses.
+      const { reviewLocalAnswer } = await import('/hive/roof/local-model.js');
+      const w = await start();
+      const voice = ['Cheers both, all sorted on my end. Shout if you need anything!', 'Ha, brilliant. Count me in, I will bring the snacks.'];
+      const cases = [
+        ['expand', { task: 'expand', text: 'thanks for lunch, great to catch up, lets do it again soon' }],
+        ['expand (with a time)', { task: 'expand', text: 'running late, there by 7:15pm' }],
+        ['translate French', { task: 'translate', language: 'French', text: 'Can we move our meeting to Thursday at 3pm?' }],
+        ['translate Spanish', { task: 'translate', language: 'Spanish', text: 'Thanks for the lovely dinner last night.' }],
+        ['translate German', { task: 'translate', language: 'German', text: 'The train is delayed by 20 minutes.' }],
+        ['friendly, no voice', { task: 'friendly', text: 'Send me the report by Friday.' }],
+        ['friendly, voice', { task: 'friendly', text: 'Send me the report by Friday.', voice }],
+        ['draft, no voice', { task: 'draft', text: 'Write a short message to Ana saying thanks for the lift home' }],
+        ['draft, voice', { task: 'draft', text: 'Write a short message to Ana saying thanks for the lift home', voice }],
+        ['shorten', { task: 'shorten', text: 'I just wanted to let you know that I will not be able to make it to the meeting tomorrow morning because of a dentist appointment.' }],
+      ];
+      for (const [name, input] of cases) {
+        const r = await step(w, name, input);
+        let review;
+        try { review = reviewLocalAnswer(input.task, input.text, r.text || '', input.voice) || 'ok'; } catch (e) { review = 'refused: ' + e.message; }
+        log.push({ step: name + ' · review', review });
+      }
       w.terminate();
     }
     if (script === 'photo') {

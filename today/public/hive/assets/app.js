@@ -626,7 +626,7 @@ function dayBriefElement(brief) {
   return card;
 }
 const reminderEdit = input => ["complete","reschedule"].includes(input.action);
-const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
+const readsRecords = input => (input.action==="assistant" && !["settings","recall","routines","explain","voice"].includes(input.kind)) || reminderEdit(input) || (input.action==="workspace" && ["route","coach","person","free","late"].includes(input.kind)) || ["search","overview","allocation","performance","commitments","reviewMail","ridePlan","related"].includes(input.action);
 const isDraft = input => reminderEdit(input) || ["reminder","event","note","mail","command","person","checklist"].includes(input.action);
 const listNames = names => names.length < 3 ? names.join(" and ") : names.slice(0,-1).join(", ")+" and "+names.at(-1);
 const targetNames = input => listNames((input.apps || [input.app]).map(app=>app==="rides"?"Ride planning":localAppNames[app]));
@@ -641,6 +641,8 @@ function localActionAllowed(input) {
     (!isDraft(input) || allowed("drafts"));
 }
 let privateTask, voiceTask;
+// (the tasks written in your voice: voiceTasks in roof/local-model.js, which loads with the engine)
+const voiceTasks=["draft","reply","rewrite","friendly","formal","expand"];
 const stopPrivateWork = () => {privateTask?.abort();voiceTask?.abort();};
 async function vault(current) {
   const owner=state.owner;
@@ -727,9 +729,9 @@ async function explainLocally(grounding,question,signal,current,report) {
     if (!text) return;
     const limits=await deviceBudget();
     if (limits.low || !current()) return;
-    const {createLocalChat}=await import("../roof/local-tool.js");
+    const {sharedLocalChat}=await import("../roof/local-tool.js");
     if (!localWriter || !current()) return;
-    chatEngine??=createLocalChat();
+    chatEngine??=sharedLocalChat();
     const result=await chatEngine.run({task:"insight",text,idle:limits.idle},signal,report);
     if (current() && !result.partial && result.text!==grounding.facts) return result.text;
   } catch {
@@ -930,8 +932,8 @@ async function prepareLocalAction(input, signal, turn) {
     // Hive 9.2: the rules read each clause; only a clause they can't read is offered to Writing, if installed.
     const { planSteps, proposal } = await import("../roof/local-plan.js");
     const typed = localWriter ? async (text, scope) => {
-      const { createLocalChat } = await import("../roof/local-tool.js");
-      chatEngine ??= createLocalChat();
+      const { sharedLocalChat } = await import("../roof/local-tool.js");
+      chatEngine ??= sharedLocalChat();
       return proposal((await chatEngine.run({ task:"plan", text }, scope)).text);
     } : null;
     const plan = await planSteps(input.text, { typed, signal });
@@ -1005,9 +1007,9 @@ async function prepareLocalAction(input, signal, turn) {
   }
   if (input.guide && localWriter) {
     const suggested = await suggestedApps(input.guide,async task=>{
-      const { createLocalChat } = await import("../roof/local-tool.js");
+      const { sharedLocalChat } = await import("../roof/local-tool.js");
       signal.throwIfAborted();
-      chatEngine ??= createLocalChat();
+      chatEngine ??= sharedLocalChat();
       return chatEngine.run(task,signal);
     },signal);
     return {suggested,text:"Choose an example to edit it in chat, or open an app action below."};
@@ -1904,10 +1906,10 @@ async function readLocalApp(input, signal, report, refresh, preview, observe) {
     dated:true, refresh, preview, observe, store:fw?.localStore?.(createDayStore), allowed:fw?.localAllowed,
     notifications:fw?.notificationSummary,
     run: localWriter ? async (task,scope) => {
-      const { createLocalChat } = await import("../roof/local-tool.js");
+      const { sharedLocalChat } = await import("../roof/local-tool.js");
       ensureEnabled();
       scope.throwIfAborted();
-      chatEngine ??= createLocalChat();
+      chatEngine ??= sharedLocalChat();
       return chatEngine.run(task,scope,report);
     } : null,
     verify: async (_, signal, timeout) => {
@@ -1975,11 +1977,16 @@ async function sendLocal(input, retry, actionPrompt) {
       result = { text:answer.result, review:answer.review };
     }
     else {
-      const { createLocalChat } = await import("../roof/local-tool.js");
+      const { sharedLocalChat, voiceExamples } = await import("../roof/local-tool.js");
       controller.signal.throwIfAborted();
-      chatEngine ??= createLocalChat();
+      chatEngine ??= sharedLocalChat();
       const limits=await deviceBudget();
-      result = await chatEngine.run({...input,idle:limits.idle}, controller.signal, report, partial);
+      // Hive 9.4: a draft or rewrite is written the way you write, from your own examples on this device. They go to
+      // the engine with this one request and aren't kept with the turn.
+      const owner=state.owner;
+      const voice=voiceTasks.includes(input.task) && owner ? await voiceExamples(owner,()=>owner===state.owner && state.privateReady && localEnabled && localRun===controller,input.text,controller.signal) : [];
+      controller.signal.throwIfAborted();
+      result = await chatEngine.run({...input,...(voice.length?{voice}:{}),idle:limits.idle}, controller.signal, report, partial);
     }
     turn.draft = "";
     controller.signal.throwIfAborted();
@@ -2137,7 +2144,7 @@ listen(window, "inflite:preference", event=>{
 });
 listen(window, "hive-local-settings", () => { clearAppResults(); refreshLocalSettings(); });
 listen(window, "storage", event => {
-  if (!event.key || event.key.startsWith("ifl:hive:goals:1:") || event.key.startsWith("ifl:hive:memory:1:") || event.key === "inflite-hive-local-preferences" || /^ifl:display:v2:.*:(links|hive):/.test(event.key)) {
+  if (!event.key || event.key.startsWith("ifl:hive:goals:1:") || event.key.startsWith("ifl:hive:memory:1:") || event.key.startsWith("ifl:hive:voice:1:") || event.key === "inflite-hive-local-preferences" || /^ifl:display:v2:.*:(links|hive):/.test(event.key)) {
     clearAppResults(); refreshLocalSettings();
   }
 });

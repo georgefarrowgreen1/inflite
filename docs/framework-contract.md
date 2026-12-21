@@ -84,6 +84,12 @@ fw = F.forModule(app) (§5.2), what a module gets in mount(root, fw):
   fw.lazy((q) => import("./x.js" + q)) → Promise; fw.stale() → boolean   every dynamic import in a module goes here;
     q is "" until an import of this app's failed, then "?retry=<n>"; /<app>/version asked beside it (≤ once a minute),
     and at once on a failure: a new build reloads at the route once nothing is unsaved (s24 §7)
+  fw.hive.available() → Promise<boolean>, fw.hive.generate({ task, text, language, voice, signal }) → Promise<{ text,
+    review }>                            Hive 9.4 (every app but Hive): the page's one on-device Writing model, the one Hive
+    answers with. task: rewrite | shorten | expand | friendly | formal | bullets | polish | summary | title | translate
+    (language: one of local-model.js's languages) | draft | reply; text ≤ 1,200 characters. voice: true adds two of the
+    person's own examples as style. Nothing leaves the device; show the result for the person to check (review says
+    what to check) and never apply it without them. Rejects "unavailable" while the app isn't showing or Hive is off.
 
 History state the frame writes: { ifl: { d: depth, k: key, b: the entry before's name or null } }, kept with whatever
 else the entry holds. Scroll is kept per entry and per app section in memory; sessionStorage["ifl-roof-y"] = { p: formatted route, y } on pagehide.

@@ -845,3 +845,17 @@ dialog[data-sheet="search"] .ifs-page { min-height:0; overflow:auto; }
 @media (forced-colors: none) and (not (prefers-contrast: more)) {
   dialog.ifl-sheet .ifl-list:not(.ifl-list .ifl-list) { background-color: var(--glass-ctl, var(--ifl-surface-2)); }
 }
+
+/* Hive 9.4: Rewrite with Hive (roof/hive-writing.js) */
+.hw { display: grid; gap: 12px; }
+.hw-source { margin: 0; padding: 10px 12px; border-left: 3px solid var(--acc-fill); border-radius: 0 var(--r-card) var(--r-card) 0; background: var(--ifl-surface-2); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: auto; }
+.hw-tasks { display: flex; flex-wrap: wrap; gap: 8px; }
+.hw-tasks .ifl-chip { border-radius: var(--r-pill); }
+.hw-tasks .ifl-chip[aria-pressed=true] { background: var(--acc-fill); color: var(--on-acc); }
+.hw-tasks .ifl-chip:focus-visible, .hw-language:focus-visible, .hw-result:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
+.hw-language { justify-self: start; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--ifl-surface); color: var(--text); font: inherit; }
+.hw-say { margin: 0; color: var(--text-2); }
+.hw-result { width: 100%; box-sizing: border-box; min-height: 8em; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--ifl-surface); color: var(--text); font: inherit; font-size: max(16px, 1em); resize: vertical; }
+.hw-note { color: var(--text-3); }
+.hw-acts, .hw-voice { display: flex; flex-wrap: wrap; gap: 8px; }
+.hw-acts[hidden], .hw-voice[hidden], .hw-result[hidden], .hw-language[hidden] { display: none; }

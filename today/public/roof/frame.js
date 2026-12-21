@@ -789,6 +789,25 @@ export function createFrame(opts = {}) {
           return visible() ? value : null;
         },
       } : {}),
+      // Hive 9.4: one on-device model for every app (roof/hive-writing.js). Writing tasks only, run in this page's one
+      // Writing engine, the one Hive uses; with voice: true, the person's own examples guide a draft or rewrite.
+      ...(app !== "hive" ? { hive: Object.freeze({
+        available: async () => live() && isOn("hive") ? (await import("./hive-writing.js")).available() : false,
+        async generate({ task, text, language, voice = false, signal } = {}) {
+          const visible = () => live() && isOn("hive") && (mine() || m.host?.visible);
+          if (!visible()) throw Error("unavailable");
+          const writing = await import("./hive-writing.js"), owner = sess().view?.user?.id;
+          let examples = [];
+          if (voice === true && owner) {
+            const { voiceExamples } = await import("/hive/roof/local-tool.js");
+            examples = await voiceExamples(owner, () => visible() && sess().view?.user?.id === owner, text, signal);
+          }
+          if (!visible()) throw Error("unavailable");
+          const out = await writing.generate({ task, text, language, voice: examples, signal });
+          if (!visible()) throw Error("unavailable");
+          return out;
+        },
+      }) } : {}),
       ...(app === "weather" && opts.weatherPlans ? {
         weatherPlans: forecast => live() && (mine() || m.host?.visible) ? opts.weatherPlans(forecast) : null
       } : {}),
