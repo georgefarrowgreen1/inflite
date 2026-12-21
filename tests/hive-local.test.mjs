@@ -487,6 +487,15 @@ test('Local Fitness only exposes a valid suggested workout interval for a sessio
 import {choosePriority, createDayStore, trainingOptions} from '../today/public/hive/roof/local-answers.js';
 import {dayPhase, dayItems, watchItems, changedSources, arrangeBrief, briefLead, briefEvidence, dayFactItems, heroOf, patient} from '../today/public/hive/roof/day-insights.js';
 
+test('a morning card titled in words: the summary says the weather and the ride, not the title again', () => {
+  const facts={phase:'morning',kind:'plan',chip:'A suggestion',title:'Your day, joined up',stats:[{label:'Rain',value:'From 16:00'}],
+    lines:['Today: rain from 16:00, heaviest at 22:00.','Long endurance ride today · best 12:00–15:00 · not scheduled.'],absorbable:true,taps:1};
+  const rows=dayFactItems(facts);
+  assert.deepEqual(rows.map(r=>[r.app,r.title]),[
+    ['weather','Today: rain from 16:00, heaviest at 22:00.'],['fitness','Long endurance ride today · best 12:00–15:00 · not scheduled.']]);
+  assert.equal(briefLead(rows,'Morning',facts),'Today: rain from 16:00, heaviest at 22:00. Long endurance ride today · best 12:00–15:00 · not scheduled.');
+});
+
 test('Today’s day card joins the brief: its figure leads, its lines become rows and tomorrow’s weather folds into one row', () => {
   const facts={phase:'evening',kind:'closed',chip:'The day closed',title:'29 km',stats:[{label:'Fitness',value:'7 ↑',tone:'up'}],
     lines:['Markets: London shut today','Fitness: 1:08, stress 57, fitness up to 7','Tomorrow first: dry and a light breeze at 07:00','Quiet hours until 07:00'],absorbable:true};

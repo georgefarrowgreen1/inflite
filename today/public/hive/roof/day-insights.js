@@ -22,6 +22,7 @@ export function dayFactItems(facts) {
     else if (/^quiet hours/i.test(words)) app='notifications';
     else if (/waiting for an answer|wrote to you|sent you/i.test(words)) app='chats';
     else if (/^tomorrow|rain|drizzle|showers|sunny|cloud|breezy|wind|frost|snow/i.test(words)) app='weather';
+    else if (/\b(?:ride|workout|run|session)\b/i.test(words)) app='fitness';
     const tomorrow=/^tomorrow\b/i.test(words);
     words=words.replace(/^tomorrow first:\s*/i,'First thing: ').replace(/^tomorrow[:,]?\s+/i,'');
     // (a clause the hero already shows, like "fitness up to 7" beside Fitness 7 ↑, said once)
@@ -30,7 +31,8 @@ export function dayFactItems(facts) {
       return n && new RegExp('\\b'+String(stat.label||'').toLowerCase().replace(/[^a-z ]/g,'')+'\\b').test(clause.toLowerCase()) &&
         new RegExp('(^|[^\\d.,])'+n.replace(/[.,]/,'[.,]')+'(?![\\d])').test(clause);
     });
-    const kept=clauses.filter(c=>!repeats(c));
+    // (never the first clause: it says what the rest is about)
+    const kept=clauses.filter((c,i)=>i===0 || !repeats(c));
     if (kept.length && kept.length<clauses.length) words=kept.join(', ');
     // (a bare duration on the fitness line is the day's training time)
     if (app==='fitness') words=words.replace(/^(\d{1,2}:\d\d)(?=,|$)/,'$1 training');
@@ -193,7 +195,8 @@ const sentence = text => { const t=String(text||'').trim(); return t && /[.!?]$/
 export function briefLead(checked, phase, facts = null) {
   const items = arrangeBrief(checked, phase).flatMap(section=>section.items);
   const hero = heroOf(facts);
-  const opening = hero ? sentence(hero.title + (hero.number && /^\s?(?:km|mi|miles?|h|min|m)\b/i.test(hero.unit) ? ' today' : '') +
+  // (a figure opens the summary; a title in words, "Your day, joined up", is already the card's heading)
+  const opening = hero?.number ? sentence(hero.title + (hero.number && /^\s?(?:km|mi|miles?|h|min|m)\b/i.test(hero.unit) ? ' today' : '') +
     (hero.stats[0] ? ', ' + hero.stats[0].label.toLowerCase() + ' ' + hero.stats[0].value.replace(/\s*[↑↓]$/,'') +
       (hero.stats[0].tone==='up' ? ' and rising' : hero.stats[0].tone==='down' ? ' and falling' : '') : '')) : '';
   const focus = phase==='Evening' && items.some(i=>whenOf(i)==='tomorrow') ? 'tomorrow' : 'today';
@@ -351,16 +354,43 @@ export function mountDayInsights(root, host) {
     root.replaceChildren();
     root.hidden=true;
   }
-  // Today's top card joins the brief when it has nothing to tap (see day.js). It steps aside while the brief shows it.
+  // Today's top card joins the brief unless someone wrote or it asks about a ride (see day.js). It steps aside while the
+  // brief shows it; its buttons come along as copies that tap the originals, so day.js still does what each one does.
   function dayFacts() {
     const today=root.closest('#today'), box=today?.querySelector('#top');
     const facts=today?.dayTop;
     return facts?.absorbable && box && !box.hidden && box.querySelector('.day-top') ? facts : null;
   }
+  let followed=null, follow=null;
   function merge(on) {
     const box=root.closest('#today')?.querySelector('#top');
     if (!box) return;
     if (on) box.dataset.merged='1'; else delete box.dataset.merged;
+    // (a button that changes in the card, Take becoming Undo, changes here too)
+    if (on && followed!==box && typeof MutationObserver==='function') {
+      follow?.disconnect();
+      followed=box;
+      let queued=false;
+      follow=new MutationObserver(()=>{
+        if (queued) return;
+        queued=true;
+        queueMicrotask(()=>{ queued=false; if (active() && !root.hidden && dayFacts()) paint(); });
+      });
+      follow.observe(box,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','href']});
+    } else if (!on && follow) { follow.disconnect(); follow=followed=null; }
+  }
+  function topActs() {
+    const card=root.closest('#today')?.querySelector('#top .day-top');
+    const originals=card ? [...card.querySelectorAll('.tc-foot > :is(button, a)')].filter(el=>!el.hidden) : [];
+    if (!originals.length) return null;
+    const row=element('div','tc-foot di-acts');
+    for (const original of originals) {
+      const copy=original.cloneNode(true);
+      for (const name of [...copy.getAttributeNames()]) if (name==='id' || name.startsWith('data-')) copy.removeAttribute(name);
+      copy.addEventListener('click',event=>{ event.preventDefault(); event.stopPropagation(); original.click(); });
+      row.append(copy);
+    }
+    return row;
   }
   // Motion plays once per new thing: a new figure counts up, a new summary's words arrive, rows rise in when opened.
   const reduced=()=>matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -466,6 +496,8 @@ export function mountDayInsights(root, host) {
       root.append(para);
       if (last?.written && open) root.append(element('p','di-source','Written on this device from the checked rows below'));
     }
+    const acts=facts && topActs();
+    if (acts) root.append(acts);
     // (the day's card alone so far: an invitation to add what's next from the apps, written on this device)
     if (facts && !last?.full) {
       const ask=action('',()=>{ if (flight) { stop(); paint(); } else { requested=true; expanded=true; refresh(true); } },'di-ask');
@@ -801,5 +833,6 @@ export function mountDayInsights(root, host) {
     event.key==='inflite-hive-local-preferences') reset();},{signal});
   for (const name of ['hive-local-settings','hive-local-catalog']) window.addEventListener(name,reset,{signal});
   signal.addEventListener('abort',clear,{once:true});
+  signal.addEventListener('abort',()=>{ follow?.disconnect(); follow=followed=null; },{once:true});
   enter();
 }

@@ -863,9 +863,10 @@ function drawTop(root, st, phase, now, s = sections(root)) {
   shareTop(root, top && factsOf(top, phase, st, now));
   return top;
 }
-// (the top card's facts, for the Hive brief just above it on the same page. When the card has nothing to tap (no Undo,
-// Take or Keep, no one who wrote, no ride to move and no ride overview) the brief shows them in its own card and this
-// one steps aside (#top[data-merged], set and cleared by the brief). Never stored, never sent)
+// (the top card's facts, for the Hive brief just above it on the same page. Unless someone wrote or the card asks about
+// a ride to plan, the brief shows them in its own card, with the card's buttons (Take, Keep, Undo, Ride overview), which
+// tap the originals here, and this one steps aside (#top[data-merged], set and cleared by the brief). Never stored,
+// never sent)
 function factsOf(t, phase, st, now) {
   const kind = KINDS.includes(t.kind) ? t.kind : "plan", said = digitsOf(t.title);
   const actions = list(t.buttons).filter((b) => b.do !== "open" && b.do !== "sendto");
@@ -878,7 +879,8 @@ function factsOf(t, phase, st, now) {
       .filter((x) => !said || digitsOf(x.value) !== said)
       .map((x) => ({ label: str(x.label), value: String(x.value), tone: TONES.includes(x.tone) ? x.tone : "" })),
     lines: [...new Set(texts(t.lines))],
-    absorbable: !actions.length && !wrote.length && !overview && !prompt,
+    absorbable: !wrote.length && !prompt,
+    taps: actions.length + (overview ? 1 : 0),
   };
 }
 function shareTop(root, facts) {

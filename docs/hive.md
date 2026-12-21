@@ -1,5 +1,10 @@
 # Hive workspace and deployment
 
+## Hive 8.5.2: one card in the morning too
+
+- Today's top card used to join Hive's brief only when it had nothing to tap, so a morning card with a button (Ride Then, Keep, Undo, Ride overview) stayed beside a small "Morning brief" strip. Now it joins unless someone wrote or it asks about a ride to plan: its buttons come along into Hive's card (`.di-acts`) as copies that tap the originals, so `day.js` still does what each one does, and they follow the card when it changes (Take becoming Undo).
+- A title in words ("Your day, joined up") no longer opens the summary; a figure ("29 km") still does. A line's first clause is always kept, and a line about a ride counts as Fitness, so the summary says the weather and the ride the button is about.
+
 ## Hive 8.5.1: a new home
 
 - **Questions first.** The home screen is the questions and nothing above them: no greeting or emblem. The column sits low, over the composer, where a thumb reaches it.

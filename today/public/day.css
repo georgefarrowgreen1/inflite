@@ -348,8 +348,9 @@ button.dm-quiet:active { background: var(--press); }
   :root dialog.ifl-sheet[data-sheet=ride-review] { background: var(--ifl-surface); }
 }
 
-/* The day in one card: Hive's brief. Today's top card joins it when it has nothing to tap (#top[data-merged]): its
-   figure becomes the hero, its lines rows under Tonight or Tomorrow. A summary leads; the checked rows follow. */
+/* The day in one card: Hive's brief. Today's top card joins it (#top[data-merged]) unless someone wrote or it asks
+   about a ride to plan: its figure becomes the hero, its lines rows under Tonight or Tomorrow, and its buttons come
+   along (.di-acts) and tap the originals. A summary leads; the checked rows follow. */
 #top[data-merged] { display:none; }
 #insights {
   grid-column: 1/-1; min-width: 0; border-radius: var(--ifl-panel-radius,24px);
@@ -421,6 +422,9 @@ button.dm-quiet:active { background: var(--press); }
 .di-spark { width:14px; height:14px; background:currentColor; clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
   animation:di-twinkle 2.4s ease-in-out infinite; }
 @keyframes di-twinkle { 50% { transform:scale(.72); opacity:.65; } }
+/* Today's top card's buttons, carried into the merged card: they tap the originals. */
+#insights .di-acts { position:relative; display:flex; flex-wrap:wrap; gap:8px; margin:6px var(--ifl-row-inset,16px) 4px; padding:0; }
+#insights .di-acts + .di-ask { margin-top:4px; }
 @media(forced-colors:active) { #insights .di-ask { border:1px solid ButtonText; background:none; } }
 #insights > .di-lead { margin:6px var(--ifl-row-inset,16px) 4px; font-size:17px; line-height:1.42; font-weight:520;
   letter-spacing:-.016em; text-wrap:pretty; }

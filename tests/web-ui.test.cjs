@@ -543,7 +543,8 @@ async function open({ width = 390, deviceScaleFactor = 1, scheme = 'light', answ
   // WebKit can include startup fetches in its load event. Tests that hold the
   // session response must observe the page before that event to release it.
   await page.goto(origin + initialPath, { waitUntil: waitForReady ? 'load' : 'commit' });
-  if (waitForReady) await page.locator(signedIn ? (waitForDay ? '#top .day-top' : '#in:not([hidden])') : '#out:not([hidden]) #signin').waitFor();
+  // (the day's top card is drawn even when Hive's brief carries it and it steps aside: #top[data-merged])
+  if (waitForReady) await page.locator(signedIn ? (waitForDay ? '#top:not([hidden]) .day-top:is(:visible, #top[data-merged] *)' : '#in:not([hidden])') : '#out:not([hidden]) #signin').waitFor({state:'attached'});
   if (waitForReady && signedIn && waitForDay && process.env.WEB_UI_BROWSER === 'webkit') {
     await page.waitForLoadState('networkidle'); await page.bringToFront();
     // Activate WebKit's page before testing hardware-keyboard focus.
@@ -4969,6 +4970,43 @@ for (const width of [320,390,1280]) test('Today Hive Local briefing is opt-in, r
   }finally {await ctx.close();}
 });
 
+test('a morning top card with a button joins the Hive brief, and its button there does what the original does',async()=>{
+  const apps={hive:true,mail:true,calendar:true,weather:true,fitness:true,markets:true,people:true,notes:true};
+  const answer=structuredClone(day), id='offer-one';
+  answer.acts=[{id,state:'offered'}];
+  answer.tops.morning={kind:'plan',title:'Your day, joined up',chip:'A suggestion',stats:[{label:'Rain',value:'From 16:00'}],
+    lines:['Today: rain from 16:00, heaviest at 22:00.','Long endurance ride today · best 12:00–15:00 · not scheduled.'],
+    buttons:[{do:'take',id,label:'Ride Then'}]};
+  const {page,ctx,errors,requests}=await open({width:390,scheme:'dark',initialPath:'/?os=1',waitForDay:false,
+    viewApps:apps,hubApps:apps,answer:{...answer,at:Date.parse('2026-12-13T08:05:00Z'),timeline:[]},
+    beforeNavigate:async page=>{
+      await page.route('**/hive/api/**',route=>{
+        const path=new URL(route.request().url()).pathname.split('/').pop();
+        const headers={'X-Hive-Owner':'verified','Cache-Control':'no-store'};
+        if (path==='session') return route.fulfill({headers,json:{owner:'verified',available:true,signedIn:true}});
+        return route.fulfill({headers,json:path==='data'?{state:'ready',items:[]}:{alerts:[],watches:[]}});
+      });
+    }});
+  try {
+    page.setDefaultTimeout(6500);
+    const carried=page.locator('#insights .di-acts').getByRole('button',{name:'Ride Then',exact:true});
+    await carried.waitFor();
+    assert.equal(await page.locator('#top').getAttribute('data-merged'),'1');
+    assert.equal(await page.locator('#top').isVisible(),false,'one card for the morning, not two');
+    assert.match(await page.locator('#insights').innerText(),/Your day, joined up/);
+    assert.equal(await carried.getAttribute('data-do'),null,'the copy carries no action of its own');
+    await save(page,'morning-merged-390',{fullPage:false});
+    assert.equal(requests.some(r=>r.method!=='GET' && r.path.startsWith('/api/act')),false,'viewing never takes the offer');
+    await carried.click();
+    await page.waitForFunction(()=>!document.querySelector('#top [data-do="take"]:disabled'));
+    const takes=requests.filter(r=>r.method!=='GET' && r.path.startsWith('/api/act'));
+    assert.equal(takes.length,1);
+    assert.equal(takes[0].path,'/api/act');
+    assert.deepEqual(takes[0].body,{id});
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+});
+
 test('Hive Local permissions and opted-in Today changes survive a return visit without saving private content',async()=>{
   const owner=fixture('session').user.id, apps={hive:true,mail:true,fitness:true,weather:true,calendar:true,notes:true,people:true};
   let title='Private appointment', reads=[], pending=true;
@@ -5092,7 +5130,8 @@ test('Hive Local watches give a private, review-only notice in another app and l
     await notice.getByRole('button',{name:'Review'}).click();
     await page.locator('#insights .di-item').getByText(/Portfolio up 5.8%/).waitFor();
     assert.ok(requests.every(q=>q.app==='markets'));
-    await page.locator('#insights').getByRole('button',{name:'Brief me',exact:true}).click();
+    // (Today's card has joined the brief, so the ask names what's left of the day)
+    await page.locator('#insights').getByRole('button',{name:/^Brief me/}).click();
     await page.locator('#insights .di-copy strong').getByText(/brief/).waitFor();
     assert.ok(requests.some(q=>q.app==='reminders'));
     assert.deepEqual(errors,[]);
