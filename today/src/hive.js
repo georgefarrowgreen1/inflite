@@ -13,6 +13,7 @@ import { readHiveThread, THREAD_SCHEMA_VERSION, threadStorageReady } from './hiv
 import { requireRideOperationId, RIDE_RECEIPT_SCHEMA_VERSION, rideReceiptStorageReady, saveThreadRideReceipt } from './hive-ride-receipts.js';
 import { confirmProjectBriefAction, previewProjectBriefAction } from './hive-project-actions.js';
 import { resolveProjectEvidence } from './hive-project-sources.js';
+import { handleSync, syncStorageReady } from './hive-sync.js';
 
 const PRIVATE = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' };
 const API_CSP = "default-src 'none'; frame-ancestors 'none'";
@@ -280,6 +281,12 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
       if (storage.schemaVersion < 13) fail('storage_upgrade_required', 'Update Hive storage to use project briefs.', 409);
       return json(await handleProjectBriefs({ env, owner, request, account, send, path, url, method, input }));
+    }
+    if (path === '/sync' || path.startsWith('/sync/')) {
+      if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
+      if (!await syncStorageReady(env, storage.schemaVersion)) fail('sync_storage_upgrade_required', 'Update Hive storage to turn on sync.', 409);
+      const result = await handleSync({ env, owner, marker: ownerMarker, path, method, input: limit => input(request, limit), fresh });
+      if (result) return json(result);
     }
     if (path === '/activity' && method === 'GET') return json(await hiveActivity(env, owner, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 12 }));
     if (path === '/conversations') {

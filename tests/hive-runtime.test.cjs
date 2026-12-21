@@ -9,7 +9,7 @@ test('Hive routes, owner isolation, saved history and the release cron integrate
     import { hive } from ${JSON.stringify(path.resolve(__dirname, '../today/src/hive.js'))};
     import worker from ${JSON.stringify(path.resolve(__dirname, '../today/src/index.js'))};
     export default { scheduled(controller, env, ctx) {
-      return worker.scheduled(controller, { ...env, HIVE_RELEASE_SCHEMA: '16', HIVE_VERIFY_KEY: 'retired-verifier', HIVE_AUTONOMY: '1', APPS: { fetch: req => fetch(req) } }, ctx);
+      return worker.scheduled(controller, { ...env, HIVE_RELEASE_SCHEMA: '17', HIVE_VERIFY_KEY: 'retired-verifier', HIVE_AUTONOMY: '1', APPS: { fetch: req => fetch(req) } }, ctx);
     }, async fetch(request, env, ctx) {
       const owner = request.headers.get('X-Fixture-Owner') || 'alice';
       const config = { ...env, HIVE_ENCRYPTION_KEY: btoa('k'.repeat(32)), OPENAI_API_KEY: 'must-never-use-global-key', APPS: { fetch: req => fetch(req) } };

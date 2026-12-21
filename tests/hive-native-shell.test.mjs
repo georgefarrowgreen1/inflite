@@ -60,9 +60,9 @@ test('the production tick installs the release schema on an existing database an
   assert.deepEqual(await health(), { build: '2.0.1', min: null, threadReady: false });
   await worker.scheduled({}, env, {});
   assert.equal((await storageStatus(env)).schemaVersion, 9);
-  const release = { ...env, HIVE_RELEASE_SCHEMA: '16' };
+  const release = { ...env, HIVE_RELEASE_SCHEMA: '17' };
   await worker.scheduled({}, release, {});
-  assert.equal((await storageStatus(env)).schemaVersion, 16);
+  assert.equal((await storageStatus(env)).schemaVersion, 17);
   await worker.scheduled({}, release, {});
   assert.deepEqual(await health(), { build: '2.0.1', min: null, threadReady: true });
   assert.deepEqual(await getConversation(env, 'alice', conversation.id), conversation);
