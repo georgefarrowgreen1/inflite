@@ -505,7 +505,8 @@ export function mountDayInsights(root, host) {
     if (facts && !last?.full) {
       const ask=action('',()=>{ if (flight) { stop(); paint(); } else { requested=true; expanded=true; refresh(true); } },'di-ask');
       ask.append(element('span','di-spark'),element('span','',flight?'Stop':phase==='Evening'?'Brief me on tomorrow':'Brief me on the rest of today'));
-      root.append(ask);
+      // (with the day card's buttons, one row of buttons: the ask joins them)
+      (acts || root).append(ask);
     }
     // (on Today the summary stands for the rows; they're under Details)
     if (open) {
