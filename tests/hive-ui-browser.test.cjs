@@ -3197,21 +3197,136 @@ test('Hive 10.0.1 checks this device for sync, on the device, sending nothing',a
   try {
     p.setDefaultTimeout(9000);
     await enableWriting(p);
+    t.fixture.overrides.set('GET sync',({reply})=>reply({sync:'off'}));
     const before=t.fixture.requests.length, streams=await p.evaluate(()=>window.__hiveStream.requests.length);
     await p.locator('#composer-options').click();
     await p.locator('#local-manage').click();
     const button=p.locator('#local-sync-check');
     await button.scrollIntoViewIfNeeded();
-    assert.match(await p.locator('#local-sync-info').innerText(),/Nothing is sent/);
+    await p.waitForFunction(()=>/end to end encrypted/.test(document.querySelector('#local-sync-info').textContent));
     await button.click();
     await p.waitForFunction(()=>/ready for sync|can’t/.test(document.querySelector('#local-sync-info').textContent));
     assert.match(await p.locator('#local-sync-info').innerText(),/^This device is ready for sync/);
     assert.equal(await button.isDisabled(),false);
     // The throwaway keys are gone, and nothing went to the server.
     assert.ok(!(await p.evaluate(async()=>(await indexedDB.databases()).map(d=>d.name))).includes('hive-sync-check'));
-    assert.equal(t.fixture.requests.slice(before).filter(r=>/sync/.test(JSON.stringify(r))).length,0);
+    // (the sync screen asks whether sync is on for the account; the check itself sends nothing)
+    assert.deepEqual(t.fixture.requests.slice(before).filter(r=>/sync/.test(JSON.stringify(r))).map(r=>r.method+' '+r.path),['GET sync']);
     assert.equal(await p.evaluate(()=>window.__hiveStream.requests.length),streams);
     assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
   assert.deepEqual(t.security, []);
+});
+
+// Hive 10.1: the sync screens on two devices, over the real sync routes (today/src/hive-sync.js) on a local D1.
+test('Hive 10.1 turns on sync, approves a second device by matching words, syncs History to it, removes it and lets it back with the recovery key', async () => {
+  const { Miniflare, convertV4MiniflareOptions } = await import('miniflare');
+  const { handleSync } = await import(pathToFileURL(resolve(__dirname, '../today/src/hive-sync.js')).href);
+  const { upgradeStorage } = await import(pathToFileURL(resolve(__dirname, '../today/src/hive-store.js')).href);
+  const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default {fetch(){return new Response("")}}', compatibilityDate: '2026-10-01', cf: false, d1Databases: ['HIVE_DB'] }));
+  const env = { HIVE_DB: await mf.getD1Database('HIVE_DB') };
+  await upgradeStorage(env);
+  const MARKER = '0123456789abcdef0123456789abcdef', sent = [];
+  const device = async () => {
+    const t = await open({ native: true, wallpaper: true, shellLayout: true, width: 390, height: 844, mobile: true, handoffs: true, fixture: { owner: MARKER } });
+    await installFakeWorker(t.page);
+    await t.context.route('**/hive/api/sync**', async route => {
+      const request = route.request(), url = new URL(request.url()), headers = { 'X-Hive-Owner': MARKER, 'Cache-Control': 'no-store' };
+      sent.push(request.postData() || '');
+      try {
+        const result = await handleSync({ env, owner: 'owner', marker: request.headers()['x-hive-owner'], path: url.pathname.slice('/hive/api'.length), method: request.method(),
+          input: async () => JSON.parse(request.postData() || '{}'), fresh: async () => {}, url, schemaVersion: 18 });
+        return route.fulfill(result ? { headers, json: result } : { status: 404, headers, json: { code: 'not_found', error: 'Missing.' } });
+      } catch (e) { return route.fulfill({ status: e.status || 500, headers, json: { code: e.code || 'error', error: e.message } }); }
+    });
+    t.page.setDefaultTimeout(12000);
+    await enableWriting(t.page);
+    return t;
+  };
+  const settings = async p => { await p.locator('#composer-options').click(); await p.locator('#local-manage').click(); await p.locator('#local-sync-body').scrollIntoViewIfNeeded(); };
+  const info = p => p.locator('#local-sync-info');
+  const until = (p, re) => p.waitForFunction(re => new RegExp(re).test(document.getElementById('local-sync-info').textContent), re.source);
+  const accept = p => p.locator('.hive-confirm, [data-sheet="hive-confirm"]').getByRole('button', { name: 'Continue', exact: true }).or(p.getByRole('button', { name: 'Continue', exact: true })).first().click();
+  const a = await device(), b = await device(), A = a.page, B = b.page;
+  try {
+    await A.locator('#prompt').fill('Tell me something about honeybees');
+    await A.locator('#send').click();
+    await A.locator('[data-device] .message-status[data-status=completed]').waitFor();
+    // Turning on: the key is shown once, and two of its groups are typed back.
+    await settings(A);
+    await until(A, /end to end encrypted/);
+    await A.locator('[data-sync=on]').click();
+    await accept(A);
+    await A.locator('.local-sync-key code').first().waitFor();
+    const key = await A.locator('.local-sync-key code').allInnerTexts();
+    assert.equal(key.length > 4, true);
+    await A.locator('[data-sync=next]').click();
+    const [, g1, g2] = /group (\d+) and group (\d+)/.exec(await info(A).innerText()).map(Number);
+    const inputs = A.locator('.local-sync-group');
+    await inputs.nth(0).fill(key[g1 - 1].toLowerCase());
+    await inputs.nth(1).fill(key[g2 - 1]);
+    await A.locator('[data-sync=confirm]').click();
+    await until(A, /^Sync is on/);
+    await A.locator('[data-sync=now]').click();
+    await until(A, /^Sync is on/);
+    // The second device asks to join; the first approves it by matching words, both ways.
+    await settings(B);
+    await until(B, /Sync is on for your account/);
+    await B.locator('[data-sync=pair]').click();
+    await until(B, /already syncs/);
+    await A.locator('[data-sync=approve]').click();
+    const waiting = A.locator('[data-sync=waiting]');
+    for (let i = 0; i < 10 && !await waiting.count(); i++) { await A.getByRole('button', { name: 'Refresh', exact: true }).click(); await A.waitForTimeout(300); }
+    await waiting.first().click();
+    await B.locator('.local-sync-words').waitFor();
+    const shown = await B.locator('.local-sync-words').innerText();
+    await A.locator('[data-sync=choice]').first().waitFor();
+    await A.locator('[data-sync=choice]', { hasText: shown }).click();
+    await until(A, /^Added/);
+    const back = await A.locator('.local-sync-words').innerText();
+    await B.locator('[data-sync=choice]').first().waitFor();
+    await B.locator('[data-sync=choice]', { hasText: back }).click();
+    await until(B, /^Sync is on/);
+    assert.equal(await B.locator('.local-sync-devices li').count(), 2);
+    // The conversation arrives on the second device, in History.
+    await B.locator('[data-sync=now]').click();
+    await until(B, /^Sync is on/);
+    await B.reload(); await B.locator('[data-hive-ready="true"]').waitFor();
+    const link = B.locator('[data-history]:visible');
+    if (await link.count()) await link.first().click();
+    else if (await B.locator('#navigation-toggle').isVisible()) await B.locator('#navigation-toggle').click();
+    await B.locator('#conversation-list').getByRole('button', { name: /^Tell me something about honeybees/ }).waitFor();
+    // The server never saw the words.
+    const rows = await env.HIVE_DB.prepare('SELECT sealed FROM hive_sync_records').all();
+    assert.ok(rows.results.length >= 1);
+    assert.doesNotMatch(JSON.stringify(rows.results) + sent.join(''), /honeybees|forecast/);
+    // Removing the second device: it is told, keeps what it has, and can come back with the recovery key.
+    await A.getByRole('button', { name: 'Done', exact: true }).click();
+    await until(A, /^Sync is on/);
+    assert.equal(await A.locator('.local-sync-devices li').count(), 2);
+    await A.locator('[data-sync=now]').click();
+    await until(A, /^Sync is on/);
+    await A.locator('[data-sync=remove]').click();
+    await accept(A);
+    await A.waitForFunction(() => document.querySelectorAll('.local-sync-devices li').length === 1);
+    await B.keyboard.press('Escape');
+    await B.locator('#navigation-dialog[open]').waitFor({ state: 'detached' }).catch(() => {});
+    await settings(B);
+    await until(B, /was removed from sync/);
+    await B.getByRole('button', { name: 'Use a recovery key', exact: true }).click();
+    await B.locator('.local-sync-recovery').fill(key.join(' ').toLowerCase());
+    await B.locator('[data-sync=continue]').click();
+    await until(B, /^The key works/);
+    await B.locator('[data-sync=join]').click();
+    await until(B, /^Sync is on/);
+    // The first device is shown the change and asked whether it was you.
+    await A.locator('[data-sync=now]').click();
+    await until(A, /added .*Was that you/);
+    await A.locator('[data-sync=ack]').click();
+    await until(A, /^Sync is on/);
+    assert.deepEqual(a.errors, []);
+    assert.deepEqual(b.errors, []);
+  } finally { await a.close(); await b.close(); await mf.dispose(); }
+  assert.deepEqual(a.security, []);
+  assert.deepEqual(b.security, []);
 });

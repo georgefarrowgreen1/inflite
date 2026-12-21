@@ -193,8 +193,12 @@ export function hiveMarkup() {
           <button id="local-history-clear" type="button" class="quiet-button">Delete conversations on this device</button>
           <label class="local-pref"><span>Index Notes, People, Calendar and History<small id="local-index-info">Uses Search &amp; highlights. Read and kept on this device, encrypted, never sent.</small></span><input type="checkbox" id="local-index" role="switch" aria-label="Index Notes, People, Calendar and History" aria-describedby="local-index-info"></label>
           <button id="local-index-clear" type="button" class="quiet-button">Delete the index on this device</button>
-          <div class="local-pref"><span>Sync between your devices<small id="local-sync-info" aria-live="polite">Coming in a Hive 10 update, end-to-end encrypted. Check that this browser can keep its keys safely. Nothing is sent.</small></span></div>
-          <button id="local-sync-check" type="button" class="quiet-button" aria-describedby="local-sync-info">Check this device for sync</button>
+        </div>
+        <div class="local-card local-sync" id="local-sync">
+          <h3 class="local-sync-title">Sync between your devices</h3>
+          <p class="field-help" id="local-sync-info" aria-live="polite">Your History and memories on each of your devices, end to end encrypted. Nothing is sent until you turn it on.</p>
+          <div id="local-sync-body"></div>
+          <div class="local-sync-actions" id="local-sync-checks"><button id="local-sync-check" type="button" class="quiet-button" aria-describedby="local-sync-info">Check this device for sync</button></div>
         </div>
         <p class="field-help" id="local-keep">Downloads are shared across InFlite apps. Your browser may remove them.</p>
         <div class="local-legal">

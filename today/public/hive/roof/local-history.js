@@ -119,6 +119,22 @@ export function localHistory(owner, current = () => true, { keyFor = browserKey,
     }
     return { id, title: thread.title, updated: now, count: kept.length };
   }
+  // Hive 10.1: a conversation from another of your devices, kept with its own times (sync, roof/local-sync.js).
+  async function put({ id, title, created, updated, turns }) {
+    if (!ID.test(id)) throw Error("invalid");
+    const kept = (Array.isArray(turns) ? turns : []).map(keptTurn).filter(Boolean).slice(-limits.turns);
+    if (!kept.length) return null;
+    const where = await scope(); check();
+    const at = Number.isFinite(updated) ? Math.round(updated) : Date.now();
+    const thread = { v: 1, id, title: clip(title, limits.title) || titleFor(kept), created: Number.isFinite(created) ? created : at, updated: at, turns: kept };
+    const sealed = await seal(where, thread); check();
+    await store.put({ key: where + "/" + id, scope: where, id, updated: at, sealed });
+    const rows = await store.all(where);
+    if (rows.length > limits.threads) {
+      for (const old of rows.sort((a, b) => b.updated - a.updated).slice(limits.threads)) await store.remove(old.key);
+    }
+    return { id, title: thread.title, updated: at, count: kept.length };
+  }
   async function remove(id) {
     if (!ID.test(id)) return;
     const where = await scope(); check();
@@ -138,5 +154,5 @@ export function localHistory(owner, current = () => true, { keyFor = browserKey,
     }
     return lines.join("\n");
   }
-  return { list, get, save, remove, clear, exported };
+  return { list, get, save, put, remove, clear, exported };
 }

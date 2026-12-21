@@ -19,7 +19,7 @@ run_worker_first = ["/hive", "/hive/*", "/atlas", "/atlas/*", "/atlas.svg", "/",
 [vars]
 HIVE_AUTONOMY = "0"
 HIVE_INCIDENT_REPAIR = "1"
-HIVE_RELEASE_SCHEMA = "17"
+HIVE_RELEASE_SCHEMA = "18"
 ACCOUNT_ORIGIN = "https://account.inflite.ai"
 TODAY_AS = "https://inflite.ai"
 CHAT_ORIGIN = "https://chat.inflite.ai"

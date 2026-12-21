@@ -2,8 +2,8 @@ import { hiveMarkup } from "./template.js";
 import { createHiveClient } from "../assets/app.js";
 
 export const CONTRACT = 1;
-export const BUILD = "10.0.1";
-export const NEWS = "Hive 10.0 begins with the keys for syncing between your devices, end to end encrypted: InFlite never holds a key that opens your data. Nothing syncs yet. In Hive settings, Check this device for sync runs every step here, sends nothing, and tells you if this browser is ready.";
+export const BUILD = "10.1.1";
+export const NEWS = "Sync between your devices: your History and memories on your iPhone, iPad and Mac, end to end encrypted, so InFlite can’t read them. Turn it on in Hive settings and keep the recovery key it shows you. Add a device with the recovery key, or approve it from one that already syncs by matching words on both screens.";
 export const SECTIONS = [["conversations", "Conversations"]];
 
 export function mount(root, fw) {

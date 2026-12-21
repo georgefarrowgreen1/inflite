@@ -93,6 +93,8 @@ First: 9.1 to 9.5 shipped, a sync key design reviewed on its own, and the recove
 
 Hive 10.0.1 ([release notes](hive.md)) shipped that first step: the [sync key design](hive-sync-keys.md), reviewed twice on its own, its keys, log and server routes, the recovery flow tested end to end through the routes, and **Check this device for sync** in settings, which runs the whole flow on the device. Data sync waits for that check to pass in Safari on a real iPhone.
 
+Hive 10.1.1 ([release notes](hive.md)) syncs History and memories: the sync screens in settings, sealed and signed records with a digest in each device's signed head, and removal sealing everything again. The personal index is rebuilt on each device rather than synced. Safari on a real iPhone still needs **Check this device for sync** to pass before anyone relies on it.
+
 ## Risks
 
 - **Real devices.** Playwright's WebKit isn't iPhone Safari. Engine, tier and context changes need real-device runs.

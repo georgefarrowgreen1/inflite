@@ -1,8 +1,9 @@
 # Hive sync keys (design for Hive 10.0)
 
 Status: design v3, built and tested for keys, the log and recovery (`hive/roof/local-sync-keys.js`, `src/hive-sync.js`,
-`tests/hive-sync-keys.test.mjs`, `tests/hive-sync.test.mjs`). Nothing sends History, memory or the index anywhere yet.
-v1 and v2 were each reviewed on their own (see "Review" at the end); v3 answers both.
+`tests/hive-sync-keys.test.mjs`, `tests/hive-sync.test.mjs`), and since Hive 10.1.1 for records: History and memory
+(`hive/roof/local-sync.js`, `tests/hive-sync-engine.test.mjs`; see "Records"). v1 and v2 were each reviewed on their own
+(see "Review" at the end); v3 answers both.
 
 Hive 10.0 syncs a person's History, memory and personal index between their own devices (iPhone, iPad, Mac) through
 Hive's D1 database, as ciphertext only. This is the key design the [roadmap](hive-roadmap.md) asks to be reviewed on its
@@ -99,89 +100,60 @@ The log holds up to 2,000 entries; a signed checkpoint that later checks can sta
   grants locally, so the server can't withhold them.
 - **Device heads:** each member's latest checked head, signed with its A (above). Only current members' are kept.
 - Grants of a superseded epoch are deleted when a new epoch starts.
-- **Records** (10.0's data sync, after this step): collection, id, version, epoch, sealed value. Additional data
-  `inflite hive sync record v1/<owner marker>/<collection>/<id>/<version>/<epoch>`. Deletions are sealed tombstones.
-  The additional data stops a value being moved, not replayed, so data sync must also: keep the highest version each
-  device has seen per record and refuse lower ones; and add a manifest of `(collection, id, version, hash)` sealed and
-  MACed under K, whose hash goes in each signed head, so a record held back or rolled back within an epoch is noticed.
+- **Records** (Hive 10.1.1; see "Records" below): kind, id, version, epoch, the sealed value, the writer and its
+  signature, and the feed revision it was written at.
 
-## Flows
+## Records
 
-### Turning on sync (the first device)
+Hive 10.1.1 syncs History (one record per conversation) and memory (one per fact), and a `meta/devices` record of
+device names. The personal index isn't synced: each device rebuilds it from synced History and the apps.
 
-1. The person turns on sync in Hive settings. Hive confirms the account (the fresh identity check used for other
-   account changes) and explains: "If you lose all your devices and this recovery key, your synced history can't be
-   recovered, by you or by InFlite."
-2. **Claim first:** the device asks the server to claim sync for the account (compare-and-swap from none; held for 15
-   minutes). If another device holds the claim or sync exists, this device joins instead. A device that already has
-   sync state never starts again because the server says there's none; it asks the person first ("Start over").
-3. The device makes its keys, K for epoch 1, R, S and the recovery identity, and the genesis entry.
-4. Hive shows R once, with Copy and Save, and a warning that on Apple devices Copy reaches other devices through
-   Universal Clipboard and a saved file may go to iCloud Drive. **To go on, the person types back two of its groups**,
-   chosen at random. Only then is anything sent.
-5. One request: S, the wrapped recovery keys, the sealed genesis hash, the genesis entry, the grants for the device and
-   the recovery identity, and the sealed device names. Then R and the raw keys are dropped.
-
-### A new device, with the recovery key
-
-1. The new device makes its keys. The person types R; the check characters catch a typo locally.
-2. The device fetches S, the wrapped recovery keys, the sealed genesis hash, the log and the recovery identity's grant.
-   It opens the genesis hash and the recovery keys with R (a wrong R fails AES-GCM and opens nothing), checks the log
-   from genesis, opens K from the grant, and checks K against the current epoch's commit.
-3. It shows the log's last change ("Last change: Mac removed, 3 Dec") so the person can see the server didn't serve an
-   old one, appends an `add` entry for itself signed by the recovery identity, writes its own grant, and drops R and the
-   recovery keys.
-
-### A new device, approved from another device
-
-Both screens show words made so that neither the server nor either device can choose them alone:
-
-1. The new device N makes its keys and a random nonce nN, and posts a commitment
-   `c = SHA-256("inflite hive sync pair commit v2/<owner marker>\n" ‖ nN ‖ N's id ‖ N's public keys)`.
-2. The approving device M (a member) posts its own nonce nM and the current head hash h.
-3. N reveals nN, its id and its public keys; the server and M each check them against c (`checkReveal`).
-4. Each computes ten words from `SHA-256("inflite hive sync pair v2/<owner marker>/<h>\n" ‖ nM ‖ nN ‖ N's id ‖ N's
-   public keys)`, one byte, one word, from a fixed list of 256: six for the first check, four for the second.
-5. N shows the six; on M, the person **picks them from three choices**. Only then does M append an `add` entry for N
-   and grant K. M then shows the four; on N, the person picks them from three, and only then does N accept the log, and
-   only if it contains h.
-
-The other two choices are near misses, the real words with one or two changed, so matching only the first word isn't
-enough.
-
-The commitment means the server can't pick nN after seeing nM, so a server trying to sit between them has one guess at
-48 bits against M (32 against N). Picking from three choices means the person must look at the other screen.
-
-### Removing a device
-
-On any member, the person removes a device: Hive makes K for the next epoch and, in one compare-and-swap request,
-appends a `remove` entry (with the new commit), grants the new K to each remaining member and the recovery identity, and
-re-seals every record under the new epoch with a sealed manifest of `(collection, id, version, hash)`. After that,
-devices refuse records of an older epoch that aren't in the manifest. The removed device can no longer sign entries,
-gets no grant for the new epoch, and its requests are refused. If two devices change the log at once, one wins the
-compare-and-swap; the other drops its new K, reads the new log and tries again.
-
-### Replacing the recovery key
-
-On a member, after the fresh identity check: a new R, S and recovery identity (shown and confirmed as at setup), a
-`recovery` entry with a new epoch, grants and re-sealing as for a removal. The old wrapped recovery keys are deleted.
-
-### Losing everything
-
-If every device is gone and R is lost, nothing can be opened. **Start over** (fresh identity check, then a confirmation
-naming what's lost) deletes the account's sync on the server; sync can be turned on again with a new R.
-
-## Safari's storage
-
-Safari can delete a site's IndexedDB after 7 days of browsing without a visit unless the web app is on the Home Screen,
-and private windows keep nothing. Hive calls `navigator.storage.persist()`, suggests adding Hive to the Home Screen
-before turning sync on, notices when its device keys are gone ("This device needs to be approved again") and marks a
-device that hasn't been seen for 30 days.
+- **Sealed** under the epoch's record key for that kind, with additional data
+  `inflite hive sync record v1/<owner marker>/<kind>/<id>/<version>/<epoch>`, so a value can't be moved to another
+  account, kind, id, version or epoch. Deletions are sealed tombstones.
+- **Signed** by the writing device's A over `(owner marker, kind, id, version, epoch, hash of the sealed bytes, writer)`
+  (`signWrite`, `verifyWrite`). The server takes a write only from a current member at the current epoch, as version
+  previous + 1 (compare-and-swap per record), and only if the log hasn't changed since it checked the writer (the insert
+  is conditioned on the account's seq and epoch). Each accepted write gets the next feed revision. Devices apply a write
+  only from a **current** member: a removed device keeps the keys it had, so with the server's help it could otherwise
+  still write under an old epoch. A validly signed version from a former member is noted (`held`), reported, and never
+  applied; this device's next write of that record goes past it.
+- **Rollback and swaps.** Each device keeps the version, epoch and hash of every record it has applied, and refuses a
+  version not higher than the one it has. A record that fails to verify or open is skipped and counted as a problem
+  until a valid version replaces it. A record this device couldn't save is tried again on the next pass (three times).
+- **Held back records: books.** Each device writes its book, a `meta/book-<device id>` record only it may write,
+  listing every record it holds (kind, id, version, epoch and the start of its hash), whenever that changes. Its signed
+  head names the book's version and the digest of its lines (`bookLine`, `recordsDigest`). After reading the whole feed,
+  a device compares each other current member's latest head and book with what it holds: a head naming a book version
+  it wasn't given, a book whose digest doesn't match its head, or a record a member holds at a newer version (or the
+  same version with other contents) means the server is holding something back from one of them. The device reads the
+  feed again from the start once, and if it's still behind it stops sending until it isn't. Feed revisions are the
+  server's own numbering and are only a cursor; nothing trusts them. This takes the place of the manifest this design
+  first planned. What the server can still do, with a removed device's help, is keep one record's newest version from a
+  device by serving the removed device's signed version in its place; it isn't applied, and is reported.
+- **Removal.** Before removing a device, the remover reads the feed once more for what that device last wrote. After a
+  new epoch, devices seal again, as the next version, every record they hold that an older epoch sealed, and write their
+  book under the new epoch. One they can't open yet is left for another device. A removed device's own book stays.
+- **Merges and deletions.** On a conflict a device pulls and tries again (twice a pass). A conversation from another
+  device is merged with this device's copy as the union of their turns (by time and prompt), so a shortened copy never
+  loses turns; only a change made here too is sent back. A conversation is deleted everywhere only when it was deleted
+  in History, never when a device's History lets it go. A memory is deleted everywhere only when you forget it; one that
+  runs out is removed by each device on its own, and one a device lost stays on the others.
+- **When a device holds back.** A device doesn't send while it has log changes not yet acknowledged (shown as "Was that
+  you?"), while heads or books disagree, while it hasn't read the whole feed, or while a member hasn't posted a head
+  within 14 days, unless the person chose to sync anyway (7 days). It still posts its head, so the others find out. A
+  member's log that forks from this device's, or runs past it, stops records being applied too. Sync pauses while "Keep
+  conversations on this device" is off.
+- **Limits:** a sealed record is at most 256 KB (a longer conversation syncs its newest turns, marked as shortened);
+  3,000 records an account, counting only new records, so an edit always fits (at the limit, new items wait on the
+  device and the settings say so); writes 10 at a time, new items in batches of their own; the feed pages at 40 records
+  or 3 MB. Deleted items' markers count towards the 3,000 until Start over.
 
 ## The server
 
 Routes under `/hive/api/sync`, each needing the account marker header. Hive's D1 keeps them in `hive_sync_accounts`,
-`hive_sync_log`, `hive_sync_grants`, `hive_sync_heads` and `hive_sync_pairings` (migration 0017).
+`hive_sync_log`, `hive_sync_grants`, `hive_sync_heads` and `hive_sync_pairings` (migration 0017), and records in
+`hive_sync_records` and `hive_sync_revs` (migration 0018).
 
 | Route | What it does |
 |---|---|
@@ -191,6 +163,8 @@ Routes under `/hive/api/sync`, each needing the account marker header. Hive's D1
 | `POST /sync/append` | `{base, entries, grants}`: compare-and-swap on the log's length. A new epoch must grant every member in the same change; replacing the recovery identity needs a fresh identity check. |
 | `POST /sync/head` | A member's signed head; the newest from each member is kept. |
 | `POST /sync/pairs`, `GET /sync/pairs[/id]`, `POST /sync/pairs/<id>/member`, `.../reveal`, `DELETE /sync/pairs/<id>` | The pairing steps above; each lasts 10 minutes, at most three at once. |
+| `GET /sync/records?after=<rev>` | The records written after a feed revision, oldest first, a page at a time. |
+| `POST /sync/records` | `{records}`: up to 10 signed writes, each as the next version of its record; each succeeds or loses on its own. |
 | `POST /sync/reset` | `{confirm: "start over"}` and a fresh identity check: deletes the account's sync. |
 
 The server checks every entry with the same code the devices run, so a stolen session alone, without a member's signing
@@ -217,8 +191,13 @@ key, can't add a device, undo a removal or post a head. Devices don't rely on th
 - Through the real routes and D1 (`tests/hive-sync.test.mjs`): claim, start, join with R, pairing, removal, heads and
   start over; R isn't in any table; the server refuses unsigned, edited and non-member entries and heads; the
   compare-and-swap loses cleanly; a held-back or forked log is exposed by heads.
-- Still to do before data syncs: the same flows in Safari on an iPhone (non-extractable P-256 keys in IndexedDB and
-  PKCS #8 unwrap), and in the settings screens, across two browser profiles.
+- Records, through the real routes (`tests/hive-sync-engine.test.mjs`): History and memory reach a second device and
+  merge; deletions follow; no plaintext reaches the server; removal moves records to the new epoch; a swapped or
+  rolled-back record is refused and reported; Start over.
+- The settings screens across two browser profiles (`tests/hive-ui-browser.test.cjs`): turning on, pairing, History
+  arriving, removal and joining again with R.
+- Still to do: the same flows in Safari on a real iPhone (non-extractable P-256 keys in IndexedDB and PKCS #8 unwrap).
+  **Check this device for sync** runs them there.
 
 ## Review
 
@@ -264,3 +243,23 @@ v2 and its code were reviewed on their own, with attacks written as tests. Its f
 
 What the review found sound: the log checks, genesis anchoring, domain separation, accepting K only against its
 commit, the grants' ECIES, the recovery key's size and wrapping, `joinByPairing` at a matched head, and record binding.
+
+### 10.1 (records)
+
+Reviewed on its own before release. Each finding, and what changed:
+
+1. Encoding a record of more than about 100 KB overflowed the stack and would have stopped a device syncing for good:
+   `b64` now works in 32 KB slices (tested to 250 KB).
+2. Devices accepted writes from any former member, so a removed device, with the server's help, could still write under
+   an old epoch, and the re-seal would then pass the write on as a current member's: only current members' writes are
+   applied now, and records aren't applied while the log forks or runs ahead.
+3. The server's membership check and its write were separate steps, so a removal could commit between them: the write
+   is now conditioned on the log being the one checked.
+4. A shortened copy of a long conversation replaced the full one on other devices: copies are merged by turn now.
+5. The record limit counted edits as new records, so a full account couldn't save an edit: only new records count, and
+   new items wait on the device.
+6. Comparing digests only at the same feed revision let the server, which numbers the feed, hide a held-back record:
+   books replace that comparison, record by record.
+7. A device that lost its memories would have deleted them everywhere: only memories you forget are.
+8. A record a device failed to save was marked as seen and never tried again: it's tried again on the next pass.
+

@@ -17,9 +17,14 @@ const concat = (...parts) => {
 };
 const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 function check(ok, code = "invalid") { if (!ok) throw Error(code); }
-export const b64 = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// (in slices: spreading a record's bytes into one call overflows the stack past about 100 KB)
+export const b64 = bytes => {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode.apply(null, bytes.subarray(at, at + 32768));
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
 export const unb64 = text => {
-  check(typeof text === "string" && /^[\w-]*$/.test(text) && text.length <= 8192 && text.length % 4 !== 1, "refused");
+  check(typeof text === "string" && text.length <= 360000 && /^[\w-]*$/.test(text) && text.length % 4 !== 1, "refused");
   const out = Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   check(b64(out) === text, "refused"); // one spelling per value, so strings can be compared
   return out;
@@ -138,14 +143,15 @@ export async function openGrant(grant, ePrivate, ownRaw, { marker, to, epoch }) 
 export async function epochKeys(K, marker, epoch) {
   check(K instanceof Uint8Array && K.length === 32);
   const salt = encoder.encode(label("inflite hive sync v1", markerOf(marker), epochOf(epoch)));
-  const [history, memory, index, commit] = await Promise.all([
-    hkdf(K, salt, "seal/history"), hkdf(K, salt, "seal/memory"), hkdf(K, salt, "seal/index"),
+  const [history, memory, index, meta, commit] = await Promise.all([
+    hkdf(K, salt, "seal/history"), hkdf(K, salt, "seal/memory"), hkdf(K, salt, "seal/index"), hkdf(K, salt, "seal/meta"),
     hkdf(K, salt, "commit", { name: "HMAC", hash: "SHA-256", length: 256 }, ["sign"])]);
   const tag = hex(new Uint8Array(await subtle().sign("HMAC", commit, encoder.encode(label("inflite hive sync commit v1", marker, epoch)))));
-  return Object.freeze({ epoch, history, memory, index, commit: tag });
+  return Object.freeze({ epoch, history, memory, index, meta, commit: tag });
 }
 const recordAad = (marker, kind, id, version, epoch) => label("inflite hive sync record v1", markerOf(marker), kind, id, version, epochOf(epoch));
-const kindOf = c => { check(["history", "memory", "index"].includes(c)); return c; };
+export const KINDS = Object.freeze(["history", "memory", "index", "meta"]);
+const kindOf = c => { check(KINDS.includes(c)); return c; };
 const recordId = id => { check(typeof id === "string" && /^[a-z0-9._-]{1,80}$/.test(id)); return id; };
 export async function sealRecord(keys, marker, kind, id, version, value) {
   check(Number.isSafeInteger(version) && version >= 0);
@@ -215,7 +221,7 @@ export async function checkLog(marker, log, { genesis, seen = null } = {}) {
   return Object.assign(state, { hashes, history });
 }
 function applyEntry(state, entry) {
-  const next = state ? { ...state, members: new Map(state.members) } : { members: new Map(), epoch: 0, commit: null, seq: 0 };
+  const next = state ? { ...state, members: new Map(state.members), known: new Map(state.known) } : { members: new Map(), known: new Map(), epoch: 0, commit: null, seq: 0 };
   next.seq = entry.seq;
   next.last = { seq: entry.seq, kind: entry.kind, by: entry.by, at: entry.at, id: entry.id ?? entry.member?.id ?? null };
   const newEpoch = () => {
@@ -228,17 +234,17 @@ function applyEntry(state, entry) {
     case "genesis":
       check(!state && entry.members.length === 2 && new Set(entry.members.map(m => m.id)).size === 2 &&
         entry.members.some(m => m.id === "recovery") && entry.members.some(m => m.id === entry.by), "refused");
-      for (const m of entry.members) next.members.set(m.id, m);
+      for (const m of entry.members) { next.members.set(m.id, m); next.known.set(m.id, m); }
       newEpoch(); break;
     case "add":
       check(state && entry.member.id !== "recovery" && !next.members.has(entry.member.id) && next.members.size < syncLimits.members + 1, "refused");
-      next.members.set(entry.member.id, entry.member); break;
+      next.members.set(entry.member.id, entry.member); next.known.set(entry.member.id, entry.member); break;
     case "remove":
       check(state && HEX32.test(entry.id) && next.members.has(entry.id) && entry.id !== entry.by, "refused");
       next.members.delete(entry.id); newEpoch(); break;
     case "recovery":
       check(state && entry.member.id === "recovery", "refused");
-      next.members.set("recovery", entry.member); newEpoch(); break;
+      next.members.set("recovery", entry.member); next.known.set("recovery", entry.member); newEpoch(); break;
     case "rotate":
       check(state, "refused"); newEpoch(); break;
     default: check(false, "refused");
@@ -258,20 +264,25 @@ export const changesSince = (state, seq, self) => state.history.filter(h => h.se
 // ---- heads: each member signs the log as it last checked it. A head that disagrees with this device's log at the
 // same seq is a fork; one past it means the server is holding entries back from this device. A member whose head is
 // older than `within` hasn't confirmed: the device warns and doesn't write until it has, or the person says to.
-const headBytes = (marker, h) => encoder.encode(label("inflite hive sync head v1", markerOf(marker)) + "\n" + canonical({ by: h.by, seq: h.seq, head: h.head, epoch: h.epoch, at: h.at }));
-export async function signHead(marker, state, signer, at = Date.now()) {
-  const h = { by: signer.id, seq: state.seq, head: state.head, epoch: state.epoch, at };
+// A head also names the version of the member's list of the records it holds (its `meta/book-<id>` record, see
+// roof/local-sync.js) and that list's digest, so a device served fewer or older records than another finds out.
+const ZERO = "0".repeat(64);
+const headBytes = (marker, h) => encoder.encode(label("inflite hive sync head v2", markerOf(marker)) + "\n" + canonical({ by: h.by, seq: h.seq, head: h.head, epoch: h.epoch, at: h.at, book: h.book, digest: h.digest }));
+export async function signHead(marker, state, signer, at = Date.now(), { book = 0, digest = ZERO } = {}) {
+  check(Number.isSafeInteger(book) && book >= 0 && HEX64.test(digest), "invalid");
+  const h = { by: signer.id, seq: state.seq, head: state.head, epoch: state.epoch, at, book, digest };
   return { ...h, sig: b64(new Uint8Array(await subtle().sign(SIGN, signer.a, headBytes(marker, h)))) };
 }
 export async function verifyHead(marker, state, h) {
   try {
     const m = state.members.get(h?.by);
-    check(m && h.by !== "recovery" && Number.isSafeInteger(h.seq) && h.seq >= 1 && HEX64.test(h.head) && Number.isSafeInteger(h.epoch) && Number.isSafeInteger(h.at) && typeof h.sig === "string");
+    check(m && h.by !== "recovery" && Number.isSafeInteger(h.seq) && h.seq >= 1 && HEX64.test(h.head) && Number.isSafeInteger(h.epoch) && Number.isSafeInteger(h.at) &&
+      Number.isSafeInteger(h.book) && h.book >= 0 && HEX64.test(h.digest) && typeof h.sig === "string");
     return await subtle().verify(SIGN, await ecdsaPublic(unb64(m.a)), unb64(h.sig), headBytes(marker, h));
   } catch { return false; }
 }
 export async function checkHeads(marker, state, heads, { self, now = Date.now(), within = 14 * 864e5 } = {}) {
-  const out = { fork: [], ahead: [], unconfirmed: [], ok: false };
+  const out = { fork: [], ahead: [], unconfirmed: [], latest: [], ok: false };
   const latest = new Map();
   for (const h of Array.isArray(heads) ? heads : []) {
     if (!await verifyHead(marker, state, h)) continue;
@@ -281,8 +292,40 @@ export async function checkHeads(marker, state, heads, { self, now = Date.now(),
   }
   for (const id of state.members.keys())
     if (id !== self && id !== "recovery" && !(latest.get(id)?.at >= now - within)) out.unconfirmed.push(id);
+  out.latest = [...latest.values()].filter(h => h.by !== self);
   out.ok = !out.fork.length && !out.ahead.length && !out.unconfirmed.length;
   return out;
+}
+
+// ---- record writes: each signed by the member that sealed it, over the sealed bytes' hash, so the server (or a stolen
+// session) can't overwrite a record, and a device knows who wrote what it opens.
+export const recordHash = async sealed => hex(await sha256(sealed));
+const writeBytes = (marker, w) => encoder.encode(label("inflite hive sync write v1", markerOf(marker)) + "\n" + canonical({ kind: kindOf(w.kind), id: recordId(w.id), version: w.version, epoch: epochOf(w.epoch), hash: w.hash, by: w.by }));
+export async function signWrite(marker, signer, { kind, id, version, epoch, sealed }) {
+  check(Number.isSafeInteger(version) && version >= 1, "invalid");
+  const w = { kind, id, version, epoch, hash: await recordHash(sealed), by: signer.id };
+  return { kind, id, version, epoch, sealed, by: signer.id, sig: b64(new Uint8Array(await subtle().sign(SIGN, signer.a, writeBytes(marker, w)))) };
+}
+// `members`: whose signatures count (the server: current members; a device: anyone who was ever one, since a removed
+// device's last writes stay readable until they're sealed again, and it can't open a later epoch to write in).
+export async function verifyWrite(marker, members, w) {
+  try {
+    const m = members.get(w?.by);
+    check(m && w.by !== "recovery" && Number.isSafeInteger(w.version) && w.version >= 1 && w.sealed instanceof Uint8Array && typeof w.sig === "string");
+    const bytes = writeBytes(marker, { ...w, hash: await recordHash(w.sealed) });
+    return await subtle().verify(SIGN, await ecdsaPublic(unb64(m.a)), unb64(w.sig), bytes);
+  } catch { return false; }
+}
+// What a member holds, one line a record: kind (one letter), id, version, epoch and the start of its hash. The lines are
+// the member's book (sealed as its `meta/book-<id>` record) and their digest goes in its signed head.
+const LETTER = { history: "h", memory: "m", meta: "x", index: "i" }, KIND_OF = { h: "history", m: "memory", x: "meta", i: "index" };
+export const bookLine = e => [LETTER[kindOf(e.kind)], recordId(e.id), e.version, epochOf(e.epoch), String(e.hash).slice(0, 16)].join(" ");
+export const readBookLine = line => {
+  const [k, id, version, epoch, hash] = String(line).split(" ");
+  return { kind: KIND_OF[k], id, version: Number(version), epoch: Number(epoch), hash };
+};
+export async function recordsDigest(lines) {
+  return hex(await sha256(encoder.encode(label("inflite hive sync records v1") + "\n" + [...lines].sort().join("\n"))));
 }
 
 // ---- the recovery identity, wrapped under R, with the genesis hash it trusts

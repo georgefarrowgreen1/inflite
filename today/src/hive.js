@@ -285,7 +285,7 @@ async function handleHive(request, env, { account, send, ctx, rememberCookies })
     if (path === '/sync' || path.startsWith('/sync/')) {
       if (hiveOwnerHeader(request) !== ownerMarker) fail('session_changed', 'Reopen Hive to confirm your account.', 409);
       if (!await syncStorageReady(env, storage.schemaVersion)) fail('sync_storage_upgrade_required', 'Update Hive storage to turn on sync.', 409);
-      const result = await handleSync({ env, owner, marker: ownerMarker, path, method, input: limit => input(request, limit), fresh });
+      const result = await handleSync({ env, owner, marker: ownerMarker, path, method, input: limit => input(request, limit), fresh, url, schemaVersion: storage.schemaVersion });
       if (result) return json(result);
     }
     if (path === '/activity' && method === 'GET') return json(await hiveActivity(env, owner, { limit: url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 12 }));

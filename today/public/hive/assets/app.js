@@ -241,6 +241,7 @@ async function busy(control, action, feedbackId) {
 function clearPrivateState(message = "Your session changed. Checking access…") {
   clearLocalTurns();
   historyOwner = historyStore = savedThreadsOwner = null; savedThreads = [];
+  clearTimeout(syncTimer); syncOwner = syncHandle = null;
   localWriter = null;
   ++catalogRevision;
   window.dispatchEvent(new Event("hive-local-revoked"));
@@ -474,10 +475,78 @@ async function persistLocal() {
     const thread = localThread ??= { id:uuid(), created:Date.now() };
     const saved = await store.save({ ...thread, turns });
     if (!saved || disposed) return;
+    syncSoon();
     thread.title = saved.title;
     savedThreads = [saved, ...savedThreads.filter(t => t.id !== saved.id)];
     renderThreads();
   } catch {}
+}
+// Hive 10.1: sync between your devices (roof/local-sync.js, screens in roof/local-sync-ui.js). While sync is on, it
+// runs when Hive opens, soon after a change here, and every five minutes while Hive is on screen. It pauses while
+// "Keep conversations on this device" is off.
+let syncOwner = null, syncHandle = null, syncTimer = 0, syncScreen = null;
+function deviceSync() {
+  if (!state.owner || !state.privateReady || disposed) return null;
+  if (syncOwner !== state.owner) {
+    const owner = syncOwner = state.owner, epoch = state.epoch;
+    const current = () => !disposed && state.owner === owner && state.epoch === epoch;
+    syncHandle = Promise.all([import("../roof/local-sync.js"), import("../roof/local-private.js"), deviceHistory()]).then(([m, p, history]) => {
+      if (!history || !current()) return null;
+      const memory = p.memoryVault(owner, current);
+      return m.syncEngine({ marker: owner, store: m.syncStore(owner),
+        request: (path, method, body) => { if (!current()) throw Error("session"); return api(path, method, body); },
+        sources: {
+          history: { list: () => history.list(), get: id => history.get(id), put: t => history.put(t), remove: id => history.remove(id) },
+          memory: { list: () => memory.edit(), put: f => memory.edit({ mutate: rows => [f, ...rows.filter(r => r.id !== f.id)] }), remove: id => memory.edit({ remove: id }) },
+        },
+        onChange: kinds => {
+          if (!current()) return;
+          if (kinds.includes("history")) { void loadSavedThreads(); scheduleIndex(5000); }
+          if (kinds.includes("memory")) window.dispatchEvent(new Event("hive-memory-synced"));
+        } });
+    }).catch(() => null);
+  }
+  return syncHandle;
+}
+function syncSoon(delay = 3000) { clearTimeout(syncTimer); if (!disposed) syncTimer = setTimeout(runSync, delay); }
+async function runSync() {
+  clearTimeout(syncTimer);
+  if (disposed) return;
+  let again = 5 * 60e3;
+  try {
+    const engine = await deviceSync();
+    if (!engine || !await engine.local()) return;
+    if (!localEnabled || !await keepsHistory()) { again = 0; return; }
+    if (document.visibilityState !== "visible") { again = 60e3; return; }
+    const result = await engine.run();
+    if (syncScreen && !["key", "type", "recover", "last"].includes(syncScreen.view.state) && !/^(pair|approve)/.test(syncScreen.view.state)) syncScreen.show(result);
+  } catch {}
+  finally { if (!disposed && again) syncTimer = setTimeout(runSync, again); }
+}
+function mountSyncScreen(signal, host) {
+  const box = $("local-sync");
+  if (!box) return;
+  import("../roof/local-sync-ui.js").then(({ mountSync }) => {
+    if (signal.aborted || disposed) return;
+    syncScreen = mountSync(box, { signal,
+      engine: () => deviceSync(),
+      confirm: message => confirmAction(host, message),
+      prompt: (title, value) => promptValue(host, title, value),
+      paused: async () => !localEnabled || !await keepsHistory(),
+      check: $("local-sync-check"),
+      after: () => { void loadSavedThreads(); scheduleIndex(5000); },
+      withIdentity: async run => {
+        try { return await run(); }
+        catch (error) {
+          if (error.code !== "identity_confirmation_required" || !fw?.confirmIdentity) throw error;
+          const owner = state.owner;
+          if (!await fw.confirmIdentity({ reason: "Confirm your InFlite account to change sync.", expectedOwner: owner, signal }) || owner !== state.owner) return null;
+          return run();
+        }
+      } });
+    signal.addEventListener("abort", () => { syncScreen = null; }, { once: true });
+    void syncScreen.refresh();
+  }).catch(() => {});
 }
 // Hive 9.5: the personal index (roof/local-index.js). Hive builds it a slice at a time while it's open and on screen,
 // from Notes, People and Calendar (through the workspace, only the apps you allow) and the conversations in History,
@@ -594,6 +663,7 @@ async function openLocalThread(id) {
 }
 async function forgetLocalThread(id, title) {
   try { await (await deviceHistory())?.remove(id); } catch { toast("Couldn’t delete this conversation."); return; }
+  try { await (await deviceSync())?.deleted("history", id); syncSoon(); } catch {}
   if (disposed) return;
   savedThreads = savedThreads.filter(t => t.id !== id);
   if (localThread?.id === id) localThread = null;
@@ -745,7 +815,18 @@ const stopPrivateWork = () => {privateTask?.abort();voiceTask?.abort();};
 async function vault(current) {
   const owner=state.owner;
   const {memoryVault}=await import("../roof/local-private.js");
-  return memoryVault(owner,()=>owner===state.owner && state.privateReady && localEnabled && current());
+  const inner=memoryVault(owner,()=>owner===state.owner && state.privateReady && localEnabled && current());
+  // (a change to your memories goes to your other devices, if sync is on; one you forget is forgotten there too, but
+  // never one that ran out or that this browser lost)
+  return {edit:async change=>{
+    const before=change ? await inner.edit() : null, rows=await inner.edit(change);
+    if(change){
+      const kept=new Set((rows||[]).map(r=>r.id)), gone=(before||[]).filter(r=>!kept.has(r.id) && r.until>Date.now()).map(r=>r.id);
+      if(gone.length) try{const engine=await deviceSync(); for(const id of gone) await engine?.deleted("memory",id);}catch{}
+      syncSoon();
+    }
+    return rows;
+  }};
 }
 function speakAnswer(text) {
   voiceTask?.abort();
@@ -2925,6 +3006,7 @@ async function showPanel(name, trigger, request = "", settingsHost = null, downl
           confirmRemove: title => confirmAction(host, "Remove " + title + " from this browser? You can download it again later."),
           openApp: path => { sheet.now(); if (fw) fw.nav.go(path); else window.location.assign(path); },
         });
+      if (!sheet.closed && !disposed && epoch === state.epoch && owner === state.owner) mountSyncScreen(local.signal, host);
     } catch {
       if (!sheet.closed) $("local-status").textContent = "Reconnect and open Hive again.";
     }
@@ -3017,14 +3099,14 @@ async function bootstrap() {
     }
     window.dispatchEvent(new Event("hive-local-authorised"));
     if (!health.storage?.ready) {
-      state.privateReady = true; void refreshWriting(); void loadSavedThreads(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); renderHealth();
+      state.privateReady = true; void refreshWriting(); void loadSavedThreads(); syncSoon(1500); fw?.workspace?.changed(); root.classList.remove("session-check"); renderMessages(); renderHealth();
       if (!fw) reopenEditor();
       if (!fw && location.hash === "#ride-watch") await openRideWatch();
       if (!fw && location.hash === "#follow-through") await openFollowThrough();
       return;
     }
     const history = loadThreads();
-    state.privateReady = true; void refreshWriting(); void loadSavedThreads(); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
+    state.privateReady = true; void refreshWriting(); void loadSavedThreads(); syncSoon(1500); fw?.workspace?.changed(); root.classList.remove("session-check"); renderHealth();
     const id = fw ? null : new URL(location.href).searchParams.get("conversation"); if (id) await selectConversation(id); else renderMessages();
     if (!fw && location.hash === "#ride-watch") await openRideWatch();
     if (!fw && location.hash === "#follow-through") await openFollowThrough();
@@ -3095,7 +3177,7 @@ function init() {
   $("archive-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id) return; await api("conversations/" + encodeURIComponent(id), "PATCH", { archived: !state.conversation.archived }); newConversation(); await loadThreads(); }));
   $("delete-conversation").addEventListener("click", e => busy(e.currentTarget, async () => { const id = state.activeId; if (!id || !await confirmAction(fw, "Delete this conversation and its saved messages?")) return; await api("conversations/" + encodeURIComponent(id), "DELETE"); state.drafts.delete(id); newConversation(); await loadThreads(); }));
   $("export-conversation").addEventListener("click", e => busy(e.currentTarget, () => download("conversations/" + encodeURIComponent(state.activeId) + "/export", titleFilename(state.conversation.title))));
-  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { stopPrivateWork(); stopIndexing(); activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else { verifyVisibleSession(); scheduleIndex(5000); } });
+  listen(document, "visibilitychange", () => { if (document.visibilityState === "hidden") { stopPrivateWork(); stopIndexing(); activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); } else { verifyVisibleSession(); scheduleIndex(5000); syncSoon(2000); } });
   listen(window, "focus", verifyVisibleSession); listen(window, "pagehide", () => { activeLookup?.abort(); pauseThreadUpdates(); if (!fw) root.classList.add("session-check"); }); listen(window, "pageshow", event => { if (event.persisted) verifyVisibleSession(); });
   return bootstrap();
 }

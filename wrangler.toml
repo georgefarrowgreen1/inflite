@@ -29,7 +29,7 @@ crons = ["* * * * *"]
 
 [vars]
 # The production cron upgrades the existing Hive database after this Worker is live.
-HIVE_RELEASE_SCHEMA = "17"
+HIVE_RELEASE_SCHEMA = "18"
 ACCOUNT_ORIGIN = "https://account.inflite.ai"
 # After each host's own same-origin write checks, use the established Today identity at the account service.
 TODAY_AS = "https://inflite.ai"

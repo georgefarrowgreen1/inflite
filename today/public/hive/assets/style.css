@@ -2843,3 +2843,26 @@ html[data-glass] .hive-app .welcome .welcome-actions .quiet-button {
 .hive-app .local-photo-text:focus-visible { outline: 2px solid var(--hive-accent); outline-offset: 2px; }
 .hive-app .local-photo-event:empty { display: none; }
 .hive-app .local-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* Hive 10.1: sync between your devices (roof/local-sync-ui.js) */
+.hive-app .local-sync { display: grid; gap: 10px; padding-block: 14px; }
+.hive-app .local-sync-title { font-size: 15px; font-weight: 600; }
+.hive-app .local-sync .field-help.error { color: var(--hive-danger, #d33); }
+.hive-app .local-sync-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hive-app .local-sync-actions > button { min-height: 44px; }
+.hive-app .local-sync-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: group; }
+.hive-app .local-sync-key li { counter-increment: group; display: grid; gap: 2px; padding: 8px 6px; border-radius: 10px; background: var(--hive-control, rgba(127,127,127,.12)); text-align: center; }
+.hive-app .local-sync-key li::before { content: counter(group); font-size: 11px; opacity: .65; }
+.hive-app .local-sync-key code { font: 600 17px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
+.hive-app .local-sync-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hive-app .local-sync-groups label { display: grid; gap: 4px; font-size: 13px; }
+.hive-app :is(.local-sync-group, .local-sync-recovery) { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--hive-line, rgba(127,127,127,.35));
+  background: transparent; color: inherit; font: 600 17px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; letter-spacing: .06em; resize: vertical; }
+.hive-app .local-sync-words { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; }
+.hive-app .local-sync-choices { display: grid; gap: 8px; }
+.hive-app .local-sync-choices > button { min-height: 52px; font-size: 16px; text-align: left; justify-content: flex-start; white-space: normal; }
+.hive-app .local-sync-devices { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.hive-app .local-sync-devices li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; border-top: 1px solid var(--hive-line, rgba(127,127,127,.2)); }
+.hive-app .local-sync-devices li:first-child { border-top: 0; }
+.hive-app .local-sync-devices li > span { display: grid; gap: 2px; font-size: 15px; font-weight: 500; }
+.hive-app .local-sync-devices small { font-size: 13px; font-weight: 400; opacity: .7; }
