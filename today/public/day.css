@@ -401,6 +401,9 @@ button.dm-quiet:active { background: var(--press); }
   align-items:end; gap:10px 14px; padding:4px var(--ifl-row-inset,16px) 8px; }
 .di-hero .di-figure { grid-area:fig; }
 .di-hero .di-stats { grid-area:stats; justify-content:flex-end; padding-bottom:4px; }
+/* (no figure: the stats lead, from the left) */
+.di-hero:not(:has(.di-figure)) { grid-template-columns:minmax(0,1fr); grid-template-areas:"stats"; }
+.di-hero:not(:has(.di-figure)) .di-stats { justify-content:flex-start; padding-bottom:0; }
 .di-figure { margin:0; display:flex; align-items:baseline; gap:6px; line-height:1; font-weight:720; letter-spacing:-.045em;
   font-size:clamp(44px,13vw,64px); font-variant-numeric:tabular-nums; color:var(--text);
   background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 62%,var(--di-a)));

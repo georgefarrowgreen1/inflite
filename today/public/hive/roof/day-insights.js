@@ -41,10 +41,13 @@ export function dayFactItems(facts) {
   });
 }
 // The hero: a leading figure ("29 km") counts up; any other title is shown as it is.
+// (the morning plan's heading, "Your day, joined up", says nothing the card doesn't: only its stats are shown)
+const GENERIC=/^your day, joined up$/i;
 export function heroOf(facts) {
   if (!facts?.title) return null;
-  const m=/^(\d{1,6}(?:[.,]\d{1,2})?)(\s?\S.*)?$/.exec(facts.title.trim());
-  return {chip:facts.chip,title:facts.title,number:m?m[1]:'',unit:m?(m[2]||''):'',stats:facts.stats||[]};
+  const title=GENERIC.test(facts.title.trim()) ? '' : facts.title;
+  const m=/^(\d{1,6}(?:[.,]\d{1,2})?)(\s?\S.*)?$/.exec(title.trim());
+  return {chip:facts.chip,title,number:m?m[1]:'',unit:m?(m[2]||''):'',stats:facts.stats||[]};
 }
 export function dayPhase(now) {
   const h = new Date(now).getHours();
@@ -462,7 +465,7 @@ export function mountDayInsights(root, host) {
     if (!aurora) { aurora=element('div','di-aurora'); aurora.setAttribute('aria-hidden','true'); }
     root.replaceChildren(aurora,primary);
     root.hidden=false;
-    if (hero) {
+    if (hero && (hero.title || hero.stats.length)) {
       const box=element('div','di-hero');
       const figure=element('p','di-figure');
       figure.setAttribute('aria-label',hero.title);
@@ -475,7 +478,7 @@ export function mountDayInsights(root, host) {
         if (shown.figure!==hero.title) countUp(value,hero.number);
       } else figure.textContent=hero.title;
       shown.figure=hero.title;
-      box.append(figure);
+      if (hero.title) box.append(figure);
       if (hero.stats.length) {
         const stats=element('dl','di-stats');
         for (const stat of hero.stats) {

@@ -4993,7 +4993,8 @@ test('a morning top card with a button joins the Hive brief, and its button ther
     await carried.waitFor();
     assert.equal(await page.locator('#top').getAttribute('data-merged'),'1');
     assert.equal(await page.locator('#top').isVisible(),false,'one card for the morning, not two');
-    assert.match(await page.locator('#insights').innerText(),/Your day, joined up/);
+    assert.doesNotMatch(await page.locator('#insights').innerText(),/Your day, joined up/,'the morning heading says nothing the card does not');
+    assert.match(await page.locator('#insights .di-stats').innerText(),/Rain\s*From 16:00/);
     assert.equal(await carried.getAttribute('data-do'),null,'the copy carries no action of its own');
     await save(page,'morning-merged-390',{fullPage:false});
     assert.equal(requests.some(r=>r.method!=='GET' && r.path.startsWith('/api/act')),false,'viewing never takes the offer');

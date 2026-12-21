@@ -494,6 +494,8 @@ test('a morning card titled in words: the summary says the weather and the ride,
   assert.deepEqual(rows.map(r=>[r.app,r.title]),[
     ['weather','Today: rain from 16:00, heaviest at 22:00.'],['fitness','Long endurance ride today · best 12:00–15:00 · not scheduled.']]);
   assert.equal(briefLead(rows,'Morning',facts),'Today: rain from 16:00, heaviest at 22:00. Long endurance ride today · best 12:00–15:00 · not scheduled.');
+  assert.equal(heroOf(facts).title,'','the generic heading is not shown');
+  assert.match(briefEvidence(rows,'Morning',facts)[0],/^Today · Rain From 16:00$/);
 });
 
 test('Today’s day card joins the brief: its figure leads, its lines become rows and tomorrow’s weather folds into one row', () => {
