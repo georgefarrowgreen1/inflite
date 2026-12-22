@@ -1,7 +1,7 @@
 // What someone chooses about how InFlite reads and tells them things, kept with their account; and that all of it is in
 // their copy and goes when they do.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { testActor } from '@inflite/server/testing.ts';
-import { join, who, world } from './support/people.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { routes } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { carryOn, join, who, world } from './support/people.ts';
 const UNITS = { temp: 'f', speed: 'mph', rain: 'mm', distance: 'mi', pressure: 'hpa' }, system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false });
 
 test('units, quiet hours, kinds turned off and rides: nothing until chosen, kept as chosen, and put back to never chosen', async () => {
@@ -12,6 +12,19 @@ test('units, quiet hours, kinds turned off and rides: nothing until chosen, kept
 });
 test('what isn’t here yet says so, and changes nothing', async () => {
   const w = world(), a = await who(w, await join(w)); for (const n of ['me.keep'] as const) { const r = await w.t.call(a, n, {}); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), n); }
+});
+test('an address counts as proved once it was proved here, or by the first generation; never for having come with an invitation', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), proved = async () => (await w.t.ok(a, 'me.get')).emailProved, set = (sql: string) => w.db.prepare(`UPDATE accounts SET ${sql} WHERE id = ?`).bind(p.id).run(); assert.equal(await proved(), false, 'there’s none');
+  await set("email = 'maya@home.example', gen1_made = 1"); assert.equal(await proved(), false, 'only written down'); await set('gen1 = NULL'); assert.equal(await proved(), false); await set('email_own = 1'); assert.equal(await proved(), true); await set('email = NULL'); assert.equal(await proved(), false);
+  const v = world(), older = await who(v, await carryOn(v, v.gen1.add({ authAt: Date.now() }))); assert.equal((await v.t.ok(older, 'me.get')).emailProved, true, 'the first generation proved its own');
+});
+test('every service hears that someone is leaving, and only while they are', async () => {
+  const w = world(), p = await join(w), set = (at: number | null) => w.db.prepare('UPDATE accounts SET leaves = ? WHERE id = ?').bind(at, p.id).run(); assert.equal((await who(w, p)).leaving, undefined); await set(Date.now() + 14 * 864e5); assert.equal((await who(w, p)).leaving, true); await set(null); assert.equal((await who(w, p)).leaving, undefined);
+});
+test('deleting an account is described as what it does', async () => {
+  // (2.1-18 makes it wait fourteen days: these words and this test change in the same commit)
+  const w = world(), a = await who(w, await join(w)), r = await w.t.ok(a, 'me.delete', { body: { sure: 'delete my account' } }); assert.equal(r.leaves ?? null, null); assert.equal(await w.row('SELECT 1 FROM accounts WHERE id = ?', a.account), null); assert.match(routes['me.delete'].summary, /, at once$/);
+  assert.doesNotMatch(`${routes['me.delete'].summary} ${routes['me.delete'].body.shape.now.description} ${routes['identity.gone'].summary}`, /fourteen/);
 });
 test('once the older account is gone, nothing is asked of it as them, though its sign-in is still kept', async () => {
   const w = world(), p = await join(w); assert.ok((await who(w, p)).gen1); await w.db.prepare('UPDATE accounts SET gen1_gone = 1 WHERE id = ?').bind(p.id).run();

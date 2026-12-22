@@ -12,6 +12,7 @@ test('nothing a schema needs is missing from it', () => {
   };
   look(JSON.parse(docs()['docs/openapi.json']!), 'openapi');
 });
+test('what’s for the front door alone isn’t described to anyone else', () => { const all = docs(); for (const [name, text] of Object.entries(all)) assert.doesNotMatch(text, /for the front door only/, name); assert.doesNotMatch(all['docs/api.md']!, /\b(?:post|enter)\??: \{/); });
 test('every route is documented once, and the services’ own are only named', () => {
   const { 'docs/api.md': md, 'docs/openapi.json': json } = docs(), api = JSON.parse(json!) as { paths: Record<string, Record<string, { operationId: string }>> }, ids = Object.values(api.paths).flatMap((p) => Object.values(p).map((o) => o.operationId));
   assert.equal(new Set(ids).size, ids.length);

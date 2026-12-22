@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { Refused, type RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { Refused, type RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts'; import { z } from 'zod';
 import { OWN, answerOf, codeOf, names, requestFor, specOf, stage } from './fake.ts';
 const closed = (n: RouteName) => specOf(n).access === 'internal' || !specOf(n).path.startsWith('/v2/'), open = names.filter((n) => !closed(n));
 const outside = (n: RouteName) => specOf(n).access === 'public' && specOf(n).raw === 'in', write = (n: RouteName) => specOf(n).method !== 'GET';
@@ -85,6 +85,13 @@ test('refusals keep their one shape; a service that dies is busy, not a stack', 
   s.answers['spaces.list'] = () => { throw new Error('SELECT secret'); }; const x = await s.go(requestFor('spaces.list', { headers: s.as('good') })); assert.equal(x.status, 503); assert.doesNotMatch(await x.text(), /secret/);
   s.answers['rules.list'] = () => ({ rules: 'nonsense' }); assert.equal(await codeOf(await s.go(requestFor('rules.list', { headers: s.as('good') }))), 'broken', 'an answer the contract doesn’t describe'); console.error = old;
   s.answers['push.key'] = () => ({ key: null, internal: 'x' }); assert.deepEqual(await (await s.go(requestFor('push.key', { headers: s.as('good') }))).json(), { key: null }, 'what the contract doesn’t mention is dropped');
+});
+test('what a service gives the front door alone, a letter to send or a space to let someone into, never reaches who asked', async () => {
+  // (found by what the contract says of them, so that a new one is held to it too)
+  const ours = open.flatMap((n) => Object.entries((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: Record<string, { description?: string }> }).properties ?? {}).filter(([, p]) => p.description === 'for the front door only').map(([k]) => [n, k] as const));
+  assert.deepEqual(ours.map(([n]) => n).sort(), ['email.change', 'email.confirm', 'invite.accept', 'join.finish', 'join.start', 'me.delete']);
+  const given: Record<string, unknown> = { post: { to: 'maya@home.example', kind: 'email-code', values: { code: '123456' } }, enter: { space: 'spc_home', role: 'edit', by: 'acc_tom' } };
+  for (const [n, k] of ours) { const s = stage(); s.answers[n] = () => ({ ...answerOf(n) as object, [k]: given[k] }); s.answers['actor.of'] = () => ({ actor: null }); const r = await s.go(requestFor(n, { headers: s.as('good') })), t = await r.text(); assert.equal(r.status, 200, `${n}: ${t}`); assert.ok(!(k in (JSON.parse(t) as object)), `${n}: ${k}`); assert.doesNotMatch(t, /123456|maya@home|acc_tom/, n); }
 });
 test('a key stands alone: it’s never mixed with a session, and a wrong one isn’t signed out quietly', async () => {
   const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: ['weather:read'], fresh: false, account: 'acc_key' });

@@ -83,7 +83,7 @@ Use an invitation with the account you have. `invite.accept`
 
 - Who: signed in. At most 10 a minute
 - Sent in the body: `{ code: string }`
-- Answer: `{ space: { name: string, kind: string } | null, already: boolean, enter?: { space: "me" | string, role: "edit" | "view", by: string } }`
+- Answer: `{ space: { name: string, kind: string } | null, already: boolean }`
 
 ### POST /v2/join/start
 
@@ -91,7 +91,7 @@ Begin joining: passkey options. `join.start`
 
 - Who: anyone. At most 10 a minute
 - Sent in the body: `{ invite: string, name: string }`
-- Answer: `{ ceremony: string, options: { [name]: anything }, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+- Answer: `{ ceremony: string, options: { [name]: anything } }`
 
 ### POST /v2/join/finish
 
@@ -99,7 +99,7 @@ Finish joining with the new passkey and the locked account key. `join.finish`
 
 - Who: anyone. At most 10 a minute
 - Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], keys: { box: string, sign: string }, sealed: Sealed[], zone: string, device: string }`
-- Answer: `{ me: Me, enter?: { space: "me" | string, role: "edit" | "view", by: string } }`
+- Answer: `{ me: Me }`
 
 ### POST /v2/signin/start
 
@@ -204,11 +204,11 @@ Everything InFlite holds about you. `me.export`
 
 ### DELETE /v2/me
 
-Delete your account and everything in it, in fourteen days or now. `me.delete`
+Delete your account and everything in it, at once. `me.delete`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 3 a minute
 - Sent in the body: `{ sure: "delete my account", now?: true }`
-- Answer: `{ ok: true, leaves: string | null, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+- Answer: `{ ok: true, leaves: string | null }`
 
 ### POST /v2/me/keep
 
@@ -223,7 +223,7 @@ Use another email address: a code is sent to it. `email.change`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
 - Sent in the body: `{ email: string }`
-- Answer: `{ to: string, expires: string, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+- Answer: `{ to: string, expires: string }`
 
 ### POST /v2/me/email/confirm
 
@@ -231,7 +231,7 @@ The code that was sent there. `email.confirm`
 
 - Who: signed in. At most 10 a minute
 - Sent in the body: `{ code: string }`
-- Answer: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+- Answer: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 
 ### DELETE /v2/me/email
 
@@ -1329,7 +1329,7 @@ Never served by the front door: only services bound to each other can call these
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
-| `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
+| `identity.gone` | identity | Accounts for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
 | `item.apply` | core | What a connector read: added, changed or gone |
