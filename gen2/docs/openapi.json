@@ -39137,16 +39137,11 @@
                   "back",
                   "roundabout"
                  ]
-                },
-                {
-                 "type": "integer",
-                 "minimum": -9007199254740991,
-                 "maximum": 9007199254740991
                 }
                ],
                "items": false,
                "minItems": 2,
-               "maxItems": 3
+               "maxItems": 2
               }
              }
             },
@@ -40963,16 +40958,11 @@
               "back",
               "roundabout"
              ]
-            },
-            {
-             "type": "integer",
-             "minimum": -9007199254740991,
-             "maximum": 9007199254740991
             }
            ],
            "items": false,
            "minItems": 2,
-           "maxItems": 3
+           "maxItems": 2
           }
          },
          "stops": {
@@ -42792,16 +42782,11 @@
               "back",
               "roundabout"
              ]
-            },
-            {
-             "type": "integer",
-             "minimum": -9007199254740991,
-             "maximum": 9007199254740991
             }
            ],
            "items": false,
            "minItems": 2,
-           "maxItems": 3
+           "maxItems": 2
           }
          },
          "stops": {
@@ -44745,16 +44730,11 @@
               "back",
               "roundabout"
              ]
-            },
-            {
-             "type": "integer",
-             "minimum": -9007199254740991,
-             "maximum": 9007199254740991
             }
            ],
            "items": false,
            "minItems": 2,
-           "maxItems": 3
+           "maxItems": 2
           }
          },
          "stops": {

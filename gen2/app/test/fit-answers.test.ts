@@ -1,6 +1,6 @@
 // The stand-in answers are ones the contract would let a service give, there's one for every question, and they agree.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { gunzipSync } from 'node:zlib';
-import { FitSettings, Streams, routes, type RouteName } from '@inflite/contract';
+import { FitSettings, Streams, Turns, routes, type RouteName } from '@inflite/contract';
 import { TODAY, activity, answers, brief, fresh, older, packed, session, settings } from './fit-answers.ts';
 
 test('each is an answer its route may give, whole: nothing left out, and nothing it doesn’t know of', () => {
@@ -14,3 +14,4 @@ test('they’re one person’s week: the session done is the ride that did it, a
   assert.equal(session.day, TODAY); assert.equal(activity.id, brief.id); assert.equal(activity.session!.id, 'ses_done'); assert.equal(answers['fitness.week'].days[0]!.sessions[0]!.activity, brief.id); assert.equal(answers['fitness.week'].days[0]!.done[0]!.id, brief.id);
 });
 test('the samples unpack to what the contract says', () => { const s = Streams.parse(JSON.parse(gunzipSync(packed()).toString())); for (const k of ['t', 'lat', 'lon', 'alt', 'dist', 'power', 'heart', 'cadence'] as const) assert.equal(s[k]!.length, s.n, k); });
+test('a roundabout is said without its exit, since the router’s count of them can be short', () => { assert.ok(Turns.safeParse([[2900, 'roundabout']]).success); assert.ok(!Turns.safeParse([[2900, 'roundabout', 2]]).success); });
