@@ -15,6 +15,7 @@ export function dayIn(zone: string, at: string | number): string {
   let f = clocks.get(zone); if (!f) { try { f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { f = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }); } clocks.set(zone, f); }
   return f.format(new Date(at));
 }
+const hourIn = (zone: string, at: string) => { const o = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const; try { return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(new Date(at)); } catch { return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }).format(new Date(at)); } };
 const between = (day: string, from: string, to: string) => day >= from && day <= to;
 /** The line an item makes on a day, or null when it isn't on it. */
 function momentOf(i: Item, day: string, zone: string): MomentLike & Any | null {
@@ -26,7 +27,9 @@ function momentOf(i: Item, day: string, zone: string): MomentLike & Any | null {
   if (!i.starts) return null;
   // (ending at midnight isn't being on the next day)
   const first = dayIn(zone, i.starts), last = i.ends && Date.parse(i.ends) > Date.parse(i.starts) ? dayIn(zone, Date.parse(i.ends) - 1) : first;
-  return between(day, first, last) ? line({ at: i.starts, until: i.ends }) : null;
+  if (!between(day, first, last)) return null; if (day === first) return line({ at: i.starts, until: i.ends });
+  // (it began on an earlier day: as core has it, no time of its own here, only when it ends)
+  return line({ slot: 'all-day', at: i.starts, until: i.ends, ...(day === dayIn(zone, i.ends!) ? { detail: `Until ${hourIn(zone, i.ends!)}` } : {}) });
 }
 const dueOf = (i: Item | undefined) => i?.type === 'task' && !i.data.done || i?.type === 'money' && !i.data.paid ? i.data.due : undefined, stillDue = (c: Now) => !!c.item && !!dueOf(c.item) && dueOf(c.item) === dueOf(c.was);
 const repeats = (i: Item | null | undefined) => !!i && 'repeat' in i.data && !!i.data.repeat;

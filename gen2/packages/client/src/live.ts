@@ -9,13 +9,15 @@ export interface LiveDeps {
 }
 export const POLL = 60e3, QUIET = 90e3;
 export function live(d: LiveDeps) {
-  let ws: WebSocket | null = null, tries = 0, timer: ReturnType<typeof setTimeout> | undefined, poll: ReturnType<typeof setInterval> | undefined, beat: ReturnType<typeof setInterval> | undefined, last = 0, been = false;
+  let ws: WebSocket | null = null, tries = 0, timer: ReturnType<typeof setTimeout> | undefined, poll: ReturnType<typeof setInterval> | undefined, beat: ReturnType<typeof setInterval> | undefined, last = 0;
   const drop = () => { clearInterval(beat); const w = ws; ws = null; if (w) { w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch { /* never opened */ } } };
   function lost() { drop(); if (!d.wanted()) return; clearTimeout(timer); timer = setTimeout(start, Math.min(60e3, 1000 * 2 ** Math.min(tries++, 6)) * (.5 + Math.random() / 2)); poll ??= setInterval(() => { if (d.wanted()) d.catchUp(); }, POLL); }
   function start() {
     clearTimeout(timer); if (ws || !d.wanted()) return;
     let w: WebSocket; try { w = d.open(); } catch { return lost(); } ws = w; last = Date.now();
-    w.onopen = () => { tries = 0; last = Date.now(); clearInterval(poll); poll = undefined; d.opened?.(); if (been) d.catchUp(); been = true;
+    w.onopen = () => { tries = 0; last = Date.now(); clearInterval(poll); poll = undefined; d.opened?.();
+      // (the first time too: what's on the screen was asked for before this could hear of a change, this device's own among them)
+      d.catchUp();
       // (a network that has gone quietly never says so: ask, and give up on it when nothing comes back)
       beat = setInterval(() => { if (Date.now() - last > QUIET) return lost(); try { w.send('ping'); } catch { lost(); } }, QUIET / 3); };
     w.onmessage = (e) => { last = Date.now(); if (typeof e.data !== 'string' || e.data === 'pong') return; try { d.heard(JSON.parse(e.data) as LiveNote); } catch { /* not a note */ } };

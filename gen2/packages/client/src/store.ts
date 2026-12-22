@@ -119,6 +119,8 @@ export function store(d: StoreDeps) {
   let toDisk: Map<string, Now> | null = null;
   function settled(all: Map<string, Now>) {
     commits++; for (const e of entries.values()) if (e.raw.peek() !== undefined) e.raw.value = overlay(e.name, e.ask as object, e.raw.peek(), all);
+    // (what wasn't there may be now: it was asked for before core had it)
+    for (const e of entries.values()) if (e.users && e.error.peek()?.code === 'not_found' && [...all].some(([id, c]) => c.item && e.key.includes(id))) void load(e, true);
     if (toDisk) { for (const [k, v] of all) toDisk.set(k, v); return; }
     toDisk = new Map(all); const mine = life;
     later(() => { const some = toDisk ?? new Map(); toDisk = null; if (mine === life) void tidy(some).catch(() => {}); }, 1500);

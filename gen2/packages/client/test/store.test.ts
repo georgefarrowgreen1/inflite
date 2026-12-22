@@ -129,3 +129,9 @@ test('asking again is never lost: not while the last answer’s being put away, 
   // (the connection comes back as the one that was waiting for it gives up)
   let asked = 0; server.refuse = (n) => n === 'items.list' && !asked++ ? new CallFailed('offline') : undefined; server.hold = held(); void l.refresh(); await rest(); server.there(i, { title: 'Tea' }); const next = l.refresh(); server.hold = null; free(); await next; assert.equal(says(), 'Tea'); assert.equal(l.error.value, null);
 });
+test('what wasn’t there when its own screen asked is asked for again once it’s been sent', async () => {
+  const server = core(), db = memoryDb(), open = { yes: true }, { t } = await signed(server, db, { reachable: () => open.yes }); open.yes = false; server.net = 'down'; const { id } = t.items.make(dinner); await until(async () => (await db.all('queue')).length === 1); await t.flush();
+  // (the page is loaded again: its screen asks before the change has gone)
+  const again = browser(server, db).tab(); await again.start(); server.net = 'up'; const r = again.route('items.get', { params: { id } }), stop = r.use(); await until(() => r.error.value?.code === 'not_found');
+  await again.flush(); await until(() => !r.error.value && r.data.value?.item.title === 'Dinner'); stop();
+});

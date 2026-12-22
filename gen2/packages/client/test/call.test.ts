@@ -22,11 +22,11 @@ test('an error keeps what came with it, and one that isn’t ours never shows it
 test('ids are the contract’s, and don’t meet', () => { assert.match(newId('event'), /^[a-z]+_[0-9a-hjkmnp-tv-z]{20}$/); assert.equal(new Set(Array.from({ length: 500 }, () => newId('event'))).size, 500); });
 test('an open stream means InFlite can be reached, even the first time', () => {
   const w: { onopen?: () => void; close(): void } = { close() {} }, said: string[] = [], l = live({ open: () => w as never, heard() {}, catchUp: () => { said.push('catch up'); }, opened: () => { said.push('open'); }, wanted: () => true });
-  l.start(); w.onopen!(); assert.deepEqual(said, ['open']); l.stop();
+  l.start(); w.onopen!(); assert.deepEqual(said, ['open', 'catch up'], 'and what changed before it was open is looked for'); l.stop();
 });
 test('the stream says what changed, and catches up after a gap', async (t) => {
   t.mock.method(Math, 'random', () => 0); const made: { onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: () => void; close(): void; send(): void; readyState: number }[] = [], heard: unknown[] = []; let caught = 0, wanted = true;
   const l = live({ open: () => { const w = { close() {}, send() {}, readyState: 1 }; made.push(w); return w as never; }, heard: (n) => { heard.push(n); }, catchUp: () => { caught++; }, wanted: () => wanted });
-  l.start(); l.start(); assert.equal(made.length, 1); made[0]!.onopen!(); assert.equal(caught, 0); made[0]!.onmessage!({ data: 'pong' }); made[0]!.onmessage!({ data: '{"t":"changed","kind":"items","space":"me"}' }); assert.equal(heard.length, 1);
-  made[0]!.onclose!(); await until(() => made.length === 2); made[1]!.onopen!(); assert.equal(caught, 1, 'anything may have been missed'); l.stop(); wanted = false; l.start(); await rest(); assert.equal(made.length, 2);
+  l.start(); l.start(); assert.equal(made.length, 1); made[0]!.onopen!(); assert.equal(caught, 1); made[0]!.onmessage!({ data: 'pong' }); made[0]!.onmessage!({ data: '{"t":"changed","kind":"items","space":"me"}' }); assert.equal(heard.length, 1);
+  made[0]!.onclose!(); await until(() => made.length === 2); made[1]!.onopen!(); assert.equal(caught, 2, 'anything may have been missed'); l.stop(); wanted = false; l.start(); await rest(); assert.equal(made.length, 2);
 });
