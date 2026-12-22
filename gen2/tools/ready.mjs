@@ -44,7 +44,8 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       const need = S[s].secrets?.required ?? []; if (!need.length && s !== 'live') continue;
       const r = await run(site, s, ['secret', 'list', '--format', 'json']), had = r.ok ? jsonIn(r.out)?.map((x) => x.name) : notThere(r) ? [] : null;
       if (!had) { say('unsure', `The secrets of ${s}.`); continue; }
-      for (const n of need) had.includes(n) ? say('done', `${n} is set for ${s}.`) : say('release', `${n} isn’t set for ${s}.`, `In services/${s}: npx wrangler secret put ${n}${env}`);
+      // (staging's GEN2_KEY is shared with what stands in for the first generation there, so one made for a single service opens nothing)
+      for (const n of need) had.includes(n) ? say('done', `${n} is set for ${s}.`) : say('release', `${n} isn’t set for ${s}.`, n === 'GEN2_KEY' && site.env === 'next' ? 'node tools/practice.mjs send --env next says how to give it to everything that shares it.' : `In services/${s}: npx wrangler secret put ${n}${env}`);
       if (s === 'live') {
         const pair = (a, b, does) => { const n = [a, b].filter((x) => had.includes(x)); n.length === 2 ? say('done', `${does} is set up.`) : say('later', n.length ? `${does} is only half set up: ${n[0] === a ? b : a} isn’t set.` : `${does} isn’t set up.`, `In services/live: npx wrangler secret put ${a}${env}, then ${b}`); };
         for (const [k, name] of Object.entries(PAIRS)) pair(`${k}_ID`, `${k}_SECRET`, `Connecting to ${name}`);
