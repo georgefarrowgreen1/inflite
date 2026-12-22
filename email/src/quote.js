@@ -4,6 +4,8 @@
 // <blockquote type="cite">, without Mail's inline pictures). A quote Mail on its own saved with a draft ({ header, html,
 // text, forward }) is used as it is.
 
+import { tagEnds } from "./tags.js";
+
 const MODES = new Set(["reply", "all", "forward"]);
 const ID_RE = /^[\w-]{1,64}$/;
 const LEGACY_MESSAGE = '<div style="font-family:-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45;color:#1c1c1e">';
@@ -202,13 +204,32 @@ const decode = (s) =>
 // what was read: its text with "<" and ">" escaped, so every "<" that goes out starts a tag made here.
 // (a tag cut short by another "<", or by the end, is left out, as a browser leaves out one the end cuts short; and no
 // reading runs back over the string)
-const TOKEN = /<!--[\s\S]*?(?:--!?>|$)|<![^>]*>?|<\?[^>]*>?|<(\/?)([a-zA-Z][^\s\/><]*)((?:[^><"']|"[^"]*"|'[^']*')*)>|<\/?[a-zA-Z][^<>]*(?=<|$)/g;
+const NOT_A_TAG = /<!--[\s\S]*?(?:--!?>|$)|<![^>]*>?|<\?[^>]*>?/y;
+// (next(at): the first of them at or after at, as { index, to, name, close, attrs }, its name undefined for one that's left
+// out; or null)
+function pieces(html) {
+  const end = tagEnds(html), opens = /<(\/?)([a-zA-Z][^\s\/><]*)/y, cut = /[^<>]*/y;
+  return (at) => {
+    for (let i = html.indexOf("<", at); i !== -1; i = html.indexOf("<", i + 1)) {
+      NOT_A_TAG.lastIndex = opens.lastIndex = i;
+      if (NOT_A_TAG.exec(html)) return { index: i, to: NOT_A_TAG.lastIndex };
+      const m = opens.exec(html);
+      if (!m) continue;
+      const from = opens.lastIndex, to = end(from);
+      if (to !== -1) return { index: i, to: to + 1, name: m[2].toLowerCase(), close: !!m[1], attrs: html.slice(from, to) };
+      cut.lastIndex = from;
+      cut.exec(html);
+      if (html[cut.lastIndex] !== ">") return { index: i, to: cut.lastIndex };
+    }
+    return null;
+  };
+}
 // (the elements dropped with all inside them: until their end tag, or the end)
 const skipTo = (html, name, from) => {
-  const re = new RegExp(`</${name}(?=[\\s/>])[^>]*>`, "ig");
+  const re = new RegExp(`</${name}(?=[\\s/>])`, "ig");
   re.lastIndex = from;
-  const m = re.exec(html);
-  return m ? m.index + m[0].length : html.length;
+  const to = re.exec(html) ? html.indexOf(">", re.lastIndex) : -1;
+  return to < 0 ? html.length : to + 1;
 };
 // (an attribute kept only when it can't run anything: no on…= handlers, no javascript: or vbscript: address, however
 // it's spelt with entities, tabs or line breaks; no style that runs script)
@@ -244,25 +265,23 @@ function attrsOut(raw) {
 // Walks html: for each element in drop, skips it and all inside it; calls on(token) for everything else. Inside a
 // raw-text element kept (style), its text comes as { text, raw: true }.
 function walk(html, drop, on) {
-  const re = new RegExp(TOKEN.source, "g");
+  const next = pieces(html);
   let at = 0;
   while (at < html.length) {
-    re.lastIndex = at;
-    const m = re.exec(html);
+    const m = next(at);
     if (!m) {
       on({ text: html.slice(at) });
       break;
     }
     if (m.index > at) on({ text: html.slice(at, m.index) });
-    at = m.index + m[0].length;
-    if (!m[2]) continue; // (a comment, a doctype, a processing instruction, a tag cut short: left out)
-    const name = m[2].toLowerCase();
-    const end = !!m[1];
+    at = m.to;
+    if (!m.name) continue; // (a comment, a doctype, a processing instruction, a tag cut short: left out)
+    const { name, close: end } = m;
     if (!end && drop.has(name)) {
       at = skipTo(html, name, at);
       continue;
     }
-    on({ name, end, attrs: m[3] });
+    on({ name, end, attrs: m.attrs });
     if (!end && name === "style") {
       const close = /<\/style(?=[\s/>])/gi;
       close.lastIndex = at;
@@ -295,8 +314,12 @@ const TAG_DROP = new Set(["embed", "html", "body", "meta", "link", "base", "fram
 const TAG_OK = /^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)?$/;
 export function bodyInner(html) {
   let s = String(html || "");
-  const body = /<body\b[^>]*>([\s\S]*?)(<\/body\s*>|$)/i.exec(s);
-  if (body) s = body[1];
+  const open = /<body\b/i.exec(s), from = open ? s.indexOf(">", open.index) + 1 : 0;
+  if (from) {
+    s = s.slice(from);
+    const close = /<\/body\s*>/i.exec(s);
+    if (close) s = s.slice(0, close.index);
+  }
   let out = "";
   walk(s, BODY_DROP, (t) => {
     if (t.text !== undefined) out += t.raw ? t.text.replace(/</g, "&lt;") : t.text.replace(/</g, "&lt;").replace(/>/g, "&gt;");

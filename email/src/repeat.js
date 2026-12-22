@@ -132,6 +132,9 @@ export function expand(r, { wall, zone, from = -Infinity, to = Infinity, ex = []
   }
   for (let p = p0; r.freq && p < p0 + 4000 && !done; p++) {
     let days = [];
+    // (a period that starts after the last day wanted, and so every one after it: there's no more to look for)
+    const k = m0 - 1 + p * r.interval, starts = r.freq === "DAILY" ? first + p * r.interval : r.freq === "WEEKLY" ? first - 6 + p * 7 * r.interval : r.freq === "MONTHLY" ? dn(y0 + Math.floor(k / 12), (k % 12) + 1, 1) : dn(y0 + p * r.interval, 1, 1);
+    if (starts > lastPossibleDay) break;
     if (r.freq === "DAILY") {
       const d = first + p * r.interval;
       const md = r.bymonthday.length ? monthDays({ ...r, byday: [], bysetpos: [] }, ymd(d).y, ymd(d).mo, 0) : null;
@@ -141,7 +144,7 @@ export function expand(r, { wall, zone, from = -Infinity, to = Infinity, ex = []
       const wds = r.byday.length ? r.byday.map((b) => b.wd) : [wdOf(first)];
       days = setpos([...new Set(wds.map((w) => ws + ((w - r.wkst + 7) % 7)))].sort((a, b) => a - b).filter(okMonth), r.bysetpos);
     } else if (r.freq === "MONTHLY") {
-      const k = m0 - 1 + p * r.interval, y = y0 + Math.floor(k / 12), mo = (k % 12) + 1;
+      const y = y0 + Math.floor(k / 12), mo = (k % 12) + 1;
       if (!r.bymonth.length || r.bymonth.includes(mo)) days = monthDays(r, y, mo, d0);
     } else {
       const y = y0 + p * r.interval;
