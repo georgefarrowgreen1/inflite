@@ -2,7 +2,7 @@
 // would, asked of the front door as any program would ask it. Only joining needs a browser: that's where a passkey is.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Access, AnswerOf, Connection, ErrorBody, LiveNote, RouteName } from '@inflite/contract'; import type { Browser } from 'playwright'; import type { z } from 'zod'; import { Response as Said } from 'miniflare';
-import { launch } from '../../tools/browser.mjs'; import { device, join } from './people.ts'; import { services, stack, type Stack } from './stack.ts';
+import { launch } from '../../tools/browser.mjs'; import { SERVICES } from '../../tools/cloud.mjs'; import { device, join } from './people.ts'; import { services, stack, type Stack } from './stack.ts';
 
 type Failed = z.infer<typeof ErrorBody>; interface Asked { method?: string; body?: unknown; headers?: Record<string, string> }
 /** Someone, or something of theirs, asking: the answer, or a test that fails saying what was said instead. */
@@ -44,8 +44,8 @@ async function listen(p: Caller): Promise<Socket> {
 const titles = async (p: Caller) => (await p.ok('day.get', today)).days.flatMap((d) => d.moments.map((m) => m.title));
 const changed = (kind: string, space: string) => (n: LiveNote) => n.t === 'changed' && n.kind === kind && n.space === space;
 
-test('six Workers are up, without the first generation, and only one has an address', async () => {
-  assert.equal(services.length, 6); const r = await fetch(`${s.url}/`); assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+test('every Worker a release sends is up, without the first generation, and only one has an address', async () => {
+  assert.deepEqual([...services].sort(), [...SERVICES].sort()); const r = await fetch(`${s.url}/`); assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy') ?? '', /default-src 'none'/);
   const nobody = caller({}); assert.deepEqual(await nobody.no('/v2/me'), [401, 'signed_out']); assert.deepEqual(await nobody.no('/v2/invites', { method: 'POST', body: { role: 'member' } }), [401, 'signed_out']); assert.equal((await nobody.ask('/internal/resolve', { method: 'POST', body: {} })).status, 404); assert.equal((await nobody.ask('/api/fitness/me')).status, 401);
 });
 test('the first person joins with a passkey; being the owner isn’t something anyone can ask for', { timeout: 60_000 }, async () => {
