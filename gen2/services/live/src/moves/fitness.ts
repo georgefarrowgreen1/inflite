@@ -3,4 +3,8 @@
 import { notYet } from '@inflite/server';
 import type { Mover } from '../moving.ts';
 
-export const fitness: Mover = { parts: [{ id: 'gen1-fitness', name: 'Fitness' }], go: notYet, back: notYet };
+/** Everything that brings a ride, stopped while they're copied: one that came to both sides meanwhile would be two. */
+export const STOPS = ['gen1-fitness', 'strava', 'garmin', 'wahoo', 'apple-health'] as const;
+/** What the older one goes on telling them unless it's asked not to: today's session, from the plan as it was there. */
+export const TOLD = { fitness: { morning: false } } as const;
+export const fitness: Mover = { parts: [{ id: 'activities', name: 'Activities' }, { id: 'files', name: 'Files' }, { id: 'plan', name: 'Plan and numbers' }, { id: 'route', name: 'Planned route' }, { id: 'outings', name: 'Outings' }], go: notYet, back: notYet };

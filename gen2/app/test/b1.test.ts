@@ -47,7 +47,8 @@ test('coming back from a service says what happened there', () => {
 });
 test('a rule says what each way of setting it does, and that its twin is off', () => {
   for (const id of ['ride-weather', 'bookings', 'bills', 'leave', 'birthdays']) assert.equal(new Set(g.MODES.map((m) => g.modeSaid({ id, mode: m.value } as never))).size, 3, id);
-  assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on/);
+  assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on.*only moved once/);
+  for (const [mode, says] of [['do', /has been turned off/], ['suggest', /has been turned off/], ['quiet', /If you turn this one on/]] as const) { const s = g.twinSaid({ id: 'usual-ride', mode } as never, true)!; assert.match(s, says); assert.match(s, /so that a ride’s only added once\.$/); }
 });
 test('a code for a camera', () => {
   // (every length was read back by a reader of someone else's making when this was written: these are what it read)
