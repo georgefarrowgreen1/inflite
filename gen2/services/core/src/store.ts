@@ -10,7 +10,7 @@ import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
 import { wordsInside } from './inside.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
-import { swapped, taken } from './stored.ts';
+import { known, swapped, taken } from './stored.ts';
 import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
@@ -95,8 +95,8 @@ export interface Write {
   push?: boolean;
 }
 export class Stale extends Error {}
-/** Sources that are InFlite's own, with nobody to tell: made here, found in mail, read from a statement. */
-const HERE = new Set(['inflite', 'mail', 'statement']);
+/** Sources that are InFlite's own, with nobody to tell: made here, found in mail, read from a statement or a file. */
+const HERE = new Set(['inflite', 'mail', 'statement', 'file']);
 const PART = 900_000;
 function* parts(all: { json: string }[]) { let lot: string[] = [], size = 0; for (const { json } of all) { const n = bytes(json); if (lot.length && (size + n > PART || lot.length >= 250)) { yield `[${lot.join()}]`; lot = []; size = 0; } lot.push(json); size += n; } if (lot.length) yield `[${lot.join()}]`; }
 /** Items an item's `data` names, so that a list can find its tasks and a folder its files. */
@@ -109,9 +109,10 @@ const COLS = ['id', 'type', 'title', 'space', 'owner', 'source', 'ref', 'sealed'
 const JCOLS = ['id', 'at', 'account', 'space', 'item', 'by', 'who', 'why', 'say', 'did', 'before', 'after', 'version', 'plan', 'undoes'] as const;
 const nest = (o: Record<string, unknown>, raw: Record<string, string | null>) => `{${[...Object.entries(o).filter(([k]) => !(k in raw)).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v ?? null)}`), ...Object.entries(raw).map(([k, v]) => `${JSON.stringify(k)}:${v ?? 'null'}`)].join()}}`;
 const DUE = 'json_extract(w.value, ';
-/** Makes every write in one go, and gives each row its seq. `also` runs in the same batch, after them. */
+const atOnce = async (db: D1Database, all: D1PreparedStatement[]) => { try { return await together(db, all); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: (items|came)\./.test(String((e as Error).message))) throw new Stale(); throw e; } };
+/** Makes every write in one go, and gives each row its seq. `also` runs in the same batch, after them, and may guard it as this does. */
 export async function commit(db: D1Database, writes: Write[], also: D1PreparedStatement[] = []): Promise<Map<string, number>> {
-  if (!writes.length) { if (also.length) await together(db, also); return new Map(); }
+  if (!writes.length) { if (also.length) await atOnce(db, [...also, db.prepare('DELETE FROM guard')]); return new Map(); }
   // each space's history moves on by as many places as it has news, all at once, and each write counts back from the end
   const count = new Map<string, number>(), place = (space: string) => { const n = (count.get(space) ?? 0) + 1; count.set(space, n); return n; };
   const left: { space: string; item: string; nth: number }[] = [], nth = writes.map(({ was, now }) => { if (was && was.space !== now.space) left.push({ space: was.space, item: was.id, nth: place(was.space) }); return place(now.space); });
@@ -140,9 +141,7 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   for (const part of parts(push.map(({ was, now }) => ({ json: nest({ id: newId('out'), account: now.owner, connector: now.source, item: now.id, did: now.deleted !== null ? 'removed' : now.ref === null ? 'made' : 'changed', version: now.version, at: now.updated }, { before: was && was.ref !== null ? JSON.stringify(was) : null }) }))))
     run(`INSERT INTO outbox (id, account, connector, item, did, before, version, due, at) SELECT ${['id', 'account', 'connector', 'item', 'did', 'before', 'version', 'at', 'at'].map((k) => `${DUE}'$.${k}')`).join(', ')} FROM json_each(?1) w WHERE true ON CONFLICT (item, connector) DO UPDATE SET version = excluded.version, due = excluded.due, tries = min(outbox.tries, 1), error = NULL`, part);
   all.push(...taken(db, writes), ...also); run('DELETE FROM guard');
-  let done: D1Result[];
-  try { done = await together(db, all); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: items\./.test(String((e as Error).message))) throw new Stale(); throw e; }
-  const seqs = new Map((done[1]!.results as { space: string; seq: number }[]).map((r) => [r.space, r.seq]));
+  const done = await atOnce(db, all), seqs = new Map((done[1]!.results as { space: string; seq: number }[]).map((r) => [r.space, r.seq]));
   writes.forEach((w, i) => { w.now.seq = seqs.get(w.now.space)! - count.get(w.now.space)! + nth[i]!; }); return seqs;
 }
 export function journalled(db: D1Database, entries: Entry[]): D1PreparedStatement[] {
@@ -243,7 +242,7 @@ export async function make(c: Ctx, input: SendItem, x: Extra = {}): Promise<Done
 export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promise<Done[]> {
   const named = inputs.flatMap((i) => i.id ? [i.id] : []); if (new Set(named).size !== named.length) throw new Refused('bad_request', 'Two of those have the same id.', { field: 'id' });
   for (let turn = 0; ; turn++) {
-    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [];
+    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [], also: D1PreparedStatement[] = [];
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
@@ -251,9 +250,10 @@ export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promis
         out.push({ item: toItem(old, c.actor), row: old, journal: await lastEntry(c.env.DB, old.id) ?? newId('jrn') }); continue;
       }
       const now = await drafted(c, input as Sent, x, here), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
+      if (now.type === 'document') { const d = dataOf<'document'>(now); if (d.kind === 'folder' && d.folder) also.push(...await fits(c, now, now)); }
       writes.push({ was: null, now, entry, push: now.ref === null }); out.push({ item: undefined as never, journal: entry.id, row: now });
     }
-    try { await commit(c.env.DB, writes); } catch (e) { if (e instanceof Stale && turn < 3) continue; if (e instanceof Stale) throw new Refused('busy'); throw e; }
+    try { await commit(c.env.DB, writes, also); } catch (e) { if (e instanceof Stale && turn < 3) continue; if (e instanceof Stale) throw new Refused('busy'); throw e; }
     for (const w of writes) c.touch(w.now.space, 'items', w.now.seq);
     return out.map((d) => ({ ...d, item: d.item ?? toItem(d.row, c.actor) }));
   }
@@ -320,7 +320,7 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
   if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); }
-  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) also.push(...await swapped(c, was, now)); if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
+  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) { await known(c.env, { item: was.id }); also.push(...await swapped(c, was, now)); } if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
@@ -352,20 +352,22 @@ export async function restore(c: Ctx, now: Row, was: Row, undoes: string | null)
   const entry = explain(c, 'changed', was, now, '', { say: `Put back ${quoted(toItem(now, c.actor))}` }, undoes);
   await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
-/** Lets go of a whole source, or of everything someone had: every item that matches is kept as InFlite's own, or emptied and gone. */
-export async function sweep(db: D1Database, o: { where: string; binds: unknown[]; keep: boolean; now: number; also?: D1PreparedStatement[] }): Promise<{ count: number; seqs: Map<string, number> }> {
+/** Lets go of a whole source, or of everything someone had: every item that matches is kept as InFlite's own, or emptied and gone.
+ *  `first` is done before any of it, while the rows still say where they're from, and `also` after. */
+export async function sweep(db: D1Database, o: { where: string; binds: unknown[]; keep: boolean; now: number; first?: D1PreparedStatement[]; also?: D1PreparedStatement[] }): Promise<{ count: number; seqs: Map<string, number> }> {
   const n = o.binds.length, which = `SELECT id FROM items WHERE ${o.where}`, run = (sql: string, ...more: unknown[]) => db.prepare(sql).bind(...o.binds, ...more), live = `${o.where} AND deleted IS NULL`;
   const blanks = JSON.stringify(Object.fromEntries(Object.entries(NOTHING).map(([k, v]) => [k, JSON.stringify(v)])));
-  const r = await together(db, [
+  const first = o.first ?? [], r = await together(db, [
+    ...first,
     !o.keep && run(`UPDATE journal SET before = NULL, after = NULL, why = NULL, say = 'Changed something from a service you’ve disconnected' WHERE item IN (${which})`),
     !o.keep && run(`DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE ${o.where})`), !o.keep && run(`DELETE FROM links WHERE item IN (${which})`),
     run(`INSERT INTO spaces_seq (space, seq) SELECT space, count(*) FROM items WHERE ${live} GROUP BY space ON CONFLICT (space) DO UPDATE SET seq = seq + excluded.seq RETURNING space, seq`),
-    // (what was removed already keeps its place, and only forgets)
-    run(`UPDATE items SET ref = NULL, mark = NULL${o.keep ? '' : `, title = '', links = '[]', data = json_extract(?${n + 1}, '$.' || type)`} WHERE ${o.where} AND deleted IS NOT NULL`, ...o.keep ? [] : [blanks]),
+    // (what was removed already keeps its place, and only forgets. Kept, it's InFlite's own as well: put back, it stays here)
+    run(`UPDATE items SET ref = NULL, mark = NULL${o.keep ? ", chip = NULL, readonly = 0, source = 'inflite'" : `, title = '', links = '[]', data = json_extract(?${n + 1}, '$.' || type)`} WHERE ${o.where} AND deleted IS NOT NULL`, ...o.keep ? [] : [blanks]),
     run(`UPDATE items SET ref = NULL, mark = NULL, chip = NULL, readonly = 0, version = version + 1, updated = CASE WHEN ?${n + 1} = 1 THEN updated ELSE ?${n + 2} END, seq = (SELECT s.seq FROM spaces_seq s WHERE s.space = items.space) - r.n + r.k,
       ${o.keep ? "source = 'inflite'" : `title = '', links = '[]', because = NULL, starts = NULL, ends = NULL, all_day = NULL, all_day_until = NULL, repeats = 0, deleted = ?${n + 2}, data = json_extract(?${n + 3}, '$.' || type)`}
       FROM (SELECT id, row_number() OVER (PARTITION BY space ORDER BY seq) AS k, count(*) OVER (PARTITION BY space) AS n FROM items WHERE ${live}) r WHERE items.id = r.id RETURNING items.id`, o.keep ? 1 : 0, o.now, ...o.keep ? [] : [blanks]),
     ...o.also ?? [],
   ]);
-  const at = o.keep ? 0 : 3; return { count: r[at + 2]!.results.length, seqs: new Map((r[at]!.results as { space: string; seq: number }[]).map((x) => [x.space, x.seq])) };
+  const at = first.length + (o.keep ? 0 : 3); return { count: r[at + 2]!.results.length, seqs: new Map((r[at]!.results as { space: string; seq: number }[]).map((x) => [x.space, x.seq])) };
 }
