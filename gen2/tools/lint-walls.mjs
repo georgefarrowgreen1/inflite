@@ -33,8 +33,8 @@ export const calls = {
 const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email' };
 /** …and another for its router, which only `routes` may ask. */
 const PRACTICE = 'inflite2-next-router';
-/** What a name says that a part must never use. The first generation's `unzip` believes the size a file claims, and a Worker has only so much room: packages/fit/src/unpack.ts opens everything instead. */
-const NEVER = { 'services/core': [/\bunzip\b/, 'use unpack from @inflite/fit/unpack.ts, which stops in time, and never unzip'] };
+/** Names a part must never use. The first generation's readers were made for one file of the person's own, in their browser: they've no limit on what comes out of a zip, or on how long a badly made file keeps them. A Worker is everyone's. */
+const NEVER = { 'services/core': [/\b(?:unzip|readAny|readFit|activityFrom(?:Fit|Gpx|Tcx)|workoutFrom(?:Fit|Zwo|Course))\b/, 'use unpack and then work from @inflite/fit, which stop in time, and never unzip, readAny or a reader of 1.0’s'] };
 /** Outside this folder, one thing: Mail reads messages with the first generation's own readers, so that both find the same things in them. */
 const SHARED = { 'services/mail': 'email/src/' };
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;

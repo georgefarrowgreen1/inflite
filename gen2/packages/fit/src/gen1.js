@@ -1,4 +1,4 @@
-// 1.0's sums, as one door. The files behind it are 1.0's own and aren't edited here; what each thing takes and gives is in gen1.d.ts.
+// 1.0's sums, as one door. The files behind it are 1.0's own (ride.js and geometry.js are parts of theirs) and aren't edited here; what each thing takes and gives is in gen1.d.ts.
 // Two of 1.0's names mean two things, so a few go by another here: each engine's `plan`, and the Lab's `intensity`, `efficiency`, `streak`.
 export * from './besttime.js';
 export * from './efforts.js';

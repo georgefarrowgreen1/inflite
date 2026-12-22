@@ -29,7 +29,8 @@ export interface Thresholds { ftp?: number; lthr?: number; maxHr?: number; /** s
 
 /* ---- fit.js: the FIT format ---- */
 export type FitMessage = { [field: string]: number | string | number[] | null | undefined };
-export type FitName = 'fileId' | 'deviceInfo' | 'event' | 'record' | 'lap' | 'session' | 'activity' | 'workout' | 'workoutStep';
+/** `course` and `coursePoint` are named for route files, and fit.js can't write them until 2.4-11 gives it their fields. */
+export type FitName = 'fileId' | 'deviceInfo' | 'event' | 'record' | 'lap' | 'session' | 'activity' | 'workout' | 'workoutStep' | 'course' | 'coursePoint';
 export const FIT_EPOCH: number;
 export const FILE: { activity: number; workout: number; course: number };
 export const SPORT: { generic: number; running: number; cycling: number; fitnessEquipment: number; swimming: number; training: number; walking: number; rowing: number; hiking: number; eBiking: number };
@@ -44,6 +45,7 @@ export function readFit(input: Uint8Array | ArrayBuffer): { messages: { [N in Fi
 export function writeFit(messages: Iterable<readonly [FitName, FitMessage]>): Uint8Array<ArrayBuffer>;
 
 /* ---- formats.js: files in and out. Each reader throws an Error that says what's wrong in words ---- */
+// The three that read a recording believe what's in it, and one made badly can keep them for ever. On a server they're reached only through `work` (figures.ts), which looks first (sound.ts).
 /** One for each part of a multisport file. Throws an Error with `workout: true` when it's a workout, not a ride. */
 export function activityFromFit(bytes: Uint8Array | ArrayBuffer, file?: string): Activity[];
 export function activityFromGpx(text: string, file?: string): Activity;
@@ -66,7 +68,7 @@ export function ergFromWorkout(w: Workout, ftp: number): string;
 export function mrcFromWorkout(w: Workout): string;
 /** Wahoo's .plan. */
 export function planFromWorkout(w: Workout): string;
-/** Any of them by its name and first bytes, zips too. For one file of the person's own, in the app: it opens a zip with no limit on its size, so core uses `unpack`. */
+/** Any of them by its name and first bytes, zips too. For one file of the person's own, in the app: it opens a zip with no limit on its size, so core uses `unpack`, then `work`. */
 export function readAny(name: string, bytes: Uint8Array | ArrayBuffer): Promise<{ activities: Activity[]; workouts: Workout[]; skipped?: string[] }>;
 export type ZipEntry = { name: string; data: Uint8Array | string } | { name: string; blob: Blob; crc: number; size: number };
 export function zip(files: readonly { name: string; data: Uint8Array | string }[]): Uint8Array<ArrayBuffer>;

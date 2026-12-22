@@ -2,6 +2,7 @@
 import type { Sum } from './gen1.js';
 import type { How, Sport } from './load.ts';
 import type { Used } from './numbers.ts';
+import { soundFit, soundText } from './sound.ts';
 import type { Streams } from './streams.ts';
 
 /** Which version of the sums these are. One more, and core works every activity out again from its streams, a few at a time. */
@@ -18,4 +19,8 @@ export interface Worked { /** ms */ start: number; sport: Sport; /** the file di
   /** how many samples were left out, after a jump of more than a day */ cut?: number }
 
 /** One for each activity in it: a triathlon's file has several. `sport` when it's known already, and `numbers` those in force when it began. Throws an Error in words for the person when it can't be read. */
-export function work(_file: RideFile, _sport: Sport | null, _numbers: (start: number) => Used): Worked[] { throw new Error('not yet'); }
+export function work(file: RideFile, _sport: Sport | null, _numbers: (start: number) => Used): Worked[] {
+  // (before any of 1.0's readers, always: they've no limits of their own, and this is where anyone's file comes in)
+  if (file.kind === 'fit') soundFit(file.bytes); else if (file.kind !== 'streams') soundText(file.text);
+  throw new Error('not yet');
+}
