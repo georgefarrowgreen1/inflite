@@ -29,7 +29,7 @@ export const access = {
       ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
       ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
-      ...(me.gen1 && !me.gen1_made ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
+      ...(me.gen1 && !me.gen1_made && !me.gen1_gone ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
     ];
     return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: held.map((r) => ({ id: r.id, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
   },
@@ -69,7 +69,7 @@ export const access = {
 };
 /** Only once there's a passkey that signs in here by itself, or they'd be shutting themselves out. */
 async function shutOlder(c: C<'access.older'> | C<'access.end'>, shut: boolean) {
-  if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found'); const db = c.env.DB, a = await accountOf(db, c.actor.account), now = c.now.getTime(); if (!a.gen1 || a.gen1_made) throw new Refused('not_found', 'This account isn’t joined to the older InFlite.');
+  if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found'); const db = c.env.DB, a = await accountOf(db, c.actor.account), now = c.now.getTime(); if (!a.gen1 || a.gen1_made || a.gen1_gone) throw new Refused('not_found', 'This account isn’t joined to the older InFlite.');
   if (shut && !await sure(db, [
     must(db, 'SELECT 1 FROM passkeys WHERE account = ?1 AND rp = ?2', a.id, c.env.RP_ID), db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE account = ? AND rp = ?').bind(a.id, c.env.RP_ID),
     noted(db, a.id, 'Shut the way in from the older InFlite', c.place, now),
@@ -81,7 +81,7 @@ async function shutOlder(c: C<'access.older'> | C<'access.end'>, shut: boolean) 
 async function onlyThis(c: C<'access.notme'>) {
   const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), here = await db.prepare('SELECT * FROM sessions WHERE id = ? AND account = ?').bind(c.actor.access, a.id).first<Session>(); if (!here) throw new Refused('signed_out');
   const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare(`SELECT w.id, w.kind, w.whose, w.created, a.name, NOT ${OPENS} AS left FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' AND a.gone IS NULL WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created`).bind(a.id).all<Lock>();
-  const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made, shut = linked && used?.rp === c.env.RP_ID;
+  const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made && !a.gen1_gone, shut = linked && used?.rp === c.env.RP_ID;
   const bad = sure ? own.filter((p) => p !== used) : []; if (bad.length && used!.rp !== c.env.RP_ID && !linked) throw new Refused('confirm');
   // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays. But nobody may have that
   //  passkey any more, so it never counts as something that opens it)
