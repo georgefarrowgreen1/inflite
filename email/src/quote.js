@@ -78,8 +78,9 @@ export function withQuote(words, quote, authoredHtml, renderQuote = legacyQuote)
 
 // The page's helpers (app.js linkify, textToHtml, htmlToText, bodyInner), here without a DOM (a Worker has none).
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// (an address is looked for only where one can begin, and is no longer than one can be: a long run of letters is read once)
 export function linkify(escaped) {
-  return escaped.replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, (all, url, mail) =>
+  return escaped.replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g, (all, url, mail) =>
     url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>` : `<a href="mailto:${mail}">${mail}</a>`
   );
 }

@@ -325,9 +325,13 @@ export function reservationsIn(roots) {
     for (const k in v) index(v[k], d + 1);
   };
   roots.forEach((r) => index(r, 0));
-  // (a copy with each bare {"@id"} put in its node's place, cycles cut)
+  // (a copy with each bare {"@id"} put in its node's place, cycles cut, ten levels and 20,000 parts at most from one
+  // email: nodes that all name each other would otherwise be copied without end)
+  let left = 20000;
   const resolve = (v, d, seen) => {
-    if (!v || typeof v !== "object" || d > 10) return v;
+    if (--left < 0) return null;
+    if (!v || typeof v !== "object") return v;
+    if (d > 10) return null;
     if (Array.isArray(v)) return v.slice(0, 40).map((x) => resolve(x, d + 1, seen));
     if (typeof v["@id"] === "string" && Object.keys(v).length === 1 && ids.has(v["@id"])) v = ids.get(v["@id"]);
     if (seen.has(v)) return null;

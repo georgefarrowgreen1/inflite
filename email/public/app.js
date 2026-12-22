@@ -22,9 +22,9 @@ import { b64url, flightScene, GATE, MAIL_PAGE, VERIFIER_KEY } from "./app/login.
 // ---------------------------------------------------------------------------
 
 // Mail's build, shown in the profile menu (raised with each release)
-const BUILD = "2.34.1";
+const BUILD = "2.34.2";
 // (what's new in it, said once it's in)
-const NEWS = "In InFlite, Mail has one Inbox for every address, with People and Updates under it, and Later, Done, Sent and Trash as tabs beside it. Drafts sit under Sent, and previews no longer show a sender’s stylesheet.";
+const NEWS = "Mail reads an email’s booking details within a set limit, and lays out very long unbroken text at once, so one odd message can’t hold up the rest.";
 function fromHubUnsent(e) {
   if (!EMBED || !hubHeard || e.source !== window.parent || e.origin !== HUB) return false;
   const d = e.data;
