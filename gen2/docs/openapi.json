@@ -2691,6 +2691,30 @@
           "maxLength": 43,
           "pattern": "^[A-Za-z0-9_-]*$"
          },
+         "helper": {
+          "type": "string",
+          "maxLength": 320
+         },
+         "instead": {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string",
+            "maxLength": 60
+           },
+           "secret": {
+            "type": "string",
+            "maxLength": 200
+           },
+           "wrong": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "id",
+           "secret"
+          ]
+         },
          "proof": {
           "type": "string",
           "maxLength": 200
@@ -2826,6 +2850,9 @@
            "maxLength": 200000,
            "pattern": "^[A-Za-z0-9_-]*$"
           },
+          "by": {
+           "type": "string"
+          },
           "from": {
            "type": "string",
            "format": "date-time",
@@ -2835,6 +2862,41 @@
            "type": "string",
            "format": "date-time",
            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "whose": {
+           "type": "object",
+           "properties": {
+            "account": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "name": {
+             "type": "string"
+            },
+            "email": {
+             "type": [
+              "string",
+              "null"
+             ]
+            },
+            "joined": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "spaces": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           },
+           "required": [
+            "account",
+            "name",
+            "email",
+            "joined"
+           ]
           },
           "wrap": {
            "$ref": "#/components/schemas/Wrap"
@@ -2901,6 +2963,9 @@
               "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
              },
              "name": {
+              "type": "string"
+             },
+             "was": {
               "type": "string"
              },
              "email": {
@@ -3705,6 +3770,10 @@
           },
           "trusted": {
            "type": "string"
+          },
+          "recovery": {
+           "type": "boolean",
+           "const": true
           },
           "older": {
            "type": "string",
@@ -6690,6 +6759,12 @@
              "type": "null"
             }
            ]
+          },
+          "left": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
           }
          },
          "required": [
@@ -8293,6 +8368,30 @@
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
           },
+          "passed": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "title": {
+              "type": "string"
+             },
+             "days": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "format": "date",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+             }
+            },
+            "required": [
+             "title",
+             "days"
+            ]
+           }
+          },
           "skipped": {
            "default": 0,
            "type": "integer",
@@ -8311,6 +8410,7 @@
           "last",
           "sample",
           "matched",
+          "passed",
           "skipped"
          ]
         }
@@ -10644,6 +10744,10 @@
       "type": "string",
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "account": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
      },
      "here": {
       "default": false,

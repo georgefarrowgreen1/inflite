@@ -11,9 +11,9 @@ import { glyphOf, hrefOf } from '../parts/kinds.ts';
 import { Me } from '../parts/me.tsx';
 import { useNow } from '../parts/now.ts';
 import { PlacePick } from '../parts/pick.tsx';
-import { LEVELS, RAINS, SPEEDS, TEMPS, airSays, airWord, asOf, chartOf, dampWord, far, glyphFor, modelsSay, moonOn, near, seenWord, soonChart, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, sureWord, tableOf, trendWord, unitsFrom, uvSays, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type ChartOf, type Day, type Fcast, type Spot, type Units, type What } from '../parts/sky.ts';
+import { LEVELS, RAINS, SPEEDS, TEMPS, airSays, airWord, asOf, chartOf, dampWord, far, glyphFor, lower, modelsSay, moonOn, near, radarSays, seenWord, soonChart, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, sureWord, tableOf, trendWord, unitsFrom, uvSays, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type ChartOf, type Day, type Fcast, type Spot, type Units, type What } from '../parts/sky.ts';
 import { Failed, Gone, Older } from '../parts/state.tsx';
-import { rainMap } from '../parts/rain-map.ts';
+import { rainMap, seen } from '../parts/rain-map.ts';
 import { useSpaces } from '../parts/where.tsx';
 import { LOCALE, addDays, ago, cap, dayAt, dayName, dayShort, isDay, lengthName, listOf, timeAt } from '../parts/words.ts';
 import { changeYou } from '../parts/you.tsx';
@@ -106,12 +106,12 @@ function Whole({ query }: ScreenProps) {
     foot={signedIn ? <div><Label end={<Button kind="plain" onClick={() => set('places')}>Find a place</Button>}>Your places</Label>{kept.all.length ? <Places all={kept.all} here={f} /> : <Text size={2} tone="mut">None yet. Find somewhere, then save it from the menu at the top.</Text>}</div> : state.value === 'out' && <Card title="Keep your places" actions={<Button href="/signin">Sign in</Button>}>Sign in to save places and to see the weather beside your day.</Card>} />{sheets}</>;
 }
 function Body({ f, of, spot, today, now, top, foot }: { f: Fcast; of: Read<Fcast>; spot: Spot | null; today: string; now: number; top: ComponentChildren; foot: ComponentChildren }) {
-  const u = units.value, soon = soonSays(f.soon, now), sure = sureSays(f.days, today, u), d = f.days[0], warm = f.hours.slice(0, 24);
+  const u = units.value, soon = soonSays(f.soon, now), sure = sureSays(f.days, today, u), d = f.days[0], warm = f.hours.slice(0, 24), radar = radarSays(f, seen.value, now);
   if (!f.hours.length || !d) return <Stack><Empty title="This forecast has run out" action={<Button onClick={() => { void of.refresh(); }}>Try again</Button>}>{online.value ? 'Nothing newer came. Try again in a minute.' : 'It was kept a while ago, and all of it has passed. Connect to get a new one.'}</Empty>{foot}</Stack>;
   return <Beside side={<><More f={f} today={today} />{sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>}{foot}<Text size={1} tone="mut">{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text></>}>
     {of.error && of.error.code !== 'offline' && <Older of={of} />}{top}<Warnings f={f} now={now} retry={() => { void of.refresh(); }} />
-    <Outlook glyph={glyphFor(f.now.sky)} value={warmth(f.now.temp, u)} label={`${f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{f.say}</Outlook>
-    {soon?.falls && <Card title={soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
+    <Outlook glyph={glyphFor(radar?.sky ?? f.now.sky)} value={warmth(f.now.temp, u)} label={`${radar?.label ?? f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[radar && f.say && `The forecast: ${f.say}`, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{radar?.say ?? f.say}</Outlook>
+    {soon?.falls && <Card title={radar ? `The forecast: ${lower(soon.say)}` : soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
     <Rows><Row lead={<Glyph name="rain" />} title="Rain map" detail="Where it’s raining, now and soon" href={spotHref(spot ?? {}, 'map')} end={<Glyph name="next" />} /></Rows>
     <WeatherStrip hours={warm.map((h) => ({ time: h.time.slice(0, 2), temp: Number(warmth(h.temp, u).replace('−', '-').replace('°', '')), rain: h.rain, label: h.label }))} />
     <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" /><Days days={f.days} spot={spot} today={today} /></Beside>;
@@ -136,6 +136,7 @@ function OneDay({ params, query }: ScreenProps) {
 function TheMap({ query }: ScreenProps) {
   const kept = useKept(), { spot } = useSpot(query, kept.all), of = useRoute('weather.get', asking(spot, units.value)), f = of.data; useTitle(f && `Rain map around ${f.place}`);
   if (!online.value) return <Detail title="Rain map"><Empty title="You’re offline">The map needs a connection.</Empty></Detail>; if (!f) return of.error && !of.waiting ? <Failed error={of.error} what="The map" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={3} label="Opening the map" />;
-  return <Detail title="Rain map" lead={`Around ${f.place}. ${soonSays(f.soon, Date.now())?.say ?? ''}`} from="Radar from RainViewer, and Open-Meteo’s forecast after that."><RainMap key={`${f.lat},${f.lon}`} start={(card, light) => rainMap(card, f, units.value, light)} /></Detail>;
+  // (what's falling now is the radar's to say, and the page this came from says so when the forecast thinks otherwise)
+  return <Detail title="Rain map" lead={`Around ${f.place}.`} from="Radar from RainViewer, and Open-Meteo’s forecast after that."><RainMap key={`${f.lat},${f.lon}`} start={(card, light) => rainMap(card, f, units.value, light)} /></Detail>;
 }
 export default function Weather(p: ScreenProps) { return p.params.day ? <OneDay {...p} /> : p.params.map ? <TheMap {...p} /> : <Whole key={JSON.stringify(p.query)} {...p} />; }

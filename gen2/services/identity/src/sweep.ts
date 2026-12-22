@@ -12,7 +12,7 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     db.prepare('DELETE FROM ceremonies WHERE expires < ?').bind(now), db.prepare('DELETE FROM qr WHERE expires < ?').bind(now), db.prepare('DELETE FROM recoveries WHERE expires < ?').bind(now),
     db.prepare("DELETE FROM wraps WHERE kind = 'device' AND whose IN (SELECT id FROM sessions WHERE seen < ?1 OR created < ?2)").bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM sessions WHERE seen < ? OR created < ?').bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM tokens WHERE expires < ?').bind(now),
     db.prepare('DELETE FROM invites WHERE COALESCE(used, expires) < ?').bind(now - 30 * DAY), db.prepare('DELETE FROM events WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM once WHERE at < ?').bind(now - DAY),
-    db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY),
+    db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY), db.prepare('DELETE FROM names WHERE until < ?').bind(now),
   ]);
   const out: Swept = { tidied: r.reduce((n, x) => n + x.meta.changes, 0), owed: 0, asked: 0, missing: 0, marked: 0, held: false };
   if (!connected(env)) return out;

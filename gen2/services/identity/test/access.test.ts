@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { newRecoveryKey, oneTimePair, openRecovery, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo } from '@inflite/crypto'; import type { Actor } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { sweep } from '../src/sweep.ts'; import { Authenticator } from './support/authenticator.ts'; import { GEN2_KEY } from './support/gen1.ts';
-import { asking, carryOn, confirm, helped, invited, join, refused, resolved, signIn, trust, who, world, type Person, type World } from './support/people.ts';
+import { answered, asking, carryOn, confirm, helped, invited, join, refused, resolved, signIn, trust, who, world, type Person, type World } from './support/people.ts';
 const DAY = 864e5, codeOf = (r: Awaited<ReturnType<World['t']['call']>>) => r.ok ? 'fine' : r.error.code, system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false }), count = async (w: World, t: string) => (await w.row<{ n: number }>(`SELECT COUNT(*) n FROM ${t}`))!.n;
 const older = (w: World, ms: number) => w.db.batch(['sessions SET created = created - ?1, proved = proved - ?1', 'passkeys SET created = created - ?1', 'wraps SET created = created - ?1', 'accounts SET gen1_checked = gen1_checked - ?1'].map((s) => w.db.prepare(`UPDATE ${s}`).bind(ms)));
 async function add(w: World, a: Actor, p: Person) { const on = new Authenticator(), s = await w.t.ok(a, 'passkey.start'), credential = await on.make(s.options), id = credential.id as string; await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential, wrap: await wrapPasskey(p.ak, 1, id, await on.prf(id)) }, agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)' }); return { on, id }; }
@@ -58,6 +58,22 @@ test('this wasn’t me always leaves something that opens the account key, and n
   // (only someone they trust is left who can open it, so they stay, and it says who)
   const v = world(), q = await join(v), tom = await join(v, 'Tom'), a = await who(v, q); await trust(v, q, tom); const c = await bare(v, a); for (const x of (await v.t.ok(c, 'keys.get')).wraps) if (x.kind !== 'trusted') await v.db.prepare('DELETE FROM wraps WHERE id = ?').bind(x.id).run(); const r = await v.t.ok(c, 'access.notme'); assert.deepEqual([r.keys, r.trusted], ['gone', 'Tom']); assert.deepEqual((await v.t.ok(c, 'keys.get')).wraps.map((x) => x.kind), ['trusted']);
 });
+test('this wasn’t me keeps whoever’s trusted when only the passkey it takes away could open the key', async () => {
+  const w = world(), p = await join(w), tom = await join(w, 'Tom'), sam = await join(w, 'Sam'), a = await who(w, p); await trust(w, p, tom); await trust(w, p, sam); const b = await bare(w, a), copies = async () => (await w.t.ok(b, 'keys.get')).wraps.map((x) => [x.kind, x.for, !!x.left]).sort();
+  await w.t.ok(a, 'keys.unwrap', { params: { id: (await w.t.ok(a, 'keys.get')).wraps.find((x) => x.kind === 'recovery')!.id } }); await w.db.prepare('UPDATE accounts SET gone = 1 WHERE id = ?').bind(tom.id).run();
+  for (let i = 0; i < 2; i++) { const r = await w.t.ok(b, 'access.notme'); assert.deepEqual([r.keys, r.trusted], ['gone', 'Sam'], 'one who’s still here'); assert.deepEqual(await copies(), [['passkey', p.passkey, true], ['trusted', sam.id, false]]); }
+  // (and they can bring everything back)
+  const s = await asking(w, 'Maya', 'Sam'), on = await answered(w, sam, p.id); assert.deepEqual(on.ak, p.ak); assert.equal(codeOf(await on.help(await s.words())), 'fine');
+});
+test('this wasn’t me, when only the recovery key could open the account key, keeps that and whoever they’ve trusted longest, and says so', async () => {
+  const w = world(), p = await join(w), tom = await join(w, 'Tom'), sam = await join(w, 'Sam'), a = await who(w, p); await trust(w, p, tom); await trust(w, p, sam); const b = await bare(w, a), copies = async () => (await w.t.ok(b, 'keys.get')).wraps.filter((x) => x.kind !== 'passkey').map((x) => [x.kind, !!x.left]).sort();
+  for (let i = 0; i < 2; i++) { const r = await w.t.ok(b, 'access.notme'); assert.deepEqual([r.keys, r.trusted, r.recovery], ['gone', 'Tom', true]); assert.deepEqual(await copies(), [['recovery', true], ['trusted', false]]); } assert.ok((await w.t.ok(b, 'access.list')).recent.some((e) => e.say === 'Your recovery key can’t let anyone in now. Keep it until you replace your account key'));
+  assert.deepEqual(await openRecovery((await w.t.ok(b, 'keys.get')).wraps.find((x) => x.kind === 'recovery')!, p.recovery), p.ak); const s = await asking(w, 'Maya', 'Tom'), on = await answered(w, tom, p.id); assert.deepEqual(on.ak, p.ak, 'though she’s lost what she wrote down'); assert.equal(codeOf(await on.help(await s.words())), 'fine');
+});
+test('this wasn’t me, pressed again and again, never takes the last copy that can be opened', async () => {
+  const w = world(), p = await join(w), b = await bare(w, await who(w, p)), copies = async () => (await w.t.ok(b, 'keys.get')).wraps; await w.t.ok(b, 'access.notme'); const events = async () => (await w.t.ok(b, 'access.list')).recent.filter((e) => /recovery key was cancelled/.test(e.say)).length, said = await events();
+  for (let i = 0; i < 3; i++) assert.equal((await w.t.ok(b, 'access.notme')).ended, 0); const left = (await copies()).find((x) => x.kind === 'recovery'); assert.ok(left, 'the recovery copy’s still here'); assert.deepEqual(await openRecovery(left, p.recovery), p.ak); assert.equal(await events(), said, 'and it isn’t said to be cancelled twice');
+});
 /** Someone who came from the first generation, with a passkey made there, just confirmed here. */
 async function came(w: World, o: { rp?: string } = {}) { const on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }), id = await w.gen1.passkey(g, on, o.rp), { cookie } = await carryOn(w, g); await confirm(w, { cookie, on }); return { g, on, id, cookie, a: await who(w, { cookie }) }; }
 const signsIn = (g: { cookies: Set<string>; authAt: number }) => { const cookie = `a-new-sign-in-there-${g.cookies.size}-${crypto.randomUUID()}`; g.cookies.add(cookie); g.authAt = Date.now(); return cookie; };
@@ -90,6 +106,11 @@ test('if the first generation can’t be told now, it’s told later', async () 
   const w = world(), g = w.gen1.add({ authAt: Date.now() }), a = await who(w, await carryOn(w, g)); w.gen1.down = true; await w.t.ok(a, 'access.notme'); assert.equal(g.cookies.size, 1); assert.equal(await count(w, 'owed'), 1); w.gen1.down = false; assert.equal((await sweep(w.env)).owed, 0); assert.equal(g.cookies.size, 0); assert.equal(await count(w, 'owed'), 0);
 });
 
+test('what’s done over and over never pushes anything else out of what’s happened lately', async () => {
+  const w = world(), p = await join(w), a = await who(w, p); await w.t.ok(system(p.id), 'app.grant', { body: { grant: `if2g_${'k'.repeat(43)}`, name: 'Planner', scopes: ['items:read'] } }); const phone = { ...a, fresh: false };
+  for (let i = 0; i < 60; i++) { await w.t.ok(phone, 'me.change', { body: { name: i % 2 ? 'Maya' : 'Zed' } }); await w.t.ok(phone, 'access.notme'); }
+  const { recent } = await w.t.ok(a, 'access.list'), n = (x: RegExp) => recent.filter((e) => x.test(e.say)).length; assert.equal(n(/^Let Planner in$/), 1); assert.equal(n(/^Joined/), 1); assert.deepEqual([n(/^Changed your name/), n(/^Ended everything/)], [5, 5], 'and the last few of those are there'); assert.equal(recent[1]!.say, 'Changed your name from Zed to Maya');
+});
 test('changing: checked, kept, and a new name reaches the first generation', async () => {
   const w = world(), p = await join(w), a = await who(w, p), change = (body: object) => w.t.call(a, 'me.change', { body: body as never }); const r = await w.t.ok(a, 'me.change', { body: { name: ' Maya  R ', zone: 'Europe/Paris', home: { label: 'Home', lat: 53.8, lon: -1.5 }, theme: 'dark', morning: '07:15', pinned: ['weather', 'weather', 'fitness'] } }); await w.t.settled();
   assert.deepEqual([r.name, r.zone, r.home, r.theme, r.morning, r.pinned], ['Maya R', 'Europe/Paris', { label: 'Home', lat: 53.8, lon: -1.5 }, 'dark', '07:15', ['weather', 'fitness']]); const b = await who(w, p); assert.deepEqual([b.name, b.zone, b.home!.lat], ['Maya R', 'Europe/Paris', 53.8]); assert.equal(w.gen1.all.get(a.gen1!.id)!.name, 'Maya R');

@@ -146,7 +146,8 @@ only because neither side can be shown to anyone before the other is settled:
 
 The first 10 bits of `h` pick one word of the 1,024 in `src/words.ts` (counted from 0), the next 10 the other. Written with one
 space between. A new request makes a new pair and a new `nonce`, and a new answer makes a new `part`: none is used twice. The
-helper's device holds at most 50 requests at once, and goes on only with one whose words are those it was told.
+helper's device holds at most 50 requests at once, and goes on only with one whose words are those it was told. Whoever's asking
+also says whom they're asking, and only helpers of that name are given the `commit`. The helper's own name is shown with the words.
 
 ## The six words for a key
 
@@ -196,6 +197,10 @@ Gen 1's public key is `{"kty":"EC","crv":"P-256","x":…,"y":…}`: the same x a
   it, with an older `box` from `was` if it was locked to that, and lock the AK again to the asking device's one-time key, kind
   `device`, `for` the recovery's id. They keep the epoch of the wrap they opened. If the account's been used in the last week,
   the server gives that to the asking device a day later, and any of the account's own devices can stop it before then.
+  Before the asking device makes a passkey it shows who helped, and whose account it is: its name, the spaces it's in and when it
+  joined. Two people may go by one name, so nothing goes on until the person has said it's theirs. If it isn't, that's over, what
+  was locked for the device is deleted, the account's owner sees that it happened and is asked to replace their key, and that helper isn't
+  asked for that account again.
 - **From Gen 1:** `gen1.openVault` gives the old Chat key, and `newKeys` takes it, so `box` is that key and every old
   conversation opens. If the vault can't be opened yet, `newKeys` makes a new `box`, and `lockChat` brings the old key
   across later. Until then conversations have no key here: Gen 1's public key for the account isn't `keys.box`.

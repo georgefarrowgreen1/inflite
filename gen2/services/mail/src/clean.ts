@@ -8,7 +8,9 @@
 
 export interface Cleaned { html: string; /** pictures from the web: none, left out, or let in */ images: 'none' | 'blocked' | 'shown'; /** the message's own pictures it shows */ used: Set<string> }
 export interface Look { images: boolean; /** one of the message's own pictures, as a data: address */ picture(cid: string): string | null }
-const MOST = 3_000_000, DEEP = 256, /** characters of its own pictures, however often it shows each */ PICTURES = 8_000_000;
+/** As much of a page as is ever read. */
+export const MOST = 3_000_000;
+const DEEP = 256, /** characters of its own pictures, however often it shows each */ PICTURES = 8_000_000;
 
 const words = (s: string) => new Set(s.split(' '));
 const KEEP = words('a abbr acronym address article aside b bdi bdo big blockquote br caption center cite code col colgroup dd del details dfn dir div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd label legend li main map mark menu nav nobr ol p pre q s samp section small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul var wbr');
@@ -108,7 +110,7 @@ export function clean(html: string, look: Look): Cleaned {
   p.close(0); return { html: p.out, images: !p.web ? 'none' : look.images ? 'shown' : 'blocked', used: p.used };
 }
 /** One tag, read as the HTML standard has it; null when the page ends inside it. */
-function tag(s: string, from: number): { name: string; attrs: Map<string, string>; at: number } | null {
+export function tag(s: string, from: number): { name: string; attrs: Map<string, string>; at: number } | null {
   const space = (c: string) => c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f', n = s.length; let i = from;
   while (i < n && !space(s[i]!) && s[i] !== '/' && s[i] !== '>') i++;
   const name = s.slice(from, i).toLowerCase(), attrs = new Map<string, string>();

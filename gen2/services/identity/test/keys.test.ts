@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { askCommit, askWords, keptTo, lockChat, newAccountKey, newKeys, newPart, newRecoveryKey, oneTimePair, openKeys, openPasskey, openRecovery, openTo, proveOpened, recoveryHint, recoveryProof, renewKeys, renewalText, wrapPasskey, wrapRecovery, wrapTo } from '@inflite/crypto'; import type { Actor } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { checkGen1 } from '../src/gen1.ts';
+import { knownAs } from '../src/store.ts';
 import { Authenticator } from './support/authenticator.ts';
 import { answered, asking, carryOn, confirm, cookieOf, did, helped, invited, join, refused, resolved, signIn, trust, who, world, type Person, type World } from './support/people.ts';
 const codeOf = (r: Awaited<ReturnType<World['t']['call']>>) => r.ok ? 'fine' : r.error.code;
@@ -133,6 +134,67 @@ test('two people of one name: each helper sees their own, one who was chosen by 
   const w = world(), one = await trusting(w), two = await trusting(w), s = await asking(w, 'Maya'); await w.t.ok(one.b, 'recover.help', { params: { id: s.id }, body: { yes: false, account: one.p.id } }); const on = await answered(w, two.h, two.p.id); assert.equal(codeOf(await on.help(await s.words())), 'fine'); assert.equal((await w.row<{ account: string }>('SELECT account FROM recoveries'))!.account, two.p.id);
   const v = world(), x = await trusting(v), y = await join(v), email = 'maya@home.example'; await trust(v, y, x.h); await v.db.prepare('UPDATE accounts SET email = ?, gen1_made = 0 WHERE id = ?').bind(email, x.p.id).run(); const q = await asking(v, 'Maya'), { asks } = await v.t.ok(x.b, 'recover.asks'); assert.deepEqual(asks.map((k) => [k.name, k.email, k.account]), [['Maya', email, x.p.id], ['Maya', null, y.id]]); assert.ok(asks[0]!.since <= asks[1]!.since);
   const yes = await answered(v, x.h, y.id); assert.equal(codeOf(await yes.help(await q.words())), 'fine'); assert.equal((await v.row<{ account: string }>('SELECT account FROM recoveries'))!.account, y.id); await asking(v, email); assert.deepEqual((await v.t.ok(x.b, 'recover.asks')).asks.map((k) => k.account), [x.p.id], 'an address is only ever one of them');
+});
+test('someone who’s asking is found by the name they had, though it’s been changed on a device they’ve lost', async () => {
+  const w = world(), { p, h, b } = await trusting(w), phone = { ...await who(w, p), fresh: false }, rename = (name: string) => w.t.ok(phone, 'me.change', { body: { name } }), seen = async () => (await w.t.ok(b, 'recover.asks')).asks.map((x) => [x.name, x.was, x.requests.length]);
+  const s = await asking(w, 'Maya'), on = await answered(w, h, p.id), words = await s.words(); await rename('Zed'); assert.deepEqual(await seen(), [['Zed', 'Maya', 1]]); assert.equal(codeOf(await on.help(words)), 'fine', 'and what was under way goes on'); await w.db.prepare('DELETE FROM recoveries').run();
+  const again = await asking(w, 'Maya'); assert.deepEqual(await seen(), [['Zed', 'Maya', 1]]); assert.ok(again.r.ok && again.r.tell!.some((t) => t.account === h.id && t.title === 'Someone says they’re Maya, and is locked out')); await asking(w, 'Zed'); assert.equal((await seen())[0]![2], 2, 'and by the one they have');
+  assert.ok((await w.t.ok(phone, 'access.list')).recent.some((e) => e.say === 'Changed your name from Maya to Zed')); for (let i = 0; i < 40; i++) await w.t.call(phone, 'me.change', { body: { name: `Zed ${i}` } }); assert.equal((await seen())[0]![2], 2, 'however many it’s been given since'); assert.equal(await refused(w.t.call(phone, 'me.change', { body: { name: 'Another' } })), 'cannot');
+  assert.equal((await w.t.ok(phone, 'me.change', { body: { name: 'Maya' } })).name, 'Maya', 'and she can always go back to it'); await rename('Zed 3'); assert.equal(await refused(w.t.call(phone, 'me.change', { body: { name: 'Another' } })), 'cannot'); await rename('Zed 5');
+  await w.db.prepare('UPDATE names SET until = until - ?').bind(31 * DAY).run(); assert.deepEqual(await seen(), [], 'a month later it’s nobody’s'); assert.equal((await w.t.ok(phone, 'me.change', { body: { name: 'Maya' } })).name, 'Maya'); await rename('Maya'); assert.equal((await seen())[0]![1], undefined);
+});
+test('only someone of the name they gave is asked, so somebody else’s helper can’t answer first', async () => {
+  const w = world(), { p, h, b } = await trusting(w), two = await join(w), pal = await join(w, 'Pal'), c = await who(w, pal); await trust(w, two, pal); const asks = async (a: Actor) => (await w.t.ok(a, 'recover.asks')).asks.map((x) => [x.taken, x.requests.length]);
+  const s = await asking(w, 'Maya', ' tom '); assert.deepEqual(s.r.ok && s.r.tell!.map((t) => t.account).sort(), [p.id, h.id].sort(), 'nobody else’s phone rings'); assert.deepEqual([await asks(b), await asks(c)], [[[false, 1]], []]); assert.equal(await refused(w.t.call(c, 'recover.answer', { body: { account: two.id, ids: [s.id], part: newPart() } })), 'not_found');
+  const on = await answered(w, h, p.id), words = await s.words(); assert.equal((await s.wait()).by, 'Tom', 'and they see who they’re talking to'); assert.equal(codeOf(await on.help(words)), 'fine'); assert.equal((await s.wait()).state, 'held');
+  // (a first name's enough, the name they had a while ago finds them too, and a no from the only one of that name ends it)
+  await w.db.prepare('DELETE FROM recoveries').run(); await w.t.ok(b, 'me.change', { body: { name: 'Thomas Reyes' } }); for (const by of ['Thomas', 'thomas reyes', 'Tom']) { const x = await asking(w, 'Maya', by); assert.deepEqual(await asks(b), [[false, 1]], by); await w.t.ok(b, 'recover.help', { params: { id: x.id }, body: { yes: false, account: p.id } }); assert.equal((await x.wait()).state, 'refused'); }
+  for (const by of ['Thom', 'Reyes', 'T%']) { await asking(w, 'Maya', by); assert.deepEqual(await asks(b), [], by); } const nobody = await asking(w, 'Maya', 'Nobody'); assert.deepEqual(nobody.r.ok && [Object.keys(nobody.r.body as object).sort(), nobody.r.tell], [Object.keys(s.r.ok ? s.r.body as object : {}).sort(), []], 'and it says the same');
+});
+/** Who was told, of the helper and whoever it's about. */
+const told = (s: Awaited<ReturnType<typeof asking>>, h: Person, p: Person) => s.r.ok ? [s.r.tell!.some((t) => t.account === h.id), s.r.tell!.some((t) => t.account === p.id)] : [];
+test('only what could be for someone counts towards how often they’re told', async () => {
+  const w = world(), { p, h } = await trusting(w), ada = await join(w, 'Ada'); await trust(w, p, ada);
+  for (const by of ['Mum', 'Tim', 'Tomm', 'Nobody']) assert.deepEqual(told(await asking(w, 'Maya', by), h, p), [false, false], by); assert.deepEqual(told(await asking(w, 'Maya', 'Tom'), h, p), [true, true], 'the one that reaches them does');
+  for (let i = 0; i < 2; i++) await asking(w, 'Maya', 'Ada'); assert.deepEqual(told(await asking(w, 'Maya', 'Tom'), h, p), [true, false], 'the second for Tom, the fourth for Maya'); await asking(w, 'maya', 'Tom'); assert.deepEqual(told(await asking(w, p.id, 'Tom'), h, p), [false, false], 'however they’re asked for');
+});
+test('a helper’s found by their first name, whichever of the two has more', async () => {
+  const w = world(), { h, b } = await trusting(w), found = async (by: string) => { await w.db.prepare('DELETE FROM recoveries').run(); await asking(w, 'Maya', by); return (await w.t.ok(b, 'recover.asks')).asks.length; }, rename = (name: string) => w.t.ok(b, 'me.change', { body: { name } });
+  assert.deepEqual([await found('Tom O’Neil'), await found('Tommy'), await found('Neil Tom')], [1, 0, 0]); await rename('Tom Reyes'); await rename('T Reyes'); assert.deepEqual([await found('Tom Reyes'), await found('Tom'), await found('T'), await found('Tom Reyes Snr'), await found('Reyes')], [1, 1, 1, 1, 0]); assert.ok(h.id);
+});
+test('a name that was only tried on isn’t taken for theirs while someone else goes by it, and one they’d had for long is', async () => {
+  const w = world(), { p, h, b } = await trusting(w), eve = await join(w, 'Eve'), pal = await join(w, 'Pal'), e = await who(w, eve), c = await who(w, pal); await trust(w, eve, pal); const sees = async (a: Actor) => (await w.t.ok(a, 'recover.asks')).asks.map((x) => x.account), rename = (a: Actor, name: string) => w.t.ok(a, 'me.change', { body: { name } });
+  for (let i = 0; i < 2; i++) { await rename(e, 'Maya'); await rename(c, 'Tom'); await rename(e, 'Eve'); await rename(c, 'Pal'); await w.db.prepare('UPDATE names SET until = until - ?').bind(8 * DAY).run(); } await asking(w, 'Maya', 'Tom'); assert.deepEqual([await sees(b), await sees(c)], [[p.id], []]);
+  // (the real one's name was changed on a phone that's lost, and another Maya's still here)
+  await quiet(w, p, 60 * DAY); await w.db.prepare('UPDATE accounts SET created = created - ?').bind(60 * DAY).run(); await join(w); await rename(await who(w, p), 'Zed'); assert.deepEqual([await sees(b), await sees(c)], [[p.id], []]); assert.ok(h.id);
+});
+test('when someone else has answered, they aren’t asked the next time', async () => {
+  const w = world(), { p, h, b } = await trusting(w), eve = await join(w), pal = await join(w, 'Tom'), c = await who(w, pal); await trust(w, eve, pal); const sees = async (a: Actor) => (await w.t.ok(a, 'recover.asks')).asks.map((x) => [x.account, x.taken]);
+  const one = await asking(w, 'Maya', 'Tom'); await answered(w, pal, eve.id); assert.deepEqual(await sees(b), [[p.id, true]]); assert.deepEqual(await sees(c), [[eve.id, false]]);
+  // (only for whoever asked the first one)
+  const other = await asking(w, 'Maya', 'Tom', { id: one.id, secret: 'x'.repeat(43) }); assert.equal((await sees(c)).length, 1); assert.equal((await one.wait()).state, 'answered'); const same = await asking(w, 'Maya', 'Tom', other); assert.equal((await other.wait()).state, 'refused', 'the last one’s over'); assert.equal((await sees(c)).length, 1, 'and nobody’s left out when nobody had answered'); assert.ok(same.id); await w.db.prepare('DELETE FROM recoveries WHERE id <> ?').bind(one.id).run();
+  const two = await asking(w, 'Maya', 'Tom', one); assert.equal((await one.wait()).state, 'refused'); assert.deepEqual([await sees(b), await sees(c)], [[[p.id, false]], []]); assert.equal(await refused(w.t.call(c, 'recover.answer', { body: { account: eve.id, ids: [two.id], part: newPart() } })), 'not_found'); assert.deepEqual(told(two, h, pal), [true, false]);
+  const on = await answered(w, h, p.id); assert.equal(codeOf(await on.help(await two.words())), 'fine');
+});
+test('starting again leaves nobody out, and someone else’s answer leaves out only that helper for that account', async () => {
+  const w = world(), { p, h, b } = await trusting(w), gran = await join(w); await trust(w, gran, h); const sees = async () => (await w.t.ok(b, 'recover.asks')).asks.map((x) => [x.account, x.taken, x.requests.length]);
+  const one = await asking(w, 'Maya', 'Tom'); await answered(w, h, p.id); const two = await asking(w, 'Maya', 'Tom', one, false); assert.equal((await one.wait()).state, 'refused'); assert.deepEqual(await sees(), [[p.id, false, 1], [gran.id, false, 1]], 'he can help her again');
+  await answered(w, h, gran.id); const three = await asking(w, 'Maya', 'Tom', two); assert.deepEqual(await sees(), [[p.id, false, 1]], 'the same helper, and the right account'); const on = await answered(w, h, p.id); assert.equal(codeOf(await on.help(await three.words())), 'fine'); assert.equal((await three.wait()).state, 'held');
+});
+test('whoever’s asking sees who’s letting them in and whose account it is, and can say it’s neither, however far it’s got', async () => {
+  for (const hold of [true, false]) {
+    const w = world(), { p, h, b } = await trusting(w), eve = await join(w), pal = await join(w, 'Tom'), c = await who(w, pal); await trust(w, eve, pal); if (!hold) await quiet(w, eve, 8 * DAY);
+    const one = await asking(w, 'Maya', 'Tom'), on = await answered(w, pal, eve.id); assert.equal(codeOf(await on.help(await one.words())), 'fine'); const now = await one.wait(); assert.equal(now.state, hold ? 'held' : 'ready'); assert.equal(now.by, 'Tom'); assert.deepEqual(now.whose && [now.whose.account, now.whose.name, now.whose.email], hold ? undefined : [eve.id, 'Maya', null]);
+    const two = await asking(w, 'Maya', 'Tom', one); assert.equal((await one.wait()).state, 'refused'); assert.equal((await w.row<{ wrap: string | null }>('SELECT wrap FROM recoveries WHERE id = ?', one.id))!.wrap, null, 'and what was locked for them has gone'); assert.equal(await refused(w.t.call(null, 'recover.passkey', { params: { id: one.id }, body: { secret: one.secret, proof: await proveOpened(eve.keys.sign, one.id) } })), 'not_found');
+    assert.deepEqual((await w.t.ok(c, 'recover.asks')).asks, []); assert.deepEqual((await w.t.ok(b, 'recover.asks')).asks.map((x) => x.account), [p.id]); assert.equal(codeOf(await (await answered(w, h, p.id)).help(await two.words())), 'fine');
+    const e = await who(w, eve), l = await w.t.ok(e, 'access.list'); assert.deepEqual(l.held, []); assert.ok(l.recent.some((x) => x.say === 'Someone being let in as you said it isn’t their account')); assert.equal((await w.t.ok(e, 'me.get')).has.renew, true);
+  }
+});
+test('a name’s found however its accents, apostrophes and dashes are typed, and it’s shown as it was given', async () => {
+  const w = world(), h = await join(w, 'Seán O’Neil'), b = await who(w, h), p = await join(w, 'Zoë D’Arcy-Łuk'); await trust(w, p, h); const found = async (name: string, by: string) => { await w.db.prepare('DELETE FROM recoveries').run(); await asking(w, name, by); return (await w.t.ok(b, 'recover.asks')).asks.map((x) => [x.name, x.was]); };
+  for (const [name, by] of [["Zoe D'Arcy-Luk", "Sean O'Neil"], ['zoë d`arcy – łuk', 'Seán'], ['ZOE\u0308 D´ARCY\u2011LUK', 'sean oneil'], ['Zoe Darcy Luk', 'Sean']] as const) assert.deepEqual(await found(name, by), [['Zoë D’Arcy-Łuk', undefined]], name); for (const name of ['Zoe', 'Zo D’Arcy-Łuk', 'Zoe Luk']) assert.deepEqual(await found(name, 'Sean'), [], name);
+  // (letters that are different letters stay so, and so does an address)
+  const v = world(), t = await join(v, 'Tom'), r = await join(v, 'रमा'); await trust(v, r, t); await asking(v, 'राम', 'Tom'); assert.deepEqual((await v.t.ok(await who(v, t), 'recover.asks')).asks, []); assert.equal(knownAs(' O’Neil-Smith@Home.example '), 'o’neil-smith@home.example'); assert.equal(knownAs('’'), '’');
 });
 test('nobody can be called by an address, and an address or an id is found before a name', async () => {
   const w = world(), { p, h, b } = await trusting(w), mal = await join(w, 'Mal'), m = await who(w, mal); await trust(w, mal, h); await w.db.prepare("UPDATE accounts SET email = 'maya@home.example', gen1_made = 0 WHERE id = ?").bind(p.id).run();

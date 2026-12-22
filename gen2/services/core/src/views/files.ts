@@ -39,10 +39,15 @@ const matches = (h: string | undefined, etag: string) => !!h && (h.trim() === '*
 const lengthOf = (u: Upload, n: number) => n < u.parts ? PART : u.size - PART * (u.parts - 1);
 const itemId = (upload: string) => `itm_${upload.slice(upload.indexOf('_') + 1)}`;
 async function mine(db: D1Database, actor: Actor, id: string): Promise<Upload> { const u = await db.prepare('SELECT * FROM uploads WHERE id = ?1 AND account = ?2').bind(id, actor.account).first<Upload>(); if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); return u; }
+/** Forgets an upload and everything stored for it, whether its parts are still apart or were joined already; unless it did become a file here. */
+export async function drop(env: Env, u: Pick<Upload, 'id' | 'key' | 'upload'>) {
+  if (!await env.DB.prepare('SELECT 1 AS x FROM items WHERE id = ?1').bind(itemId(u.id)).first()) { if (u.upload) await env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {}); await env.FILES.delete(u.key); }
+  await env.DB.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id).run();
+}
 /** Uploads nobody finished, a week on. */
 async function sweep(env: Env, account: string, now: number) {
   const { results } = await env.DB.prepare('SELECT id, key, upload FROM uploads WHERE account = ?1 AND at < ?2 LIMIT 20').bind(account, now - 7 * DAY).all<Upload>();
-  for (const u of results) { if (u.upload) await env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {}); await env.DB.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id).run(); }
+  for (const u of results) await drop(env, u);
 }
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
@@ -67,13 +72,14 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     const u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; });
     // (finished already, and the answer was lost on its way back: it's the same file)
     if (!u) { const r = await find(db, c.actor, id).catch(() => { throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); }), j = await db.prepare("SELECT id FROM journal WHERE item = ?1 AND did = 'made' ORDER BY at LIMIT 1").bind(id).first<string>('id'); if (r.owner !== c.actor.account) throw new Refused('not_found'); return { item: toItem(r, c.actor), journal: j ?? newId('jrn') }; }
+    if (!await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
     if (!u.size) await c.env.FILES.put(u.key, new Uint8Array(0), { httpMetadata: { contentType: u.mime } });
     else if (!await c.env.FILES.head(u.key)) {
       if (c.body.etags.length !== u.parts) throw new Refused('bad_request', `${c.body.etags.length} of ${u.parts} parts are up.`, { field: 'etags' });
       try { await c.env.FILES.resumeMultipartUpload(u.key, u.upload).complete(c.body.etags.map((etag, i) => ({ partNumber: i + 1, etag }))); }
       catch (e) { broke('file.finish', e); throw new Refused('cannot', 'Some of that file didn’t arrive. Send it again.'); }
     }
-    if ((await c.env.FILES.head(u.key))?.size !== u.size) { await c.env.FILES.delete(u.key); await db.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id).run(); throw new Refused('cannot', 'That file isn’t the size it said it was. Send it again.'); }
+    if ((await c.env.FILES.head(u.key))?.size !== u.size) { await drop(c.env, u); throw new Refused('cannot', 'That file isn’t the size it said it was. Send it again.'); }
     const folder = u.folder && await find(db, c.actor, u.folder).then((f) => f.space === u.space, () => false) ? u.folder : null;
     const { item, journal } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
     await db.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id).run(); return { item, journal };

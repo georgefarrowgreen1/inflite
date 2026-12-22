@@ -233,40 +233,44 @@ async function asks<T = void>(go: (s: IDBObjectStore, give: (x: T) => void) => v
   try { return await new Promise((ok, bad) => { const t = db.transaction('kv', 'readwrite'); let got: T | undefined; t.oncomplete = () => ok(got); t.onerror = t.onabort = () => bad(t.error); go(t.objectStore('kv'), (x) => { got = x; }); }); } finally { db.close(); }
 }
 /** Whether it could be. Where a browser won't keep it, it still works for as long as the page is open. */
-const keepAsking = (a: Asking | null) => asks((s) => { if (a) s.put(a, 'now'); else s.delete('now'); }).then(() => true, () => false);
+const keepAsking = (a: Asking) => asks((s) => { s.put(a, 'now'); }).then(() => true, () => false);
+/** This one's over. Another tab may have asked again since, and that one's still kept. */
+const letGo = (id: string) => asks((s) => { const r = s.get('now') as IDBRequest<Asking | undefined>; r.onsuccess = () => { if (r.result?.id === id) s.delete('now'); }; }).catch(() => {});
 /** Every tab goes on with the one that's kept: the first part any of them is given stays, and what's over in one is over in all. */
 const addToAsking = (id: string, more: Partial<Asking>) => asks<Asking>((s, give) => { const r = s.get('now') as IDBRequest<Asking | undefined>; r.onsuccess = () => { const had = r.result; if (had?.id !== id) return; const now = { ...had, ...more, ...(had.part ? { part: had.part } : {}) }; s.put(now, 'now'); give(now); }; });
 /** Kept on this device, since it can take a day. The private half can't be taken out of this browser. */
-interface Asking { id: string; secret: string; name: string; key: string; privateKey: CryptoKey; nonce: string; part?: string; expires: string }
+interface Asking { id: string; secret: string; name: string; helper?: string; key: string; privateKey: CryptoKey; nonce: string; part?: string; expires: string }
+/** Who said yes, and whose account it opens: for whoever's asking to check before they go on. */
+export interface LetIn { by: string; whose: NonNullable<AnswerOf<'recover.wait'>['whose']> | null }
 export interface AskingNow {
-  name: string; /** to be read to them: worked out here, once their device has answered */ words: Signal<string | null>; /** when this can be finished, if it has to wait */ from: Signal<string | null>; expires: Signal<string>;
-  done: Promise<Entered>; /** once they've helped and only the passkey went wrong: another go at that */ again(): Promise<Entered>; /** gives up on it */ stop(): void; /** stops looking, and it can be gone on with */ leave(): void;
+  name: string; /** whom they said they're asking */ helper?: string; /** who's answered, by the name they have here */ by: Signal<string | null>; /** to be read to them: worked out here, once their device has answered */ words: Signal<string | null>; /** when this can be finished, if it has to wait */ from: Signal<string | null>; expires: Signal<string>;
+  /** once they've said yes, and it can be finished */ done: Promise<LetIn>; /** after that: makes the passkey, and they're in. It can be tried again */ enter(): Promise<Entered>; /** asks again, in this one's place. `wrong`: whoever answered isn't who they're talking to, so without them. Leave this one once that's under way */ instead(wrong: boolean): Promise<AskingNow>; /** gives up on it */ stop(): void; /** stops looking, and it can be gone on with */ leave(): void;
 }
-/** Asks the people `name` trusts. This device's key is settled, unseen, before theirs says anything (packages/crypto/docs/keys.md, “The two words”). */
-export async function askForHelp(name: string, told: (state: string) => void = () => {}): Promise<AskingNow> {
-  const pair = await oneTimePair(), nonce = newPart(), r = await call('recover.start', { body: { account: name, by: 'trusted', commit: await askCommit(pair.key, nonce) } }), a: Asking = { id: r.id, secret: r.secret, name, ...pair, nonce, expires: r.expires }; return follow(a, told, await keepAsking(a));
+/** Asks the people `name` trusts, or only those of them called `helper`. This device's key is settled, unseen, before theirs says anything (packages/crypto/docs/keys.md, “The two words”). */
+export async function askForHelp(name: string, helper?: string, instead?: { id: string; secret: string; wrong?: boolean }): Promise<AskingNow> {
+  const pair = await oneTimePair(), nonce = newPart(), r = await call('recover.start', { body: { account: name, by: 'trusted', commit: await askCommit(pair.key, nonce), ...(helper ? { helper } : {}), ...(instead ? { instead } : {}) } }), a: Asking = { id: r.id, secret: r.secret, name, helper, ...pair, nonce, expires: r.expires }; return follow(a, await keepAsking(a));
 }
 /** The one this browser was asking for when it was last here, if it's still going on. */
-export async function askedBefore(told: (state: string) => void = () => {}): Promise<AskingNow | null> { const a = await keptAsking(); return a && follow(a, told); }
+export async function askedBefore(): Promise<AskingNow | null> { const a = await keptAsking(); return a && follow(a); }
 /** Whether there is one, without looking how it's going. */
 export const stillAsking = async () => !!await keptAsking();
-async function keptAsking(): Promise<Asking | null> { const a = await asks<Asking>((s, give) => { const r = s.get('now'); r.onsuccess = () => { give(r.result as Asking); }; }).catch(() => undefined); if (a && Date.parse(a.expires) > Date.now()) return a; if (a) await keepAsking(null); return null; }
-async function follow(a: Asking, told: (state: string) => void, isKept = true): Promise<AskingNow> {
-  const stop = new AbortController(), words = signal<string | null>(null), from = signal<string | null>(null), expires = signal(a.expires), wordsNow = async () => { if (a.part) words.value = await askWords(a.key, a.nonce, a.part); }, over = () => keepAsking(null); let ready: Key | null = null; await wordsNow();
+async function keptAsking(): Promise<Asking | null> { const a = await asks<Asking>((s, give) => { const r = s.get('now'); r.onsuccess = () => { give(r.result as Asking); }; }).catch(() => undefined); if (a && Date.parse(a.expires) > Date.now()) return a; if (a) await letGo(a.id); return null; }
+async function follow(a: Asking, isKept = true): Promise<AskingNow> {
+  const stop = new AbortController(), words = signal<string | null>(null), by = signal<string | null>(null), from = signal<string | null>(null), expires = signal(a.expires), wordsNow = async () => { if (a.part) words.value = await askWords(a.key, a.nonce, a.part); }, over = () => letGo(a.id); let ready: Key | null = null; await wordsNow();
   const add = async (more: Partial<Asking>) => { const now = isKept ? await addToAsking(a.id, more).catch(() => undefined) : { ...a, ...more }; if (!now) throw no(RAN_OUT); Object.assign(a, now); };
   // (the key's only shown once there's a part, and only the first part is ever taken)
   const ask = () => call('recover.wait', { params: { id: a.id }, body: { secret: a.secret, ...(a.part ? { key: a.key, nonce: a.nonce } : {}) } });
   const look = async () => {
-    let r = await ask(); if (r.state === 'answered' && r.part && !a.part) { await add({ part: r.part }); r = await ask(); await wordsNow(); }
+    let r = await ask(); if (r.by) by.value = r.by; if (r.state === 'answered' && r.part && !a.part) { await add({ part: r.part }); r = await ask(); await wordsNow(); }
     from.value = r.state === 'held' ? r.from ?? null : null; if (r.expires && r.expires !== a.expires) { await add({ expires: r.expires }); expires.value = a.expires; } return r;
   };
-  const again = () => plainly((async () => { if (!ready) throw no(RAN_OUT); const e = await backIn(a.id, a.secret, ready); await over(); return e; })());
+  const enter = () => plainly((async () => { if (!ready) throw no(RAN_OUT); const e = await backIn(a.id, a.secret, ready); await over(); return e; })());
   const done = plainly((async () => {
-    const r = await until(look, ['waiting', 'answered', 'held'], told, stop.signal, (r) => r.state === 'held' ? 30e3 : 2000); if (stop.signal.aborted) throw no(STOPPED);
+    const r = await until(look, ['waiting', 'answered', 'held'], () => {}, stop.signal, (r) => r.state === 'held' ? 30e3 : 2000); if (stop.signal.aborted) throw no(STOPPED);
     if (r.state !== 'ready' || !r.wrap || r.wrap.for !== a.id) { await over(); throw no(r.state === 'refused' ? 'Someone said no, or it was stopped from one of your devices. Call the person you trust, then start again.' : RAN_OUT); }
-    ready = await checked(await openTo(r.wrap, a.privateKey), r.wrap.epoch, r.sealed ?? []); return again();
+    ready = await checked(await openTo(r.wrap, a.privateKey), r.wrap.epoch, r.sealed ?? []); return { by: r.by ?? '', whose: r.whose ?? null };
   })()); done.catch(() => {});
-  return { name: a.name, words, from, expires, done, again, stop: () => { stop.abort(); void over(); }, leave: () => stop.abort() };
+  return { name: a.name, helper: a.helper, by, words, from, expires, done, enter, instead: (wrong) => askForHelp(a.name, a.helper, { id: a.id, secret: a.secret, ...(wrong ? { wrong } : {}) }), stop: () => { stop.abort(); void over(); }, leave: () => stop.abort() };
 }
 
 export type AskedForHelp = AnswerOf<'recover.asks'>['asks'][number];
@@ -274,8 +278,8 @@ export type AskedForHelp = AnswerOf<'recover.asks'>['asks'][number];
 interface Helping { account: string; part: string; held: Record<string, string>; wrap: Wrap }
 const MOST_ASKS = 50;
 const helping = () => kept.get<Helping>('helping').catch(() => undefined);
-/** Who this device is part way through helping. */
-export const helpingNow = async (): Promise<string | null> => (await helping())?.account ?? null;
+/** Who this device is part way through helping. With who's asking now, only while it's one of those it gave its part for. */
+export async function helpingNow(asks?: AskedForHelp[]): Promise<string | null> { const h = await helping(); return h && (!asks || asks.some((a) => a.account === h.account && a.requests.some((r) => Object.hasOwn(h.held, r.id)))) ? h.account : null; }
 /** They're on the phone, or here. Their screen gets two words once this has gone. */
 export async function answerThem(account: string): Promise<void> {
   const ask = (await call('recover.asks', { query: { waiting: 'yes' } })).asks.find((x) => x.account === account); if (!ask?.requests.length) throw no('They aren’t asking any more, or someone else is helping them. If you’re talking to them, ask them to start again.');

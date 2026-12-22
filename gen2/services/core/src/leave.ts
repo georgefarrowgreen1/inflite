@@ -4,6 +4,7 @@ import type { Env } from './env.ts';
 import { depart } from './households.ts';
 import { KEPT } from './journal.ts';
 import { dataOf, emptied, toItem, visible, type Row } from './store.ts';
+import { drop } from './views/files.ts';
 type Core = Handlers<'core', Env>;
 
 /** Removes stored files whose items are gone for good. */
@@ -38,8 +39,8 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const db = c.env.DB, me = c.actor.account;
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
     const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
-    const { results: files } = await db.prepare("SELECT json_extract(data, '$.file') AS file FROM items WHERE space = ?1 AND type = 'document' AND json_extract(data, '$.file') IS NOT NULL").bind(me).all<{ file: string }>(), { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
-    await unstore(c.env, files.map((f) => f.file)); for (const u of uploads) await c.env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
+    const { results: files } = await db.prepare("SELECT json_extract(data, '$.file') AS file FROM items WHERE space = ?1 AND type = 'document' AND json_extract(data, '$.file') IS NOT NULL").bind(me).all<{ file: string }>(), { results: uploads } = await db.prepare('SELECT id, key, upload FROM uploads WHERE account = ?1').bind(me).all<{ id: string; key: string; upload: string }>();
+    await unstore(c.env, files.map((f) => f.file)); for (const u of uploads) await drop(c.env, u);
     await together(db, [
       db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)

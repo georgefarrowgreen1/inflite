@@ -54,6 +54,18 @@ export function ago(at: string | number, now: number, zone: string): string {
   return day === today ? timeAt(zone, at) : cap(dayShort(day, today));
 }
 
+/* ---- names ---- */
+/** What someone's called among `all`: their first name, or their whole name when somebody else there has the same first one. */
+export function calledIn(all: { account: string; name: string }[], account: string): string | undefined {
+  const name = all.find((m) => m.account === account)?.name; if (!name) return undefined; const first = (n: string) => n.split(' ')[0]!; return all.some((m) => m.account !== account && sameName(first(m.name)) === sameName(first(name))) ? name : first(name);
+}
+/** A name as it's matched, never as it's shown: capitals, accents, apostrophes and dashes make no difference. (The accounts themselves are matched the same way, in services/identity/src/store.ts.) */
+export function sameName(s: string): string {
+  const low = s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');
+  return low.replace(/['’‘‛ʼʹʻ`´′＇]/g, '').replace(/[\p{Pd}−]/gu, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[ßæœøłđðþı]/g, (c) => PLAINLY[c]!).replace(/\s+/g, ' ').trim() || low;
+}
+const PLAINLY: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
+
 /* ---- amounts ---- */
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** "1 change", "2 changes" */

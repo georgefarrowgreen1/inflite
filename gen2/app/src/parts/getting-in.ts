@@ -1,6 +1,6 @@
 // Words and small workings for joining, signing in, connecting and what can get in. Pure.
 import type { AnswerOf } from '@inflite/contract';
-import { ago, count, dayAt, dayShort, listOf } from './words.ts';
+import { ago, count, dateName, dayAt, dayShort, listOf, sameName, timeAt } from './words.ts';
 
 export type Invite = AnswerOf<'invite.look'>;
 export type Way = AnswerOf<'access.list'>['access'][number];
@@ -18,6 +18,27 @@ export function inviteSaid({ space, role }: Pick<Invite, 'space' | 'role'>): str
 /** "a day", "3 days", "2 hours": how long is left. */
 export function left(until: string, now: number): string { const m = Math.max(1, Math.round((Date.parse(until) - now) / 60e3)); return m < 60 ? count(m, 'minute') : m < 2880 ? count(Math.round(m / 60), 'hour') : count(Math.round(m / 1440), 'day'); }
 
+/* ---- who has an account ---- */
+/** Someone who could be chosen by name. `alike`: someone else here goes by the same one, and `detail` then says which this is. */
+export interface Known { id: string; name: string; detail: string; alike: boolean }
+/** Everyone who shares a space with `mine` or is in their people, and has an account here, once each. Two may go by one name, and
+ *  anyone can choose what they're called, so `detail` says how each is known. */
+export function knownAccounts(spaces: AnswerOf<'spaces.list'>['spaces'], people: AnswerOf<'people.list'>['people'], mine: string, zone: string, today: string): Known[] {
+  const all = new Map<string, { name: string; detail: string; which: string }>();
+  for (const s of spaces) for (const m of s.members) if (!all.has(m.account)) {
+    const at = spaces.flatMap((x) => { const y = x.members.find((z) => z.account === m.account); return y ? [{ name: x.name, joined: y.joined }] : []; }), first = at.reduce((a, b) => b.joined < a.joined ? b : a);
+    all.set(m.account, { name: m.name, detail: `In ${listOf(at.map((x) => x.name))}`, which: `Joined ${at.length > 1 ? `${first.name} ` : ''}on ${dateName(dayAt(zone, first.joined), today)} at ${timeAt(zone, first.joined)}` });
+  }
+  for (const p of people) if (p.account) { const had = all.get(p.account); all.set(p.account, had ? { ...had, detail: p.name === had.name ? had.detail : `${p.name}, in your people. ${had.detail}` } : { name: p.name, detail: 'In your people', which: p.detail ?? '' }); }
+  all.delete(mine); const names = [...all.values()].map((x) => sameName(x.name));
+  return [...all].map(([id, { which, ...x }]) => { const alike = names.filter((n) => n === sameName(x.name)).length > 1; return { id, ...x, alike, detail: alike && which ? `${x.detail}. ${which}` : x.detail }; }).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+}
+
+/** Whose account someone's been let into, so that they can tell it from another of the same name. */
+export function whoseSaid(w: { name: string; email: string | null; joined: string; spaces?: string[] }, zone: string, now: number): string {
+  const today = dayAt(zone, now); return `This is ${w.name}’s account${w.email ? `, ${w.email}` : ''}. ${w.spaces ? w.spaces.length ? `It’s in ${listOf(w.spaces)}, and joined` : 'It isn’t in any shared space, and joined' : 'It joined'} InFlite on ${dateName(dayAt(zone, w.joined), today)} at ${timeAt(zone, w.joined)}.`;
+}
+
 /* ---- what can get in ---- */
 export type Kind = 'device' | 'app' | 'token' | 'connection' | 'hook' | 'send-key' | 'passkey' | 'old-passkey' | 'recovery' | 'trusted' | 'older';
 export function kindOfWay(w: Pick<Way, 'id' | 'kind' | 'name' | 'detail'>): Kind {
@@ -27,8 +48,8 @@ export function kindOfWay(w: Pick<Way, 'id' | 'kind' | 'name' | 'detail'>): Kind
 const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Devices', kinds: ['device'] }, { label: 'Apps', kinds: ['app'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted', 'older'] }];
 export const groupsOf = (all: Way[]) => GROUPS.flatMap(({ label, kinds }) => { const ways = all.filter((w) => kinds.includes(kindOfWay(w))); return ways.length ? [{ label, ways }] : []; });
 /** What ending each one is called, and what it means, before it's done. There's no way back from any of them. */
-export const ENDS: Record<Kind, { act: string; means: (name: string) => string }> = {
-  device: { act: 'Sign it out', means: () => 'It’s signed out at once, and what it keeps of yours is wiped the next time it’s opened.' },
+export const ENDS: Record<Kind, { act: string; means: (name: string, /** they have the older InFlite too */ older?: boolean) => string }> = {
+  device: { act: 'Sign it out', means: (_, older) => `It’s signed out at once, and what it keeps of yours is wiped the next time it’s opened.${older ? ' If it’s signed in to the older InFlite too, sign it out there as well.' : ''}` },
   app: { act: 'End its access', means: (n) => `${n} can’t read or change anything from now on. It can ask again.` },
   token: { act: 'End it', means: () => 'Anything using this token stops working at once.' },
   connection: { act: 'Disconnect', means: (n) => `InFlite stops reading ${n}, and what it brought here is deleted. Nothing’s deleted there.` },

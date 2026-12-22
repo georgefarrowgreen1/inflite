@@ -65,10 +65,19 @@ const QUARTER = 15 * MIN, FALLS = .05;
 /** Whether anything's about to fall, and when it stops. Null when that isn't known. A dry quarter between two wet ones doesn't end it. */
 export function soonSays(soon: Fcast['soon'], now: number): { say: string; falls: boolean } | null {
   const left = soon.filter((s) => Date.parse(s.at) + QUARTER > now); if (left.length < 2) return null;
-  const falls = left.map((s) => s.mm >= FALLS), last = left[left.length - 1]!, hours = Math.round((Date.parse(last.at) + QUARTER - now) / HOUR), a = falls.indexOf(true); if (a < 0) return { say: hours > 1 ? `No rain for the next ${hours} hours.` : 'No rain for the next hour.', falls: false };
+  const falls = left.map((s) => s.mm >= FALLS), last = left[left.length - 1]!, hours = Math.round((Date.parse(last.at) + QUARTER - now) / HOUR), a = falls.indexOf(true); if (a < 0) return { say: hours > 1 ? `No rain forecast for the next ${hours} hours.` : 'No rain forecast for the next hour.', falls: false };
   let z = a; for (let i = a; i < left.length && (falls[i] || falls[i + 1]); i++) if (falls[i]) z = i; const it = left[a]!.snow ? 'snow' : 'rain', from = Date.parse(left[a]!.at), to = Date.parse(left[z]!.at) + QUARTER, ends = z < left.length - 1, end = left[z + 1]?.time, by5 = (t: number) => Math.max(5, Math.round((t - now) / MIN / 5) * 5);
   if (from <= now) return { say: ends ? `${cap(it)} for about ${lengthName(by5(to))}, until ${end}.` : `${cap(it)} for the next ${hours > 1 ? `${hours} hours` : 'hour'} at least.`, falls: true };
   return { say: `${cap(it)} in about ${lengthName(by5(from))}, at ${left[a]!.time}${ends ? `, until ${end}` : ''}.`, falls: true };
+}
+
+/** What the radar said of a place, and when: "Drizzle here now.", or where the nearest rain is, or how far there's none. */
+export interface Seen { lat: number; lon: number; at: number; says: string }
+/** What's falling here now is the radar's to say, for the quarter of an hour after it's looked at: in a sentence, in a word or two, and as a sky. Null when the forecast has it the same way. */
+export function radarSays(f: Fcast, seen: Seen | null, now: number): { say: string; label: string; sky: Fcast['now']['sky'] } | null {
+  if (!seen || !near(seen, f) || now - seen.at > QUARTER) return null; const here = /^(.+) here now\.$/.exec(seen.says)?.[1], q = f.soon.find((s) => { const t = Date.parse(s.at); return t <= now && now < t + QUARTER; }), falls = q ? q.mm >= FALLS : ['rain', 'snow', 'storm'].includes(f.now.sky);
+  if (!!here === falls) return null; if (here) return { say: `The radar shows ${lower(here)} here now, which the forecast missed.`, label: here, sky: /snow|sleet/i.test(here) ? 'snow' : 'rain' };
+  return { say: `The radar shows nothing falling here just now, though ${(q ? q.snow : f.now.sky === 'snow') ? 'snow' : 'rain'} was forecast.`, label: 'Dry just now', sky: ['rain', 'snow', 'storm'].includes(f.now.sky) ? 'cloud' : f.now.sky };
 }
 
 /* ---- how sure it is ---- */
@@ -77,7 +86,7 @@ export const sureWord = (s: Sure) => ({ high: 'Quite sure', medium: 'Fairly sure
 export function modelsSay(s: Sure, u: Units): string {
   const [lo, hi] = s.high.map((t) => warmth(t, u)), rain = s.wet === 0 ? `None of the ${s.models} models has rain` : s.wet === s.models ? `All ${s.models} models have rain` : `${s.wet} of the ${s.models} models ${s.wet === 1 ? 'has' : 'have'} rain`; return `${rain}, and they put the high ${lo === hi ? `at ${lo}` : `between ${lo} and ${hi}`}.`;
 }
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+export const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /** The whole forecast's sureness: how far it holds, and the first day it doesn't. Null when no models were read. */
 export function sureSays(days: Day[], today: string, u: Units): { say: string; why: string } | null {
   const known = days.filter((d): d is Day & { sure: Sure } => !!d.sure); if (!known.length) return null; const i = known.findIndex((d) => d.sure.level !== 'high'), first = known[i];

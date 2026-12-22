@@ -2,6 +2,8 @@
 // yes, or what was found. It lasts while InFlite is open, and is kept on this device by Hive's own history, sealed there.
 // What an answer read from someone's records isn't kept, so an old answer can't pass for a current one.
 import { effect, signal } from '@preact/signals';
+import type { Item } from '@inflite/contract';
+import { CallFailed } from '@inflite/client';
 import { call, failed, items, me, newId, online, refresh, state, type Change, type Patch } from '../../data.ts';
 import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
 import { hrefOf } from '../../parts/kinds.ts';
@@ -10,12 +12,13 @@ import { answer, find } from './answers.ts';
 import { engine, grounded, look } from './engine.ts';
 import { helpers, hive, type Kept, type Threads } from './hive.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
-import { propose, revise } from './planner.ts';
+import { caughtUp, followed, leaveOut } from './leave-out.ts';
+import { propose, revised } from './planner.ts';
 import { best, fits, flat, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
 import { keywords, understand, type Intent } from './read.ts';
 
-export interface Offer { /** its plan in InFlite, or a name of its own when it was made with no connection */ id: string; here: boolean; title: string; steps: Step[]; notes: string[]; on?: string; off: string[]; state: 'open' | 'busy' | 'done' | 'undone' | 'gone'; asked: string; plan?: Plan; changes?: Change[] }
+export interface Offer { /** its plan in InFlite, or a name of its own when it was made with no connection */ id: string; here: boolean; title: string; steps: Step[]; notes: string[]; on?: string; off: string[]; state: 'open' | 'busy' | 'done' | 'undone' | 'gone'; asked: string; plan?: Plan; changes?: Change[]; /** the things it changes, as it was written from them */ from?: Item[] }
 export interface Turn { id: string; asked: string; at: number; busy?: 'looking' | 'reading'; answer?: Answer; /** what it rests on */ foot?: string; go?: { label: string; href: string }; offer?: Offer; unlock?: string; model?: boolean; wrong?: string; /** kept without its answer: it's from an earlier day */ before?: boolean }
 export interface Talk { id: string; title?: string; created: number; turns: Turn[] }
 const fresh = (): Talk => ({ id: crypto.randomUUID(), created: Date.now(), turns: [] });
@@ -68,8 +71,8 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     case 'pay': { const hit = best(i.q, (await r.things()).filter((x) => x.type === 'money' && !x.data.paid), (x) => x.title); return answered({ say: `InFlite can’t pay anyone. ${hit[0] ? `Once you’ve paid it, say “I’ve paid ${hit[0].title}” and it’s marked off.` : 'It keeps track of what’s due and what’s been paid.'}`, used: hit.slice(0, 3).map((x) => usedOf(x, r.clock)), next: { label: 'Open Money', href: '/money' } }); }
     case 'ask': return answered(await answer(i, r, { typed: asked, facts: await facts() }));
     case 'plan': {
-      if (open?.offer && i.parts.length === 1) { const steps = revise(open.offer.steps, i.parts[0]!, r.clock, open.offer.on); if (steps) { if (!steps.length) { await drop(open.id); return say('That was all of it, so the plan’s been thrown away.'); } const next = await offer({ ...open.offer, steps, notes: [] }); patchOffer(open.id, { state: 'gone' }); if (!open.offer.here) void call('plans.dismiss', { params: { id: open.offer.id } }).catch(() => {}); return { offer: next }; } }
-      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, noMail: me.peek()?.role === 'guest' }); if ('no' in p) return answered(p.no); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked }), foot: footOf(r) };
+      if (open?.offer && i.parts.length === 1) { const now = revised(open.offer, i.parts[0]!, r.clock); if (now) { if (now.steps.length === now.off.length) { await drop(open.id); return say('That was all of it, so the plan’s been thrown away.'); } const next = await offer({ ...open.offer, ...await without(open.offer, now.steps), off: now.off }); patchOffer(open.id, { state: 'gone' }); if (!open.offer.here) void call('plans.dismiss', { params: { id: open.offer.id } }).catch(() => {}); return { offer: next }; } }
+      const p = await propose(i, r, { typed: asked, facts: await facts(), id: newId, noMail: me.peek()?.role === 'guest' }); if ('no' in p) return answered(p.no); const about = new Set(p.plan.steps.map((s) => s.target)); return { offer: await offer({ title: p.plan.title, steps: p.plan.steps, notes: p.plan.notes, on: p.plan.day, asked, from: (await r.things()).filter((x) => about.has(x.id)) }), foot: footOf(r) };
     }
     case 'find': {
       const all = await find(i.q, r); if (!i.question) return answered(all); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
@@ -82,18 +85,30 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
 export async function keepFact(fact: string): Promise<Partial<Turn>> { const why = await remember(fact), m = memory.peek(); if (!why) return say(`Remembered: “${fact}”`, { detail: 'Only this device has it, locked with your account key.', next: { label: 'What Ask remembers', href: '/ask/memory' } }); return m?.state === 'locked' || m?.state === 'none' ? { ...say(m.state === 'none' ? 'To keep that private, Ask needs your account key, and there isn’t one yet.' : 'What Ask remembers is locked on this device.'), unlock: fact } : say(why); }
 
 /* ---- plans ---- */
+const CHANGED = 'Something in it has changed since this was suggested. Ask again.';
 /** Puts a plan forward. InFlite keeps it, so it can be approved from any device; with no connection it waits here. */
-export async function offer(o: { title: string; steps: Step[]; notes: string[]; on?: string; asked: string }): Promise<Offer> {
-  const base = { title: o.title, steps: o.steps, notes: o.notes, off: [], state: 'open' as const, asked: o.asked, ...(o.on ? { on: o.on } : {}) }; if (online.peek()) try { const { plan } = await call('plans.make', { body: { title: o.title, asked: o.asked, steps: o.steps } }); return { ...base, id: plan.id, here: false }; } catch (e) { if (failed(e).code !== 'offline') throw e; } return { ...base, id: newId('key'), here: true };
+export async function offer(o: { title: string; steps: Step[]; notes: string[]; on?: string; asked: string; off?: string[]; from?: Item[] }): Promise<Offer> {
+  const base = { title: o.title, steps: o.steps, notes: o.notes, off: (o.off ?? []).filter((id) => o.steps.some((s) => s.id === id)), state: 'open' as const, asked: o.asked, ...(o.on ? { on: o.on } : {}), ...(o.from ? { from: o.from } : {}) }; if (online.peek()) try { const { plan } = await call('plans.make', { body: { title: o.title, asked: o.asked, steps: o.steps } }); return { ...base, id: plan.id, here: false }; } catch (e) { if (failed(e).code !== 'offline') throw e; } return { ...base, id: newId('key'), here: true };
 }
 export async function drop(turn: string): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; if (!o.here) try { await call('plans.dismiss', { params: { id: o.id } }); void refresh((_, s) => s === 'core'); } catch (e) { patch(turn, { wrong: failed(e).message }); return; } patchOffer(turn, { state: 'gone' }); }
-/** Does a plan made with no connection, a step at a time, through the changes this device keeps until it can send them. */
+/** What's left of a plan once parts are left out of it. `keep` are those still in, with whatever's been put right in them. */
+export async function without(o: Pick<Offer, 'steps' | 'here' | 'from'>, keep: Step[]): Promise<{ steps: Step[]; notes: string[] }> {
+  const off = o.steps.filter((s) => !keep.some((k) => k.id === s.id)).map((s) => s.id), r = await leaveOut(o.steps, off, async (id) => o.here ? o.from?.find((x) => x.id === id) : (await call('items.get', { params: { id } })).item, keep);
+  if (!r) throw new CallFailed('cannot', CHANGED); if (!r.steps.length) throw new CallFailed('cannot', 'What’s left only follows on from what you left out, so there’d be nothing to do.');
+  return { steps: r.steps, notes: r.gone.map((s) => `“${s.say.replace(/\.$/, '')}” has gone too, as it follows on from what you left out.`) };
+}
+/** Does a plan made with no connection, already put together with things as they are now, a step at a time, through the changes this device keeps until it can send them. */
 function doHere(steps: Step[]): Change[] {
   return steps.flatMap((s): Change[] => { const { version: _, ...p } = s.patch ?? { version: 0 }; switch (s.do) { case 'create': return s.item ? [items.make(s.item)] : []; case 'change': return [items.change(s.target!, p as Patch)]; case 'remove': return [items.remove(s.target!)]; case 'move-session': return [items.change(s.target!, { starts: String(s.args!.starts) })]; default: return []; } });
 }
 export async function doOffer(turn: string): Promise<void> {
-  const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'open') return; const steps = o.steps.filter((s) => !o.off.includes(s.id)); patchOffer(turn, { state: 'busy' }); patch(turn, { wrong: undefined });
-  if (o.here) try { const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
+  let o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'open') return; let steps = o.steps.filter((s) => !o!.off.includes(s.id)); patchOffer(turn, { state: 'busy' }); patch(turn, { wrong: undefined });
+  // (what follows on from a part that's switched off is written again without it. If that part says nothing by itself, they see the plan first)
+  if (followed(o.steps, o.off).length) try {
+    const left = await without(o, steps), was = o; o = o.here ? { ...o, ...left, off: [] } : await offer({ ...o, ...left }); if (!was.here) await call('plans.dismiss', { params: { id: was.id } }).catch(() => {});
+    steps = o.steps; patch(turn, { offer: { ...o, state: left.notes.length ? 'open' : 'busy' } }); if (left.notes.length) return;
+  } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
+  if (o.here) try { const now = new Map((await items.all()).map((x) => [x.id, x])), left = caughtUp(steps, o.from ?? [], (id) => now.get(id)); if (!left) throw new CallFailed('cannot', CHANGED); if (!left.length) throw new CallFailed('cannot', 'That’s how it is already, so there’s nothing to do.'); steps = left; const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
   const plan = await approve(o.id, { steps: o.off.length ? steps.map((s) => s.id) : undefined, quiet: true }); if (plan && plan.results.some((x) => x.ok)) patchOffer(turn, { state: 'done', plan, steps: o.steps.filter((s) => plan.results.some((x) => x.step === s.id && x.ok)) }); else patchOffer(turn, { state: 'open' });
 }
 export async function undoOffer(turn: string): Promise<boolean> {
@@ -101,4 +116,4 @@ export async function undoOffer(turn: string): Promise<boolean> {
   if (o.here) { for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
 }
 /** A plan that's been put right by hand: a new one takes its place. */
-export async function replace(turn: string, steps: Step[]): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; try { const next = await offer({ ...o, steps }); if (!o.here) await call('plans.dismiss', { params: { id: o.id } }).catch(() => {}); patch(turn, { offer: next, wrong: undefined }); } catch (e) { patch(turn, { wrong: failed(e).message }); } }
+export async function replace(turn: string, steps: Step[]): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; try { const next = await offer({ ...o, ...await without(o, steps), off: [] }); if (!o.here) await call('plans.dismiss', { params: { id: o.id } }).catch(() => {}); patch(turn, { offer: next, wrong: undefined }); } catch (e) { patch(turn, { wrong: failed(e).message }); } }

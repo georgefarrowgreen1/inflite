@@ -7,7 +7,8 @@ import { Trouble, useDoing } from './doing.tsx';
 import { TickRow } from './pick.tsx';
 import { NeedsConnection } from './state.tsx';
 import { useSpaces } from './where.tsx';
-import { listOf } from './words.ts';
+import { knownAccounts, type Known, type Way } from './getting-in.ts';
+import { useNow } from './now.ts';
 
 const session = () => import('../session.ts');
 const again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n === 'keys.get');
@@ -28,20 +29,19 @@ export function MakeRecovery({ onDone, onBack }: { onDone: () => void; onBack: (
   return <Stack><Text tone="mut">{`A recovery key is a line of letters and numbers that opens everything if you’ve lost your devices. Anyone who has it can get in, so keep it as you would a passport.${had ? ' A new one takes the place of the one you have.' : ''}`}</Text><Trouble of={doing.error} /><NeedsConnection>Making a recovery key needs a connection.</NeedsConnection>
     <Button kind="go" wide disabled={!!doing.busy} onClick={() => { void make(); }}>{doing.busy ? 'Making it' : had ? 'Make a new key' : 'Make a recovery key'}</Button><Button wide onClick={onBack}>Back</Button></Stack>;
 }
-/** Everyone this person shares a space with or knows who has an account here, once each. Two may go by one name, and anyone can
- *  choose what they're called, so `detail` says how each is known. */
-export function useAccounts(): { id: string; name: string; detail: string }[] | undefined {
-  const { spaces, ready } = useSpaces(), known = useRoute('people.list', {}, { fresh: 60e3 }), mine = me.value?.account, all = new Map<string, { name: string; detail: string }>(); if (!ready || (known.waiting && !known.data)) return undefined;
-  for (const s of spaces) for (const m of s.members) if (!all.has(m.account)) all.set(m.account, { name: m.name, detail: `In ${listOf(spaces.filter((x) => x.members.some((y) => y.account === m.account)).map((x) => x.name))}` });
-  for (const p of known.data?.people ?? []) if (p.account) { const had = all.get(p.account); all.set(p.account, had ? { name: had.name, detail: p.name === had.name ? had.detail : `${p.name}, in your people. ${had.detail}` } : { name: p.name, detail: 'In your people' }); }
-  all.delete(mine ?? ''); return [...all].map(([id, x]) => ({ id, ...x })).sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
+/** Everyone this person could choose (knownAccounts), once they're known. */
+export function useAccounts(): Known[] | undefined {
+  const { spaces, ready } = useSpaces(), known = useRoute('people.list', {}, { fresh: 60e3 }), { zone, today } = useNow();
+  return ready && (!known.waiting || known.data) ? knownAccounts(spaces, known.data?.people ?? [], me.value?.account ?? '', zone, today) : undefined;
 }
+/** Which of two people of one name someone who's trusted is. Nothing when there's only one. */
+export function useWhich(): (w: Pick<Way, 'account'>) => string { const all = useAccounts(); return (w) => { const p = w.account && all?.find((x) => x.id === w.account); return p && p.alike ? `${p.detail}. ` : ''; }; }
 /** Chooses someone who can let them back in, by reading two words to each other. What they're locked in with is checked to be that person's
- *  first: by Chat, when it's known them all along, and otherwise by the two of them. */
+ *  first: by Chat, when it's known them all along, and otherwise by the two of them. (When someone else has the same name, always by the two of them.) */
 export function ChooseTrusted({ not = [], onDone, onBack }: { /** who's been chosen already */ not?: string[]; onDone: (name: string) => void; onBack: () => void }) {
-  const all = useAccounts()?.filter((p) => !not.includes(p.id)), [who, set] = useState(''), [check, compare] = useState<{ name: string; box: string; words: string } | null>(null), [differ, differs] = useState(false), doing = useDoing(), name = all?.find((p) => p.id === who)?.name;
+  const all = useAccounts()?.filter((p) => !not.includes(p.id)), [who, set] = useState(''), [check, compare] = useState<{ name: string; box: string; words: string } | null>(null), [differ, differs] = useState(false), doing = useDoing(), one = all?.find((p) => p.id === who), name = one?.name;
   const chosen = () => { void again(); onDone(name ?? check!.name); }, trust = async (box: string) => { if ((await doing.run(async () => (await session()).trust(who, box))).ok) chosen(); };
-  const choose = async () => { const r = await doing.run(async () => { const s = await session(); await s.openKey(); const k = await s.keyOf(who); if (!k.known) return k; await s.trust(who, k.box); return null; }); if (r.ok) { if (r.got) { differs(false); compare(r.got); } else chosen(); } };
+  const choose = async () => { const r = await doing.run(async () => { const s = await session(); await s.openKey(); const k = await s.keyOf(who); if (!k.known || one?.alike) return k; await s.trust(who, k.box); return null; }); if (r.ok) { if (r.got) { differs(false); compare(r.got); } else chosen(); } };
   if (check) { const first = check.name.split(' ')[0]!; return <Stack><Text tone="mut">{`Make sure it’s ${first} you’re choosing. Call or see ${first}, and ask them to open Settings, then Ways back in. Six words are at the end, under “Your key”.`}</Text><Loud label={`${first} should see`}>{check.words}</Loud>
     {differ && <Text live tone="bad">{`Then don’t choose ${first} yet. Ask them to look again in a minute. If the words still differ, tell whoever runs InFlite.`}</Text>}<Trouble of={doing.error} />
     <Button kind="go" wide disabled={!!doing.busy} onClick={() => { void trust(check.box); }}>{doing.busy ? 'Choosing' : 'They’re the same'}</Button><Button wide disabled={!!doing.busy} onClick={() => differs(true)}>They’re different</Button><Button wide disabled={!!doing.busy} onClick={() => compare(null)}>Back</Button></Stack>; }

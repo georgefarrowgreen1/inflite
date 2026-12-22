@@ -2,9 +2,9 @@
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
 import { proposedTime } from '../../../../email/src/time-change.js';
-import { htmlToText } from '../../../../email/src/quote.js';
 import { clean } from './clean.ts';
 import { DAY, MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { inWords } from './plainer.ts';
 
 export type MailRow = AnswerOf<'mail.list'>['threads'][number];
 export type MailMessage = AnswerOf<'mail.thread'>['messages'][number];
@@ -117,7 +117,7 @@ export async function shown(env: Env, m: Row, files: FileRow[], images: boolean,
   const bcc = parsed<Who[]>(m.bcc_json, []);
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
-    html: safe?.html || null, text: text.trim() ? text : html ? htmlToText(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
+    html: safe?.html || null, text: text.trim() ? text : html ? inWords(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
     state: m.state, ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
   };
 }

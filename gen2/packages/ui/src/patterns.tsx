@@ -93,7 +93,7 @@ export const places: { id: Place; label: string; href: string }[] = [{ id: 'day'
 export interface SideLink { label: string; href: string; on?: boolean }
 /** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. When it isn't `paneOpen` it's only
  *  something worth seeing beside the list, on a wide screen: `onUsePane` hears the first time someone does anything with it, and
- *  `onScrollPane` when they only look further down it. `wide` gives a deep app both columns. */
+ *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. */
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
@@ -116,7 +116,7 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
     <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place && !nearer ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings" aria-current={settings ? 'page' : undefined}>Settings</a></div></nav>
     <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main></div>
     {pane && <section class="i-pane" id={paneOpen ? 'pane' : 'beside'} tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'} ref={side}
-      onPointerDownCapture={(e) => { if (e.button === 0 && e.pointerType === 'mouse') use?.(); }} onClickCapture={() => use?.()} onKeyDownCapture={(e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) onScrollPane?.(); else if (!/^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) use?.(); }} onWheel={onScrollPane} onTouchMove={onScrollPane}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
+      onPointerDownCapture={(e) => { if (e.button === 0 && e.pointerType === 'mouse') use?.(); }} onClickCapture={() => use?.()} onKeyDownCapture={(e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) onScrollPane?.(); else if (!/^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) use?.(); }} onWheel={onScrollPane} onTouchMove={onScrollPane} onFocusCapture={onScrollPane}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
     <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
 }
 const PHONE = '(max-width: 699.98px)', WIDE = '(min-width: 1080px)';

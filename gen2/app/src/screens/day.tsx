@@ -21,8 +21,9 @@ export default function Day({ params, query }: ScreenProps) {
   const title = now ? weekdayName(today) : `${weekdayName(focus)} ${dateName(focus, today)}`, start = `${focus} ${again.value}`, narrow = useNarrow(); useTitle(now ? 'Day' : title); useEffect(() => setReading(null), [start]);
   const sections: MenuItem[] = [...(now ? [] : [{ label: 'Today', glyph: 'day' as const, href: '/' }]), { label: 'Week', glyph: 'list', onPick: () => look('week') }, { label: 'Month', glyph: 'library', onPick: () => look('month') }];
   // (what's on now or next is shown beside it. These are the days the timeline asks for itself)
-  const [week, after] = ahead(focus, 0), a = useDays(week!), b = useDays(after!), next = nextOf([...a.data?.days ?? [], ...b.data?.days ?? []], focus, today, clock, (m) => opensBeside(itemHref(m)));
-  useBeside(a.waiting || (!next && b.waiting) ? undefined : next ? itemHref(next) : null);
+  const [week, after] = ahead(focus, 0), a = useDays(week!), b = useDays(after!), days = [...a.data?.days ?? [], ...b.data?.days ?? []], next = nextOf(days, focus, today, clock, (m) => opensBeside(itemHref(m)));
+  // (it follows the clock until someone's looking through it, and then it stays while it's on any of those days, over or not, until an hour after they stop)
+  useBeside(a.waiting || (!next && b.waiting) ? undefined : next ? itemHref(next) : null, (was) => days.some((d) => d.moments.some((m) => itemHref(m) === was)), 'clock');
   // (/new is Day with its sheet open; shutting it leaves Day, and Back doesn't open it again)
   const shut = () => { if (at.peek().list.params.new) go(now ? '/' : hrefOf(focus), { replace: true }); };
   return <><Timeline key={start} focus={focus} onReading={setReading} none={(week) => <Nothing day={focus} week={week} />}

@@ -23,10 +23,10 @@ async function weatherAt(c: Ctx, r: Row, linked: Iterable<Row>): Promise<Hour | 
 const eventOf = (r: Row) => { if (r.type !== 'event') throw new Refused('cannot', 'There’s no vote on this.'); const poll = dataOf<'event'>(r).poll; if (!poll) throw new Refused('cannot', 'There’s no vote on this.'); return poll; };
 const picked = (p: Poll, id: string) => { const o = p.options.find((x) => x.id === id); if (!o) throw new Refused('not_found', 'That time isn’t one of the choices any more.'); return o; };
 /** One person's answer. Two people answering at once both count. */
-export async function vote(c: Ctx, id: string, option: string, yes: boolean, plan?: string): Promise<{ item: Item; row: Row; journal: string }> {
+export async function vote(c: Ctx, id: string, option: string, yes: boolean, plan?: string, /** when that time was, when they were asked */ asked?: string): Promise<{ item: Item; row: Row; journal: string }> {
   for (let turn = 0; ; turn++) {
     const row = await find(c.env.DB, c.actor, id), poll = eventOf(row); if (poll.settled) throw new Refused('already_done', 'This has been settled already.');
-    const o = picked(poll, option), had = o.yes.includes(c.actor.account);
+    const o = picked(poll, option); if (asked && ms(asked) !== ms(o.starts)) throw new Refused('changed_elsewhere', undefined, { current: row.version }); const had = o.yes.includes(c.actor.account);
     if (had === yes) return { item: toItem(row, c.actor), row, journal: '' };
     const d = dataOf<'event'>(row), next = { ...d, poll: { ...poll, options: poll.options.map((x) => x.id !== option ? x : { ...x, yes: yes ? [...x.yes, c.actor.account] : x.yes.filter((a) => a !== c.actor.account) }) } };
     const say = `Said ${whenOf({ starts: o.starts }, c.actor.zone)} ${yes ? 'suits' : 'doesn’t suit'} for “${row.title}”`;

@@ -4,7 +4,7 @@
 // by itself.
 import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contract';
 import { hashText, iso, keep, marks, newId, reveal } from '@inflite/server';
-import { htmlToText, personalMessage, withQuote } from '../../../../email/src/quote.js';
+import { personalMessage, withQuote } from '../../../../email/src/quote.js';
 import { snippet } from '../../../../email/src/read.js';
 import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
@@ -12,6 +12,7 @@ import { flat, idOf, letterId, write } from './mime.ts';
 import { indexed, peopleIn } from './receive.ts';
 import { filesOf, messageOf, owned, rethread, type Own } from './store.ts';
 import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { inWords } from './plainer.ts';
 
 /** Everything together, files and all: 25 MB once it's written out for sending, which makes files a third bigger. */
 export const FILES = 18 * MB; const TODAY = 200, UNSURE = 'InFlite couldn’t confirm it was sent. Check it didn’t arrive before you send it again.';
@@ -28,10 +29,10 @@ const quotable = (html: string, text: string) => html.trim() ? clean(html, { ima
 async function answered(env: Env, a: Actor, id: string, forward = false): Promise<Answered | null> {
   if (gen1.isGen1(id)) {
     if (!gen1.hasGen1(env, a)) return null; const m = await gen1.full(env, a, id).catch((e) => { if (e instanceof Refused && e.code === 'not_found') return null; throw e; }); if (!m) return null; const from = { name: m.from?.name ?? '', address: lower(m.from?.email) }, own = idOf(m.messageId ?? '') || null;
-    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : htmlToText(m.html ?? ''), forward }, of: m.id };
+    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : inWords(m.html ?? ''), forward }, of: m.id };
   }
   const m = await messageOf(env.DB, a.account, id); if (!m || m.state === 'draft') return null;
-  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : htmlToText(b.html), forward }, of: null };
+  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : inWords(b.html), forward }, of: null };
 }
 /** The first and the latest few: a long conversation's whole list would be too big a header. */
 function refsOf(refs: string | null | undefined, own: string | null) { const all = [...new Set([...(refs ?? '').split(/\s+/), own ?? ''].map(idOf).filter(Boolean))]; return all.length > 20 ? [all[0]!, ...all.slice(-19)] : all; }
@@ -83,7 +84,7 @@ async function put(env: Env, account: string, id: string, w: Write, now: number)
         people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
         .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass),
       ...w.ops(body),
-      ...(w.state === 'draft' ? unsaid(db, account, id) : [db.prepare("INSERT INTO threads (account, id, box, at) VALUES (?1, ?2, 'sent', ?3) ON CONFLICT DO NOTHING").bind(account, w.thread, now), ...indexed(db, { account, id, thread: w.thread, people: [w.from, ...people], files: w.files.map((f) => f.name), subject: w.subject, text: words.text || htmlToText(words.html ?? '') })]),
+      ...(w.state === 'draft' ? unsaid(db, account, id) : [db.prepare("INSERT INTO threads (account, id, box, at) VALUES (?1, ?2, 'sent', ?3) ON CONFLICT DO NOTHING").bind(account, w.thread, now), ...indexed(db, { account, id, thread: w.thread, people: [w.from, ...people], files: w.files.map((f) => f.name), subject: w.subject, text: words.text || inWords(words.html ?? '') })]),
       ...rethread(db, account, w.thread), ...(before && before.thread !== w.thread ? rethread(db, account, before.thread) : []),
     ]);
     kept = !!r!.results.length;
@@ -125,7 +126,7 @@ export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: numb
   if (f.mailbox === 'inflite' && ((await db.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state IN ('sending', 'sent') AND at > ?2 AND mailbox = 'inflite'").bind(a.account, now - DAY).first<number>('n')) ?? 0) >= TODAY) throw new Refused('slow_down', 'You’ve sent 200 messages since yesterday, which is as many as InFlite sends in a day.', { retry: 3600 });
   const { files, ops } = await gathered(env, a, id, c.files, now), subject = flat(c.subject), rich = c.html?.trim() ? clean(c.html, { images: true, picture: () => null }).html : '';
   // (Gen 1's Mail puts the name and the message it answers in itself, so it's given the parts)
-  const text = c.text.trim() ? c.text : htmlToText(rich), under: Quoting = c.quote ?? (rich ? 'none' : 'reply'), quote = of && under !== 'none' ? of.quote : null;
+  const text = c.text.trim() ? c.text : inWords(rich), under: Quoting = c.quote ?? (rich ? 'none' : 'reply'), quote = of && under !== 'none' ? of.quote : null;
   // (words with their own formatting have the original put under them here; plain ones, by whatever lays them out)
   const whole = rich && quote ? withQuote(text, quote, rich) : { text, html: rich }, who = { name, from: f.address }, cooked = f.gen1 ? whole : rich ? { text: whole.text, html: personalMessage('', who, { richHtml: whole.html }).html } : personalMessage(text, who, { quote });
   const thread = reply?.thread ?? id, leaves = now + holdOf(env), kept = await put(env, a.account, id, {

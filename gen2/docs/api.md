@@ -282,7 +282,7 @@ Someone’s public keys, to seal something for them. `keys.of`
 Get back in with a recovery key, or someone you trust. `recover.start`
 
 - Who: anyone. At most 5 a minute
-- Sent in the body: `{ account: string, by: "recovery" | "trusted", commit?: string, proof?: string }`
+- Sent in the body: `{ account: string, by: "recovery" | "trusted", commit?: string, helper?: string, instead?: { id: string, secret: string, wrong?: boolean }, proof?: string }`
 - Answer: `{ id: string, secret: string, wrap?: Wrap, sealed?: Sealed[], expires: string }`
 
 ### POST /v2/recover/{id}/wait
@@ -292,7 +292,7 @@ Has the person you trust helped?. `recover.wait`
 - Who: anyone. At most 60 a minute
 - Sent in the address: `{ id: string }`
 - Sent in the body: `{ secret: string, key?: string, nonce?: string }`
-- Answer: `{ state: "waiting" | "answered" | "held" | "ready" | "refused" | "expired", part?: string, from?: string, expires?: string, wrap?: Wrap, sealed?: Sealed[] }`
+- Answer: `{ state: "waiting" | "answered" | "held" | "ready" | "refused" | "expired", part?: string, by?: string, from?: string, expires?: string, whose?: { account: string, name: string, email: string | null, joined: string, spaces?: string[] }, wrap?: Wrap, sealed?: Sealed[] }`
 
 ### GET /v2/recover/asks
 
@@ -300,7 +300,7 @@ People asking you to help them back in: one of each, however many times they’v
 
 - Who: signed in
 - Sent in the query: `{ waiting?: "yes" }`
-- Answer: `{ asks: ({ account: string, name: string, email: string | null, since: string, taken: boolean, requests: { id: string, commit: string, key?: string, nonce?: string, expires: string }[] })[] }`
+- Answer: `{ asks: ({ account: string, name: string, was?: string, email: string | null, since: string, taken: boolean, requests: { id: string, commit: string, key?: string, nonce?: string, expires: string }[] })[] }`
 
 ### POST /v2/recover/answer
 
@@ -365,7 +365,7 @@ End one of them. `access.end`
 This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
 
 - Who: signed in. At most 5 a minute
-- Answer: `{ ended: whole number, keys?: "gone" | "kept", trusted?: string, older?: "open" | "shut" }`
+- Answer: `{ ended: whole number, keys?: "gone" | "kept", trusted?: string, recovery?: true, older?: "open" | "shut" }`
 
 ### PUT /v2/access/older
 
@@ -644,7 +644,7 @@ Put it back. `journal.undo`
 
 - Who: signed in, or `items:write`
 - Sent in the address: `{ id: string }`
-- Answer: `{ entry: Entry, item: Item | null }`
+- Answer: `{ entry: Entry, item: Item | null, left?: string[] }`
 
 ### GET /v2/rules
 
@@ -717,7 +717,7 @@ Read a bank statement (CSV, OFX or QIF). `money.import`
 
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
-- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, skipped: whole number, journal?: string }`
+- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, journal?: string }`
 
 ## Mail
 
@@ -995,7 +995,7 @@ Never served by the front door: only services bound to each other can call these
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, here: boolean, off?: boolean }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, off?: boolean }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`

@@ -15,7 +15,7 @@ import { checkMade, toMake } from './webauthn.ts';
 
 interface Recovery {
   id: string; secret: string; by: 'recovery' | 'trusted'; who: string | null; account: string | null; no: string; place: string | null; hash: string | null; part: string | null; key: string | null; nonce: string | null; helper: string | null; wrap: string | null; via: string | null;
-  state: 'waiting' | 'answered' | 'ready' | 'refused' | 'done'; opened: number; helped: number | null; ready: number; created: number; seen: number; expires: number;
+  helping: string | null; state: 'waiting' | 'answered' | 'ready' | 'refused' | 'done'; opened: number; helped: number | null; ready: number; created: number; seen: number; expires: number;
 }
 const LONG = 15 * MIN, HOLD = DAY, IN_USE = 7 * DAY, MOST = 50, ok = { ok: true as const }, OVER = 'That’s run out. Start again.', NOT_ASKING = 'They aren’t asking any more.';
 /** The locked key it rests on is still there: the recovery key it was started with, or the trust of whoever helped. */
@@ -23,27 +23,43 @@ export const VIA = 'EXISTS (SELECT 1 FROM wraps v WHERE v.account = r.account AN
 export const GOING_ON = `r.state = 'ready' AND r.expires > unixepoch() * 1000 AND ${VIA}`;
 /** An email address that's been shown to be theirs, as the first generation does. One that was only written on an invitation could be anybody's. */
 const theirs = (a: string) => `CASE WHEN ${a}.gen1 IS NOT NULL AND ${a}.gen1_made = 0 THEN lower(${a}.email) END`;
-/** Who a name could be. An account's own id or its email address; or its name, when that isn't anyone's id or address. */
-const COULD_BE = `(a.id = r.who OR ${theirs('a')} = r.who OR (a.known = r.who AND NOT EXISTS (SELECT 1 FROM accounts o WHERE (o.id = r.who OR ${theirs('o')} = r.who) AND o.gone IS NULL))) AND a.gone IS NULL AND NOT EXISTS (SELECT 1 FROM json_each(r.no) n WHERE n.value = a.id)`;
+type Alike = (known: string, who: string) => string;
+const exactly: Alike = (known, who) => `${known} = ${who}`;
+/** For a helper a first name will do, whichever of the two it's missing from: it's how they'd say it. */
+const byFirst: Alike = (known, who) => `(${known} = ${who} OR substr(${known}, 1, length(${who}) + 1) = ${who} || ' ' OR substr(${who}, 1, length(${known}) + 1) = ${known} || ' ')`;
+/** A name `a` had until lately still finds it, or changing it on a lost device would hide whoever's locked out. One it had for
+ *  less than a week only does while nobody else goes by it. */
+const had = (a: string, who: string, as = exactly) => `f.account = ${a}.id AND ${as('f.known', who)} AND f.until > unixepoch() * 1000 AND (f.held >= ${7 * DAY} OR NOT EXISTS (SELECT 1 FROM accounts n WHERE n.id <> ${a}.id AND n.gone IS NULL AND ${as('n.known', who)}))`;
+/** Whether `who` is a way of saying account `a`: its own id or its email address; or its name, when that isn't anyone's id or address. */
+const called = (a: string, who: string, as = exactly) => `(${a}.id = ${who} OR ${theirs(a)} = ${who} OR ((${as(`${a}.known`, who)} OR EXISTS (SELECT 1 FROM names f WHERE ${had(a, who, as)})) AND NOT EXISTS (SELECT 1 FROM accounts o WHERE (o.id = ${who} OR ${theirs('o')} = ${who}) AND o.gone IS NULL)))`;
+/** Whoever answered in the place of the one who was meant isn't asked again for that account (`instead`). They may be the right one for another. */
+const NOT_BY = 'by:', notBy = (account: string, helper: string) => `${NOT_BY}${account}:${helper}`;
+/** `a` could be the one asking in `r`, and `h` the one they say they're asking. */
+const couldBe = (r = 'r', h = 'h') => `${called('a', `${r}.who`)} AND a.gone IS NULL AND NOT EXISTS (SELECT 1 FROM json_each(${r}.no) n WHERE n.value IN (a.id, '${NOT_BY}' || a.id || ':' || ${h}.id)) AND (${r}.helping IS NULL OR ${called(h, `${r}.helping`, byFirst)})`, COULD_BE = couldBe();
+/** What `a` was called when it was asked for by that. */
+const WAS = `(SELECT f.name FROM names f WHERE ${had('a', 'r.who')} AND a.known <> r.who)`;
 async function mine(c: Any, id: string, given: string): Promise<Recovery | null> {
   const r = await c.env.DB.prepare('SELECT * FROM recoveries WHERE id = ? AND expires > ?').bind(id, c.now.getTime()).first<Recovery>(); return r && same(r.secret, await hashText(given)) && r.state !== 'done' ? r : null;
 }
 const rests = async (c: Any, r: Recovery) => !!await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${VIA}`).bind(r.id).first();
 async function ready(c: Any, id: string, given: string): Promise<Recovery & { account: string }> { const r = await mine(c, id, given); if (r?.state !== 'ready' || !r.account || r.ready > c.now.getTime() || !await rests(c, r)) throw new Refused('not_found', OVER); return r as Recovery & { account: string }; }
 type Ask = Pick<Recovery, 'id' | 'hash' | 'key' | 'nonce' | 'part' | 'expires' | 'place' | 'state'> & { mine: number };
-interface Chose { account: string; name: string; email: string | null; epoch: number; w_id: string; since: number }
+interface Chose { account: string; name: string; was: string | null; email: string | null; epoch: number; w_id: string; since: number }
+/** How many of those going on now, this one too, are for them. Counted no further than matters. */
+const TOLD = 3, reached = (which: string) => `(SELECT COUNT(*) FROM (SELECT 1 FROM recoveries x WHERE x.by = 'trusted' AND x.state IN ('waiting', 'answered') AND x.expires > ?2 AND ${which} LIMIT ${TOLD + 1}))`;
+const ASKED = `r.by = 'trusted' AND r.state IN ('waiting', 'answered') AND r.expires > ?3 AND ${COULD_BE}`;
 /** Everyone who chose this helper and could be the one asking. */
-const choseMe = async (c: Any, helper: string, account: string | null = null) => (await c.env.DB.prepare(`SELECT a.id AS account, a.name, ${theirs('a')} AS email, a.epoch, w.id AS w_id, w.created AS since FROM wraps w JOIN accounts a ON a.id = w.account WHERE w.kind = 'trusted' AND w.whose = ?1 AND a.gone IS NULL AND (?2 IS NULL OR a.id = ?2)
-  AND EXISTS (SELECT 1 FROM recoveries r WHERE r.by = 'trusted' AND r.state IN ('waiting', 'answered') AND r.expires > ?3 AND ${COULD_BE}) ORDER BY w.created, a.id LIMIT 50`).bind(helper, account, c.now.getTime()).all<Chose>()).results;
+const choseMe = async (c: Any, helper: string, account: string | null = null) => (await c.env.DB.prepare(`SELECT a.id AS account, a.name, ${theirs('a')} AS email, a.epoch, w.id AS w_id, w.created AS since, (SELECT ${WAS} FROM recoveries r WHERE ${ASKED} ORDER BY r.created DESC LIMIT 1) AS was FROM wraps w JOIN accounts a ON a.id = w.account JOIN accounts h ON h.id = w.whose WHERE w.kind = 'trusted' AND w.whose = ?1 AND a.gone IS NULL AND (?2 IS NULL OR a.id = ?2)
+  AND EXISTS (SELECT 1 FROM recoveries r WHERE ${ASKED}) ORDER BY w.created, a.id LIMIT 50`).bind(helper, account, c.now.getTime()).all<Chose>()).results;
 /** What's been asked in one person's name, those looked at most lately first: whoever's really there is looking. */
-const asksFor = async (c: Any, helper: string, account: string, waiting = false) => (await c.env.DB.prepare(`SELECT r.id, r.hash, r.key, r.nonce, r.part, r.expires, r.place, r.state, r.state = 'waiting' OR (r.helper = ?1 AND r.account = ?2) AS mine FROM recoveries r JOIN accounts a ON a.id = ?2
-  WHERE r.by = 'trusted' AND r.state IN ('waiting', 'answered') AND r.expires > ?3 AND ${COULD_BE} AND (r.state = 'waiting' OR (?4 = 0 AND r.account = ?2)) ORDER BY mine DESC, r.state = 'answered' DESC, r.seen DESC LIMIT ${MOST}`).bind(helper, account, c.now.getTime(), Number(waiting)).all<Ask>()).results;
+const asksFor = async (c: Any, helper: string, account: string, waiting = false) => (await c.env.DB.prepare(`SELECT r.id, r.hash, r.key, r.nonce, r.part, r.expires, r.place, r.state, r.state = 'waiting' OR (r.helper = ?1 AND r.account = ?2) AS mine FROM recoveries r JOIN accounts a ON a.id = ?2 JOIN accounts h ON h.id = ?1
+  WHERE ${ASKED} AND (r.state = 'waiting' OR (?4 = 0 AND r.account = ?2)) ORDER BY mine DESC, r.state = 'answered' DESC, r.seen DESC LIMIT ${MOST}`).bind(helper, account, c.now.getTime(), Number(waiting)).all<Ask>()).results;
 
 export const recover = {
   async 'recover.start'(c: C<'recover.start'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('rec'), s = secret(), hash = await hashText(s);
-    const add = (o: { who?: string; account?: string; via?: string; hash?: string; expires: number }) => db.prepare('INSERT INTO recoveries (id, secret, by, who, account, via, hash, place, state, created, seen, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)')
-      .bind(id, hash, b.by, o.who ?? null, o.account ?? null, o.via ?? null, o.hash ?? null, c.place, o.account ? 'ready' : 'waiting', now, o.expires);
+    const add = (o: { who?: string; account?: string; via?: string; hash?: string; helping?: string; no?: string[]; expires: number }) => db.prepare('INSERT INTO recoveries (id, secret, by, who, account, via, hash, place, state, created, seen, expires, helping, no) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11, ?12, ?13)')
+      .bind(id, hash, b.by, o.who ?? null, o.account ?? null, o.via ?? null, o.hash ?? null, c.place, o.account ? 'ready' : 'waiting', now, o.expires, o.helping ?? null, JSON.stringify(o.no ?? []));
     if (b.by === 'recovery') {
       const { results } = await db.prepare("SELECT w.*, a.gone AS a_gone FROM wraps w JOIN accounts a ON a.id = w.account WHERE w.kind = 'recovery' AND w.whose = ? AND w.epoch = a.epoch AND a.gone IS NULL").bind(b.account.trim().toUpperCase()).all<Parameters<typeof wrapOut>[0] & { account: string; proof: string }>();
       const proof = await hashText(b.proof ?? ''), w = results.find((x) => same(x.proof, proof));
@@ -55,16 +71,22 @@ export const recover = {
     }
     if (!b.commit || !/^[\w-]{43}$/.test(b.commit)) throw new Refused('bad_request', 'This device’s part is missing.', { field: 'commit' });
     const who = knownAs(b.account), expires = now + HOUR; if (!who) throw new Refused('bad_request', 'Say what you’re called on InFlite.', { field: 'account' });
-    await add({ who, hash: b.commit, expires }).run();
-    // (what's said back is the same whoever that is, and if it's nobody. Told a few times at most, however often it's asked)
-    const { results } = await db.prepare(`SELECT a.id, a.name, w.whose, (SELECT COUNT(*) FROM recoveries x WHERE x.who = r.who AND x.state IN ('waiting', 'answered') AND x.expires > ?2) AS many FROM recoveries r JOIN accounts a ON ${COULD_BE} JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; many: number }>();
-    if (results.length && results[0]!.many <= 3) {
-      for (const h of results) c.tell({ account: h.whose, title: `Someone says they’re ${h.name}, and is locked out`, body: 'Call them before you help. They’ll have two words to read to you.', url: '/settings/access', tag: `help-${id}` });
-      for (const a of new Map(results.map((h) => [h.id, h.name])).keys()) c.tell({ account: a, title: 'Someone’s asking to get back into your account', body: 'They’ve asked the people you trust. If it isn’t you, tell those people not to help.', url: '/settings/access', tag: `help-${id}` });
-    }
+    // (it takes the place of their last one, which is over however far it had got. If that was answered by someone they didn't mean, as
+    //  whoever's asking says themselves, that helper isn't asked for that account this time)
+    const had = b.instead && await mine(c, b.instead.id, b.instead.secret), was = had?.by === 'trusted' && had.state !== 'refused' ? had : null, wrong = was?.account && was.helper && b.instead!.wrong ? { account: was.account, helper: was.helper } : null;
+    const no = wrong ? [...new Set([...(parsed<string[]>(was!.no) ?? []).filter((x) => x.startsWith(NOT_BY)), notBy(wrong.account, wrong.helper)])] : [];
+    await db.batch([...(was ? [db.prepare("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE id = ? AND state IN ('waiting', 'answered', 'ready')").bind(was.id)] : []),
+      // (someone else's key was opened for them, so it's as when its owner stops it)
+      ...(wrong && was!.state === 'ready' ? [noted(db, wrong.account, 'Someone being let in as you said it isn’t their account', was!.place, now), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(wrong.account)] : []), add({ who, hash: b.commit, helping: (b.helper && knownAs(b.helper)) || undefined, no, expires })]);
+    if (wrong) c.touch(wrong.account, 'account');
+    // (what's said back is the same whoever that is, and if it's nobody. Each of them is told a few times at most, however often it's
+    //  asked, and only what could be for them counts towards that)
+    const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x'))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND ${couldBe('x', 'k')})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();
+    for (const h of results) if (h.asked <= TOLD) c.tell({ account: h.whose, title: `Someone says they’re ${h.name}, and is locked out`, body: 'Call them before you help. They’ll have two words to read to you.', url: '/settings/access', tag: `help-${id}` });
+    for (const [a, h] of new Map(results.map((h) => [h.id, h]))) if (h.many <= TOLD) c.tell({ account: a, title: 'Someone’s asking to get back into your account', body: 'They’ve asked the people you trust. If it isn’t you, tell those people not to help.', url: '/settings/access', tag: `help-${id}` });
     return { id, secret: s, expires: iso(expires) };
   },
-  async 'recover.wait'(c: C<'recover.wait'>): Promise<{ state: 'waiting' | 'answered' | 'held' | 'ready' | 'refused' | 'expired'; part?: string; from?: string; expires?: string; wrap?: WrapOut; sealed?: Awaited<ReturnType<typeof lockedOf>>['sealed'] }> {
+  async 'recover.wait'(c: C<'recover.wait'>): Promise<{ state: 'waiting' | 'answered' | 'held' | 'ready' | 'refused' | 'expired'; part?: string; by?: string; from?: string; expires?: string; whose?: { account: string; name: string; email: string | null; joined: string }; wrap?: WrapOut; sealed?: Awaited<ReturnType<typeof lockedOf>>['sealed'] }> {
     const db = c.env.DB, now = c.now.getTime(), b = c.body, r = await mine(c, c.params.id, b.secret); if (!r || r.state === 'done') return { state: 'expired' };
     if (now - r.seen > 10e3) await db.prepare('UPDATE recoveries SET seen = ? WHERE id = ?').bind(now, r.id).run(); const expires = iso(r.expires);
     if (r.state === 'answered') {
@@ -72,23 +94,24 @@ export const recover = {
         if (!await keptTo(r.hash!, b.key, b.nonce)) throw new Refused('bad_request', 'That isn’t what this device started with.', { field: 'key' }); await checkBox(b.key);
         await db.prepare("UPDATE recoveries SET key = ?2, nonce = ?3 WHERE id = ?1 AND state = 'answered' AND key IS NULL").bind(r.id, b.key, b.nonce).run(); c.touch(r.helper!, 'account');
       }
-      return { state: 'answered', part: r.part!, expires };
+      return { state: 'answered', part: r.part!, by: (await accountOf(db, r.helper!)).name, expires };
     }
     if (r.state !== 'ready') return { state: r.state, expires };
-    if (!await rests(c, r)) return { state: 'refused' }; if (r.ready > now) return { state: 'held', from: iso(r.ready), expires };
-    return { state: 'ready', expires, ...(r.wrap ? { wrap: parsed<WrapOut>(r.wrap)! } : {}), sealed: (await lockedOf(db, r.account!)).sealed };
+    if (!await rests(c, r)) return { state: 'refused' }; const by = r.helper ? { by: (await accountOf(db, r.helper)).name } : {}; if (r.ready > now) return { state: 'held', ...by, from: iso(r.ready), expires };
+    // (whoever's asking sees whose account it is before they make a passkey for it: two people may go by one name)
+    const a = r.helper ? await accountOf(db, r.account!) : null; return { state: 'ready', ...by, expires, ...(a ? { whose: { account: a.id, name: a.name, email: a.gen1 && !a.gen1_made ? a.email : null, joined: iso(a.created) } } : {}), ...(r.wrap ? { wrap: parsed<WrapOut>(r.wrap)! } : {}), sealed: (await lockedOf(db, r.account!)).sealed };
   },
   async 'recover.asks'(c: C<'recover.asks'>) {
     return { asks: await Promise.all((await choseMe(c, c.actor.account)).map(async (a) => {
       const all = await asksFor(c, c.actor.account, a.account, !!c.query.waiting), own = all.filter((r) => r.mine);
-      return { account: a.account, name: a.name, email: a.email, since: iso(a.since), taken: !own.length, requests: own.map((r) => ({ id: r.id, commit: r.hash!, expires: iso(r.expires), ...(r.key && r.nonce ? { key: r.key, nonce: r.nonce } : {}) })) };
+      return { account: a.account, name: a.name, ...(a.was ? { was: a.was } : {}), email: a.email, since: iso(a.since), taken: !own.length, requests: own.map((r) => ({ id: r.id, commit: r.hash!, expires: iso(r.expires), ...(r.key && r.nonce ? { key: r.key, nonce: r.nonce } : {}) })) };
     })) };
   },
   /** The helper's part, for what their device already had the hashes of. Each request takes one, and only one, so any they answered before are over. */
   async 'recover.answer'(c: C<'recover.answer'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), [a] = await choseMe(c, c.actor.account, b.account); if (!a) throw new Refused('not_found', NOT_ASKING);
     const { results } = await db.prepare(`UPDATE recoveries AS r SET state = 'answered', part = ?3, helper = ?2, account = ?1, via = ?4 WHERE r.id IN (SELECT value FROM json_each(?5)) AND r.by = 'trusted' AND r.state = 'waiting' AND r.expires > ?6
-      AND EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?1 AND ${COULD_BE}) AND EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.id = ?4) RETURNING id`).bind(a.account, c.actor.account, b.part, a.w_id, JSON.stringify(b.ids), now).all<{ id: string }>();
+      AND EXISTS (SELECT 1 FROM accounts a JOIN accounts h ON h.id = ?2 WHERE a.id = ?1 AND ${COULD_BE}) AND EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.id = ?4) RETURNING id`).bind(a.account, c.actor.account, b.part, a.w_id, JSON.stringify(b.ids), now).all<{ id: string }>();
     if (!results.length) throw new Refused('not_found', 'They’re talking to someone else, or they’ve stopped. Ask them to start again.');
     await db.prepare("UPDATE recoveries SET state = 'refused' WHERE state = 'answered' AND account = ?1 AND helper = ?2 AND id NOT IN (SELECT value FROM json_each(?3))").bind(a.account, c.actor.account, JSON.stringify(results.map((r) => r.id))).run();
     const w = await db.prepare('SELECT * FROM wraps WHERE account = ? AND id = ?').bind(a.account, a.w_id).first<Parameters<typeof wrapOut>[0]>(); if (!w) throw new Refused('not_found', NOT_ASKING); return { ids: results.map((r) => r.id), wrap: wrapOut(w) };
@@ -99,7 +122,7 @@ export const recover = {
       // (it isn't them, as far as anyone this helper was chosen by goes. Someone else of that name may still be asking someone else)
       const ids = JSON.stringify(all.map((x) => x.id)); await db.batch([
         db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?2), state = CASE state WHEN 'answered' THEN 'refused' ELSE state END WHERE id IN (SELECT value FROM json_each(?1)) AND state IN ('waiting', 'answered')").bind(ids, a.account), noted(db, a.account, 'Someone asking to get back in was turned away', r.place, now),
-        db.prepare(`UPDATE recoveries AS r SET state = 'refused' WHERE r.id IN (SELECT value FROM json_each(?)) AND r.state = 'waiting' AND NOT EXISTS (SELECT 1 FROM accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' WHERE ${COULD_BE})`).bind(ids),
+        db.prepare(`UPDATE recoveries AS r SET state = 'refused' WHERE r.id IN (SELECT value FROM json_each(?)) AND r.state = 'waiting' AND NOT EXISTS (SELECT 1 FROM accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' JOIN accounts h ON h.id = w.whose WHERE ${COULD_BE})`).bind(ids),
       ]); return { from: null };
     }
     if (r.state !== 'answered' || !r.key || !r.nonce) throw new Refused('cannot', 'Their device hasn’t shown them the words yet. Give it a moment.', { field: 'code' });

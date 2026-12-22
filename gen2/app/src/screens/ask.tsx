@@ -2,7 +2,7 @@
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { AskBox, AskHead, AskThread, AskTurn, Banner, Button, Label, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, type MenuItem } from '@inflite/ui';
+import { AskBox, AskHead, AskThread, AskTurn, Banner, Button, Label, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { Me } from '../parts/me.tsx';
@@ -13,7 +13,8 @@ import { canHear, hive } from './ask/hive.ts';
 import { engine, look } from './ask/engine.ts';
 import { OfferCard, OfferWaiting } from './ask/offer.tsx';
 import { Behind, DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
-import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, type Offer, type Turn } from './ask/talk.ts';
+import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, without, type Offer, type Turn } from './ask/talk.ts';
+import { followed } from './ask/leave-out.ts';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
 
@@ -67,6 +68,6 @@ function OnePlan({ id }: { id: string }) {
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
   const o: Offer = { ...offerOf(p), off: p.state === 'proposed' ? off : [], ...(busy ? { state: 'busy' as const } : {}) }, doing = async (f: () => Promise<unknown>) => { set(true); tell(''); try { await f(); await r.refresh(); } catch (e) { tell(failed(e).message); } set(false); };
-  const renew = () => refresh((_, s) => s === 'core'), change = async (steps: Step[]) => { tell(''); try { const { plan } = await call('plans.make', { body: { title: p.title, steps, ...(p.said ? { said: p.said } : {}), ...(p.asked ? { asked: p.asked } : {}) } }); await call('plans.dismiss', { params: { id } }).catch(() => {}); await renew(); go(`/ask/plan/${plan.id}`, { replace: true }); } catch (e) { tell(failed(e).message); } };
-  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} theirs={p.said} onToggle={(s, on) => leave(on ? off.filter((x) => x !== s) : [...off, s])} onApprove={() => { void doing(() => approve(id, { quiet: true, steps: off.length ? p.steps.filter((s) => !off.includes(s.id)).map((s) => s.id) : undefined })); }} onChange={change} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); gone(true); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
+  const renew = () => refresh((_, s) => s === 'core'), change = async (keep: Step[], also = '') => { tell(''); try { const { steps, notes } = await without(o, keep), { plan } = await call('plans.make', { body: { title: p.title, steps, ...(p.said ? { said: p.said } : {}), ...(p.asked ? { asked: p.asked } : {}) } }); await call('plans.dismiss', { params: { id } }).catch(() => {}); await renew(); go(`/ask/plan/${plan.id}`, { replace: true }); if (also || notes.length) say([also, ...notes].filter(Boolean).join(' ')); } catch (e) { tell(failed(e).message); } };
+  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} theirs={p.said} onToggle={(s, on) => leave(on ? off.filter((x) => x !== s) : [...off, s])} onApprove={() => { if (followed(o.steps, off).length) void change(o.steps.filter((s) => !off.includes(s.id)), 'This is the plan without what you switched off. Approve it if it’s right.'); else void doing(() => approve(id, { quiet: true, steps: off.length ? p.steps.filter((s) => !off.includes(s.id)).map((s) => s.id) : undefined })); }} onChange={(steps) => change(steps)} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); gone(true); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
 }

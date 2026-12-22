@@ -1,14 +1,17 @@
 // Turning what was asked into steps that wait for a yes. It says each step as it would happen, looks first at what's
 // already there, and asks when a name could be two people or two things. It changes nothing itself. Pure.
 import type { Item, ItemOf, NewItem } from '@inflite/contract';
-import { MIN, addDays, cap, count, dateName, dayAt, dayShort, daysFrom, daysName, instantOn, lengthName, listOf, money, repeatName, timeAt, weekdayName } from '../../parts/words.ts';
+import { MIN, addDays, calledIn, cap, count, dateName, dayAt, dayShort, daysFrom, daysName, instantOn, lengthName, listOf, money, repeatName, timeAt, weekdayName } from '../../parts/words.ts';
 import { bodyOf, checksOf } from '../../parts/draft.ts';
 import { detailOf } from '../../parts/kinds.ts';
 import { whyNot } from '../../parts/rights.ts';
+import { patched } from '@inflite/client/apply.ts';
+import { patchOf } from './leave-out.ts';
 import { dryFrom, listNamed, onePerson, which, type Told } from './answers.ts';
 import type { Intent, Part } from './read.ts';
-import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
+import { AHEAD, PARTS, best, clockOf, daysFromThings, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
 import type { Clock, When } from './when.ts';
+import { isCash, owedAfter, paidPatch, type Cash } from '../money/sums.ts';
 import { weekOf } from './when.ts';
 
 export interface Proposal { title: string; steps: Step[]; /** what's worth knowing before saying yes */ notes: string[]; day?: string }
@@ -125,9 +128,15 @@ async function cancel({ r, m }: Doing, p: Extract<Part, { do: 'cancel' }>): Prom
   if (i.type === 'event' && i.data.repeat && !every.test(p.q)) { if (!p.when.day) return no(`${i.title} repeats. Take off just one, or all of them?`, [], { choices: [...(got.day ? [{ label: `Just ${dayShort(got.day, c.today)}`, as: `cancel ${i.title} on ${got.day}` }] : []), { label: 'All of them', as: `cancel all ${i.title}` }] }); return [swap(i, { data: { except: [...i.data.except ?? [], got.moment?.at ?? `${got.day}T00:00:00.000Z`] } }, when, `Take ${i.title} off, this time only.`)]; }
   return [{ do: 'remove', when, say: `Remove ${i.title}${got.moment?.at ? ` at ${timeAt(c.zone, got.moment.at)}` : ''}${every.test(p.q) && i.type === 'event' && i.data.repeat ? ', every time it repeats' : ''}.`, target: i.id }];
 }
+/** Marking a bill paid, as Day does it: what the others owe for a shared one is put down, and one that comes round moves on to its next day. */
+async function paid(r: Records, i: Cash): Promise<Made> {
+  const c = r.clock, data = paidPatch(i, r.account, c.today, c.now), people = i.data.split?.length ? (await r.spaces()).flatMap((s) => s.members) : [], name = (a: string) => a === r.account ? 'you' : calledIn(people, a) ?? 'someone';
+  const owes = owedAfter(i, r.account, c.today).slice(i.data.owed?.length ?? 0).map((o) => `${name(o.who)} ${o.who === r.account ? 'owe' : 'owes'} ${name(o.to)} ${money(o.amount, i.data.currency)}`), next = data.due;
+  return swap(i, { data }, 'Paid', `${i.title}, ${money(Math.abs(i.data.amount), i.data.currency)}, marked as paid today.${owes.length ? ` ${cap(listOf(owes))} for it.` : ''}${next ? ` It’s next due ${onDay(next, c.today)}.` : ''}`.slice(0, 300));
+}
 async function done({ r, m }: Doing, p: Extract<Part, { do: 'done' }>): Promise<Made[]> {
   const c = r.clock, now = new Date(c.now).toISOString(), all = await r.things(), one = (types: Item['type'][]) => meant(r, p.q, m, { types, open: true });
-  if (p.paid || best(p.q, all.filter((i) => i.type === 'money' && !i.data.paid), (i) => i.title).length && !best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) { const { item: i } = await one(['money']); await may(r, i); return [swap(i, { data: { paid: now } }, 'Paid', `${i.title}, ${i.type === 'money' ? money(Math.abs(i.data.amount), i.data.currency) : ''}, marked as paid today.`)]; }
+  if (p.paid || best(p.q, all.filter((i) => i.type === 'money' && !i.data.paid), (i) => i.title).length && !best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) { const { item: i } = await one(['money']); if (!isCash(i)) return []; await may(r, { ...i, readonly: i.readonly && !!i.data.repeat } as Item); return [await paid(r, i)]; }
   if (!best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) for (const l of all) if (l.type === 'document' && l.data.checks && !l.sealed) { const x = l.data.checks.find((k) => !k.done && fits(p.q, k.text) > 0); if (x) { await may(r, l); return [swap(l, { data: { checks: l.data.checks.map((k) => k.id === x.id ? { ...k, done: true } : k) } }, 'Done', `Tick off ${x.text} on ${l.title}.`)]; } }
   const { item: i } = await one(['task']); await may(r, i); return [swap(i, { data: { done: now } }, 'Done', `Tick off “${i.title}”.`)];
 }
@@ -155,15 +164,26 @@ const letters = 'abcdefghijklmnopqrst';
 /** What a plan's called afterwards, in the history and beside whatever it made. */
 const nameFor = (steps: Step[], day: string | undefined, c: Clock) => day ? `Plan for ${dayShort(day, c.today)}` : steps.length === 1 ? cap(steps[0]!.do === 'draft' ? `A message ${steps[0]!.say.split(':')[0]}` : steps[0]!.say.replace(/\.$/, '')).slice(0, 200) : `${count(steps.length, 'change')} you asked for`;
 
+/** What Ask reads, once the parts so far are done: two things asked of one list, of one repeat or of one day follow on from each other. */
+function following(r: Records, out: Made[]): Records {
+  const ids = new Set(out.flatMap((s) => s.target ?? [])); if (!ids.size) return r;
+  const things = async () => { const by = new Map<string, Item | null>(); return (await r.things()).flatMap((i) => { for (const s of out) if (s.target === i.id) { const was = by.get(i.id) === undefined ? i : by.get(i.id), p = patchOf(s as Step); by.set(i.id, s.do === 'remove' || !was ? null : { ...(p ? patched(was, p) : was), version: was.version + 1 } as Item); } const now = by.get(i.id); return now === undefined ? [i] : now ? [now] : []; }); };
+  return { ...r, things, days: async (from, to) => {
+    const [days, all] = await Promise.all([r.days(from, to), things()]), again = new Map(daysFromThings(all.filter((i) => ids.has(i.id)), from, to, r.clock).map((d) => [d.date, d.moments]));
+    return days.map((d) => ({ ...d, moments: [...d.moments.filter((m) => !m.item || !ids.has(m.item)), ...again.get(d.date) ?? []] }));
+  } };
+}
+/** In their order, with those on one thing in the order they were asked for: each was written for what the one before it leaves. */
+function inTurn(sorted: Made[], asked: Made[]): Made[] { const next = new Map<string, Made[]>(); for (const s of asked) if (s.target) next.set(s.target, [...next.get(s.target) ?? [], s]); return sorted.map((s) => s.target ? next.get(s.target)!.shift()! : s); }
 /** Everything asked for, as steps. What can't be done is said: on its own when nothing can, and beside the plan otherwise. */
 export async function propose(ask: Extract<Intent, { kind: 'plan' }>, r: Records, m: Making): Promise<Planned> {
   const c = r.clock, on = ask.day?.day, notes: string[] = [], out: Made[] = [], bad: Answer[] = [];
-  for (const p of ask.parts) try { out.push(...await step({ r, m, on, around: !!ask.day, notes }, p)); } catch (e) { if (!(e instanceof Say)) throw e; if (e.answer.choices) return { no: e.answer }; bad.push(e.answer); }
+  for (const p of ask.parts) try { out.push(...await step({ r: following(r, out), m, on, around: !!ask.day, notes }, p)); } catch (e) { if (!(e instanceof Say)) throw e; if (e.answer.choices) return { no: e.answer }; bad.push(e.answer); }
   if (!out.length) return { no: bad[0] ? { ...bad[0], ...(notes.length ? { detail: notes.join(' ') } : {}) } : { say: 'There’s nothing to change.', detail: notes.join(' '), used: [], ...(on ? { next: { label: `Open ${dayShort(on, c.today)}`, href: `/day/${on}` } } : {}) } };
   if (out.length > 20) return { no: { say: 'That’s more than 20 changes. Ask for some of them at a time.', used: [] } };
   // (on a day being planned, in the order it'll happen; then what's before it, then what's written)
-  const place = (s: Made) => s.do === 'draft' ? 2 : on && s.when && /^\d\d:\d\d$/.test(s.when) ? 0 : 1; if (on) out.sort((a, b) => place(a) - place(b) || (place(a) === 0 ? (a.when! < b.when! ? -1 : 1) : 0));
-  const steps = out.map((s, i): Step => ({ ...s, id: letters[i]!, ...(s.item && !s.item.id ? { item: { ...s.item, id: m.id(s.item.type) } } : {}) })); return { plan: { title: nameFor(steps, on, c), steps, notes: [...notes, ...bad.map((b) => b.say)], ...(on ? { day: on } : {}) } };
+  const place = (s: Made) => s.do === 'draft' ? 2 : on && s.when && /^\d\d:\d\d$/.test(s.when) ? 0 : 1; const inOrder = on ? inTurn([...out].sort((a, b) => place(a) - place(b) || (place(a) === 0 ? (a.when! < b.when! ? -1 : 1) : 0)), out) : out;
+  const steps = inOrder.map((s, i): Step => ({ ...s, id: letters[i]!, ...(s.item && !s.item.id ? { item: { ...s.item, id: m.id(s.item.type) } } : {}) })); return { plan: { title: nameFor(steps, on, c), steps, notes: [...notes, ...bad.map((b) => b.say)], ...(on ? { day: on } : {}) } };
 }
 
 /* ---- changing a plan before it's approved ---- */
@@ -181,6 +201,11 @@ export function edited(s: Step, e: Edits, c: Clock, on?: string): Step {
   if ((base.type === 'event' || base.type === 'activity') && day) { const min = lengthOf(i as { starts?: string; ends?: string; data: object }) ?? 60, starts = time ? instantOn(c.zone, day, time) : undefined, next = { ...base, starts, ends: starts && base.type === 'event' ? later(starts, min) : undefined, allDay: starts ? undefined : day, allDayUntil: !starts && i.allDay && i.allDayUntil ? addDays(day, daysFrom(i.allDay, i.allDayUntil)) : undefined }, item = JSON.parse(JSON.stringify(next)) as NewItem; return { ...s, item, ...said(item, c, on) }; }
   if (base.type === 'task') { const due = day ? time ? instantOn(c.zone, day, time) : day : undefined, item = JSON.parse(JSON.stringify({ ...base, data: { ...base.data, due, alert: time ? due : undefined } })) as NewItem; return { ...s, item, ...said(item, c, on) }; }
   return { ...s, item: base, ...said(base, c, on) };
+}
+/** The same, with what's been switched off still off. Being talked about switches a part back on. */
+export function revised(o: { steps: Step[]; off: string[]; on?: string }, p: Part, c: Clock): { steps: Step[]; off: string[] } | null {
+  const on = o.steps.filter((s) => !o.off.includes(s.id)), had = revise(on, p, c, o.on), all = had ? null : revise(o.steps, p, c, o.on); if (!had && !all) return null; const now = new Map((had ?? all!).map((s) => [s.id, s]));
+  const steps = o.steps.flatMap((s) => now.get(s.id) ?? (had && o.off.includes(s.id) ? s : [])); return { steps, off: o.off.filter((id) => steps.some((s) => s.id === id && o.steps.includes(s))) };
 }
 /** "Make the ride 10am" or "drop the reminder", about the plan that's waiting: its steps as they'd be, or null when it isn't about them. */
 export function revise(steps: Step[], p: Part, c: Clock, on?: string): Step[] | null {

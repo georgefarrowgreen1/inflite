@@ -113,20 +113,27 @@ export function useTitle(title: string | null | undefined) { const still = useCo
 export const OnlyShown = createContext(false);
 /** Whether there's room for a third column: the shell says. */
 export const roomy = signal(false);
+interface Aside { of: string; href?: string | null; held?: boolean; used?: number }
 /** `of`: the list's own address. `href`: undefined while it isn't known, null when there's nothing worth it. `held`: it stays
- *  while it's still in the list, whatever comes after it. */
-export const beside = signal<{ of: string; href?: string | null; held?: boolean }>({ of: '' });
+ *  while it's still in the list, whatever comes after it. `used`: when someone last looked through it. */
+export const beside = signal<Aside>({ of: '' });
+/** How long a list that follows the clock is held for someone who's stopped looking. */
+const LEFT = 60 * 60e3;
 /** What's beside the list now, when that's something nobody has opened. */
 export const besideNow = (): string | null => { const w = at.value, b = beside.value; return roomy.value && !w.pane && !w.wide && b.of === w.under ? b.href ?? null : null; };
 /** Whether an address is something that opens beside a list, rather than a place of its own. */
 export const opensBeside = (href: string) => !!look(href).pane;
+/** Whether what's beside a list goes on being it, when `href` is what the list would choose now. */
+export const staysBeside = (b: Aside, of: string, href: string | null | undefined, still: ((was: string) => boolean) | undefined, clock: boolean, now = Date.now()): boolean =>
+  b.of === of && !!b.href && (href === undefined || !!b.held && !!still?.(b.href) && !(clock && b.used !== undefined && now - b.used > LEFT));
 /** For a list. `still`: whether what was chosen before is still in it, so that something newer doesn't take the place of what's
- *  being looked at. `stale`: the list is from last time, so what it chooses is only held once it has been checked, or used. */
-export function useBeside(href: string | null | undefined, still?: (was: string) => boolean, stale = false): void {
-  const of = at.value.under, b = beside.peek(), stays = b.of === of && !!b.href && (href === undefined || !!b.held && !!still?.(b.href)); useEffect(() => { if (!stays) beside.value = { of, href, held: !stale }; }, [of, href, stays, stale]);
+ *  being looked at. `stale`: the list is from last time, so what it chooses is only held once it has been checked, or used. `clock`: it's what's
+ *  on now or next, so it's only held once it's used, and for an hour after that. */
+export function useBeside(href: string | null | undefined, still?: (was: string) => boolean, stale: boolean | 'clock' = false): void {
+  const of = at.value.under, b = beside.peek(), stays = staysBeside(b, of, href, still, stale === 'clock'); useEffect(() => { if (!stays) beside.value = { of, href, held: !stale }; }, [of, href, stays, stale]);
 }
-/** Someone's looking through what's beside the list, so it stays. */
-export const holdBeside = (): void => { const b = beside.peek(); if (b.href && !b.held) beside.value = { ...b, held: true }; };
+/** Someone's looking through what's beside the list, so it stays. (Nothing's drawn again for each turn of the wheel.) */
+export const holdBeside = (): void => { const b = beside.peek(); if (!b.href) return; if (b.held) b.used = Date.now(); else beside.value = { ...b, held: true, used: Date.now() }; };
 /** What was beside it has been used, so it's opened: nothing moves, and Back is the way to the list by itself. */
 export function openBeside(): void {
   const href = besideNow(), next = href && look(href, at.peek().under); if (!next || !next.pane || next.under !== at.peek().under) return; mark(); const n = trail().n;

@@ -1,7 +1,7 @@
 // What Weather says and draws, worked out from a forecast: units, what a figure means, the next hours, sureness and warnings.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract';
-import { METRIC, asOf, airWord, chartOf, far, modelsSay, moonOn, rainSays, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, tableOf, trendWord, unitsFrom, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type Day, type Fcast, type Hour, type Units } from '../src/parts/sky.ts';
+import { METRIC, asOf, airWord, chartOf, far, modelsSay, moonOn, radarSays, rainSays, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, tableOf, trendWord, unitsFrom, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type Day, type Fcast, type Hour, type Units } from '../src/parts/sky.ts';
 import { scaleOf } from '../../packages/ui/src/more/weather-scale.ts';
 const Z = 'Europe/London', T = '2026-12-21', at = (s: string) => Date.parse(`${s}:00Z`), iso = (t: number) => new Date(t).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in' };
 const hour = (i: number, x: Partial<Hour> = {}): Hour => { const t = at(`${T}T10:00`) + i * 36e5; return { time: iso(t).slice(11, 16), at: iso(t), temp: 8 + i % 5, rain: false, mm: 0, chance: 10, wind: 14, gust: 26, dir: 225, feels: 6 + i % 5, sky: 'cloud', label: 'Overcast', ...x }; };
@@ -20,9 +20,15 @@ test('what a figure means', () => {
 });
 test('the next few hours: when it starts, when it stops, and nothing when it isn’t known', () => {
   const now = at(`${T}T10:05`), soon = (...mm: number[]) => mm.map((x, i) => { const t = at(`${T}T10:00`) + i * 9e5; return { at: iso(t), time: iso(t).slice(11, 16), mm: x }; }), says = (...mm: number[]) => soonSays(soon(...mm), now)?.say;
-  assert.equal(says(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 'No rain for the next 4 hours.'); assert.equal(says(.3, .3, 0, 0, 0), 'Rain for about 25 min, until 10:30.'); assert.equal(says(0, 0, .3, 0, .2, 0, 0), 'Rain in about 25 min, at 10:30, until 11:15.', 'a dry quarter doesn’t end it');
-  assert.equal(says(0, 0, .3, .3), 'Rain in about 25 min, at 10:30.', 'nothing’s said about after what’s known'); assert.equal(says(.3, .3, .3, .3, .3, .3, .3, .3), 'Rain for the next 2 hours at least.'); assert.equal(says(.04, .04, 0), 'No rain for the next hour.'); assert.equal(soonSays([], now), null); assert.equal(soonSays(soon(1, 1), now + 864e5), null);
+  assert.equal(says(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 'No rain forecast for the next 4 hours.'); assert.equal(says(.3, .3, 0, 0, 0), 'Rain for about 25 min, until 10:30.'); assert.equal(says(0, 0, .3, 0, .2, 0, 0), 'Rain in about 25 min, at 10:30, until 11:15.', 'a dry quarter doesn’t end it');
+  assert.equal(says(0, 0, .3, .3), 'Rain in about 25 min, at 10:30.', 'nothing’s said about after what’s known'); assert.equal(says(.3, .3, .3, .3, .3, .3, .3, .3), 'Rain for the next 2 hours at least.'); assert.equal(says(.04, .04, 0), 'No rain forecast for the next hour.'); assert.equal(soonSays([], now), null); assert.equal(soonSays(soon(1, 1), now + 864e5), null);
   assert.equal(soonSays(soon(0, 1, 0, 0).map((s) => ({ ...s, snow: true })), now)!.say, 'Snow in about 10 min, at 10:15, until 10:30.');
+});
+test('what’s falling now is the radar’s to say, both ways, for a quarter of an hour and only for there', () => {
+  const now = at(`${T}T10:05`), says = (radar: string, mm: number, x: Partial<Fcast> = {}, y = {}) => radarSays(fcast({ soon: [{ at: iso(at(`${T}T10:00`)), time: '10:00', mm }], ...x }), { lat: 51.45, lon: -.97, at: now, says: radar, ...y }, now)?.say ?? null, wet = 'The radar shows drizzle here now, which the forecast missed.', dry = 'The radar shows nothing falling here just now, though rain was forecast.';
+  assert.equal(says('Drizzle here now.', 0), wet); assert.equal(says('Heavy rain here now.', 0), 'The radar shows heavy rain here now, which the forecast missed.'); for (const x of ['No rain within about 90 km.', 'Drizzle about 5 km to the north, moving east at about 20 km/h.']) { assert.equal(says(x, .4), dry); assert.equal(says(x, 0), null); } assert.equal(says('Drizzle here now.', .4), null);
+  const wetNow = { ...fcast().now, sky: 'rain' as const }; assert.equal(says('No rain within about 90 km.', 0, { soon: [], now: wetNow }), dry, 'where it’s only known by the hour'); assert.equal(says('Drizzle here now.', 0, {}, { at: now - 16 * 6e4 }), null); assert.equal(says('Drizzle here now.', 0, {}, { lat: 52 }), null); assert.equal(radarSays(fcast(), null, now), null);
+  const as = (x: Partial<Fcast>, radar: string) => { const r = radarSays(fcast({ soon: [], ...x }), { lat: 51.45, lon: -.97, at: now, says: radar }, now); return r && [r.label, r.sky]; }; assert.deepEqual(as({ now: wetNow }, 'No rain within about 90 km.'), ['Dry just now', 'cloud'], 'the few words above it agree'); assert.deepEqual(as({}, 'Drizzle here now.'), ['Drizzle', 'rain']); assert.deepEqual(as({}, 'Light snow here now.'), ['Light snow', 'snow']);
 });
 test('how sure it is, how far, and on what the models differ', () => {
   const days = (...l: ('high' | 'medium' | 'low')[]) => l.map((x, i) => day(iso(at(`${T}T12:00`) + i * 864e5).slice(0, 10), { sure: sure(x, 3) }));

@@ -20,11 +20,13 @@ export interface Op {
   patch?: Patch; /** how many of the person's changes are in this one */ merged: number;
   /** undo: the change it takes back, by its journal entry or its place here, and what that leaves if it's known */
   journal?: string; of?: string; to?: Item | null;
+  /** remove: words written here just before it, on top of someone else's. They aren't sent over theirs: they're asked about if it's put back */ aside?: Aside;
   /** the last request sent for it: the same one goes with the same key, so it's done once */
   sent?: { key: string; hash: string }; tries: number;
   state: 'waiting' | 'asks' | 'refused'; why?: 'gone' | 'space' | 'both'; clashes?: Clash[]; theirs?: Item; message?: string; code?: string;
 }
-export interface Done { id: string; item: Item | null; /** the way back, when core gave one */ journal?: string }
+interface Aside { from: Item; patch: Patch }
+export interface Done { id: string; item: Item | null; /** an undo of several things: those that stay as they are, as they've been changed since */ left?: string[]; /** the way back, when core gave one */ journal?: string }
 /** What a change gives back straight away. `saved` settles once core has it, however long that is. */
 export interface Change { id: string; saved: Promise<Done>; /** settles once it's written on this device: closing now loses nothing */ kept: Promise<void>; undo(): Promise<void> }
 /** Something only the person can settle. */
@@ -32,7 +34,7 @@ export interface Problem {
   n: string; id: string; title: string; kind: 'both-edited' | 'gone' | 'refused'; message: string;
   /** both-edited: which field, and each side's words */
   clashes: Clash[]; mine?: Item; theirs?: Item; /** how it was before either */ was?: Item;
-  /** its space can't be changed from here any more: `own` keeps the words in the person's own space */ own: boolean;
+  /** its space can't be changed from here any more: `own` keeps the words in the person's own space */ own: boolean; /** gone: its words can be kept as a new one. A file stays where it is, so only the change can be let go */ again: boolean;
   /** both-edited: keep `mine`, keep `theirs`, or `both` (this device's words go in a copy); or a patch that puts them together.
    *  gone and refused: `again` (gone: as a new one), `own` or `drop` */
   answer(how: 'mine' | 'theirs' | 'both' | 'again' | 'own' | 'drop' | Patch): Promise<void>;
@@ -61,6 +63,8 @@ const nameOf = (i?: Item | null) => i?.sealed ? 'A sealed note' : i?.title ? `�
 export const whole = (o: Op, all: Op[]): Item | undefined => o.from && all.reduce((i, y) => y.id === o.id && y.n >= o.n && y.did === 'change' ? patched(i, y.patch!, iso(y.at)) : i, o.from);
 /** What's only needed when two changes meet: fetched when there's a moment, so that opening InFlite doesn't wait for it. */
 const clever = () => import('./clash.ts').catch(() => { throw new CallFailed('offline'); });
+/** Where words are kept that were written just before their item was removed, until it's put back. After that long it can't be. */
+const ASIDE = 'aside ', PUT_BACK = 30 * 864e5;
 /** Not now, but it may well work later. */
 const LATER = new Set(['offline', 'busy', 'slow_down', 'source_down', 'source_signed_out', 'broken']);
 const dayName = (due: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: due.length > 10 ? undefined : 'UTC' }).format(new Date(due));
@@ -143,6 +147,9 @@ export function queue(d: QueueDeps) {
     const saved = landed.then((n) => n ? outcome(n) : { id: o.id, item: null }); saved.catch(() => {});
     return { id: o.id, saved, kept, undo: async () => { await takeBack(await landed, o); void flush(); } };
   }
+  /** What was written just before a removal, once it's been put back: a change like any other, so they're asked. */
+  const asked = (id: string, x: Aside, all: Op[]): Op => ({ n: place(placeOf(all.at(-1))), id, did: 'change', at: d.now(), by: d.account(), from: x.from, patch: x.patch, merged: 1, tries: 0, state: 'waiting' });
+  const back = async (id: string, all: Op[]): Promise<Write[]> => { const x = await d.db.get<Aside>('meta', ASIDE + id); return x ? [{ in: 'meta', key: ASIDE + id }, put(asked(id, x, all))] : []; };
   /** Undoes one of this device's own changes: out of the queue if it's still here, otherwise with core's journal. */
   async function takeBack(n: string, o: Op) {
     const left = n && !over.has(n) ? (await load()).find((x) => x.n === n) : undefined, done = n && !left ? await known(n) : undefined, now = changes.value.get(o.id)?.item ?? d.held(o.id).value, only = { id: o.id, at: d.now() };
@@ -151,7 +158,11 @@ export function queue(d: QueueDeps) {
     if (!n) { if (o.did === 'change') await opposite(); else if (o.did === 'remove') await add({ ...only, did: 'make', from: o.from }).landed; return; }
     if (done?.error) return;
     if (left && !left.sent) {
-      if (o.did === 'remove') { await edit((all, write) => { const x = all.find((y) => y.n === n); if (x) write(gone(x)); }); finished(n, { id: o.id, item: o.from ?? null }, 1); return; }
+      if (o.did === 'remove') {
+        // (it may have begun to go as this was being worked out: then it's put back once it has gone)
+        const kept = await edit((all, write) => { const x = all.find((y) => y.n === n); if (!x || x.sent) return false; write(gone(x), ...x.aside ? [put(asked(x.id, x.aside, all))] : []); return true; }); if (!kept) return takeBack(n, o);
+        finished(n, { id: o.id, item: o.from ?? null }, 1); return;
+      }
       return opposite();
     }
     // (several changes went as one, or its entry isn't known: the opposite change, not the whole of it, and only to what this one left)
@@ -209,8 +220,8 @@ export function queue(d: QueueDeps) {
   const shutOut = async (space: string) => space !== 'me' && !(await d.call('spaces.list')).spaces.some((s) => s.id === space);
   /** The item as it is there now, kept here too: what's asked about it, and what's sent next, start from that. */
   const newest = async (id: string) => { const mine = life, i = await fetched(id); if (i && mine === life) { await d.db.write([{ in: 'items', key: id, put: i }]); if (mine === life) d.held(id).value = i; } return i; };
-  /** Whether the person has removed it since. */
-  const leaving = async (o: Op) => (await load()).some((x) => x.id === o.id && x.n > o.n && x.did === 'remove');
+  /** Whether the person has removed it since: these words are kept with the removal then, when there are any. */
+  const leaving = (o: Op, aside?: Aside) => edit((all, write) => { const x = all.find((y) => y.id === o.id && y.n > o.n && y.did === 'remove'); if (x && aside) write(put({ ...x, aside: x.aside ? { from: x.aside.from, patch: together(x.aside.patch, aside.patch) } : aside })); return !!x; });
   /** Sends one. Whatever it throws leaves it in the queue. */
   async function one(first: Op) {
     let o = first, at = o.did === 'change' || o.did === 'remove' ? await d.db.get<Item>('items', o.id) ?? await fetched(o.id) : null, told: Clash[] = [], moved = '';
@@ -225,8 +236,8 @@ export function queue(d: QueueDeps) {
       else {
         // (nobody else has changed it: it goes as it is, unless it comes to nothing)
         const m: Merged = now.version === o.from!.version ? { patch: same(patched(o.from!, o.patch!, ''), { ...o.from!, updated: '' }) ? {} : o.patch!, clashes: [], over: [] } : (await clever()).merge(o.from!, o.patch!, now); clashes = m.clashes; told = m.over;
-        // (it's removed next, so there's nothing to ask: these words are what putting it back would bring, and the others are in its history)
-        if (clashes.length && now.sealed === o.from!.sealed && await leaving(o)) { m.patch.data = { ...m.patch.data, ...Object.fromEntries(clashes.map((c) => [c.field, c.mine])) }; clashes = []; }
+        // (it's removed next, so there's nothing to ask unless it's put back: theirs stay as they are, and these are kept for then)
+        if (clashes.length && await leaving(o, { from: o.from!, patch: { data: Object.fromEntries(clashes.map((c) => [c.field, c.mine])) } })) clashes = [];
         if (clashes.length) { await mark(o, (y) => { y.state = 'asks'; y.why = 'both'; y.clashes = clashes; y.theirs = now; }); return; }
         if (m.moved !== undefined) { const on = m.moved ? ` moved on to ${dayName(m.moved)}` : ' been changed'; moved = maybe ? `${nameOf(now)} has${on}.` : `${nameOf(now)} had already${on}, so your tick wasn’t counted.`; }
         if (nothing(m.patch)) { if (moved) d.say(moved); return finish(o, now); }
@@ -262,6 +273,8 @@ export function queue(d: QueueDeps) {
         } else if (item && x.from && !x.sent) x.from = (x.did === 'change' || x.undoes) && (made || o.did === 'change') ? rebased(x.from, o.patch ?? {}, o.from!, item) : x.from;
         w.push(put(x));
       }
+      const aside = o.did === 'remove' ? now.aside : undefined; if (aside) { const old = (await d.db.all<{ at?: number }>('meta')).filter(([k, v]) => k.startsWith(ASIDE) && (v.at ?? 0) < d.now() - PUT_BACK); w.push(...old.map(([key]): Write => ({ in: 'meta', key })), { in: 'meta', key: ASIDE + o.id, put: { ...aside, at: d.now() } }); }
+      if (o.did === 'undo' && item) w.push(...await back(item.id, all));
       if (o.id) w.push({ in: 'items', key: o.id, put: item ?? undefined }); if (mine !== life) return 0;
       await d.db.write(w); const left = await load(); if (mine !== life) return 0;
       batch(() => { if (o.id) { const was = d.held(o.id).peek() ?? o.from; d.held(o.id).value = item; d.settled(new Map([[o.id, { item, made, was }]])); } kept.value = left; });
@@ -271,11 +284,12 @@ export function queue(d: QueueDeps) {
   }
 
   /* ---- what only the person can settle ---- */
+  const isFile = (i?: Item) => i?.type === 'document' && (i.data.kind === 'file' || !!i.data.file);
   const problems: ReadonlySignal<Problem[]> = computed(() => ops.value.filter((o) => o.state !== 'waiting').map((o): Problem => {
-    const item = whole(o, ops.value) ?? o.to ?? undefined, name = nameOf(item), lost = o.why === 'space', data = item?.data as Record<string, unknown> | undefined;
+    const item = whole(o, ops.value) ?? o.to ?? undefined, name = nameOf(item), lost = o.why === 'space', file = isFile(item), data = item?.data as Record<string, unknown> | undefined;
     return { n: o.n, id: o.id, title: item?.title ?? '', kind: o.state === 'refused' ? 'refused' : o.why === 'both' ? 'both-edited' : 'gone', clashes: o.clashes?.map((c) => ({ ...c, mine: data?.[c.field] })) ?? [], mine: item, theirs: o.theirs, was: o.from, answer: (how) => settle(o, how),
-      own: (o.did === 'make' || o.did === 'change') && o.from!.space !== 'me' && !o.patch?.space && (lost || o.code === 'not_allowed'),
-      message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' || o.undoes ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : lost ? `You can’t get to that space any more, so what you wrote in ${name} couldn’t be saved there.` : o.why === 'gone' ? `${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
+      again: !file, own: !file && (o.did === 'make' || o.did === 'change') && o.from!.space !== 'me' && !o.patch?.space && (lost || o.code === 'not_allowed'),
+      message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' || o.undoes ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : lost ? file ? `You can’t get to that space any more. The file is still in it, but your changes to ${name} couldn’t be saved.` : `You can’t get to that space any more, so what you wrote in ${name} couldn’t be saved there.` : o.why === 'gone' ? `${file ? 'The file ' : ''}${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
   }));
   async function settle(o: Op, how: Parameters<Problem['answer']>[0]) {
     const { answered } = await clever(); await edit(async (all, write) => {
@@ -303,7 +317,7 @@ export function queue(d: QueueDeps) {
   const remove = (id: string): Change => put1({ id, did: 'remove', at: d.now(), from: base(id) });
   /** By its journal entry: a change made by a rule, another person or another device. */
   async function undoEntry(journal: string): Promise<Done> {
-    try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (id) { const was = d.held(id).peek() ?? undefined; await d.db.write([{ in: 'items', key: id, put: r.item ?? undefined }]); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); } return { id, item: r.item }; }
+    try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (id) { const was = d.held(id).peek() ?? undefined; await edit(async (all, write) => { write({ in: 'items', key: id, put: r.item ?? undefined }, ...r.item ? await back(id, all) : []); }); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); void flush(); } return { id, item: r.item, ...(r.left?.length ? { left: r.left } : {}) }; }
     catch (e) { const f = failed(e); if (f.code !== 'offline') throw f; await add({ id: '', did: 'undo', at: d.now(), journal }).landed; void flush(); return { id: '', item: null }; }
   }
 

@@ -123,7 +123,7 @@ export function current(due: string, repeat: Repeat | undefined, settled: string
   for (let d = nextDay(repeat, due, due, how); d && d <= settled; d = nextDay(repeat, due, d, how)) last = d; return nextDay(repeat, due, last, how);
 }
 function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | null {
-  const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes && textOf(i.data.notes)), why = reason(r, i);
+  const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes), why = reason(r, i);
   if (done) { if (dayAt(look.zone, at(done)) !== day) return null; return { ...b, slot: 'timed', at: done, title: i.title, detail: 'Done', past: true, actions: canChange(r, look) ? [patch(i, 'undo', 'Not done', { done: null })] : [] }; }
   // (one that comes round again is worth seeing on its days ahead, though it's only the next that can be done)
   if (on !== undefined && i.data.repeat && day > on && day > look.today && nextDay(i.data.repeat, on, addDays(day, -1), shortOf(r)) === day) return { ...b, id: `${i.id}@${day}`, ...(timed === null ? { slot: 'to-do' } : { slot: 'timed', at: iso(instantOn(look.zone, day, timeAt(look.zone, timed))) }), title: i.title, ...(note ? { detail: note } : {}), past: false, actions: [] };

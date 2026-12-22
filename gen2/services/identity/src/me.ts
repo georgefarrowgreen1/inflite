@@ -1,20 +1,24 @@
 // You: what screens know about you, changing it, taking it with you and leaving. And who's asking, for the front door.
 import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
-import type { C } from './env.ts';
+import { DAY, type C } from './env.ts';
 import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
-import { accountOf, actorFrom, bySession, byToken, dropCookie, knownAs, lockedOf, meOf, parsed, plain, type Account } from './store.ts';
+import { accountOf, actorFrom, bySession, byToken, dropCookie, knownAs, lockedOf, meOf, noted, parsed, plain, type Account } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
 type Rows = Record<string, unknown>[];
+/** How many names someone may have had in the last month. */
+const NAMES = 20;
+/** How long an earlier one is kept, from the day it's changed: so the last to be kept also says since when they've had the one they have. */
+const KEPT = 30 * DAY;
 /** Everything held here about an account, but what would let someone in as them. */
 async function heldFor(db: D1Database, id: string) {
   const a = await accountOf(db, id), all = async (sql: string) => (await db.prepare(sql).bind(id).all()).results as Rows, when = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? iso(v) : k === 'scopes' ? parsed(v as string) : v])));
   return {
     account: { id: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed(a.home), theme: a.theme, morning: a.morning, pinned: parsed(a.pinned), created: iso(a.created), publicKeys: a.box && a.sign ? { box: a.box, sign: a.sign } : null },
-    passkeys: when(await all('SELECT id, label, created, used FROM passkeys WHERE account = ? ORDER BY created')), devices: when(await all('SELECT id, device, place, created, seen FROM sessions WHERE account = ? ORDER BY created')),
+    names: when(await all('SELECT name, until FROM names WHERE account = ? ORDER BY until')), passkeys: when(await all('SELECT id, label, created, used FROM passkeys WHERE account = ? ORDER BY created')), devices: when(await all('SELECT id, device, place, created, seen FROM sessions WHERE account = ? ORDER BY created')),
     tokens: when(await all('SELECT id, name, scopes, created, expires, used FROM tokens WHERE account = ? ORDER BY created')), apps: when(await all('SELECT id, name, scopes, created, used FROM apps WHERE account = ? ORDER BY created')),
     invitations: when(await all('SELECT id, name, email, role, space, created, expires, used FROM invites WHERE by = ? ORDER BY created')), history: when(await all('SELECT at, say, place FROM events WHERE account = ? ORDER BY at')),
     locked: await lockedOf(db, id),
@@ -41,8 +45,11 @@ export const me = {
     if (b.theme !== undefined) set.theme = b.theme;
     if (b.morning !== undefined) { if (b.morning !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.morning)) throw bad('Give the time as hours and minutes, like 07:30.', 'morning'); set.morning = b.morning; }
     if (b.pinned !== undefined) { if (b.pinned.some((p) => !/^[\w:./-]{1,80}$/.test(p))) throw bad('One of those can’t be pinned.', 'pinned'); set.pinned = JSON.stringify([...new Set(b.pinned)]); }
-    const names = Object.keys(set), renamed = set.name !== undefined && set.name !== a.name && !!a.gen1;
-    if (names.length) await db.batch([db.prepare(`UPDATE accounts SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`).bind(...names.map((n) => set[n]), a.id), ...(renamed ? [owe(db, a.gen1!, 'rename', set.name)] : [])]);
+    const names = Object.keys(set), now = c.now.getTime(), other = set.name !== undefined && set.name !== a.name, renamed = other && !!a.gen1, had = other && set.known !== a.known;
+    // (whoever's locked out may only know the name it had, and none of those is pushed out by another. Any of them can always be gone back to)
+    if (had && !await db.prepare('SELECT 1 FROM names WHERE account = ? AND known = ? AND until > ?').bind(a.id, set.known, now).first() && (await db.prepare('SELECT COUNT(*) AS n FROM names WHERE account = ? AND until > ?').bind(a.id, now).first<number>('n'))! >= NAMES) throw new Refused('cannot', 'You’ve changed your name a lot lately. Try again in a few weeks.', { field: 'name' });
+    if (names.length) await db.batch([db.prepare(`UPDATE accounts SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`).bind(...names.map((n) => set[n]), a.id), ...(other ? [noted(db, a.id, `Changed your name from ${a.name} to ${set.name}`, c.place, now, 'name')] : []),
+      ...(had ? [db.prepare('INSERT INTO names (account, known, name, until, held) SELECT ?1, ?2, ?3, ?4 + ?5, ?4 - COALESCE(MAX(until) - ?5, ?6) FROM names WHERE account = ?1 ON CONFLICT (account, known) DO UPDATE SET name = excluded.name, until = excluded.until, held = MAX(held, excluded.held)').bind(a.id, a.known, a.name, now, KEPT, a.created)] : []), ...(renamed ? [owe(db, a.gen1!, 'rename', set.name)] : [])]);
     // (one still to be made there is made with its new name)
     if (renamed && !a.gen1_wanted) c.later(payOwed(c.env, a.gen1!));
     if (names.length) c.touch(a.id, 'account'); return meOf(c.env, await accountOf(db, a.id), c.actor.fresh);

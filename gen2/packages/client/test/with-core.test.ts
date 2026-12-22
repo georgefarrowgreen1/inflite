@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { lockNote, newAccountKey, noteEpoch, openNote } from '@inflite/crypto';
-import { ada, day, maya, shared, world } from './both.ts'; import { rest, until } from './core.ts';
+import { ada, day, maya, shared, world } from './both.ts'; import { rest, until } from './core.ts'; import { memoryDb, type Db } from '../src/db.ts';
+import { make as put } from '../../../services/core/src/store.ts'; import { ctx } from '../../../services/core/test/scene.ts';
 const now = () => new Date().toISOString(), tick = () => ({ data: { done: now() } }), bins = { type: 'task' as const, title: 'Bins', space: 'spc_home', data: { due: day(0), repeat: { every: 'week' as const } } };
 async function home() {
   const w = world(); await shared(w.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); const a = await w.device(ada), m = await w.device(maya);
@@ -70,11 +71,47 @@ test('something made with no connection, removed and put back, is there: with wh
   const w = world(), a = await w.device(ada); a.net.up = false; const m = a.items.make({ ...note, space: 'me' }); await m.kept; await a.items.change(m.id, { title: 'Bags' }).kept; await rest(); const r = a.items.remove(m.id); await r.kept; await rest(); assert.deepEqual([a.item(m.id).item.value, a.waiting.value], [null, 0]);
   await r.undo(); assert.equal(a.item(m.id).item.value?.title, 'Bags'); a.net.up = true; await a.flush(); await until(() => !a.waiting.value); assert.deepEqual((await w.list(ada, 'me')).map((i) => [i.id, i.title]), [[m.id, 'Bags']]);
 });
-test('removed here after both wrote in it: nobody’s asked, and putting it back brings this device’s words', async () => {
-  const { w, a, m, both } = await home(), id = await both(note); m.net.up = false; m.items.change(id, { data: { body: '<p>Bread</p>' } }); const r = m.items.remove(id); await r.kept; await a.items.change(id, { data: { body: '<p>Eggs</p>' } }).saved; m.net.up = true; await m.flush(); await r.saved; await rest();
-  assert.deepEqual([m.problems.value, m.waiting.value, (await w.list(ada, 'spc_home')).length], [[], 0, 0]); await r.undo(); await until(() => !m.waiting.value); assert.equal((await w.get(ada, id)).data.body, '<p>Bread</p>');
+test('removed here after both wrote in it: nobody’s asked until it’s put back, and neither’s words are lost', async () => {
+  const { w, a, m, both } = await home(), body = async (id: string) => (await w.get(ada, id)).data.body as string, wrote = async (then: (r: ReturnType<typeof m.items.remove>, id: string) => Promise<unknown>) => {
+    const id = await both(note); m.net.up = false; m.items.change(id, { title: 'Bags', data: { body: '<p>Bread</p>' } }); await rest(); const r = m.items.remove(id); await r.kept; await rest(); await a.items.change(id, { data: { body: '<p>Eggs</p>' } }).saved;
+    await then(r, id); await until(() => m.problems.value.length); assert.equal(await body(id), '<p>Eggs</p>', 'theirs is there'); const [p] = m.problems.value; assert.deepEqual([p!.kind, p!.clashes.map((c) => [c.mine, c.theirs])], ['both-edited', [['<p>Bread</p>', '<p>Eggs</p>']]], 'and so is this device’s, to choose from');
+    await p!.answer('mine'); await until(() => !m.waiting.value); const now = await w.get(ada, id); assert.deepEqual([now.title, now.data.body], ['Bags', '<p>Bread</p>']); return id;
+  }, sent = async (r: { saved: Promise<unknown> }) => { m.net.up = true; await m.flush(); await r.saved; await rest(); assert.deepEqual([m.problems.value, m.waiting.value, (await w.list(ada, 'spc_home')).filter((i) => i.title === 'Bags').length - before], [[], 0, 0]); }; let before = 0;
+  const id = await wrote(async (r) => { await sent(r); await r.undo(); }); before = 1; await wrote(async (r) => { await sent(r); m.net.up = false; await r.undo(); await rest(); m.net.up = true; await m.flush(); }); before = 2;
+  // (from the history, and before it had gone)
+  await wrote(async (r) => { await sent(r); await m.items.undoEntry((await r.saved).journal!); }); before = 3; await wrote(async (r) => { await r.undo(); m.net.up = true; await m.flush(); });
   // (and one that's gone there already is gone)
   m.net.up = false; m.items.change(id, { title: 'Bags' }); await m.items.remove(id).kept; await a.pull(); await a.items.remove(id).saved; m.net.up = true; await m.flush(); await rest(); assert.deepEqual([m.problems.value, m.waiting.value], [[], 0]);
+});
+test('undo pressed at any moment as a removal goes brings it back', async () => {
+  const slow = (): Db => { const b = memoryDb(), wait = () => rest(4); return { ...b, get: async (t, k) => { await wait(); return b.get(t, k) as never; }, all: async (t) => { await wait(); return b.all(t) as never; }, write: async (w, c) => { const d = b.write(w, c); await wait(); return d; } }; };
+  await Promise.all(Array.from({ length: 24 }, async (_, i) => {
+    const w = world(), a = await w.device(ada, slow()), { id } = await a.items.make({ ...note, space: 'me' }).saved; await rest(40); a.net.up = false; const r = a.items.remove(id); await r.kept; await rest(60);
+    a.net.up = true; void a.flush(); await rest(i * 2); await r.undo(); await until(async () => { await a.flush(); return !a.waiting.value; }); await rest(40); assert.deepEqual([(await w.list(ada, 'me')).length, !!a.item(id).item.value], [1, true], `after ${i * 2} ms`);
+  }));
+});
+test('what a device keeps for when there’s no connection says nothing of a space that’s been left, or of a note since sealed', async () => {
+  const { w, a } = await home(), db = memoryDb(), m = await w.device(maya, db), kept = async (words: RegExp) => (await db.all('answers')).flatMap(([k, v]) => words.test(JSON.stringify(v)) ? [k] : []);
+  const look = async (id: string) => { for (const [n, q] of [['items.list', { query: { space: 'spc_home' } }], ['items.get', { params: { id } }], ['library.get', { query: {} }], ['journal.list', { query: {} }], ['spaces.list', {}], ['search', { query: { q: 'cellar' } }]] as const) { const r = m.route(n as 'items.get', q as never), off = r.use(); await until(() => r.data.value); await rest(); off(); } };
+  const code = (await a.items.make({ ...note, title: 'Cellar', data: { kind: 'note', body: '<p>Code 4417</p>' } }).saved).id, list = (await a.items.make({ ...note, title: 'Bags' }).saved).id; await m.pull(); await look(code); await look(list); assert.ok((await kept(/4417|Cellar/)).length > 2);
+  // (taken out of the space, sealed on another device, and then the space itself)
+  await a.items.change(code, { space: 'me' }).saved; await m.pull(); assert.deepEqual(await kept(/4417|Cellar/), []); assert.ok((await kept(/Bags/)).length > 1);
+  const mine = (await m.items.make({ ...note, space: 'me', title: 'Attic', data: { kind: 'note', body: '<p>Code 9920</p>' } }).saved).id, other = await w.device(maya); await look(mine); assert.ok((await kept(/9920|Attic/)).length > 2);
+  await other.pull(); other.item(mine); await rest(); await other.items.change(mine, { data: { sealed: 'AAAA' } }).saved; await m.pull(); assert.deepEqual(await kept(/9920|Attic/), []); assert.ok((await kept(/Bags/)).length > 1);
+  await w.env.DB.prepare("DELETE FROM members WHERE account = 'acc_maya'").run(); await m.pull(); assert.deepEqual(await kept(/Bags|spc_home|Household|Home/), []);
+});
+test('an answer that already says what’s just changed is kept as it was given, however late word of the change comes', async () => {
+  const { w, a } = await home(), db = memoryDb(), m = await w.device(maya, db), { id } = await a.items.make({ type: 'task', title: 'Renew the passport', space: 'spc_home', data: { due: day(-1) } }).saved, has = (v: unknown) => JSON.stringify(v ?? '').includes('Renew the passport');
+  await a.items.change(id, tick()).saved; await m.pull(); await a.items.change(id, { data: { done: null } }).saved; const r = m.route('day.get', { query: { from: day(0) } }), off = r.use(); await until(() => has(r.data.value)); await rest();
+  await m.pull(); assert.ok(has(r.data.value), 'on the screen'); assert.ok(has(await db.all('answers')), 'and for when there’s no connection'); off();
+});
+test('a file renamed here that can’t be saved stays as it is there: only the new name can be let go', async () => {
+  for (const how of ['left', 'removed'] as const) {
+    const { w, a, m } = await home(), f = (await put(ctx(w.env, ada, Date.now()), { type: 'document', title: 'Will.pdf', space: 'spc_home', data: { kind: 'file', file: 'acc_ada/x', mime: 'application/pdf', size: 10 } }, { file: true, source: 'inflite' })).item;
+    await m.pull(); m.item(f.id); await a.pull(); a.item(f.id); await rest(); m.net.up = false; await m.items.change(f.id, { title: 'Will, signed.pdf' }).kept; await rest(); if (how === 'left') await w.env.DB.prepare("DELETE FROM members WHERE account = 'acc_maya'").run(); else await a.items.remove(f.id).saved;
+    m.net.up = true; await m.flush(); await until(() => m.problems.value.length); const [p] = m.problems.value; assert.deepEqual([p!.own, p!.again], [false, false]); assert.equal(p!.message, how === 'left' ? 'You can’t get to that space any more. The file is still in it, but your changes to “Will, signed.pdf” couldn’t be saved.' : 'The file “Will, signed.pdf” was removed on another device after you changed it here.');
+    await p!.answer('drop'); await until(() => !m.problems.value.length); assert.equal(m.waiting.value, 0);
+  }
 });
 test('put off and ticked together, with the answer lost: it moves on once, from the day it was put off to', async () => {
   const { w, a, both } = await home(), id = await both(bins); a.net.up = false; a.items.change(id, { data: { due: day(1) } }); const c = a.items.change(id, tick()); await c.kept; await rest(); a.net.up = true; a.net.lose = 1; void a.flush(); await until(() => !a.net.lose); assert.equal((await w.get(ada, id)).data.due, day(8));

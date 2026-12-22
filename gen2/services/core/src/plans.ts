@@ -39,14 +39,16 @@ async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
     const row = await find(c.env.DB, c.actor, s.target!);
     if (s.do === 'move-session' && (row.type !== 'activity' || typeof s.args?.starts !== 'string' || Number.isNaN(Date.parse(s.args.starts)))) wrong('That step needs a session and a time.', 'args.starts');
     if (s.do === 'rsvp' && typeof s.args?.option !== 'string') wrong('That step needs one of the times.', 'args.option');
-    out.push(s.do === 'remove' || s.do === 'move-session' ? { ...s, args: { version: row.version, ...s.args } } : s);
+    // (the time they're saying yes to is the one they've been shown)
+    const shown = s.do === 'rsvp' && row.type === 'event' ? dataOf<'event'>(row).poll?.options.find((o) => o.id === s.args!.option) : undefined; if (s.do === 'rsvp') { out.push({ ...s, args: { ...s.args, starts: shown?.starts } }); continue; }
+    out.push(s.do === 'remove' || s.do === 'move-session' ? { ...s, args: { version: row.version + steps.slice(0, i).filter((b) => b.target === s.target).length, ...s.args } } : s);
   }
   return out;
 }
 /** A plan from an app or a key, said by InFlite: each step's line and the plan's name are written from what the steps would do, as
  *  each leaves things for the next, and hold nothing they won't do. What the app called them is kept as its own words. */
 async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }): Promise<{ title: string; said: string; steps: Step[] }> {
-  const db = c.env.DB, clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()) }, rows = new Map<string, Row | null>(), names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
+  const db = c.env.DB, { results: known } = await db.prepare('SELECT DISTINCT account, name FROM members WHERE space IN (SELECT space FROM members WHERE account = ?1)').bind(c.actor.account).all<{ account: string; name: string }>(), people = new Map(known.map((m) => [m.account, m.name] as const)).set(c.actor.account, 'you'), clock = { zone: c.actor.zone, year: String(c.now.getUTCFullYear()), who: (a: string) => people.get(a) }, rows = new Map<string, Row | null>(), names = new Map<string, Place>(), short: string[] = [], steps: Step[] = [], item = (r: Row) => toItem(r, c.actor);
   const place = async (space: string): Promise<Place> => { let n = names.get(space); if (!n) names.set(space, n = space === c.actor.account ? { name: '', shared: false } : { name: await db.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? 'a shared space', shared: true }); return n; };
   for (const [i, s] of p.steps.entries()) {
     const wrong = (m: string, field: string): never => { throw new Refused('bad_request', m, { field: `steps.${i}.${field}` }); }, base = { id: s.id, do: s.do, said: plainly(s.said ?? s.say, 300) || undefined };
@@ -57,7 +59,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     const id = s.target!, was = rows.has(id) ? rows.get(id)! : await find(db, c.actor, id); if (!was) return wrong('An earlier step removes that.', 'target');
     whose(was.type, s.patch?.data); const from = await place(was.space), version = s.do === 'change' ? s.patch!.version : was.version; if (version !== was.version) throw new Refused('changed_elsewhere', undefined, { current: was.version });
     if (s.do === 'remove') { rows.set(id, null); put(removedSaid(item(was), from), shortSaid.removed(item(was)), { target: id, args: { version } }); continue; }
-    if (s.do === 'rsvp') { const o = was.type === 'event' ? dataOf<'event'>(was).poll?.options.find((x) => x.id === s.args!.option) : undefined, yes = s.args!.yes !== false; if (!o) return wrong('That time isn’t one of the choices.', 'args.option'); rows.set(id, { ...was, version: was.version + 1 }); put(voteSaid(item(was), o.starts, yes, clock), shortSaid.vote(item(was)), { target: id, args: { option: o.id, yes } }); continue; }
+    if (s.do === 'rsvp') { const o = was.type === 'event' ? dataOf<'event'>(was).poll?.options.find((x) => x.id === s.args!.option) : undefined, yes = s.args!.yes !== false; if (!o) return wrong('That time isn’t one of the choices.', 'args.option'); rows.set(id, { ...was, version: was.version + 1 }); put(voteSaid(item(was), o.starts, yes, clock), shortSaid.vote(item(was)), { target: id, args: { option: o.id, yes, starts: o.starts } }); continue; }
     const starts = s.args?.starts as string, now: Row = { ...settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c)), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space'); const to = await place(now.space); rows.set(id, now);
     put(changedSaid(item(was), item(now), from, to, clock), shortSaid.changed(item(was), item(now), to), { target: id, ...(s.do === 'change' ? { patch: s.patch } : { args: { starts, version } }) });
   }
@@ -71,18 +73,20 @@ async function add(c: Ctx, p: { title: string; said?: string; asked?: string; st
 /** A rule's idea, offered once: with the same mark again, answered or not, nothing happens. */
 export const suggest = (c: Ctx, mark: string, title: string, steps: Step[], by: Plan['by'] = 'rule') => add(c, { title, steps, by, mark: mark.slice(0, 500) });
 
-/** `adds`: what the plan itself was to add, each with whether it has been, so that no later step acts on something else of that id. */
-async function take(c: Ctx, s: Step, plan: PlanRow, adds: Map<string, boolean>): Promise<Result> {
-  const why: Why = { by: plan.by === 'rule' ? 'rule' : plan.by === 'ask' ? 'ask' : 'token', plan: plan.id, title: plan.title, text: s.say.slice(0, 500) }, done = (item?: Item, message?: string): Result => ({ step: s.id, ok: true, ...(item ? { item: item.id } : {}), ...(message ? { message } : {}) });
-  const version = typeof s.args?.version === 'number' ? s.args.version : null;
-  if (s.target && adds.get(s.target) === false) throw new Refused('cannot', 'What it’s for wasn’t added.');
+/** What the steps so far have left something at: `now`, the version it has, and `next`, the one the plan has it at by then, which is
+ *  what the step after has to have been written for. One written for what was there before them would put back what they changed. */
+interface Left { now: number; next?: number }
+async function take(c: Ctx, s: Step, plan: PlanRow, left: Map<string, Left>): Promise<Result> {
+  const on = s.target ? left.get(s.target) : undefined, args = typeof s.args?.version === 'number' ? s.args.version : undefined, written = s.do === 'change' ? s.patch!.version : args, version = on?.now ?? args;
+  if (on?.next !== undefined && written !== undefined && written !== on.next) throw new Refused('cannot', 'An earlier step changed it too. Ask for this one again.');
+  const why: Why = { by: plan.by === 'rule' ? 'rule' : plan.by === 'ask' ? 'ask' : 'token', plan: plan.id, title: plan.title, text: s.say.slice(0, 500) }, done = (item?: Item, message?: string): Result => { if (item) left.set(item.id, { now: item.version, ...(s.do === 'create' ? {} : { next: (on?.next ?? written ?? item.version - 1) + 1 }) }); return { step: s.id, ok: true, ...(item ? { item: item.id } : {}), ...(message ? { message } : {}) }; };
   switch (s.do) {
     // (what mail found keeps its tie to the message, so that what mail learns next still reaches it)
-    case 'create': { const { item } = await make(c, s.item!, { ...why, fresh: true, ...(plan.by === 'rule' && typeof s.args?.ref === 'string' ? { source: 'mail', ref: s.args.ref } : {}) }); adds.set(item.id, true); return done(item); }
-    case 'change': return done((await change(c, s.target!, s.patch!, why)).item);
+    case 'create': { const { item } = await make(c, s.item!, { ...why, fresh: true, ...(plan.by === 'rule' && typeof s.args?.ref === 'string' ? { source: 'mail', ref: s.args.ref } : {}) }); return done(item); }
+    case 'change': return done((await change(c, s.target!, { ...s.patch!, version: on?.now ?? s.patch!.version }, why)).item);
     case 'remove': { const r = await find(c.env.DB, c.actor, s.target!); return done((await remove(c, r.id, version ?? r.version, why)).item); }
     case 'move-session': { const r = await find(c.env.DB, c.actor, s.target!); if (dataOf<'activity'>(r).done) throw new Refused('cannot', 'That session has been done.'); return done((await change(c, r.id, { version: version ?? r.version, starts: String(s.args!.starts) }, why)).item); }
-    case 'rsvp': return done((await vote(c, s.target!, String(s.args!.option), s.args?.yes !== false, plan.id)).item);
+    case 'rsvp': return done((await vote(c, s.target!, String(s.args!.option), s.args?.yes !== false, plan.id, typeof s.args?.starts === 'string' ? s.args.starts : undefined)).item);
     // (nothing is ever sent from here: it opens as a draft, and the person sends it)
     case 'draft': return done(undefined, 'Ready for you to read and send.');
   }
@@ -109,8 +113,12 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
     if (!chosen.length || (only && chosen.length !== new Set(only).size)) throw new Refused('bad_request', 'Choose steps from this plan.', { field: 'steps' });
     // (taken by one approval only, so that two taps or two devices do it once)
     if (!await db.prepare("UPDATE plans SET state = 'part-done', updated = ?2 WHERE id = ?1 AND state = 'proposed' RETURNING id").bind(row.id, +c.now).first()) throw new Refused('already_done', row.state === 'dismissed' ? 'That plan was dismissed.' : 'That plan has been done already.');
-    const results: Result[] = [], adds = new Map(steps.flatMap((s) => s.do === 'create' && s.item?.id ? [[s.item.id, false]] : []));
-    try { for (const s of chosen) { try { results.push(await take(c, s, row, adds)); } catch (e) { results.push({ step: s.id, ok: false, message: say(e) }); } } }
+    const results: Result[] = [], left = new Map<string, Left>(), off = new Map<string, string>();
+    // (a step on something an earlier one didn't add or change, or that was left out, was put forward for what isn't there)
+    try { for (const s of steps) {
+      const on = s.do === 'create' ? s.item?.id : s.target, skip = (why = 'An earlier step on it wasn’t done.') => { if (on && !off.has(on)) off.set(on, s.do === 'create' ? 'What it’s for wasn’t added.' : why); }; if (!chosen.includes(s)) { skip('It follows on from a step that was left out. Make the plan again without that one.'); continue; }
+      try { if (on && off.has(on)) throw new Refused('cannot', off.get(on)); results.push(await take(c, s, row, left)); } catch (e) { skip(); results.push({ step: s.id, ok: false, message: say(e) }); }
+    } }
     finally {
       // (if none of it could be done, it's still there to try again)
       const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';

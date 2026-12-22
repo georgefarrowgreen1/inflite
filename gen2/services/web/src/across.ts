@@ -114,6 +114,11 @@ export const across: Special = {
     if (to) await surely(w, 'someone who joined isn’t in their space', () => enter(w, r.me, to));
     return r;
   },
+  // (someone locked out checks whose account it is before they go on, and its spaces say that best)
+  'recover.wait': async (w, a, i) => {
+    const r = await send(w, 'recover.wait', a, { params: i.params, body: i.body, key: w.key }); if (!r.whose) return r; const { account, name } = r.whose;
+    const spaces = await within(send(w, 'spaces.list', { ...itself(account), name }), 3000).then((x) => x.spaces.filter((s) => s.kind !== 'private').map((s) => s.name), () => undefined); return { ...r, whose: { ...r.whose, ...(spaces ? { spaces } : {}) } };
+  },
   'me.change': async (w, a, i) => {
     const r = await send(w, 'me.change', a, { body: i.body, key: w.key });
     // (core keeps a name beside each membership, and takes the one it's asked with)

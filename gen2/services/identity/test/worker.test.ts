@@ -1,5 +1,5 @@
 // The Worker itself, on real workerd and a real D1: what's undone when two people race, and the daily sweep.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import { routes, type Actor, type Reply, type RouteName } from '@inflite/contract'; import { newPart, proveOpened, recoveryHint, recoveryProof, wrapPasskey } from '@inflite/crypto'; import { newId } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts'; import { notice } from '../src/store.ts';
 import { Authenticator } from './support/authenticator.ts'; import { GEN2_KEY, Gen1 } from './support/gen1.ts'; import { cookieOf, invited, join, joining, signIn, who, type World } from './support/people.ts';
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)), date = '2026-10-01', gen1 = new Gen1(); let mf: Miniflare, w: World;
@@ -9,7 +9,7 @@ before(async () => {
     { name: 'front', modules: true, script: 'export default { async fetch(r, env) { return Response.json(await env.IDENTITY.call(await r.json())); } }', compatibilityDate: date, serviceBindings: { IDENTITY: 'identity' } },
     { name: 'identity', modules: true, script: out.outputFiles[0]!.text, compatibilityDate: date, d1Databases: { DB: 'identity' }, bindings: { KEEP_KEY: 'k'.repeat(40), GEN2_KEY, RP_ID: 'inflite.ai', ORIGINS: 'https://2.inflite.ai' }, serviceBindings: { GEN1: (async (r: Request) => gen1.fetch(r.url, { method: r.method, headers: Object.fromEntries(r.headers), body: await r.text() })) as never } },
   ] }));
-  const url = await mf.ready, db = await mf.getD1Database('DB', 'identity') as unknown as D1Database; for (const s of readFileSync(at('../migrations/0001_identity.sql'), 'utf8').replace(/^--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  const url = await mf.ready, db = await mf.getD1Database('DB', 'identity') as unknown as D1Database; for (const f of readdirSync(at('../migrations')).sort()) for (const s of readFileSync(at(`../migrations/${f}`), 'utf8').replace(/^--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
   const call = async (actor: Actor | null, route: RouteName, a: { body?: unknown } = {}): Promise<Reply> => await (await fetch(url, { method: 'POST', body: JSON.stringify({ route, actor, params: {}, query: {}, request: newId('req'), origin: 'https://2.inflite.ai', agent: 'Test', ...a, body: (routes[route] as { body?: { parse(x: unknown): unknown } }).body?.parse(a.body) }) })).json() as Reply;
   w = { db, gen1, t: { call, settled: async () => {}, ok: async (...a: Parameters<typeof call>) => { const r = await call(...a); if (!r.ok) throw new Error(`${a[1]}: ${r.error.code}: ${r.error.message}`); return r.body; } } } as unknown as World;
 });

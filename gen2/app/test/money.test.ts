@@ -1,11 +1,16 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
-import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
+import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
+import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
+import { calledIn } from '../src/parts/words.ts';
 import { blank, draftOf, itemFrom, patchFrom, textOf, unitsFrom, wrongWith } from '../src/screens/money/forms.ts';
 const Z = 'Europe/London', T = '2026-12-21', NOW = Date.parse('2026-12-21T15:00:00Z'); let n = 0;
 const cash = (title: string, amount: number, data: Partial<Cash['data']> = {}, more: Partial<Cash> = {}): Cash => ({ id: `itm_${++n}`, type: 'money', title, space: 'me', owner: 'maya', source: 'inflite', links: [], version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-20T09:00:00.000Z', sealed: false, readonly: false, data: { kind: 'bill', amount, currency: 'GBP', ...data }, ...more }) as Cash;
 const answer = (m: Partial<Answer>): Answer => ({ due: [], subscriptions: [], payments: [], accounts: [], investments: null, month: { in: 0, out: 0, currency: 'GBP' }, kept: [], owing: [], pay: {}, months: [], ...m });
 
+test('someone’s called by their first name, and by all of it when another there has the same one', () => {
+  const all = [['a', 'Maya Okafor'], ['b', 'Tom Reyes'], ['c', 'Tóm Hill'], ['a', 'Maya Okafor']].map(([account, name]) => ({ account: account!, name: name! })); assert.deepEqual(['a', 'b', 'c', 'd'].map((x) => calledIn(all, x)), ['Maya', 'Tom Reyes', 'Tóm Hill', undefined]);
+});
 test('currencies are never added together', () => {
   assert.deepEqual(totals([{ currency: 'GBP', amount: 1010 }, { currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1 }]), [{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]);
   assert.equal(sumsSaid([{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]), '$50 and £10.11'); assert.equal(sumsSaid([{ currency: 'GBP', amount: -4000 }], '', true), '−£40'); assert.equal(sumsSaid([], '£0'), '£0');
@@ -19,7 +24,16 @@ test('what a subscription costs over a year, and where that’s only about right
 test('a bill is shared to the penny, and whoever pays it pays the odd one', () => {
   assert.deepEqual(sharesOf(-1000, ['a', 'b', 'c']).map((s) => s.amount), [334, 333, 333]); for (const [v, k] of [[-1, 3], [-16800, 7], [4999, 2]] as const) assert.equal(sharesOf(v, Array.from({ length: k }, (_, i) => String(i))).reduce((t, s) => t + s.amount, 0), Math.abs(v));
   const i = cash('Council tax', -1000, { split: ['a', 'b', 'c'] }); assert.deepEqual(owedAfter(i, 'c', T), [{ who: 'a', to: 'c', amount: 333, on: T }, { who: 'b', to: 'c', amount: 333, on: T }]); assert.deepEqual(owedAfter(i, 'z', T).map((o) => o.amount), [334, 333, 333], 'paid by someone who isn’t in it'); assert.deepEqual(owedAfter(cash('Mine', -100), 'a', T), []);
+  assert.deepEqual(owedAfter(cash('Refund', 1000, { split: ['a', 'b', 'c'] }), 'c', T), [{ who: 'c', to: 'a', amount: 333, on: T }, { who: 'c', to: 'b', amount: 333, on: T }], 'whoever got it owes the others their part'); assert.equal(between([cash('Refund', 1000, { owed: [{ who: 'c', to: 'a', amount: 333, on: T }] })], 'c')[0]!.amount, -333);
   assert.deepEqual(owedAfter(cash('Tiny', -1, { split: ['a', 'b'] }), 'a', T), [], 'nobody owes nothing');
+});
+test('paying a bill changes the same here as it does in core, however it comes round', () => {
+  const some = <T>(all: T[]) => all[Math.floor(Math.random() * all.length)]!, days = ['2026-12-21', '2026-01-31', '2024-02-29', '2026-02-28', '2026-12-31', '2027-05-06'];
+  for (let k = 0; k < 4000; k++) {
+    const every = some(['day', 'week', 'month', 'year'] as const), repeat = some([undefined, { every, interval: some([undefined, 1, 2, 5]), ...(every === 'week' ? { on: some([undefined, [1], [5, 2], [7, 3, 3]]) } : every === 'month' || every === 'year' ? { day: some([undefined, 31, 30]) } : {}), count: some([undefined, undefined, 1, 2, 9]), until: some([undefined, undefined, '2026-12-25', '2027-02-01', '2031-01-01']) }]);
+    const i = JSON.parse(JSON.stringify(cash('Rent', some([-1000, 777]), { due: some([...days, undefined]), repeat: repeat as never, split: some([undefined, ['a', 'b', 'c']]), owed: some([undefined, [{ who: 'b', to: 'a', amount: 5, on: T }]]) }))) as Cash, who = some(['a', 'c', 'z']), plain = (x: object) => JSON.parse(JSON.stringify(x)) as object;
+    assert.deepEqual(plain(paidPatch(i, who, T, NOW)), plain(corePaid(i, i.data.due ?? T, NOW, 'last', { who, on: T })), JSON.stringify(i.data));
+  }
 });
 test('who owes whom, across bills and both ways, and settling only what’s between those two', () => {
   const a = cash('Council', -1000, { owed: [{ who: 'tom', to: 'maya', amount: 500, on: T }, { who: 'ada', to: 'maya', amount: 100, on: T }] }), b = cash('Water', -400, { owed: [{ who: 'maya', to: 'tom', amount: 200, on: T }, { who: 'ada', to: 'tom', amount: 5, on: T }] }), c = cash('Hotel', -1, { currency: 'EUR', owed: [{ who: 'maya', to: 'tom', amount: 900, on: T }] });

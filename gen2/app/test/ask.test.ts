@@ -3,7 +3,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { join } from 'node:path';
 import { NewItem } from '@inflite/contract';
 import { answer, find } from '../src/screens/ask/answers.ts'; import { evidence } from '../src/screens/ask/engine.ts'; import { helpersOf } from '../src/screens/ask/hive.ts';
-import { editable, edited, propose, proposedBy, receiptOf, revise, type Planned } from '../src/screens/ask/planner.ts'; import { understand, type Intent } from '../src/screens/ask/read.ts'; import type { Answer, Records, Step } from '../src/screens/ask/records.ts'; import { readWhen, type Clock } from '../src/screens/ask/when.ts';
+import { editable, edited, propose, proposedBy, receiptOf, revise, revised, type Planned } from '../src/screens/ask/planner.ts'; import { understand, type Intent } from '../src/screens/ask/read.ts'; import type { Answer, Records, Step } from '../src/screens/ask/records.ts'; import { readWhen, type Clock } from '../src/screens/ask/when.ts';
 import { HOSTILE, TODAY, ZONE, clock, hostile, made, records, things } from './ask-world.ts';
 
 const HIVE = join(import.meta.dirname, '../../../today/public/hive/roof'), hive = helpersOf(await import(join(HIVE, 'local-router.js')), await import(join(HIVE, 'local-capabilities.js')));
@@ -357,6 +357,8 @@ test('a plan is changed in words, or by hand', async () => {
   const p = await plan('Plan Saturday around a long ride and dinner at seven'), part = (q: string) => { const i = understand(q, clock, { hive }); assert.ok(i.kind === 'plan'); return i.parts[0]!; }, said = (q: string) => revise(p.steps, part(q), clock, p.day)?.map(line);
   assert.equal(said('make the ride 10am')?.[0], 'move-session 10:00: Long ride, 3 hours.'); assert.equal(said('drop the reminder')?.length, 2); assert.equal(said('remove the message')?.length, 2); assert.equal(revise(p.steps, part('move the dentist to 3pm'), clock, p.day), null, 'that’s about something else');
   const [ride, table, letter] = p.steps as [Step, Step, Step]; assert.deepEqual(editable(ride, clock), { day: '2026-12-26', time: '09:00' }); assert.equal(edited(ride, { time: '08:15' }, clock, p.day).args!.starts, '2026-12-26T08:15:00.000Z'); assert.equal(edited(letter, { text: 'Seven on Saturday?' }, clock).say, 'to Tom: “Seven on Saturday?”');
+  // (what's switched off stays off while the rest is talked about, and is switched on again by being talked about itself)
+  const o = { steps: p.steps, off: [letter.id], on: p.day }, r = revised(o, part('make the ride 10am'), clock); assert.deepEqual([r?.steps.length, r?.steps[0]!.when, r?.off], [3, '10:00', [letter.id]]); assert.deepEqual(revised(o, part('drop the reminder'), clock)?.off, [letter.id]); assert.deepEqual(revised({ ...o, off: [ride.id] }, part('make the ride 10am'), clock)?.off, []); assert.equal(revised(o, part('move the dentist to 3pm'), clock), null);
   const moved = edited(table, { title: 'Book the Oak', day: '2026-12-23', time: '09:00' }, clock); assert.ok(moved.item?.type === 'task'); assert.deepEqual([moved.item.title, moved.item.data.due, moved.when], ['Book the Oak', '2026-12-23T09:00:00.000Z', 'Wednesday']);
 });
 test('what’s said once it’s done, and who asked', async () => {

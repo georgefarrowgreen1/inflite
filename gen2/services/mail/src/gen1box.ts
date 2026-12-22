@@ -2,11 +2,11 @@
 // them, through a service binding, and says the answers the way Gen 2 does. An id from there starts g1_.
 import { Refused, type Actor, type AnswerOf, type BodyOf } from '@inflite/contract';
 import { b64u, iso, isoOr } from '@inflite/server';
-import { htmlToText } from '../../../../email/src/quote.js';
 import { clean } from './clean.ts';
 import { MB, MIN, broke, lower, type Chip, type Env, type FileRow, type Who } from './env.ts';
 import { flat } from './mime.ts';
 import { subjectOf, type Box, type MailMessage, type MailRow } from './store.ts';
+import { inWords } from './plainer.ts';
 
 const SITE = 'https://email.inflite.ai', PRE = 'g1_', NAME = 'your first InFlite Mail';
 export const isGen1 = (id: string) => id.startsWith(PRE);
@@ -79,7 +79,7 @@ async function shown(env: Env, a: Actor, m: Full, images: boolean, room: { left:
   const own = await pictures(env, a, raw, room), safe = raw.trim() ? clean(raw, { images, picture: (cid) => own.get(cid) ?? null }) : null, text = c ? c.text ?? '' : m.text ?? '', bcc = whos(c?.bcc ?? m.bcc);
   return {
     id: here(m.id), from: who(c?.from ? { email: c.from } : m.from), to: whos(c?.to ?? m.to), cc: whos(c?.cc ?? m.cc), ...(bcc.length ? { bcc } : {}), ...(m.replyTo && lower(m.replyTo) !== lower(m.from?.email) ? { replyTo: lower(m.replyTo) } : {}), subject: flat(c?.subject ?? m.subject ?? ''), at: iso(m.date),
-    html: safe?.html || null, text: text.trim() ? text : raw ? htmlToText(raw) : '', images: safe?.images ?? 'none', files: (m.attachments ?? []).map((f) => ({ id: here(f.id), name: flat(f.filename ?? '', 255) || 'attachment', mime: f.type || 'application/octet-stream', size: f.size ?? 0 })), state,
+    html: safe?.html || null, text: text.trim() ? text : raw ? inWords(raw) : '', images: safe?.images ?? 'none', files: (m.attachments ?? []).map((f) => ({ id: here(f.id), name: flat(f.filename ?? '', 255) || 'attachment', mime: f.type || 'application/octet-stream', size: f.size ?? 0 })), state,
     ...(c?.quote?.of && !c.quote.forward ? { reply: here(c.quote.of) } : {}),
   };
 }

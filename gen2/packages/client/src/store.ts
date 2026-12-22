@@ -5,7 +5,7 @@ import type { AnswerOf, Item, LiveNote, RouteName, Service } from '@inflite/cont
 import type { Patch } from './apply.ts';
 import { CallFailed, factOf, failed, type Ask, type Call, type Extra } from './call.ts';
 import type { Db, Table, Write } from './db.ts';
-import { overlay, type Changes, type Now } from './overlay.ts';
+import { overlay, speaks, type Changes, type Now } from './overlay.ts';
 import { queue, type Done } from './queue.ts';
 
 export type Me = AnswerOf<'me.get'>;
@@ -129,6 +129,17 @@ export function store(d: StoreDeps) {
     await write([...all.slice(0, MOST).flatMap(([key, k]): Write[] => { const e = entries.get(key), raw = overlay(k.name, k.ask as object, k.raw, changed); return raw === k.raw || (e && e.at.peek() > k.at) ? [] : [{ in: 'answers', key, put: { ...k, raw } }]; }), ...all.slice(MOST).map(([key]): Write => ({ in: 'answers', key }))], mine);
   }
 
+  /** Takes what's gone, and what's in a note that's sealed now, out of every answer here. One that would still speak of either, or of a space that's
+   *  been left, is let go. Any other change is core's to put in an answer, which may have it already. Gives what to write, so that it's done in the same moment as the items themselves. */
+  async function righted(news: ReadonlyMap<string, Item | null>, left: string[]): Promise<Write[]> {
+    const changed = new Map((await Promise.all([...news].map(async ([id, item]): Promise<[string, Now]> => [id, { item, made: false, was: !item || item.sealed ? await d.db.get<Item>('items', id) : undefined }]))).filter(([, c]) => !c.item || (c.item.sealed && !c.was?.sealed)));
+    if (!changed.size && !left.length) return []; const all = await d.db.all<Kept>('answers'), sealed = new Set([...changed].flatMap(([id, c]) => c.item ? [id] : [])), of = new Set([...left, ...changed.keys()]);
+    const right = (k: Pick<Kept, 'name' | 'ask'>, raw: unknown) => { const now = overlay(k.name, k.ask as object, raw, changed); return CORE.includes(factOf(k.name).service) && speaks([now, k.ask], of, sealed) ? undefined : now; };
+    commits++;
+    batch(() => { for (const [key, e] of entries) { const raw = e.raw.peek(); if (raw === undefined) continue; const now = right(e, raw); if (now !== undefined) e.raw.value = now; else if (e.users) e.old.value = true; else entries.delete(key); } });
+    return all.flatMap(([key, k]): Write[] => { const raw = right(k, k.raw); return raw === k.raw ? [] : [{ in: 'answers', key, put: raw === undefined ? undefined : { ...k, raw } }]; });
+  }
+
   /* ---- items ---- */
   /** Everything that has changed since last time, a page at a time, into this device's copy. One tab does it for all. */
   function pull(): Promise<void> {
@@ -137,10 +148,10 @@ export function store(d: StoreDeps) {
       for (let more = true; more && mine === life;) {
         const seqs = await d.db.get<Record<string, number>>('meta', 'seq') ?? {}, seen = commits;
         const r = await d.call('sync.pull', { query: { since: Object.entries(seqs).map(([s, n]) => `${s}:${n}`).join(',') } }); if (mine !== life) return;
-        const w: Write[] = [], news = new Map<string, Item | null>(), next = { ...seqs }; let whole: [string, Item][] | null = null;
+        const w: Write[] = [], news = new Map<string, Item | null>(), left: string[] = [], next = { ...seqs }; let whole: [string, Item][] | null = null;
         for (const s of r.spaces) {
           if (s.reset) { whole ??= await d.db.all<Item>('items'); for (const [id, i] of whole) if (i.space === s.space) news.set(id, null); }
-          for (const id of s.gone) news.set(id, null); if (s.reset && !s.seq && !s.items.length) delete next[s.space]; else next[s.space] = s.seq;
+          for (const id of s.gone) news.set(id, null); if (s.reset && !s.seq && !s.items.length) { delete next[s.space]; left.push(s.space); } else next[s.space] = s.seq;
         }
         for (const s of r.spaces) for (const i of s.items) news.set(i.id, i);
         for (const [id, i] of news) {
@@ -148,7 +159,7 @@ export function store(d: StoreDeps) {
           if (seen !== commits && i) { const had = await d.db.get<Item>('items', id); if (had && had.version > i.version) { news.delete(id); continue; } }
           w.push({ in: 'items', key: id, put: i ?? undefined });
         }
-        await write([...w, { in: 'meta', key: 'seq', put: next }], mine); if (mine !== life) return;
+        w.push(...await righted(news, left)); await write([...w, { in: 'meta', key: 'seq', put: next }], mine); if (mine !== life) return;
         batch(() => { for (const [id, i] of news) { const s = items.get(id); if (s) s.value = i; } }); if (news.size) d.tabs.post({ t: 'items', ids: [...news.keys()] });
         more = r.more;
       }

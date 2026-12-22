@@ -32,6 +32,8 @@ declare module '*/email/src/spot.js' {
   export function spotEmail(o: { html?: string; attachments?: { filename: string; mimeType: string; content: Uint8Array | ArrayBuffer | string; method: string | null }[]; sender: string; zone: string }): Promise<Booking[]>;
   export function jsonLd(html: string): unknown[];
   export function microdata(html: string): unknown[];
+  export function dropBlocks(html: string, by?: string): string;
+  export function entities(s: string): string;
   export interface Leg { id: string; kind: string; status: string; hidden: 0 | 1 | boolean; start_at: number; end_at: number | null; from_place: string | null; to_place: string | null; from_city: string | null; city: string | null; place: string | null; lat: number | null; lon: number | null; dest_lat: number | null; dest_lon: number | null }
   export function tripsOf(rows: Leg[]): { id: string; name: string; start: number; end: number; destination: Place; items: string[] }[];
   export function hashOf(s: string): Promise<string>;

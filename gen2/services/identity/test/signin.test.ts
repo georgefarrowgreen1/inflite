@@ -69,6 +69,9 @@ test('carries on from the first generation: the account, its passkeys, and servi
   const h = w.gen1.add({ name: 'Tom', authAt: Date.now() - MIN }); assert.deepEqual((await did<{ me: { fresh: boolean; role: string } }>(carryOn(w, h).then((x) => x.r))).me.fresh, true, 'as fresh as it was there');
   assert.equal(code((await carryOn(w, h, 'nobody-has-this-cookie')).r), 'signed_out'); assert.equal(code((await carryOn(w, h, '')).r), 'signed_out'); assert.equal(code((await carryOn(world({ gen1: false }), h)).r), 'source_down');
 });
+test('an older sign-in that doesn’t say when it was made is let in, until something’s been ended', async () => {
+  const w = world(), g = w.gen1.add({ authAt: 0 }); for (const when of ['first', 'on another browser']) assert.equal(code((await carryOn(w, g)).r), 'fine', when); const a = await who(w, await carryOn(w, g)); await w.t.ok({ ...a, fresh: true }, 'signout.others'); const cookie = `one-with-no-time-of-its-own-${crypto.randomUUID()}`; g.cookies.add(cookie); assert.equal(code((await carryOn(w, g, cookie)).r), 'signed_out');
+});
 test('two tabs carrying on at once make one account', async () => {
   const w = world(), g = w.gen1.add(), all = await Promise.all([1, 2, 3].map(() => carryOn(w, g))); assert.ok(all.every((x) => x.r.ok)); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM accounts'))!.n, 1);
 });

@@ -207,6 +207,14 @@ async function put(c: Ctx, writes: Write[], also: D1PreparedStatement[] = []): P
 }
 const READONLY = 'This comes from somewhere that doesn’t take changes. Change it there.';
 
+/** What only someone themselves decides, on their own device: what a sealed note holds, and who a person is. It holds for an app or a
+ *  key however it asks, by itself or in a plan they've said yes to. */
+function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
+  if (byOf(c.actor) !== 'token' && why.by !== 'token') return; const of = (r: Row | null, k: string) => JSON.stringify(r && (JSON.parse(r.data) as Record<string, unknown>)[k]) ?? 'null';
+  if (now.type === 'document' && of(was, 'sealed') !== of(now, 'sealed')) throw new Refused('cannot', 'Only you can seal a note, or change what a sealed one says. Do that in InFlite.', { field: 'data.sealed' });
+  for (const k of ['account', 'same']) if (now.type === 'person' && of(was, k) !== of(now, k)) throw new Refused('cannot', 'Only you can say who someone is here.', { field: `data.${k}` });
+}
+
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
 /** The row a new item would be, checked as it will be when it's made. */
 export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
@@ -221,7 +229,7 @@ async function drafted(c: Ctx, input: Sent, x: Extra): Promise<Row> {
   // (made and ticked before it was ever sent: it comes round again just the same)
   if (input.type === 'task') rolled(given as ItemData['task'], c);
   const r = laid(c, { ...input, links: [...(input.links ?? []), ...(x.links ?? [])].slice(0, 200), data: given } as Sent, id, space);
-  r.source = x.source ?? (c.actor.gen1 && gen1For(r)) ?? 'inflite'; if (!r.source) r.source = 'inflite'; r.ref = x.ref ?? null; r.chip = x.chip ?? null;
+  yours(c, null, r, x); r.source = x.source ?? (c.actor.gen1 && gen1For(r)) ?? 'inflite'; if (!r.source) r.source = 'inflite'; r.ref = x.ref ?? null; r.chip = x.chip ?? null;
   return r;
 }
 /** Adds one. Sending the same `id` twice makes one, and gives the first back. */
@@ -298,7 +306,7 @@ async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<voi
 }
 /** The end of every change to one item: what it's called, what its source is told, and what sealing takes away. */
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
-  const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
+  yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
   if (now.space !== was.space) await staysWith(c, was, now, undoes !== null);
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = [];
   const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;

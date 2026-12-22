@@ -8,6 +8,7 @@ import { courierOf, parcelsOf, sameSender, siteOf, trackOf, type Parcel } from '
 import { billsOf } from '../../../../email/src/bills.js';
 import { flat } from './mime.ts';
 import { DAY, HOUR, broke, lower, parsed, type Chip, type Env } from './env.ts';
+import { forBookings } from './plainer.ts';
 import type { Letter } from './read.ts';
 
 export interface Read { account: string; message: string; letter: Letter; zone: string; now: number }
@@ -22,11 +23,11 @@ const date = (t: number, zone: string) => said(t, zone, { day: 'numeric', month:
 /** Keeps what's in it, and says it in a few words. A part of it that can't be read never stops the message being kept. */
 export async function spot(env: Env, r: Read): Promise<Chip[]> {
   const { letter: l } = r, sender = l.from.address; if (l.proof.from === 'false' || !sender) return [];
-  const chips: Chip[] = [], each = async (what: string, f: () => Promise<Chip[]>) => { try { chips.push(...await f()); } catch (e) { broke(`found:${what}`, e); } };
-  await each('bookings', async () => booked(env, r, await spotEmail({ html: tangled(l.html) ? '' : l.html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
+  const html = forBookings(l.html), chips: Chip[] = [], each = async (what: string, f: () => Promise<Chip[]>) => { try { chips.push(...await f()); } catch (e) { broke(`found:${what}`, e); } };
+  await each('bookings', async () => booked(env, r, await spotEmail({ html: tangled(html) ? '' : html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
   // (a parcel or a bill is what a scam looks like, so only from an address that's been proved)
   if (l.proof.from !== 'proved') return chips;
-  const given = { html: l.html, text: l.text, subject: l.subject, sender, mailDate: l.at, zone: r.zone };
+  const given = { html, text: l.text, subject: l.subject, sender, mailDate: l.at, zone: r.zone };
   await each('parcels', () => parcelled(env, r, parcelsOf(given))); await each('bills', () => billed(env, r, billsOf({ ...given, fromName: l.fromName })));
   return chips.slice(0, 6);
 }

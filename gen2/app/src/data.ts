@@ -138,9 +138,10 @@ export const items = {
   all: shop.items.all,
   /** Brings this device's items up to date first. */
   fetch: shop.pull,
-  /** A change just made here, or an entry in the history. Says why if it can't be; true when it has been, or will be once there's a connection. */
-  async undo(what: Change | string): Promise<boolean> {
-    try { if (typeof what === 'string') await shop.items.undoEntry(what); else await what.undo(); return true; } catch (e) { say(failed(e).message); return false; }
+  /** A change just made here, or an entry in the history. Says why if it can't be; true when it has been, or will be once there's a connection.
+   *  `left` hears of what an entry about several things couldn't put back. */
+  async undo(what: Change | string, left?: (titles: string[]) => void): Promise<boolean> {
+    try { if (typeof what === 'string') { const done = await shop.items.undoEntry(what); if (done.left) left?.(done.left); } else await what.undo(); return true; } catch (e) { say(failed(e).message); return false; }
   },
 };
 /** Says what was done, with the way back. */

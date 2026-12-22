@@ -56,8 +56,8 @@ export async function carryOn(w: World, a: Theirs, cookie = [...a.cookies][0]!) 
 
 /* ---- helping someone back in, each side doing what its device does ---- */
 export type Asker = Awaited<ReturnType<typeof asking>>;
-export async function asking(w: World, account: string) {
-  const pair = await oneTimePair(), nonce = newPart(), commit = await askCommit(pair.key, nonce), r = await w.t.call(null, 'recover.start', { body: { account, by: 'trusted', commit } }), s = await did<{ id: string; secret: string }>(Promise.resolve(r)); let part = '';
+export async function asking(w: World, account: string, /** who they say they're asking */ helper?: string, /** one of theirs that this takes the place of */ instead?: { id: string; secret: string }, /** as someone else answered that */ wrong = true) {
+  const pair = await oneTimePair(), nonce = newPart(), commit = await askCommit(pair.key, nonce), r = await w.t.call(null, 'recover.start', { body: { account, by: 'trusted', commit, ...(helper ? { helper } : {}), ...(instead ? { instead: { id: instead.id, secret: instead.secret, ...(wrong ? { wrong } : {}) } } : {}) } }), s = await did<{ id: string; secret: string }>(Promise.resolve(r)); let part = '';
   const wait = (shown = false) => w.t.ok(null, 'recover.wait', { params: { id: s.id }, body: { secret: s.secret, ...(shown ? { key: pair.key, nonce } : {}) } });
   return { ...s, pair, nonce, commit, r, wait, /** takes the helper's part, shows its own, and gives the words on its screen */ async words() { const a = await wait(); if (a.state !== 'answered') throw new Error(a.state); part ||= a.part!; await wait(true); return askWords(pair.key, nonce, part); } };
 }

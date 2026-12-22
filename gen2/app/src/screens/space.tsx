@@ -1,6 +1,6 @@
 // A space: what's coming up in it, what's kept in it, and who's there. Someone who can only look sees all of it, and no
 // button that would be refused.
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Select, Stack, Text, Title, type MenuItem } from '@inflite/ui';
 import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
@@ -25,7 +25,7 @@ export default function OneSpace({ params, query }: ScreenProps) {
 }
 function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<string, string> }) {
   const who = me.value!, { today } = useNow(), show = (Object.keys(SHOW) as Show[]).find((x) => x === query.show) ?? 'all', may = s.role !== 'view', day = isDay(query.day ?? '') ? query.day! : today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null), to = (x: Show) => `/space/${s.id}${x === 'all' ? '' : `?show=${x}`}`, dayHref = (d: string) => `${to('calendar')}${d === today ? '' : `&day=${d}`}`;
-  useBeside(useNext(s.id, day));
+  const next = useNext(s.id, day); useBeside(next.href, next.still, 'clock');
   const sections: MenuItem[] = (Object.keys(SHOW) as Show[]).map((x) => ({ label: SHOW[x], href: to(x), on: x === show })), title = (detail: string) => <Title title={s.name} detail={detail} sections={sections} slim={show === 'calendar' && reading ? dayName(reading, today) : undefined} end={<>{may && <AddButton over={{ space: s.id, day }} />}<Me /></>} />;
   const looks = !may && <Banner>{`You can look at what’s in ${s.name}, but not change it.`}</Banner>;
   if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
@@ -34,9 +34,10 @@ function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<s
     {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}</Stack></>;
 }
 /** What's on in it now or next, shown beside it on a wide screen. With nothing coming up, it's what was kept in it last. */
-function useNext(space: string, day: string): string | null | undefined {
-  const { today, now } = useNow(), [week, after] = ahead(day, 0), a = useDays(week!, space), b = useDays(after!, space), next = nextOf([...a.data?.days ?? [], ...b.data?.days ?? []], day, today, now, (m) => opensBeside(hrefOf(m))), none = !next && !a.waiting && !b.waiting;
-  const kept = useRoute('library.get', none ? { query: { space, kind: 'all' } } : null), last = kept.data?.items.find((x) => opensBeside(hrefOf(x))); return next ? hrefOf(next) : !none || kept.waiting ? undefined : last ? hrefOf(last) : null;
+function useNext(space: string, day: string): { href: string | null | undefined; /** whether something's still among what it was chosen from */ still: (href: string) => boolean } {
+  const { today, now } = useNow(), [week, after] = ahead(day, 0), a = useDays(week!, space), b = useDays(after!, space), days = [...a.data?.days ?? [], ...b.data?.days ?? []], next = nextOf(days, day, today, now, (m) => opensBeside(hrefOf(m))), none = !next && !a.waiting && !b.waiting;
+  // (once it's been asked for it's followed: what was chosen from it may be being read when something's added to the calendar)
+  const asked = useRef(false); asked.current ||= none; const kept = useRoute('library.get', asked.current ? { query: { space, kind: 'all' } } : null), last = kept.data?.items.find((x) => opensBeside(hrefOf(x))); return { href: next ? hrefOf(next) : !none || kept.waiting ? undefined : last ? hrefOf(last) : null, still: (was) => days.some((d) => d.moments.some((m) => hrefOf(m) === was)) || !!kept.data?.items.some((x) => hrefOf(x) === was) };
 }
 /** The next few things in its calendar: this week's and next week's. */
 function Soon({ of: s, href, may }: { of: Shared; href: string; may: boolean }) {

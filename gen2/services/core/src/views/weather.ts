@@ -33,8 +33,9 @@ async function ask(url: string, none = false): Promise<Record<string, unknown>> 
 /* ---- the weather in words ---- */
 const CODES: Record<number, [Sky, string]> = { 0: ['sun', 'Clear'], 1: ['sun', 'Mostly clear'], 2: ['part', 'Partly cloudy'], 3: ['cloud', 'Overcast'], 45: ['fog', 'Fog'], 48: ['fog', 'Freezing fog'], 51: ['rain', 'Light drizzle'], 53: ['rain', 'Drizzle'], 55: ['rain', 'Heavy drizzle'], 56: ['rain', 'Freezing drizzle'], 57: ['rain', 'Freezing drizzle'],
   61: ['rain', 'Light rain'], 63: ['rain', 'Rain'], 65: ['rain', 'Heavy rain'], 66: ['rain', 'Freezing rain'], 67: ['rain', 'Freezing rain'], 71: ['snow', 'Light snow'], 73: ['snow', 'Snow'], 75: ['snow', 'Heavy snow'], 77: ['snow', 'Snow grains'], 80: ['rain', 'Light showers'], 81: ['rain', 'Showers'], 82: ['rain', 'Heavy showers'], 85: ['snow', 'Snow showers'], 86: ['snow', 'Heavy snow showers'], 95: ['storm', 'Thunderstorms'], 96: ['storm', 'Thunderstorms with hail'], 99: ['storm', 'Thunderstorms with hail'] };
-/** Enough in an hour to get you wet. */
-const WET = .2;
+/** Enough in an hour to get you wet, and in a quarter of one, which is as little as the app says rain for (app/src/parts/sky.ts). */
+const WET = .2, FALLS = .05, QUARTER = 15 * MIN; type Soon = Fcast['soon'];
+const FALLING = new Set<Sky>(['rain', 'snow', 'storm']);
 /** One sky for an hour: what falls in it decides, so that an hour marked dry never says rain. */
 function skyOf(code: number, wet: boolean, day: boolean, cloud?: number, temp = 5): [Sky, string] {
   let [sky, label] = CODES[code] ?? ['cloud', 'Cloudy']; const falls = sky === 'rain' || sky === 'snow' || sky === 'storm';
@@ -42,16 +43,23 @@ function skyOf(code: number, wet: boolean, day: boolean, cloud?: number, temp = 
   return sky === 'sun' && !day ? ['moon', label] : [sky, label];
 }
 const what = (hours: Hour[]) => hours.some((h) => h.sky === 'snow') ? 'snow' : 'rain';
-/** Runs of wet hours. A dry hour between two showers doesn't end them. */
-export function spells(hours: Hour[]): { from: number; to: number; hours: Hour[] }[] {
-  const out: { from: number; to: number; hours: Hour[] }[] = [];
-  for (const h of hours) if (h.rain) { const t = Date.parse(h.at), last = out[out.length - 1]; if (last && t - last.to <= HOUR) { last.to = t + HOUR; last.hours.push(h); } else out.push({ from: t, to: t + HOUR, hours: [h] }); }
+/** When it falls in a wet hour. Where that's known by the quarter (`soon`, from the one it is now) it's only the wet ones, and what's before or after those known goes with the nearest. */
+function falling(h: Hour, soon: Soon): { from: number; to: number; exact: boolean }[] {
+  const t = Date.parse(h.at), its = soon.map((s) => ({ at: Date.parse(s.at), wet: s.mm >= FALLS })).filter((s) => s.at >= t && s.at < t + HOUR), last = its[its.length - 1]; if (!last) return [{ from: t, to: t + HOUR, exact: false }];
+  const out = its.filter((s) => s.wet).map((s) => ({ from: s === its[0] ? t : s.at, to: s === last ? t + HOUR : s.at + QUARTER, exact: true })), known = last.at + QUARTER;
+  return out.length ? out : [{ from: known < t + HOUR ? known : t, to: t + HOUR, exact: false }];
+}
+/** Runs of wet hours. A dry hour between two showers doesn't end them; nor, where it's known by the quarter, does a dry quarter. */
+export function spells(hours: Hour[], soon: Soon = []): { from: number; to: number; hours: Hour[] }[] {
+  const out: { from: number; to: number; exact: boolean; hours: Hour[] }[] = [];
+  for (const h of hours) if (h.rain) for (const x of falling(h, soon)) { const last = out[out.length - 1]; if (last && x.from - last.to <= (x.exact && last.exact ? QUARTER : HOUR)) { last.to = x.to; last.exact = x.exact; if (!last.hours.includes(h)) last.hours.push(h); } else out.push({ ...x, hours: [h] }); }
   return out;
 }
-const timeOf = (hours: Hour[], at: number) => hours.find((h) => Date.parse(h.at) === at)?.time;
+/** What the clocks there say at any moment of these hours: the hour it's in, and the minutes since. */
+function timeOf(hours: Hour[], at: number): string { const h = hours.findLast((x) => Date.parse(x.at) <= at) ?? hours[0]!, [a, b] = h.time.split(':').map(Number) as [number, number], m = a * 60 + b + Math.round((at - Date.parse(h.at)) / 60e3); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
 /** "Dry until 17:00, then rain." `rest` is what's being talked about: "all day", "tonight". */
-function sayRain(hours: Hour[], rest: string): string {
-  const wet = spells(hours), a = wet[0], end = Date.parse(hours[hours.length - 1]!.at) + HOUR; if (!a) return `Dry ${rest}.`;
+function sayRain(hours: Hour[], rest: string, soon: Soon = []): string {
+  const wet = spells(hours, soon), a = wet[0], end = Date.parse(hours[hours.length - 1]!.at) + HOUR; if (!a) return `Dry ${rest}.`;
   const w = what(a.hours), from = timeOf(hours, a.from), until = a.to < end ? timeOf(hours, a.to) : undefined, now = a.from <= Date.parse(hours[0]!.at);
   if (wet.length > 2 || (wet.length === 2 && now)) return `${cap(w)} on and off${now ? '' : ` from ${from}`}.`;
   if (now) return until ? `${cap(w)} until ${until}.` : `${cap(w)} ${rest}.`;
@@ -61,9 +69,9 @@ function sayRain(hours: Hour[], rest: string): string {
 export interface Said { temp: 'c' | 'f'; speed: 'kmh' | 'mph' | 'ms' | 'kn' }
 const METRIC: Said = { temp: 'c', speed: 'kmh' }, SPEEDS: Record<Said['speed'], [number, string]> = { kmh: [1, 'km/h'], mph: [.621371, 'mph'], ms: [1 / 3.6, 'm/s'], kn: [.539957, 'knots'] };
 /** "Dry until 17:00, then rain. High 12°." `whole`: this is all of a day, not what's left of one. */
-export function sayHours(hours: Hour[], whole: boolean, o: Said = METRIC): string {
+export function sayHours(hours: Hour[], whole: boolean, o: Said = METRIC, soon: Soon = []): string {
   if (!hours.length) return ''; const late = !whole && Number(hours[0]!.time.slice(0, 2)) >= 17, temps = hours.map((h) => o.temp === 'f' ? h.temp * 1.8 + 32 : h.temp), gust = Math.max(...hours.map((h) => h.gust ?? 0)), [by, unit] = SPEEDS[o.speed];
-  return `${sayRain(hours, whole ? 'all day' : late ? 'tonight' : 'for the rest of the day')} ${late ? `Down to ${deg(Math.min(...temps))}` : `High ${deg(Math.max(...temps))}`}.${gust >= 60 ? ` Gusts of ${Math.round(gust * by)} ${unit}.` : ''}`;
+  return `${sayRain(hours, whole ? 'all day' : late ? 'tonight' : 'for the rest of the day', soon)} ${late ? `Down to ${deg(Math.min(...temps))}` : `High ${deg(Math.max(...temps))}`}.${gust >= 60 ? ` Gusts of ${Math.round(gust * by)} ${unit}.` : ''}`;
 }
 /** What the weather means for something outdoors: "Rain from 17:00", "Dry until 14:00", or nothing when it isn't known. */
 export function outdoors(hours: Hour[], starts: number, ends: number): { say: string; rain: boolean } | null {
@@ -81,6 +89,8 @@ type Column = Record<string, unknown> | undefined;
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null, at = (c: Column, k: string, i: number) => { const v = c?.[k]; return Array.isArray(v) ? num(v[i]) : null; }, tenth = (n: number) => Math.round(n * 10) / 10;
 /** A field that's left out when it isn't known. */
 const opt = <K extends string>(k: K, v: number | null, how: (n: number) => number = Math.round) => (v === null ? {} : { [k]: how(v) }) as Partial<Record<K, number>>;
+/** The hours of a day that its glyph and its sentence are about, so that one never says rain and the other dry. */
+const wakingOf = (hours: Hour[], zone: string, date: string) => hours.filter((x) => x.time >= '06:00' && x.time < '22:00' && dayAt(zone, Date.parse(x.at)) === date);
 /** Open-Meteo's answer, made ours. Its rain at 17:00 is what fell since 16:00; ours belongs to the hour it falls in. */
 export function shape(j: Record<string, unknown>, now: number): Forecast {
   const h = j.hourly as Column, d = j.daily as Column, c = j.current as Column, m = j.minutely_15 as Column, times = Array.isArray(h?.time) ? h.time as unknown[] : [];
@@ -96,9 +106,8 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
   const days = (Array.isArray(d?.time) ? d.time as unknown[] : []).flatMap((s, i): Fcast['days'] => {
     const t = num(s), high = at(d, 'temperature_2m_max', i), low = at(d, 'temperature_2m_min', i); if (t === null || high === null || low === null) return [];
     // (midday, so that a clock change can't put it on the day before)
-    const date = dayAt(zone, t * 1000 + DAY / 2), mm = tenth(at(d, 'precipitation_sum', i) ?? 0), chance = at(d, 'precipitation_probability_max', i), up = at(d, 'sunrise', i), down = at(d, 'sunset', i), mine = hours.filter((x) => dayAt(zone, Date.parse(x.at)) === date);
-    const waking = mine.filter((x) => x.time >= '06:00' && x.time < '22:00'), // (its glyph is of the hours its sentence is about, so that one never says rain and the other dry)
-      wet = waking.filter((x) => x.rain), [of] = skyOf(at(d, 'weather_code', i) ?? 3, waking.length > 8 ? wet.length > 0 : mm >= 1, true), sky = wet.length && waking.length > 8 && of !== 'storm' ? what(wet) : of;
+    const date = dayAt(zone, t * 1000 + DAY / 2), mm = tenth(at(d, 'precipitation_sum', i) ?? 0), chance = at(d, 'precipitation_probability_max', i), up = at(d, 'sunrise', i), down = at(d, 'sunset', i);
+    const waking = wakingOf(hours, zone, date), wet = waking.filter((x) => x.rain), [of] = skyOf(at(d, 'weather_code', i) ?? 3, waking.length > 8 ? wet.length > 0 : mm >= 1, true), sky = wet.length && waking.length > 8 && of !== 'storm' ? what(wet) : of;
     return [{ date, high: tenth(high), low: tenth(low), mm, ...(chance === null ? {} : { chance }), wind: Math.round(at(d, 'wind_speed_10m_max', i) ?? 0), sky, ...(up ? { sunrise: iso(up * 1000) } : {}), ...(down ? { sunset: iso(down * 1000) } : {}), say: waking.length > 8 ? sayRain(waking, 'all day') : mm >= 1 ? `Some ${sky === 'snow' ? 'snow' : 'rain'}.` : 'Mostly dry.',
       ...opt('gust', at(d, 'wind_gusts_10m_max', i)), ...opt('dir', at(d, 'wind_direction_10m_dominant', i)), ...opt('uv', at(d, 'uv_index_max', i), tenth), ...opt('sun', at(d, 'sunshine_duration', i), (s) => Math.round(s / 60)) }];
   });
@@ -112,16 +121,27 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
 }
 /** Where something is, to a few kilometres: all that's ever said outside. */
 const cellOf = (spot: { lat: number; lon: number }) => { const cell = (v: number) => (Math.round(v / .05) * .05).toFixed(2); return { lat: cell(spot.lat), lon: cell(spot.lon) }; };
-/** Everything known about a spot's weather: yesterday, today and the next fifteen days. */
-export function forecast(env: Env, spot: { lat: number; lon: number }, now = Date.now()): Promise<Forecast> {
-  const { lat, lon } = cellOf(spot);
-  return kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => shape(await ask(`${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`), now));
+/** The hours known by the quarter, from now on: one with a wet quarter still in it is wet, and one with none isn't. What's said of now and
+ *  of the day follows them, so that nothing says rain while the next few hours, which are told by the quarter, say none, or the other way round. */
+function byQuarter(f: Forecast, now: number): Forecast {
+  const left = f.soon.filter((s) => Date.parse(s.at) + QUARTER > now); if (!left.length) return f; const told = new Set(left.map((s) => dayAt(f.zone, Date.parse(s.at))));
+  const dry = (sky: Sky, label: string): [Sky, string] => sky === 'rain' || sky === 'snow' ? ['cloud', 'Overcast'] : [sky, label];
+  const hours = f.hours.map((h): Hour => {
+    const t = Date.parse(h.at), its = left.filter((s) => { const q = Date.parse(s.at); return q >= t && q < t + HOUR; }), falls = its.filter((s) => s.mm >= FALLS), rain = falls.length > 0 || (h.rain && its.length < Math.ceil((t + HOUR - Math.max(t, now)) / QUARTER)); if (!its.length || rain === h.rain) return h;
+    const [sky, label]: [Sky, string] = !rain ? dry(h.sky, h.label) : FALLING.has(h.sky) ? [h.sky, h.label] : falls[0]!.snow ? ['snow', 'Light snow'] : ['rain', 'Light rain']; return { ...h, rain, sky, label, mm: rain ? Math.max(h.mm, tenth(its.reduce((n, s) => n + s.mm, 0))) : h.mm };
+  });
+  const here = left.find((s) => Date.parse(s.at) <= now), [sky, label] = here && here.mm < FALLS ? dry(f.now.sky, f.now.label) : [f.now.sky, f.now.label];
+  return { ...f, hours, soon: left, now: { ...f.now, sky, label }, days: f.days.map((d) => { const waking = told.has(d.date) ? wakingOf(hours, f.zone, d.date) : [], wet = waking.filter((h) => h.rain); return waking.length > 8 ? { ...d, say: sayRain(waking, 'all day', left), sky: d.sky === 'storm' ? d.sky : wet.length ? what(wet) : dry(d.sky, '')[0] } : d; }) };
 }
-const FALLING = new Set<Sky>(['rain', 'snow', 'storm']);
+/** Everything known about a spot's weather: yesterday, today and the next fifteen days. */
+export async function forecast(env: Env, spot: { lat: number; lon: number }, now = Date.now()): Promise<Forecast> {
+  const { lat, lon } = cellOf(spot);
+  return byQuarter(await kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => shape(await ask(`${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`), now)), now);
+}
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
  *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */
 export function atNow(f: Forecast, now: number): Forecast {
-  const h = hourAt(f, now); if (!h) return f; const quarter = f.soon.find((s) => { const t = Date.parse(s.at); return t <= now && now < t + 15 * MIN; }), label = h.rain && quarter && quarter.mm < .05 ? `${h.label} soon` : h.label;
+  const h = hourAt(f, now); if (!h) return f; const quarter = f.soon.find((s) => { const t = Date.parse(s.at); return t <= now && now < t + QUARTER; }), label = h.rain && quarter && quarter.mm < FALLS ? `${h.label} soon` : h.label;
   if (Date.parse(h.at) > f.updated) return { ...f, now: { temp: h.temp, feels: h.feels ?? h.temp, wind: h.wind, sky: h.sky, label, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }) } };
   const falls = FALLING.has(f.now.sky), top = h.rain && !falls ? { ...f.now, sky: h.sky, label } : f.now;
   return { ...f, now: top, hours: f.hours.map((x) => x !== h ? x : { ...h, temp: top.temp, sky: top.sky, label: top.label, rain: h.rain || falls }) };
@@ -241,7 +261,7 @@ export const weatherViews = {
     if (!spot) throw new Refused('cannot', 'Choose a place to see its weather.', { field: 'place' });
     const [f, w, sure, breathe, shore] = await Promise.all([forecast(c.env, spot, now).then((x) => atNow(x, now)), warnings(c.env, spot, now), beside(c, models(c.env, spot, now)), beside(c, air(c.env, spot, now)), beside(c, sea(c.env, spot, now))]);
     const today = dayAt(f.zone, now), ahead = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), rest = ahead.filter((h, i) => dayAt(f.zone, Date.parse(h.at)) === today || i < 6);
-    return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(rest, false, q), why: why(f), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + 15 * MIN > now).slice(0, 16),
+    return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(rest, false, q, f.soon), why: why(f), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + QUARTER > now).slice(0, 16),
       days: f.days.filter((d) => d.date >= today).map((d) => sure?.[d.date] ? { ...d, sure: sure[d.date] } : d), air: breathe ?? null, sea: shore ?? null, missing: ([['models', sure], ['air', breathe], ['sea', shore]] as const).flatMap(([k, v]) => v === undefined ? [k] : []), ...w, updated: iso(f.updated), credit: CREDIT };
   },
   'weather.places': async (c: Context<'weather.places', Env>) => {
@@ -258,7 +278,7 @@ export const weatherViews = {
 /** A day's own strip: what's left of today, and at least the next twelve hours; all of any other day. */
 export function strip(f: Forecast, from: number, to: number, now: number): { hours: Hour[]; say: string } | null {
   const inside = f.hours.filter((h) => { const t = Date.parse(h.at); return t < to && t + HOUR > from; }); if (!inside.length) return null;
-  if (now < from || now >= to) return { hours: inside, say: sayHours(inside.filter((h) => h.time >= '06:00' && h.time < '22:00'), true) };
+  if (now < from || now >= to) return { hours: inside, say: sayHours(inside.filter((h) => h.time >= '06:00' && h.time < '22:00'), true, METRIC, f.soon) };
   const left = inside.filter((h) => Date.parse(h.at) + HOUR > now), more = f.hours.filter((h) => Date.parse(h.at) + HOUR > now).slice(0, 12);
-  return { hours: more.length > left.length ? more : left, say: sayHours(left.length >= 3 ? left : more.slice(0, 6), false) };
+  return { hours: more.length > left.length ? more : left, say: sayHours(left.length >= 3 ? left : more.slice(0, 6), false, METRIC, f.soon) };
 }

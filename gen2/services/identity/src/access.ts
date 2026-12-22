@@ -9,15 +9,18 @@ import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, 
 
 const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number }
-interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number }
+interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number; left?: number }
 /** The way in from the first generation, in the list. */
 const OLDER = 'gen1';
+/** How many lines of one kind are listed. */
+const FEW = 5;
 export const access = {
   async 'access.list'(c: C<'access.list'>) {
     const db = c.env.DB, a = c.actor.account, now = c.now.getTime(), q = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(a, ...v);
     const me = await accountOf(db, a), [devices, apps, tokens, own, locks, events, held] = (await db.batch([
       q('SELECT * FROM sessions WHERE account = ? AND seen > ? AND created > ? ORDER BY seen DESC', now - 180 * DAY, now - 365 * DAY), q('SELECT * FROM apps WHERE account = ? ORDER BY created DESC'), q('SELECT * FROM tokens WHERE account = ? AND expires > ? ORDER BY created DESC', now), q('SELECT * FROM passkeys WHERE account = ? ORDER BY created'),
-      q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND ${OPENS} ORDER BY w.created`), q('SELECT at, say, place FROM events WHERE account = ? AND at > ? ORDER BY at DESC, rowid DESC LIMIT 50', now - 90 * DAY),
+      q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND ${OPENS} ORDER BY w.created`), // (what can be done over and over never pushes out the rest)
+      q(`SELECT at, say, place FROM (SELECT rowid AS n, at, say, place, kind, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at DESC, rowid DESC) AS nth FROM events WHERE account = ? AND at > ?) WHERE kind IS NULL OR nth <= ${FEW} ORDER BY at DESC, n DESC LIMIT 50`, now - 90 * DAY),
       q(`SELECT r.id, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now),
     ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], { id: string; place: string | null; ready: number; at: number; name: string }[]];
     const all: Way[] = [
@@ -25,7 +28,7 @@ export const access = {
       ...apps.map((s) => ({ id: s.id, kind: 'app' as const, name: s.name, scopes: parsed<Scope[]>(s.scopes) ?? [], created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
-      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), here: false })),
+      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
       ...(me.gen1 && !me.gen1_made ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
     ];
     return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: held.map((r) => ({ id: r.id, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
@@ -46,27 +49,29 @@ export const access = {
    *  they haven't, nobody's way back in is touched, begun or not. */
   async 'access.notme'(c: C<'access.notme'>) {
     const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), here = await db.prepare('SELECT * FROM sessions WHERE id = ? AND account = ?').bind(c.actor.access, a.id).first<Session>(); if (!here) throw new Refused('signed_out');
-    const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare("SELECT w.id, w.kind, w.whose, w.created, a.name FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created").bind(a.id).all<Lock>();
+    const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare(`SELECT w.id, w.kind, w.whose, w.created, a.name, NOT ${OPENS} AS left FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' AND a.gone IS NULL WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created`).bind(a.id).all<Lock>();
     const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made, shut = linked && used?.rp === c.env.RP_ID;
     const bad = sure ? own.filter((p) => p !== used) : []; if (bad.length && used!.rp !== c.env.RP_ID && !linked) throw new Refused('confirm');
-    // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays)
+    // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays. But nobody may have that
+    //  passkey any more, so it never counts as something that opens it)
     const lost = sure ? ways.filter((w) => w.kind !== 'passkey' || bad.some((p) => p.id === w.whose)) : [];
-    // (something has to be left that opens the account key, or what it locks is lost for good: copies that let nobody in by themselves
-    //  or, when there are none, whoever they've trusted longest)
-    const last = lost.length === ways.length, copies = last && lost.some((w) => w.kind !== 'trusted'), still = last && !copies ? lost[0] : undefined, off = lost.filter((w) => copies ? w.kind === 'trusted' : w !== still), cancelled = lost.some((w) => w.kind === 'recovery');
+    // (something has to be left that opens the account key, or what it locks is lost for good: the recovery key's copy, which by itself lets
+    //  nobody in, and whoever they've trusted longest, who's asked for nothing they may have lost. A passkey's own copy is kept then too, but never instead)
+    const last = ways.every((w) => lost.includes(w) || (w.kind === 'passkey' && !own.some((p) => p.id === w.whose))), copy = last && lost.some((w) => w.kind === 'recovery'), trusted = lost.filter((w) => w.kind === 'trusted'), still = last ? trusted.find((w) => w.name) ?? trusted[0] : undefined;
+    const off = lost.filter((w) => !last || (w.kind === 'trusted' && w !== still)), cancelled = lost.some((w) => w.kind === 'recovery' && !w.left);
     const r = await db.batch<{ id: string }>([
       ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
       db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
-      ...(sure ? [db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND who IN (?1, ?2, lower(?3))").bind(a.id, a.known, a.email ?? a.known)] : []),
-      ...(copies ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
-      noted(db, a.id, `Ended everything but ${here.device}`, c.place, now), ...(cancelled ? [noted(db, a.id, 'Your recovery key was cancelled. Make a new one', null, now)] : []),
+      ...(sure ? [db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND (who IN (?1, ?2, lower(?3)) OR who IN (SELECT known FROM names WHERE account = ?1))").bind(a.id, a.known, a.email ?? a.known)] : []),
+      ...(copy ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
+      noted(db, a.id, `Ended everything but ${here.device}`, c.place, now, 'ended'), ...(cancelled ? [noted(db, a.id, copy ? 'Your recovery key can’t let anyone in now. Keep it until you replace your account key' : 'Your recovery key was cancelled. Make a new one', null, now)] : []),
       // (signing in there lets nobody in here from now on. The passkey they've just used is this account's own, whatever's done to it there)
       ...(shut ? [db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE id = ? AND account = ?').bind(used!.id, a.id)] : []),
       ...endOlder(db, a, now),
     ]);
     await afterEnding(c, a);
-    warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${cancelled ? ' Make a new recovery key next.' : ''}`);
-    return { ended: [0, 1, 2].reduce((n, i) => n + r[ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(linked ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
+    warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${copy ? ' Keep your written recovery key until you replace your account key: it still opens your notes.' : cancelled ? ' Make a new recovery key next.' : ''}`);
+    return { ended: [0, 1, 2].reduce((n, i) => n + r[ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still && !w.left).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(copy ? { recovery: true as const } : {}), ...(linked ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
   },
   async 'token.make'(c: C<'token.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('tok'), token = `if2_${secret()}`, expires = now + b.days * DAY, name = plain(b.name); if (!name) throw new Refused('bad_request', 'Give it a name.', { field: 'name' });

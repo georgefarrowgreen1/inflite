@@ -57,12 +57,18 @@ function walk(v: unknown, changes: Changes): unknown {
   if (Array.isArray(v)) { let differs = false; const out = v.flatMap((x) => { const r = x && typeof x === 'object' ? walk(x, changes) : x; if (r !== x) differs = true; return r === GONE ? [] : [r]; }); return differs ? out : v; }
   if (!v || typeof v !== 'object') return v; const o = v as Any;
   if (isItem(o)) { const c = changes.get(o.id as string); return !c ? o : c.item ?? GONE; }
-  if (isBrief(o)) { const c = changes.get(o.id as string); return !c ? o : c.item ? { ...o, title: c.item.title, space: c.item.space, updated: c.item.updated } : GONE; }
+  if (isBrief(o)) { const c = changes.get(o.id as string); return !c ? o : !c.item ? GONE : { ...o, title: c.item.title, space: c.item.space, updated: c.item.updated, ...(c.item.sealed ? { sealed: true, detail: undefined } : {}) }; }
   let out: Any | null = null; for (const [k, x] of Object.entries(o)) { if (!x || typeof x !== 'object') continue; const r = walk(x, changes); if (r !== x) (out ??= { ...o })[k] = r === GONE ? null : r; } return out ?? o;
 }
 const GONE = Symbol('gone'), SHELF = { note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route' } as const;
 const briefOf = (i: Item): Brief => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), ...(i.type === 'trip' ? { end: 'Trip' } : i.type === 'document' ? { end: SHELF[i.data.kind] } : {}) });
 const madeHere = (changes: Changes, has: { id: string }[], want: (i: Item) => boolean) => { const ids = new Set(has.map((x) => x.id)); return [...changes.values()].flatMap((c) => c.item && c.made && !ids.has(c.item.id) && want(c.item) ? [c.item] : []).reverse(); };
+/** Whether an answer still says anything of these items or spaces. A sealed item's own line says nothing of what's in it. */
+export function speaks(v: unknown, of: ReadonlySet<string>, sealed: ReadonlySet<string>): boolean {
+  if (typeof v === 'string') return of.has(v); if (!v || typeof v !== 'object') return false; if (Array.isArray(v)) return v.some((x) => speaks(x, of, sealed)); const o = v as Any;
+  if (isItem(o) || isBrief(o)) return of.has(o.space as string) || (of.has(o.id as string) && !(sealed.has(o.id as string) && o.sealed));
+  return Object.entries(o).some(([k, x]) => of.has(k) || speaks(x, of, sealed));
+}
 const kindOf = (i: Item) => i.type === 'trip' ? 'trip' : i.type === 'document' ? i.data.kind : null;
 
 /** `answer`, as it would be if core had heard about `changes`. */

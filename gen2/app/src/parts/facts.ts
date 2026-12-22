@@ -14,11 +14,13 @@ type Weather = NonNullable<AnswerOf<'items.get'>['weather']>;
 
 /* ---- words from elsewhere ---- */
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ', '#39': '’' };
+/** A tag, and only that: what else is between angle brackets is something someone wrote. */
+const TAG = /<\/?(?:html|head|body|meta|a|b|strong|i|em|u|s|small|big|sub|sup|span|font|center|code|img|li|br|hr|p|div|h[1-6]|ul|ol|blockquote|pre|table|tbody|thead|tr|td|th|o:p)(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))*\s*\/?>/gi;
 /** Notes on an event often come from another calendar as HTML. They're shown as what they say, never as a page. */
 export function plainOf(s: string | undefined): string {
   if (!s) return ''; if (!/<[a-z!/][^>]*>|&(?:[a-z]+|#\d+);/i.test(s)) return s.trim();
-  return s.replace(/<(script|style|template|noscript|svg|iframe|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi, '').replace(/<a\b[^>]*\bhref\s*=\s*["']?(https?:\/\/[^\s"'<>]+)["']?[^>]*>([\s\S]*?)<\/a>/gi, (_, to: string, said: string) => said.includes('://') || !said.replace(/<[^>]*>/g, '').trim() ? ` ${to} ` : `${said} (${to})`)
-    .replace(/<\/?(p|div|h[1-6]|ul|ol|blockquote|pre|table|tr)\b[^>]*>/gi, '\n\n').replace(/<(br|li|hr)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(#\d{1,7}|[a-z]+);/gi, (all, e: string) => NAMED[e.toLowerCase()] ?? all).replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return s.replace(/<(script|style|template|noscript|svg|iframe|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi, '').replace(/<a\s([^>]*)>((?:(?!<a\s)[\s\S])*?)<\/a>/gi, (all, how: string, said: string) => { const to = /\bhref\s*=\s*["']?(https?:\/\/[^\s"'<>]+)/i.exec(how)?.[1]; return !to ? all : said.includes('://') || !said.replace(/<[^>]*>/g, '').trim() ? ` ${to} ` : `${said} (${to})`; })
+    .replace(TAG, (t) => /^<\/?(p|div|h[1-6]|ul|ol|blockquote|pre|table|tr)\b/i.test(t) ? '\n\n' : /^<(br|li|hr)\b/i.test(t) ? '\n' : '').replace(/&(#\d{1,7}|[a-z]+);/gi, (all, e: string) => NAMED[e.toLowerCase()] ?? all).replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 /** An address on the web, or nothing if it's anything else. */
 export const webOf = (s: string | undefined) => /^https?:\/\/[^\s/]\S*$/i.exec(s?.trim() ?? '')?.[0];
@@ -93,11 +95,18 @@ export function dayOf(i: Item, a: Around, on?: string): string | null {
   if (i.type === 'task') return i.data.done ? dayAt(a.zone, i.data.done) : i.data.due ? late(i.data.due.length > 10 ? dayAt(a.zone, i.data.due) : i.data.due) : today;
   if (i.type === 'money') return i.data.due && !i.data.paid ? late(i.data.due) : null; if (i.type === 'event' || i.type === 'activity') return i.starts ? dayAt(a.zone, i.starts) : i.allDay ?? null; return null;
 }
+/** What's still owed on a shared bill once it isn't paid after all: all but what its last payment put down, which is on one day and with whoever paid it. */
+export function owedStill(d: Of<'money'>['data']): NonNullable<typeof d.owed> {
+  const all = d.owed ?? [], last = all.at(-1), side = d.amount > 0 ? 'who' : 'to', other = side === 'to' ? 'who' : 'to', seen = new Set<string>();
+  // (the day where they were, which can be one either side of the day it was here)
+  if (!last || !d.paid || Math.abs(Date.parse(last.on) - Date.parse(d.paid.slice(0, 10))) > DAY) return all; let n = all.length;
+  while (n && all[n - 1]!.on === last.on && all[n - 1]![side] === last[side] && !seen.has(all[n - 1]![other])) seen.add(all[--n]![other]); return all.slice(0, n);
+}
 /** What the day offers for it, leaving out the undo, which has a card of its own; or, before the day's known, what this device can do by itself.
  *  `owes` is what the others owe for a shared bill once it's paid: without it, that isn't offered. */
 export function actionsFor(i: Item, line: Moment | undefined, now: number, owes?: (i: Of<'money'>) => object): Action[] {
   if (line) return line.actions.filter((x) => !(x.kind === 'undo' && x.route === 'journal.undo') && x.kind !== 'vote' && x.route !== 'items.settle'); const at = new Date(now).toISOString(), send = (kind: Action['kind'], label: string, data: object): Action[] => [{ kind, label, route: 'items.change', params: { id: i.id }, body: { version: i.version, data } }];
-  if (i.type === 'task') return i.data.done ? send('undo', 'Not done', { done: null }) : send('done', 'Done', { done: at }); if (i.type === 'money' && i.data.kind === 'bill' && !i.data.repeat) return i.data.paid ? send('undo', 'Not paid', { paid: null, ...(i.data.split?.length ? { owed: null } : {}) }) : !i.data.split?.length ? send('pay', 'Mark paid', { paid: at }) : owes ? send('pay', 'Mark paid', { paid: at, ...owes(i) }) : []; return [];
+  if (i.type === 'task') return i.data.done ? send('undo', 'Not done', { done: null }) : send('done', 'Done', { done: at }); if (i.type === 'money' && i.data.kind === 'bill' && !i.data.repeat) return i.data.paid ? send('undo', 'Not paid', { paid: null, ...(i.data.split?.length ? { owed: ((left) => left.length ? left : null)(owedStill(i.data)) } : {}) }) : !i.data.split?.length ? send('pay', 'Mark paid', { paid: at }) : owes ? send('pay', 'Mark paid', { paid: at, ...owes(i) }) : []; return [];
 }
 export interface Vote { id: string; when: string; yes: string[]; mine: boolean; past: boolean }
 export const votesOf = (i: Of<'event'>, a: Around, me: string): Vote[] => (i.data.poll?.options ?? []).map((o) => ({ id: o.id, when: whenName({ starts: o.starts, ends: o.ends }, a.zone, dayAt(a.zone, a.now)), yes: o.yes, mine: o.yes.includes(me), past: Date.parse(o.starts) <= a.now }));

@@ -1,7 +1,7 @@
 // What a list shows beside it, and an item said without saying anything twice.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract';
-import { nextOf, type View } from '../src/parts/days.ts'; import { factsOf, leadOf } from '../src/parts/facts.ts'; import { beside, besideNow, at, look, opensBeside, roomy } from '../src/router.ts';
+import { nextOf, type View } from '../src/parts/days.ts'; import { factsOf, leadOf } from '../src/parts/facts.ts'; import { beside, besideNow, at, look, holdBeside, opensBeside, roomy, staysBeside } from '../src/router.ts';
 
 type Line = View['moments'][number];
 const line = (id: string, slot: Line['slot'], day: string, from = '', to = '', past = false) => ({ id, item: id, type: 'event', slot, title: id, source: 'inflite', space: 'me', actions: [], past, ...(from ? { at: `${day}T${from}:00Z`, until: `${day}T${to}:00Z` } : {}) }) as unknown as Line;
@@ -16,6 +16,11 @@ test('what’s beside a list isn’t an address: only a wide screen has it, and 
   at.value = look('/'); beside.value = { of: '/', href: '/item/itm_1' }; roomy.value = false; assert.equal(besideNow(), null); roomy.value = true; assert.equal(besideNow(), '/item/itm_1');
   at.value = look('/item/itm_2', '/'); assert.equal(besideNow(), null); at.value = look('/people'); assert.equal(besideNow(), null, 'it was another list’s'); at.value = look('/weather'); beside.value = { of: '/weather', href: '/weather/map' }; assert.equal(besideNow(), null, 'an app has both columns');
   assert.deepEqual(['/item/x', '/people/x', '/people/chat/x', '/note/x', '/mail/x', '/library/folder/x', '/ask/plan/x', '/space/x'].map(opensBeside), [true, true, true, true, true, false, false, false]);
+});
+test('what someone’s looking through stays, and an hour after they stop it follows the clock again', () => {
+  const next = '/item/itm_2', in_ = () => true, stays = (mins: number, clock = true, still = in_) => staysBeside(beside.value, '/', next, still, clock, Date.now() + mins * 60e3); beside.value = { of: '/', href: '/item/itm_1', held: false }; assert.ok(!stays(0), 'nobody has touched it');
+  holdBeside(); assert.ok(stays(0)); assert.ok(stays(59)); assert.ok(!stays(61)); assert.ok(!stays(0, true, () => false), 'it’s gone from the list'); assert.ok(stays(61, false), 'a list that doesn’t follow the clock');
+  const held = beside.value; held.used = Date.now() - 50 * 60e3; assert.ok(!stays(15)); holdBeside(); assert.ok(stays(15), 'looked at again, it’s an hour from then'); assert.equal(beside.value, held);
 });
 test('an item’s page says its name and its time once', () => {
   const a = { zone: 'Europe/London', now: Date.parse('2026-12-22T08:00:00Z') }, base = { id: 'itm_1', space: 'me', owner: 'acc_1', source: 'gen1-fitness', sealed: false, links: [], version: 1, created: '', updated: '' }, item = (x: object) => ({ ...base, ...x }) as unknown as Item;

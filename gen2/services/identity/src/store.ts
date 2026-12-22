@@ -27,13 +27,20 @@ export const taken = (e: unknown, what: string) => /UNIQUE constraint failed/.te
 export const parsed = <T>(s: string | null): T | null => { if (s === null) return null; try { return JSON.parse(s) as T; } catch { return null; } };
 /** Words someone typed, for a list or a notification: one line of plain text. */
 export const plain = (s: string, most = 80) => s.normalize('NFC').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, most);
-export const knownAs = (s: string) => plain(s, 320).toLocaleLowerCase('en');
+/** A name as it's matched, never as it's shown: capitals, accents, apostrophes and dashes make no difference, since people type them each
+ *  their own way. An address is only made lower case. */
+export function knownAs(s: string): string {
+  const low = plain(s, 320).toLocaleLowerCase('en'); if (low.includes('@')) return low;
+  return low.replace(/['’‘‛ʼʹʻ`´′＇]/g, '').replace(/[\p{Pd}−]/gu, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[ßæœøłđðþı]/g, (c) => PLAINLY[c]!).replace(/\s+/g, ' ').trim() || low;
+}
+const PLAINLY: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
 export const whereabouts = (device: string, place: string | null) => place ? `${device}, near ${place}` : device;
 
 export async function accountOf(db: D1Database, id: string): Promise<Account> {
   const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(id).first<Account>(); if (!a) throw new Refused('not_found', 'That account isn’t here any more.'); return a;
 }
-export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now()) => db.prepare('INSERT INTO events (account, at, say, place) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1').bind(account, at, say, place);
+/** `kind`: for a line someone signed in can add as often as they like. Only the last few of each are listed. */
+export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now(), kind: 'name' | 'ended' | null = null) => db.prepare('INSERT INTO events (account, at, say, place, kind) SELECT id, ?2, ?3, ?4, ?5 FROM accounts WHERE id = ?1').bind(account, at, say, place, kind);
 /** Something that opens or closes a way in: kept in the list of what's happened, and said to their devices. */
 export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access' }); c.touch(account, 'account'); }
 

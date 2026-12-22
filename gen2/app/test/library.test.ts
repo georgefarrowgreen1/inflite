@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { added, cleaned, escaped, fromText, gistOf, joined, linesFrom, movedCaret, movedTo, nothing, patchFor, picturesIn, plainOf, retold, steps, ticked, tidy, tooBig, typedLink, wordsOf, type Doc, type Words } from '../src/parts/note.ts';
-import { safeHtml } from '../../services/core/src/html.ts';
+import { safeHtml, textOf } from '../../services/core/src/html.ts';
 const w = (body: string, x: Partial<Words> = {}): Words => ({ title: 'Bags', body, checks: [], ...x }), c = (id: string, done = false, text = id) => ({ id, text, done });
 
 test('what’s kept is only what a note has, however it was written', () => {
@@ -79,4 +79,8 @@ test('finding things on this device', () => {
   assert.ok(finder('blu lam')('The BLUE lamp')); assert.ok(!finder('lue')('blue')); assert.ok(finder('cafe')('Café')); assert.ok(!finder('  ')('a')); assert.equal(snippetOf('Title\nThe blue lamp', 'lam'), 'The blue lamp'); assert.match(snippetOf(`${'word '.repeat(60)}lamp ${'word '.repeat(60)}`, 'lamp'), /^….*lamp.*…$/); assert.equal(snippetOf('a (b', 'zz'), '');
   assert.equal(saidBy(note(w('<p>x</p>'), true)), ''); assert.match(saidBy(note(w('<p>x <b>y</b></p>', { checks: [c('Milk')] }))), /Milk[\s\S]*x/); const b = (id: string, type: string, detail = '') => ({ id, type, title: id, detail, space: 'me', source: 'inflite', updated: '' }) as never; assert.deepEqual(grouped([b('1', 'trip'), b('2', 'document'), b('3', 'trip')]).map(([g, all]) => [g, all.length]), [['Trips', 2], ['Notes and lists', 1]]);
   assert.deepEqual(recentWith(['lam', 'boiler'], 'lamp'), ['lamp', 'boiler']); assert.deepEqual(recentWith(['boiler', 'lamp'], 'Lamp'), ['Lamp', 'boiler']); assert.deepEqual(recentWith(['a1'], 'x'), ['a1']);
+});
+test('the longest note there can be is made safe, and read, in no time, however its tags are written', () => {
+  for (const s of ['<', '<a ', '<p', '</p ', '<script', '<img src=', '<a href="', '<!--', '<svg></', '<title></title ']) { const note = s.repeat(Math.ceil(4e5 / s.length)).slice(0, 4e5), t = performance.now(); safeHtml(note); textOf(note); const took = performance.now() - t; assert.ok(took < 1500, `${s} took ${Math.round(took)} ms`); }
+  assert.equal(safeHtml('<p>a</p><!-- b'), '<p>a</p>'); assert.equal(safeHtml('a <script>b'), 'a '); assert.equal(safeHtml('a<STYLE x="1">b</style >c <b'), 'ac &lt;b'); assert.equal(textOf('<p>a</p><p>b <!-- c --> 1 < 2'), 'a\nb 1 < 2');
 });

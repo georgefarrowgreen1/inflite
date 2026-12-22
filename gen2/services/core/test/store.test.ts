@@ -137,6 +137,20 @@ test('sealing a note leaves nothing readable behind, here or in the history', as
   await shared(env, 'spc_home', 'Household', [[ada, 'owner']]); assert.equal(await code(core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, space: 'spc_home' } })), 'cannot');
   assert.equal(await code(core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, data: { body: 'plain' } } })), 'bad_request'); assert.equal(await code(made(core, ada, { type: 'document', title: 'x', sealed: true, data: { kind: 'note', body: 'plain' } })), 'bad_request');
 });
+test('an app or a key can’t say what a sealed note holds or who someone is, and whatever it may do can be put back', async () => {
+  const env = envWith(), core = tester('core', handlers, env), note = (sealed?: string) => add(env, ada, { type: 'document', title: 'Diary', data: { kind: 'note', ...(sealed ? { sealed } : { body: '<p>Ten years of it</p>' }) } }), words = await note(), shut = await note('AQAAAAE'), nan = await add(env, ada, { type: 'person', title: 'Nan Green', data: { kind: 'person', emails: [], phones: ['07700 900123'], same: ['per_nan2'] } }), said = async (id: string) => (await core.ok(ada, 'items.get', { params: { id } })).item;
+  for (const via of ['app', 'token'] as const) {
+    const app = { ...ada, via, scopes: ['items:read', 'items:write', 'people:read'] } as typeof ada, change = async (id: string, data: object) => { const r = await core.call(app, 'items.change', { params: { id }, body: { version: (await said(id)).version, data } } as never); return r.ok ? 'fine' : `${r.error.code} ${r.error.field}`; }, make = async (body: object) => { const r = await core.call(app, 'items.make', { body } as never); return r.ok ? 'fine' : r.error.code; };
+    for (const [id, data] of [[words.id, { sealed: 'AAAA' }], [shut.id, { sealed: 'AfQkoAA' }], [shut.id, { sealed: null, body: 'Open' }], [shut.id, { sealed: null }]] as const) assert.equal(await change(id, data), 'cannot data.sealed', JSON.stringify(data));
+    for (const [data, field] of [[{ account: 'acc_tom' }, 'account'], [{ same: null }, 'same'], [{ same: ['per_nan2', 'per_tom'] }, 'same']] as const) assert.equal(await change(nan.id, data), `cannot data.${field}`);
+    assert.equal(await make({ type: 'document', title: '', sealed: true, data: { kind: 'note', sealed: 'AAAA' } }), 'cannot'); assert.equal(await make({ type: 'person', title: 'Nan', data: { account: 'acc_tom' } }), 'cannot'); assert.equal(await make({ type: 'person', title: 'Nan', data: {} }), 'fine');
+    assert.deepEqual([(await said(words.id)).data, (await said(shut.id)).data, (await said(nan.id)).data], [words.data, shut.data, nan.data]);
+    // (anything else is like any change: a new number for Nan, the note's words, and taking either note away)
+    assert.equal(await change(nan.id, { phones: ['07700 900456'] }), 'fine'); assert.equal(await change(nan.id, { phones: ['07700 900123'] }), 'fine');
+    for (const x of [words, shut]) { const r = await core.ok(app, 'items.remove', { params: { id: x.id }, query: { version: (await said(x.id)).version } }); await core.ok(ada, 'journal.undo', { params: { id: r.journal } }); assert.deepEqual((await said(x.id)).data, x.data); }
+  }
+  assert.equal((await core.ok(ada, 'items.change', { params: { id: nan.id }, body: { version: (await said(nan.id)).version, data: { account: 'acc_tom' } } })).item.type, 'person', 'and the person themselves still can');
+});
 test('answers to a vote are each person’s own', async () => {
   const { env, core } = stage(); await shared(env, 'spc_home', 'Household', [[ada, 'owner'], [maya, 'edit'], [tom, 'view']]);
   const options = [{ id: 'a', starts: '2026-12-28T19:00:00Z', yes: ['acc_tom'] }, { id: 'b', starts: '2026-12-29T19:00:00Z', ends: '2026-12-29T21:00:00Z' }], { item } = await made(core, ada, { type: 'event', title: 'Film', space: 'spc_home', data: { poll: { options } } });
