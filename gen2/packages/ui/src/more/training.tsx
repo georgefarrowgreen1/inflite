@@ -12,13 +12,13 @@ export type Effort = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 const share = (n: number, of: number) => `${Math.round(Math.min(1, Math.max(0, of ? n / of : 0)) * 100)}%`;
 
 /* ---- a week, a month and half a year ---- */
-/** `planned` and `done` are minutes, and `said` is all of it in words: "Tuesday 22 December, Threshold, 1 h 5 min planned". `word` is written in place of how long. */
-export interface StripDay { name: string; date: string; href: string; planned?: number; done?: number; said: string; today?: boolean; word?: string }
-/** Seven days across: hollow is planned, filled is done, dashed is what passed without being done. A cell opens its day. */
-export function WeekStrip({ days }: { days: StripDay[] }) {
-  const most = Math.max(60, ...days.map((d) => Math.max(d.planned ?? 0, d.done ?? 0))), now = days.findIndex((d) => d.today);
-  return <div class="i-train-strip-w"><ul class="i-train-strip">{days.map((d, i) => { const is = d.done ? 'done' : !d.planned ? 'rest' : i < now ? 'missed' : 'ahead';
-    return <li key={d.date}><a href={d.href} aria-current={d.today ? 'date' : undefined}><span class="i-sr">{d.said}</span><b aria-hidden="true">{d.name}</b><i data-is={is} aria-hidden="true" style={{ '--p': share(d.planned ?? 0, most), '--v': share(d.done ?? 0, most) }}>{!!d.planned && <u />}{!!d.done && <s><Glyph name="check" /></s>}</i><span aria-hidden="true">{d.word ?? (is === 'rest' ? 'Rest' : minutesShort(d.done || d.planned!))}</span></a></li>; })}</ul></div>;
+/** `planned` and `done` are minutes, and `said` is all of it in words: "Tuesday 22 December, Threshold, 1 h 5 min planned". `word` is written in place of how long, and `mark` makes it stand out: a race. */
+export interface StripDay { name: string; date: string; href: string; planned?: number; done?: number; said: string; word?: string; mark?: boolean }
+/** Seven days across: hollow is planned, filled is done, dashed is what passed without being done. A cell opens its day. `today` is a date, whichever week this is. */
+export function WeekStrip({ days, today }: { days: StripDay[]; today: string }) {
+  const most = Math.max(60, ...days.map((d) => Math.max(d.planned ?? 0, d.done ?? 0)));
+  return <div class="i-train-strip-w"><ul class="i-train-strip">{days.map((d) => { const is = d.done ? 'done' : !d.planned ? 'rest' : d.date < today ? 'missed' : 'ahead';
+    return <li key={d.date}><a href={d.href} aria-current={d.date === today ? 'date' : undefined} data-mark={d.mark || undefined}><span class="i-sr">{d.said}</span><b aria-hidden="true">{d.name}</b><i data-is={is} aria-hidden="true" style={{ '--p': share(d.planned ?? 0, most), '--v': share(d.done ?? 0, most) }}>{!!d.planned && <u />}{!!d.done && <s><Glyph name="check" /></s>}</i><span aria-hidden="true">{d.word ?? (is === 'rest' ? 'Rest' : minutesShort(d.done || d.planned!))}</span></a></li>; })}</ul></div>;
 }
 
 /** `load` is drawn against the month's heaviest day; `ahead` hasn't happened, so it's hollow. `word` is what else is written there: how long it is, or a race's name with `mark`. */
@@ -102,9 +102,11 @@ export function StepEditor({ label = 'Steps', steps, onChange, wrong = {}, zones
     onPointerUp={() => { const to = lift?.to; setLift(null); if (to) settle(place(steps, id, to), id, '.i-train-grip'); }} onPointerCancel={() => setLift(null)} onLostPointerCapture={() => setLift(null)}
     onKeyDown={(e) => { if (e.key === 'Escape' && lift) { e.stopPropagation(); return setLift(null); } const by = { ArrowUp: -1, ArrowDown: 1 }[e.key] as 1 | -1 | undefined; if (!by) return; e.preventDefault(); settle(nudge(steps, id, by), id, '.i-train-grip'); }}><Glyph name="grip" /></button>; };
   const wrongs = (id: string) => wrong[id] && <p class="i-err" id={`${help}${id}`}>{wrong[id]}</p>, moves = (id: string) => [{ label: 'Move up', onPick: () => settle(nudge(steps, id, -1), id, '.i-train-step-h [aria-haspopup]') }, { label: 'Move down', onPick: () => settle(nudge(steps, id, 1), id, '.i-train-step-h [aria-haspopup]') }];
+  /** (one that rises through zones is in none of them, so it names both) */
+  const hard = (s: EditStep, z: number) => { const to = s.to ?? s.from, a = zoneOf(s.from, zones), b = zoneOf(to, zones); return `${a === b ? `Zone ${z}, ${zones[z - 1]!.name}` : `Zone ${a} to zone ${b}`}, ${to === s.from ? '' : `${percent(s.from)}% to `}${percent(to)}%`; };
   const one = (s: EditStep, spot: Spot) => {
     const on = open === s.id, mid = (s.from + (s.to ?? s.from)) / 2, z = zoneOf(mid, zones), free = s.kind === 'free', after = spot.in === null ? steps[spot.at + 1] : undefined, level = (zones.length === 5 ? [1, 2, 3, 5, 7][z - 1] : Math.min(7, z)) as Effort;
-    return <li key={s.id} class="i-train-step" data-id={s.id} data-open={on || undefined} data-lift={lift?.id === s.id || undefined}><div class="i-train-step-h">{grip(s)}<i class="i-train-hue" data-level={free ? undefined : level} aria-hidden="true" /><div><button type="button" class="i-train-name" aria-expanded={on} aria-describedby={wrong[s.id] ? `${help}${s.id}` : undefined} onClick={() => setOpen(on ? '' : s.id)}>{called(s, said)}</button><p>{free ? 'However you feel' : `Zone ${z}, ${zones[z - 1]!.name}, ${s.to !== undefined && s.to !== s.from ? `${percent(s.from)}% to ${percent(s.to)}%` : `${percent(s.from)}%`}`}</p>{wrongs(s.id)}</div>
+    return <li key={s.id} class="i-train-step" data-id={s.id} data-open={on || undefined} data-lift={lift?.id === s.id || undefined}><div class="i-train-step-h">{grip(s)}<i class="i-train-hue" data-level={free ? undefined : level} aria-hidden="true" /><div><button type="button" class="i-train-name" aria-expanded={on} aria-describedby={wrong[s.id] ? `${help}${s.id}` : undefined} onClick={() => setOpen(on ? '' : s.id)}>{called(s, said)}</button><p>{free ? 'However you feel' : hard(s, z)}</p>{wrongs(s.id)}</div>
       <Menu label={`More for ${called(s, said)}`} items={[...moves(s.id), ...(spot.in === null ? [{ label: 'Repeat it', glyph: 'repeat' as const, onPick: () => again(s, spot, false) }] : []), ...(after && !isRepeat(after) ? [{ label: 'Repeat it with the next', glyph: 'repeat' as const, onPick: () => again(s, spot, true) }] : []), { label: 'Copy it', onPick: () => copy(s, spot) }, { label: 'Take it out', glyph: 'bin', onPick: () => remove(s, spot) }]} /></div>
       {on && <div class="i-train-edit"><Select label="What" value={s.kind} onChange={(kind) => change(s.id, { kind })} options={(Object.keys(KINDS) as EditStep['kind'][]).map((value) => ({ value, label: KINDS[value] }))} />
         <Meant<Length> label="How long" hint="Minutes, or say 30 s, 400 m or 5 km" value={{ secs: s.secs, metres: s.metres }} none={{ is: {} }} write={said} read={lengthOf} onChange={(l) => change(s.id, { secs: l.secs, metres: l.metres })} />

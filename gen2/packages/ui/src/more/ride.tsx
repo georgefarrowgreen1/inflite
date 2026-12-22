@@ -17,7 +17,7 @@ function useOver(ref: RefObject<HTMLElement | null>): 0 | undefined {
 export interface RideReading { value: string; unit: string; said: string }
 /** (how wide a value is, near enough, in figures: it's made smaller only when it wouldn't fit) */
 const across = (v: string) => Math.max(2, [...v].reduce((n, c) => n + (/[:.,’' ]/.test(c) ? .45 : 1), 0));
-export const Reading = ({ value, unit, said, size }: RideReading & { size: 'main' | 'cell' }) => <div class="i-ride-read" data-size={size} style={{ '--n': across(value) }}><b aria-hidden="true">{value}</b><span aria-hidden="true">{unit}</span><span class="i-sr">{said}</span></div>;
+export const Reading = ({ value, unit, said, size }: RideReading & { size: 'main' | 'cell' }) => <div class="i-ride-read" data-size={size} data-none={value === '–' || undefined} style={{ '--n': across(value) }}><b aria-hidden="true">{value}</b><span aria-hidden="true">{unit}</span><span class="i-sr">{said}</span></div>;
 
 /** One page at a time: swiped, or turned by the dots or the arrow keys. */
 export function Pages({ label, at, onAt, children }: { label: string; at: number; onAt: (at: number) => void; children?: ComponentChildren }) {
@@ -78,8 +78,8 @@ export function Door({ src, title, detail, actions }: { src?: string; title: str
 /** The road to come, from where they are at the left. `length` and `climb` are written beside it, `said` is all of it in words, and a `level` colours how steep it is from there. */
 export function ClimbAhead({ points, length, climb, said }: { points: { at: number; height: number; level?: Effort }[]; length: string; climb: string; said: string }) {
   const a = points[0], z = points.at(-1), far = a && z ? z.at - a.at : 0, hs = points.map((p) => p.height), lo = Math.min(...hs), up = Math.max(...hs) - lo;
-  // (a road that's nearly flat isn't drawn as a mountain: at its steepest the picture is a tenth as tall as it's long)
-  const tall = Math.max(up, far / 10, 1), x = (p: { at: number }) => ((p.at - a!.at) / far * 100).toFixed(2), y = (p: { height: number }) => (92 - (p.height - lo) / tall * 84).toFixed(2);
+  // (a road that's nearly flat isn't drawn as a mountain: the picture is never less than a sixteenth as tall as it's long)
+  const tall = Math.max(up, far / 16, 1), x = (p: { at: number }) => ((p.at - a!.at) / far * 100).toFixed(2), y = (p: { height: number }) => (92 - (p.height - lo) / tall * 84).toFixed(2);
   return <figure class="i-ride-climb"><p aria-hidden="true"><b>{climb}</b><span>{length}</span></p>{far > 0 && <div role="img" aria-label={said}><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{points.slice(1).map((p, i) => <path key={i} data-part="ground" data-level={points[i]!.level} d={`M${x(points[i]!)} 100V${y(points[i]!)}L${x(p)} ${y(p)}V100Z`} />)}<path data-part="line" d={points.map((p, i) => `${i ? 'L' : 'M'}${x(p)} ${y(p)}`).join('')} /></svg><i style={{ '--y': `${y(a!)}%` }} /></div>}{!(far > 0) && <span class="i-sr">{said}</span>}</figure>;
 }
 

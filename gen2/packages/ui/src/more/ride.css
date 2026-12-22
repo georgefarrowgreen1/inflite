@@ -6,8 +6,9 @@
 .i-ride-figs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-content: start; } .i-ride-in:not(:has(> .i-ride-side)) > .i-ride-figs { grid-template-rows: minmax(auto, 1fr) auto; align-content: stretch; }
 .i-ride-now { container-type: inline-size; background: var(--surface); border-radius: var(--r-sheet); padding: var(--s4) var(--s5); display: grid; gap: var(--s2); align-content: center; }
 .i-ride-step small { display: block; font-size: var(--t2); color: var(--mut); } .i-ride-step p { font-size: var(--t4); font-weight: var(--bold); }
-.i-ride-left { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); font-variant-numeric: tabular-nums; } .i-ride-left b { font-weight: var(--bold); } .i-ride-left span { color: var(--mut); }
-.i-ride-read { color: var(--ink); } .i-ride-read b { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; } .i-ride-read > span:not(.i-sr) { color: var(--mut); }
+.i-ride-left { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s3); font-variant-numeric: tabular-nums; } .i-ride-left b { font-size: var(--t5); font-weight: var(--bold); letter-spacing: -.02em; } .i-ride-left span { color: var(--mut); }
+/* (it holds its own words for a screen reader, or those out of sight would make the page longer) */
+.i-ride-read { position: relative; color: var(--ink); } .i-ride-read b { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; } .i-ride-read > span:not(.i-sr) { color: var(--mut); } .i-ride-read[data-none] b { color: var(--mut); font-weight: 500; }
 /* (the one thing in InFlite larger than the seven sizes. As large as it goes, but never wider than its card) */
 .i-ride-read[data-size="main"] { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); } .i-ride-read[data-size="main"] b { font-size: min(calc(var(--t7) * 2.2), 100cqi / (var(--n) * .62), 20cqb); line-height: .95; letter-spacing: -.05em; } .i-ride-read[data-size="main"] > span { font-size: var(--t4); }
 .i-ride-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(30%, 4.3rem), 1fr)); gap: var(--s2); align-content: start; } .i-ride-cells li { container-type: inline-size; background: var(--surface); border-radius: var(--r-card); padding: var(--s3); }
@@ -15,6 +16,12 @@
 .i-ride-side { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); min-height: 0; border-radius: var(--r-sheet); overflow: auto; } .i-ride-side > * { height: 100%; } .i-ride-side > .i-stack { height: auto; } .i-ride-side > .i-ride-climb { height: min(100%, 280px); }
 .i-ride-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s2) var(--s4); } .i-ride-foot .i-round { width: 64px; height: 64px; } .i-ride-foot .i-round[data-kind="go"] { width: 84px; height: 84px; } .i-ride-foot .i-round svg { width: 28px; height: 28px; } .i-ride-foot .i-btn, .i-ride-side .i-btn { min-height: 64px; padding-inline: var(--s5); font-size: var(--t4); }
 @container ride (min-width: 700px) and (min-height: 40rem) { .i-ride-read[data-size="cell"] b { font-size: min(var(--t7), 100cqi / (var(--n) * .66)); } .i-ride-read[data-size="cell"] > span { font-size: var(--t2); } }
+/* nothing beside them: the figures take the room, and are as large as it lets them be */
+.i-ride-in:not(:has(> .i-ride-side)) .i-ride-read[data-size="main"] b { font-size: min(calc(var(--t7) * 3), 100cqi / (var(--n) * .62), 20cqb); }
+@container ride (orientation: portrait) {
+  .i-ride-in:not(:has(> .i-ride-side)) > .i-ride-figs { grid-template-rows: minmax(auto, 1fr) minmax(auto, 1.5fr); } .i-ride-in:not(:has(> .i-ride-side)) .i-ride-cells { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: minmax(auto, 1fr); align-content: stretch; }
+  .i-ride-in:not(:has(> .i-ride-side)) .i-ride-cells li { display: grid; align-content: center; } .i-ride-in:not(:has(> .i-ride-side)) .i-ride-cells li:last-child:nth-child(odd) { grid-column: 1 / -1; } .i-ride-in:not(:has(> .i-ride-side)) .i-ride-cells .i-ride-read b { font-size: min(calc(var(--t7) * 1.4), 100cqi / (var(--n) * .66)); }
+}
 /* nothing's come for a few seconds: what's there is how it was */
 .i-ride[data-late] .i-ride-read b { color: var(--mut); }
 
@@ -53,7 +60,7 @@
 
 /* a door: its words stand on navy whatever the picture is, and however large they are */
 .i-ride-door { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r-sheet); min-height: 300px; display: grid; align-content: end; background: var(--navy); color: var(--on-navy); }
-.i-ride-door > img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; } .i-ride-door > div { padding: 150px var(--s5) var(--s5); background: linear-gradient(transparent 30px, color-mix(in srgb, var(--navy) 86%, transparent) 142px, var(--navy)); } .i-ride-door:not(:has(> img)) > div { padding-block-start: var(--s6); }
+.i-ride-door > img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; } .i-ride-door > div { padding: 150px var(--s5) var(--s5); background: linear-gradient(transparent 60px, color-mix(in srgb, var(--navy) 64%, transparent) 150px, color-mix(in srgb, var(--navy) 86%, transparent) 186px, var(--navy)); } .i-ride-door:not(:has(> img)) > div { padding-block-start: var(--s6); }
 .i-ride-door h2 { font-size: var(--t6); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; } .i-ride-door p { color: var(--on-navy-mut); margin-block-start: var(--s2); max-width: 60ch; } .i-ride-door .i-acts { margin-block-start: var(--s4); }
 .i-ride-door .i-btn:not([data-kind]) { background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); } .i-ride-door .i-btn[data-kind="plain"] { color: var(--on-navy); }
 

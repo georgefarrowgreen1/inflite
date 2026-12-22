@@ -48,9 +48,13 @@ test('a share of threshold is in the zone InFlite 1.0 puts it in', () => {
 /* ---- training ---- */
 const day = (over = {}) => ({ name: 'Mon', date: '2026-12-21', href: '/d', said: 'Monday 21 December', ...over });
 test('a week’s cell says all of it to a screen reader, and shows a time or “Rest”', () => {
-  const html = text(h(ui.WeekStrip, { days: [day({ planned: 65, done: 75, said: 'Monday, easy spin, 1 h 15 min, done' }), day({ date: '2', planned: 65, said: 'Tuesday, not done' }), day({ date: '3', today: true, planned: 45, said: 'Wednesday, today' }), day({ date: '4', said: 'Thursday, rest' })] }));
+  const html = text(h(ui.WeekStrip, { days: [day({ planned: 65, done: 75, said: 'Monday, easy spin, 1 h 15 min, done' }), day({ date: '2026-12-22', planned: 65, said: 'Tuesday, not done' }), day({ date: '2026-12-23', planned: 45, said: 'Wednesday, today' }), day({ date: '2026-12-24', said: 'Thursday, rest' })], today: '2026-12-23' }));
   assert.equal(count(html, /<a /g), 4); assert.match(html, /<a [^>]*><span class="i-sr">Monday, easy spin, 1 h 15 min, done<\/span><b aria-hidden="true">/, 'it’s said once, and what’s drawn isn’t read as well'); assert.equal(count(html, /aria-current="date"/g), 1);
   assert.deepEqual([...html.matchAll(/data-is="(\w+)"/g)].map((m) => m[1]), ['done', 'missed', 'ahead', 'rest']); assert.match(words(html), /1 h 15.*1 h 5.*45 min.*Rest/);
+});
+test('a week that’s been has nothing ahead in it, and one that hasn’t come has missed nothing', () => {
+  const of = (today: string) => [...text(h(ui.WeekStrip, { days: [day({ planned: 65 }), day({ date: '2026-12-22', planned: 65, mark: true })], today })).matchAll(/data-is="(\w+)"|aria-current|data-mark/g)].map((m) => m[1] ?? m[0]);
+  assert.deepEqual(of('2026-12-30'), ['missed', 'data-mark', 'missed']); assert.deepEqual(of('2026-12-14'), ['ahead', 'data-mark', 'ahead']);
 });
 test('what’s ahead in a month isn’t drawn as if it had happened, and each week has its total and phase', () => {
   const cell = (n: number, over = {}) => ({ date: `2026-12-${n}`, number: n, href: `/${n}`, said: `December ${n}`, ...over }), weeks = [{ days: [cell(1, { load: 80, glyph: 'fitness' as const }), cell(2, { load: 40, ahead: true }), cell(3)], total: '5 h', phase: 'Build' }];
@@ -66,7 +70,7 @@ test('a repeat is said once, with what’s in it under it', () => {
   const html = text(h(ui.StepList, { steps: [{ said: 'Warm up', detail: '10 min' }, { said: '10 min hard, 5 min easy', times: 3, steps: [{ said: '10 min', detail: 'Zone 4', level: 4, end: '238 W' }, { said: '5 min', detail: 'Zone 1', level: 1 }] }] })); assert.equal(count(html, /<ol/g), 2); assert.equal(count(html, /<li/g), 4); assert.match(words(html), /3 times.*238 W/); assert.equal(count(html, /data-level="4"/g), 1);
 });
 test('written steps: each says what it is, how hard by name, and what’s wrong with it beside it', () => {
-  const html = text(h(ui.StepEditor, { steps: [s('a', { secs: 600, from: .95, to: 1.05 }), s('b', { secs: undefined }), r('R', 'c')], onChange() {}, wrong: { b: 'Give this step a length.' } })), row = (id: string) => html.slice(html.indexOf(`data-id="${id}"`), html.indexOf(`data-id="${id === 'a' ? 'b' : 'R'}"`)); assert.match(words(row('a')), /Hard, 10 min.*Zone 4, Threshold.*95% to 105%/); assert.match(words(row('b')), /Give this step a length\./); assert.doesNotMatch(words(row('a')), /Give this/); assert.match(html, /aria-label="Move Hard, 10 min"/); assert.match(html, /Times to repeat/);
+  const html = text(h(ui.StepEditor, { steps: [s('a', { secs: 600, from: .95, to: 1.05 }), s('b', { secs: undefined }), r('R', 'c')], onChange() {}, wrong: { b: 'Give this step a length.' } })), row = (id: string) => html.slice(html.indexOf(`data-id="${id}"`), html.indexOf(`data-id="${id === 'a' ? 'b' : 'R'}"`)); assert.match(words(row('a')), /Hard, 10 min.*Zone 4 to zone 5, 95% to 105%/, 'one that goes through zones isn’t said to be in the middle one'); assert.match(words(text(h(ui.StepEditor, { steps: [s('a', { from: .92, to: .98 })], onChange() {} }))), /Zone 4, Threshold, 92% to 98%/); assert.match(words(row('b')), /Give this step a length\./); assert.doesNotMatch(words(row('a')), /Give this/); assert.match(html, /aria-label="Move Hard, 10 min"/); assert.match(html, /Times to repeat/);
   assert.match(words(text(h(ui.StepEditor, { steps: [], onChange() {} }))), /No steps yet.*Add a step/);
 });
 test('how it felt is ten choices with one that Tab lands on, and its word', () => {
@@ -76,7 +80,7 @@ test('how it felt is ten choices with one that Tab lands on, and its word', () =
 /* ---- riding ---- */
 const read = { value: '238', unit: 'watts', said: '238 watts' };
 test('a reading is said in words, and its figures aren’t read out as well', () => {
-  const html = text(h(ui.Reading, { value: '–', unit: 'heart rate', said: 'No heart rate', size: 'cell' })); assert.equal(words(html.replace(/<(\w+)[^>]*aria-hidden="true"[^>]*>.*?<\/\1>/g, '')), 'No heart rate'); assert.doesNotMatch(html, /aria-live|role="status"/, 'nothing says itself');
+  const html = text(h(ui.Reading, { value: '–', unit: 'heart rate', said: 'No heart rate', size: 'cell' })); assert.match(html, /data-none/, 'nor drawn as strongly as a number'); assert.doesNotMatch(text(h(ui.Reading, { ...read, size: 'cell' })), /data-none/); assert.equal(words(html.replace(/<(\w+)[^>]*aria-hidden="true"[^>]*>.*?<\/\1>/g, '')), 'No heart rate'); assert.doesNotMatch(html, /aria-live|role="status"/, 'nothing says itself');
 });
 test('the ride’s screen: with a step, without, quiet when nothing’s come, and dark', () => {
   const all = { label: 'Recording', top: 'TOP', main: read, cells: [{ value: '88', unit: 'cadence', said: 'Cadence 88' }], foot: 'FOOT', side: 'MAP' }, html = text(h(ui.RideScreen, { ...all, step: { said: 'Hold 230 to 245 W', detail: 'Step 4 of 7', left: '6:12 left', next: 'Then 5 minutes easy', shape: 'SHAPE' } })); assert.match(words(html), /Recording.*TOP.*Step 4 of 7.*Hold 230.*238 watts.*SHAPE.*6:12 left.*Then 5 minutes easy.*Cadence 88.*MAP.*FOOT/); assert.equal(count(html, /<h1/g), 1);
@@ -89,6 +93,8 @@ test('standings have one of you, and say your place only when it changes', () =>
 });
 test('the climb ahead is one picture in words, and a flat road or none doesn’t break it', () => {
   const html = text(h(ui.ClimbAhead, { points: [{ at: 0, height: 10 }, { at: 500, height: 40, level: 4 }, { at: 1000, height: 60 }], length: '1 km', climb: '50 m up', said: 'A climb of 1 km, 50 m up, starting now' })); assert.match(html, /role="img" aria-label="A climb of 1 km/); assert.match(words(html), /50 m up.*1 km/); assert.doesNotMatch(html, /NaN|Infinity/);
+  const line = (of: { at: number; height: number }[]) => { const ys = [...text(h(ui.ClimbAhead, { points: of, length: '', climb: '', said: '' })).match(/data-part="line" d="([^"]+)"/)![1]!.matchAll(/ ([\d.]+)/g)].map((m) => Number(m[1])); return Math.max(...ys) - Math.min(...ys); };
+  assert.ok(line([{ at: 0, height: 0 }, { at: 1000, height: 63 }]) > 83, 'a real climb fills its picture'); assert.ok(line([{ at: 0, height: 0 }, { at: 1000, height: 5 }]) < 10, 'and a road that’s nearly flat looks it');
   const flat = { length: '1 km', climb: 'Flat', said: 'Flat for 1 km' }; assert.doesNotMatch(text(h(ui.ClimbAhead, { points: [{ at: 0, height: 5 }, { at: 9, height: 5 }], ...flat })), /NaN|Infinity/); assert.match(words(text(h(ui.ClimbAhead, { points: [], ...flat }))), /Flat/);
 });
 test('a door always has its words, and a picture that says nothing', () => { const html = text(h(ui.Door, { src: '/coast.webp', title: 'Ready to ride', detail: 'Coastlands', actions: 'GO' })); assert.match(html, /<img[^>]* alt(=""|[ \/>])/); assert.match(html, /<h2[^>]*>Ready to ride/); assert.doesNotMatch(text(h(ui.Door, { title: 'Ready to ride', detail: 'x', actions: 'GO' })), /<img/); });
