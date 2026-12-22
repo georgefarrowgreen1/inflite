@@ -6,9 +6,9 @@ import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contra
 import { hashText, iso, keep, marks, newId, reveal } from '@inflite/server';
 import { htmlToText, personalMessage, withQuote } from '../../../../email/src/quote.js';
 import { snippet } from '../../../../email/src/read.js';
-import { clean } from './clean.ts';
+import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
-import { flat, letterId, write } from './mime.ts';
+import { flat, idOf, letterId, write } from './mime.ts';
 import { indexed, peopleIn } from './receive.ts';
 import { filesOf, messageOf, owned, rethread, type Own } from './store.ts';
 import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who } from './env.ts';
@@ -23,18 +23,18 @@ type Quoting = NonNullable<Compose['quote']>;
 interface Answered { reply: string | null; refs: string[]; thread: string | null; mailbox: string; quote: gen1.Quote; of: string | null }
 const named = (w: Who) => w.name ? `${w.name} <${w.address}>` : w.address, dated = (at: number, zone: string) => { const d = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at), p = (t: string) => d.find((x) => x.type === t)?.value ?? ''; return `${p('day')} ${p('month')} ${p('year')} at ${p('hour')}:${p('minute')}`; };
 const said = (at: number, zone: string, from: Who) => `On ${dated(at, zone)}, ${named(from)} wrote:`, passed = (at: number, zone: string, from: Who, subject: string, to: string[]) => `Begin forwarded message:\n\nFrom: ${named(from)}\nSubject: ${subject}\nDate: ${dated(at, zone)}\nTo: ${to.join(', ')}`;
-const quotable = (html: string) => html.trim() ? clean(html, { images: false, picture: () => null }).html : '';
+const quotable = (html: string, text: string) => html.trim() ? clean(html, { images: false, picture: () => null }).html : laidOut(text);
 /** The message being answered; null when it's gone since, and what was written still goes. Its pictures from the web are left behind: they'd tell its sender whenever the answer was opened. */
 async function answered(env: Env, a: Actor, id: string, forward = false): Promise<Answered | null> {
   if (gen1.isGen1(id)) {
-    if (!gen1.hasGen1(env, a)) return null; const m = await gen1.full(env, a, id).catch((e) => { if (e instanceof Refused && e.code === 'not_found') return null; throw e; }); if (!m) return null; const from = { name: m.from?.name ?? '', address: lower(m.from?.email) }, own = m.messageId ?? null;
-    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? ''), text: m.text?.trim() ? m.text : htmlToText(m.html ?? ''), forward }, of: m.id };
+    if (!gen1.hasGen1(env, a)) return null; const m = await gen1.full(env, a, id).catch((e) => { if (e instanceof Refused && e.code === 'not_found') return null; throw e; }); if (!m) return null; const from = { name: m.from?.name ?? '', address: lower(m.from?.email) }, own = idOf(m.messageId ?? '') || null;
+    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : htmlToText(m.html ?? ''), forward }, of: m.id };
   }
   const m = await messageOf(env.DB, a.account, id); if (!m || m.state === 'draft') return null;
-  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html), text: b.text.trim() ? b.text : htmlToText(b.html), forward }, of: null };
+  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : htmlToText(b.html), forward }, of: null };
 }
 /** The first and the latest few: a long conversation's whole list would be too big a header. */
-function refsOf(refs: string | null | undefined, own: string | null) { const all = [...new Set([...(refs ?? '').split(/\s+/), own ?? ''].map((r) => r.replace(/^<|>$/g, '').replace(/[^\x21-\x7e]/g, '')).filter((r) => r && r.length <= 500))]; return all.length > 20 ? [all[0]!, ...all.slice(-19)] : all; }
+function refsOf(refs: string | null | undefined, own: string | null) { const all = [...new Set([...(refs ?? '').split(/\s+/), own ?? ''].map(idOf).filter(Boolean))]; return all.length > 20 ? [all[0]!, ...all.slice(-19)] : all; }
 
 interface From extends Own { gen1?: boolean }
 /** Which of this person's addresses it's from: the one asked for, or the one the message being answered came to, or their main one. */
@@ -127,7 +127,7 @@ export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: numb
   // (Gen 1's Mail puts the name and the message it answers in itself, so it's given the parts)
   const text = c.text.trim() ? c.text : htmlToText(rich), under: Quoting = c.quote ?? (rich ? 'none' : 'reply'), quote = of && under !== 'none' ? of.quote : null;
   // (words with their own formatting have the original put under them here; plain ones, by whatever lays them out)
-  const whole = rich && quote ? withQuote(text, quote, rich) : { text, html: rich }, cooked = f.gen1 ? whole : personalMessage(whole.text, { name, from: f.address }, { ...(rich ? { richHtml: whole.html } : {}), quote: rich ? null : quote });
+  const whole = rich && quote ? withQuote(text, quote, rich) : { text, html: rich }, who = { name, from: f.address }, cooked = f.gen1 ? whole : rich ? { text: whole.text, html: personalMessage('', who, { richHtml: whole.html }).html } : personalMessage(text, who, { quote });
   const thread = reply?.thread ?? id, leaves = now + holdOf(env), kept = await put(env, a.account, id, {
     state: 'sending', body: { ...cooked, written: { text: c.text, ...(rich ? { html: rich } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) }, ...(f.gen1 && quote && !rich ? { quote: of!.of ? { of: of!.of, mode: under } : quote } : {}) }, from: { name, address: f.address, mailbox: f.mailbox }, to, cc, bcc, subject,
     reply: reply?.reply ?? null, refs: reply?.refs ?? [], thread, messageId: f.mailbox === 'inflite' || f.gen1 ? null : letterId(f.address), leaves, files, ops, pass: f.gen1 ? await keep(env.KEEP_KEY, 'gen1', `${a.account} ${id}`, JSON.stringify({ id: a.gen1!.id, cookie: a.gen1!.cookie })) : null,
@@ -186,7 +186,7 @@ export async function leave(env: Env, account: string, id: string, now: number):
     await end({ ok: false, say: REFUSED[code] ?? (e instanceof TypeError || (/^E_/.test(code) && code !== 'E_INTERNAL_SERVER_ERROR') ? 'InFlite couldn’t send it. Try again later.' : UNSURE) }); return;
   }
   // (it's gone. Only saying so is left, which is worth trying more than once)
-  const messageId = sent?.messageId?.trim().replace(/^<|>$/g, '').replace(/[^\x21-\x7e]/g, '') || undefined; for (let i = 0; ; i++) try { return await end({ ok: true, messageId }); } catch (e) { if (i === 2) throw e; await new Promise((f) => setTimeout(f, 300 * (i + 1))); }
+  const messageId = idOf(sent?.messageId ?? '') || undefined; for (let i = 0; ; i++) try { return await end({ ok: true, messageId }); } catch (e) { if (i === 2) throw e; await new Promise((f) => setTimeout(f, 300 * (i + 1))); }
 }
 /** Everything due, and anything whose sending was cut short. */
 export async function flush(env: Env, now: number): Promise<void> {

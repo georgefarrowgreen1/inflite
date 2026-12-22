@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { TryLater, type Api } from '@inflite/contract';
-import gmail from '../gmail.ts'; import imap, { servers } from '../imap.ts';
+import gmail, { unbase64 } from '../gmail.ts'; import imap, { servers } from '../imap.ts';
 import { Imap, quoted, since, values } from '../lib/imap.ts';
 import { fake, later, refuses, signedOut, type Asked } from './fake.ts';
 
@@ -53,7 +53,7 @@ test('reading what a server says', () => {
 });
 for (const chunk of [1, 7, 5000]) test(`a mailbox copied: oldest first, both folders, whole messages (${chunk} bytes at a time)`, async () => {
   const s = server({ chunk }); s.add('INBOX', 'ancient', 200); s.add('INBOX', 'one', 5, { flags: '\\Seen \\Flagged' }); s.add('Sent Messages', 'my answer', 4); s.add('INBOX', 'two', 3);
-  const api = fake({ connect: s.connect, fields: FIELDS }), a = await all(api); assert.deepEqual(subjects(api), ['one', 'my answer', 'two']); assert.deepEqual(api.mailed.map((m) => [m.uid, m.seen]), [['7:2', true], ['sent:9:1', true], ['7:3', false]]); assert.equal(api.mailed[0]!.raw, s.folders.INBOX!.all[1]!.raw);
+  const api = fake({ connect: s.connect, fields: FIELDS }), a = await all(api); assert.deepEqual(subjects(api), ['one', 'my answer', 'two']); assert.deepEqual(api.mailed.map((m) => [m.uid, m.seen, m.sent]), [['7:2', true, false], ['sent:9:1', true, true], ['7:3', false, false]]); assert.equal(api.mailed[0]!.raw, s.folders.INBOX!.all[1]!.raw);
   api.mailed.length = 0; const b = await all(api, a.cursor); assert.equal(api.mailed.length, 0); s.add('INBOX', 'three', 0); await all(api, b.cursor); assert.deepEqual(subjects(api), ['three']);
   assert.equal(s.open, 0, 'every connection is closed'); assert.ok(s.heard.every((l) => !/ (SELECT|STORE|EXPUNGE|COPY|MOVE|APPEND)/.test(l) && !/BODY\[/.test(l)), 'nothing there is changed, or marked read');
 });
@@ -135,4 +135,8 @@ test('Gmail: three months oldest first, then its history', async () => {
 test('Gmail: sent once, though asked twice', async () => {
   const g = google(), api = fake({ web: g.world }), raw = enc.encode('From: ada@home.example\r\nMessage-ID: <x1@home.example>\r\nTo: tom@home.example\r\n\r\nHi'); await gmail.send!({ raw, api }); await gmail.send!({ raw, api }); assert.equal(g.sent.length, 1);
   await assert.rejects(async () => gmail.send!({ raw, api: fake({ web: (a) => a.method === 'POST' ? 400 : { messages: [] } }) }), refuses(/wouldn’t send/)); await assert.rejects(async () => gmail.send!({ raw, api: fake({ web: (a) => a.method === 'POST' ? 500 : { messages: [] } }) }), refuses(/couldn’t confirm/));
+});
+test('Gmail: a message comes out of its letters exactly as it was, and one too long for them is only its headers', async () => {
+  for (const n of [0, 1, 2, 3, 49151, 49152, 49153, 200_000]) { const b = Uint8Array.from({ length: n }, (_, i) => i * 7 % 256); assert.deepEqual(unbase64(Buffer.from(b).toString('base64url')), b); assert.deepEqual(unbase64(Buffer.from(b).toString('base64')), b); }
+  const g = google(), api = fake({ web: g.world }); g.add('mine', 1, ['SENT']); g.add('long', 0, ['INBOX'], 24 * 1048576); let cursor: string | null = null; for (;;) { const p = await gmail.pull!({ since: cursor, api }); cursor = p.cursor; if (!p.more) break; } assert.deepEqual(api.mailed.map((m) => [m.uid, m.sent]), [['mine', true], ['long', false]]); assert.match(api.mailed[1]!.raw, /too big for InFlite to copy/);
 });

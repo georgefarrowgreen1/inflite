@@ -27,7 +27,7 @@
   ],
   "vars": { "ORIGIN": "https://2.inflite.ai" },
   "secrets": { "required": ["GEN2_KEY", "HUB_KEY"] },
-  "triggers": { "crons": ["41 3 * * *"] },
+  "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
 
   // Staging: its own of everything, and nothing of the live site's. There's no first generation in it.
   "env": { "next": {
@@ -40,6 +40,6 @@
       { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
     ],
     "vars": { "ORIGIN": "https://2-next.inflite.ai", "STRICT": "1" },
-    "triggers": { "crons": ["41 3 * * *"] }
+    "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
   } }
 }

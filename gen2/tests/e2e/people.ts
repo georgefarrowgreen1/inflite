@@ -3,10 +3,12 @@ import type { Browser, BrowserContext, CDPSession, Page } from 'playwright';
 import type { Stack } from './stack.ts'; import type {} from './hands.ts';
 
 export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } as const, WIDE = { viewport: { width: 1280, height: 800 } } as const;
+/** SHOTS_SCALE=2 makes every photograph twice as sharp. */
+const SCALE = Number(process.env.SHOTS_SCALE) || undefined;
 /** `prf`: whether its passkeys can hold a key. */
 export interface Device { context: BrowserContext; page: Page; errors: string[]; tab(path?: string): Promise<Page>; passkeys(page: Page, prf?: boolean): Promise<{ cdp: CDPSession; id: string }>; close(): Promise<void> }
 export async function device(b: Browser, s: Stack, o: { prf?: boolean; path?: string } & Parameters<Browser['newContext']>[0] = {}): Promise<Device> {
-  const { prf = true, path = '/', ...rest } = o, context = await b.newContext({ ...WIDE, locale: 'en-GB', timezoneId: 'Europe/London', ...rest, baseURL: s.url }), errors: string[] = [];
+  const { prf = true, path = '/', ...rest } = o, context = await b.newContext({ ...WIDE, deviceScaleFactor: SCALE, locale: 'en-GB', timezoneId: 'Europe/London', ...rest, baseURL: s.url }), errors: string[] = [];
   const passkeys = async (page: Page, can = prf) => {
     const cdp = await context.newCDPSession(page); await cdp.send('WebAuthn.enable'); const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: can } }); return { cdp, id: authenticatorId };
   };

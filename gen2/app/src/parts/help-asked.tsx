@@ -1,22 +1,42 @@
-// People who chose this person and are locked out: what to do, and the two words they should have.
+// Being let back in by someone who's trusted, seen from the other two sides: the person helping, and the account it's about.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Loud, Stack, Text, say } from '@inflite/ui';
-import { refresh, useRoute } from '../data.ts';
+import { Button, Card, Field, Stack, Text, say } from '@inflite/ui';
+import type { AnswerOf } from '@inflite/contract';
+import { call, confirmThen, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
-import { left } from './getting-in.ts';
 import { useNow } from './now.ts';
-import type { asksForHelp } from '../session.ts';
+import { whenSaid } from './said.ts';
+import { dateName, dayAt } from './words.ts';
 
-type Ask = Awaited<ReturnType<typeof asksForHelp>>[number];
+/** "from 14:05", "from tomorrow at 14:05" */
+export const fromSaid = (at: string, zone: string, now: number) => `from ${whenSaid(at, zone, now).replace(/^at |^on /, '')}`;
+type Ask = AnswerOf<'recover.asks'>['asks'][number];
+const session = () => import('../session.ts');
 /** Nothing at all when nobody's asking. Asks again now and then, since someone may be on the phone waiting. */
 export function HelpAsked() {
-  const { data } = useRoute('recover.asks', {}, { keep: false, every: 10e3 }), ids = data?.asks.map((a) => a.id).join() ?? '', [asks, set] = useState<Ask[]>([]);
-  // (the words are worked out on this device, from what the one asking sent: InFlite's own word for them isn't taken)
-  useEffect(() => { let on = true; if (!ids) set([]); else void import('../session.ts').then((s) => s.asksForHelp()).then((x) => { if (on) set(x); }, () => {}); return () => { on = false; }; }, [ids]);
-  return <>{asks.map((a) => <One key={a.id} of={a} />)}</>;
+  const { data } = useRoute('recover.asks', {}, { keep: false, every: 10e3 }), asks = data?.asks ?? [], [on, talking] = useState<string | null>(null), many = asks.length > 0;
+  // (they may have begun, and looked at something else since)
+  useEffect(() => { let here = true; if (many) void session().then((s) => s.helpingNow()).then((a) => { if (here) talking(a); }, () => {}); return () => { here = false; }; }, [many]);
+  return <>{asks.map((a) => <One key={a.account} of={a} alike={asks.some((x) => x !== a && x.name === a.name)} on={on === a.account} onTalking={talking} />)}</>;
 }
-function One({ of: a }: { of: Ask }) {
-  const doing = useDoing(), { now } = useNow();
-  const answer = async (yes: boolean) => { const r = await doing.run(async () => { const s = await import('../session.ts'); if (yes) await s.openKey(); await s.helpThem(a, yes); }); if (!r.ok) return; await refresh((n) => n === 'recover.asks'); say(yes ? `${a.name} can get back in now` : 'They haven’t been let in'); };
-  return <Card title={`Someone says they’re ${a.name}, and is locked out`} actions={<><Button kind="go" disabled={!!doing.busy} onClick={() => { void answer(true); }}>They said both words</Button><Button disabled={!!doing.busy} onClick={() => { void answer(false); }}>It isn’t them</Button></>}><Stack gap={3}><Text size={2}>{`Call ${a.name} on a number you know, or see them. Ask for their two words. Don’t say them first. They have ${left(a.expires, now)}.`}</Text><Loud label="They should say">{a.words}</Loud><Trouble of={doing.error} /></Stack></Card>;
+/** Two steps, in this order: they're on the phone, and only then do their two words show there, for them to read out. */
+function One({ of: a, alike, on, onTalking }: { of: Ask; alike: boolean; on: boolean; onTalking: (account: string | null) => void }) {
+  const doing = useDoing(), [words, set] = useState(''), { now, zone, today } = useNow(), first = a.name.split(' ')[0]!, again = () => refresh((n) => n === 'recover.asks');
+  const begin = async () => { if ((await doing.run(async () => { const s = await session(); await s.openKey(); await s.answerThem(a.account); })).ok) { onTalking(a.account); void again(); } };
+  const letIn = async () => { if (!words.trim()) return; const r = await doing.run(async () => (await session()).helpThem(a.account, words)); if (!r.ok) return; onTalking(null); await again(); say(r.got ? `${first} can get in ${fromSaid(r.got, zone, now)}` : `${first} can get back in now`); };
+  const no = async () => { if ((await doing.run(async () => (await session()).turnAway(a))).ok) { onTalking(null); await again(); say('They haven’t been let in'); } };
+  const title = `Someone says they’re ${a.name}, and is locked out`, which = alike && <Text size={2} tone="mut">{`${a.email ? `${a.email}. ` : ''}They chose you on ${dateName(dayAt(zone, a.since), today)}.`}</Text>, stop = !a.taken && <Button disabled={!!doing.busy} onClick={() => { void no(); }}>It isn’t them</Button>;
+  if (on) return <Card title={title} actions={<><Button kind="go" disabled={!words.trim() || !!doing.busy} onClick={() => { void letIn(); }}>{doing.busy ? 'Letting them in' : 'Let them in'}</Button>{stop}<Button disabled={!!doing.busy} onClick={() => { void begin(); }}>Start again</Button></>}>
+    <Stack gap={3}>{which}<Text size={2}>{`Two words are on ${first}’s screen now. Ask for them, and type what you hear.`}</Text><Field label="Their two words" value={words} onInput={set} onEnter={() => { void letIn(); }} autoComplete="off" autoFocus maxLength={60} error={doing.error?.field === 'code' ? doing.error.message : undefined} /><Trouble of={doing.error} but={['code']} /></Stack></Card>;
+  return <Card title={title} actions={!a.taken && <><Button kind="go" disabled={!!doing.busy} onClick={() => { void begin(); }}>I’m talking to them</Button>{stop}</>}>
+    <Stack gap={3}>{which}<Text size={2}>{a.taken ? `Someone else ${first} trusts is helping. If it’s you they’ve called, ask them to start again.` : `Call ${first} on a number you know, or see them. When you’re sure it’s them, go on, and their screen will show two words to read to you.`}</Text><Trouble of={doing.error} /></Stack></Card>;
+}
+
+export type Held = NonNullable<AnswerOf<'access.list'>['held']>[number];
+/** Someone who's trusted has said yes to whoever's asking to be this person. If that isn't them, one press ends it. */
+export function LettingIn({ of }: { of: Held[] | undefined }) {
+  const doing = useDoing(), { now, zone } = useNow(); if (!of?.length) return null;
+  const stop = (h: Held) => void doing.run(async () => { await confirmThen(() => call('recover.refuse', { params: { id: h.id } })); await refresh((n) => n === 'access.list'); say('They’ve been stopped'); });
+  return <>{of.map((h) => <Card key={h.id} title={`${h.by} is letting someone in as you`} actions={<Button kind="bad" disabled={!!doing.busy} onClick={() => stop(h)}>{doing.busy ? 'Stopping them' : 'Stop them'}</Button>}>
+    <Stack gap={3}><Text size={2}>{`${Date.parse(h.from) > now ? `They can get into your account ${fromSaid(h.from, zone, now)}` : 'They can get into your account now'}. It began ${whenSaid(h.at, zone, now)}${h.where ? `, near ${h.where}` : ''}. If you didn’t ask ${h.by} for help, stop them now, and take ${h.by} off the people you trust.`}</Text><Trouble of={doing.error} /></Stack></Card>)}</>;
 }

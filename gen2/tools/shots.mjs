@@ -1,10 +1,11 @@
 // Photographs screens as someone in the scene (tests/e2e/scene.ts) sees them, and says what's wrong with each:
 //
-//   node tools/shots.mjs --port 4400 --out <folder> [--as maya|tom|ada] [--long] [--stay] [--new] / '/item/{dinner}' /library …
+//   node tools/shots.mjs --port 4400 --out <folder> [--as maya|tom|ada] [--long] [--twice] [--stay] [--new] / '/item/{dinner}' /library …
 //
 //   Each path is opened at 390×844, 820×1180 and 1366×860, and photographed in light and dark: item-dinner-phone-light.png…
 //   {dinner}   a name from the scene's ids (its whole list is in <tmp>/inflite2-scene-<port>/scene.json)
 //   --long     also the whole of a page that's longer than the phone, in light
+//   --twice    at double resolution (SHOTS_SCALE=2 does the same for the tests' own)
 //   --stay     leaves it running, signed in as nobody, with everyone's cookie in scene.json, until it's stopped
 //   --new      makes the scene again. Otherwise it's made once for each port and day, and later runs open it with today's code in 3 seconds
 //
@@ -52,14 +53,15 @@ const small = () => {
 const limes = () => { const all = [...([...document.querySelectorAll('dialog[open]')].at(-1) ?? document).querySelectorAll('[data-kind=go]')].filter((e) => !e.closest('[inert]') && e.checkVisibility({ visibilityProperty: true })); return all.length > 1 ? all.map((e) => `“${(e.ariaLabel || e.textContent).trim().slice(0, 30)}”`) : []; };
 /** How much of the screen, top to bottom, is for getting about rather than for what's there. (Library's row of apps is what's there.) */
 const navigation = () => { const rows = new Set(); for (const e of document.querySelectorAll('nav, [role=tablist], .i-title, .i-back, .i-slim[data-on]')) { if (e.matches('.i-apps') || e.closest('[inert]') || !e.checkVisibility({ visibilityProperty: true })) continue; const r = e.getBoundingClientRect(); for (let y = Math.max(0, Math.floor(r.top)); y < Math.min(innerHeight, r.bottom); y++) rows.add(y); } return Math.round(rows.size / innerHeight * 100); };
-const axe = async (page) => { await page.evaluate((s) => { if (!globalThis.axe) (0, eval)(s); }, AXE).catch(async () => { await page.addScriptTag({ content: AXE }); }); return page.evaluate(async () => (await globalThis.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')})`)); };
+const axe = async (page) => { await page.evaluate((s) => { if (!globalThis.axe) (0, eval)(s); }, AXE).catch(async () => { await page.addScriptTag({ content: AXE }); }); return page.evaluate(async () => (await globalThis.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}${v.id === 'color-contrast' ? `. ${v.nodes[0].any[0]?.message ?? ''}` : ''})`)); };
 
 /** Photographs a page as it now is, at one size and in both themes, and says what's wrong: a list of sentences, empty when nothing is. */
 export async function lookAt(page, size, name, out, { long = false } = {}) {
   const wrong = [], note = {}, cdp = await page.context().newCDPSession(page), touch = (on) => cdp.send('Emulation.setTouchEmulationEnabled', { enabled: on, maxTouchPoints: on ? 5 : undefined }); await touch(size !== 'wide'); await page.setViewportSize(SIZES[size]); await still(page); if (await page.evaluate(loading)) wrong.push(`${size}: still loading after 6 seconds`);
   for (const theme of THEMES) {
     await page.emulateMedia({ colorScheme: theme }); await calm(page); if (await page.evaluate(loading)) await still(page); /* (a map is drawn again for the other theme) */ await page.screenshot({ path: join(out, `${name}-${size}-${theme}.png`) });
-    if (size !== 'middle') wrong.push(...(await axe(page)).map((x) => `${size} ${theme}: ${x}`));
+    // (words that fade in as they change are faint for a moment, so what's wrong is what still is when nothing's moving)
+    let found = await axe(page); if (found.length) { await calm(page); found = await axe(page); } wrong.push(...found.map((x) => `${size} ${theme}: ${x}`));
   }
   await page.emulateMedia({ colorScheme: 'light' }); wrong.push(...(await page.evaluate(sideways)).map((x) => `${size}: sticks out sideways: ${x}`)); const lime = await page.evaluate(limes); if (lime.length) wrong.push(`${size}: more than one lime button: ${lime.join(', ')}`); if (size !== 'phone') { await touch(false); return { wrong, note }; }
   note.navigation = await page.evaluate(navigation); wrong.push(...(await page.evaluate(small)).map((x) => `phone: under 44px: ${x}`));
@@ -88,18 +90,18 @@ async function ready({ port, fresh, say }) {
   return { url, kept, stop: () => s.stop() };
 }
 /** Someone from a kept scene in a new browser, with their account key open. */
-async function signedIn(b, { url, kept }, who) {
-  const p = kept.people[who], [name, ...value] = p.cookie.split('='), d = await device(b, { url }, { storageState: { cookies: [{ name, value: value.join('='), domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', expires: -1 }], origins: [] } });
+async function signedIn(b, { url, kept }, who, twice) {
+  const p = kept.people[who], [name, ...value] = p.cookie.split('='), d = await device(b, { url }, { ...(twice ? { deviceScaleFactor: 2 } : {}), storageState: { cookies: [{ name, value: value.join('='), domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', expires: -1 }], origins: [] } });
   await d.page.evaluate((code) => hands.session.openWith(code), p.recovery); return d;
 }
 
 /* ---- all of them ---- */
 export const nameOf = (path) => path.replace(/[{}]/g, '').replace(/^\/|\/$/g, '').replace(/[^\w]+/g, '-').replace(/-$/, '') || 'day';
-export async function shots({ port, out, as = 'maya', paths, long = false, stay = false, fresh = false, say = console.log }) {
+export async function shots({ port, out, as = 'maya', paths, long = false, stay = false, fresh = false, twice = false, say = console.log }) {
   if (!people.includes(as)) throw new Error('--as is maya, tom or ada.'); out = resolve(out); mkdirSync(out, { recursive: true }); const t = Date.now(), secs = () => `${((Date.now() - t) / 1000).toFixed(0)} s`;
   const back = await turn({ waiting: () => say('Waiting for a turn: two others are taking photographs.') }); let s, b, bad = 0;
   try {
-    s = await ready({ port, fresh, say }); say(`The scene is ready (${secs()}).`); b = await launch(); const d = await signedIn(b, s, as), tabs = Object.fromEntries(await Promise.all(Object.keys(SIZES).map(async (n, i) => [n, i ? await d.tab('/about') : d.page])));
+    s = await ready({ port, fresh, say }); say(`The scene is ready (${secs()}).`); b = await launch(); const d = await signedIn(b, s, as, twice), tabs = Object.fromEntries(await Promise.all(Object.keys(SIZES).map(async (n, i) => [n, i ? await d.tab('/about') : d.page])));
     for (const path of paths) {
       const to = path.replace(/\{(\w+)\}/g, (_, k) => s.kept.ids[k] ?? (() => { throw new Error(`The scene has no “${k}”. It has ${Object.keys(s.kept.ids).join(', ')}.`); })()), wrong = [], note = {};
       await Promise.all(Object.entries(tabs).map(async ([size, page]) => {
@@ -117,7 +119,7 @@ export async function shots({ port, out, as = 'maya', paths, long = false, stay 
 }
 if (import.meta.main) {
   const a = process.argv.slice(2), take = (n) => { const i = a.indexOf(`--${n}`); return i < 0 ? undefined : a.splice(i, 2)[1]; }, flag = (n) => { const i = a.indexOf(`--${n}`); return i >= 0 && !!a.splice(i, 1); };
-  const port = Number(take('port')), out = take('out'), as = take('as'), long = flag('long'), stay = flag('stay'), fresh = flag('new'), paths = a.filter((x) => x.startsWith('/'));
-  if (!Number.isInteger(port) || port < 1024 || port > 65534 || !out || (!paths.length && !stay) || paths.length !== a.length) { console.error('node tools/shots.mjs --port N --out folder [--as maya|tom|ada] [--long] [--stay] [--new] /path …'); process.exit(2); }
-  try { process.exitCode = await shots({ port, out, as, paths, long, stay, fresh }) ? 1 : 0; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  const port = Number(take('port')), out = take('out'), as = take('as'), long = flag('long'), twice = flag('twice'), stay = flag('stay'), fresh = flag('new'), paths = a.filter((x) => x.startsWith('/'));
+  if (!Number.isInteger(port) || port < 1024 || port > 65534 || !out || (!paths.length && !stay) || paths.length !== a.length) { console.error('node tools/shots.mjs --port N --out folder [--as maya|tom|ada] [--long] [--twice] [--stay] [--new] /path …'); process.exit(2); }
+  try { process.exitCode = await shots({ port, out, as, paths, long, stay, fresh, twice }) ? 1 : 0; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

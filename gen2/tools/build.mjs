@@ -57,7 +57,7 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
   try {
     const js = await build({
       absWorkingDir: root, entryPoints: { app: start }, bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], jsx: 'automatic', jsxImportSource: 'preact',
-      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error',
+      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error',
     });
     // (one import of a type written as a value would bring the whole contract and its library with it)
     const stowed = Object.keys(js.metafile.inputs).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);

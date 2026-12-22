@@ -65,11 +65,12 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now); if (reason) throw new Refused('cannot', reason);
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
+  // (whoever has it now keeps it: whose it is may have passed on since)
   let done;
   if (e.did === 'made') done = await erase(c, now, why, e.id);
-  else if (e.did === 'removed') done = await restore(c, before!, now, e.id);
+  else if (e.did === 'removed') done = await restore(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
   else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
-  else done = await write(c, now, { ...before!, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
+  else done = await write(c, now, { ...before!, owner: now.owner, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
   await db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now).run();
   const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now);
   return { entry: entry!, item: done.row.deleted === null ? done.item : null };

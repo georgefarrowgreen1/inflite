@@ -100,6 +100,10 @@ test('signing out empties this device, in every tab, and nothing on its way is w
   let free = () => {}; server.hold = new Promise((r) => { free = r; }); const late = l.refresh(), pull = one.pull(); await rest(); await one.signedOut(); server.hold = null; free(); await Promise.allSettled([late, pull]); await rest(40);
   for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), [], t); assert.equal(two.me.value, null); assert.equal(l.data.value, undefined); assert.equal(two.outs(), 1); assert.equal(one.outs(), 1);
 });
+test('signed out in one tab as another hears who it is: nothing of theirs is written after', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), one = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; let slow = false; const two = b.tab({ db: { ...db, get: async <T>(t: Parameters<typeof db.get>[0], k: string) => { const v = await db.get<T>(t, k); if (slow && k === 'account') await rest(8); return v; } } });
+  await two.start(); await two.check(); slow = true; const asked = two.check(); await rest(1); server.who = null; await Promise.all([asked, one.signedOut()]); await rest(400); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await db.all(t), [], t); assert.deepEqual([one.me.value, two.me.value], [null, null]);
+});
 test('a sign-in ended elsewhere: nothing left to read, and what wasn’t sent waits for the same person only', async () => {
   const server = core(), db = memoryDb(), { t } = await signed(server, db); await t.items.make(dinner).saved; server.net = 'down'; t.items.make({ ...dinner, title: 'Tea' }); await rest();
   server.net = 'up'; const who = server.who; server.who = null; t.heard({ t: 'signed-out' }); await until(() => t.outs() === 1); assert.equal(t.me.value, null); assert.deepEqual(await db.all('items'), []); assert.deepEqual(await db.all('answers'), []); assert.equal((await db.all<Op>('queue')).length, 1);

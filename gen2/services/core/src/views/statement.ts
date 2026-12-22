@@ -13,10 +13,17 @@ const clean = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f
 
 /* ---- money ---- */
 const digitsOf = (currency: string) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; } };
+/** What a bank puts after an amount to say which way it went. The D of USD isn't one. */
+const MARK = /(?<=[\d).+-]|[\d).+-][A-Z]{3})(CR|DR|C|D)$/, REAL = new Set(Intl.supportedValuesOf('currency')), SIGNS: Record<string, string[]> = { '£': ['GBP'], '€': ['EUR'], $: ['USD', 'AUD', 'CAD', 'HKD', 'NZD', 'SGD'], '¥': ['JPY', 'CNY'] };
+/** The currency an amount says it's in, by its code or its sign; null when it doesn't say. "$" is `own` when that's one of the dollars. */
+export function currencyOf(text: string, own: string): string | null {
+  const s = text.replace(/[\s\u00a0\u202f]/g, '').toUpperCase().replace(MARK, ''), m = /^[+-]?\(?[+-]?([A-Z]{3})(?=[\d.,+(-])|(?<=[\d.,)+-])([A-Z]{3})\)?$/.exec(s), code = m && (m[1] ?? m[2]!); if (code && REAL.has(code)) return code;
+  const sign = /[£€$¥]/.exec(s), all = sign && SIGNS[sign[0]]!; return all && /\d/.test(s) ? all.includes(own) ? own : all[0]! : null;
+}
 /** "£1,234.56", "(12.00)", "12,50-", "1.234,56 DR" as minor units, exactly; null when it isn't an amount. `comma`: this file writes 12,50. */
 export function amountOf(text: string, digits = 2, comma = false): number | null {
   let s = text.replace(/[\s\u00a0\u202f'’]/g, '').replace(/[−–]/g, '-').toUpperCase(); if (!s) return null;
-  let minus = false; const out = /(CR|DR|C|D)$/.exec(s); if (out && /\d/.test(s)) { minus = out[1]![0] === 'D'; s = s.slice(0, -out[1]!.length); }
+  let minus = false; const out = MARK.exec(s); if (out) { minus = out[1]![0] === 'D'; s = s.slice(0, -out[1]!.length); }
   if (/^\(.*\)$/.test(s)) { minus = !minus; s = s.slice(1, -1); }
   // (a £ from another alphabet arrives as Â£, or as a mark for something unreadable)
   s = s.replace(/^([+-]?)(?:Â?[£€$¥]|\ufffd|[A-Z]{3})([+-]?)/, '$1$2').replace(/(?:[£€$¥]|[A-Z]{3})$/, '');
@@ -103,7 +110,7 @@ function readCsv(text: string, o: Options): Statement {
   const order = orderOf(rows.map((r) => get(r, 'date')), o.today), comma = isComma(rows.flatMap((r) => [get(r, 'amount'), get(r, 'out'), get(r, 'in')])), own = cols.currency ?? o.currency.toUpperCase();
   const out: Statement = { kind: 'csv', rows: [], skipped: 0 }; const balances: { day: string; amount: number }[] = [];
   for (const r of rows) {
-    const when = get(r, 'date') || get(r, 'first'), date = dateOf(when, order), code = get(r, 'currency').toUpperCase(), currency = /^[A-Z]{3}$/.test(code) ? code : own, digits = digitsOf(currency), sum = (k: Head) => { const v = get(r, k); return v ? amountOf(v, digits, comma) : null; };
+    const when = get(r, 'date') || get(r, 'first'), date = dateOf(when, order), code = get(r, 'currency').toUpperCase(), named = /^[A-Z]{3}$/.test(code) ? code : cols.currency, said = [...new Set((['amount', 'out', 'in', 'fee'] as const).flatMap((k) => currencyOf(get(r, k), named ?? own) ?? []))], currency = named ?? said[0] ?? own, digits = digitsOf(currency), sum = (k: Head) => { const v = get(r, k); return v ? amountOf(v, digits, comma) : null; };
     if (/^(reverted|declined|failed|pending|cancelled|canceled)$/i.test(get(r, 'state'))) continue;
     let amount: number | null = null;
     if (cols.at.amount) { amount = sum('amount'); const way = get(r, 'way'); if (amount !== null && way) amount = /^(d|out)/i.test(way) ? -Math.abs(amount) : Math.abs(amount); }
@@ -111,7 +118,9 @@ function readCsv(text: string, o: Options): Statement {
     const fee = sum('fee'); if (amount !== null && fee) amount -= Math.abs(fee);
     // (a line with neither a date nor an amount is a heading, a total or a note, not a payment)
     if (!date || amount === null) { if (date || (when && amount !== null)) out.skipped++; continue; }
-    const left = sum('balance'); if (left !== null && currency === own) balances.push({ day: date, amount: left });
+    // (an amount that names another currency than its column does could be either, so it's counted as one that couldn't be read)
+    if (said.some((x) => x !== currency)) { out.skipped++; continue; }
+    const left = sum('balance'); if (left !== null && (currencyOf(get(r, 'balance'), currency) ?? currency) === own) balances.push({ day: date, amount: left });
     const id = get(r, 'id'), category = clean(get(r, 'category')).slice(0, 60);
     out.rows.push({ date, amount, currency, payee: payeeOf(get(r, 'payee')) || 'Unknown', ...(id ? { id: clean(id).slice(0, 200) } : {}), ...(category ? { category: category.replaceAll('_', ' ') } : {}) });
   }
@@ -140,8 +149,8 @@ function readOfx(text: string, o: Options): Statement {
 /* ---- qif, and Santander's text ---- */
 interface Loose { date: string; amount: string; payee: string; category?: string; balance?: string }
 function fromLoose(kind: Statement['kind'], all: Loose[], o: Options): Statement {
-  const currency = o.currency.toUpperCase(), digits = digitsOf(currency), order = orderOf(all.map((x) => x.date), o.today), comma = isComma(all.map((x) => x.amount)), out: Statement = { kind, rows: [], skipped: 0 };
-  for (const x of all) { const date = dateOf(x.date, order), amount = amountOf(x.amount, digits, comma); if (!date || amount === null) out.skipped++; else { out.rows.push({ date, amount, currency, payee: payeeOf(x.payee) || 'Unknown', ...(x.category ? { category: clean(x.category).slice(0, 60) } : {}) }); const left = x.balance && amountOf(x.balance, digits, comma); if (typeof left === 'number' && date > (out.balance?.day ?? '')) out.balance = { amount: left, currency, day: date }; } }
+  const own = o.currency.toUpperCase(), order = orderOf(all.map((x) => x.date), o.today), comma = isComma(all.map((x) => x.amount)), out: Statement = { kind, rows: [], skipped: 0 };
+  for (const x of all) { const currency = currencyOf(x.amount, own) ?? own, digits = digitsOf(currency), date = dateOf(x.date, order), amount = amountOf(x.amount, digits, comma); if (!date || amount === null) out.skipped++; else { out.rows.push({ date, amount, currency, payee: payeeOf(x.payee) || 'Unknown', ...(x.category ? { category: clean(x.category).slice(0, 60) } : {}) }); const left = x.balance && amountOf(x.balance, digits, comma); if (typeof left === 'number' && currency === own && (currencyOf(x.balance!, own) ?? own) === own && date > (out.balance?.day ?? '')) out.balance = { amount: left, currency, day: date }; } }
   return out;
 }
 function readQif(text: string, o: Options): Statement {

@@ -1,15 +1,18 @@
 // What's behind Ask: what it remembers, the model this device can run, and what was asked before.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Choice, Empty, Field, Glyph, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
+import { Button, Card, Choice, Detail, Empty, Field, Glyph, Label, Line, Progress, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { useUnlock } from '../../parts/locked.tsx';
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection } from '../../parts/state.tsx';
 import { ago, cap, count } from '../../parts/words.ts';
+import { at } from '../../router.ts';
+import { proposedBy } from './planner.ts';
+import type { Plan } from './records.ts';
 import { engine, fetchModel, look, removeModel, stop, type Size } from './engine.ts';
 import type { Row as Fact, Tier } from './hive.ts';
 import { LONGEST, MOST, correct, forget, forgetAll, memory, recall, remember, reread } from './memory.ts';
-import { talk, threads } from './talk.ts';
+import { lookBack, past, talk, threads, type Past } from './talk.ts';
 
 /* ---- what it remembers ---- */
 export function Unlock({ none, onDone }: { none: boolean; onDone?: () => void }) {
@@ -51,13 +54,18 @@ export function DevicePage() {
 }
 
 /* ---- what was asked before ---- */
-interface Past { id: string; title: string; updated: number; count: number }
 export function EarlierPage() {
-  const { now, zone } = useNow(), [all, set] = useState<Past[] | null | 'off'>(null), [sure, ask] = useState(false), load = async () => { try { const t = await threads(); set(t ? await t.list() : 'off'); } catch { set('off'); } }; useEffect(() => { void load(); }, []);
+  const { now, zone } = useNow(), all = past.value, [sure, ask] = useState(false), load = lookBack; useEffect(() => { void load(); }, []);
   const plans = useRoute('plans.list', {}).data?.plans.filter((p) => p.state === 'done' || p.state === 'part-done') ?? [];
   const drop = async (p: Past) => { const t = await threads(), was = await t?.get(p.id).catch(() => null); try { await t?.remove(p.id); } catch { say('That couldn’t be removed.'); return; } await load(); say('Removed', was ? () => { void t!.save(was).then(load); } : undefined); };
   return <Stack gap={4}>{all === null ? <Waiting label="Opening your conversations" /> : all === 'off' ? <Empty title="Conversations can’t be kept here" action={<Button onClick={() => { void load(); }}>Try again</Button>}>This browser won’t keep them, which is usual in a private window. Ask still works.</Empty> : !all.length ? <Empty title="No conversations yet" action={<Button kind="go" href="/ask">Ask something</Button>}>What you ask is kept on this device, sealed, so you can come back to it.</Empty>
     : <><Text tone="mut">On this device only, and sealed here. Answers that came from your records aren’t kept, so ask again to see them as they are now.</Text><Rows>{all.map((p) => <Row key={p.id} title={p.title} detail={`${cap(ago(p.updated, now, zone))}, ${count(p.count, 'thing')} asked`} href={p.id === talk.value.id ? '/ask' : `/ask/${p.id}`} end={<RoundButton glyph="bin" label={`Remove: ${p.title}`} onClick={() => { void drop(p); }} />} />)}</Rows><Line><Button kind="plain" glyph="bin" onClick={() => ask(true)}>Remove them all</Button></Line></>}
     {plans.length > 0 && <div><Label>Plans that were done</Label><Rows>{plans.map((p) => <Row key={p.id} title={p.title} detail={count(p.steps.length, 'step')} href={`/ask/plan/${p.id}`} />)}</Rows></div>}
     {sure && <Sheet title="Remove every conversation?" onClose={() => ask(false)} footer={<><Button kind="bad" onClick={() => { ask(false); void threads().then((t) => t?.clear()).then(load).then(() => say('Removed')); }}>Remove them all</Button><Button onClick={() => ask(false)}>Keep them</Button></>}><Text>What you’ve asked goes from this device. What Ask did for you stays. This can’t be undone.</Text></Sheet>}</Stack>;
+}
+/** Beside Ask on a wide screen: the plans that wait for a yes, and what was asked lately. */
+export function Behind({ plans }: { plans: Plan[] }) {
+  const { now, zone } = useNow(), all = Array.isArray(past.value) ? past.value : [], here = at.value.path;
+  return <Detail title={plans.length ? 'Waiting for you' : 'Earlier'}>{plans.length > 0 && <Rows>{plans.map((p) => <Row key={p.id} title={p.title} detail={`${count(p.steps.length, 'step')}. ${proposedBy(p)}`} href={`/ask/plan/${p.id}`} on={here === `/ask/plan/${p.id}`} />)}</Rows>}
+    {all.length > 0 && <div>{plans.length > 0 && <Label>Earlier</Label>}<Stack gap={3}><Rows>{all.slice(0, 12).map((p) => <Row key={p.id} title={p.title} detail={`${cap(ago(p.updated, now, zone))}, ${count(p.count, 'thing')} asked`} href={p.id === talk.value.id ? '/ask' : `/ask/${p.id}`} on={p.id === talk.value.id} />)}</Rows><Text size={2} tone="mut">On this device only, and sealed here.</Text></Stack></div>}</Detail>;
 }

@@ -19,7 +19,7 @@ import { Failed, Gone, More, Older } from '../parts/state.tsx';
 import { putUp, uploads } from '../parts/uploads.ts';
 import { LookOnly, useSpaces } from '../parts/where.tsx';
 import { count } from '../parts/words.ts';
-import { go, useTitle, type ScreenProps } from '../router.ts';
+import { go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { FilesSheet, FolderGo, FolderName, ShareSheet } from './library/sheets.tsx';
 import Search from './library/search.tsx';
 
@@ -53,6 +53,8 @@ interface Asked { kind: Section; space?: string; folder?: string }
 function Page({ query, folder, title, label, filter = [], none, adds, children, pane }: { query: Asked; folder?: Doc; title: (end: ComponentChildren) => ComponentChildren; label: string; filter?: MenuItem[]; none: [string, string]; adds?: Section; children?: ComponentChildren; pane?: boolean }) {
   const [adding, add] = useState<'' | AddKind | 'folder' | 'files'>(''), [files, setFiles] = useState<File[]>([]), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [then, does] = useState<'' | 'folder' | 'share'>(''), [several, setSeveral] = useState<Item[]>([]), { may } = useSpaces();
   const first = useRoute('library.get', { query }), guest = me.value?.role === 'guest', here = folder ? may(folder.space) : true, space = folder?.space ?? (query.space && may(query.space) ? query.space : undefined), up = uploads.value; useEffect(() => { choose(null); }, [query.kind, query.space]);
+  // (the newest is shown beside it: one that's sealed only where this device can open it)
+  const shows = first.data?.items.filter((x) => opensBeside(hrefOf(x)) && (!x.sealed || key.value === 'open')); useBeside(first.data?.items[0]?.sealed && key.value === null ? undefined : shows ? shows[0] ? hrefOf(shows[0]) : null : first.waiting ? undefined : null, (was) => !!shows?.some((x) => hrefOf(x) === was), first.stale);
   const want: MenuItem[] = [{ label: 'A note', glyph: 'note', onPick: () => add('note') }, { label: 'A list', glyph: 'list', onPick: () => add('list') }, ...(guest ? [] : [{ label: 'Files', glyph: 'file' as const, onPick: () => add('files') }]), ...(folder ? [] : [{ label: 'A folder', glyph: 'folder' as const, onPick: () => add('folder') }, { label: 'A trip', glyph: 'trip' as const, onPick: () => add('trip') }])];
   const end = <>{!folder && <RoundButton glyph="search" kind="plain" label="Search" href="/search" />}{here && <Menu label="Add" glyph="plus" items={want} />}</>;
   // (in a folder they go where the folder is; otherwise it's asked, when there's anywhere else they could go)
@@ -95,7 +97,7 @@ function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choo
   // (brings it into reach, for what's done to several at once)
   if (choosing) items.now(x.id);
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
-  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
+  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
 }
 function fits(i: Item, q: Asked): boolean {
   if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;

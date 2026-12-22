@@ -2,61 +2,71 @@
 import { Refused, type Scope } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { DAY, type C } from './env.ts';
-import { checkGen1, connected, owe, payOwed } from './gen1.ts';
-import { drop, keys, passkeys } from './keys.ts';
-import { endSessions, LEGACY_RP } from './signin.ts';
-import { accountOf, dropCookie, must, noted, parsed, plain, sure, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
+import { drop, keys, passkeys, toRenew } from './keys.ts';
+import { VIA } from './recover.ts';
+import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
+import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, sure, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
 
 const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number }
-interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null }
+interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number }
+/** The way in from the first generation, in the list. */
+const OLDER = 'gen1';
 export const access = {
   async 'access.list'(c: C<'access.list'>) {
     const db = c.env.DB, a = c.actor.account, now = c.now.getTime(), q = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(a, ...v);
-    const [devices, apps, tokens, own, locks, events] = (await db.batch([
+    const me = await accountOf(db, a), [devices, apps, tokens, own, locks, events, held] = (await db.batch([
       q('SELECT * FROM sessions WHERE account = ? AND seen > ? AND created > ? ORDER BY seen DESC', now - 180 * DAY, now - 365 * DAY), q('SELECT * FROM apps WHERE account = ? ORDER BY created DESC'), q('SELECT * FROM tokens WHERE account = ? AND expires > ? ORDER BY created DESC', now), q('SELECT * FROM passkeys WHERE account = ? ORDER BY created'),
-      q("SELECT w.id, w.kind, w.whose, w.created, a.name FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') ORDER BY w.created"), q('SELECT at, say, place FROM events WHERE account = ? AND at > ? ORDER BY at DESC, rowid DESC LIMIT 50', now - 90 * DAY),
-    ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[]];
+      q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND ${OPENS} ORDER BY w.created`), q('SELECT at, say, place FROM events WHERE account = ? AND at > ? ORDER BY at DESC, rowid DESC LIMIT 50', now - 90 * DAY),
+      q(`SELECT r.id, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now),
+    ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], { id: string; place: string | null; ready: number; at: number; name: string }[]];
     const all: Way[] = [
       ...devices.map((s) => ({ id: s.id, kind: 'device' as const, name: s.device, ...(s.place ? { detail: `Near ${s.place}` } : {}), created: iso(s.created), used: iso(s.seen), here: s.id === c.actor.access })),
       ...apps.map((s) => ({ id: s.id, kind: 'app' as const, name: s.name, scopes: parsed<Scope[]>(s.scopes) ?? [], created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
-      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : 'Can help you back in', created: iso(w.created), here: false })),
+      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), here: false })),
+      ...(me.gen1 && !me.gen1_made ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
     ];
-    return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })) };
+    return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: held.map((r) => ({ id: r.id, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
   },
   async 'access.end'(c: C<'access.end'>) {
-    const db = c.env.DB, a = c.actor.account, id = c.params.id, r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
-    if (r[1]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); c.touch(a, 'account'); return ok; }
-    const gone = r[2]!.results[0] ?? r[3]!.results[0]; if (gone) { await noted(db, a, `Ended access for ${gone.name}`, c.place, c.now.getTime()).run(); c.touch(a, 'account'); return ok; }
+    const db = c.env.DB, a = c.actor.account, id = c.params.id; if (id === OLDER) return shutOlder(c, true);
+    const r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
+    // (nor can it carry on from the older InFlite, until someone signs in there again)
+    if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a)]); c.touch(a, 'account'); return ok; }
+    const gone = r[ENDED + 1]!.results[0] ?? r[ENDED + 2]!.results[0]; if (gone) { await noted(db, a, `Ended access for ${gone.name}`, c.place, c.now.getTime()).run(); c.touch(a, 'account'); return ok; }
     // (a key is a way back in, so taking one away is for someone who's just shown it's them)
     if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');
     return await db.prepare('SELECT 1 FROM passkeys WHERE account = ? AND id = ?').bind(a, id).first() ? passkeys['passkey.remove'](c) : keys['keys.unwrap'](c);
   },
-  /** Everything but this device goes. Keys: just after confirming it's them, all but the passkey they confirmed with; if
-   *  not, only what's been added since they signed in here, so that a borrowed screen can't lock someone out of their own account. */
+  /** Whether signing in to the first generation lets someone in here. Shut, only a passkey of this account's or a way back in does. */
+  async 'access.older'(c: C<'access.older'>) { return shutOlder(c, !c.body.open); },
+  /** Everything but this device goes. Keys go only just after confirming it's them, all but the passkey they confirmed with. If
+   *  they haven't, nobody's way back in is touched, begun or not. */
   async 'access.notme'(c: C<'access.notme'>) {
     const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), here = await db.prepare('SELECT * FROM sessions WHERE id = ? AND account = ?').bind(c.actor.access, a.id).first<Session>(); if (!here) throw new Refused('signed_out');
-    const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow & { by: string | null }>(), { results: ways } = await db.prepare("SELECT id, kind, whose, created FROM wraps WHERE account = ? AND kind IN ('recovery', 'trusted', 'passkey') ORDER BY created").bind(a.id).all<Lock>();
-    const since = (t: number) => t > here.created, all = c.actor.fresh && !!here.passkey && own.some((p) => p.id === here.passkey);
-    const bad = own.filter((p) => p.id !== here.passkey && (all || (since(p.created) && p.by !== here.id))), left = own.filter((p) => !bad.includes(p));
-    if (bad.length && !left.some((p) => p.rp === c.env.RP_ID) && (!a.gen1 || a.gen1_made)) throw new Refused('confirm');
-    const lost = ways.filter((w) => w.kind === 'passkey' ? bad.some((p) => p.id === w.whose) : all || since(w.created));
-    // (something has to be left that opens the account key, or what it locks is lost for good: the oldest, which is the likeliest to be theirs)
-    if (lost.length === ways.length) { const keep = lost.find((w) => w.kind === 'recovery') ?? lost.find((w) => w.kind === 'trusted') ?? lost[0]; if (keep) lost.splice(lost.indexOf(keep), 1); }
-    const r = await db.batch([
+    const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare("SELECT w.id, w.kind, w.whose, w.created, a.name FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created").bind(a.id).all<Lock>();
+    const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made, shut = linked && used?.rp === c.env.RP_ID;
+    const bad = sure ? own.filter((p) => p !== used) : []; if (bad.length && used!.rp !== c.env.RP_ID && !linked) throw new Refused('confirm');
+    // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays)
+    const lost = sure ? ways.filter((w) => w.kind !== 'passkey' || bad.some((p) => p.id === w.whose)) : [];
+    // (something has to be left that opens the account key, or what it locks is lost for good: copies that let nobody in by themselves
+    //  or, when there are none, whoever they've trusted longest)
+    const last = lost.length === ways.length, copies = last && lost.some((w) => w.kind !== 'trusted'), still = last && !copies ? lost[0] : undefined, off = lost.filter((w) => copies ? w.kind === 'trusted' : w !== still), cancelled = lost.some((w) => w.kind === 'recovery');
+    const r = await db.batch<{ id: string }>([
       ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
-      db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id), db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id),
-      db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND who IN (?1, ?2, lower(?3))").bind(a.id, a.known, a.email ?? a.known),
-      ...lost.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)),
-      noted(db, a.id, `Ended everything but ${here.device}`, c.place, now), ...(lost.some((w) => w.kind === 'recovery') ? [noted(db, a.id, 'Your recovery key was cancelled. Make a new one', null, now)] : []),
-      ...(a.gen1 ? [owe(db, a.gen1, 'end-all'), db.prepare('UPDATE accounts SET gen1_kept = NULL, gen1_checked = 0 WHERE id = ?').bind(a.id)] : []),
+      db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
+      ...(sure ? [db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND who IN (?1, ?2, lower(?3))").bind(a.id, a.known, a.email ?? a.known)] : []),
+      ...(copies ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
+      noted(db, a.id, `Ended everything but ${here.device}`, c.place, now), ...(cancelled ? [noted(db, a.id, 'Your recovery key was cancelled. Make a new one', null, now)] : []),
+      // (signing in there lets nobody in here from now on. The passkey they've just used is this account's own, whatever's done to it there)
+      ...(shut ? [db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE id = ? AND account = ?').bind(used!.id, a.id)] : []),
+      ...endOlder(db, a, now),
     ]);
-    // (the first generation is told before it's asked for a new sign-in, or the new one would go too)
-    if (a.gen1 && connected(c.env)) { await payOwed(c.env, a.gen1); await checkGen1(c.env, a.id, { now: true, entering: true }); }
-    warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${lost.some((w) => w.kind === 'recovery') ? ' Make a new recovery key next.' : ''}`);
-    return { ended: r[1]!.results.length + r[2]!.results.length + r[3]!.results.length + bad.length + lost.filter((w) => w.kind !== 'passkey').length };
+    await afterEnding(c, a);
+    warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${cancelled ? ' Make a new recovery key next.' : ''}`);
+    return { ended: [0, 1, 2].reduce((n, i) => n + r[ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(linked ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
   },
   async 'token.make'(c: C<'token.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('tok'), token = `if2_${secret()}`, expires = now + b.days * DAY, name = plain(b.name); if (!name) throw new Refused('bad_request', 'Give it a name.', { field: 'name' });
@@ -72,3 +82,13 @@ export const access = {
     warn(c, a.id, 'An app was let in', `${name} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },
 };
+/** Only once there's a passkey that signs in here by itself, or they'd be shutting themselves out. */
+async function shutOlder(c: C<'access.older'> | C<'access.end'>, shut: boolean) {
+  if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found'); const db = c.env.DB, a = await accountOf(db, c.actor.account), now = c.now.getTime(); if (!a.gen1 || a.gen1_made) throw new Refused('not_found', 'This account isn’t joined to the older InFlite.');
+  if (shut && !await sure(db, [
+    must(db, 'SELECT 1 FROM passkeys WHERE account = ?1 AND rp = ?2', a.id, c.env.RP_ID), db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE account = ? AND rp = ?').bind(a.id, c.env.RP_ID),
+    noted(db, a.id, 'Shut the way in from the older InFlite', c.place, now),
+  ])) throw new Refused('cannot', 'Add a passkey here first. Without one, the older InFlite is your only way in.');
+  if (!shut) await db.batch([db.prepare('UPDATE accounts SET gen1_shut = 0, gone_seen = NULL WHERE id = ?').bind(a.id), noted(db, a.id, 'Opened the way in from the older InFlite', c.place, now)]);
+  warn(c, a.id, shut ? 'The way in from the older InFlite was shut' : 'The way in from the older InFlite was opened', 'If that wasn’t you, open this and choose This wasn’t me.'); return ok;
+}

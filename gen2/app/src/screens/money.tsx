@@ -35,7 +35,8 @@ function Body({ m, part, open, statement }: { m: Answer; part: Part; open: (o: O
 }
 
 /* ---- due ---- */
-/** How a bill is paid here: the way core gave, and what everyone else then owes whoever paid it. */
+/** How a bill is paid here: the way core gave, with what everyone else then owes whoever paid it, from the bill as this device knows it
+ *  now. (Core says what's owed too, but to whoever asked, and from before a change that's still on its way.) */
 function payAs(m: Answer, i: Cash, who: string, today: string): Action | null { const a = m.pay[i.id]; if (!a) return null; const body = a.body as { version: number; data: object }; return i.data.split?.length ? { ...a, body: { ...body, data: { ...body.data, owed: owedAfter(i, who, today) } } } : a; }
 function Due({ m, open }: { m: Answer; open: (o: Open) => void }) {
   const { today } = useNow(), { spaces } = useSpaces(), mine = me.value?.account ?? '', due = dueNow(m), when = (i: Cash) => { const d = i.data.due; return !d ? 'No day on it' : d < today ? `Was due ${dayShort(d, today)}` : i.data.amount > 0 ? `Comes ${dayShort(d, today)}` : `Due ${dayShort(d, today)}`; };

@@ -1,7 +1,9 @@
 // What a note holds, apart from how it's kept or drawn: its words cleaned to what core keeps, two people's versions put
 // together, what to send, going back a step, and a list's own changes. Pure, and the same for a sealed note as for any.
 import type { Item, ItemData } from '@inflite/contract';
-import { joinLines, linesOf, lists, mergeHtml, paired, type Patch } from '@inflite/client';
+import type { Patch } from '@inflite/client';
+import { lists } from '@inflite/client/clash.ts';
+import { joinLines, linesOf, mergeHtml, paired } from '@inflite/client/words.ts';
 
 export type Doc = Extract<Item, { type: 'document' }>;
 export type Tick = NonNullable<ItemData['document']['checks']>[number];

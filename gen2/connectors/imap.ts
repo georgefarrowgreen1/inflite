@@ -59,7 +59,7 @@ export default connector({
         const mine = picked.filter((p) => p.box === b); if (!mine.length) continue; await m.open(b.name);
         for (const p of mine) { const raw = await m.message(p.uid, p.size > BIG); if (raw) got.set(p, p.size > BIG ? notice(raw, p.size) : raw); b.place.last = p.uid; }
       }
-      for (const p of picked) { const raw = got.get(p); if (raw) await api.mail(raw, { uid: `${p.box.key === 'sent' ? 'sent:' : ''}${p.box.place.validity}:${p.uid}`, seen: p.seen || p.box.key === 'sent' }); }
+      for (const p of picked) { const raw = got.get(p); if (raw) await api.mail(raw, { uid: `${p.box.key === 'sent' ? 'sent:' : ''}${p.box.place.validity}:${p.uid}`, seen: p.seen || p.box.key === 'sent', sent: p.box.key === 'sent' }); }
       const next: Cursor = { from, ...Object.fromEntries(boxes.map((b) => [b.key, b.place])) }, more = boxes.some((b) => b.more || b.list.length > picked.filter((p) => p.box === b).length); return { items: [], cursor: JSON.stringify(next), ...(more ? { more } : {}) };
     } finally { await m.bye(); }
   },

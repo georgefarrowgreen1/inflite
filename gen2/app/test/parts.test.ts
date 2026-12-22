@@ -1,7 +1,7 @@
 // The parts every screen shares, apart from how they look: words, kinds, rights, and what's sent when something's added or changed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract'; import { ItemPatch, NewItem } from '@inflite/contract';
-import * as w from '../src/parts/words.ts'; import { detailOf, expiryName, glyphOf, hrefOf, kindOf, sourceOf, type Entry, type Space } from '../src/parts/kinds.ts'; import { keptAs, mayEditIn, whoSees, whyNot, writable } from '../src/parts/rights.ts';
+import * as w from '../src/parts/words.ts'; import { detailOf, expiryName, glyphOf, hrefOf, kindOf, sourceOf, type Entry, type Space } from '../src/parts/kinds.ts'; import { copyOf, keptAs, mayEditIn, staysWith, whoSees, whyNot, writable } from '../src/parts/rights.ts';
 import { becauseSaid, entrySaid, saidOf, whenSaid } from '../src/parts/said.ts'; import { amountOf, begins, blank, bodyOf, check, draftOf, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type Draft } from '../src/parts/draft.ts';
 
 const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13:05:00Z'), a = { zone: L, now };
@@ -56,6 +56,12 @@ test('who can see it, and who may change it', () => {
   assert.equal(whoSees('spc_h', all, 'acc_m'), 'You and Tom'); assert.equal(whoSees('spc_c', all, 'acc_m'), 'You and 4 others in Ride club'); assert.equal(whoSees('me', all, 'acc_m'), 'Only you');
   assert.equal(whyNot({ space: 'spc_h' }, all), null); assert.match(whyNot({ space: 'spc_c' }, all)!, /look at what’s in Ride club/); assert.match(whyNot({ space: 'me', readonly: true }, all)!, /doesn’t take changes/); assert.equal(mayEditIn('spc_new', all), false, 'not until it’s known'); assert.deepEqual(writable(all).map((s) => s.id), ['spc_h']);
   assert.match(keptAs({ space: 'me', sealed: true }, all, 'acc_m'), /^Sealed/); assert.equal(keptAs({ space: 'spc_h' }, all, 'acc_m'), 'Shared. You and Tom can see it.');
+});
+test('a thing stays with whoever added it, and that’s said before anyone presses anything', () => {
+  const all = [space('spc_h', 'edit', ['Maya Okafor', 'Tom Reyes']), { ...space('spc_c', 'edit', ['Maya', 'Ada'], 'group') }], toms = { space: 'spc_h', owner: 'acc_t' };
+  assert.equal(staysWith(toms, 'me', all, 'acc_m'), 'Tom added this, so only they can take it out of Home.'); assert.equal(staysWith(toms, 'me', all, 'acc_t'), null); assert.equal(staysWith(toms, 'spc_c', all, 'acc_m'), 'Tom added this and isn’t in Ride club, so it stays in Home.'); assert.equal(staysWith(toms, 'spc_h', all, 'acc_m'), null);
+  assert.equal(staysWith({ space: 'spc_h', owner: 'acc_m' }, 'spc_c', all, 'acc_m'), null); assert.equal(staysWith({ space: 'me', owner: 'acc_m' }, 'spc_c', all, 'acc_m'), null); const run = [{ ...all[0]!, members: [{ ...all[0]!.members[0]!, role: 'owner' as const }] }]; assert.equal(staysWith({ space: 'spc_h', owner: 'acc_gone' }, 'me', run, 'acc_m'), null, 'what someone who’s left had added is whoever runs it’s');
+  const copy = copyOf(item({ type: 'task', title: 'Bins', space: 'spc_h', data: { due: '2026-12-22', list: 'itm_9', notes: 'Green' } }), 'me')!; assert.deepEqual(copy, { type: 'task', title: 'Bins', space: 'me', data: { due: '2026-12-22', notes: 'Green' } }); assert.ok(NewItem.safeParse(copy).success); assert.equal(copyOf(item({ type: 'document', data: { kind: 'file' } }), 'me'), null);
 });
 test('receipts and reasons', () => {
   assert.equal(saidOf({ kind: 'move', label: 'Move to 12:30' }, 'Ride'), 'Moved to 12:30'); assert.equal(saidOf({ kind: 'done', label: 'Done', route: 'items.change' }, 'Call Nan'), '“Call Nan” is done'); assert.equal(saidOf({ kind: 'undo', label: 'Undo', route: 'journal.undo' }, 'Ride'), 'Put back');

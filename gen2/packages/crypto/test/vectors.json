@@ -102,9 +102,11 @@
     "sig": "iiVKhjeMVi_pYESgviJbh7JGBcTC-Ze9TDKl6i-gYy_xzIipbhRpSH5MQZXpBPJ_pmPtwzmOiI1a5cEuXQYupA"
   },
   "words": {
-    "id": "rcv_1",
     "key": "BEpyOuCxxwrx5b7xQFO9SYlfVULYd49fHDf7Ifhi-Jx6OJhTJdmfeiRz2dVI153EGG5lxlH-8bYU0CHFgvnN_9Y",
-    "say": "jackpot coral"
+    "nonce": "nQPywatrIsZH4OY4x2SriSJrrpkaIuWcq0lNkTb1raU",
+    "part": "OFhEy2KO-jbzu5pXDMHwyF8XfH1GON9v7LJa85C7KSY",
+    "commit": "yJcJ4dUEq8iBTNzuQmfxXUOrJCps_Pucpy8zqtjEflI",
+    "say": "polar emerald"
   },
   "gen1": {
     "password": "Maya’s ﬁve kites",
@@ -119,5 +121,24 @@
     "passkey": {
       "vault": "{\"v\":1,\"iv\":\"3HuZ7l6VssvmFjVk\",\"d\":\"U5SPNu4Nbgk3sYyfZvRKhcG4vy90Ic+dM7ZWJ1HFegBUiyZ912ftp3DB6Ut3uA4CdMGCEBaoSF9XSd1Di19IvKbKApqMUQu3oEicMikqAr87Z6KfRmwAugMFu/G3mcy7n+YEw9Yznw+gbY8Wv18Zd+cdj3H5P9SJuvUdgJCxyJt+CvKA9Fkd6LCkyVPv7hf0q7V1hvX+vWrZVCufxz+pYACxwSm7NL2bOl1td8XPU4o+s+etwgVfM0kyl3EBORn4joJ4J7o0q8+a\"}"
     }
+  },
+  "keyWords": {
+    "account": "acc_tom",
+    "box": "BGd7fS0I8myU4y3aVHp7T44ue_s6MwlZp9dwKFdfMTaa6L406sXwfU_CWMER9wfTH0H_oIIAI9kI5vAnNUVWp8Y",
+    "say": "shelf ruby jazz rudder parsley washer"
+  },
+  "was": {
+    "ak": "2XC7tbF9lipxl4NpJSSlwbTGMX32iUsnoGIhYDCBaFc",
+    "sealed": {
+      "name": "was",
+      "iv": "38st9w4t_qTHt-oO",
+      "box": "BtptLTjmTmhWDVPB7WQdMo56DHEpabK30QoRaJFWq6CF-WdcoAIUhaV5QE6IKDPSfQfs3lL_LLAGyv_MyuWRNuwgCQlkZBcmC60K6QXANHnNYpoREn-AAblXCLduR9317htbmd0v7mNTNxygAF33mqhO937wrA4cpDot_R1TvuZs1zccwvdut56fQc31KbP_LkSPrdVXq3c99DotoBbcdNdcTsrOjj2bju6GBzDVR0_D9F4wGrfFzJ_n5OudM1-VGy2Q4fPmDEyzKOpf-wxbyMGG_C0lXtewQ8n_3Pgcnb0eK2nHTaMLBsRof-r6qFl3UZq67dsuRLrF53bpdweS_8rhug",
+      "epoch": 2
+    }
+  },
+  "renewal": {
+    "from": 1,
+    "others": true,
+    "text": "renew:1:PcvTXmVe0wiuQL_MUTknFnm26WCze34oRTRRPV2wYPQ"
   }
 }

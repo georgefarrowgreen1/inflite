@@ -2,7 +2,7 @@
 // asks for no more than that, so nothing there can be changed or deleted.
 import { connector, oauth, Refused, type Api, type Pull } from '@inflite/contract';
 import { json } from './lib/json.ts';
-import { BIG, MB, notice } from './lib/letter.ts';
+import { MB, notice } from './lib/letter.ts';
 import { cursorOf, each } from './lib/text.ts';
 import { DAY } from './lib/time.ts';
 
@@ -11,8 +11,12 @@ interface Ids { messages?: { id: string }[]; nextPageToken?: string }
 interface History { history?: { messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string; historyId?: string }
 /** a first reading goes forward a few days at a time (`day`: where it's got to; `last`: the last one read of those days), so that an answer never arrives before what it answers */
 interface Cursor { history?: string; page?: string; todo?: string[]; day?: number; last?: string }
-const API = 'https://gmail.googleapis.com/gmail/v1/users/me', MANY = 25, SPAN = 3 * DAY, MUCH = 10 * MB, NOT = ['DRAFT', 'SPAM', 'TRASH', 'CHAT'];
-const unbase64 = (s: string) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me', MANY = 25, SPAN = 3 * DAY, MUCH = 10 * MB, /** it comes as text, a third longer, which an answer has to hold */ BIG = 23 * MB, NOT = ['DRAFT', 'SPAM', 'TRASH', 'CHAT'];
+/** A piece at a time: a large message is held once, not four times over. */
+export function unbase64(s: string): Uint8Array {
+  const out = new Uint8Array(Math.floor(s.replace(/=+$/, '').length * 3 / 4)); let n = 0;
+  for (let i = 0; i < s.length; i += 65536) { const b = atob(s.slice(i, i + 65536).replaceAll('-', '+').replaceAll('_', '/')); for (let k = 0; k < b.length; k++) out[n++] = b.charCodeAt(k); } return out;
+}
 
 /** Copies them in order, and answers with how many were dealt with before that was enough for one go. */
 async function copy(api: Api, ids: string[]): Promise<number> {
@@ -21,7 +25,7 @@ async function copy(api: Api, ids: string[]): Promise<number> {
     if (!m || m.labelIds?.some((l) => NOT.includes(l))) continue; const big = (m.sizeEstimate ?? 0) * 0.98 > BIG; if (size && size + (m.sizeEstimate ?? 0) > MUCH) return i; size += big ? 0 : m.sizeEstimate ?? 0;
     const { status, body } = await json<Message>(api, `${API}/messages/${m.id}?format=${big ? 'metadata' : 'raw'}`, { take: [404] }); if (status === 404) continue;
     const raw = big ? notice(new TextEncoder().encode((body.payload?.headers ?? []).map((h) => `${h.name}: ${h.value.replace(/[\r\n]+[ \t]*/g, ' ')}`).join('\r\n')), m.sizeEstimate!) : body.raw ? unbase64(body.raw) : null;
-    if (raw) await api.mail(raw, { uid: m.id, seen: !m.labelIds?.includes('UNREAD') || !!m.labelIds.includes('SENT') });
+    if (raw) await api.mail(raw, { uid: m.id, seen: !m.labelIds?.includes('UNREAD') || !!m.labelIds.includes('SENT'), sent: !!m.labelIds?.includes('SENT') });
   }
   return ids.length;
 }

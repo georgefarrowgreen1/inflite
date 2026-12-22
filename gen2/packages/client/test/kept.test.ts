@@ -1,0 +1,89 @@
+// What's done here is on the device before anything slow, says so when it can't be, and waits for the person whose it is.
+import test from 'node:test'; import assert from 'node:assert/strict'; import type { ItemOf } from '@inflite/contract'; import { effect } from '@preact/signals';
+import { SHAPE, memoryDb, reshaped, type Db, type Write } from '../src/db.ts'; import { CallFailed } from '../src/call.ts'; import type { Op } from '../src/queue.ts'; import { browser, core, person, rest, until } from './core.ts';
+const post = { type: 'task' as const, title: 'Post the parcel', data: {} }, note = (body: string) => ({ type: 'document' as const, title: 'Packing', data: { kind: 'note' as const, body } });
+async function signed(server = core(), db: Db = memoryDb(), o: Parameters<ReturnType<typeof browser>['tab']>[0] = {}) { const b = browser(server, db), t = b.tab(o); await t.signedIn(person()); return { server, b, t, db }; }
+const queued = async (db: Db) => (await db.all<Op>('queue')).map(([, o]) => o);
+/** Until `free` is called, nobody gets past it. */
+const gate = () => { let free = () => {}; const held = new Promise<void>((r) => { free = r; }); return { held, free }; };
+
+test('a change is written at once, whoever has the queue and however slow it is to read', async () => {
+  const { server, t, db } = await signed(), { all } = db, g = gate(); server.net = 'down'; await rest(); db.all = async (x) => { if (x === 'queue') await g.held; return all(x); };
+  const c = t.items.make(post), k = t.items.change(c.id, { title: 'Post both parcels' }); await c.kept; await k.kept; assert.equal(t.unwritten.value, 0);
+  // the page goes now, with neither of them put away tidily
+  const again = browser(server, { ...db, all }).tab(); await again.start(); assert.equal(again.item(c.id).item.value?.title, 'Post both parcels'); server.net = 'up'; await again.flush(); assert.equal(server.items.get(c.id)?.title, 'Post both parcels'); assert.equal(again.waiting.value, 0); g.free();
+});
+test('until it’s written it’s counted as unwritten, and not a moment longer', async () => {
+  const { server, t, db } = await signed(), { write } = db, g = gate(); server.net = 'down'; await rest(); assert.equal(t.unwritten.value, 0); db.write = async (w, c) => { await g.held; return write(w, c); };
+  const c = t.items.make(post); assert.equal(t.unwritten.value, 1); g.free(); await c.kept; assert.equal(t.unwritten.value, 0); assert.equal((await queued(db)).length, 1); server.net = 'up'; await t.flush();
+});
+test('one that can’t be written says so, and isn’t shown as made', async () => {
+  const { server, t, db } = await signed(), { write } = db; server.net = 'down'; db.write = async () => { throw new DOMException('full', 'QuotaExceededError'); }; const c = t.items.make(post); await assert.rejects(c.kept); await assert.rejects(c.saved); await rest(); db.write = write;
+  assert.match(t.said.join(), /couldn’t be kept on this device/); assert.equal(t.waiting.value, 0); assert.equal(t.unwritten.value, 0); assert.equal(t.item(c.id).item.value, null);
+});
+test('the clock put back between making something and changing it: they still go in order', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db, { now: () => 2e12 }); server.net = 'down'; const c = t.items.make(post); await c.kept; await rest();
+  const again = browser(server, db).tab({ now: () => 2e12 - 36e5 }); await again.start(); const k = again.items.change(c.id, { title: 'b' }); await k.kept; const [first, ...more] = await queued(db); assert.equal(first!.did, 'make'); assert.ok(more.length < 2); await rest(); server.net = 'up'; await again.flush(); assert.equal(server.items.get(c.id)?.title, 'b'); assert.equal(again.problems.value.length, 0);
+});
+test('what’s waiting is never counted twice, and what’s shown never goes back a step', async () => {
+  const { server, t } = await signed(); server.net = 'down'; const counts: number[] = [], names: string[] = [], c = t.items.make({ ...post, title: '' }); let made = 1; const stop = effect(() => { counts.push(t.waiting.value - made); }), off = effect(() => { names.push(t.item(c.id).item.value?.title ?? ''); });
+  for (const title of ['P', 'Po', 'Pos', 'Post']) { made++; t.items.change(c.id, { title }); } await rest(40); assert.ok(Math.max(...counts) <= 0, counts.join()); assert.deepEqual(names.filter((x, i) => x !== names[i - 1]), ['', 'P', 'Po', 'Pos', 'Post']); assert.equal(t.waiting.value, 1); stop(); off(); server.net = 'up'; await t.flush();
+});
+test('a change to what it is already isn’t sent, so undoing it takes back nothing else', async () => {
+  const { server, t } = await signed(), i = (await t.items.make(post).saved).id; await t.items.change(i, { title: 'Post both' }).saved; server.log.length = 0; const c = t.items.change(i, { title: 'Post both' }); await c.saved; assert.equal(server.log.length, 0); await c.undo(); await t.flush(); assert.equal(server.items.get(i)?.title, 'Post both');
+});
+test('when this device is full, what’s waiting goes by itself once there’s room, and once', async () => {
+  const server = core(), db = memoryDb(), { write } = db; let full = false; db.write = async (w: Write[], c) => { if (full && w.some((x) => x.put !== undefined)) throw new DOMException('full', 'QuotaExceededError'); return write(w, c); };
+  const { t } = await signed(server, db); server.net = 'down'; await t.items.make(post).kept; await rest(); full = true; server.net = 'up'; await t.flush(); await rest(); assert.equal(t.waiting.value, 1); assert.equal(server.items.size, 0);
+  assert.equal(t.said.filter((x) => /full/.test(x)).length, 1, 'it’s said, and only once'); full = false; await until(() => !t.waiting.value); assert.equal(server.log.length, 1); assert.equal(server.items.size, 1);
+});
+
+test('what signing out would lose counts what’s waiting for an answer, mail and drafts too', async () => {
+  const { server, t } = await signed(); assert.equal(await t.unsent(), 0); server.refuse = (n) => n === 'items.make' ? new CallFailed('not_allowed', 'You can look at this space, but not change it.') : undefined;
+  t.items.make(note('<p>Two hours</p>')); await until(() => t.problems.value.length); assert.equal(t.waiting.value, 0); assert.equal(await t.unsent(), 1);
+  await t.kept.set('mail.post', [{ key: 'a', do: 'send' }, { key: 'b', do: 'draft' }]); await t.kept.set('draft:doc_x', { now: { body: 'x' } }); await t.kept.set('mail.keys', false); assert.equal(await t.unsent(), 4);
+});
+test('a sign-in ended elsewhere: unsent mail and drafts wait for the same person, and are never anyone else’s', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db), mail = [{ key: 'k', at: 1, do: 'send', draft: { id: 'msg_1', text: 'All of my words' } }], draft = { was: {}, now: { body: 'x' } };
+  const away = async (s: typeof t) => { await s.kept.set('mail.post', mail); await s.kept.set('draft:doc_x', draft); await s.kept.set('device', { secret: 1 }); server.who = null; await s.check(); assert.equal(s.me.value, null); assert.deepEqual((await db.all('keys')).length, 2, 'and nothing that opens anything'); };
+  await away(t); assert.equal(await t.kept.get('mail.post'), undefined, 'and nobody reads them while nobody’s in'); server.who = person(); const back = browser(server, db).tab(); assert.equal(await back.start(), null); await back.signedIn(person()); assert.deepEqual([await back.kept.get('mail.post'), await back.kept.get('draft:doc_x'), await back.kept.get('device')], [mail, draft, undefined]);
+  await away(back); const tom = browser(server, db).tab(); server.who = person('acc_tom', 'Tom'); await tom.signedIn(server.who); assert.deepEqual([await tom.kept.get('mail.post'), await tom.kept.get('draft:doc_x'), await db.all('keys')], [undefined, undefined, []]);
+});
+test('something written by one person as another signs in, in another tab, isn’t theirs', async () => {
+  const server = core(), db = memoryDb(), { t } = await signed(server, db); server.net = 'down'; await t.items.make(post).kept; await t.kept.set('draft:doc_x', 1); await rest(); const late = await db.all('queue'), keys = await db.all('keys');
+  const tom = browser(server, db).tab(); server.who = person('acc_tom', 'Tom'); await tom.signedIn(server.who); await db.write([...late.map(([key, put]): Write => ({ in: 'queue', key, put })), ...keys.map(([key, put]): Write => ({ in: 'keys', key, put }))]);
+  server.net = 'up'; await tom.flush(); assert.equal(server.items.size, 0); tom.heard({ t: 'changed', kind: 'items', space: 'me' }); await tom.catchUp(); assert.equal(tom.waiting.value, 0); assert.equal(await tom.unsent(), 0); assert.equal(await tom.kept.get('draft:doc_x'), undefined);
+});
+test('“keep both” keeps what was typed after the first change had gone, and shows it when it asks', async () => {
+  const { server, t, db } = await signed(), i = (await t.items.make(note('<p>One</p>')).saved).id; await rest(); server.there(i, { data: { body: '<p>Theirs</p>' } }); const g = gate(); server.hold = g.held;
+  t.items.change(i, { data: { body: '<p>Mine first</p>' } }); await until(async () => (await queued(db)).some((o) => o.sent)); await t.items.change(i, { title: 'Bags', data: { body: '<p>Mine first and a paragraph more</p>' } }).kept; server.hold = null; g.free(); await until(() => t.problems.value.length); await rest();
+  const p = t.problems.value[0]!, body = (x: unknown) => (x as ItemOf<'document'>).data.body; assert.equal(body(p.mine), '<p>Mine first and a paragraph more</p>'); assert.equal(p.clashes[0]!.mine, '<p>Mine first and a paragraph more</p>');
+  await p.answer('both'); await until(() => !t.waiting.value && !t.problems.value.length); assert.deepEqual([...server.items.values()].map((x) => [x.title, body(x)]).sort(), [['Bags (from this device)', '<p>Mine first and a paragraph more</p>'], ['Bags', '<p>Theirs</p>']]);
+});
+test('a copy of a sealed note is locked for its new place first, and nothing goes until it is', async () => {
+  let shut = true; const { server, t } = await signed(core(), memoryDb(), { reseal: async (words, from, to) => { if (shut) throw new CallFailed('cannot', 'Your account key isn’t open.'); return `${words} moved from ${from} to ${to}`; } });
+  const i = (await t.items.make({ type: 'document', title: '', sealed: true, data: { kind: 'note', sealed: 'one' } }).saved).id; await rest(); server.net = 'down'; await t.items.change(i, { data: { sealed: 'mine' } }).kept; await rest(); server.there(i, { data: { sealed: 'theirs' } }); server.net = 'up'; await t.flush();
+  await assert.rejects(t.problems.value[0]!.answer('both'), /isn’t open/); assert.equal(t.problems.value.length, 1); shut = false; await t.problems.value[0]!.answer('both'); await until(() => !t.waiting.value && server.items.size === 2);
+  const copy = [...server.items.values()].find((x) => x.id !== i) as unknown as ItemOf<'document'>; assert.equal(copy.data.sealed, `mine moved from ${i} to ${copy.id}`);
+});
+
+test('what an older version kept is carried into this one’s shape, unsent changes and all', async () => {
+  // (as the first shape had it: nothing said whose it was)
+  const op = { n: '000001797000000.abcdef', id: 'tsk_00000000000000000001', did: 'make', at: 1, from: { ...post, id: 'tsk_00000000000000000001', links: [], sealed: false, space: 'me', owner: 'acc_ada', source: 'inflite', version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-01T09:00:00.000Z' }, merged: 1, tries: 0, state: 'waiting' };
+  const db = memoryDb(), was = { account: 'acc_ada', queue: [[op.n, op]] as [string, object][], keys: [['mail.post', [{ key: 'k' }]], ['device', 1]] as [string, unknown][] }; await db.write([{ in: 'meta', key: 'account', put: 'acc_ada' }, ...was.queue.map(([key, put]): Write => ({ in: 'queue', key, put })), ...was.keys.map(([key, put]): Write => ({ in: 'keys', key, put }))]);
+  const w = reshaped(1, was); await db.write(w); assert.ok(SHAPE >= 2); const server = core(), t = browser(server, db).tab(); await t.signedIn(person()); assert.deepEqual([await t.kept.get('mail.post'), await t.kept.get('device'), (await db.all('keys')).length], [[{ key: 'k' }], 1, 2]); await t.flush(); assert.equal(server.items.get(op.id)?.title, 'Post the parcel');
+  assert.deepEqual(reshaped(SHAPE, was), [], 'nothing to do for what’s in this shape already');
+});
+test('two tabs, a line that comes and goes, and a slow disk: everything ends as it was last left, and nobody’s asked anything', async () => {
+  for (let round = 1; round <= 12; round++) {
+    let seed = round * 7919, n = 0; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)]!, slow = () => rnd() < .3 ? rest(rnd() * 3) : undefined, server = core(), base = memoryDb(), want = new Map<string, string | null>();
+    const db: Db = { ...base, get: async (t, k) => { await slow(); return base.get(t, k); }, all: async (t) => { await slow(); return base.all(t); }, write: async (w, c) => { const done = base.write(w, c); await slow(); return done; } }, b = browser(server, db), tabs = [b.tab(), b.tab()]; for (const t of tabs) await t.signedIn(person());
+    for (let i = 0; i < 25; i++) {
+      const t = pick(tabs), r = rnd(), there = [...want].flatMap(([k, v]) => v === null ? [] : [k]), title = `Number ${++n}`; if (r > .85) { server.net = pick(['up', 'down', 'lost']); continue; }
+      if (r < .25 || !there.length) { const { id } = t.items.make({ ...post, title }); want.set(id, title); if (rnd() < .5) { t.items.change(id, { title: `${title} again` }); want.set(id, `${title} again`); } continue; }
+      const id = pick(there); await until(() => t.item(id).item.value?.title === want.get(id)); if (r < .3) { t.items.remove(id); want.set(id, null); continue; }
+      const c = t.items.change(id, { title }); if (r < .7) want.set(id, title); else { if (rnd() < .5) await rest(rnd() * 8); await c.undo(); }
+    }
+    server.net = 'up'; await until(async () => { await tabs[0]!.flush(); return !(await base.all('queue')).length; }); await rest(); assert.deepEqual([...want.keys()].map((id) => server.items.get(id)?.title ?? null), [...want.values()], `round ${round}`); for (const t of tabs) assert.deepEqual([t.unwritten.value, t.waiting.value, t.problems.value.length], [0, 0, 0], `round ${round}`);
+  }
+});

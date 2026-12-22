@@ -3,8 +3,8 @@ import { Refused } from '@inflite/contract';
 import { b64u, hashText, iso, newId, same, secret } from '@inflite/server';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
-import { adoptable, carry, checkGen1, connected, type Adopted } from './gen1.ts';
-import { accountOf, dropCookie, knownAs, lockedOf, meOf, must, newSession, parsed, plain, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type SealedOut, type WrapOut } from './store.ts';
+import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
+import { accountOf, dropCookie, endSessions, knownAs, lockedOf, meOf, must, newSession, parsed, plain, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
 const AGAIN = 'Someone else got there first. Try again.';
@@ -55,10 +55,14 @@ export const invites = {
 };
 
 /* ---- joining ---- */
+/** A name, and never one that could be taken for someone's email address: that's how people are found when they're locked out. */
+export function nameFor(given: string): string {
+  const name = plain(given); if (!name) throw new Refused('bad_request', 'Say what you’d like to be called.', { field: 'name' }); if (name.includes('@')) throw new Refused('bad_request', 'A name can’t have @ in it.', { field: 'name' }); return name;
+}
 interface Joining { rp: string; account: string; name: string; invite: string; [k: string]: unknown }
 export const join = {
   async 'join.start'(c: C<'join.start'>) {
-    const i = await openInvite(c, c.body.invite), account = newId('acc'), name = plain(c.body.name); if (!name) throw new Refused('bad_request', 'Say what you’d like to be called.', { field: 'name' });
+    const i = await openInvite(c, c.body.invite), account = newId('acc'), name = nameFor(c.body.name);
     const { id, challenge } = await begin(c, 'join', { rp: c.env.RP_ID, account, name, invite: i.id } satisfies Joining);
     return { ceremony: id, options: toMake({ challenge, rp: c.env.RP_ID, user: account, name, not: [] }) };
   },
@@ -134,19 +138,24 @@ export const signin = {
   async 'signin.gen1'(c: C<'signin.gen1'>) {
     const cookie = c.headers.gen1 ?? '', not = () => new Refused('signed_out', 'You’re not signed in to InFlite on this device.'); if (!connected(c.env)) throw new Refused('source_down', 'Your InFlite account can’t be reached from here yet.');
     const from = /^[\w-]{20,100}$/.test(cookie) ? await adoptable(c.env, { cookie }) : null; if (!from) throw not();
+    // (a sign-in handed on there from one of the two sites to the other is a new one, but says it was them no later than the first did)
+    if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });
     return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, []), first };
   },
   async 'signout'(c: C<'signout'>) { await c.env.DB.batch(endSessions(c.env.DB, c.actor.account, 'id = ?2', c.actor.access)); c.cookie(dropCookie); c.touch(c.actor.account, 'account'); return { ok: true as const }; },
+  /** The older InFlite's own sign-ins go too, since each is a way in here. */
   async 'signout.others'(c: C<'signout.others'>) {
-    const r = await c.env.DB.batch(endSessions(c.env.DB, c.actor.account, 'id <> ?2', c.actor.access)); c.touch(c.actor.account, 'account'); return { ended: r[1]!.results.length };
+    const db = c.env.DB, a = await accountOf(db, c.actor.account), r = await db.batch<{ id: string }>([...endSessions(db, a.id, 'id <> ?2', c.actor.access), ...(a.gen1_made ? [] : endOlder(db, a, c.now.getTime()))]);
+    await afterEnding(c, a); c.touch(a.id, 'account'); return { ended: r[ENDED]!.results.length };
   },
 };
-/** A sign-in ended takes that device's own copy of the account key with it (a device's copy is filed under its sign-in). */
-export const endSessions = (db: D1Database, account: string, which: string, ...v: unknown[]) => [
-  db.prepare(`DELETE FROM wraps WHERE account = ?1 AND kind = 'device' AND whose IN (SELECT id FROM sessions WHERE account = ?1 AND ${which})`).bind(account, ...v),
-  db.prepare(`DELETE FROM sessions WHERE account = ?1 AND ${which} RETURNING id`).bind(account, ...v),
-];
+/** Ends every sign-in this account has with the first generation. */
+export const endOlder = (db: D1Database, a: Account, now: number) => a.gen1 ? [owe(db, a.gen1, 'end-all'), db.prepare('UPDATE accounts SET gen1_kept = NULL, gen1_checked = 0, gen1_since = ? WHERE id = ?').bind(now, a.id)] : [];
+/** The first generation is told before it's asked for a new sign-in, or the new one would go too. */
+export async function afterEnding(c: Any, a: Account) { if (a.gen1 && connected(c.env)) { await payOwed(c.env, a.gen1); await checkGen1(c.env, a.id, { now: true, entering: true }); } }
+/** Which of `endSessions` answers with what was ended. */
+export const ENDED = 2;
 
 /* ---- with a phone ---- */
 interface Qr { id: string; secret: string; device: string; place: string | null; key: string; number: string; numbers: string; state: 'waiting' | 'seen' | 'approved' | 'refused' | 'done'; account: string | null; lone: number; wrap: string | null; expires: number }

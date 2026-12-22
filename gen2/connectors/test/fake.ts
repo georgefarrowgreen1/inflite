@@ -6,7 +6,7 @@ export interface Asked { method: string; url: string; path: string; headers: Hea
 export type Answer = Response | object | string | number;
 export type World = (a: Asked) => Answer | Promise<Answer>;
 const reply = (v: Answer) => v instanceof Response ? v : typeof v === 'number' ? new Response(v === 204 ? null : '{}', { status: v }) : typeof v === 'string' ? new Response(v) : Response.json(v);
-export interface Fake extends Api { asked: Asked[]; said: string[]; mailed: { raw: string; uid: string; seen: boolean }[] }
+export interface Fake extends Api { asked: Asked[]; said: string[]; mailed: { raw: string; uid: string; seen: boolean; sent?: boolean }[] }
 export function fake(o: { web?: World; gen1?: World; fields?: Record<string, string>; now?: string; zone?: string; connect?: Api['connect'] } = {}): Fake {
   const asked: Asked[] = [], said: string[] = [], mailed: Fake['mailed'] = [];
   const go = async (world: World | undefined, url: string, init: RequestInit = {}) => {

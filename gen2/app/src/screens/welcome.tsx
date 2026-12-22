@@ -2,12 +2,13 @@
 // was going is kept until they're in. There are no receipts here (they belong to the frame): what goes wrong is said in place.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, CopyBox, Field, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Waiting } from '@inflite/ui';
-import { call, failed, me, state, useRoute, type CallFailed } from '../data.ts';
+import { CallFailed, call, failed, me, state, useRoute } from '../data.ts';
 import { go, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { connected, inviteCode, inviteSaid, kindOfWay, left, type Invite } from '../parts/getting-in.ts';
 import { useNow } from '../parts/now.ts';
+import { fromSaid } from '../parts/help-asked.tsx';
 import { PlacePick } from '../parts/pick.tsx';
 import { Page } from '../parts/page.tsx';
 import { NeedsConnection } from '../parts/state.tsx';
@@ -93,21 +94,34 @@ function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {
 }
 
 /* ---- getting back in ---- */
-const GetBackIn = ({ way }: { way: Way }) => <Page title="Get back in" lead="Use whichever of these you have. Each one brings back everything, including old messages." actions={<Button wide href="/signin">Back</Button>}>
+function GetBackIn({ way }: { way: Way }) {
+  // (someone who's asked already, and has come back to see)
+  useEffect(() => { let on = true; void session.stillAsking().then((yes) => { if (yes && on) way.to('ask'); }, () => {}); return () => { on = false; }; }, []);
+  return <Page title="Get back in" lead="Use whichever of these you have. Each one brings back everything, including old messages." actions={<Button wide href="/signin">Back</Button>}>
   <Options><Option title="A recovery key" detail="The line of letters and numbers you wrote down" onOpen={() => way.to('recovery-key')} /><Option title="Someone you trust" detail="Read them two words, and they let you in" onOpen={() => way.to('ask')} /><Option title="Another device" detail="One that’s still signed in" onOpen={() => way.to('phone')} /></Options>
   <Text size={2}>If you have none of these, InFlite can’t open your account for you: nobody but you holds its key. Whoever invited you can send a new invitation.</Text></Page>;
+}
 function WithRecoveryKey({ way, onStart }: { way: Way; onStart: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), bad = doing.error, ours = !!bad && bad.field !== 'passkey' && bad.code !== 'offline';
   const enter = () => { if (!code.trim()) return; onStart(); void doing.run(async () => { await session.recoverWith(code); way.to('in-again'); }); };
   return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers. You’ll make a new passkey for this device next." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Get back in'}</Button><Button wide disabled={!!doing.busy} onClick={() => way.to('recover')}>Back</Button></>}>
     <Field label="Recovery key" value={code} onInput={set} autoFocus autoComplete="off" rows={2} error={ours ? bad.message : undefined} />{!ours && <Trouble of={bad} />}</Page>;
 }
+/** It can take a day, so what's asked is kept on this device, and coming back here goes on with it. */
 function WithHelp({ way, onStart }: { way: Way; onStart: () => void }) {
-  const [name, set] = useState(''), [ask, show] = useState<Awaited<ReturnType<typeof session.askForHelp>> | null>(null), [bad, fail] = useState<CallFailed | null>(null), [ready, helped] = useState(false), doing = useDoing(), on = useRef(true), { now } = useNow(); useEffect(() => { on.current = true; return () => { on.current = false; }; }, []); useEffect(() => () => ask?.stop(), [ask]);
-  const start = () => { if (!name.trim()) return; onStart(); fail(null); void doing.run(async () => { const a = await session.askForHelp(name.trim(), (s) => { if (on.current && s === 'ready') helped(true); }); if (!on.current) return a.stop(); show(a); a.done.then(() => { if (on.current) way.to('in-again'); }, (e) => { if (!on.current) return; fail(failed(e)); if (failed(e).field !== 'passkey') { show(null); helped(false); } }); }); };
-  if (!ask) return <Page title="Ask someone you trust" lead="It has to be someone you chose while you could still get in." actions={<><Button kind="go" wide disabled={!name.trim() || !!doing.busy} onClick={start}>{doing.busy ? 'Asking' : 'Ask them'}</Button><Button wide onClick={() => way.to('recover')}>Back</Button></>}><Field label="Your own name or email address on InFlite" value={name} onInput={set} autoFocus autoComplete="name" onEnter={start} error={doing.error?.field === 'account' ? doing.error.message : undefined} /><Trouble of={doing.error} but={['account']} /><Trouble of={bad} /></Page>;
+  const [name, set] = useState(''), [ask, show] = useState<session.AskingNow | null | undefined>(undefined), [bad, fail] = useState<CallFailed | null>(null), [ready, helped] = useState(false), doing = useDoing(), on = useRef(true), { now, zone } = useNow(); useEffect(() => { on.current = true; return () => { on.current = false; }; }, []); useEffect(() => () => ask?.leave(), [ask]);
+  // (the address stays as it is until they're about to be in, so that it's the one to come back to)
+  const told = (s: string) => { if (on.current && s === 'ready') { onStart(); helped(true); } };
+  const follow = (a: session.AskingNow) => { if (!on.current) return a.leave(); show(a); a.done.then(() => { if (on.current) way.to('in-again'); }, (e) => { if (!on.current) return; fail(failed(e)); if (failed(e).field !== 'passkey') { show(null); helped(false); } }); };
+  useEffect(() => { void session.askedBefore(told).then((a) => { if (a) follow(a); else if (on.current) show(null); }, () => { if (on.current) show(null); }); }, []);
+  const start = () => { if (!name.trim()) return; fail(null); void doing.run(async () => { follow(await session.askForHelp(name.trim(), told)); }); };
+  if (ask === undefined) return <Page title="Ask someone you trust"><Waiting lines={2} /></Page>;
+  if (!ask) return <Page title="Ask someone you trust" lead="It has to be someone you chose while you could still get in." actions={<><Button kind="go" wide disabled={!name.trim() || !!doing.busy} onClick={start}>{doing.busy ? 'Asking' : 'Ask them'}</Button><Button wide onClick={() => way.to('recover')}>Back</Button></>}><Field label="Your own name or email address on InFlite" value={name} onInput={set} autoFocus autoComplete="name" onEnter={start} hint="If you joined with an invitation, use your name." error={doing.error?.field === 'account' ? doing.error.message : undefined} /><Trouble of={doing.error} but={['account']} /><Trouble of={bad} /></Page>;
   if (ready) return <Page title="They’ve let you in" lead="Make a passkey for this device, and you’re back." actions={bad && <><Button kind="go" wide disabled={!!doing.busy} onClick={() => { fail(null); void doing.run(async () => { await ask.again(); way.to('in-again'); }); }}>Make a passkey</Button></>}><Trouble of={doing.error ?? bad} />{!bad && <Waiting lines={1} label="Waiting for your passkey" />}</Page>;
-  return <Page title="Now call them" lead="Phone them or see them, so that they know it’s you. Ask them to open InFlite, then read them these two words." actions={<Button wide onClick={() => { ask.stop(); show(null); }}>Stop asking</Button>}><Stack><Loud label="Your two words">{ask.words}</Loud><Text live size={2}>{`Waiting for them. Keep this open. You have ${left(ask.expires, now)}.`}</Text></Stack></Page>;
+  const stop = <Button wide onClick={() => { ask.stop(); show(null); }}>Stop asking</Button>, words = ask.words.value, from = ask.from.value;
+  if (from) return <Page title="They’ve said yes" lead={`Your account’s been used in the last week, so it waits a day in case this isn’t you. You can get in ${fromSaid(from, zone, now)}.`} actions={stop}><Stack><Text>You can close this. Come back to this page in this browser, on this device, and it goes on from here.</Text><Text size={2} tone="mut">If you still have a device that’s signed in, use that instead: you won’t have to wait.</Text></Stack></Page>;
+  if (words) return <Page title="Read them these two words" lead="They type them in on their side. Don’t send them in a message." actions={stop}><Stack><Loud label="Your two words">{words}</Loud><Text live size={2}>{`Waiting for them. You have ${left(ask.expires.value, now)}.`}</Text></Stack></Page>;
+  return <Page title="Now call them" lead="Phone them or see them, so that they know it’s you. Ask them to open InFlite and choose “I’m talking to them”. Then two words show here for you to read out." actions={stop}><Text live size={2}>{`Waiting for them. Keep this open. You have ${left(ask.expires.value, now)}.`}</Text></Page>;
 }
 
 /* ---- from the first generation ---- */
@@ -130,7 +144,9 @@ function OldChats({ onDone }: { onDone: () => void }) {
 /** Signed in with something that can't open the account key by itself. */
 function OpenHere({ onDone }: { onDone: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), open = () => { if (code.trim()) void doing.run(async () => { await session.openWith(code); onDone(); }); };
-  return <Page title="Open your notes and messages" lead="You’re signed in. This passkey can’t open what’s sealed, but your recovery key can." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>Open them</Button><Button wide onClick={onDone}>Not now</Button></>}><Field label="Recovery key" value={code} onInput={set} autoComplete="off" rows={2} hint="You can do this later, in Settings." error={doing.error?.message} /></Page>;
+  // (another passkey of theirs may do, or one that's been taken off the account since)
+  const other = () => void doing.run(async () => { if (!await session.openKey()) throw new CallFailed('cannot', 'That passkey can’t open it either. Use your recovery key.'); onDone(); }, 'other');
+  return <Page title="Open your notes and messages" lead="You’re signed in. This passkey can’t open what’s sealed, but your recovery key can." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={open}>Open them</Button><Button wide disabled={!!doing.busy} onClick={other}>Try another passkey</Button><Button wide onClick={onDone}>Not now</Button></>}><Field label="Recovery key" value={code} onInput={set} autoComplete="off" rows={2} hint="You can do this later, in Settings." error={doing.error?.message} /></Page>;
 }
 
 /* ---- the last two steps ---- */

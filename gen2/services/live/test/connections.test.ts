@@ -171,3 +171,24 @@ test('deleting an account leaves nothing, and signs out of what it was connected
   const w = await world(); w.does.pull = async () => ({ items: [event('a')], cursor: '1' }); await w.cloud(); await w.pass(1000); const s = w.socket('acc_ada', 'ses_1'), sys = { ...w.ada, via: 'system' as const }; const dump = JSON.stringify(await w.t.ok(sys, 'live.export')); assert.match(dump, /"id":"cloud"/); assert.ok(!/a1|r1|k1\./.test(dump));
   await w.t.ok(sys, 'live.remove'); assert.equal(s.closed, 4001); assert.ok(w.out.some((o) => o.url.endsWith('/revoke'))); for (const t of ['connections', 'log', 'devices', 'hooks', 'oauth']) assert.equal((await w.env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, 0, t); assert.equal(w.object('acc_ada').alarm, null);
 });
+
+/* ---- a reading that’s stopped part way ---- */
+test('a reading that’s stopped part way isn’t started again at once, and after three they’re told', async () => {
+  const w = await world(), o = w.object('acc_ada'), left: (() => void)[] = []; let asked = 0; const link = { params: { id: 'link' } }, stuck = () => { asked++; return new Promise<Pull>((f) => { left.push(() => f({ items: [], cursor: null })); }); };
+  w.does.pull = async () => ({ items: [event('a')], cursor: 'x' }); await w.t.ok(w.ada, 'connections.start', { ...link, body: { fields: { url: 'https://club.example/a.ics' } } }); await w.pass(5000); assert.equal((await w.state('link')).state, 'on');
+  // (the object goes, with everything it was doing. Only what it had written down is left)
+  const ring = async () => { o.alarm = null; void o.me.alarm(); await new Promise((f) => setTimeout(f, 20)); }, waits: number[] = []; w.does.pull = stuck; o.alarm = null; await w.t.ok(w.ada, 'connections.set', { ...link, body: { sync: true } });
+  await ring(); assert.equal(asked, 1);
+  for (let n = 1; n <= 5; n++) {
+    assert.equal((await w.state('link')).state, n <= 3 ? 'on' : 'failing', `${n}`); o.wake(); await w.t.ok({ ...w.ada, via: 'system' }, 'live.sync'); await ring(); assert.equal(asked, n, 'not again yet, though someone’s looking');
+    const from = w.now(); while (asked === n) { o.alarm = null; await w.pass(MIN); await ring(); assert.ok(w.now() - from < 8 * HOUR); } waits.push(w.now() - from);
+  }
+  o.wake();
+  assert.ok(waits[0]! >= 5 * MIN && waits.at(-1)! > waits[0]!, waits.join()); assert.match((await w.state('link')).note!, /more in it than InFlite can read/); assert.equal((await w.t.ok(w.ada, 'connections.log', link)).log.filter((l) => l.did === 'failed').length, 1);
+  w.does.pull = async () => ({ items: [event('a')], cursor: 'y' }); o.alarm = null; await w.pass(7 * HOUR); await ring(); await w.pass(5000); const now = await w.state('link'); assert.deepEqual([now.state, now.note], ['on', undefined]); for (const f of left) f();
+});
+test('an odd calendar holds nobody up, and one that’s too big says so', async () => {
+  const { default: link } = await import('../../../connectors/calendar-link.ts'), w = await world(); (w.deps.connectors as unknown[]).push(link); const file = (n: number, more = '') => `BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Odd\r\n${Array.from({ length: 40 }, (_, i) => `BEGIN:STANDARD\r\nDTSTART:19700101T00${String(i).padStart(2, '0')}00\r\nTZOFFSETFROM:+0${i % 9}07\r\nTZOFFSETTO:+0${(i + 1) % 9}07\r\nRRULE:FREQ=DAILY\r\nEND:STANDARD\r\n`).join('')}END:VTIMEZONE\r\n${Array.from({ length: n }, (_, i) => `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART;TZID=Odd:20261224T090000\r\n${more}END:VEVENT\r\n`).join('')}END:VCALENDAR\r\n`;
+  let body = file(400); w.web.answer = () => new Response(body); const t = process.cpuUsage(); await w.t.ok(w.ada, 'connections.start', { params: { id: 'calendar-link' }, body: { fields: { url: 'https://club.example/fixtures.ics' } } }); await w.pass(5000); assert.ok(process.cpuUsage(t).user < 2e6, `${process.cpuUsage(t).user / 1000} ms`); assert.equal(w.kept.size, 400);
+  body = file(10, `X:${'x'.repeat(900_000)}\r\n`); await quiet(async () => { for (let i = 0; i < 4; i++) { await w.t.ok(w.ada, 'connections.set', { params: { id: 'calendar-link' }, body: { sync: true } }); await w.pass(1000); } }); const s = await w.state('calendar-link'); assert.equal(s.state, 'failing'); assert.match(s.note!, /up to 8 MB/); assert.equal(w.kept.size, 400, 'and what it gave before is still here');
+});

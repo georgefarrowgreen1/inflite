@@ -1,7 +1,7 @@
 // A note or a list, open: written where it's read, kept as it's typed, and shut to everyone else when it's sealed.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, Empty, Label, Line, Menu, NameField, NotePage, Prose, RoundButton, Rows, Stack, Text, Ticks, TicksRead, Tools, Waiting, WriteArea, say, type Marks, type MenuItem, type TickFocus, type Tool, type Writer } from '@inflite/ui';
-import { did, items, kept, newId, online, problems, useItem, useRoute } from '../data.ts';
+import { did, items, kept, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
 import { FolderSheet } from '../parts/folders.tsx';
 import { ItemRow } from '../parts/item.tsx';
 import { keeper, type KeepDeps } from '../parts/keeping.ts';
@@ -16,8 +16,8 @@ import { Gone } from '../parts/state.tsx';
 import { putUp } from '../parts/uploads.ts';
 import { Kept, LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
-import { closePane, go, useTitle, type ScreenProps } from '../router.ts';
-import { linesOf } from '@inflite/client';
+import { OnlyShown, closePane, go, useTitle, type ScreenProps } from '../router.ts';
+import { linesOf } from '@inflite/client/words.ts';
 import { PictureSheet, SealSheet, UnsealSheet } from './note/sheets.tsx';
 import Settle from '../settle.tsx';
 
@@ -53,13 +53,14 @@ const roomFor = (body: string, c: Caret | null | undefined) => c ? body + '<p><b
 /** What's written and not yet kept, on this device: in the clear only when the note is. */
 function draftsOf(id: string, sealed: boolean): Pick<KeepDeps, 'keep' | 'kept'> {
   const name = `draft:${id}`; if (!sealed) return { keep: (d) => kept.set(name, d ?? undefined), kept: async () => { const d = await kept.get<{ was: Words; now: Words }>(name); return d && 'body' in d.now ? d : null; } };
-  return { keep: async (d, from) => kept.set(name, d ? { was: from.data.sealed, now: await sealWords(id, d.now) } : undefined), kept: async () => { const d = await kept.get<{ was: string; now: string }>(name); if (typeof d?.now !== 'string') return null; const open = (sealed: string) => openWords({ id, type: 'document', data: { kind: 'note', sealed } } as Doc); return { was: await open(d.was), now: await open(d.now) }; } };
+  return { keep: (d, from) => writing((async () => kept.set(name, d ? { was: from.data.sealed, now: await sealWords(id, d.now) } : undefined))()), kept: async () => { const d = await kept.get<{ was: string; now: string }>(name); if (typeof d?.now !== 'string') return null; const open = (sealed: string) => openWords({ id, type: 'document', data: { kind: 'note', sealed } } as Doc); return { was: await open(d.was), now: await open(d.now) }; } };
 }
 function Write({ item, begun }: { item: Doc; begun: Words }) {
-  const { id } = item, sealed = item.sealed, list = item.data.kind === 'list', what = list ? 'list' : 'note', writer = useRef<Writer | null>(null);
+  const { id } = item, only = useContext(OnlyShown), sealed = item.sealed, list = item.data.kind === 'list', what = list ? 'list' : 'note', writer = useRef<Writer | null>(null);
   const [ready, setReady] = useState(false), [marks, setMarks] = useState<Marks | null>(null), [asking, ask] = useState<Asking | null>(null), [focus, setFocus] = useState<TickFocus | null>(null), [adding, setAdding] = useState(''), [under, setUnder] = useState(false), links = useLinkSheet(writer), problem = problems.value.find((p) => p.id === id), frozen = !!problem;
+  const drafts = useMemo(() => draftsOf(id, sealed), []), drafted = useRef<Words | null>(null);
   const keep = useMemo(() => keeper(item, begun, {
-    change: (patch, from) => items.change(id, patch, from), item: () => { const i = items.now(id); return i && writes(i) ? i as Doc : null; }, seal: (w) => sealWords(id, w), open: openWords, ...draftsOf(id, sealed), busy: () => !!writer.current?.busy(),
+    change: (patch, from) => items.change(id, patch, from), item: () => { const i = items.now(id); return i && writes(i) ? i as Doc : null; }, seal: (w) => sealWords(id, w), open: openWords, ...drafts, keep: async (d, from) => { await drafts.keep(d, from); drafted.current = d?.now ?? null; }, busy: () => !!writer.current?.busy(),
     async copy(w) {
       const twin = newId('document'), title = `${w.title || 'Untitled'} (from this device)`, { kind } = item.data;
       items.make(sealed ? { id: twin, type: 'document', title: '', sealed: true, data: { kind, sealed: await sealWords(twin, { ...w, title }) } } : { id: twin, type: 'document', title, space: item.space, data: { kind, ...(w.body ? { body: w.body } : {}), ...(w.checks.length ? { checks: w.checks } : {}) } }); say('What you’d written here is in a copy, because this one had changed since', () => go(`/${what}/${twin}`), 'Open it');
@@ -67,8 +68,11 @@ function Write({ item, begun }: { item: Doc; begun: Words }) {
     show(now, was, caret) { const w = writer.current; if (!w || now.body === was.body) return; const at = caret !== undefined ? caret : (() => { const c = w.at(); return c && movedCaret(was.body, now.body, c); })(); w.set(roomFor(now.body, at), at); },
   }), []), w = keep.words.value, body = () => keep.words.peek().body;
   useEffect(() => {
-    let on = true; void keep.recover().then((back) => { if (!on) return; setReady(true); if (back) say('What you were writing here is back'); if (!keep.words.peek().body && !keep.words.peek().checks.length && Date.now() - Date.parse(item.updated) < 10e3) requestAnimationFrame(() => { if (list) setFocus({ id: null }); else writer.current?.focus(); }); });
-    const away = () => { if (document.visibilityState === 'hidden') void keep.save(); }, leave = () => { void keep.save(); }; document.addEventListener('visibilitychange', away); addEventListener('pagehide', leave); return () => { on = false; document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', leave); void keep.close(); };
+    let on = true; void keep.recover().then((back) => { if (!on) return; setReady(true); if (back) say('What you were writing here is back'); if (!keep.words.peek().body && !keep.words.peek().checks.length && !only && Date.now() - Date.parse(item.updated) < 10e3) requestAnimationFrame(() => { if (list) setFocus({ id: null }); else writer.current?.focus(); }); });
+    const away = () => { if (document.visibilityState === 'hidden') void keep.save(); }, leave = () => { void keep.save(); };
+    // (what's typed in a sealed note has to be locked before it's written, which takes a moment: leaving in that moment asks first)
+    const going = (e: BeforeUnloadEvent) => { leave(); if (sealed && keep.saved.peek() === 'typed' && drafted.current !== keep.words.peek()) e.preventDefault(); };
+    document.addEventListener('visibilitychange', away); addEventListener('pagehide', leave); addEventListener('beforeunload', going); return () => { on = false; document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', leave); removeEventListener('beforeunload', going); void keep.close(); };
   }, []);
   useEffect(() => { void keep.heard(); }, [item]); useEffect(() => { void keep.freeze(frozen); }, [frozen]);
   const checks = (next: Tick[], o: { run?: string; soon?: boolean } = { soon: true }) => keep.write({ ...keep.words.peek(), checks: next }, o), all = () => keep.words.peek().checks, tid = () => newId('document').slice(4, 24);
@@ -96,7 +100,8 @@ function Write({ item, begun }: { item: Doc; begun: Words }) {
     ...(list ? [] : [{ label: 'Things to tick', glyph: 'list' as const, onPick: () => setFocus({ id: null }), on: false }].map((t) => ({ ...t, onPick: () => { setTicks(true); setFocus({ id: null }); } }))), { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => links.ask(marks) },
     marks?.picture !== null && marks?.picture !== undefined ? { label: 'Say what’s in the picture', glyph: 'edit', onPick: () => ask({ t: 'picture', n: marks.picture!, alt: altsIn(body())[marks.picture!] ?? '' }) } : { label: 'Picture', glyph: 'image', files: { accept: 'image/*', onPick: (f) => { void pictures(f); } } }];
   const [ticks, setTicks] = useState(list || begun.checks.length > 0), ticking = ticks || w.checks.length > 0, writing = !list || under || !!w.body, mine = item.space === 'me';
-  const remove = () => { void keep.save(); const c = items.remove(id); did(sealed ? `The sealed ${what} is removed` : `“${w.title || 'Untitled'}” is removed`, c); closePane(); };
+  // (what's just been typed goes in first, so that putting it back brings that too)
+  const remove = async () => { await keep.save(); const c = items.remove(id); did(sealed ? `The sealed ${what} is removed` : `“${w.title || 'Untitled'}” is removed`, c); closePane(); };
   const menu: MenuItem[] = [...(sealed ? [] : [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => ask({ t: 'space' }) }]), ...(sealed ? [{ label: 'Unseal it', glyph: 'key' as const, onPick: () => ask({ t: 'unseal' }) }] : mine ? [{ label: 'Seal it', glyph: 'lock' as const, onPick: () => ask({ t: 'seal' }) }] : []), { label: 'Put it in a folder', glyph: 'folder', onPick: () => ask({ t: 'folder' }) }, { label: 'Attach a file', glyph: 'attach', onPick: () => ask({ t: 'file' }) }, ...(list && !writing ? [{ label: 'Write under it', glyph: 'note' as const, onPick: () => { setUnder(true); requestAnimationFrame(() => requestAnimationFrame(() => writer.current?.focus())); } }] : []), { label: 'Remove', glyph: 'bin', onPick: remove }];
   const saved = keep.saved.value, says = problem ? 'Waiting for you to decide' : saved === 'saved' ? 'Saved' : saved === 'stuck' ? 'Not saved' : online.value ? 'Saving' : saved === 'here' ? 'Saved on this device' : 'Saving on this device';
   // (moving a note takes the pictures in it along, or whoever it's shared with sees gaps)

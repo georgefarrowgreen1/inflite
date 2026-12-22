@@ -173,9 +173,9 @@ export const TicksRead = ({ label, all }: { label: string; all: TickLine[] }) =>
 
 /* ---- the Library ---- */
 /** One thing that's kept: its letter, or a glyph where that says more; and while several are being chosen, whether it is. */
-export function Shelf({ id, name, detail, end, href, on, glyph, pick }: { id: string; name: string; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph?: GlyphName; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
-  const face = <Avatar id={id} name={name} glyph={glyph} />; if (!pick) return <Row lead={face} title={name} detail={detail} end={end} href={href} on={on} />;
-  return <Row lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} />;
+export function Shelf({ id, name, detail, end, href, on, glyph, pick, sealed }: { id: string; name: string; sealed?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph?: GlyphName; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
+  const face = <Avatar id={id} name={name} glyph={glyph} />; if (!pick) return <Row lead={face} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
+  return <Row lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
 }
 /** What to do with what's been chosen, at the foot of the page. */
 export const Bar = ({ label, children, says }: Kids & { label: string; says: string }) => <div class="i-library-bar" role="group" aria-label={label}><span aria-live="polite">{says}</span>{children}</div>;

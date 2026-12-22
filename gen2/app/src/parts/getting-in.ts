@@ -19,12 +19,12 @@ export function inviteSaid({ space, role }: Pick<Invite, 'space' | 'role'>): str
 export function left(until: string, now: number): string { const m = Math.max(1, Math.round((Date.parse(until) - now) / 60e3)); return m < 60 ? count(m, 'minute') : m < 2880 ? count(Math.round(m / 60), 'hour') : count(Math.round(m / 1440), 'day'); }
 
 /* ---- what can get in ---- */
-export type Kind = 'device' | 'app' | 'token' | 'connection' | 'hook' | 'send-key' | 'passkey' | 'old-passkey' | 'recovery' | 'trusted';
+export type Kind = 'device' | 'app' | 'token' | 'connection' | 'hook' | 'send-key' | 'passkey' | 'old-passkey' | 'recovery' | 'trusted' | 'older';
 export function kindOfWay(w: Pick<Way, 'id' | 'kind' | 'name' | 'detail'>): Kind {
-  if (w.id.startsWith('hook:')) return 'hook'; if (w.kind !== 'key') return w.kind; if (w.id.startsWith('connection:')) return 'send-key';
+  if (w.id === 'gen1') return 'older'; if (w.id.startsWith('hook:')) return 'hook'; if (w.kind !== 'key') return w.kind; if (w.id.startsWith('connection:')) return 'send-key';
   return w.detail?.startsWith('Passkey from') ? 'old-passkey' : w.detail === 'Passkey' ? 'passkey' : w.name === 'Recovery key' ? 'recovery' : 'trusted';
 }
-const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Devices', kinds: ['device'] }, { label: 'Apps', kinds: ['app'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted'] }];
+const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Devices', kinds: ['device'] }, { label: 'Apps', kinds: ['app'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted', 'older'] }];
 export const groupsOf = (all: Way[]) => GROUPS.flatMap(({ label, kinds }) => { const ways = all.filter((w) => kinds.includes(kindOfWay(w))); return ways.length ? [{ label, ways }] : []; });
 /** What ending each one is called, and what it means, before it's done. There's no way back from any of them. */
 export const ENDS: Record<Kind, { act: string; means: (name: string) => string }> = {
@@ -38,6 +38,7 @@ export const ENDS: Record<Kind, { act: string; means: (name: string) => string }
   'old-passkey': { act: 'Remove it', means: () => 'It stops working here. It carries on working at the old address.' },
   recovery: { act: 'Cancel it', means: () => 'The key you wrote down stops working. You can make another at any time.' },
   trusted: { act: 'Remove them', means: (n) => `${n} can’t help you back in any more. They aren’t told.` },
+  older: { act: 'Shut it', means: () => 'Signing in to the older InFlite won’t let anyone in here any more, whoever has its password. You’ll use your passkey. What you have there still shows here, and you can open it again.' },
 };
 /** "Used 5 min ago", "Since 3 December" */
 export function usedSaid(w: Pick<Way, 'used' | 'created' | 'here'>, now: number, zone: string): string { return w.here ? 'This device' : w.used ? `Used ${lower(ago(w.used, now, zone))}` : `Added ${lower(ago(w.created, now, zone))}`; }
@@ -76,6 +77,9 @@ const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
 export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>) => OWN[r.id]?.[r.mode] ?? DOES[r.mode];
 /** The first generation has a rule that does the same, and both would move the same ride. */
 export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || r.id !== 'ride-weather' ? null : r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off, so that a ride’s only moved once.' : 'The same rule in the InFlite you had before has been turned off, so that a ride’s only moved once.';
+
+/** What signing out here would lose, when there's something. */
+export const lostBy = (n: number) => `${count(n, 'change')} made on this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
 
 /* ---- how long something lasts ---- */
 /** "Until tomorrow", "Until 3 December" */

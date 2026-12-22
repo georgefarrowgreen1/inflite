@@ -1,7 +1,7 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts';
-import { forecast, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
+import { atNow, forecast, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
 import { addDays, dayAt } from '../src/views/when.ts';
 import { ada, add, at, envWith, gen1, home, maya, meteo, online } from './scene.ts';
 const D = '2026-12-17', now = Date.parse('2026-12-17T08:10:00Z');
@@ -17,6 +17,10 @@ test('rain belongs to the hour it falls in, not the one after', () => {
 test('an hour that says dry never shows rain, and a wet one always does', () => {
   const j = meteo('Europe/London', D, 1, { wet: [9] }); j.hourly.weather_code = j.hourly.weather_code.map((_, i) => i === 9 ? 3 : 61);
   const f = shape(j, now); for (const h of f.hours) assert.equal(h.sky === 'rain', h.rain, h.time);
+});
+test('a day’s glyph and its sentence name the same thing, and what falls when it’s freezing is snow', () => {
+  const day = (hourly: number, daily: number, temp = 6) => { const j = meteo('Europe/London', D, 1, { wet: [13, 14, 15], temp: () => temp }); j.hourly.weather_code = j.hourly.weather_code.map(() => hourly); j.daily.weather_code = [daily]; const d = shape(j, now).days[0]!; return [d.sky, d.say]; };
+  assert.deepEqual(day(73, 73, 0), ['snow', 'Snow from 13:00 to 16:00.']); assert.deepEqual(day(61, 73), ['rain', 'Rain from 13:00 to 16:00.'], 'the snow was in the night'); assert.deepEqual(day(73, 61, 0), ['snow', 'Snow from 13:00 to 16:00.']); assert.deepEqual(day(3, 3, -2), ['snow', 'Snow from 13:00 to 16:00.']); assert.deepEqual(day(95, 95), ['storm', 'Rain from 13:00 to 16:00.']);
 });
 test('a day in a sentence', () => {
   const say = (wet: number[], from = 8, whole = false) => sayHours(made(wet, { temp: (h: number) => h === 14 ? 12 : 6 }).hours.slice(from, 24), whole);
@@ -46,6 +50,21 @@ test('kept for half an hour, and what was kept still does while the source is do
     assert.doesNotMatch(asked[0]!, /Ada|acc_|50\.874/); up = false; assert.ok((await forecast(env, home, t + 45 * 60e3)).hours.length); assert.equal(asked.length, 2); await assert.rejects(forecast(env, home, t + 9 * 36e5), /isn’t answering/);
   });
   await online(() => ({ hourly: { time: ['<script>', null] } }), async () => { await assert.rejects(forecast(envWith(), home), /isn’t answering/); });
+});
+test('now and the hour it’s in say one thing, whenever it’s looked at', async () => {
+  const env = envWith(), get = () => core(env).ok(ada, 'weather.get');
+  const j = meteo('Europe/London', '2026-12-16', 8, { wet: [38, 39, 40], temp: (h) => h }), one = (a: { now: { temp: number; label: string }; hours: { temp: number; label: string }[] }, say: string) => { assert.equal(a.now.temp, a.hours[0]!.temp, say); assert.equal(a.now.label, a.hours[0]!.label, say); };
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-17T13:40:00Z') });
+  try {
+    await online((u) => u.pathname === '/v1/forecast' ? j : undefined, async () => {
+      const a = await get(); one(a, 'as it’s asked for'); assert.equal(a.now.label, 'Partly cloudy'); mock.timers.setTime(Date.parse('2026-12-17T14:05:00Z')); const b = await get(); one(b, 'after the hour, from what was kept'); assert.deepEqual([b.now.label, b.hours[0]!.time], ['Rain', '14:00']); assert.match(b.say, /^Rain/);
+      const { places } = await tester('core', weatherViews as unknown as Handlers<'core', Env>, env).ok(ada, 'weather.places'); assert.equal(places[0]!.now!.label, 'Rain');
+    });
+  } finally { mock.timers.reset(); }
+  // (asked for in an hour with rain in it, when none had fallen yet, or some had that wasn't forecast)
+  const t = Date.parse('2026-12-17T14:20:00Z'), dry = atNow(shape(j, t), t), hour = hourAt(dry, t)!; assert.deepEqual([dry.now.label, hour.label, dry.now.sky], ['Rain', 'Rain', 'rain']);
+  const soon = atNow(shape({ ...j, minutely_15: { time: [t / 1000 - 300, t / 1000 + 600, t / 1000 + 1500], precipitation: [0, 0, .6], weather_code: [3, 3, 61] } }, t), t); assert.deepEqual([soon.now.label, hourAt(soon, t)!.label, soon.now.sky], ['Rain soon', 'Rain soon', 'rain']);
+  const s = Date.parse('2026-12-17T10:20:00Z'), wet = atNow(shape({ ...j, current: { ...j.current, weather_code: 61, precipitation: .4 } }, s), s); assert.equal(hourAt(wet, s)!.rain, true); assert.equal(wet.now.label, hourAt(wet, s)!.label);
 });
 test('weather.get: at home, somewhere given, a saved place, and for someone not signed in', async () => {
   const warnings = { warnings: [{ event: 'Wind', level: 3, onset: new Date(Date.now() - 36e5).toISOString(), expires: new Date(Date.now() + 36e5).toISOString(), text: '<b>Gusts</b>' }, { event: 'Old', level: 4, onset: '2020-01-01T00:00:00Z', expires: '2020-01-02T00:00:00Z' }, { event: 'Minor', level: 1 }], missing: [] };

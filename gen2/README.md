@@ -40,13 +40,15 @@ Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, 
 
 A screen is `app/src/screens/<name>.tsx`: a default export given `{ params, query, pane }` (see `app/src/router.ts` for the addresses). It's drawn only with `packages/ui`, and reads and changes everything through [`app/src/data.ts`](app/src/data.ts), which says how at the top. If a control is missing, add it to `packages/ui`: `tools/lint-design.mjs` refuses a colour, a size or a raw control anywhere else.
 
+On a wide screen the open item is beside its list. A list with nothing open names what's worth seeing there with `useBeside(href)`, and may say what it named stays while it's still in the list. That screen is then drawn inside `OnlyShown`: it isn't an address, so it must not take the cursor, mark anything as read or listen for keys until someone uses it, when it becomes the open item.
+
 What several screens share, such as dates in words, an item as a row, the sheet that adds things, and what to show when there's nothing to show, is in [`app/src/parts`](app/src/parts/README.md). A control only one screen needs is two files of its own in `packages/ui/src/more`. To see a screen with something in it:
 
 ```sh
 node tools/shots.mjs --port 4400 --out /tmp/shots --as maya / '/item/{dinner}'
 ```
 
-It signs in to an invented household (`tests/e2e/scene.ts`), photographs each address at three widths in light and dark, and says what's wrong: errors, sideways scrolling, accessibility, and controls too small to touch.
+It signs in to an invented household (`tests/e2e/scene.ts`), photographs each address at three widths in light and dark (`--twice` for double resolution), and says what's wrong: errors, sideways scrolling, accessibility, and controls too small to touch.
 
 ## Check it
 
@@ -90,4 +92,5 @@ To go back, `npx wrangler rollback` in that service's folder.
 - Nothing private goes in this repository, a log or an error: no keys, addresses, names or message text. The people in tests are Maya, Tom and Ada, at `.example` addresses.
 - TypeScript runs as it is, so nothing that needs compiling: no enums, and imports keep their `.ts`.
 - Only `src/index.ts` may import `cloudflare:workers`, so that everything else can be tested without a Worker.
+- What a device keeps for someone has a numbered shape (`packages/client/src/db.ts`). To change it, add a step there that carries what hasn't been sent; what's only a copy can be fetched again.
 - A route is added to the contract first. The front door, the client, the documentation and Ask's tools follow from it.

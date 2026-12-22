@@ -1,5 +1,5 @@
 /* a conversation in the open item's column: its head and its box stay put while the words scroll */
-.i-pane[data-open]:has(> .i-chat) { display: flex; flex-direction: column; padding-bottom: 0; }
+.i-pane:has(> .i-chat) { display: flex; flex-direction: column; padding-bottom: 0; }
 .i-chat { flex: 1 0 auto; display: flex; flex-direction: column; max-width: 720px; width: 100%; }
 .i-pane:has(> .i-chat) > .i-back { position: sticky; inset-block-start: 0; z-index: 8; width: var(--tap); height: 0; }
 .i-chat-head { position: sticky; inset-block-start: calc(-1 * var(--s1)); z-index: 7; display: flex; align-items: center; gap: var(--s3); min-height: calc(var(--tap) + var(--s2)); padding: var(--s1) 0 var(--s1) calc(var(--tap) + var(--s2)); margin-block-start: calc(-1 * var(--s1)); background: var(--surface); border-bottom: 1px solid var(--line); }

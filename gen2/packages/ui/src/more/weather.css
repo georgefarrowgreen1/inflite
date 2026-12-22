@@ -1,7 +1,7 @@
 /* weather: the outlook, charts to read a value from, ranges and warnings */
 .i-weather-two { display: grid; gap: var(--s4); align-items: start; }
 .i-weather-two > div { display: grid; gap: var(--s4); align-content: start; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1080px) { .i-weather-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s6); } }
+@media (min-width: 1080px) { .i-weather-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s6); } .i-frame:has(> .i-pane[data-open]) .i-weather-two { grid-template-columns: minmax(0, 1fr); } }
 
 .i-weather-now { padding: var(--s1); }
 .i-weather-now > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
@@ -71,6 +71,9 @@
   --ifl-motion-fast: var(--quick); --ifl-motion-press: var(--quick); --ifl-motion-release: var(--calm); --ifl-motion-spring: var(--calm); --ease-out: var(--ease); --ease-spring: var(--ease); --ease-glide: var(--ease); --dur-base: var(--calm);
   position: relative; contain: layout paint; height: max(24rem, 100dvh - 13rem); border-radius: var(--r-card); overflow: hidden; background: var(--sunk); }
 .i-weather-map[hidden] { display: none; }
+.i-weather-map > [class~="wx-radar"]:not([data-rain="here"]) :is([class~="radar-dock"], [class~="radar-legend"], [class~="radar-status"]) { display: none; }
+.i-weather-wait { position: absolute; z-index: 5; inset: auto var(--s3) var(--s3); }
+.i-weather-wait .i-banner { background: var(--surface); box-shadow: var(--shade); }
 /* (who made it is said in full at first: on a phone that's as wide as what's said of the rain, so it goes under it) */
 .i-weather-map[class] [class~="wx-radar"] button[class~="radar-credit"] { top: 4rem; }
 @media (min-width: 700px) { .i-weather-map[class] [class~="wx-radar"] button[class~="radar-credit"] { top: 19px; } }

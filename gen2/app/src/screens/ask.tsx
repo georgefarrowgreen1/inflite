@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AskBox, AskHead, AskThread, AskTurn, Banner, Button, Label, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, type MenuItem } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts';
-import { go, useTitle, type ScreenProps } from '../router.ts';
+import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { Me } from '../parts/me.tsx';
 import { approve, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
@@ -12,13 +12,18 @@ import { count } from '../parts/words.ts';
 import { canHear, hive } from './ask/hive.ts';
 import { engine, look } from './ask/engine.ts';
 import { OfferCard, OfferWaiting } from './ask/offer.tsx';
-import { DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
-import { again, ask, doOffer, drop, keepFact, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, type Offer, type Turn } from './ask/talk.ts';
+import { Behind, DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
+import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, type Offer, type Turn } from './ask/talk.ts';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
 
 const PAGES = { earlier: ['Earlier', EarlierPage], memory: ['What Ask remembers', MemoryPage], device: ['On this device', DevicePage] } as const, onDevice = () => `Hive, on this ${/iPhone|Android.+Mobile/.test(navigator.userAgent) ? 'phone' : 'device'}`;
-export default function Ask({ params }: ScreenProps) {
+export default function Ask(p: ScreenProps) { return p.pane ? <Behind plans={useWaiting() ?? []} /> : <Asking {...p} />; }
+const useWaiting = () => { const r = useRoute('plans.list', {}); return r.data ? r.data.plans.filter((p) => p.state === 'proposed') : r.waiting ? undefined : []; };
+function Asking({ params }: ScreenProps) {
+  // (what's waiting, and what was asked before, are beside it on a wide screen. What's
+  // come of this conversation doesn't count, so that nothing moves while it goes on)
+  const waits = useWaiting(), was = past.value, own = new Set([params.plan, ...talk.value.turns.map((t) => t.offer?.id)]), some = !!waits?.some((p) => !own.has(p.id)) || (Array.isArray(was) && was.some((p) => p.id !== talk.value.id)); useEffect(() => { void lookBack(); }, []); useBeside(params.id === 'earlier' ? null : some ? '/ask/earlier' : !waits || was === null ? undefined : null);
   const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', name = page ? PAGES[page][0] : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
   const sections: MenuItem[] = [{ label: 'Ask', href: '/ask', on: !page }, ...(talk.value.turns.length ? [{ label: 'New conversation', onPick: () => { startAfresh(); go('/ask'); } }] : []), ...(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((p) => ({ label: PAGES[p][0], href: `/ask/${p}`, on: p === page }))];
   return <><Title title={name} detail={page ? undefined : onDevice()} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
@@ -33,7 +38,7 @@ function Talking({ id }: { id: string }) {
     <AskBox><Say label="Ask Hive" placeholder="Ask, find or plan" value={text} onInput={write} onSend={() => send(text)} busy={busy} quiet={!!now} end={<Voice onHeard={(w) => write(text ? `${text} ${w}` : w)} />} /></AskBox></>;
 }
 function Start({ onAsk }: { onAsk: (words: string) => void }) {
-  const plans = useRoute('plans.list', {}).data?.plans.filter((p) => p.state === 'proposed') ?? [], [every, show] = useState(false), e = engine.value; useEffect(() => { void look(); }, []);
+  const waits = useWaiting(), plans = besideNow() ? [] : waits ?? [], [every, show] = useState(false), e = engine.value; useEffect(() => { void look(); }, []);
   return <Stack gap={4}><AskHead><Text>Find something, ask about your day, or say what you’d like done. Nothing changes until you approve it.</Text></AskHead>
     {plans.length > 0 && <div><Label>Waiting for you</Label><Rows>{plans.slice(0, every ? 50 : 4).map((p) => <Row key={p.id} title={p.title} detail={`${count(p.steps.length, 'step')}. ${proposedBy(p)}`} href={`/ask/plan/${p.id}`} />)}{!every && plans.length > 4 && <Row title={`All ${plans.length} plans`} onOpen={() => show(true)} />}</Rows></div>}
     <div><Label>Try</Label><Rows>{TRY.map((x) => <Row key={x} wrap title={x} onOpen={() => onAsk(x)} />)}</Rows></div>
@@ -62,6 +67,6 @@ function OnePlan({ id }: { id: string }) {
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;
   if (dropped || !p) return <Stack gap={3}><AskTurn label="Thrown away" now="gone"><Text live>It’s been thrown away. Nothing in it was done.</Text></AskTurn><Line><Button href="/ask">Go to Ask</Button></Line></Stack>;
   const o: Offer = { ...offerOf(p), off: p.state === 'proposed' ? off : [], ...(busy ? { state: 'busy' as const } : {}) }, doing = async (f: () => Promise<unknown>) => { set(true); tell(''); try { await f(); await r.refresh(); } catch (e) { tell(failed(e).message); } set(false); };
-  const renew = () => refresh((_, s) => s === 'core'), change = async (steps: Step[]) => { tell(''); try { const { plan } = await call('plans.make', { body: { title: p.title, steps, ...(p.asked ? { asked: p.asked } : {}) } }); await call('plans.dismiss', { params: { id } }).catch(() => {}); await renew(); go(`/ask/plan/${plan.id}`, { replace: true }); } catch (e) { tell(failed(e).message); } };
-  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} onToggle={(s, on) => leave(on ? off.filter((x) => x !== s) : [...off, s])} onApprove={() => { void doing(() => approve(id, { quiet: true, steps: off.length ? p.steps.filter((s) => !off.includes(s.id)).map((s) => s.id) : undefined })); }} onChange={change} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); gone(true); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
+  const renew = () => refresh((_, s) => s === 'core'), change = async (steps: Step[]) => { tell(''); try { const { plan } = await call('plans.make', { body: { title: p.title, steps, ...(p.said ? { said: p.said } : {}), ...(p.asked ? { asked: p.asked } : {}) } }); await call('plans.dismiss', { params: { id } }).catch(() => {}); await renew(); go(`/ask/plan/${plan.id}`, { replace: true }); } catch (e) { tell(failed(e).message); } };
+  return <Stack gap={3}><OfferCard of={o} by={proposedBy(p)} theirs={p.said} onToggle={(s, on) => leave(on ? off.filter((x) => x !== s) : [...off, s])} onApprove={() => { void doing(() => approve(id, { quiet: true, steps: off.length ? p.steps.filter((s) => !off.includes(s.id)).map((s) => s.id) : undefined })); }} onChange={change} onDrop={() => { void doing(async () => { await call('plans.dismiss', { params: { id } }); gone(true); }); }} onUndo={() => { void doing(() => undoPlan(id, { quiet: true })); }} />{wrong && <Banner tone="bad">{wrong}</Banner>}{p.state === 'proposed' && !online.value && <Text size={2} tone="mut">Approving it needs a connection.</Text>}</Stack>;
 }

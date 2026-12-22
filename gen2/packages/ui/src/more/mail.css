@@ -6,6 +6,8 @@
 .i-mail-lines > span:first-child { color: var(--ink); }
 .i-li p:has(> .i-mail-lines) { overflow: visible; }
 .i-mail-lines > .i-mail-marks { display: flex; flex-wrap: wrap; gap: var(--s1); padding-top: var(--s1); overflow: visible; white-space: normal; }
+/* (on a phone they may reach under the space beside the buttons, which is nothing but room for a thumb) */
+.i-mail-lines > .i-mail-marks { margin-inline-end: calc(-1 * var(--s5)); }
 .i-mail-mark { display: inline-flex; max-width: 100%; }
 .i-mail-mark .i-src { max-width: 100%; }
 .i-mail-mark[data-warn] .i-src { background: var(--bad-tint); color: var(--bad); }
@@ -63,8 +65,8 @@
 @media (forced-colors: active) { .i-mail-from[data-unread]::before { background: CanvasText; } .i-mail-options [aria-selected="true"] { outline: 2px solid Highlight; } }
 /* on paper: only the letter that's open */
 @media print {
-  .i-frame:has(.i-mail-letter) { display: block; color-scheme: light; color: var(--ink); }
-  .i-frame:has(.i-mail-letter) > :not(.i-pane) { display: none; }
-  .i-frame:has(.i-mail-letter) > .i-pane { position: static; width: auto; height: auto; overflow: visible; padding: 0; background: none; box-shadow: none; }
-  .i-pane:has(.i-mail-letter) :is(.i-back, .i-mail-bar, .i-acts, .i-mail-foot, .i-mail-head button:not(.i-mail-who), .i-btn, .i-anchor) { display: none; }
+  .i-frame:has([data-open] .i-mail-letter) { display: block; height: auto; overflow: visible; color-scheme: light; color: var(--ink); }
+  .i-frame:has([data-open] .i-mail-letter) > :not(.i-pane) { display: none; }
+  .i-frame:has([data-open] .i-mail-letter) > .i-pane { position: static; width: auto; height: auto; overflow: visible; padding: 0; background: none; box-shadow: none; }
+  .i-pane[data-open]:has(.i-mail-letter) :is(.i-back, .i-mail-bar, .i-acts, .i-mail-foot, .i-mail-head button:not(.i-mail-who), .i-btn, .i-anchor) { display: none; }
 }

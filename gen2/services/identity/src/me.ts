@@ -3,7 +3,8 @@ import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import type { C } from './env.ts';
 import { checkGen1, due, owe, payOwed } from './gen1.ts';
-import { zoned } from './signin.ts';
+import { GOING_ON } from './recover.ts';
+import { nameFor, zoned } from './signin.ts';
 import { accountOf, actorFrom, bySession, byToken, dropCookie, knownAs, lockedOf, meOf, parsed, plain, type Account } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
@@ -34,7 +35,7 @@ export const me = {
   'me.get': async (c: C<'me.get'>) => meOf(c.env, await accountOf(c.env.DB, c.actor.account), c.actor.fresh),
   async 'me.change'(c: C<'me.change'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), set: Record<string, string | null> = {};
-    if (b.name !== undefined) { const n = plain(b.name); if (!n) throw bad('Say what you’d like to be called.', 'name'); set.name = n; set.known = knownAs(n); }
+    if (b.name !== undefined) { const n = nameFor(b.name); set.name = n; set.known = knownAs(n); }
     if (b.zone !== undefined) set.zone = zoned(b.zone);
     if (b.home !== undefined) { const h = b.home; if (h && (Math.abs(h.lat) > 90 || Math.abs(h.lon) > 180 || !plain(h.label))) throw bad('That place isn’t on the map.', 'home'); set.home = h && JSON.stringify({ label: plain(h.label), lat: h.lat, lon: h.lon }); }
     if (b.theme !== undefined) set.theme = b.theme;
@@ -50,6 +51,12 @@ export const me = {
   'identity.export': async (c: C<'identity.export'>): Promise<unknown> => heldFor(c.env.DB, c.actor.account),
   async 'me.delete'(c: C<'me.delete'>) { const r = await remove(c); c.cookie(dropCookie); return r; },
   'identity.remove': (c: C<'identity.remove'>) => remove(c),
+  /** Those with a recovery in them only count while it's still going on. */
+  async 'identity.due'(c: C<'identity.due'>) {
+    const now = c.now.getTime(), { results } = await c.env.DB.prepare('DELETE FROM notices WHERE rowid IN (SELECT rowid FROM notices WHERE at <= ? ORDER BY at LIMIT 200) RETURNING *').bind(now).all<{ account: string; at: number; title: string; body: string; tag: string; recovery: string | null }>(); let told = 0;
+    for (const n of results) { if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: '/settings/access', tag: n.tag }); c.touch(n.account, 'account'); told++; }
+    return { told };
+  },
   async 'identity.gone'(c: C<'identity.gone'>) { return { accounts: (await c.env.DB.prepare('SELECT id FROM accounts WHERE gone IS NOT NULL ORDER BY gone LIMIT 500').all<{ id: string }>()).results.map((a) => a.id) }; },
 };
 export const actors = {

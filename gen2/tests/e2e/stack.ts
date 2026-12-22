@@ -34,7 +34,7 @@ export interface Options {
 export interface Sent { from: string; to: string[]; subject: string; text?: string; html?: string; headers?: Record<string, string> }
 export interface Stack {
   url: string; mf: Miniflare; db(s: ServiceName): Promise<D1Database>; invite(o?: { role?: 'member' | 'guest'; email?: string }): Promise<string>;
-  deliver(from: string, to: string, message: string): Promise<{ refused?: string }>; sent(): Promise<Sent[]>; tick(s: ServiceName): Promise<void>; stop(): Promise<void>;
+  deliver(from: string, to: string, message: string): Promise<{ refused?: string }>; sent(): Promise<Sent[]>; tick(s: ServiceName, cron?: string): Promise<void>; stop(): Promise<void>;
 }
 
 /** Sending mail, receiving it, and the router: what Cloudflare or another Worker does for the live site. */
@@ -124,6 +124,6 @@ export async function stack(o: Options = {}): Promise<Stack> {
       const { code, row: r } = await invitation(role, email ?? null); await (await db('identity')).prepare('INSERT INTO invites (id, hash, role, email, created, expires) VALUES (?, ?, ?, ?, ?, ?)').bind(r.id, r.hash, r.role, r.email, r.created, r.expires).run(); return `${url}/join#${code}`;
     },
     async deliver(from, to, message) { const r = await (await around()).fetch(`https://mail.example/?${new URLSearchParams({ from, to })}`, { method: 'POST', body: message.replace(/\r?\n/g, '\r\n') }); if (!r.ok) throw new Error(`It couldn’t be delivered: ${r.status}`); return await r.json() as { refused?: string }; },
-    async tick(s) { await ((await mf.getWorker(s)) as unknown as { scheduled(o: { scheduledTime: Date; cron: string }): Promise<unknown> }).scheduled({ scheduledTime: new Date(), cron: '* * * * *' }); },
+    async tick(s, cron = '* * * * *') { await ((await mf.getWorker(s)) as unknown as { scheduled(o: { scheduledTime: Date; cron: string }): Promise<unknown> }).scheduled({ scheduledTime: new Date(), cron }); },
   };
 }

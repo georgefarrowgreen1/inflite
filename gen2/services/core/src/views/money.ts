@@ -57,12 +57,20 @@ export interface Settles { row: Row; due: string; p: Payment }
 /** Unpaid bills these payments settle: the same money, near the day, to a payee that sounds like it; or to anyone, on the day itself, if it's the only one. */
 export function settles(rows: { row: Row; item: Cash }[], all: Payment[], fresh: Set<Payment>, zone: string): Settles[] {
   const used = new Set<Payment>(), out: Settles[] = [];
-  for (const { row, item: i } of rows.toSorted((a, b) => (a.item.data.due ?? '') < (b.item.data.due ?? '') ? -1 : 1)) {
-    const d = i.data, paidOn = d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, due = d.due && current(d.due, d.repeat, paidOn, shortOf(row)); if (!due || !d.amount) continue;
+  const pays = (row: Row, i: Cash, due: string, named: boolean, its: (p: Payment) => boolean = () => true): Payment | undefined => {
+    const d = i.data;
     // (a bill that comes again has moved on once it's paid, so only a payment that's new here can settle it)
-    const gap = d.repeat ? daysFrom(due, nextDay(d.repeat, d.due!, due, shortOf(row)) ?? addDays(due, 60)) : 60, early = Math.min(10, Math.floor(gap / 2)), late = Math.min(21, Math.ceil(gap / 2)), near = all.filter((p) => !used.has(p) && (!d.repeat || fresh.has(p)) && p.amount === -Math.abs(d.amount) && p.currency === d.currency && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
-    const name = [i.title, d.payee ?? ''].join(' '), away = (p: Payment) => Math.abs(daysFrom(due, p.date)), sure = near.filter((p) => alike(p.payee, name) || (d.payee && alike(p.payee, d.payee))).sort((a, b) => away(a) - away(b))[0], only = near.filter((p) => away(p) <= 2), p = sure ?? (only.length === 1 && near.length === 1 ? only[0] : undefined);
-    if (p) { used.add(p); out.push({ row, due, p }); }
+    const gap = d.repeat ? daysFrom(due, nextDay(d.repeat, d.due!, due, shortOf(row)) ?? addDays(due, 60)) : 60, early = Math.min(10, Math.floor(gap / 2)), late = Math.min(21, Math.ceil(gap / 2)), near = all.filter((p) => !used.has(p) && its(p) && (!d.repeat || fresh.has(p)) && p.amount === -Math.abs(d.amount) && p.currency === d.currency && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
+    const name = [i.title, d.payee ?? ''].join(' '), away = (p: Payment) => Math.abs(daysFrom(due, p.date)), sure = near.filter((p) => alike(p.payee, name) || (d.payee && alike(p.payee, d.payee))).sort((a, b) => away(a) - away(b))[0], only = near.filter((p) => away(p) <= 2);
+    return named ? sure : only.length === 1 && near.length === 1 ? only[0] : undefined;
+  };
+  const known = rows.filter((x) => x.item.data.amount).map(({ row, item }) => ({ row, item, paidOn: item.data.paid ? dayAt(zone, Date.parse(item.data.paid)) : undefined })).toSorted((a, b) => (a.item.data.due ?? a.paidOn ?? '') < (b.item.data.due ?? b.paidOn ?? '') ? -1 : 1);
+  /** Whether a payment is likely the one a bill that's paid already has had: on the day it was paid, or else nearer that bill than any that isn't paid. */
+  const had = (due: string, paidOn: string, d: Cash['data']) => (p: Payment) => p.date === paidOn || !known.some(({ item: { data: o } }) => o.due && (o.repeat || !o.paid) && o.amount === d.amount && o.currency === d.currency && Math.abs(daysFrom(o.due, p.date)) < Math.abs(daysFrom(due, p.date)));
+  // (that one doesn't pay another; and a name that fits counts before a day that does)
+  for (const named of [true, false]) {
+    for (const { row, item, paidOn } of known) { const due = item.data.due ?? paidOn, p = paidOn && due && !item.data.repeat && pays(row, item, due, named, had(due, paidOn, item.data)); if (p) used.add(p); }
+    for (const { row, item, paidOn } of known) { const due = item.data.due && !out.some((x) => x.row === row) && current(item.data.due, item.data.repeat, paidOn, shortOf(row)), p = due && pays(row, item, due, named); if (p) { used.add(p); out.push({ row, due, p }); } }
   }
   return out;
 }
@@ -81,7 +89,7 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
       db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>()]);
     const next = (r: Row, d: ItemData['money']) => d.due ? current(d.due, d.repeat, d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, shortOf(r)) : d.paid ? null : '9999';
     const edit = new Set([c.actor.account, ...may.results.map((x) => x.space)]), pay: Money['pay'] = {};
-    for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r)); }
+    for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r), { who: c.actor.account, on: today }); }
     const line = (kind: string) => bills.filter((x) => x.i.data.kind === kind).flatMap(({ r, i }) => { let on = next(r, i.data); if (kind === 'subscription' && on && i.data.repeat && i.data.due && on < today) on = nextDay(i.data.repeat, i.data.due, addDays(today, -1), shortOf(r)); return on ? [{ on, i: on === '9999' ? i : { ...i, data: { ...i.data, due: on } } }] : []; }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.i.title < b.i.title ? -1 : 1).map((x) => x.i);
     const main = sums.results[0], others = rest.filter(({ r, i }) => i.data.kind === 'holding' && !(live && r.source === 'gen1-markets')).map((x) => x.i), more = held(live ? others.filter((i) => i.data.currency === 'GBP') : others, zone);
     return {
@@ -98,7 +106,7 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
     const refs = (await db.prepare("SELECT ref FROM items WHERE owner = ?1 AND source = 'statement' AND ref >= ?2 AND ref < ?3").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<{ ref: string }>()).results.map((r) => r.ref), fresh = freshOf(s.rows, refs, account);
     const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND (i.readonly = 0 OR json_extract(i.data, '$.repeat') IS NULL) AND i.type = 'money' AND json_extract(i.data, '$.kind') = 'bill' AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>();
     const paid = settles(open.map((row) => ({ row, item: toItem(row, c.actor) as Cash })), s.rows, new Set(fresh.map((x) => x.p)), zone);
-    const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount })), matched: paid.length, skipped: s.skipped }; if (!c.body.save) return answer; const entry = said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name);
+    const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount, currency: r.currency })), matched: paid.length, skipped: s.skipped }; if (!c.body.save) return answer; const entry = said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name);
     const writes = fresh.map(({ p, ref }): Write => ({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: p.payee || 'Payment', ref, all_day: p.date, data: JSON.stringify({ kind: p.amount < 0 ? 'payment' : 'income', amount: p.amount, currency: p.currency, account: name, ...(p.payee ? { payee: clip(p.payee, 200) } : {}), ...(p.category ? { category: clip(p.category, 60) } : {}) } satisfies ItemData['money']) }) }));
     if (s.balance) {
       const ref = `${account}|balance`, was = await db.prepare("SELECT * FROM items WHERE owner = ?1 AND source = 'statement' AND ref = ?2").bind(c.actor.account, ref).first<Row>(), data = JSON.stringify({ kind: 'account', amount: s.balance.amount, currency: s.balance.currency } satisfies ItemData['money']), day = s.balance.day <= today ? s.balance.day : today;
@@ -108,7 +116,8 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
     try { for (let i = 0; i < writes.length; i += LOT) { const lot = writes.slice(i, i + LOT); await commit(db, lot, i ? [] : told); c.touch(c.actor.account, 'items', lot[lot.length - 1]!.now.seq); } }
     catch (e) { if (e instanceof Stale) throw new Refused('busy', 'That statement is being read somewhere else too. Try again in a moment.'); throw e; }
     for (const { row, due, p } of paid) {
-      const i = toItem(row, c.actor) as Cash; try { await change(c, row.id, { version: row.version, data: paidPatch(i, due, instantOn(zone, p.date, '12:00'), shortOf(row)) }, { say: `Marked “${clip(row.title, 80)}” paid: ${money(p.amount, p.currency)} left your ${name} account` }); }
+      const i = toItem(row, c.actor) as Cash; try { await change(c, row.id, { version: row.version, data: paidPatch(i, due, instantOn(zone, p.date, '12:00'), shortOf(row), { who: c.actor.account, on: p.date }) }, { say: `Marked “${clip(row.title, 80)}” paid: ${money(p.amount, p.currency)}${row.space === c.actor.account ? ` left your ${name} account` : ''}` }); }
+      // (which account it left is only theirs to know: a shared bill's history is read by everyone in the space)
       // (someone changed the bill in the meantime: their change stands, and the payment is here either way)
       catch (e) { if (!(e instanceof Refused) || !['changed_elsewhere', 'not_found', 'not_allowed', 'cannot'].includes(e.code)) throw e; answer.matched--; }
     }

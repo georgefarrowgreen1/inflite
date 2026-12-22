@@ -21,7 +21,7 @@ export interface Talk { id: string; title?: string; created: number; turns: Turn
 const fresh = (): Talk => ({ id: crypto.randomUUID(), created: Date.now(), turns: [] });
 export const talk = signal<Talk>(fresh());
 let last: Intent | undefined, stopping: AbortController | null = null;
-effect(() => { if (state.value === 'out') { stopping?.abort(); talk.value = fresh(); last = undefined; } });
+effect(() => { if (state.value === 'out') { stopping?.abort(); talk.value = fresh(); last = undefined; past.value = null; } });
 export const startAfresh = () => { stopping?.abort(); talk.value = fresh(); last = undefined; };
 export const patch = (id: string, p: Partial<Turn>) => { const t = talk.peek(); if (t.turns.some((x) => x.id === id)) talk.value = { ...t, turns: t.turns.map((x) => x.id === id ? { ...x, ...p } : x) }; };
 export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.peek().turns.find((x) => x.id === id)?.offer; if (o) patch(id, { offer: { ...o, ...p } }); };
@@ -30,7 +30,11 @@ export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.pe
 export const threads = async (): Promise<Threads | null> => { const who = me.peek()?.account, h = who && await hive('history'); return h ? h.localHistory(who, () => me.peek()?.account === who) : null; };
 /** An answer that came from someone's records is kept as its question. What was said without them is kept whole. */
 export const keptOf = (t: Turn): Kept | null => t.before ? { prompt: t.asked, app: 'records', at: t.at } : t.busy ? null : t.offer || t.answer?.used.length || !t.answer ? { prompt: t.asked, app: t.offer ? 'plan' : 'records', at: t.at } : { prompt: t.asked, answer: t.answer.say, at: t.at };
-async function save() { const t = talk.peek(), turns = t.turns.map(keptOf).filter((x): x is Kept => !!x); if (turns.length) await (await threads())?.save({ id: t.id, created: t.created, turns }).catch(() => { /* a private window keeps none */ }); }
+async function save() { const t = talk.peek(), turns = t.turns.map(keptOf).filter((x): x is Kept => !!x); if (turns.length) { await (await threads())?.save({ id: t.id, created: t.created, turns }).catch(() => { /* a private window keeps none */ }); void lookBack(); } }
+/** What was asked before, newest first. null until it's been looked for; 'off' where this browser won't keep any. */
+export interface Past { id: string; title: string; updated: number; count: number }
+export const past = signal<Past[] | null | 'off'>(null);
+export async function lookBack(): Promise<void> { try { const t = await threads(); past.value = t ? await t.list() : 'off'; } catch { past.value = 'off'; } }
 /** Opens one from before. False: it isn't on this device. */
 export async function reopen(id: string): Promise<boolean> {
   if (talk.peek().id === id) return true; const got = await (await threads())?.get(id).catch(() => null); if (!got) return false; stopping?.abort(); last = undefined;

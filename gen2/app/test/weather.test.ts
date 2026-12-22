@@ -45,6 +45,11 @@ test('a forecast kept from before is only ever read as what it is now', () => {
   const f = fcast(), later = asOf(f, at(`${T}T15:20`)); assert.equal(asOf(f, at(`${T}T10:20`)).say, 'Dry.'); assert.deepEqual([later.hours[0]!.time, later.say, later.now.temp, later.now.humidity], ['15:00', '', 8, undefined]); assert.equal(asOf(f, at('2026-12-23T01:00')).days[0]!.date, '2026-12-23'); assert.equal(asOf(f, at('2027-01-20T01:00')).hours.length, 0);
   assert.equal(asOf(fcast({ warnings: [{ title: 'Wind', level: 'yellow', from: f.updated, to: iso(at(`${T}T12:00`)), text: '' }, { title: 'Flood', level: 'amber', from: f.updated, text: '' }] }), at(`${T}T13:00`)).warnings.length, 1);
 });
+test('a page left open over the hour shows the hour it is, at the top and in the hours', () => {
+  const f = fcast(), h = f.hours[0]!, t = Date.parse(h.at) + 36e5 + 5 * 6e4, wet = { ...f, updated: iso(Date.parse(h.at) + 40 * 6e4), hours: f.hours.map((x, i) => i ? { ...x, temp: 14, rain: true, sky: 'rain' as const, label: 'Rain' } : x) }, now = asOf(wet, t);
+  assert.deepEqual([now.now.label, now.now.temp, now.hours[0]!.label, now.say, now.why], ['Rain', 14, 'Rain', '', 'Steady.']); assert.equal(asOf(wet, Date.parse(h.at) + 50 * 6e4).now.label, 'Overcast', 'and until then what was measured stands');
+  assert.equal(asOf({ ...wet, soon: [{ at: iso(t - 6e4), time: '', mm: 0 }, { at: iso(t + 14 * 6e4), time: '', mm: .5 }] }, t).now.label, 'Rain soon');
+});
 test('where it’s for, from an address or from what it’s wanted for', () => {
   assert.deepEqual(spotFrom({ lat: '51.2', lon: '-0.3', label: 'Dorking' }), { lat: 51.2, lon: -.3, label: 'Dorking' }); assert.deepEqual(spotFrom({ place: 'plc_1', lat: '1' }), { place: 'plc_1' }); for (const q of [{}, { lat: '1' }, { lat: 'x', lon: '1' }, { lat: '91', lon: '1' }]) assert.equal(spotFrom(q as Record<string, string>), null);
   assert.equal(spotHref({ lat: 51.2, lon: -.3, label: 'A & B' }, T), `/weather/day/${T}?lat=51.2&lon=-0.3&label=A+%26+B`); assert.equal(spotHref({}), '/weather');

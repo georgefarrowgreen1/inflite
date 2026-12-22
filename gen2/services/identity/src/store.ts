@@ -7,11 +7,11 @@ export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wra
 
 export interface Account {
   id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
-  epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; created: number; gone_seen: number | null; gone: number | null;
+  epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; gen1_shut: number; gen1_since: number; used: number; renew: number; created: number; gone_seen: number | null; gone: number | null;
 }
 export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
 export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
-interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number }
+interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number; left?: number }
 
 export const FRESH = 10 * MIN, IDLE = 180 * DAY, LONGEST = 365 * DAY, COOKIE = '__Host-inflite';
 const line = (value: string, age: number) => `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
@@ -37,6 +37,9 @@ export const noted = (db: D1Database, account: string, say: string, place: strin
 /** Something that opens or closes a way in: kept in the list of what's happened, and said to their devices. */
 export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access' }); c.touch(account, 'account'); }
 
+/** The same, from work that has no answer to put it in, or for later: the front door asks every few minutes (`identity.due`). */
+export const notice = (db: D1Database, account: string, title: string, body: string, o: { at?: number; tag?: string; recovery?: string } = {}) => db.prepare('INSERT INTO notices (account, at, title, body, tag, recovery) SELECT id, ?2, ?3, ?4, ?5, ?6 FROM accounts WHERE id = ?1').bind(account, o.at ?? Date.now(), title, body, o.tag ?? 'access', o.recovery ?? null);
+
 /* ---- sign-ins ---- */
 export interface NewSession { account: string; device: string; proved?: boolean; at?: number; lone?: boolean; passkey?: string; say: string }
 /** A sign-in is always a new one, with a token nobody had before. Any this browser already had is ended with it. */
@@ -45,12 +48,23 @@ export async function newSession(c: Any & { actor: Actor | null }, s: NewSession
   return {
     id, cookie: giveCookie(token), fresh: now - (s.proved ? now : s.at ?? 0) < FRESH,
     statements: [
-      c.actor?.via === 'session' && db.prepare('DELETE FROM sessions WHERE id = ?').bind(c.actor.access),
+      ...(c.actor?.via === 'session' ? endSessions(db, c.actor.account, 'id = ?2', c.actor.access) : []),
       db.prepare('INSERT INTO sessions (id, hash, account, created, seen, proved, lone, passkey, device, place) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)').bind(id, await hashText(token), s.account, now, s.proved ? now : Math.min(s.at ?? 0, now), Number(!!s.lone), s.passkey ?? null, device, c.place),
       noted(db, s.account, `${s.say} on ${device}`, c.place, now),
     ],
   };
 }
+
+/** Before sign-ins are deleted: when they were last used is still known (`usedSince`). */
+export const lastUsed = (db: D1Database, account: string, which: string, ...v: unknown[]) => db.prepare(`UPDATE accounts SET used = MAX(used, COALESCE((SELECT MAX(seen) FROM sessions WHERE account = ?1 AND ${which}), 0)) WHERE id = ?1`).bind(account, ...v);
+/** A sign-in ended takes that device's own copy of the account key with it (a device's copy is filed under its sign-in). */
+export const endSessions = (db: D1Database, account: string, which: string, ...v: unknown[]) => [
+  lastUsed(db, account, which, ...v),
+  db.prepare(`DELETE FROM wraps WHERE account = ?1 AND kind = 'device' AND whose IN (SELECT id FROM sessions WHERE account = ?1 AND ${which})`).bind(account, ...v),
+  db.prepare(`DELETE FROM sessions WHERE account = ?1 AND ${which} RETURNING id`).bind(account, ...v),
+];
+/** Whether anyone's been signed in as them since then. */
+export const usedSince = async (db: D1Database, a: Account, at: number) => a.used > at || !!await db.prepare('SELECT 1 FROM sessions WHERE account = ? AND seen > ?').bind(a.id, at).first();
 
 /* ---- who's asking ---- */
 type Found = Account & { s_id: string; s_seen: number; s_created: number; s_proved: number };
@@ -82,17 +96,20 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
   return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };
 }
 
+/** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, or a recovery key that gets nobody in any more. */
+export const OPENS = "(w.kind = 'trusted' OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
+
 /* ---- what screens are told ---- */
 export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {
-  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'recovery') AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted`).bind(a.id, env.RP_ID).first<{ passkeys: number; recovery: number; trusted: number }>();
+  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted`).bind(a.id, env.RP_ID).first<{ passkeys: number; recovery: number; trusted: number }>();
   return {
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
-    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted }, fresh, created: iso(a.created),
+    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted, renew: !!a.renew }, epoch: a.epoch, fresh, created: iso(a.created),
   };
 }
-export const wrapOut = (w: WrapRow): WrapOut => ({ id: w.id, kind: w.kind, for: w.whose, alg: w.alg, ...(w.salt === null ? {} : { salt: w.salt }), ...(w.iv === null ? {} : { iv: w.iv }), box: w.box, epoch: w.epoch, created: iso(w.created) });
+export const wrapOut = (w: WrapRow): WrapOut => ({ id: w.id, kind: w.kind, for: w.whose, alg: w.alg, ...(w.salt === null ? {} : { salt: w.salt }), ...(w.iv === null ? {} : { iv: w.iv }), box: w.box, epoch: w.epoch, created: iso(w.created), ...(w.left ? { left: true as const } : {}) });
 export async function lockedOf(db: D1Database, account: string): Promise<{ wraps: WrapOut[]; sealed: SealedOut[] }> {
-  const [w, s] = await db.batch<unknown>([db.prepare('SELECT * FROM wraps WHERE account = ? ORDER BY created, id').bind(account), db.prepare('SELECT name, iv, box, epoch FROM sealed WHERE account = ? ORDER BY name').bind(account)]);
+  const [w, s] = await db.batch<unknown>([db.prepare(`SELECT w.*, w.kind <> 'device' AND NOT ${OPENS} AS left FROM wraps w WHERE w.account = ? ORDER BY w.created, w.id`).bind(account), db.prepare('SELECT name, iv, box, epoch FROM sealed WHERE account = ? ORDER BY name').bind(account)]);
   return { wraps: (w!.results as WrapRow[]).map(wrapOut), sealed: s!.results as SealedOut[] };
 }
 export const usedAt = (t: number | null) => isoOr(t) ? { used: iso(t!) } : {};

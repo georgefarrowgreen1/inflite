@@ -1,0 +1,76 @@
+// What a real browser keeps when the page goes: at once, on a slow phone, while another tab has the queue, in the middle of
+// sending a message, and from one version's way of keeping things to the next. Only the browser: InFlite is played here.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild'; import { resolve } from 'node:path';
+import type { Browser, BrowserContext, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
+import type { person } from '../../packages/client/test/core.ts';
+
+type Data = typeof import('../../app/src/data.ts'); type Post = typeof import('../../app/src/parts/post.ts'); type Client = typeof import('@inflite/client');
+declare global { var it: { data: Data; post: Post; session: typeof import('../../app/src/session.ts'); client: Client; person: typeof person } }
+const AT = 'http://localhost:9/', SOURCE = `import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import * as session from './app/src/session.ts'; import * as client from '@inflite/client'; import { person } from './packages/client/test/core.ts'; globalThis.it = { data, post, session, client, person };`;
+let b: Browser, js = '';
+before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'ts' }, bundle: true, format: 'esm', write: false, target: 'es2024', jsx: 'automatic', jsxImportSource: 'preact', logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 60_000 });
+after(async () => { await b?.close(); });
+/** A browser whose InFlite answers `says` for a path, or nothing at all when it gives null. */
+async function open(says: (path: string, body: string | null, key: string) => object | null | 'gone') {
+  const c = await b.newContext(); await c.route(`${AT}**`, (r) => {
+    const q = r.request(), { pathname } = new URL(q.url()); if (!pathname.startsWith('/v2/')) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="module">${js.replaceAll('</script', '<\\/script')}</script>` });
+    const a = says(`${q.method()} ${pathname}`, q.postData(), q.headers()['idempotency-key'] ?? ''); return a === null ? undefined : a === 'gone' ? r.abort('connectionrefused') : r.fulfill({ status: 'error' in a ? 400 : 200, json: a });
+  }); return c;
+}
+const page = async (c: BrowserContext, path = '') => { const p = await c.newPage(); await p.goto(AT + path); await ready(p); return p; }, ready = (p: Page) => p.waitForFunction(() => !!globalThis.it);
+const kept = (p: Page) => p.evaluate(async () => (await (await it.client.openDb()).all<{ id: string; did: string; from?: { title: string }; patch?: { title?: string } }>('queue')).map(([, o]) => o));
+const signIn = (p: Page) => p.evaluate(() => it.data.signedIn(it.person()));
+
+test('two changes made as the page goes are both kept, on a phone six times slower too', { timeout: 60_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); const cdp = await c.newCDPSession(p);
+  for (const rate of [1, 6]) for (const wait of [0, 1, 6]) for (let i = 0; i < 4; i++) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate }); await p.evaluate(() => it.data.open());
+    const to = `gone${rate}-${wait}-${i}`, id = await p.evaluate(({ wait, to }) => { const c = it.data.items.make({ type: 'task', title: 'one', data: {} }); it.data.items.change(c.id, { title: 'two' }); if (wait) setTimeout(() => { location.href = to; }, wait); else location.href = to; return c.id; }, { wait, to });
+    await p.waitForURL(`**/${to}`); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await ready(p); const mine = (await kept(p)).filter((o) => o.id === id); assert.ok(mine.some((o) => (o.patch ?? o.from)?.title === 'two') && mine.some((o) => o.did === 'make'), `${rate} times slower, leaving after ${wait} ms: ${JSON.stringify(mine.map((o) => o.did))}`);
+  }
+  await c.close();
+});
+test('with the queue in another tab’s hands a change is written all the same, and nobody’s asked to stay for nothing', { timeout: 30_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c), other = await page(c); await signIn(p); await p.mouse.click(5, 5); let asked = 0; p.on('dialog', (d) => { asked++; void d.accept(); });
+  await other.evaluate(() => { void navigator.locks.request('inflite:queue', () => new Promise(() => {})); }); await p.waitForTimeout(100);
+  await p.evaluate(() => { void it.data.items.make({ type: 'task', title: 'one', data: {} }).kept.then(() => { document.title = 'kept'; }); }); await p.waitForFunction(() => document.title === 'kept'); await p.goto(`${AT}away`); await ready(p); assert.equal(asked, 0); assert.deepEqual((await kept(p)).map((o) => o.from?.title), ['one']);
+  // while something really isn't written yet, it asks
+  await p.mouse.click(5, 5); await p.evaluate(() => { void it.data.writing(new Promise(() => {})); }); await p.goto(`${AT}away2`).catch(() => {}); assert.equal(asked, 1); await c.close();
+});
+test('what the last version kept is carried over whole, and a page still open in that version can’t write over it', { timeout: 30_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await p.evaluate(async () => {
+    indexedDB.deleteDatabase('inflite2'); const { person: who } = it, db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('inflite2', 1); r.onupgradeneeded = () => { for (const t of ['items', 'answers', 'queue', 'meta', 'keys']) r.result.createObjectStore(t); }; r.onsuccess = () => ok(r.result); });
+    db.onversionchange = () => db.close(); const tx = db.transaction(['queue', 'meta', 'keys'], 'readwrite'), op = { n: '000001797000000.abcdef', id: 'tsk_00000000000000000001', did: 'make', at: 1, merged: 1, tries: 0, state: 'waiting', from: { id: 'tsk_00000000000000000001', type: 'task', title: 'Water the beans', space: 'me', data: {}, links: [], owner: 'acc_ada', version: 1 } };
+    tx.objectStore('queue').put(op, op.n); tx.objectStore('meta').put('acc_ada', 'account'); tx.objectStore('meta').put(who(), 'me'); tx.objectStore('keys').put([{ key: 'k', at: 1, do: 'draft', draft: { id: 'msg_1', text: 'Half a letter', to: [], cc: [], bcc: [], files: [], subject: '' } }], 'mail.post');
+    const { privateKey } = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']); db.transaction('keys', 'readwrite').objectStore('keys').put({ privateKey }, 'device'); (globalThis as unknown as { was: IDBDatabase }).was = db;
+  });
+  const next = await page(c); await next.evaluate(() => it.data.open()); assert.deepEqual(await next.evaluate(async () => [it.data.me.value?.name, it.data.waiting.value, (await it.data.kept.get<{ draft: { text: string } }[]>('mail.post'))![0]!.draft.text, (await it.data.kept.get<{ privateKey: CryptoKey }>('device'))!.privateKey.extractable]), ['Ada', 1, 'Half a letter', false]);
+  assert.match(await p.evaluate(() => { try { (globalThis as unknown as { was: IDBDatabase }).was.transaction('queue'); return ''; } catch (e) { return (e as Error).name; } }), /InvalidState/);
+  // a version newer than this one: it's left as it is
+  await next.evaluate(async () => { const { SHAPE } = it.client; await new Promise((ok) => { const r = indexedDB.open('inflite2', SHAPE + 1); r.onsuccess = () => { r.result.close(); ok(null); }; }); }); const old = await page(c); assert.equal(await old.evaluate(() => it.data.lasting), false);
+  assert.equal(await old.evaluate(() => new Promise<number>((ok) => { const r = indexedDB.open('inflite2'); r.onsuccess = () => { const q = r.result.transaction('queue').objectStore('queue').count(); q.onsuccess = () => { r.result.close(); ok(q.result); }; }; })), 1); await c.close();
+});
+
+const letter = { id: 'msg_abcdefgh1', from: '', to: [{ name: 'Tom', address: 'tom@reyes.example' }], cc: [], bcc: [], subject: 'Lunch', html: '<p>All of my words</p>', text: 'All of my words', files: [] };
+const waiting = (p: Page) => p.evaluate(async () => (await it.data.kept.get<{ do: string }[]>('mail.post') ?? []).map((j) => j.do)), who = { account: 'acc_ada' };
+test('a message is kept until InFlite has it: the page can go while it’s being sent, and it goes once', { timeout: 30_000 }, async () => {
+  let holds = true; const sent: string[] = [], c = await open((path, body, key) => path === 'GET /v2/me' ? { ...who } : path.startsWith('POST /v2/mail') ? holds ? null : (sent.push(`${key} ${body}`), { id: letter.id, leaves: '2026-12-22T09:00:00.000Z' }) : { ok: true }), p = await page(c); await signIn(p);
+  await p.evaluate((d) => it.post.keepDraft(d as never), letter); await p.evaluate((d) => { void it.post.send(d as never).catch(() => {}); }, letter); await p.waitForRequest('**/v2/mail/**').catch(() => {}); const [first] = await p.evaluate(async () => (await it.data.kept.get<{ do: string; key: string }[]>('mail.post'))!.map((j) => [j.do, j.key])); assert.equal(first![0], 'send');
+  holds = false; await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => { void it.data.open(); }); await p.waitForFunction(() => it.data.me.value && it.data.online.value); await p.waitForFunction(async () => !(await it.data.kept.get<unknown[]>('mail.post'))?.length); await p.waitForTimeout(200);
+  assert.equal(sent.length, 1); assert.ok(sent[0]!.startsWith(first![1]!), 'with the key it had the first time'); await c.close();
+});
+test('a message that’s refused is one draft again, and is said once, to whoever’s writing it', { timeout: 30_000 }, async () => {
+  const saved: string[] = [], c = await open((path) => { if (/draft/.test(path)) saved.push(path); return path.startsWith('POST /v2/mail') && !/draft/.test(path) ? { error: { code: 'bad_request', message: 'Add someone to send it to.', field: 'to' } } : { ok: true }; }), p = await page(c); await signIn(p); await p.evaluate((d) => it.post.keepDraft(d as never), letter);
+  const [why, field] = await p.evaluate((d) => it.post.send(d as never).then(() => ['sent'], (e) => [(e as Error).message, (e as { field: string }).field]), letter); assert.deepEqual([why, field], ['Add someone to send it to.', 'to']); const said = await p.evaluate(() => document.body.innerText); assert.doesNotMatch(said, /wasn’t sent/);
+  await p.waitForFunction(() => !it.post.post.value.length); assert.equal(saved.length, 1, 'and InFlite has it as a draft'); await c.close();
+});
+test('with no connection it waits, can be taken back, and is written down all the while', { timeout: 30_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); await p.evaluate((d) => it.post.send(d as never), letter); assert.deepEqual(await waiting(p), ['send']); assert.deepEqual(await p.evaluate(() => it.post.post.value.map((j) => 'now' in j)), [false]);
+  await p.evaluate((d) => it.post.hold(d as never), letter); assert.deepEqual(await waiting(p), ['draft']); assert.equal(await p.evaluate(() => it.data.unsent()), 1); await c.close();
+});
+test('signing out asks first about anything that would be lost: a change that was refused, and a message still to go', { timeout: 30_000 }, async () => {
+  let there = true; const c = await open((path) => path === 'POST /v2/items' ? { error: { code: 'not_allowed', message: 'You can look at this space, but not change it.' } } : path.startsWith('POST /v2/mail') ? 'gone' : path === 'POST /v2/signout' ? (there = false, { ok: true }) : { ok: true, spaces: [] }), p = await page(c); await signIn(p);
+  await p.evaluate(() => { it.data.items.make({ type: 'document', title: 'Two hours', space: 'spc_club', data: { kind: 'note', body: '<p>All mine</p>' } }); }); await p.waitForFunction(() => it.data.problems.value.length === 1); assert.equal(await p.evaluate(() => it.data.waiting.value), 0); assert.equal(await p.evaluate(() => it.session.signOut()), 1);
+  await p.evaluate((d) => it.post.send(d as never), letter); assert.equal(await p.evaluate(() => it.session.signOut()), 2); assert.ok(there); assert.equal((await kept(p)).length, 1); assert.equal((await waiting(p)).length, 1);
+  await p.evaluate(() => it.session.signOut(true)); assert.ok(!there); assert.deepEqual(await kept(p), []); await c.close();
+});

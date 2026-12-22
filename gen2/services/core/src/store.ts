@@ -1,6 +1,7 @@
 // The one way anything is written. A write is the row as it was and as it will be; `commit` puts any number of them in one
 // batch with their place in the space's history, their links, their words, the journal and what a connector must be told,
-// so all of it happens or none does. If a row has moved on since it was read, none does.
+// so all of it happens or none does. If a row has moved on since it was read, or would belong to someone who isn't in its
+// space, none does.
 import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import type { Ctx } from './env.ts';
@@ -21,7 +22,7 @@ export interface Row {
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
 export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string }
-export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
+export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number };
 
 /* ---- reading ---- */
@@ -111,7 +112,7 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   const count = new Map<string, number>(), place = (space: string) => { const n = (count.get(space) ?? 0) + 1; count.set(space, n); return n; };
   const left: { space: string; item: string; nth: number }[] = [], nth = writes.map(({ was, now }) => { if (was && was.space !== now.space) left.push({ space: was.space, item: was.id, nth: place(was.space) }); return place(now.space); });
   const all: D1PreparedStatement[] = [], run = (sql: string, ...v: unknown[]) => { all.push(db.prepare(sql).bind(...v)); };
-  run('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM json_each(?1) w LEFT JOIN items i ON i.id = json_extract(w.value, \'$[0]\') WHERE coalesce(i.version, 0) <> json_extract(w.value, \'$[1]\'))', JSON.stringify(writes.map((w) => [w.now.id, w.was?.version ?? 0])));
+  run('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM json_each(?1) w LEFT JOIN items i ON i.id = json_extract(w.value, \'$[0]\') WHERE coalesce(i.version, 0) <> json_extract(w.value, \'$[1]\') OR i.owner <> json_extract(w.value, \'$[2]\') OR NOT EXISTS (SELECT 1 FROM members m WHERE m.space = json_extract(w.value, \'$[3]\') AND m.account = json_extract(w.value, \'$[4]\') UNION ALL SELECT 1 WHERE json_extract(w.value, \'$[3]\') IS NULL))', JSON.stringify(writes.map((w) => [w.now.id, w.was?.version ?? 0, w.was?.owner ?? null, w.now.deleted === null && isShared(w.now.space) ? w.now.space : null, w.now.owner])));
   run('INSERT INTO spaces_seq (space, seq) SELECT json_extract(w.value, \'$[0]\'), json_extract(w.value, \'$[1]\') FROM json_each(?1) w WHERE true ON CONFLICT (space) DO UPDATE SET seq = seq + excluded.seq RETURNING space, seq', JSON.stringify([...count]));
   const rows = writes.map(({ now: r }, i) => ({ json: nest({ ...r, back: count.get(r.space)! - nth[i]! }, { links: r.links, data: r.data, because: r.because }) }));
   const cols = COLS.map((c) => c === 'seq' ? `(SELECT s.seq FROM spaces_seq s WHERE s.space = ${DUE}'$.space')) - ${DUE}'$.back')` : `${DUE}'$.${c}')`).join(', ');
@@ -207,6 +208,8 @@ async function put(c: Ctx, writes: Write[], also: D1PreparedStatement[] = []): P
 const READONLY = 'This comes from somewhere that doesn’t take changes. Change it there.';
 
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
+/** The row a new item would be, checked as it will be when it's made. */
+export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
 async function drafted(c: Ctx, input: Sent, x: Extra): Promise<Row> {
   if (!mayWrite(c.actor, input.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const id = input.id ?? newId(prefixOf(input.type)), space = spaceOf(c.actor, input.space ?? 'me'), given = { ...(input.data as Record<string, unknown>) };
@@ -215,7 +218,9 @@ async function drafted(c: Ctx, input: Sent, x: Extra): Promise<Row> {
   if (!x.file && STORED.some((k) => given[k] !== undefined)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   if (input.sealed && given.sealed === undefined) throw new Refused('bad_request', 'A sealed note has to be locked on your device first.', { field: 'data.sealed' });
   if (given.poll) given.poll = votesOnly(given.poll as Poll, null);
-  const r = settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify([...(input.links ?? []), ...(x.links ?? [])].slice(0, 200)), data: JSON.stringify(given) });
+  // (made and ticked before it was ever sent: it comes round again just the same)
+  if (input.type === 'task') rolled(given as ItemData['task'], c);
+  const r = laid(c, { ...input, links: [...(input.links ?? []), ...(x.links ?? [])].slice(0, 200), data: given } as Sent, id, space);
   r.source = x.source ?? (c.actor.gen1 && gen1For(r)) ?? 'inflite'; if (!r.source) r.source = 'inflite'; r.ref = x.ref ?? null; r.chip = x.chip ?? null;
   return r;
 }
@@ -229,7 +234,7 @@ export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promis
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
-        if (old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
+        if (x.fresh || old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
         out.push({ item: toItem(old, c.actor), row: old, journal: await lastEntry(c.env.DB, old.id) ?? newId('jrn') }); continue;
       }
       const now = await drafted(c, input as Sent, x), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
@@ -285,24 +290,35 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (contentOf(now) === contentOf(was)) return { item: toItem(was, c.actor), row: was, journal: await lastEntry(c.env.DB, id) ?? newId('jrn') };
   return write(c, was, now, because, again ? `Finished “${was.title}”, which comes round again` : undefined);
 }
+/** Something goes only where its owner is, so that it's never in a place they can't see: to anywhere else, a copy goes instead. */
+async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<void> {
+  if (now.owner === now.space || (isShared(now.space) && await c.env.DB.prepare('SELECT 1 FROM members WHERE space = ?1 AND account = ?2').bind(now.space, now.owner).first())) return;
+  const who = await c.env.DB.prepare('SELECT name FROM members WHERE account = ?1 ORDER BY space = ?2 DESC LIMIT 1').bind(now.owner, was.space).first<string>('name'), place = await spaceName(c, back ? now.space : was.space);
+  throw new Refused('cannot', back ? `${who ?? 'Whoever'} added this, and isn’t in ${place} any more, so it can’t go back there.` : `Only ${who ?? 'whoever added it'} can take this out of ${place}. Make a copy instead.`, { field: 'space' });
+}
 /** The end of every change to one item: what it's called, what its source is told, and what sealing takes away. */
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
   const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
+  if (now.space !== was.space) await staysWith(c, was, now, undoes !== null);
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = [];
   const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');
+  // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
+  const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
-  if (sealing) { Object.assign(entry, { before: null, why: null }); also.push(...forget(c.env.DB, now)); }
+  if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
   writes.unshift({ was, now, entry, push: push && !away });
   await put(c, writes, also); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
+/** Which of someone's account keys a sealed note takes: it says so itself (packages/crypto/docs/keys.md). 0 for one that doesn't. */
+const keyOf = (r: Row) => { try { const b = atob((dataOf<'document'>(r).sealed ?? '').slice(0, 8).replaceAll('-', '+').replaceAll('_', '/')); return b.charCodeAt(0) === 1 && b.length === 6 ? new DataView(Uint8Array.from(b, (x) => x.charCodeAt(0)).buffer).getUint32(1) : 0; } catch { return 0; } };
 /** Sealing leaves nothing readable behind: not in the history, not in a plan, not in an answer kept in case it's asked for twice. */
 const forget = (db: D1Database, r: Row) => [
   db.prepare('UPDATE journal SET before = NULL, after = NULL, why = NULL, say = \'Changed a note that’s sealed now\' WHERE item = ?1 AND version < ?2').bind(r.id, r.version),
-  db.prepare('DELETE FROM plans WHERE account = ?1 AND (instr(results, ?2) OR instr(steps, ?2))').bind(r.owner, r.id),
-  db.prepare('DELETE FROM once WHERE account = ?1 AND instr(reply, ?2)').bind(r.owner, r.id),
+  // (whoever else wrote in it while it was shared has answers and plans of their own that name it)
+  db.prepare('DELETE FROM plans WHERE instr(results, ?1) OR instr(steps, ?1)').bind(r.id), db.prepare('DELETE FROM once WHERE instr(reply, ?1)').bind(r.id),
 ];
 export async function remove(c: Ctx, id: string, version: number, because: Why = {}): Promise<Done> {
   const was = await editable(c, id, version); if (was.readonly) throw new Refused('cannot', READONLY);

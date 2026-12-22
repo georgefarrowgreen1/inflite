@@ -44,6 +44,12 @@ export function freeOf(days: View[], s: Pick<Span, 'first' | 'last'>): Free {
 export const weekName = (from: string, today: string) => { const to = addDays(from, 6); return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dateName(from, today)} to ${dateName(to, today)}`; };
 /** Today's lines either side of now. What's still to do is never behind us, whatever the time. */
 export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' && !m.past); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
+/** What's on now, or else next, from the day someone's looking at: something with a time that day or the next, or else whatever
+ *  comes first. A day that isn't today begins with its first. `counts`: the lines that could be it. */
+export function nextOf(days: View[], focus: string, today: string, now: number, counts: (m: Moment) => boolean): Moment | undefined {
+  const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed', own = from.find((d) => d.date === focus)?.all ?? [];
+  return own.find(timed) ?? (focus === today ? from.find((d) => d.date === addDays(focus, 1))?.all.find(timed) : undefined) ?? own[0] ?? from.flatMap((d) => d.all)[0];
+}
 /** Six hours that say how a day will be: every other one from now, or from morning to night on any other day. */
 export function strip(hours: Hour[], now: number, today: boolean): { time: string; temp: number; rain: boolean; label: string }[] {
   const some = hours.filter((h) => { const n = Number(h.time.slice(0, 2)); return today ? n % 2 === 0 && Date.parse(h.at) + 2 * 36e5 > now : n >= 7 && n % 3 === 1; });

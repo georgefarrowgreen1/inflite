@@ -12,7 +12,7 @@ export interface Door {
   token?(bad?: string): Promise<string>;
   say(line: string): void;
   /** a message this mailbox gave, handed to mail */
-  mail(raw: Uint8Array, at: { uid: string; seen: boolean }): Promise<void>;
+  mail(raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }): Promise<void>;
   /** the mailbox server it has just opened, whose word on who sent a message mail believes */
   reads(host: string): void;
 }

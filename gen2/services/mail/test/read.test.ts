@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { eml, proved, world } from './fakes.ts';
 import { keyOf } from '../src/env.ts';
 import { coded, flat, printable, write, type Letter as Out } from '../src/mime.ts';
-import { proof, read } from '../src/read.ts';
+import { lean, proof, read } from '../src/read.ts';
 import { unpack } from '../src/tnef.ts';
 
 const enc = new TextEncoder(), now = Date.parse('2026-12-21T12:00:00Z'), { env } = world(), bytes = (s: string) => enc.encode(s.replace(/\r?\n/g, '\r\n'));
@@ -83,6 +83,13 @@ test('huge headers, very deep nesting and thousands of people never stop it', as
   const l = await take(eml({ 'X-Long': `${'x'.repeat(70)}\n `.repeat(3000).trimEnd(), Subject: 'S'.repeat(5000), References: Array.from({ length: 3000 }, (_, i) => `<r${i}@lane.example>`).join('\n '), To: Array.from({ length: 2000 }, (_, i) => `p${i}@lane.example`).join(',\n ') })); assert.ok(l.subject.length <= 998 && l.refs.length <= 50); assert.match(l.subject, /^S+$/); assert.ok(l.to.length === 50 && l.to[0]!.address === 'p0@lane.example'); assert.equal(l.text.trim(), 'Hello there.'); assert.equal(l.from.address, 'maya@lane.example');
   let deep = 'Content-Type: text/plain\n\nbottom'; for (let i = 0; i < 120; i++) deep = `Content-Type: multipart/mixed; boundary="b${i}"\n\n--b${i}\n${deep}\n--b${i}--`; await take(`From: a@lane.example\nSubject: Deep\n${deep}`);
 });
+test('a very big message has its words cut, never its files', async () => {
+  const MB = 1048576, file = Buffer.alloc(6 * MB, 'one,two\r\n--not a mark\r\n'), big = '<p>hello</p>\r\n'.repeat(MB / 2), part = (h: string, b: string) => `--m\r\n${h}\r\n\r\n${b}\r\n`, head = 'From: a@lane.example\r\nSubject: Big\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed;\r\n boundary="m"\r\n\r\n';
+  const raw = Buffer.concat([Buffer.from(head + part('Content-Type: text/plain', 'Dear Ada')), Buffer.from(part('Content-Type: multipart/alternative; boundary=n', `--n\r\nContent-Type: text/html\r\n\r\n${big}\r\n--n--`)), Buffer.from('--m\r\nContent-Type: text/csv\r\nContent-Disposition: attachment; filename=a.csv\r\n\r\n'), file, Buffer.from(`\r\n${part('Content-Type: text/plain', 'More words')}--m--\r\n`)]);
+  const l = await take(new Uint8Array(raw)); assert.match(l.text, /^Dear Ada/); assert.ok(l.html.length > 2 * MB && l.html.length < 3.1 * MB, `${l.html.length}`); assert.deepEqual([l.files.length, l.files[0]!.name, Buffer.compare(l.files[0]!.bytes, file)], [1, 'a.csv', 0]);
+  const plain = Buffer.concat([Buffer.from(head + part('Content-Type: text/plain', 'Hi')), Buffer.from('--m\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n'), Buffer.alloc(8 * MB, `${'QUJD'.repeat(19)}\r\n`), Buffer.from('\r\n--m--\r\n')]); assert.equal(lean(plain), plain, 'nothing to cut, nothing copied');
+  for (const odd of ['--m\r\n', '--m--\r\n', '\n', '--', 'a', '--m\r\n\r\nx\r\n', 'Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\n']) { const t = process.cpuUsage(), out = lean(Buffer.concat([Buffer.from(head), Buffer.alloc(7 * MB, odd)])); assert.ok(out.length <= 7 * MB + 1000); assert.ok(process.cpuUsage(t).user < 3e6, odd); }
+});
 test('every awkward message there is can be read and kept, with nothing in it that could run', async () => {
   const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const files = ['generated', 'mail-parser', 'postal-mime'].flatMap((d) => readdirSync(`${folder}/${d}`, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !/\.txt$/.test(f.name)).map((f) => `${f.parentPath}/${f.name}`)); assert.ok(files.length > 300);
   for (const f of files) assert.equal(await w.deliver(readFileSync(f), 'ada@me.inflite.ai', 'x@lane.example', now), null, f);
@@ -99,4 +106,8 @@ test('only the server that took it in is believed about who sent it', () => {
   assert.equal(say(['mx.cloudflare.net; dmarc=fail header.from=bank.example policy.dmarc=none', proved('bank.example')]), 'false', 'the real one says no; the pretend one under it says yes'); assert.equal(say([proved('other.example')]), 'unknown', 'proved, but as someone else'); assert.equal(say([proved('bank.example')], null), 'unknown', 'a server that isn’t known');
   assert.equal(say([proved('evil-cloudflare.net')].map((r) => r.replace('mx.cloudflare.net', 'mx.evilcloudflare.net'))), 'unknown'); assert.equal(say([proved('example')], 'cloudflare', 'x@bank.example'), 'proved');
   assert.equal(say(['mx.google.com; dkim=pass header.i=@bank.example; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=bank.example'], 'imap.gmail.com'), 'proved'); assert.equal(say(['mx.google.com; dmarc=pass header.from=bank.example'], 'gmail.googleapis.com'), 'proved', 'read by its API, not IMAP'); assert.equal(say(['spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=bank.example; dkim=pass; dmarc=pass action=none header.from=bank.example;compauth=pass reason=100'], 'outlook.office365.com'), 'proved');
+  const pretend = (id: string) => `${id}; dmarc=pass header.from=bank.example`;
+  assert.equal(say([pretend('imap.small.example')], 'imap.small.example'), 'unknown', 'a server not known to write one'); assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom=x@other.example; dkim=none', pretend('mx.google.com')], 'imap.gmail.com'), 'unknown', 'only the first is its own'); assert.equal(say(['mx.cloudflare.net; dkim=none; spf=pass smtp.mailfrom=x@other.example', pretend('mx.cloudflare.net')]), 'unknown');
+  assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom="x; dmarc=pass header.from=bank.example"@other.example; dmarc=none header.from=bank.example'], 'imap.gmail.com'), 'unknown', 'an address that reads like a result'); assert.equal(say(['mx.google.com; spf=pass smtp.mailfrom="x; dmarc=pass header.from=bank.example;"@other.example'], 'imap.gmail.com'), 'unknown');
+  const apple = ['bimi.icloud.com; bimi=none', 'dmarc.icloud.com; dmarc=pass header.from=bank.example', 'dkim-verifier.icloud.com; dkim=pass', 'spf.icloud.com; spf=pass']; assert.equal(say(apple, 'imap.mail.me.com'), 'proved', 'Apple writes one for each'); assert.equal(say(['dmarc.icloud.com; dmarc=none header.from=bank.example', ...apple], 'imap.mail.me.com'), 'unknown'); assert.equal(say(['mx.other.example; spf=pass', ...apple], 'imap.mail.me.com'), 'unknown');
 });

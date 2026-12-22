@@ -124,12 +124,12 @@ export const handlers: Handlers<'mail', Env> = {
   'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
 
   'mail.ingest': async (c) => {
-    const { mailbox, uid, seen } = c.query, box = await c.env.DB.prepare('SELECT address, host, state FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, mailbox).first<{ address: string; host: string | null; state: string }>();
+    const { mailbox, uid, seen, sent } = c.query, box = await c.env.DB.prepare('SELECT address, host, state FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, mailbox).first<{ address: string; host: string | null; state: string }>();
     // (what's still on its way from a mailbox that's been disconnected isn't wanted any more)
     if (box?.state !== 'on') { await c.raw?.cancel().catch(() => {}); throw new Refused('not_found', 'That mailbox isn’t connected.'); }
     const had = await c.env.DB.prepare('SELECT id, thread FROM messages WHERE account = ?1 AND mailbox = ?2 AND uid = ?3').bind(c.mine, mailbox, uid).first<{ id: string; thread: string }>(); if (had) { await c.raw?.cancel().catch(() => {}); return { id: had.thread, fresh: false }; }
     const raw = await bytesOf(c.raw, CONNECTED); if (!raw) throw new Refused('too_big', TOO_BIG); if (!raw.length) throw new Refused('bad_request');
-    const r = await arrive(c.env, { account: c.mine, id: newId('msg'), raw, mailbox, uid, seen, envelope: '', host: box.host || box.address || null, zone: await known(c.env, c.actor), now: +c.now });
+    const r = await arrive(c.env, { account: c.mine, id: newId('msg'), raw, mailbox, uid, seen, sent, envelope: '', host: box.host || box.address || null, zone: await known(c.env, c.actor), now: +c.now });
     if (r.fresh) c.touch(c.mine, 'mail'); if (r.tell) c.tell(r.tell); return { id: r.thread, fresh: r.fresh };
   },
   'mail.out': async (c) => new Response(await sending.out(c.env, c.mine, c.params.id, +c.now) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store' } }),

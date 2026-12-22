@@ -10,7 +10,8 @@ import { findAll, toItem, type Row } from '../store.ts';
 import { typesFor, visible } from '../spaces.ts';
 import { onceEach } from './fitness.ts';
 import { cap, clip, count, dayName, firstLine, km, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
-import { forecast, homeOf, outdoors, strip, type Forecast } from './weather.ts';
+import { owedAfter, type Payer } from './shares.ts';
+import { atNow, forecast, homeOf, outdoors, strip, type Forecast } from './weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, happens, instantOn, nextBirthday, nextDay, shortOf, timeAt, touches, windowOf, zoneOr, type Once, type Repeat, type Short, type Window } from './when.ts';
 
 type Core = Handlers<'core', Env>; type Answer = AnswerOf<'day.get'>; type View = Answer['days'][number]; type Missing = Answer['missing'][number];
@@ -131,18 +132,19 @@ function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | 
   const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day) : note || (on && !timed ? 'Due today' : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
   return { ...b, ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), past: false, actions };
 }
-/** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. */
-export function paidPatch(i: ItemOf<'money'>, due: string, when: number, how: Short): Record<string, unknown> {
-  const p = i.data.repeat, base2 = i.data.due ?? due; if (!p) return { paid: iso(when) };
+/** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. Either way,
+ *  what the others owe `by` for a shared one is put down. */
+export function paidPatch(i: ItemOf<'money'>, due: string, when: number, how: Short, by: Payer): Record<string, unknown> {
+  const p = i.data.repeat, base2 = i.data.due ?? due, owed = owedAfter(i.data, by); if (!p) return { paid: iso(when), ...owed };
   let gone = 1; if (p.count) for (let d: string | null = base2; d && d < due; d = nextDay(p, base2, d, how)) gone++;
-  const next = p.count && p.count <= gone ? null : nextDay({ ...p, count: undefined }, base2, due, how); if (!next) return { paid: iso(when) };
+  const next = p.count && p.count <= gone ? null : nextDay({ ...p, count: undefined }, base2, due, how); if (!next) return { paid: iso(when), ...owed };
   // (moved on to a short month, a bill for the 31st still means the 31st)
-  return { due: next, paid: null, ...(p.every === 'month' || p.every === 'year' || p.count ? { repeat: { ...p, ...(p.every === 'month' || p.every === 'year' ? { day: p.day ?? Number(base2.slice(8)) } : {}), ...(p.count ? { count: p.count - gone } : {}) } } : {}) };
+  return { due: next, paid: null, ...owed, ...(p.every === 'month' || p.every === 'year' || p.count ? { repeat: { ...p, ...(p.every === 'month' || p.every === 'year' ? { day: p.day ?? Number(base2.slice(8)) } : {}), ...(p.count ? { count: p.count - gone } : {}) } } : {}) };
 }
 /** Marking it paid, from wherever it's listed. */
 /** One found in mail can't be edited, but that it's paid is ours to say (OURS in ../store.ts). A repeat is paid by moving its day on, which isn't. */
 export const payable = (r: Pick<Row, 'readonly'>, i: ItemOf<'money'>) => !r.readonly || !i.data.repeat;
-export const payAction = (i: ItemOf<'money'>, due: string, when: number, how: Short): Action => patch(i, 'pay', 'Mark paid', paidPatch(i, due, when, how));
+export const payAction = (i: ItemOf<'money'>, due: string, when: number, how: Short, by: Payer): Action => patch(i, 'pay', 'Mark paid', paidPatch(i, due, when, how, by));
 function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment | null {
   const d = i.data, title = d.amount && !i.title.includes(money(d.amount, d.currency)) ? `${i.title}, ${money(d.amount, d.currency)}` : i.title, b = base(r, i, look, day, false), paidOn = d.paid ? dayAt(look.zone, at(d.paid)) : undefined;
   if (paidOn === day && d.kind === 'bill') return { ...b, slot: 'all-day', title, detail: 'Paid', past: true };
@@ -153,7 +155,7 @@ function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment 
   }
   // On its day; and today, if it's due tomorrow or up to a fortnight late. (Past that it was paid some other way, or never will be.)
   const now = day === look.today, late = due < day; if (day < look.today || !(due === day || (now && due === addDays(day, 1)) || (now && late && daysFrom(due, day) <= 14))) return repeatsOn(i, due, day, r) ? { ...b, slot: 'all-day', title, detail: 'Due today', past: day < look.today } : null;
-  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r))] : [])] };
+  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r), { who: look.actor.account, on: look.today })] : [])] };
 }
 /** Further on, a repeating bill is still worth seeing on its days. */
 const repeatsOn = (i: ItemOf<'money'>, due: string, day: string, r: Row) => !!i.data.repeat && day > due && nextDay(i.data.repeat, i.data.due!, addDays(day, -1), shortOf(r)) === day;
@@ -252,7 +254,7 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
 /** The weather at home, when home and the days are ones a forecast covers. */
 async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[]): Promise<{ label: string; forecast: Forecast } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { return { label: home.label, forecast: await forecast(env, home, now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  try { return { label: home.label, forecast: atNow(await forecast(env, home, now), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {

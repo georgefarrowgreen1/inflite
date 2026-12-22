@@ -44,6 +44,35 @@ test('a member of a shared space can be joined to a contact, and two accounts ne
   assert.equal((await c.ok(ada, 'people.join', { params: { id: maya.account }, body: { with: m.id } })).item.id, m.id); assert.deepEqual(await names(env), ['Mum’s friend', 'Tom']); assert.equal((await c.ok(ada, 'people.get', { params: { id: maya.account } })).person.title, 'Mum’s friend');
   await assert.rejects(c.ok(ada, 'people.join', { params: { id: m.id }, body: { with: tom.account } }), /own InFlite account/);
 });
+test('what someone else writes in a shared space never says which account one of your people has, or how to reach them as if you had', async () => {
+  for (const planted of [{ account: 'acc_toms_other' }, { account: tom.account }, { same: [tom.account] }, { same: ['acc_toms_other'] }]) for (const stays of [true, false]) {
+    const env = envWith(), c = core(env); await shared(env, 'spc_club', 'Ride club', [[ada, 'owner'], [tom, 'edit']]); const nan = await add(env, ada, person('Nan Green', { phones: ['07700 900123'] }));
+    await add(env, tom, { ...person('Nan Green', { ...planted, emails: ['nan.green@other.example'], notes: 'Lends money' }), space: 'spc_club' }); if (!stays) await env.DB.prepare('DELETE FROM members WHERE account = ?1').bind(tom.account).run();
+    const { people } = await c.ok(ada, 'people.list'), her = people.filter((p) => p.name === 'Nan Green'); assert.equal(her.length, 1); assert.equal(her[0]!.account, undefined); assert.equal(her[0]!.detail, '07700 900123');
+    const g = await c.ok(ada, 'people.get', { params: { id: nan.id } }); if (g.person.type !== 'person') throw new Error(); assert.deepEqual(g.person.data, { kind: 'person', emails: [], phones: ['07700 900123'] }); assert.deepEqual(g.elsewhere, [{ space: 'spc_club', emails: ['nan.green@other.example'], phones: [] }]);
+    assert.deepEqual(await names(env, ada, 'other.example'), ['Nan Green'], 'and she’s still found by it');
+  }
+});
+test('an account says whose it is: your own record, or the name it goes by in a space you share', async () => {
+  const env = envWith(), c = core(env); await shared(env, 'spc_club', 'Club', [[ada, 'owner'], [tom, 'edit'], [maya, 'edit']]); await add(env, ada, person('Zed Own', { account: 'acc_zed' })); await add(env, tom, { ...person('Maya Okafor', { account: maya.account }), space: 'spc_club' }); await add(env, ada, person('Nan Green', { account: 'acc_nan' }));
+  await add(env, tom, { ...person('Nan Green', { account: tom.account }), space: 'spc_club' }); const { people } = await c.ok(ada, 'people.list'), by = (n: string) => people.filter((p) => p.name === n).map((p) => [p.account, p.goesBy, p.shares]);
+  assert.deepEqual(by('Zed Own'), [['acc_zed', undefined, undefined]]); assert.deepEqual(by('Maya Okafor'), [[maya.account, 'Maya', ['spc_club']]]); assert.deepEqual(by('Tom'), [[tom.account, 'Tom', ['spc_club']]]); assert.deepEqual(by('Nan Green'), [['acc_nan', undefined, undefined]]);
+  // (even when someone gives their account her name, it's theirs and hers stays hers)
+  await env.DB.prepare("UPDATE members SET name = 'Nan Green' WHERE account = ?1").bind(tom.account).run(); const both = (await c.ok(ada, 'people.list')).people.filter((p) => p.name === 'Nan Green'); assert.deepEqual(both.map((p) => [p.account, p.goesBy]).sort(), [[tom.account, 'Nan Green'], ['acc_nan', undefined]].sort());
+});
+test('a name an account gives itself, or a record beside it, never makes it one of your people: you’re asked', async () => {
+  const env = envWith(), c = core(env); await shared(env, 'spc_club', 'Ride club', [[ada, 'owner'], [tom, 'edit']]); const nan = await add(env, ada, person('Nan Green', { phones: ['07700 900123'] })), called = (name: string) => env.DB.prepare('UPDATE members SET name = ?1 WHERE account = ?2').bind(name, tom.account).run(), hers = async () => (await c.ok(ada, 'people.list')).people.find((p) => p.id === nan.id)!, get = (id: string) => c.ok(ada, 'people.get', { params: { id } });
+  assert.equal((await get(nan.id)).like, undefined); await called('Nan Green'); const { people } = await c.ok(ada, 'people.list'); assert.deepEqual(people.map((p) => [p.name, p.account, p.goesBy, p.detail]).sort(), [['Nan Green', undefined, undefined, '07700 900123'], ['Nan Green', tom.account, 'Nan Green', undefined]].sort());
+  assert.deepEqual([(await get(nan.id)).like, (await get(tom.account)).like], [{ id: tom.account, name: 'Nan Green', goesBy: 'Nan Green', shares: ['spc_club'] }, { id: nan.id, name: 'Nan Green', goesBy: 'Nan Green', shares: ['spc_club'] }]);
+  // (nor with a name half hers, and a record written in the space that says so, by her name or through another with her address)
+  await called('Nan'); await add(env, tom, { ...person('Nan Green', { account: tom.account, emails: ['nan@other.example'] }), space: 'spc_club' }); await add(env, tom, { ...person('Nan Green', { emails: ['nan@other.example'], phones: ['07700 900123'] }), space: 'spc_club' }); assert.equal((await hers()).account, undefined);
+  await c.ok(ada, 'people.join', { params: { id: nan.id }, body: { with: tom.account } }); assert.deepEqual([(await hers()).account, (await hers()).goesBy, (await get(nan.id)).like], [tom.account, 'Nan', undefined], 'you’ve said so');
+});
+test('who’s who among your own people isn’t written in a shared space', async () => {
+  const env = envWith(), c = core(env); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); const theirs = await add(env, maya, { ...person('Edith Hill'), space: 'spc_home' }), mine = await add(env, ada, person('Nan'));
+  await c.ok(ada, 'people.join', { params: { id: theirs.id }, body: { with: mine.id } }); assert.doesNotMatch((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(theirs.id).first<string>('data'))!, /per_/); assert.deepEqual(await names(env), ['Maya', 'Nan']); assert.deepEqual(await names(env, maya), ['Ada', 'Edith Hill']);
+  const other = await add(env, maya, { ...person('E. Hill'), space: 'spc_home' }, {}, '2026-12-02T09:00:00Z'); await c.ok(maya, 'people.join', { params: { id: theirs.id }, body: { with: other.id } }); assert.deepEqual(await names(env, maya), ['Ada', 'Edith Hill']);
+});
 test('one person: what’s coming, what you share, what’s been', async () => {
   const env = envWith(), c = core(env); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); const m = await add(env, ada, person('Maya', { account: maya.account, birthday: `1986-${addDays(today, 3).slice(5)}` }));
   await add(env, ada, { type: 'event', title: 'Dinner', starts: soon(2, '19:00'), data: { people: [m.id] } }); await add(env, ada, { type: 'event', title: 'Choir', starts: soon(-13, '19:30'), data: { people: [m.id], repeat: { every: 'week' } } }); await add(env, ada, { type: 'event', title: 'Lunch', starts: soon(-5), data: { people: [m.id] } }); await add(env, ada, { type: 'activity', title: 'Sunday loop', starts: soon(-4), links: [m.id], data: { sport: 'ride', planned: false, distance: 48000 } });

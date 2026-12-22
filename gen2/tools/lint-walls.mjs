@@ -12,7 +12,7 @@ export const imports = {
   'packages/client': ['@inflite/contract', '@preact/signals'],
   'packages/ui': ['preact', 'preact/', '@preact/signals'],
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
-  'app': ['type @inflite/contract', '@inflite/client', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
+  'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   'services/core': all, 'services/mail': all, 'services/routes': all,

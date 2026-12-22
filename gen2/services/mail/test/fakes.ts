@@ -33,7 +33,7 @@ export function world(o: Partial<Env> = {}) {
     /** as Cloudflare's Email Routing hands it over; answers with why it was turned away, if it was */
     async deliver(raw: string | Uint8Array, to: string, from = 'sender@shop.example', now = Date.now()) { const b = typeof raw === 'string' ? enc.encode(raw.replace(/\r?\n/g, '\r\n')) : new Uint8Array(raw); let no: string | null = null; await incoming(env, { from, to, rawSize: b.length, raw: new Blob([b]).stream(), setReject: (w) => { no = w; } }, now); return no; },
     /** as live hands over a message from a connected mailbox */
-    async ingest(a: Actor, raw: string, mailbox: string, uid: string, seen = false) { const r = await t.raw({ ...a, via: 'connector' }, 'mail.ingest', { query: { mailbox, uid, seen: seen ? '1' : '0' }, raw: raw.replace(/\r?\n/g, '\r\n') }); return { status: r.status, body: await r.json() as { id: string; fresh: boolean }, after: JSON.parse(decodeURIComponent(r.headers.get('x-inflite-after') ?? '%7B%7D')) as { tell?: { title: string; body?: string }[] } }; },
+    async ingest(a: Actor, raw: string, mailbox: string, uid: string, seen = false, sent = false) { const r = await t.raw({ ...a, via: 'connector' }, 'mail.ingest', { query: { mailbox, uid, seen: seen ? '1' : '0', sent: sent ? '1' : '0' }, raw: raw.replace(/\r?\n/g, '\r\n') }); return { status: r.status, body: await r.json() as { id: string; fresh: boolean }, after: JSON.parse(decodeURIComponent(r.headers.get('x-inflite-after') ?? '%7B%7D')) as { tell?: { title: string; body?: string }[] } }; },
   };
 }
 export type World = ReturnType<typeof world>;

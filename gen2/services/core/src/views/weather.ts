@@ -36,9 +36,9 @@ const CODES: Record<number, [Sky, string]> = { 0: ['sun', 'Clear'], 1: ['sun', '
 /** Enough in an hour to get you wet. */
 const WET = .2;
 /** One sky for an hour: what falls in it decides, so that an hour marked dry never says rain. */
-function skyOf(code: number, wet: boolean, day: boolean, cloud?: number): [Sky, string] {
+function skyOf(code: number, wet: boolean, day: boolean, cloud?: number, temp = 5): [Sky, string] {
   let [sky, label] = CODES[code] ?? ['cloud', 'Cloudy']; const falls = sky === 'rain' || sky === 'snow' || sky === 'storm';
-  if (wet && !falls) [sky, label] = ['rain', 'Light rain']; else if (!wet && falls && sky !== 'storm') [sky, label] = (cloud ?? 100) < 70 ? ['part', 'Partly cloudy'] : ['cloud', 'Overcast'];
+  if (wet && !falls) [sky, label] = temp < .5 ? ['snow', 'Light snow'] : ['rain', 'Light rain']; else if (!wet && falls && sky !== 'storm') [sky, label] = (cloud ?? 100) < 70 ? ['part', 'Partly cloudy'] : ['cloud', 'Overcast'];
   return sky === 'sun' && !day ? ['moon', label] : [sky, label];
 }
 const what = (hours: Hour[]) => hours.some((h) => h.sky === 'snow') ? 'snow' : 'rain';
@@ -89,7 +89,7 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
     const t = num(s), temp = at(h, 'temperature_2m', i); if (t === null || temp === null) return [];
     const n = i + 1 < times.length ? i + 1 : i, mm = at(h, 'precipitation', n) ?? 0, rain = mm >= WET, chance = at(h, 'precipitation_probability', n), gust = at(h, 'wind_gusts_10m', i);
     // (the sky at the end of a wet hour, where the one at its start is still dry, says better what falls)
-    const code = at(h, 'weather_code', i) ?? 3, next = at(h, 'weather_code', n) ?? code, [sky, label] = skyOf(rain && code < 51 ? next : code, rain, at(h, 'is_day', i) !== 0, at(h, 'cloud_cover', i) ?? undefined);
+    const code = at(h, 'weather_code', i) ?? 3, next = at(h, 'weather_code', n) ?? code, [sky, label] = skyOf(rain && code < 51 ? next : code, rain, at(h, 'is_day', i) !== 0, at(h, 'cloud_cover', i) ?? undefined, temp);
     return [{ time: timeAt(zone, t * 1000), at: iso(t * 1000), temp: tenth(temp), rain, mm: tenth(mm), ...(chance === null ? {} : { chance }), wind: Math.round(at(h, 'wind_speed_10m', i) ?? 0), ...opt('gust', gust), ...opt('dir', at(h, 'wind_direction_10m', i)), ...opt('feels', at(h, 'apparent_temperature', i), tenth), ...opt('uv', at(h, 'uv_index', i), tenth), sky, label }];
   });
   if (!hours.length) throw new Refused('source_down', 'The forecast isn’t answering. Try again in a few minutes.');
@@ -98,7 +98,7 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
     // (midday, so that a clock change can't put it on the day before)
     const date = dayAt(zone, t * 1000 + DAY / 2), mm = tenth(at(d, 'precipitation_sum', i) ?? 0), chance = at(d, 'precipitation_probability_max', i), up = at(d, 'sunrise', i), down = at(d, 'sunset', i), mine = hours.filter((x) => dayAt(zone, Date.parse(x.at)) === date);
     const waking = mine.filter((x) => x.time >= '06:00' && x.time < '22:00'), // (its glyph is of the hours its sentence is about, so that one never says rain and the other dry)
-      [sky] = skyOf(at(d, 'weather_code', i) ?? 3, waking.length > 8 ? waking.some((x) => x.rain) : mm >= 1, true);
+      wet = waking.filter((x) => x.rain), [of] = skyOf(at(d, 'weather_code', i) ?? 3, waking.length > 8 ? wet.length > 0 : mm >= 1, true), sky = wet.length && waking.length > 8 && of !== 'storm' ? what(wet) : of;
     return [{ date, high: tenth(high), low: tenth(low), mm, ...(chance === null ? {} : { chance }), wind: Math.round(at(d, 'wind_speed_10m_max', i) ?? 0), sky, ...(up ? { sunrise: iso(up * 1000) } : {}), ...(down ? { sunset: iso(down * 1000) } : {}), say: waking.length > 8 ? sayRain(waking, 'all day') : mm >= 1 ? `Some ${sky === 'snow' ? 'snow' : 'rain'}.` : 'Mostly dry.',
       ...opt('gust', at(d, 'wind_gusts_10m_max', i)), ...opt('dir', at(d, 'wind_direction_10m_dominant', i)), ...opt('uv', at(d, 'uv_index_max', i), tenth), ...opt('sun', at(d, 'sunshine_duration', i), (s) => Math.round(s / 60)) }];
   });
@@ -116,6 +116,15 @@ const cellOf = (spot: { lat: number; lon: number }) => { const cell = (v: number
 export function forecast(env: Env, spot: { lat: number; lon: number }, now = Date.now()): Promise<Forecast> {
   const { lat, lon } = cellOf(spot);
   return kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => shape(await ask(`${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`), now));
+}
+const FALLING = new Set<Sky>(['rain', 'snow', 'storm']);
+/** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
+ *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */
+export function atNow(f: Forecast, now: number): Forecast {
+  const h = hourAt(f, now); if (!h) return f; const quarter = f.soon.find((s) => { const t = Date.parse(s.at); return t <= now && now < t + 15 * MIN; }), label = h.rain && quarter && quarter.mm < .05 ? `${h.label} soon` : h.label;
+  if (Date.parse(h.at) > f.updated) return { ...f, now: { temp: h.temp, feels: h.feels ?? h.temp, wind: h.wind, sky: h.sky, label, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }) } };
+  const falls = FALLING.has(f.now.sky), top = h.rain && !falls ? { ...f.now, sky: h.sky, label } : f.now;
+  return { ...f, now: top, hours: f.hours.map((x) => x !== h ? x : { ...h, temp: top.temp, sky: top.sky, label: top.label, rain: h.rain || falls }) };
 }
 export const hourAt = (f: Forecast, when: number): Hour | null => f.hours.find((h) => { const t = Date.parse(h.at); return t <= when && when < t + HOUR; }) ?? null;
 /** The weather for an item's own time and place: at its place if it has one, at home if it hasn't. Null when it's not known. */
@@ -230,7 +239,7 @@ export const weatherViews = {
     // (nobody signed in, or no home yet: roughly where they're asking from, as the front door has it)
     if (!spot && c.place) { const near = (await find(c.env, c.place.split(',')[0]!, now).catch(() => []))[0]; if (near) spot = { lat: near.lat, lon: near.lon, label: near.label }; }
     if (!spot) throw new Refused('cannot', 'Choose a place to see its weather.', { field: 'place' });
-    const [f, w, sure, breathe, shore] = await Promise.all([forecast(c.env, spot, now), warnings(c.env, spot, now), beside(c, models(c.env, spot, now)), beside(c, air(c.env, spot, now)), beside(c, sea(c.env, spot, now))]);
+    const [f, w, sure, breathe, shore] = await Promise.all([forecast(c.env, spot, now).then((x) => atNow(x, now)), warnings(c.env, spot, now), beside(c, models(c.env, spot, now)), beside(c, air(c.env, spot, now)), beside(c, sea(c.env, spot, now))]);
     const today = dayAt(f.zone, now), ahead = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), rest = ahead.filter((h, i) => dayAt(f.zone, Date.parse(h.at)) === today || i < 6);
     return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(rest, false, q), why: why(f), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + 15 * MIN > now).slice(0, 16),
       days: f.days.filter((d) => d.date >= today).map((d) => sure?.[d.date] ? { ...d, sure: sure[d.date] } : d), air: breathe ?? null, sea: shore ?? null, missing: ([['models', sure], ['air', breathe], ['sea', shore]] as const).flatMap(([k, v]) => v === undefined ? [k] : []), ...w, updated: iso(f.updated), credit: CREDIT };
@@ -241,7 +250,7 @@ export const weatherViews = {
     for (const r of results) { const d = JSON.parse(r.data) as ItemData['place']; all.push({ id: r.id, label: r.title, lat: d.lat, lon: d.lon }); }
     for (const s of await firsts(c.env, c.actor, now).catch(() => [])) if (!same(s) && !all.some((x) => x.id && apart(x, s) < 2)) all.push(s);
     // (more than a screenful are named, but not each asked about)
-    const how = async (s: Spot, i: number) => { if (i >= 12) return null; const f = await beside(c, forecast(c.env, s, now), 4000); if (!f) return null; const d = f.days.find((x) => x.date === dayAt(f.zone, now)), h = hourAt(f, now); const at = !h || now - f.updated < 90 * MIN ? f.now : h; return d ? { temp: at.temp, sky: at.sky, label: at.label, high: d.high, low: d.low } : null; };
+    const how = async (s: Spot, i: number) => { if (i >= 12) return null; const f = await beside(c, forecast(c.env, s, now), 4000); if (!f) return null; const d = f.days.find((x) => x.date === dayAt(f.zone, now)), at = atNow(f, now).now; return d ? { temp: at.temp, sky: at.sky, label: at.label, high: d.high, low: d.low } : null; };
     return { places: await Promise.all(all.map(async (s, i) => ({ ...s, now: await how(s, i) }))) };
   },
   'weather.find': async (c: Context<'weather.find', Env>) => ({ places: await find(c.env, c.query.q, +c.now) }),

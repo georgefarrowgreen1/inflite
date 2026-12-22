@@ -58,6 +58,10 @@ test('someone else’s words stay words, and only a web address is a way out', (
 test('a file is shown when it’s safe to, and named for what it is', () => {
   assert.deepEqual(['image/png', 'application/pdf', 'text/plain; charset=utf-8', 'audio/mpeg', 'video/mp4', 'image/svg+xml', 'text/html', undefined].map(f.showsAs), ['picture', 'pages', 'pages', 'sound', 'film', null, null, null]); assert.deepEqual([f.sortOf('application/zip', 'Plans.zip'), f.sortOf('', 'Notes'), f.sortOf('image/heic', 'x')], ['ZIP file', 'File', 'Picture']);
 });
+test('a shared bill is never marked paid without what the others owe', () => {
+  const bill = item({ type: 'money', data: { kind: 'bill', amount: -1000, currency: 'GBP', split: ['acc_m', 'acc_t'] } }), owed = [{ who: 'acc_t', to: 'acc_m', amount: 500, on: today }]; assert.deepEqual(f.actionsFor(bill, undefined, now), []);
+  assert.deepEqual((f.actionsFor(bill, undefined, now, () => ({ owed }))[0]!.body as { data: object }).data, { paid: new Date(now).toISOString(), owed }); assert.deepEqual((f.actionsFor({ ...bill, data: { ...bill.data, paid: '2026-12-20T10:00:00Z', owed } } as Item, undefined, now)[0]!.body as { data: object }).data, { paid: null, owed: null });
+});
 test('what can be done with it, and where to ask', () => {
   const task = item({ type: 'task', data: { due: '2026-12-19' } }); assert.equal(f.dayOf(task, a), today, 'what’s late is on today'); assert.equal(f.dayOf(item({ type: 'task', data: { due: '2026-12-26' } }), a), '2026-12-26'); assert.equal(f.dayOf(item({ type: 'place' }), a), null);
   assert.deepEqual(f.actionsFor(task, undefined, now)[0], { kind: 'done', label: 'Done', route: 'items.change', params: { id: 'itm_1' }, body: { version: 3, data: { done: '2026-12-21T13:05:00.000Z' } } }); assert.ok(ItemPatch.safeParse(f.actionsFor(task, undefined, now)[0]!.body).success);

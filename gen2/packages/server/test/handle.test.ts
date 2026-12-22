@@ -8,6 +8,11 @@ test('a write sent twice with one key happens once and answers the same', async 
   const other = await t.call(a, 'plans.dismiss', { params: { id: 'pln_2' }, key: 'k1' }); assert.equal(!other.ok && other.error.code, 'bad_request');
   assert.equal((await t.call(testActor({ account: 'acc_other' }), 'plans.dismiss', go)).ok, true); assert.equal(n, 2, 'another account’s key is its own');
 });
+test('a password typed to connect a service leaves no trace, and it’s still done once', async () => {
+  let n = 0; const d = await db(), t = tester('live', { 'connections.start': async () => { n++; return { state: 'on' }; } } as unknown as Handlers<'live', { DB: D1Database }>, { DB: d }), a = testActor({ fresh: true }), go = (password: string, key: string, id = 'imap') => t.call(a, 'connections.start', { params: { id }, body: { fields: { email: 'ada@post.example', password } }, key }), hashes = async () => (await d.prepare('SELECT hash FROM once ORDER BY key').all<{ hash: string }>()).results.map((r) => r.hash);
+  assert.equal((await go('one', 'k1')).ok, true); assert.equal((await go('two', 'k2')).ok, true); assert.equal(new Set(await hashes()).size, 1, 'the same, whatever was typed'); const again = await go('one', 'k1'); assert.equal(!again.ok && again.error.code, 'already_done'); assert.equal(n, 2);
+  const other = await go('one', 'k1', 'icloud'); assert.equal(!other.ok && other.error.code, 'bad_request');
+});
 test('a write that fails may be tried again with the same key', async () => {
   let n = 0; const t = tester('core', stub({ 'plans.dismiss': async () => { if (!n++) throw new Refused('busy'); return { ok: true }; } }), { DB: await db() }), go = { params: { id: 'pln_1' }, key: 'k1' };
   assert.equal((await t.call(testActor(), 'plans.dismiss', go)).ok, false); assert.equal((await t.call(testActor(), 'plans.dismiss', go)).ok, true);

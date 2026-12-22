@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'; import type { LockCode, NewWrap, Sealed } from '../src/index.ts'; import type { PrivateJwk } from '../src/pairs.ts';
 interface Vectors {
   ak: string; prf: string; prfSalt: string; ask: string; recovery: { code: string; hint: string; proof: string }; device: PrivateJwk; keys: { box: string; sign: string }; sealed: Sealed[];
-  wraps: Record<'passkey' | 'recovery' | 'device' | 'trusted', NewWrap>; note: { id: string; epoch: number; sealed: string; note: { title: string; body: string } }; opened: { text: string; sig: string }; words: { id: string; key: string; say: string };
+  wraps: Record<'passkey' | 'recovery' | 'device' | 'trusted', NewWrap>; note: { id: string; epoch: number; sealed: string; note: { title: string; body: string } }; opened: { text: string; sig: string }; words: { key: string; nonce: string; part: string; commit: string; say: string };
+  keyWords: { account: string; box: string; say: string }; was: { ak: string; sealed: Sealed }; renewal: { from: number; others: boolean; text: string };
   gen1: { password: string; argon2: { salt: string; vault: string }; pbkdf2: { salt: string; vault: string }; passkey: { vault: string } };
 }
 /** One of each format, made by another implementation (Python's cryptography, from docs/keys.md) with invented keys. */

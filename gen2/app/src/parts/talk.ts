@@ -14,7 +14,6 @@ export interface Air { id: string; chatId: string; kind: string; from: string; t
 export interface Outgoing { id: string; chatId: string; state: 'queued' | 'sending' | 'failed' }
 export interface KeyWarn { mine: boolean; friends: string[] }
 export interface SearchHit { token: string; chatId: string; title: string; sub: string; at: number }
-export interface WaitingChat { id: string; first: string; at: number; said: string; kind: 'invite' | 'ask' | 'question' | 'message' }
 export interface Msg {
   id: string; from: string; at: number; kind: 'text' | 'photo' | 'voice' | 'file' | 'viewonce' | 'card' | 'ask' | 'plan' | 'answer' | 'when' | 'system'; text?: string;
   flight?: { flying: boolean; sentAt: number | null; landsAt: number | null; lost: boolean; waiting: boolean; way: string | null; pigeon: string | null };

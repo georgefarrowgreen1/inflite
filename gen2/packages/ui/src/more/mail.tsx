@@ -1,10 +1,10 @@
 // What Mail needed: a letter in its own frame, plain words, a head for each message, and somewhere to write one.
-import type { ComponentChildren, Ref } from 'preact';
+import { Fragment, type ComponentChildren, type Ref } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Avatar, Source } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
-import { heightNow, safe, tidy, wordsOf } from './mail-html.ts';
+import { bare, heightNow, safe, tidy, wordsOf } from './mail-html.ts';
 
 type Kids = { children?: ComponentChildren };
 
@@ -25,9 +25,13 @@ export function LetterFrame({ html, images, label, children }: Kids & { html: st
   if (lost) return <>{children}</>;
   return <div class="i-mail-frame" data-ready={px > 0 || undefined}><iframe key={images ? 'all' : 'none'} ref={ref} title={label} src={`/frame/mail${images ? '?images=1' : ''}`} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" style={{ height: `${px || 160}px` }} /></div>;
 }
+/** Words with an address in them. On a short line an address breaks after its @ or before a dot, never inside a word. */
+export const Address = ({ children }: { children: string }) => <>{children.split(/(?<=@)|(?=\.\w)/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>)}</>;
+/** The words of a letter that has no look of its own, or null for one that's shown as it was sent. */
+export const wordsAlone = (html: string): string | null => bare(html) ? wordsOf(read(html)) : null;
 /** Who a message is from, to whom and when: its own heading, and what opens and shuts it. */
 export function LetterHead({ id, name, face = name, address, to, time, dateTime, end, open, onToggle, headRef, group, you }: { group?: boolean; /** yours: the colour you are everywhere */ you?: boolean; id: string; name: string; /** whose letter goes in the circle, when `name` is “You” */ face?: string; address?: string; to?: ComponentChildren; time: string; dateTime: string; end?: ComponentChildren; open?: boolean; onToggle?: () => void; headRef?: Ref<HTMLElement> }) {
-  return <header class="i-mail-head" ref={headRef} tabIndex={-1}><Avatar id={id} group={group} hue={you ? 'navy' : undefined} name={face.replace(/[\u2066-\u2069]/g, '')} /><div>{onToggle ? <h3><button type="button" class="i-mail-who" aria-expanded={open} onClick={onToggle}>{name}</button></h3> : <h3>{name}</h3>}{address && <p>{address}</p>}{to && <p>{to}</p>}</div><time dateTime={dateTime}>{time}</time>{end}</header>;
+  return <header class="i-mail-head" ref={headRef} tabIndex={-1}><Avatar id={id} group={group} hue={you ? 'navy' : undefined} name={face.replace(/[\u2066-\u2069]/g, '')} /><div>{onToggle ? <h3><button type="button" class="i-mail-who" aria-expanded={open} onClick={onToggle}>{name}</button></h3> : <h3>{name}</h3>}{address && <p><Address>{address}</Address></p>}{to && <p>{to}</p>}</div><time dateTime={dateTime}>{time}</time>{end}</header>;
 }
 /** One message among others. */
 export const Letter = ({ children }: Kids) => <section class="i-mail-letter">{children}</section>;
@@ -59,7 +63,7 @@ export function Tokens({ label, tokens, value, onInput, onAdd, onRemove, options
     <div class="i-in" onClick={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>{tokens.map((t) => <span class="i-mail-token" key={t.key} data-bad={t.bad || undefined} title={t.title}><span>{t.name}</span><button type="button" aria-label={`Take out ${t.name}`} onClick={() => { onRemove(t.key); input.current?.focus(); }}><Glyph name="close" /></button></span>)}
       <input id={id} ref={input} value={value} type="text" aria-labelledby={`${id}n`} inputMode="email" autoComplete="off" autoCapitalize="off" spellcheck={false} autoFocus={autoFocus} role="combobox" aria-autocomplete="list" aria-expanded={shown} aria-controls={`${id}l`} aria-activedescendant={shown ? `${id}o${now}` : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}e` : undefined}
         onInput={(e) => { const v = e.currentTarget.value; setOpen(true); setOn(0); if (/[,;\n]\s*\S*@|@\S+[,;\n]/.test(v)) onAdd(v); else onInput(v); }} onPaste={(e) => { const t = e.clipboardData?.getData('text/plain') ?? ''; if (/[,;\n<]/.test(t.trim())) { e.preventDefault(); onAdd(t); } }} onKeyDown={key} onBlur={add} />{end}</div>
-    <div class="i-pop i-mail-options" role="listbox" id={`${id}l`} aria-label={`${label}: people you know`} hidden={!shown}>{options.map((o, i) => <div key={o.key} id={`${id}o${i}`} role="option" aria-selected={i === now} onPointerDown={(e) => { e.preventDefault(); }} onClick={() => pick(o.key)}><b>{o.name}</b>{o.detail && <span>{o.detail}</span>}</div>)}</div>
+    <div class="i-pop i-mail-options" role="listbox" id={`${id}l`} aria-label={`${label}: people you know`} hidden={!shown}>{options.map((o, i) => <div key={o.key} id={`${id}o${i}`} role="option" aria-selected={i === now} onPointerDown={(e) => { e.preventDefault(); }} onClick={() => pick(o.key)}><b>{o.name}</b>{o.detail && <span><Address>{o.detail}</Address></span>}</div>)}</div>
     {error && <p class="i-err" id={`${id}e`} role="alert">{error}</p>}</div>;
 }
 

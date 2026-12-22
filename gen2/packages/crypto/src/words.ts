@@ -1,5 +1,6 @@
 // The two words people read to each other to be sure they mean the same request.
-import { context } from './bytes.ts';
+import { b64u, check, context, random, unb64u, type Bytes } from './bytes.ts';
+import { rawPublic } from './pairs.ts';
 /** 1,024 short words, no two a letter apart or sounding the same. Never change or reorder them: both ends must have the same list. */
 export const WORDS: readonly string[] = /* @__PURE__ */ `
 abacus academy acorn actor adapt adobe agate airport album alder algae alley almanac almond alpine amber anchor angel ankle anthem antique anvil apple
@@ -50,8 +51,24 @@ tweed twenty twig uncle unicorn uniform urchin utensil vacuum valve vanilla vapo
 video village vinegar vintage viola violet viper visitor vitamin volcano volley voyage vulture waffle wagon walnut walrus waltz washer wasp water
 weekend welcome western whale wheat wheel whisker wicket widget wigwam wildcat window winter wombat wonder wool wren yacht yellow yeti yoghurt yolk
 zebra zenith zero zigzag zinc zodiac zoology`.trim().split(/\s+/);
-/** The first 20 bits of a hash, as two words. */
-export const twoWords = (hash: Uint8Array | ArrayBuffer) => { const b = new Uint8Array(hash); return `${WORDS[(b[0]! << 2) | (b[1]! >> 6)]} ${WORDS[((b[1]! & 63) << 4) | (b[2]! >> 4)]}`; };
-/** The words for one request to be helped back in, from its id and that device's one-time public key. The person asking, the person
- *  helping and the server each work them out from what they hold, so a swapped key shows. The id is the server's, so nobody can hunt for a key with the same words beforehand. */
-export const askWords = async (id: string, key: string) => twoWords(await crypto.subtle.digest('SHA-256', context('inflite2/words/1', id, key)));
+/** The first bits of a hash as words, ten bits to each. */
+export function words(hash: Uint8Array | ArrayBuffer, many: number): string {
+  let n = 0n; for (const b of new Uint8Array(hash)) n = (n << 8n) | BigInt(b); const bits = BigInt(new Uint8Array(hash).length * 8);
+  return Array.from({ length: many }, (_, i) => WORDS[Number((n >> (bits - 10n * BigInt(i + 1))) & 1023n)]).join(' ');
+}
+const sha = async (b: Bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', b)), whole = (s: string) => check(unb64u(s).length === 32);
+
+// Two words are few enough to read out. The device asking says which key and random value it has only as a hash. A helper's
+// device then gives a random value of its own, and only after that are the first two shown. By the time the words can be
+// worked out by anyone, nothing in them can change.
+/** What the asking device sends first: it settles its one-time public key and its `nonce` without showing either. */
+export async function askCommit(key: string, nonce: string): Promise<string> { rawPublic(key); whole(nonce); return b64u(await sha(context('inflite2/ask/1', key, nonce))); }
+/** Whether what's been shown is what was settled at the start. A helper's device goes no further if it isn't. */
+export async function keptTo(commit: string, key: string, nonce: string): Promise<boolean> { try { return await askCommit(key, nonce) === commit; } catch { return false; } }
+/** 32 random bytes: the asking device's nonce, or the helper's part. A new one every time. */
+export const newPart = () => b64u(random(32));
+/** The two words, worked out by each device from what it holds: its own part, and the other's. */
+export async function askWords(key: string, nonce: string, part: string): Promise<string> { rawPublic(key); whole(nonce); whole(part); return words(await sha(context('inflite2/words/2', key, nonce, part)), 2); }
+/** Six words for someone's public key, the same on their own screen as on anyone else's, so that two people can tell it's the
+ *  right one. Six, because a key stays the same for as long as someone has it. */
+export async function keyWords(account: string, box: string): Promise<string> { rawPublic(box); check(account); return words(await sha(context('inflite2/key-words/1', account, box)), 6); }

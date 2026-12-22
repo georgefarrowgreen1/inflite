@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import type { Item } from '@inflite/contract';
 import { did, failed, items, me, useRoute } from '../data.ts';
 import type { Space } from './kinds.ts';
-import { keptAs, mayEditIn, whoSees, whyNot, writable } from './rights.ts';
+import { copyOf, keptAs, mayEditIn, staysWith, whoSees, whyNot, writable } from './rights.ts';
 
 /** The spaces this person is in. `ready` is false until they're known: until then only their own can be changed. */
 export function useSpaces(): { spaces: Space[]; ready: boolean; may: (space: string) => boolean; nameOf: (space: string) => string } {
@@ -25,10 +25,11 @@ export function Kept({ item }: { item: Pick<Item, 'space' | 'sealed' | 'readonly
 }
 /** Says why something can't be changed, where its controls would have been. */
 export function LookOnly({ item }: { item: Pick<Item, 'space' | 'readonly'> }) { const why = useWhyNot(item), { ready } = useSpaces(); return why && (ready || item.readonly) ? <Banner>{why}</Banner> : null; }
-/** Moves an item to another space, saying first who will see it. */
+/** Moves an item to another space, saying first who will see it. What someone else added isn't taken from where they are: a copy goes instead. */
 export function MoveSheet({ item, onClose }: { item: Item; onClose: () => void }) {
-  const [space, set] = useState<string>(item.space), { nameOf } = useSpaces();
+  const [space, set] = useState<string>(item.space), { nameOf, spaces } = useSpaces(), stays = staysWith(item, space, spaces, me.value?.account ?? ''), copy = stays ? copyOf(item, space) : null;
+  const again = () => { try { did(space === 'me' ? `You have a copy of “${item.title}”` : `A copy of “${item.title}” is in ${nameOf(space)}`, items.make(copy!)); } catch (e) { did(failed(e).message); } onClose(); };
   const move = () => { try { did(space === 'me' ? `“${item.title}” is only yours now` : `“${item.title}” is shared with ${nameOf(space)}`, items.change(item.id, { space })); } catch (e) { did(failed(e).message); } onClose(); };
-  return <Sheet title="Who can see this?" onClose={onClose} footer={<Button kind="go" disabled={space === item.space} onClick={move}>{space === 'me' ? 'Keep it to yourself' : 'Share it'}</Button>}>
-    <Stack><SpacePick value={space} onChange={set} label="Kept in" sealed={item.sealed} />{item.sealed && <Text>This is sealed, so only your own devices can open it. A sealed note can’t be shared.</Text>}{space !== item.space && item.space !== 'me' && <Text size={2} tone="mut">{`People in ${nameOf(item.space)} won’t see it any more.`}</Text>}</Stack></Sheet>;
+  return <Sheet title="Who can see this?" onClose={onClose} footer={stays ? copy && <Button kind="go" onClick={again}>Make a copy</Button> : <Button kind="go" disabled={space === item.space} onClick={move}>{space === 'me' ? 'Keep it to yourself' : 'Share it'}</Button>}>
+    <Stack><SpacePick value={space} onChange={set} label="Kept in" sealed={item.sealed} />{item.sealed && <Text>This is sealed, so only your own devices can open it. A sealed note can’t be shared.</Text>}{stays ? <Text live>{`${stays}${copy ? ` You can make a copy ${space === 'me' ? 'that’s only yours' : `for ${nameOf(space)}`} instead.` : ''}`}</Text> : space !== item.space && item.space !== 'me' && <Text size={2} tone="mut">{`People in ${nameOf(item.space)} won’t see it any more.`}</Text>}</Stack></Sheet>;
 }

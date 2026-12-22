@@ -41,15 +41,15 @@ export async function conversation(db: D1Database, account: string, l: Pick<Lett
   return results.map((m) => [rank(m), m.thread] as const).filter(([r]) => r).sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
 }
 
-export interface Arrival { account: string; id: string; raw: Uint8Array<ArrayBuffer>; mailbox: string; uid: string | null; seen: boolean; envelope: string; /** the server whose word on who sent it counts */ host: string | null; zone: string; now: number; /** tried before, and it stopped the run: not read again */ unread?: boolean }
+export interface Arrival { account: string; id: string; raw: Uint8Array<ArrayBuffer>; mailbox: string; uid: string | null; seen: boolean; /** it was in that mailbox's Sent folder */ sent?: boolean; envelope: string; /** the server whose word on who sent it counts */ host: string | null; zone: string; now: number; /** tried before, and it stopped the run: not read again */ unread?: boolean }
 export interface In { id: string; thread: string; fresh: boolean; tell: Tell | null }
 /** Keeps one message. The same one again is the one already here. */
 export async function arrive(env: Env, a: Arrival): Promise<In> {
   const { account, id, now } = a, db = env.DB; let l: Letter;
   try { if (a.unread) throw new Error('unread'); l = await read(env, a.raw, a); } catch (e) { broke('read', e); l = unreadable(a); }
   const mine = new Set((await owned(env, account)).map((o) => o.address)), own = mine.has(l.from.address), toMe = [...l.to, ...l.cc].some((p) => mine.has(p.address));
-  // (a connected mailbox gives its Sent folder too. Something from you that a server took in from elsewhere isn't that, whoever it says it's from)
-  const state: State = a.mailbox !== 'inflite' && own && !toMe && !l.proof.taken ? 'sent' : 'received';
+  // (a connected mailbox gives its Sent folder too. Only where it was says so, never who it says it's from)
+  const state: State = a.sent && !toMe ? 'sent' : 'received';
   const unwanted = state === 'received' && !own && !!(await db.prepare('SELECT 1 FROM unwanted WHERE account = ?1 AND address = ?2').bind(account, l.from.address).first()), junk = state === 'received' && (l.proof.junk || unwanted);
   const same = `account = ?1 AND message_id = ?2 AND from_address = ?3 AND subject = ?4 AND state ${state === 'sent' ? "<> 'draft'" : "= 'received'"}`;
   const had = l.ownId ? await db.prepare(`SELECT id, thread FROM messages WHERE ${same} LIMIT 1`).bind(account, l.messageId, l.from.address, l.subject).first<{ id: string; thread: string }>() : null;
@@ -90,7 +90,7 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
 }
 const unreadable = (a: Arrival): Letter => ({
   from: { name: '', address: lower(flat(a.envelope, 320)) }, to: [], cc: [], replyTo: null, subject: UNREADABLE, messageId: `${a.id}@inflite.invalid`, ownId: false, reply: null, refs: [], at: a.now, text: 'The original is attached. Another mail app may be able to open it.', html: '', preview: 'The original is attached.',
-  files: [{ name: 'message.eml', mime: 'message/rfc822', bytes: a.raw, cid: null, method: null } satisfies Kept], bulk: false, fromName: '', proof: { from: 'unknown', junk: false, taken: true },
+  files: [{ name: 'message.eml', mime: 'message/rfc822', bytes: a.raw, cid: null, method: null } satisfies Kept], bulk: false, fromName: '', proof: { from: 'unknown', junk: false },
 });
 
 /* ---- InFlite addresses ---- */

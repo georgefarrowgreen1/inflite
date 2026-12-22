@@ -3,7 +3,7 @@ import { together, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { depart } from './households.ts';
 import { KEPT } from './journal.ts';
-import { dataOf, emptied, toItem, type Row } from './store.ts';
+import { dataOf, emptied, toItem, visible, type Row } from './store.ts';
 type Core = Handlers<'core', Env>;
 
 /** Removes stored files whose items are gone for good. */
@@ -25,8 +25,9 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
     const db = c.env.DB, a = c.actor, me = a.account, all = async <T>(sql: string) => (await db.prepare(sql).bind(me).all<T>()).results;
-    const items: unknown[] = []; let after = 0;
-    for (;;) { const { results } = await db.prepare('SELECT * FROM items WHERE n > ?2 AND deleted IS NULL AND (space = ?1 OR owner = ?1) ORDER BY n LIMIT 200').bind(me, after).all<Row & { n: number }>(); if (!results.length) break; items.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
+    // (what's theirs, in the places they're in: never anything they couldn't open)
+    const items: unknown[] = [], spaces = JSON.stringify(await visible(db, a)); let after = 0;
+    for (;;) { const { results } = await db.prepare('SELECT * FROM items WHERE n > ?2 AND deleted IS NULL AND (space = ?1 OR owner = ?1) AND space IN (SELECT value FROM json_each(?3)) ORDER BY n LIMIT 200').bind(me, after, spaces).all<Row & { n: number }>(); if (!results.length) break; items.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
     return {
       items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
@@ -37,10 +38,10 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const db = c.env.DB, me = c.actor.account;
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
     const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
-    const { results: files } = await db.prepare("SELECT json_extract(data, '$.file') AS file FROM items WHERE owner = ?1 AND space = ?1 AND type = 'document' AND json_extract(data, '$.file') IS NOT NULL").bind(me).all<{ file: string }>(), { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
+    const { results: files } = await db.prepare("SELECT json_extract(data, '$.file') AS file FROM items WHERE space = ?1 AND type = 'document' AND json_extract(data, '$.file') IS NOT NULL").bind(me).all<{ file: string }>(), { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
     await unstore(c.env, files.map((f) => f.file)); for (const u of uploads) await c.env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => {});
     await together(db, [
-      db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE owner = ?1 AND space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE owner = ?1 OR space = ?1').bind(me),
+      db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
       db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),

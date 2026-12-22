@@ -1,9 +1,13 @@
 // Repeats, both ways: a calendar's RRULE as the contract's Repeat where it says the same thing, and the days themselves
 // where it doesn't ("the second Tuesday"). Days are walls (see time.ts), so 09:00 stays 09:00 all year.
-import type { ItemData } from '@inflite/contract';
+import { Refused, type ItemData } from '@inflite/contract';
 import { DAY, addDays, dayOf, instantAt, wallAt, wallOf, weekday } from './time.ts';
 export type Repeat = NonNullable<ItemData['event']['repeat']>;
 type Parts = Record<string, string>;
+/** How much more working out one reading of a calendar is worth: a few seconds of it, which is far more than any real one takes. It's shared, so that no number of odd rules together can take longer. */
+export interface Work { left: number }
+export const enough = (): Work => ({ left: 1_500_000 });
+export const tooMuch = () => new Refused('cannot', 'That calendar has more in it than InFlite can hold.');
 const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], FREQ = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' } as const;
 const KNOWN = ['FREQ', 'INTERVAL', 'COUNT', 'UNTIL', 'WKST', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'BYYEARDAY', 'BYSETPOS'];
 const partsOf = (rule: string): Parts => Object.fromEntries(rule.replace(/^RRULE:/i, '').toUpperCase().split(';').flatMap((x) => { const i = x.indexOf('='); return i > 0 ? [[x.slice(0, i).trim(), x.slice(i + 1).trim()]] : []; }));
@@ -14,7 +18,7 @@ const monthLength = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).ge
 interface Rule { freq: keyof typeof FREQ; every: number; count: number; until: number; wkst: number; days: { n: number; day: number }[] | null; monthDays: number[] | null; months: number[] | null; yearDays: number[] | null; pos: number[] | null }
 /** `start` is DTSTART's wall; `until` in the answer is a wall too. Null for a rule this can't read, which is then shown once. */
 function read(rule: string, start: number, zone: string | null): Rule | null {
-  const p = partsOf(rule), timeOfDay = new Date(start);
+  if (rule.length > 500) return null; const p = partsOf(rule), timeOfDay = new Date(start);
   // (Some calendars spell out what the start already says)
   if (p.BYHOUR === String(timeOfDay.getUTCHours())) delete p.BYHOUR; if (p.BYMINUTE === String(timeOfDay.getUTCMinutes())) delete p.BYMINUTE; if (p.BYSECOND === String(timeOfDay.getUTCSeconds())) delete p.BYSECOND;
   if (!p.FREQ || !(p.FREQ in FREQ) || Object.keys(p).some((k) => !KNOWN.includes(k) && !k.startsWith('X-'))) return null;
@@ -80,13 +84,14 @@ function turn(r: Rule, start: number, k: number): { days: number[]; from: number
   return { days, from };
 }
 /** Every start between two walls, as walls. A rule this can't read happens once, at its start. */
-export function expand(rule: string, start: number, zone: string | null, from: number, to: number): number[] {
+export function expand(rule: string, start: number, zone: string | null, from: number, to: number, work: Work = enough()): number[] {
   const r = read(rule, start, zone), out: number[] = []; if (!r) return start >= from && start < to ? [start] : [];
-  const clock = start - wallOf(dayOf(start)), length = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[r.freq] * r.every;
+  const clock = start - wallOf(dayOf(start)), length = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[r.freq] * r.every, by = r.days?.length ?? 0, each = { DAILY: 1, WEEKLY: 1, MONTHLY: 2 + by, YEARLY: 12 + 12 * by }[r.freq];
   let n = 0; const give = (w: number) => { if (w > r.until || w >= to || n >= r.count) return false; n++; if (w >= from) out.push(w); return true; };
   if (!give(start)) return out;
   // (one that's counted is counted from its start; any other can begin near the window. A rule that never comes true stops at its twenty thousandth try)
   for (let k = r.count === Infinity ? Math.max(0, Math.floor((from - start) / DAY / length) - 1) : 0, tries = 0; tries < 20000 && out.length < 5000; k++, tries++) {
+    if ((work.left -= each) < 0) throw tooMuch();
     const { days, from: begins } = turn(r, start, k); if (begins > to || begins > r.until) break;
     for (const d of days) if (d + clock > start && !give(d + clock)) return out;
   }

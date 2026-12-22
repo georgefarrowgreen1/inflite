@@ -15,7 +15,7 @@ import { Failed, MissingSources, More, NoMatch, Older } from '../parts/state.tsx
 import { birthdays, chatHref, conversations, waitingSaid, type Conversation, type Listed, type SearchHit } from '../parts/talk.ts';
 import { useWhose, type Whose } from '../parts/whose.ts';
 import { ago } from '../parts/words.ts';
-import { go, type ScreenProps } from '../router.ts';
+import { go, useBeside, type ScreenProps } from '../router.ts';
 
 const FEW = 20;
 export default function People({ pane }: ScreenProps) {
@@ -23,13 +23,16 @@ export default function People({ pane }: ScreenProps) {
   const [adding, add] = useState<'' | 'chat' | 'group' | 'person'>(''), [q, find] = useState<string | null>(null), [most, show] = useState(FEW), [all, showAll] = useState(FEW);
   const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock), [rows.value, mail.data, known.data, emails, clock.now, clock.zone]);
   const near = birthdays(everyone), shared = known.data?.shared ?? [], opening = !talks.length && (standing.value === 'opening' || mail.waiting), asking = standing.value === 'ready' || standing.value === 'offline';
+  // (what was said last is shown beside it, still marked as new until it's opened; or someone, when nobody's written)
+  const newest = talks.toSorted((a, b) => b.at - a.at)[0], someone = shared[0] ? hrefOf(shared[0]) : everyone[0] ? `/people/${encodeURIComponent(everyone[0].id)}` : null;
+  useBeside(newest ? newest.href : opening || known.waiting ? undefined : someone, (was) => talks.some((t) => t.href === was), mail.stale || standing.value === 'opening');
   const title = !pane && <Title title="People" detail={waitingSaid(talks) || undefined} end={<><RoundButton glyph={q === null ? 'search' : 'close'} kind="plain" label={q === null ? 'Find someone or something said' : 'Stop looking'} expanded={q !== null} onClick={() => find(q === null ? '' : null)} />
     <Menu label="Start something" glyph="plus" items={[...(standing.value === 'none' ? [] : [{ label: 'A chat', glyph: 'chat' as const, onPick: () => add('chat') }, { label: 'A group', glyph: 'people' as const, onPick: () => add('group') }]), ...(guest ? [] : [{ label: 'A mail', glyph: 'mail' as const, href: '/mail/new' }]), { label: 'Someone new', glyph: 'plus', onPick: () => add('person') }]} /><Me /></>} />;
   return <Stack>{title}{q !== null ? <Find q={q} onInput={find} guest={guest} talks={talks} whose={whose} /> : <>
     <ChatsAway />{mail.error && !mail.data && mail.error.code !== 'offline' && <Failed error={mail.error} what="Your mail" onRetry={() => { void mail.refresh(); }} />}{mail.data && <Older of={mail} />}<MissingSources all={mail.data?.missing} />{asking && <Requests />}
     {opening ? <Waiting lines={4} label="Opening your messages" /> : talks.length > 0 ? <Stack gap={3}><Rows>{talks.slice(0, most).map((t) => <Talk key={t.key} of={t} />)}</Rows>{talks.length > most && <More next="more" onMore={() => show(most + 40)} />}</Stack>
       : known.data && everyone.length > 0 && <Text tone="mut" size={2}>Nobody’s written lately. Chats and mail will be here, newest first.</Text>}
-    {shared.length > 0 && <div><Label>Shared with you</Label><Rows>{shared.slice(0, 8).map((x) => <Person key={x.id} id={x.id} name={x.title || 'Untitled'} detail={x.detail} end={x.end} href={hrefOf(x)} on={isOpen(hrefOf(x))} />)}</Rows></div>}
+    {shared.length > 0 && <div><Label>Shared with you</Label><Rows>{shared.slice(0, 8).map((x) => <Person key={x.id} id={x.id} name={x.title || 'Untitled'} detail={x.detail} end={x.end} href={hrefOf(x)} on={isOpen(hrefOf(x))} sealed={x.sealed} />)}</Rows></div>}
     {near.length > 0 && <div><Label>Birthdays soon</Label><Rows>{near.map((p) => <One key={p.id} of={p} />)}</Rows></div>}
     {known.data ? everyone.length > 0 ? <div><Label>Everyone</Label><Stack gap={3}><Rows>{everyone.slice(0, all).map((p) => <One key={p.id} of={p} />)}</Rows>{everyone.length > all && <More next="more" onMore={() => showAll(all + 100)} />}</Stack></div>
       : !talks.length && !opening && <Empty title="Nobody’s here yet" action={<Button kind="go" onClick={() => add('person')}>Add someone</Button>}>Add the people you see, call and write to. Their birthdays, plans and messages come together on their own page.</Empty>

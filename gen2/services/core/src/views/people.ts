@@ -1,5 +1,7 @@
 // Everyone, once. The same person is often in two address books, in Chats and in a shared space: they're brought together
 // here as they're read, and nothing is joined at its source, so nothing is lost and joining two can be undone.
+// What someone else wrote in a shared space is theirs to say, not yours: it never says which account a person of yours has,
+// unless the account itself goes by that name in a space you share; and a way to reach them it gives is shown with where it's from.
 import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type ItemOf } from '@inflite/contract';
 import { gen1Json, iso, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
@@ -11,7 +13,8 @@ import { MIN, addDays, dayAt, daysFrom, happens, nextBirthday, shortOf, timeAt, 
 type Person = ItemData['person']; type Listed = AnswerOf<'people.list'>['people'][number];
 interface Friend { id: string; name: string; handle?: string }
 /** One person, and everywhere they're known from. `id` is the record that stands for them. */
-export interface Someone { id: string; name: string; kind: 'person' | 'business'; rows: Row[]; data: Person; account?: string; friend?: Friend; ids: string[] }
+export interface Someone { id: string; name: string; kind: 'person' | 'business'; rows: Row[]; data: Person; account?: string; /** the name on that account, and the spaces shared with it: neither, when only your own record says whose it is */ goesBy?: string; shares: string[]; /** how others in a shared space say to reach them */ elsewhere: Elsewhere[]; friend?: Friend; /** who else here has the same name, when nothing says they're one person */ like?: Someone; ids: string[] }
+export interface Elsewhere { space: string; emails: string[]; phones: string[]; address?: string }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A number's last nine digits, which is all that +44 7700 900123 and 07700 900123 have in common. */
@@ -38,29 +41,46 @@ const friendId = (f: Friend) => `per_gen1-${f.id}`;
 const worth = (r: Row) => (r.space.startsWith('spc_') ? 0 : 4) + (r.readonly ? 0 : 2) + (r.source === 'inflite' || r.source === 'gen1-people' ? 1 : 0);
 export async function everyone(env: Env, actor: Actor, now: number): Promise<Someone[]> {
   const db = env.DB, spaces = JSON.stringify(await visible(db, actor));
-  const [people, members, friends] = await Promise.all([
+  const [people, joined, friends] = await Promise.all([
     db.prepare("SELECT * FROM items WHERE deleted IS NULL AND type = 'person' AND space IN (SELECT value FROM json_each(?1)) ORDER BY created, id").bind(spaces).all<Row>(),
-    db.prepare('SELECT DISTINCT account, name FROM members WHERE space IN (SELECT value FROM json_each(?1)) AND account <> ?2 ORDER BY joined').bind(spaces, actor.account).all<{ account: string; name: string }>(), friendsOf(env, actor, now)]);
-  const rows = people.results.map((r) => ({ r, d: JSON.parse(r.data) as Person })).filter(({ d }) => d.account !== actor.account), up = new Map<string, string>();
+    db.prepare('SELECT account, name, space FROM members WHERE space IN (SELECT value FROM json_each(?1)) AND account <> ?2 ORDER BY joined, account').bind(spaces, actor.account).all<{ account: string; name: string; space: string }>(), friendsOf(env, actor, now)]);
+  const members = new Map<string, { account: string; name: string; spaces: string[] }>(); for (const m of joined.results) { const had = members.get(m.account); if (had) had.spaces.push(m.space); else members.set(m.account, { account: m.account, name: m.name, spaces: [m.space] }); }
+  const own = (r: Row) => r.space === actor.account, all = people.results.map((r) => ({ r, d: JSON.parse(r.data) as Person })), at = new Map(all.map(({ r }) => [r.id, r.space]));
+  /** Whether a record may say this account, or this other record, is the same person. */
+  const goes = (r: Row, id: string) => { if (own(r)) return true; const m = members.get(id); return m ? couldBe(m.name, r.title) : at.get(id) === r.space; };
+  const rows = all.filter(({ d }) => d.account !== actor.account).map(({ r, d: { account, same, ...d } }) => ({ r, d: { ...d, ...(account && goes(r, account) ? { account } : {}), ...(same ? { same: same.filter((x) => goes(r, x)) } : {}) } as Person })), up = new Map<string, string>(), said = new Map(rows.map(({ r, d }) => [r.id, d]));
   const top = (x: string): string => { const p = up.get(x) ?? x; if (p === x) return x; const t = top(p); up.set(x, t); return t; }, tie = (a: string, b: string) => { const [x, y] = [top(a), top(b)]; if (x !== y) up.set(y, x); };
-  const seen = new Map<string, { id: string; name: string; source: string }[]>(), near = (key: string, me: { id: string; name: string; source: string }, ok: (o: { name: string; source: string }) => boolean) => { const had = seen.get(key) ?? []; for (const o of had) if (ok(o)) { tie(o.id, me.id); break; } seen.set(key, [...had, me]); };
+  // first what's been said outright, and whose account that makes each of them
+  interface Whose { account: string; /** you said so, not someone else in a space */ yours: boolean }
+  const whose = new Map<string, Whose>(), says = rows.flatMap(({ r, d }) => { const to = [...(d.account ? [d.account] : []), ...d.same ?? []]; for (const x of to) tie(x, r.id); return to.filter((x) => x === d.account || members.has(x)).map((account) => ({ id: r.id, account, yours: own(r) })); });
+  for (const { id, ...w } of says) { const t = top(id), had = whose.get(t); if (!had || (w.yours && !had.yours)) whose.set(t, w); }
+  // then what they share. (that never brings one of your people an account that only someone else says is theirs)
+  interface One { id: string; name: string; source: string }
+  const fits = (a?: Whose, b?: Whose) => a?.account === b?.account || (!a && b!.yours) || (!b && a!.yours);
+  const seen = new Map<string, One[]>(), near = (key: string, me: One, ok: (o: One) => boolean) => { const had = seen.get(key) ?? []; for (const o of had) { const a = whose.get(top(o.id)), b = whose.get(top(me.id)); if (!ok(o) || !fits(a, b)) continue; tie(o.id, me.id); const w = a ?? b; if (w) whose.set(top(me.id), w); break; } seen.set(key, [...had, me]); };
   for (const { r, d } of rows) {
     const me = { id: r.id, name: r.title, source: `${r.source}|${r.space}` }, k = d.kind;
-    if (d.account) tie(d.account, r.id); for (const x of d.same ?? []) tie(r.id, x);
     for (const e of d.emails) near(`${k}:${e.toLowerCase()}`, me, (o) => couldBe(o.name, r.title)); for (const p of d.phones) if (dial(p)) near(`${k}:${dial(p)}`, me, (o) => couldBe(o.name, r.title));
     // the same full name in two different books is one person; twice in one book, someone meant it
     const name = plain(r.title); if (name.includes(' ')) near(`${k}=${name}`, me, (o) => o.source !== me.source);
   }
-  const groups = new Map<string, Someone>(), into = (id: string, name: string, kind: Person['kind']) => { const t = top(id); let g = groups.get(t); if (!g) groups.set(t, g = { id, name, kind, rows: [], data: { kind, emails: [], phones: [] }, ids: [] }); g.ids.push(id); return g; };
+  const groups = new Map<string, Someone>(), into = (id: string, name: string, kind: Person['kind']) => { const t = top(id); let g = groups.get(t); if (!g) groups.set(t, g = { id, name, kind, rows: [], data: { kind, emails: [], phones: [] }, shares: [], elsewhere: [], ids: [] }); g.ids.push(id); return g; };
   for (const { r, d } of rows) into(r.id, r.title, d.kind).rows.push(r);
   for (const g of groups.values()) {
-    g.rows.sort((a, b) => worth(b) - worth(a)); const main = g.rows[0]!, all = g.rows.map((r) => JSON.parse(r.data) as Person); g.id = main.id; g.name = main.title;
-    // what the main record says stands; the others fill in what it doesn't
-    g.data = { ...Object.assign({}, ...all.toReversed()) as Person, emails: once(all.flatMap((d) => d.emails), (e) => e.toLowerCase()), phones: once(all.flatMap((d) => d.phones), (p) => dial(p) || p) }; g.kind = g.data.kind; g.account = all.find((d) => d.account)?.account;
+    g.rows.sort((a, b) => worth(b) - worth(a)); const main = g.rows[0]!, all = g.rows.map((r) => said.get(r.id)!), here = g.rows.filter((r) => r.space === main.space).map((r) => said.get(r.id)!); g.id = main.id; g.name = main.title;
+    // what the main record says stands; the others beside it fill in what it doesn't
+    const { account: _, ...data } = Object.assign({}, ...here.toReversed()) as Person, birthday = data.birthday ?? all.find((d) => d.birthday)?.birthday, account = here.find((d) => d.account)?.account ?? all.find((d) => d.account)?.account;
+    g.data = { ...data, ...(birthday ? { birthday } : {}), emails: once(here.flatMap((d) => d.emails), (e) => e.toLowerCase()), phones: once(here.flatMap((d) => d.phones), (p) => dial(p) || p) }; g.kind = g.data.kind; if (account) g.account = account;
+    for (const space of new Set(g.rows.map((r) => r.space))) {
+      if (space === main.space) continue; const theirs = g.rows.filter((r) => r.space === space).map((r) => said.get(r.id)!), emails = once(theirs.flatMap((d) => d.emails), (e) => e.toLowerCase()).filter((e) => !g.data.emails.some((x) => x.toLowerCase() === e.toLowerCase())), phones = once(theirs.flatMap((d) => d.phones), (p) => dial(p) || p).filter((p) => !g.data.phones.some((x) => (dial(x) || x) === (dial(p) || p))), address = theirs.find((d) => d.address)?.address;
+      if (emails.length || phones.length || (address && address !== g.data.address)) g.elsewhere.push({ space, emails, phones, ...(address && address !== g.data.address ? { address } : {}) });
+    }
   }
-  /** a friend or a member with no record tied to them: whoever here has their name, if there's only one */
+  /** whoever here has this name, if there's only one */
   const named = (name: string, free: (s: Someone) => boolean) => { const n = plain(name), all = [...groups.values()].filter((s) => s.kind === 'person' && free(s)), same = all.filter((s) => plain(s.name) === n || s.rows.some((r) => plain(r.title) === n)); return same.length === 1 ? same[0] : undefined; };
-  for (const m of members.results) { const g = groups.get(top(m.account)) ?? named(m.name, (s) => !s.account) ?? into(m.account, m.name, 'person'); g.account = m.account; if (!g.ids.includes(m.account)) g.ids.push(m.account); }
+  for (const m of members.values()) { let g = groups.get(top(m.account)); if (!g || (g.account && g.account !== m.account)) { g = { id: m.account, name: m.name, kind: 'person', rows: [], data: { kind: 'person', emails: [], phones: [] }, shares: [], elsewhere: [], ids: [] }; groups.set(groups.has(top(m.account)) ? `${m.account} ` : top(m.account), g); } Object.assign(g, { account: m.account, goesBy: m.name, shares: m.spaces }); if (!g.ids.includes(m.account)) g.ids.push(m.account); }
+  // (anyone can give their account any name, so whether it's one of your people is only asked)
+  for (const g of groups.values()) if (g.goesBy && !g.rows.length) { const o = named(g.goesBy, (s) => !s.account && s.rows.length > 0); if (o && !o.like) { o.like = g; g.like = o; } }
   for (const f of friends) { const g = groups.get(top(friendId(f))) ?? named(f.name, (s) => !s.friend) ?? into(friendId(f), f.name, 'person'); g.friend ??= f; if (!g.ids.includes(friendId(f))) g.ids.push(friendId(f)); }
   return [...groups.values()];
 }
@@ -90,8 +110,8 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     if (c.query.friends) await forgetFriends(c.env, c.actor); const now = +c.now, db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, now), q = plain(c.query.q ?? '').split(' ').filter(Boolean), digits = (c.query.q ?? '').replace(/\D/g, '');
     const [all, coming] = await Promise.all([everyone(c.env, c.actor, now), plansWith(db, c.actor, now, null)]), soon = new Map<string, string>();
     for (const p of coming) if (daysFrom(today, p.day) <= 14) for (const id of p.people) if (!soon.has(id)) soon.set(id, `${p.r.title} ${onDay(p.day < today ? today : p.day, today)}`);
-    const matches = (s: Someone) => { if (!q.length) return true; const words = plain([s.name, ...s.data.emails, s.friend?.handle].join(' ')).split(' '); return q.every((x) => words.some((w) => w.startsWith(x))) || (digits.length >= 3 && s.data.phones.some((p) => p.replace(/\D/g, '').includes(digits.replace(/^0/, '')))); };
-    const people = all.filter(matches).map((s): Listed => { const detail = birthdaySoon(s, today) || s.ids.map((i) => soon.get(i)).find(Boolean) || s.data.emails[0] || s.data.phones[0] || (s.friend?.handle ? `@${s.friend.handle}` : ''); return { id: s.id, name: s.name, kind: s.kind, ...(s.account ? { account: s.account } : {}), ...(detail ? { detail } : {}), ...(s.friend ? { gen1: s.friend.id } : {}) }; });
+    const matches = (s: Someone) => { if (!q.length) return true; const words = plain([s.name, ...s.data.emails, ...s.elsewhere.flatMap((e) => e.emails), s.friend?.handle].join(' ')).split(' '); return q.every((x) => words.some((w) => w.startsWith(x))) || (digits.length >= 3 && [...s.data.phones, ...s.elsewhere.flatMap((e) => e.phones)].some((p) => p.replace(/\D/g, '').includes(digits.replace(/^0/, '')))); };
+    const people = all.filter(matches).map((s): Listed => { const detail = birthdaySoon(s, today) || s.ids.map((i) => soon.get(i)).find(Boolean) || s.data.emails[0] || s.data.phones[0] || (s.friend?.handle ? `@${s.friend.handle}` : ''); return { id: s.id, name: s.name, kind: s.kind, ...(s.account ? { account: s.account } : {}), ...(s.goesBy ? { goesBy: s.goesBy, shares: s.shares } : {}), ...(detail ? { detail } : {}), ...(s.friend ? { gen1: s.friend.id } : {}) }; });
     const order = new Intl.Collator('en-GB', { sensitivity: 'base', numeric: true }); people.sort((a, b) => order.compare(a.name, b.name) || (a.id < b.id ? -1 : 1));
     return { people, shared: q.length || !mayRead(c.actor, 'document') ? [] : await sharedWithYou(db, c.actor, now) };
   },
@@ -107,19 +127,22 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     return {
       person, plans: plans.slice(0, 20).map((p): Brief => { const b = row(p.r); return { ...b, end: cap(`${dayName(p.day, today)}${p.time ? `, ${p.time}` : ''}`) }; }), shared: kept.map((r) => r.type === 'task' ? row(r) : shelved(r, c.actor, a)),
       activity: tied.results.filter((r) => !planned.has(r.id) && (r.type === 'activity' || r.type === 'message' || r.type === 'event') && (r.starts ?? r.updated) <= now).sort((x, y) => (y.starts ?? y.updated) - (x.starts ?? x.updated)).slice(0, 20).map((r) => { const b = row(r), d = r.type === 'activity' ? (JSON.parse(r.data) as ItemData['activity']).distance : undefined; return d ? { ...b, detail: km(d) } : b; }),
-      birthday: nextBirthday(s.data.birthday, today), ...(s.friend ? { gen1: s.friend.id } : {}),
+      birthday: nextBirthday(s.data.birthday, today), elsewhere: s.elsewhere, ...(s.like ? { like: { id: s.like.id, name: s.like.name, goesBy: (s.goesBy ?? s.like.goesBy)!, shares: s.goesBy ? s.shares : s.like.shares } } : {}), ...(s.friend ? { gen1: s.friend.id } : {}),
     };
   },
   async 'people.join'(c) {
     const all = await everyone(c.env, c.actor, +c.now), of = (id: string) => all.find((x) => x.id === id || x.ids.includes(id)), a = of(c.params.id), b = of(c.body.with); if (!a || !b) throw new Refused('not_found', 'One of those isn’t here any more.');
     if (a === b) throw new Refused('already_done', 'They’re one person here already.'); if (a.kind !== b.kind) throw new Refused('cannot', 'One of those is a business, so they can’t be the same person.');
     if (a.account && b.account && a.account !== b.account) throw new Refused('cannot', 'They each have their own InFlite account, so they stay two people.');
-    // The record that stands for the first one keeps the note of it. If neither has a record of their own, one is made.
-    const [host, other] = a.rows.length || !b.rows.length ? [a, b] : [b, a], say = `Joined ${host.name} and ${other.name}`;
-    if (!host.rows.length) { const d = await make(c, { type: 'person', title: host.name, data: { same: [...host.ids, ...other.ids].slice(0, 20), ...(host.account ?? other.account ? { account: host.account ?? other.account } : {}) } }, { say }); return { item: d.item, journal: d.journal }; }
+    // The record that stands for the first one keeps the note of it, if it's yours or both are in its space. If neither has one
+    // that can, one is made: who's who among your people isn't written where others would read it.
+    const [host, other] = a.rows.length || !b.rows.length ? [a, b] : [b, a], say = `Joined ${host.name} and ${other.name}`, keeps = (r: Row, from: Someone) => r.space === c.mine || from.rows.some((x) => x.space === r.space);
+    const pairs = [...host.rows.map((r) => [r, other] as const), ...other.rows.map((r) => [r, host] as const)].filter(([r, from]) => keeps(r, from)).sort(([x], [y]) => Number(y.space === c.mine) - Number(x.space === c.mine));
+    if (!pairs.length) { const d = await make(c, { type: 'person', title: host.name, data: { same: [...host.ids, ...other.ids].slice(0, 20), ...(host.account ?? other.account ? { account: host.account ?? other.account } : {}) } }, { say }); return { item: d.item, journal: d.journal }; }
     let failed: unknown;
-    for (const [to, from] of [...host.rows.map((r) => [r, other] as const), ...other.rows.map((r) => [r, host] as const)]) {
-      const had = (JSON.parse(to.data) as Person).same ?? [], same = [...new Set([...had, ...from.ids])]; if (same.length > 20) throw new Refused('cannot', 'That’s as many records as one person can have.');
+    for (const [to, from] of pairs) {
+      // (in a shared space, only what's in that space is named)
+      const had = (JSON.parse(to.data) as Person).same ?? [], same = [...new Set([...had, ...to.space === c.mine ? from.ids : from.rows.filter((r) => r.space === to.space).map((r) => r.id)])]; if (same.length > 20) throw new Refused('cannot', 'That’s as many records as one person can have.');
       try { const d = await change(c, to.id, { version: to.version, data: { same } }, { say }); return { item: d.item, journal: d.journal }; } catch (e) { if (!(e instanceof Refused) || (e.code !== 'cannot' && e.code !== 'not_allowed')) throw e; failed ??= e; }
     }
     throw failed;

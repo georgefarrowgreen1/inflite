@@ -3,7 +3,7 @@
 import type { Found, FoundJob, ItemData } from '@inflite/contract';
 import { hashText, iso, marks, together } from '@inflite/server';
 import { expand, lastOf, type Rule, type Wall } from '../../../../email/src/repeat.js';
-import { hashOf, okZone, spotEmail, tripsOf, zoneParts, zonedMs, type Booking, type Leg } from '../../../../email/src/spot.js';
+import { hashOf, jsonLd, microdata, okZone, spotEmail, tripsOf, zoneParts, zonedMs, type Booking, type Leg } from '../../../../email/src/spot.js';
 import { courierOf, parcelsOf, sameSender, siteOf, trackOf, type Parcel } from '../../../../email/src/parcels.js';
 import { billsOf } from '../../../../email/src/bills.js';
 import { flat } from './mime.ts';
@@ -23,12 +23,24 @@ const date = (t: number, zone: string) => said(t, zone, { day: 'numeric', month:
 export async function spot(env: Env, r: Read): Promise<Chip[]> {
   const { letter: l } = r, sender = l.from.address; if (l.proof.from === 'false' || !sender) return [];
   const chips: Chip[] = [], each = async (what: string, f: () => Promise<Chip[]>) => { try { chips.push(...await f()); } catch (e) { broke(`found:${what}`, e); } };
-  await each('bookings', async () => booked(env, r, await spotEmail({ html: l.html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
+  await each('bookings', async () => booked(env, r, await spotEmail({ html: tangled(l.html) ? '' : l.html, attachments: l.files.map((f) => ({ filename: f.name, mimeType: f.mime, content: f.bytes, method: f.method })), sender, zone: r.zone })));
   // (a parcel or a bill is what a scam looks like, so only from an address that's been proved)
   if (l.proof.from !== 'proved') return chips;
   const given = { html: l.html, text: l.text, subject: l.subject, sender, mailDate: l.at, zone: r.zone };
   await each('parcels', () => parcelled(env, r, parcelsOf(given))); await each('bills', () => billed(env, r, billsOf({ ...given, fromName: l.fromName })));
   return chips.slice(0, 6);
+}
+
+/** Whether a page's bookings point at each other so much that following it all would never end: each may name others, which are read in its place, ten deep. A real one comes to a few hundred parts. */
+export function tangled(html: string): boolean {
+  if (!/application\/ld\+json|itemscope/i.test(html)) return false;
+  type Thing = Record<string, unknown>; const all = new Set<Thing>(), named = new Map<string, Thing>(), sizes = new Map<unknown, number[]>(), thing = (v: unknown): v is Thing => !!v && typeof v === 'object';
+  const look = (v: unknown, deep: number): void => { if (deep > 14 || !thing(v)) return; if (!Array.isArray(v)) { all.add(v); if (typeof v['@id'] === 'string' && Object.keys(v).length > 1 && !named.has(v['@id'])) named.set(v['@id'], v); } for (const x of Object.values(v)) look(x, deep + 1); };
+  const size = (v: unknown, deep: number): number => {
+    if (!thing(v) || deep > 10) return 1; const x = !Array.isArray(v) && typeof v['@id'] === 'string' && Object.keys(v).length === 1 ? named.get(v['@id']) ?? v : v, had = sizes.get(x) ?? []; if (had[deep] !== undefined) return had[deep];
+    sizes.set(x, had); return had[deep] = 1 + Object.values(x).reduce<number>((n, y) => n + size(y, deep + 1), 0);
+  };
+  for (const root of [...jsonLd(html), ...microdata(html)]) look(root, 0); for (const x of all) if (size(x, 0) > 5000) return true; return false;
 }
 
 const COLS = ['account', 'id', 'message', 'sender', 'kind', 'title', 'sub', 'starts', 'ends', 'zone', 'place', 'lat', 'lon', 'dest_lat', 'dest_lon', 'ref', 'from_place', 'to_place', 'from_city', 'city', 'status', 'rule', 'mailed'] as const;
@@ -43,7 +55,7 @@ async function booked(env: Env, r: Read, list: Booking[]): Promise<Chip[]> {
     if (had.has(id) && !sameSender(had.get(id)!, sender)) continue;
     const title = clip(b.title, 200) || 'Booking', zone = okZone(b.tz) ? b.tz! : r.zone;
     if (b.override) {
-      ops.push(env.DB.prepare('INSERT INTO occasions (account, series, was, message, sender, starts, ends, off, title, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (account, series, was) DO UPDATE SET message = ?4, sender = ?5, starts = ?6, ends = ?7, off = ?8, title = ?9, mailed = ?10 WHERE ?10 >= occasions.mailed')
+      ops.push(env.DB.prepare('INSERT INTO occasions (account, series, was, message, sender, starts, ends, off, title, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (account, series, was) DO UPDATE SET message = ?4, sender = ?5, starts = ?6, ends = ?7, off = ?8, title = ?9, mailed = ?10 WHERE ?10 >= occasions.mailed AND (occasions.sender = ?5 OR EXISTS (SELECT 1 FROM bookings WHERE account = ?1 AND id = ?2))')
         .bind(account, id, b.override.rid, message, sender, b.start, b.end, Number(cancelled), title, letter.at));
       if (b.start) chips.push({ kind: 'booking', say: `${title}, ${date(b.start, zone)}${cancelled ? ' (cancelled)' : ''}`, ref: `booking:${id}` }); continue;
     }
@@ -81,11 +93,16 @@ async function parcelled(env: Env, r: Read, list: Parcel[]): Promise<Chip[]> {
   }
   return chips;
 }
+/** Companies whose customers have addresses at the same name. */
+const SHARED = new Set(['virginmedia.com', 'sky.com']);
+const oneSender = (a: string, b: string) => sameSender(a, b) && (a === b || !SHARED.has(siteOf(a)) || [a, b].every((x) => lower(x).split('@').at(-1) !== siteOf(x)));
 async function billed(env: Env, r: Read, list: ReturnType<typeof billsOf>): Promise<Chip[]> {
   const good = list.filter((b) => Number.isSafeInteger(b.amount) && b.amount > 0 && Number.isFinite(b.due)); if (!good.length) return [];
-  const ids = await Promise.all(good.map(async (b) => `bill-${await hashOf([b.key, b.kind, b.account, dayIn(b.due, 'UTC')].join('|').toLowerCase())}`));
+  const sender = r.letter.from.address, named = await Promise.all(good.map(async (b) => { const key = [b.key, b.kind, b.account, dayIn(b.due, 'UTC')].join('|').toLowerCase(); return [`bill-${await hashOf(key)}`, `bill-${await hashOf(`${key}|${sender}`)}`] as const; }));
+  // (someone else's word on the same bill is another bill: only whoever sent it first can change it)
+  const had = new Map((await env.DB.prepare(`SELECT id, sender FROM bills WHERE account = ?1 AND id IN (${marks(named.length, 2)})`).bind(r.account, ...named.map((n) => n[0])).all<{ id: string; sender: string }>()).results.map((x) => [x.id, x.sender])), ids = named.map(([id, other]) => had.has(id) && !oneSender(had.get(id)!, sender) ? other : id);
   await together(env.DB, good.map((b, i) => env.DB.prepare('INSERT INTO bills (account, id, message, sender, kind, payee, category, amount, due, auto, per, number, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT (account, id) DO UPDATE SET message = ?3, sender = ?4, payee = ?6, category = ?7, amount = ?8, due = ?9, auto = ?10, per = ?11, mailed = ?13 WHERE ?13 >= bills.mailed')
-    .bind(r.account, ids[i], r.message, r.letter.from.address, b.kind, clip(b.sender, 80), clip(b.cat, 60), b.amount, b.due, Number(b.auto), b.per, b.account || null, r.letter.at)));
+    .bind(r.account, ids[i], r.message, sender, b.kind, clip(b.sender, 80), clip(b.cat, 60), b.amount, b.due, Number(b.auto), b.per, b.account || null, r.letter.at)));
   return good.map((b, i): Chip => ({ kind: 'bill', say: `${pounds(b.amount)}${b.kind === 'trial' ? ', trial ends' : b.auto ? ', taken' : ', due'} ${date(b.due, r.zone)}`, ref: `bill:${ids[i]}` }));
 }
 
@@ -120,8 +137,8 @@ function event(b: BookingRow, ref: string, title: string, starts: number, ends: 
   const d = whole(starts, ends, b.zone), notes = [b.sub, b.ref && `Reference ${b.ref}`].filter(Boolean).join('\n');
   return { type: 'event', ref, title: title || 'Booking', readonly: true, from: FROM, ...(d ? { allDay: d.day, ...(d.last > d.day ? { allDayUntil: d.last } : {}) } : { starts: iso(starts), ...(ends !== null && ends > starts ? { ends: iso(ends) } : {}) }), data: { zone: b.zone, except: [], ...(b.place ? { location: b.place } : {}), ...(notes ? { notes } : {}), ...more }, ...(more.repeat ? {} : { clear: ['repeat'] }) };
 }
-function bookingItems(b: BookingRow, occasions: Occasion[], now: number): Said[] {
-  const ref = `booking:${b.id}`, k = parsed<Kept | null>(b.rule, null); if (!k) return [{ item: event(b, ref, b.title, b.starts, b.ends), until: b.ends ?? b.starts }];
+function bookingItems(b: BookingRow, occasions: Occasion[], now: number, once = false): Said[] {
+  const ref = `booking:${b.id}`, k = once ? null : parsed<Kept | null>(b.rule, null); if (!k) return [{ item: event(b, ref, b.title, b.starts, b.ends), until: b.ends ?? b.starts }];
   const mine = occasions.filter((o) => o.series === b.id), out: Said[] = [], long = b.ends === null ? null : b.ends - b.starts, named = (was: number) => `${ref}~${dayIn(was, k.z)}`;
   // (an exception to a whole-day event is a day, which is written as midnight in no zone at all)
   const when = (t: number) => k.ad ? `${dayIn(t, k.z)}T00:00:00.000Z` : iso(t), left = (x: number | string) => typeof x === 'number' ? when(x) : k.ad ? `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}T00:00:00.000Z` : iso(zonedMs(Number(x.slice(0, 4)), Number(x.slice(4, 6)), Number(x.slice(6, 8)), k.w.hh, k.w.mi, 0, k.z));
@@ -136,18 +153,22 @@ const part = (b: BookingRow): ItemData['trip']['parts'][number] => {
   const at = (place: string | null, city: string | null) => [city, place].filter((x, i, a) => x && a.indexOf(x) === i).join(', '), from = TRAVEL.has(b.kind) ? at(b.from_place, b.from_city) : b.place, to = TRAVEL.has(b.kind) ? at(b.to_place, b.city) : '';
   return { id: b.id.slice(0, 40), kind: PART[b.kind] ?? 'other', title: b.title.slice(0, 200), starts: iso(b.starts), ...(b.ends !== null && b.ends > b.starts ? { ends: iso(b.ends) } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(b.ref ? { reference: b.ref } : {}), ...(b.sub ? { notes: b.sub } : {}) };
 };
+/** how many bookings trips are looked for among, and how many repeats no simple rule can say are counted out: any more are there all the same, each by itself */
+const TOGETHER = 250, ODD = 100;
 /** Everything of an account's that belongs in its day, as core keeps it. */
 export async function wantedOf(env: Env, account: string, zone: string, now: number): Promise<Said[]> {
   const ask = <T>(sql: string, ...v: unknown[]) => env.DB.prepare(sql).bind(account, ...v).all<T>().then((r) => r.results), long = now - 60 * DAY;
   const [bookings, occasions, parcels, bills] = await Promise.all([
-    ask<BookingRow>("SELECT * FROM bookings WHERE account = ?1 AND status <> 'cancelled' AND (rule IS NOT NULL OR coalesce(ends, starts) >= ?2) ORDER BY starts, id LIMIT 1000", long), ask<Occasion>('SELECT o.* FROM occasions o JOIN bookings b ON b.account = o.account AND b.id = o.series AND b.sender = o.sender WHERE o.account = ?1 ORDER BY o.was LIMIT 2000'),
+    ask<BookingRow>("SELECT * FROM bookings WHERE account = ?1 AND status <> 'cancelled' AND (rule IS NOT NULL OR coalesce(ends, starts) >= ?2) ORDER BY mailed, id LIMIT 1000", long), ask<Occasion>('SELECT o.* FROM occasions o JOIN bookings b ON b.account = o.account AND b.id = o.series AND b.sender = o.sender WHERE o.account = ?1 ORDER BY o.was LIMIT 2000'),
     ask<ParcelRow>('SELECT * FROM parcels WHERE account = ?1 AND stage < 3 AND coalesce(win_from, due) IS NOT NULL AND mailed >= ?2 LIMIT 500', long), ask<BillRow>('SELECT * FROM bills WHERE account = ?1 AND due >= ?2 LIMIT 500', long),
   ]);
-  const by = new Map(bookings.map((b) => [b.id, b])), trips = tripsOf(bookings.filter((b) => !b.rule).map((b): Leg => ({ ...b, start_at: b.starts, end_at: b.ends, hidden: 0 }))), travelling = new Set(trips.flatMap((t) => t.items));
+  // (what's been here longest first, so that new ones never push out the rest)
+  const odd = bookings.filter((b) => { const k = parsed<Kept | null>(b.rule, null); return k && !simple(k); }), once = new Set(odd.slice(ODD).map((b) => b.id)), inOrder = (a: BookingRow, b: BookingRow) => a.starts - b.starts || (a.id < b.id ? -1 : 1);
+  const by = new Map(bookings.map((b) => [b.id, b])), trips = tripsOf(bookings.filter((b) => !b.rule).slice(0, TOGETHER).sort(inOrder).map((b): Leg => ({ ...b, start_at: b.starts, end_at: b.ends, hidden: 0 }))), travelling = new Set(trips.flatMap((t) => t.items));
   const from = (f: Found, until: number | null): Said => ({ item: f, until });
   return [
     ...trips.map((t) => from({ type: 'trip', ref: `trip:${t.id}`, title: clip(t.name, 200) || 'Trip', readonly: true, from: FROM, starts: iso(t.start), ends: iso(Math.max(t.start, t.end)), data: { place: clip(t.destination.name, 200), parts: t.items.slice(0, 100).flatMap((id) => { const b = by.get(id); return b ? [part(b)] : []; }) } }, t.end)),
-    ...bookings.filter((b) => !travelling.has(b.id)).flatMap((b) => bookingItems(b, occasions, now)),
+    ...bookings.filter((b) => !travelling.has(b.id)).sort(inOrder).flatMap((b) => bookingItems(b, occasions, now, once.has(b.id))),
     ...parcels.map((p) => {
       const track = p.carrier_key ? trackOf(p.carrier_key, p.ref, p.number, p.base) : null, notes = [[STAGE[p.stage], p.carrier].filter(Boolean).join(' · '), p.note, (p.ref || p.number) && `Reference ${p.ref || p.number}`, track && /^https:\/\//.test(track) && track].filter(Boolean).join('\n'), day = dayIn(p.due ?? p.win_from!, zone);
       return from({ type: 'event', ref: `parcel:${p.id}`, title: `Parcel from ${p.shop || p.carrier || 'a shop'}`, readonly: true, from: FROM, ...(p.win_from !== null ? { starts: iso(p.win_from), ...(p.win_to !== null && p.win_to > p.win_from ? { ends: iso(p.win_to) } : {}) } : { allDay: day }), data: { notes } }, p.win_to ?? p.win_from ?? midnight(day, zone, 1));

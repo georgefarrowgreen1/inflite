@@ -6,15 +6,15 @@ import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
 import { AddButton } from '../parts/add.tsx';
 import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days.tsx';
-import { ahead, over } from '../parts/days.ts';
+import { ahead, nextOf, over } from '../parts/days.ts';
 import { ItemRows } from '../parts/item.tsx';
-import type { Space as Shared } from '../parts/kinds.ts';
+import { hrefOf, type Space as Shared } from '../parts/kinds.ts';
 import { Members, whoIsIn } from '../parts/members.tsx';
 import { useNow } from '../parts/now.ts';
 import { Uploads, useUploads } from '../parts/pick.tsx';
 import { Gone, More, NeedsConnection, Ready } from '../parts/state.tsx';
 import { dayName, isDay } from '../parts/words.ts';
-import { again, go, useTitle, type ScreenProps } from '../router.ts';
+import { again, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
 
 type Show = 'all' | 'calendar' | 'library' | 'people'; type Kind = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
 const SHOW: Record<Show, string> = { all: 'Everything', calendar: 'Calendar', library: 'Library', people: 'People' }, KINDS: { value: Kind; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'note', label: 'Notes' }, { value: 'list', label: 'Lists' }, { value: 'file', label: 'Files' }, { value: 'trip', label: 'Trips' }, { value: 'route', label: 'Routes' }];
@@ -25,12 +25,18 @@ export default function OneSpace({ params, query }: ScreenProps) {
 }
 function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<string, string> }) {
   const who = me.value!, { today } = useNow(), show = (Object.keys(SHOW) as Show[]).find((x) => x === query.show) ?? 'all', may = s.role !== 'view', day = isDay(query.day ?? '') ? query.day! : today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null), to = (x: Show) => `/space/${s.id}${x === 'all' ? '' : `?show=${x}`}`, dayHref = (d: string) => `${to('calendar')}${d === today ? '' : `&day=${d}`}`;
+  useBeside(useNext(s.id, day));
   const sections: MenuItem[] = (Object.keys(SHOW) as Show[]).map((x) => ({ label: SHOW[x], href: to(x), on: x === show })), title = (detail: string) => <Title title={s.name} detail={detail} sections={sections} slim={show === 'calendar' && reading ? dayName(reading, today) : undefined} end={<>{may && <AddButton over={{ space: s.id, day }} />}<Me /></>} />;
   const looks = !may && <Banner>{`You can look at what’s in ${s.name}, but not change it.`}</Banner>;
   if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
     none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}</>;
   return <>{title(show === 'all' ? whoIsIn(s, who.account) : SHOW[show])}<Stack>{show !== 'people' && looks}
     {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}</Stack></>;
+}
+/** What's on in it now or next, shown beside it on a wide screen. With nothing coming up, it's what was kept in it last. */
+function useNext(space: string, day: string): string | null | undefined {
+  const { today, now } = useNow(), [week, after] = ahead(day, 0), a = useDays(week!, space), b = useDays(after!, space), next = nextOf([...a.data?.days ?? [], ...b.data?.days ?? []], day, today, now, (m) => opensBeside(hrefOf(m))), none = !next && !a.waiting && !b.waiting;
+  const kept = useRoute('library.get', none ? { query: { space, kind: 'all' } } : null), last = kept.data?.items.find((x) => opensBeside(hrefOf(x))); return next ? hrefOf(next) : !none || kept.waiting ? undefined : last ? hrefOf(last) : null;
 }
 /** The next few things in its calendar: this week's and next week's. */
 function Soon({ of: s, href, may }: { of: Shared; href: string; may: boolean }) {

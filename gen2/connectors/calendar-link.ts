@@ -3,14 +3,16 @@
 import { connector, fields, Refused, TryLater, type Api, type Pull } from '@inflite/contract';
 import { series, windowAt } from './lib/events.ts';
 import { readIcs } from './lib/ics.ts';
-import { cursorOf, hash } from './lib/text.ts';
+import { cursorOf, hash, textUpTo } from './lib/text.ts';
 
+/** ten years of a busy calendar is about 4 MB */
+const MOST = 8 * 1024 * 1024;
 interface Cursor { from?: number; tag?: string; mark?: string }
 const url = (api: Api) => (api.fields.url ?? '').trim().replace(/^webcals?:/i, 'https:');
 async function fetched(api: Api, tag?: string): Promise<{ text: string; tag?: string } | null> {
   const r = await api.fetch(url(api), { headers: { accept: 'text/calendar, text/plain;q=0.5, */*;q=0.1', ...(tag ? { 'if-none-match': tag } : {}) } }); if (r.status === 304) return null;
   if ([401, 403].includes(r.status)) throw new Refused('cannot', 'That calendar is private. Use its secret or public address.'); if ([404, 410].includes(r.status)) throw new Refused('cannot', 'There’s no calendar at that address any more.');
-  if (!r.ok) throw new TryLater(900, `it answered ${r.status}`); const text = await r.text();
+  if (!r.ok) throw new TryLater(900, `it answered ${r.status}`); const text = await textUpTo(r, MOST); if (text === null) throw new Refused('cannot', 'That calendar is too big for InFlite, which can read one of up to 8 MB.');
   if (!/^\s*\ufeff?BEGIN:VCALENDAR/i.test(text)) throw new Refused('cannot', 'That address isn’t a calendar. Look for one that ends in .ics.');
   // (half a file would look as though the other half had been deleted)
   if (!/END:VCALENDAR\s*$/i.test(text)) throw new TryLater(600, 'only part of it came'); return { text, tag: r.headers.get('etag') ?? undefined };

@@ -49,5 +49,13 @@ test('pictures: its own are put in, the web’s wait to be asked, a dot never lo
 });
 test('addresses inside this network aren’t outside', () => { for (const h of ['localhost', 'router', '10.0.0.1', '[::1]', 'nas.local', 'a.internal', 'x.home.arpa', '127.0.0.1.']) assert.equal(outside(h), false, h); assert.ok(outside('shop.example') && outside('a.b.co.uk')); assert.equal(clean('<img src="http://2130706433/x">', look(true)).images, 'none'); });
 test('a page made to be slow isn’t', () => {
-  for (const h of ['<', '<!--', '<a ', '<style>', '<svg>', '<b x="', '<style>a{', '</', '<style>@media(', '&#', '<p style="a:url(', '<title>'].map((x) => x.repeat(200000))) { const t = performance.now(); sound(safe(h)); assert.ok(performance.now() - t < 1500, `${h.slice(0, 12)} took ${Math.round(performance.now() - t)} ms`); }
+  for (const h of ['<', '<!--', '<a ', '<style>', '<svg>', '<b x="', '<style>a{', '</', '<style>@media(', '&#', '<p style="a:url(', '<title>', '<p style="color:var ', '<style>a,'].map((x) => x.repeat(200000))) { const t = performance.now(); sound(safe(h)); assert.ok(performance.now() - t < 1500, `${h.slice(0, 12)} took ${Math.round(performance.now() - t)} ms`); }
+});
+test('styles full of brackets take no longer than their length', () => {
+  const n = 60_000; for (const v of ['url('.repeat(n), `${')'.repeat(n)}${'url('.repeat(n)}`, 'url( '.repeat(n), `url("${'url('.repeat(n)}`, `${'url(\''.repeat(n)}`, `url(${' '.repeat(n)}x`]) for (const h of [`<p style="background:${v}">hi</p>`, `<style>p{background:${v}}</style><p>hi`, `<style>p{background:${v}`]) { const t = performance.now(); sound(safe(h)); assert.ok(performance.now() - t < 800, `${h.slice(0, 40)} took ${Math.round(performance.now() - t)} ms`); }
+  assert.equal(safe('<p style="background:url(https://shop.example/a.png) no-repeat, url(\'https://shop.example/b(1).png\')">x</p>', true), '<p style="background:url(&quot;https://shop.example/a.png&quot;) no-repeat, url(&quot;https://shop.example/b(1).png&quot;);">x</p>');
+});
+test('one of its own pictures shown again and again stops somewhere, and so does the page', () => {
+  const big = `data:image/png;base64,${'A'.repeat(1_000_000)}`, r = clean('<img src="cid:a">'.repeat(5000), { images: false, picture: () => big }); assert.ok(r.html.length < 10_000_000, `${r.html.length}`); assert.equal(r.html.match(/src="data/g)!.length, 7); assert.ok(r.used.has('a'));
+  assert.ok(safe(`<p title='${'"'.repeat(100)}'>`.repeat(30_000)).length < 15_000_000);
 });

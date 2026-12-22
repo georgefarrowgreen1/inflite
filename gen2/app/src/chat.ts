@@ -13,7 +13,7 @@
 //                       away      there are, but they can't be reached
 //   rows.value        every chat, with its last line when this device has opened it; null until they're known
 //   unread.value      how many messages nobody has looked at
-//   waitingChats(ids) what was said since you last answered, for Day. Nothing is marked as read
+//   newestIn(id, at)  what was said last, `at` its row's own. Nothing is marked as read
 //   searchChats(q)    messages on this device
 //   useChat(id)       the open chat, live. Only one is open at a time, and opening it marks it read
 //   ask(method, …)    anything else the client can do (its header lists them). Throws CallFailed, ready to show
@@ -21,7 +21,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { effect, signal, type Signal } from '@preact/signals';
 import { CallFailed, call, kept, me, online, refresh } from './data.ts';
-import type { Air, ChatView, Friend, Group, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow, WaitingChat } from './parts/talk.ts';
+import type { Air, ChatView, Friend, Group, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow } from './parts/talk.ts';
 
 export const standing = signal<Standing>('opening');
 export const rows = signal<TalkRow[] | null>(null), friends = signal<Friend[]>([]), groups = signal<Group[]>([]), requests = signal<Request[]>([]), air = signal<Air[]>([]), outgoing = signal<Outgoing[]>([]), keywarn = signal<KeyWarn>({ mine: false, friends: [] }), unread = signal(0), mine = signal<Mine | null>(null);
@@ -122,7 +122,7 @@ document.addEventListener('visibilitychange', () => { if (core && live.peek()) v
 addEventListener('online', () => { if (core) void core.ask('sync', [{}]).catch(() => {}); else if (standing.peek() === 'offline' || standing.peek() === 'away') void start(); });
 
 /* ---- what screens use ---- */
-export const waitingChats = (ids: string[]) => live.peek() ? ask<WaitingChat[]>('waiting', { ids: ids.slice(0, 6) }).catch(() => []) : Promise.resolve([]);
+export const newestIn = (id: string, at: number) => live.peek() ? ask<{ said: string } | null>('since', id, at).then((x) => x?.said ?? '', () => '') : Promise.resolve('');
 export const searchChats = (q: string) => live.peek() && q.trim().length > 1 ? ask<SearchHit[]>('search', q.trim().slice(0, 100)).catch(() => []) : Promise.resolve([]);
 /** A friend's or a member's picture, from the `avatar` a row or a friend has. */
 export const pictureOf = (avatar: string | null | undefined) => { const i = avatar?.lastIndexOf(':') ?? -1; return i > 0 ? `/api/pigeon/avatar/${encodeURIComponent(avatar!.slice(0, i))}?v=${encodeURIComponent(avatar!.slice(i + 1))}` : undefined; };

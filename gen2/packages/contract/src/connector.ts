@@ -36,7 +36,7 @@ export interface Api {
   /** outbound TLS, for mailboxes. On port 587 it opens in the clear, with `secure` to turn TLS on (STARTTLS), which must come before any sign-in */
   connect(host: string, port: number): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void>; secure?(): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void> }> }>;
   /** hands a whole message to the mail service */
-  mail(raw: Uint8Array, at: { uid: string; seen: boolean }): Promise<void>;
+  mail(raw: Uint8Array, at: { uid: string; seen: boolean; /** it was in the mailbox's Sent folder */ sent?: boolean }): Promise<void>;
   log(say: string): void;
 }
 export class SignedOut extends Error { constructor(m = 'signed out') { super(m); this.name = 'SignedOut'; } }

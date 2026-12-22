@@ -2,7 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, NewItem } from '@inflite/contract';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts';
-import { dayName } from '../src/views/say.ts'; import { alike, freshOf, moneyViews } from '../src/views/money.ts'; import { addDays, dayAt } from '../src/views/when.ts';
+import { dayName } from '../src/views/say.ts'; import { alike, freshOf, moneyViews } from '../src/views/money.ts'; import { owedAfter, sharesOf } from '../src/views/shares.ts'; import { addDays, dayAt } from '../src/views/when.ts';
 import { ada, add, addAll, envWith, gen1, maya, shared, tom } from './scene.ts';
 const core = (env: Env) => tester('core', moneyViews as unknown as Handlers<'core', Env>, env), today = dayAt('Europe/London', Date.now()), D = (n: number) => addDays(today, n), uk = (d: string) => d.split('-').reverse().join('/');
 const csv = (...rows: [string, string, string][]) => `Date,Description,Amount\n${rows.map(([d, p, a]) => `${uk(d)},"${p.replaceAll('"', '""')}",${a}`).join('\n')}\n`;
@@ -35,7 +35,40 @@ test('a payment settles the bill it’s for, and only that one', async () => {
   const text = csv([D(-1), 'THAMES WATER DD', '-42.10'], [D(-2), 'A LANDLORD', '-900.00'], [D(-5), 'DENTIST', '-150.00'], [D(-1), 'Hers', '-7.77'], [D(-1), 'Refund', '42.10']), send = (save: boolean) => c.ok(ada, 'money.import', { body: { account: 'Joint', text, save } });
   assert.equal((await send(false)).matched, 2); assert.equal((await send(true)).matched, 2); const now = async (id: string) => JSON.parse((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(id).first<string>('data'))!) as { paid?: string; due: string };
   assert.equal((await now(water.id)).paid!.slice(0, 10), D(-1)); const r = await now(rent.id); assert.equal(r.paid, undefined); assert.ok(r.due > D(20), 'a bill that comes again moves on'); for (const x of [other, far, look]) assert.equal((await now(x.id)).paid, undefined, x.title);
-  assert.equal((await send(true)).matched, 0); assert.equal((await now(rent.id)).due, r.due, 'sent again, it doesn’t move on twice'); assert.match((await env.DB.prepare('SELECT say FROM journal WHERE item = ?1 ORDER BY rowid DESC').bind(water.id).first<string>('say'))!, /^Marked “Water bill” paid: £42\.10 left your Joint account$/);
+  assert.equal((await send(true)).matched, 0); assert.equal((await now(rent.id)).due, r.due, 'sent again, it doesn’t move on twice'); assert.match((await env.DB.prepare('SELECT say FROM journal WHERE item = ?1 ORDER BY rowid DESC').bind(water.id).first<string>('say'))!, /^Marked “Water bill” paid: £42\.10$/, 'which account it left is only hers to know'); assert.match((await env.DB.prepare('SELECT say FROM journal WHERE item = ?1 ORDER BY rowid DESC').bind(rent.id).first<string>('say'))!, /^Marked “Rent” paid: £900 left your Joint account$/);
+  const all = tester('core', handlers, env); assert.doesNotMatch(JSON.stringify([await all.ok(maya, 'journal.list'), await all.ok(maya, 'items.get', { params: { id: water.id } })]), /Joint/);
+});
+test('a payment that’s paid one bill doesn’t pay another, however the first was marked', async () => {
+  for (const byHand of [false, true]) {
+    const env = envWith(), c = core(env), all = tester('core', handlers, env), send = (text: string) => c.ok(ada, 'money.import', { body: { account: 'Joint', text, save: true } }), paid = async (id: string) => (JSON.parse((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(id).first<string>('data'))!) as { paid?: string }).paid;
+    const first = await add(env, ada, bill('Council tax December', D(-9), { payee: 'Reading Council' })), was: [string, string, string] = [D(-9), 'READING COUNCIL', '-42.10'];
+    if (byHand) { await all.ok(ada, 'items.change', { params: { id: first.id }, body: { version: 1, data: { paid: new Date(Date.now() - 7 * 864e5).toISOString() } } }); assert.equal((await send(csv(was))).matched, 0); } else assert.equal((await send(csv(was))).matched, 1);
+    const next = await add(env, ada, bill('Council tax January', D(1), { payee: 'Reading Council' })); assert.equal((await send(csv(was, [D(-1), 'Bakery', '-3.20']))).matched, 0); assert.equal(await paid(next.id), undefined);
+    assert.equal((await send(csv(was, [D(0), 'READING COUNCIL', '-42.10']))).matched, 1); assert.equal((await paid(next.id))!.slice(0, 10), D(0));
+  }
+  const env = envWith(), c = core(env), text = csv([D(-3), 'READING COUNCIL', '-42.10']); await c.ok(ada, 'money.import', { body: { account: 'Joint', text, save: true } }); await add(env, ada, bill('Council tax', D(-2), { payee: 'Reading Council' })); assert.equal((await c.ok(ada, 'money.import', { body: { account: 'Joint', text, save: true } })).matched, 1, 'one written down afterwards is still found');
+});
+test('two bills for the same money, a fortnight apart, are each paid by their own statement', async () => {
+  for (const byHand of [undefined, -13, -4]) {
+    const env = envWith(), c = core(env), all = tester('core', handlers, env), send = async (day: number) => (await c.ok(ada, 'money.import', { body: { account: 'Joint', save: true, text: csv([D(day), 'MRS BRIGHT', '-42.10'], [D(day - 1), 'Bakery', '-3.20']) } })).matched, paid = async (id: string) => (JSON.parse((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(id).first<string>('data'))!) as { paid?: string }).paid?.slice(0, 10);
+    const one = await add(env, ada, bill('Cleaner', D(-15), { payee: 'Mrs Bright' })), two = await add(env, ada, bill('Cleaner', D(-1), { payee: 'Mrs Bright' })); if (byHand) await all.ok(ada, 'items.change', { params: { id: one.id }, body: { version: 1, data: { paid: new Date(Date.now() + byHand * 864e5).toISOString() } } });
+    assert.equal(await send(-15), byHand ? 0 : 1); assert.equal(await paid(two.id), undefined); assert.equal(await send(-1), 1, `${byHand}`); assert.equal(await paid(two.id), D(-1));
+  }
+});
+test('a shared bill says what each owes whoever paid it, from Day, from Money and from a statement', async () => {
+  for (const repeat of [undefined, { every: 'month' }]) {
+    const env = envWith(), all = tester('core', handlers, env); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit'], [tom, 'edit']]); type Bill = { due: string; paid?: string; owed?: { who: string; to: string; amount: number; on: string }[] };
+    const put = (title: string, o: object) => add(env, ada, { ...bill(title, D(0), { amount: -4001, split: [ada.account, maya.account, tom.account], ...o }), space: 'spc_home' } as NewItem), now = async (id: string) => JSON.parse((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(id).first<string>('data'))!) as Bill;
+    const day = await put('Gas', { repeat }), cash = await put('Water', { repeat }), bank = await put('Broadband', { repeat });
+    const line = (await all.ok(maya, 'day.get', { query: { from: today } })).days[0]!.moments.find((m) => m.item === day.id)!, pay = [[day, line.actions.find((a) => a.kind === 'pay')!], [cash, (await all.ok(maya, 'money.get')).pay[cash.id]!]] as const;
+    for (const [i, a] of pay) { await all.ok(maya, 'items.change', { params: a.params, body: a.body }); const n = await now(i.id); assert.deepEqual(n.owed!.map((o) => [o.who, o.to, o.on]), [[ada.account, maya.account, today], [tom.account, maya.account, today]]); assert.deepEqual(n.owed!.map((o) => o.amount), [1334, 1333]); assert.equal(repeat ? n.due > today : !!n.paid, true); }
+    await all.ok(ada, 'money.import', { body: { account: 'Joint', save: true, text: csv([D(-1), 'BROADBAND', '-40.01']) } }); const n = await now(bank.id); assert.deepEqual(n.owed!.map((o) => [o.who, o.to, o.on]), [[maya.account, ada.account, D(-1)], [tom.account, ada.account, D(-1)]]);
+  }
+});
+test('sums between people come out to the penny', () => {
+  // (the same bills as in app/test/money.test.ts, so that the two agree)
+  assert.deepEqual(sharesOf(-1000, ['a', 'b', 'c']).map((s) => s.amount), [334, 333, 333]); for (const [v, k] of [[-1, 3], [-16800, 7], [4999, 2]] as const) assert.equal(sharesOf(v, Array.from({ length: k }, (_, i) => `p${i}`)).reduce((n, s) => n + s.amount, 0), Math.abs(v));
+  const T = '2026-12-21'; assert.deepEqual(owedAfter({ amount: -1000, split: ['a', 'b', 'c'] }, { who: 'c', on: T }), { owed: [{ who: 'a', to: 'c', amount: 333, on: T }, { who: 'b', to: 'c', amount: 333, on: T }] }); assert.deepEqual(owedAfter({ amount: -1, split: ['a', 'b'] }, { who: 'a', on: T }), { owed: [] }); assert.deepEqual(owedAfter({ amount: -1000 }, { who: 'a', on: T }), {});
 });
 test('names banks shorten are still the same payee', () => {
   for (const [a, b, y] of [['THAMES WATER DD', 'Thames Water', true], ['Octopus Energy Ltd', 'Octopus', true], ['British Gas', 'Costa Coffee', false], ['Payment Ltd', 'Payment Services', false], ['Tesco', 'Test', false]] as const) assert.equal(alike(a, b), y, `${a}, ${b}`);

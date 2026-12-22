@@ -1,16 +1,17 @@
 // Passkeys, and the locked copies of the account key. Nothing here can open one.
 import { Refused } from '@inflite/contract';
+import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
 import type { C } from './env.ts';
 import { handleOf, oldKeys } from './gen1.ts';
-import { accountOf, lockedOf, must, noted, plain, sure, taken, warn, type Account } from './store.ts';
+import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
 const ok = { ok: true as const }, fresh = (c: { actor: { fresh: boolean } }) => { if (!c.actor.fresh) throw new Refused('confirm'); };
 const none = () => new Refused('cannot', 'Set up your account key first.', { field: 'epoch' });
 const GONE = 'That isn’t one of yours any more.';
 /** Ways into the account key that don't rest on a device being signed in already. */
-const WAYS = "SELECT 1 FROM wraps WHERE account = ?1 AND kind IN ('passkey', 'recovery', 'trusted')";
+const WAYS = `SELECT 1 FROM wraps w WHERE account = ?1 AND ${OPENS}`;
 
 export const passkeys = {
   async 'passkey.start'(c: C<'passkey.start'>) {
@@ -64,7 +65,7 @@ const WHO = { passkey: 'A passkey can open your account key', device: 'A device 
 export const keys = {
   async 'keys.get'(c: C<'keys.get'>) {
     const a = await accountOf(c.env.DB, c.actor.account), { wraps, sealed } = await lockedOf(c.env.DB, a.id);
-    const old = c.actor.fresh && c.actor.via === 'session' && !sealed.some((s) => s.name === 'chat') ? await oldKeys(c.env, a).catch((e: unknown) => {
+    const old = c.actor.fresh && c.actor.via === 'session' && (c.query.old || !sealed.some((s) => s.name === 'chat')) ? await oldKeys(c.env, a).catch((e: unknown) => {
       // (with no key yet, one made without the old one would leave their conversations behind, so it has to be known. After that it can wait)
       if (a.epoch && e instanceof Refused) return null; throw e;
     }) : null;
@@ -84,10 +85,10 @@ export const keys = {
   },
   async 'keys.seal'(c: C<'keys.seal'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), name = c.params.name; if (!a.epoch) throw none(); fits(b, a.epoch);
-    const had = await db.prepare('SELECT pub FROM sealed WHERE account = ? AND name = ?').bind(a.id, name).first<{ pub: string | null }>(); if (had) fresh(c);
+    const had = await db.prepare('SELECT pub FROM sealed WHERE account = ? AND name = ?').bind(a.id, name).first<{ pub: string | null }>(); if (had || name === 'chat') fresh(c);
     if (name === 'box' || name === 'sign') { if (b.pub !== a[name]) throw new Refused('cannot', 'That isn’t the key this account has.', { field: 'pub' }); }
     else if (name === 'chat') { if (!b.pub) throw new Refused('bad_request', 'Say which key that is.', { field: 'pub' }); await checkBox(b.pub, 'pub'); }
-    // (the first is kept by whichever device gets here first; putting another in its place is for someone who's just shown it's them)
+    // (Ask's first is kept by whichever device gets here first; anything else is for someone who's just shown it's them)
     if (!await sure(db, [must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, b.epoch), !had && must(db, 'SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM sealed WHERE account = ?1 AND name = ?2)', a.id, name), saveSealed(db, a.id, { ...b, name }, b.pub ?? null)])) throw new Refused('changed_elsewhere', LATE);
     c.touch(a.id, 'account'); return ok;
   },
@@ -99,24 +100,52 @@ export const keys = {
     if (w.kind === 'trusted') {
       helper = w.for === a.id ? null : await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL AND epoch > 0').bind(w.for).first<Account>();
       if (!helper) throw new Refused('cannot', 'They need to open InFlite 2 once before they can help you back in.', { field: 'for' });
+      if (!w.pub) throw new Refused('bad_request', 'Say which key of theirs that’s locked to.', { field: 'pub' }); if (w.pub !== helper.box) throw new Refused('changed_elsewhere', `${helper.name} has a new key since you looked. Choose them again.`);
     }
     const most = { passkey: 20, device: 30, trusted: 5 }[w.kind as 'passkey'] ?? 1000, others = "SELECT 1 WHERE (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = ?2 AND whose <> ?3) < ?4", room = [a.id, w.kind, w.for, most];
     if (!await db.prepare(others).bind(...room).first()) throw new Refused('cannot', w.kind === 'trusted' ? 'You can choose five people. Remove one first.' : 'There are too many of those. Remove one first.');
     try {
       if (!await sure(db, [
-        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, w.epoch), must(db, others, ...room), ...await saveWrap(db, a.id, w, now),
-        noted(db, a.id, WHO[w.kind as keyof typeof WHO], c.place, now),
+        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, w.epoch), must(db, others, ...room), ...await saveWrap(db, a.id, w, now, helper?.box),
+        helper && must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND box = ?2', helper.id, w.pub), noted(db, a.id, WHO[w.kind as keyof typeof WHO], c.place, now),
       ])) throw new Refused('changed_elsewhere', LATE);
     } catch (e) { if (taken(e, 'wraps.')) throw new Refused('already_done'); throw e; }
     if (w.kind === 'device') c.touch(a.id, 'account'); else warn(c, a.id, WHO[w.kind as keyof typeof WHO], 'If that wasn’t you, open this and choose This wasn’t me.');
-    if (helper) { c.tell({ account: helper.id, title: `${a.name} chose you to help them back in`, body: 'If they lose their devices, you can let them in again. You can’t see anything of theirs.', url: '/settings/access', tag: 'trusted' }); c.touch(helper.id, 'account'); }
+    if (helper) { c.tell({ account: helper.id, title: `${a.name} chose you to help them back in`, body: 'If they lose their devices, you can let them in again. They’re told whenever you do.', url: '/settings/access', tag: 'trusted' }); c.touch(helper.id, 'account'); }
     return ok;
   },
   async 'keys.unwrap'(c: C<'keys.unwrap'> | C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, w = await db.prepare('SELECT kind FROM wraps WHERE account = ? AND id = ?').bind(a, c.params.id).first<{ kind: keyof typeof WHO }>(); if (!w) throw new Refused('not_found', GONE);
-    if (!await sure(db, [must(db, `${WAYS} AND id <> ?2`, a, c.params.id), db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a, c.params.id), noted(db, a, { passkey: 'A passkey can’t open your account key any more', device: 'A device can’t open your account key any more', recovery: 'Your recovery key was cancelled', trusted: 'Someone can’t help you back in any more' }[w.kind], c.place, c.now.getTime())]))
+    if (!await sure(db, [must(db, `${WAYS} AND id <> ?2`, a, c.params.id), db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a, c.params.id), w.kind === 'recovery' || w.kind === 'trusted' ? toRenew(db, a) : null, noted(db, a, { passkey: 'A passkey can’t open your account key any more', device: 'A device can’t open your account key any more', recovery: 'Your recovery key was cancelled', trusted: 'Someone can’t help you back in any more' }[w.kind], c.place, c.now.getTime())]))
       throw new Refused('cannot', 'That’s the only way to open your account key. Add another one first.');
     warn(c, a, 'A way back in was taken away', 'If that wasn’t you, open this and choose This wasn’t me.'); return ok;
+  },
+  /** Every part changes together or none does. What's here is locked, so whether the new key opens it is for the device to know. */
+  async 'keys.replace'(c: C<'keys.replace'>) {
+    const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), now = c.now.getTime(), to = b.from + 1; if (!a.epoch) throw none(); if (a.epoch !== b.from) throw new Refused('changed_elsewhere', LATE, { current: a.epoch });
+    if (!await checkOpened(a.sign!, await renewalText(b), b.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' });
+    await checkKeys(b.keys); if (b.keys.box === a.box || b.keys.sign === a.sign) throw new Refused('bad_request', 'That’s the key you have.', { field: 'keys' }); checkSealed(b.sealed, to);
+    for (const w of b.wraps) checkWrap(w, to, ['passkey', 'recovery']); await owned(db, a.id, b.wraps.filter((w) => w.kind === 'passkey').map((w) => w.for));
+    const { results: had } = await db.prepare('SELECT name, pub FROM sealed WHERE account = ?').bind(a.id).all<{ name: string; pub: string | null }>(), chat = had.find((s) => s.name === 'chat')?.pub ?? a.box, names = new Set<string>(b.sealed.map((s) => s.name));
+    // (nothing they have is lost on the way: not their conversations, not what Ask remembers, not what older notes are locked with)
+    if (b.chat !== chat || !['chat', 'was', ...had.map((s) => s.name)].every((n) => names.has(n))) throw new Refused('cannot', 'Some of what your key opens would be left behind, so nothing’s changed.', { field: 'sealed' });
+    const { results: theirs } = await db.prepare("SELECT account FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(a.id).all<{ account: string }>();
+    const held = "kind = 'trusted' AND whose = ?1", other = `EXISTS (SELECT 1 FROM wraps w WHERE w.account = wraps.account AND NOT (w.kind = 'trusted' AND w.whose = ?1) AND ${OPENS})`;
+    try {
+      if (!await sure(db, [
+        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, b.from), db.prepare('UPDATE accounts SET epoch = ?2, box = ?3, sign = ?4, renew = 0 WHERE id = ?1').bind(a.id, to, b.keys.box, b.keys.sign),
+        ...['wraps', 'sealed', 'recoveries', 'ceremonies'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
+        ...(await Promise.all(b.wraps.map((w) => saveWrap(db, a.id, w, now)))).flat(), ...b.sealed.map((s) => saveSealed(db, a.id, s, s.name === 'box' ? b.keys.box : s.name === 'sign' ? b.keys.sign : s.name === 'chat' ? b.chat : null)),
+        // (what others had locked to the old key goes with it, unless it's the only way they have, and they're asked to have a new key too)
+        ...(b.others ? [db.prepare(`UPDATE accounts SET renew = 1 WHERE id IN (SELECT account FROM wraps WHERE ${held})`).bind(a.id), db.prepare(`DELETE FROM wraps WHERE ${held} AND ${other}`).bind(a.id)] : []),
+        ...theirs.map((x) => noted(db, x.account, b.others ? `${a.name} replaced a key someone else may have had` : `${a.name} has a new key`, null, now)), noted(db, a.id, 'Replaced your account key', c.place, now),
+      ])) throw new Refused('changed_elsewhere', LATE);
+    } catch (e) { if (taken(e, 'wraps.')) throw new Refused('bad_request', 'Two of those locked keys are the same.', { field: 'wraps' }); throw e; }
+    warn(c, a.id, 'Your account key was replaced', 'If that wasn’t you, open this and choose This wasn’t me.');
+    for (const x of theirs) {
+      c.tell({ account: x.account, ...(b.others ? { title: `Someone else may have had ${a.name}’s key`, body: 'They could have opened yours with it. Replace your key in Settings, then choose them again.' } : { title: `${a.name} has a new key`, body: 'They can still help you back in. Choose them again when you have a moment, so that it’s their new key that does.' }), url: '/settings/recovery', tag: 'trusted' }); c.touch(x.account, 'account');
+    }
+    return ok;
   },
   async 'keys.of'(c: C<'keys.of'>) {
     const a = await c.env.DB.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(c.params.account).first<Account>(), k = a && pair(a);
@@ -124,6 +153,8 @@ export const keys = {
     const chat = c.query.chat ? await handleOf(c.env, a) : null; return { account: a.id, name: a.name, keys: k, ...(chat ? { chat } : {}) };
   },
 };
+/** Someone else may have the account key: they're asked to replace it. */
+export const toRenew = (db: D1Database, account: string) => db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(account);
 async function owned(db: D1Database, account: string, ids: string[]) {
   for (const id of ids) if (!await db.prepare('SELECT 1 FROM passkeys WHERE id = ? AND account = ?').bind(id, account).first()) throw new Refused('cannot', 'That passkey isn’t one of yours.', { field: 'wraps' });
 }

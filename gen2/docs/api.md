@@ -90,7 +90,7 @@ Begin joining: passkey options. `join.start`
 Finish joining with the new passkey and the locked account key. `join.finish`
 
 - Who: anyone. At most 10 a minute
-- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string })[], keys: { box: string, sign: string }, sealed: Sealed[], zone: string, device: string }`
+- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], keys: { box: string, sign: string }, sealed: Sealed[], zone: string, device: string }`
 - Answer: `{ me: Me, enter?: { space: "me" | string, role: "edit" | "view", by: string } }`
 
 ### POST /v2/signin/start
@@ -148,7 +148,7 @@ Let it in, or don’t. `signin.qr.answer`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ yes: boolean, number?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string } }`
+- Sent in the body: `{ yes: boolean, number?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string } }`
 - Answer: `{ ok: true }`
 
 ### POST /v2/signout/others
@@ -207,7 +207,7 @@ Add a passkey, or replace an older one. `passkey.start`
 Save the new passkey. `passkey.finish`
 
 - Who: signed in. At most 10 a minute
-- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string }, replaces?: string }`
+- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string }, replaces?: string }`
 - Answer: `{ id: string }`
 
 ### DELETE /v2/passkeys/{id}
@@ -223,6 +223,7 @@ Remove a passkey. `passkey.remove`
 Your public keys and the locked copies of your account key. `keys.get`
 
 - Who: signed in
+- Sent in the query: `{ old?: "yes" }`
 - Answer: `{ epoch: whole number, keys: { box: string, sign: string } | null, wraps: Wrap[], sealed: Sealed[], old: { vault: string | null, salt: string | null, passkeys: ({ id: string, vault: string | null })[] } | null }`
 
 ### PUT /v2/keys/sealed/{name}
@@ -239,7 +240,15 @@ Keep something only your devices can open: the Chat key, Ask’s memory key. `ke
 Set up the account key on an account that has none. `keys.start`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
-- Sent in the body: `{ keys: { box: string, sign: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string })[], sealed: Sealed[] }`
+- Sent in the body: `{ keys: { box: string, sign: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], sealed: Sealed[] }`
+- Answer: `{ ok: true }`
+
+### POST /v2/keys/replace
+
+A new account key in place of one someone else may have. Every other locked copy goes. `keys.replace`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
+- Sent in the body: `{ from: whole number, keys: { box: string, sign: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
 - Answer: `{ ok: true }`
 
 ### PUT /v2/keys/wraps/{id}
@@ -248,7 +257,7 @@ Add a locked copy: a device, a recovery key or someone you trust. `keys.wrap`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string }`
+- Sent in the body: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string }`
 - Answer: `{ ok: true }`
 
 ### DELETE /v2/keys/wraps/{id}
@@ -273,8 +282,8 @@ Someone’s public keys, to seal something for them. `keys.of`
 Get back in with a recovery key, or someone you trust. `recover.start`
 
 - Who: anyone. At most 5 a minute
-- Sent in the body: `{ account: string, by: "recovery" | "trusted", key?: string, proof?: string }`
-- Answer: `{ id: string, secret: string, wrap?: Wrap, sealed?: Sealed[], code?: string, expires: string }`
+- Sent in the body: `{ account: string, by: "recovery" | "trusted", commit?: string, proof?: string }`
+- Answer: `{ id: string, secret: string, wrap?: Wrap, sealed?: Sealed[], expires: string }`
 
 ### POST /v2/recover/{id}/wait
 
@@ -282,23 +291,40 @@ Has the person you trust helped?. `recover.wait`
 
 - Who: anyone. At most 60 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ secret: string }`
-- Answer: `{ state: "waiting" | "ready" | "refused" | "expired", wrap?: Wrap, sealed?: Sealed[] }`
+- Sent in the body: `{ secret: string, key?: string, nonce?: string }`
+- Answer: `{ state: "waiting" | "answered" | "held" | "ready" | "refused" | "expired", part?: string, from?: string, expires?: string, wrap?: Wrap, sealed?: Sealed[] }`
 
 ### GET /v2/recover/asks
 
-People asking you to help them back in. `recover.asks`
+People asking you to help them back in: one of each, however many times they’ve asked. `recover.asks`
 
 - Who: signed in
-- Answer: `{ asks: { id: string, name: string, code: string, key: string, wrap: Wrap, expires: string }[] }`
+- Sent in the query: `{ waiting?: "yes" }`
+- Answer: `{ asks: ({ account: string, name: string, email: string | null, since: string, taken: boolean, requests: { id: string, commit: string, key?: string, nonce?: string, expires: string }[] })[] }`
+
+### POST /v2/recover/answer
+
+You’re talking to them: your device’s part of the two words, and their locked key. `recover.answer`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 20 a minute
+- Sent in the body: `{ account: string, ids: string[], part: string }`
+- Answer: `{ ids: string[], wrap: Wrap }`
 
 ### POST /v2/recover/{id}/help
 
-Help them back in, once you’ve checked it’s them. `recover.help`
+Help them back in, once they’ve said both words. Or don’t. `recover.help`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ yes: boolean, code?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string } }`
+- Sent in the body: `{ yes: boolean, account: string, code?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string } }`
+- Answer: `{ from: string | null }`
+
+### POST /v2/recover/{id}/refuse
+
+Stop someone being let into your account. `recover.refuse`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes
+- Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
 ### POST /v2/recover/{id}/passkey
@@ -316,7 +342,7 @@ Back in. `recover.finish`
 
 - Who: anyone. At most 10 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ secret: string, ceremony: string, credential: { [name]: anything }, wrap: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string }, device: string }`
+- Sent in the body: `{ secret: string, ceremony: string, credential: { [name]: anything }, wrap: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string }, device: string }`
 - Answer: `{ me: Me }`
 
 ### GET /v2/access
@@ -324,7 +350,7 @@ Back in. `recover.finish`
 Everything that can reach your account. `access.list`
 
 - Who: signed in
-- Answer: `{ access: Access[], recent: ({ at: string, say: string, where: string | null })[] }`
+- Answer: `{ access: Access[], recent: ({ at: string, say: string, where: string | null })[], held?: ({ id: string, by: string, where: string | null, at: string, from: string })[] }`
 
 ### DELETE /v2/access/{id}
 
@@ -336,10 +362,18 @@ End one of them. `access.end`
 
 ### POST /v2/access/not-me
 
-This wasn’t me: end every other sign-in, app, token and key. `access.notme`
+This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
 
 - Who: signed in. At most 5 a minute
-- Answer: `{ ended: whole number }`
+- Answer: `{ ended: whole number, keys?: "gone" | "kept", trusted?: string, older?: "open" | "shut" }`
+
+### PUT /v2/access/older
+
+Shut or open the way in from the older InFlite. `access.older`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 10 a minute
+- Sent in the body: `{ open: boolean }`
+- Answer: `{ ok: true }`
 
 ### POST /v2/tokens
 
@@ -435,7 +469,7 @@ Everyone, once. `people.list`
 
 - Who: signed in, or `people:read`
 - Sent in the query: `{ q?: string, friends?: "new" }`
-- Answer: `{ people: ({ id: string, name: string, kind: "person" | "business", account?: string, detail?: string, gen1?: string })[], shared: Brief[] }`
+- Answer: `{ people: ({ id: string, name: string, kind: "person" | "business", account?: string, goesBy?: string, shares?: ("me" | string)[], detail?: string, gen1?: string })[], shared: Brief[] }`
 - Ask’s tool: `list_people`
 
 ### GET /v2/people/{id}
@@ -444,7 +478,7 @@ One person: plans, rides, notes and their birthday. `people.get`
 
 - Who: signed in, or `people:read`
 - Sent in the address: `{ id: string }`
-- Answer: `{ person: Item, plans: Brief[], shared: Brief[], activity: Brief[], birthday: { date: string, turns?: whole number } | null, gen1?: string }`
+- Answer: `{ person: Item, plans: Brief[], shared: Brief[], activity: Brief[], birthday: { date: string, turns?: whole number } | null, elsewhere: ({ space: "me" | string, emails: string[], phones: string[], address?: string })[], like?: { id: string, name: string, goesBy: string, shares: ("me" | string)[] }, gen1?: string }`
 
 ### POST /v2/people/{id}/join
 
@@ -560,7 +594,7 @@ Close a space for everyone. `spaces.remove`
 Propose changes, which wait for you to approve them. `plans.make`
 
 - Who: signed in, or `plans:write`. At most 30 a minute
-- Sent in the body: `{ title: string, asked?: string, steps: Step[] }`
+- Sent in the body: `{ title: string, asked?: string, said?: string, steps: Step[] }`
 - Answer: `{ plan: Plan }`
 - Ask’s tool: `propose_plan`
 
@@ -683,7 +717,7 @@ Read a bank statement (CSV, OFX or QIF). `money.import`
 
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
-- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number }[], matched: whole number, skipped: whole number, journal?: string }`
+- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, skipped: whole number, journal?: string }`
 
 ## Mail
 
@@ -934,6 +968,7 @@ Never served by the front door: only services bound to each other can call these
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.gone` | identity | Accounts whose first-generation account has been deleted, for the front door to remove everywhere |
+| `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
 | `item.apply` | core | What a connector read: added, changed or gone |
 | `outbox.take` | core | Changes made here that a connector should make at its source |
@@ -960,7 +995,7 @@ Never served by the front door: only services bound to each other can call these
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, here: boolean }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, here: boolean, off?: boolean }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
@@ -972,16 +1007,16 @@ Never served by the front door: only services bound to each other can call these
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
-- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean }, fresh: boolean, created: string }`
+- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, renew?: boolean }, epoch?: whole number, fresh: boolean, created: string }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, actions: Action[], past: boolean }`
 - **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
-- **Plan**: `{ id: string, title: string, asked?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule" }`
+- **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule" }`
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`
 - **Rule**: `{ id: string, label: string, detail: string, mode: "do" | "suggest" | "quiet", last?: string }`
-- **Sealed**: `{ name: "chat" | "ask" | "sign" | "box", iv: string, box: string, epoch: whole number }`
+- **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was", iv: string, box: string, epoch: whole number }`
 - **Space**: `{ id: "me" | string, name: string, kind: "private" | "household" | "group", role: "owner" | "edit" | "view", members: Member[], version: whole number, created: string }`
-- **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp", when?: string, say: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, args?: { [name]: anything } }`
-- **Wrap**: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, created: string }`
+- **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, args?: { [name]: anything } }`
+- **Wrap**: `{ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, created: string, left?: true }`

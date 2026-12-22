@@ -53,12 +53,14 @@ export const call = caller({ fetch: (u, i) => fetch(u, i), reached: (yes) => sho
 /** 'opening' until this device's own copy has been read. 'out': nobody is signed in here. */
 export const state = signal<'opening' | 'in' | 'out'>('opening');
 shop = store({
-  db: await openDb(), call, lock, say, reachable: () => navigator.onLine !== false,
+  db: await openDb(), call, lock, say, reseal: async (sealed, from, to) => (await import('./session.ts')).reseal(sealed, from, to), reachable: () => navigator.onLine !== false,
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   out() { state.value = 'out'; stream.stop(); void emptied(); },
 });
-/** What the first generation's modules and Hive keep on this device for whoever is signed in. (Hive's model and settings are the device's own.) */
+/** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
+ *  (Hive's model and settings are the device's own.) */
 async function emptied() {
+  void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('ifl:hive:') || k === 'inflight-lock') localStorage.removeItem(k); } catch { /* storage is off */ }
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
@@ -71,6 +73,17 @@ export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
 export const { kept, signedIn, signedOut } = shop;
 export const flush = shop.flush;
+/** How many things signing out would lose, whatever they're waiting for. */
+export const { unsent } = shop;
+
+/* ---- on this device's disk ---- */
+/** Counts something as unwritten until it settles. A change to an item is counted by itself. */
+export const { writing } = shop;
+const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+// (only while something isn't written, which is a moment: a page that always asks isn't listened to)
+shop.unwritten.subscribe((n) => { if (n) addEventListener('beforeunload', stay); else removeEventListener('beforeunload', stay); });
+/** Once everything done here is on this device, so that the page can go. */
+export const written = () => new Promise<void>((ok) => { let stop = () => {}; stop = shop.unwritten.subscribe((n) => { if (!n) { ok(); queueMicrotask(() => stop()); } }); });
 
 /* ---- the stream ---- */
 const stream = live({

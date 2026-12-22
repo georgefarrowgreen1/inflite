@@ -128,8 +128,8 @@ export async function thread(env: Env, account: string, id: string, own: Own[], 
   const from = o.older ? /^(\d{1,15})\.([\w-]{1,100})$/.exec(o.older) : null; if (o.older && !from) throw new Refused('bad_request');
   const [row, { results }] = await Promise.all([oneRow(env, account, id, own, o.also), env.DB.prepare(`SELECT * FROM messages WHERE account = ?1 AND thread = ?2${from ? ' AND (at < ?4 OR (at = ?4 AND id < ?5))' : ''} ORDER BY at DESC, id DESC LIMIT ?3`).bind(account, id, PAGE + 1, ...(from ? [Number(from[1]), from[2]!] : [])).all<Row>()]);
   const files = await filesOf(env.DB, account, results.slice(0, PAGE).map((m) => m.id)), out: MailMessage[] = [], room = { left: PICTURES }; let heavy = 0, i = 0;
-  // (the newest first, a few at a time, until there's as much as one answer should hold)
-  for (; i < Math.min(PAGE, results.length) && (heavy < HEAVY || !i); i += 5) { const some = await Promise.all(results.slice(i, Math.min(i + 5, PAGE)).map((m) => shown(env, m, files.get(m.id)!, o.images, room))); for (const m of some) heavy += (m.html?.length ?? 0) + m.text.length; out.push(...some); }
+  // (the newest first, a few at a time and big ones alone, until there's as much as one answer should hold)
+  while (i < Math.min(PAGE, results.length) && (heavy < HEAVY || !i)) { let n = 1, size = results[i]!.size; while (n < 5 && i + n < Math.min(PAGE, results.length) && (size += results[i + n]!.size) < HEAVY) n++; const some = await Promise.all(results.slice(i, i += n).map((m) => shown(env, m, files.get(m.id)!, o.images, room))); for (const m of some) heavy += (m.html?.length ?? 0) + m.text.length; out.push(...some); }
   const last = results[out.length - 1]; return { thread: row, messages: out.reverse(), older: last && results.length > out.length ? `${last.at}.${last.id}` : null };
 }
 

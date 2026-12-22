@@ -4,7 +4,8 @@ import { Refused, type Call, type Reply } from '@inflite/contract';
 import { hashText } from './seal.ts';
 export const ONCE_TABLE = 'CREATE TABLE once (account TEXT NOT NULL, key TEXT NOT NULL, route TEXT NOT NULL, hash TEXT NOT NULL, reply TEXT, at INTEGER NOT NULL, PRIMARY KEY (account, key)) WITHOUT ROWID';
 const DAY = 864e5, STUCK = 60e3;
-const hashOf = (c: Call) => hashText(JSON.stringify([c.route, c.params, c.query, c.body ?? null]));
+// (what's typed to connect a service holds a password, so nothing made from it is kept: only which service it was for)
+const hashOf = (c: Call) => hashText(JSON.stringify([c.route, c.params, c.query, c.route === 'connections.start' ? null : c.body ?? null]));
 export async function claim(db: D1Database, c: Call): Promise<Reply | null> {
   const who = c.actor!.account, now = Date.now(), hash = await hashOf(c);
   // (a claim left by a call that died, after a minute, may be taken over)

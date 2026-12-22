@@ -7,7 +7,7 @@ import { cookieOf, did, invited, join, joining, refused, resolved, who, world } 
 test('joins with a passkey, is signed in, and can open their own key', async () => {
   const w = world(), code = await invited(w), look = await w.t.ok(null, 'invite.look', { params: { code } }); assert.deepEqual({ ...look, expires: 0 }, { from: 'InFlite', space: null, role: 'member', expires: 0 });
   const { body, ak, recovery, on, passkey } = await joining(w, '  Maya\u202e \n Reed ', { code }), r = await w.t.call(null, 'join.finish', { body }), { me } = await did<{ me: { account: string; name: string; has: unknown; fresh: boolean; role: string } }>(Promise.resolve(r));
-  assert.equal(me.name, 'Maya Reed', 'nothing hidden in a name'); assert.equal(me.fresh, true); assert.equal(me.role, 'member'); assert.deepEqual(me.has, { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: true });
+  assert.equal(me.name, 'Maya Reed', 'nothing hidden in a name'); assert.equal(me.fresh, true); assert.equal(me.role, 'member'); assert.deepEqual(me.has, { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: true, renew: false });
   assert.match(r.ok ? r.cookie![0]! : '', /^__Host-inflite=[\w-]{43}; Path=\/; Max-Age=\d+; HttpOnly; Secure; SameSite=Lax$/);
   const a = await who(w, { cookie: cookieOf(r) }); assert.equal(a.account, me.account); assert.equal(a.via, 'session'); assert.equal(a.fresh, true); assert.equal(a.scopes, '*');
   const got = await w.t.ok(a, 'keys.get'), mine = got.wraps.find((x) => x.kind === 'passkey')!; assert.equal(mine.for, passkey); assert.deepEqual(await openPasskey(mine, await on.prf(passkey)), ak);

@@ -59,3 +59,34 @@ test('what a conversation held goes from the day when it’s binned for good, or
 test('if the queue isn’t there, core is told the next time', async () => {
   const w = await start(); w.mood.queue = false; await w.deliver(invite({ lines: ['SUMMARY:Later', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + 36e5)}`] }), 'ada@me.inflite.ai'); assert.equal((await first(w)).length, 1); assert.equal(told(w).size, 0); w.mood.queue = true; await publish(w.env, 'acc_ada', Date.now()); assert.equal(told(w).size, 1);
 });
+
+/* ---- odd ones, through the real readers ---- */
+const cpu = async (f: () => Promise<unknown>) => { const t = process.cpuUsage(); await f(); const u = process.cpuUsage(t); return (u.user + u.system) / 1000; };
+const page = (from: string, html: string, o: Record<string, string> = {}) => eml({ From: from, Subject: 'Hello', 'Authentication-Results': proved(from.replace(/^.*@|>$/g, '')), 'Content-Type': 'text/html; charset=utf-8', body: html, ...o });
+test('a bill is changed only by whoever sent it, though its account and its day are the same', async () => {
+  const w = await start(), invoice = (from: string, price: number, ago = 0) => w.deliver(page(from, `<script type="application/ld+json">${JSON.stringify({ '@context': 'http://schema.org', '@type': 'Invoice', accountId: '4471', provider: { name: 'x' }, paymentDueDate: new Date(soon).toISOString().slice(0, 10), totalPaymentDue: { price, priceCurrency: 'GBP' } })}</script>`, { Date: new Date(Date.now() - ago * DAY).toUTCString() }), 'ada@me.inflite.ai'), owed = () => [...told(w).values()].map((b) => b.type === 'money' ? b.data.amount : 0).sort((a, b) => a! - b!);
+  await invoice('bills@email.virginmedia.com', 30, 3); await invoice('reminders@email.virginmedia.com', 31, 2); assert.deepEqual(owed(), [-3100], 'a reminder from the same company');
+  await invoice('someone@virginmedia.com', 9, 1); assert.deepEqual(owed(), [-3100, -900]); await invoice('bills@email.virginmedia.com', 32); assert.deepEqual(owed(), [-3200, -900]);
+});
+test('a parcel’s number from another courier is another parcel', async () => {
+  const w = await start(), say = (from: string, what: string) => w.deliver(page(from, `<p>${what}</p><p>Tracking number 1234567890123456</p>`), 'ada@me.inflite.ai'), when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(Date.now() + DAY);
+  await say('no-reply@royalmail.com', `Your parcel is on its way. It will be delivered on ${when}.`); const n = await w.env.DB.prepare('SELECT stage, sender FROM parcels').all<{ stage: number; sender: string }>(); assert.equal(n.results.length, 1);
+  await say('no-reply@evri.com', 'Your parcel has been delivered.'); await say('no-reply@royalmail.example', 'Your parcel has been delivered.'); const [mine] = (await w.env.DB.prepare("SELECT stage FROM parcels WHERE sender LIKE '%@royalmail.com'").all<{ stage: number }>()).results; assert.equal(mine!.stage, n.results[0]!.stage);
+});
+test('bookings that name each other round and round are left alone, and the message is kept', async () => {
+  const many = (n: number) => Array.from({ length: 30 }, () => ({ '@id': `n${n}` })), html = `<script type="application/ld+json">${JSON.stringify([{ '@type': 'FlightReservation', '@id': 'a', reservationFor: many(0) }, ...Array.from({ length: 12 }, (_, i) => ({ '@id': `n${i}`, name: 'x', part: many(i + 1) }))])}</script><p>Hi`;
+  const w = await start(); assert.ok(await cpu(() => w.deliver(page('x@air.example', html), 'ada@me.inflite.ai')) < 3000); assert.equal((await first(w)).length, 1); assert.equal(told(w).size, 0);
+  await w.deliver(page('no-reply@air.example', flight({ from: 'LHR', to: 'LIS', at: soon }).replace('"reservationFor":{', '"reservationFor":{"@id":"f1","provider":{"@id":"f1"},')), 'ada@me.inflite.ai'); assert.equal(told(w).size, 1, 'one that does it sensibly is read');
+});
+test('hundreds of bookings are soon gone through, and those here first stay', async () => {
+  const w = await start(), put = (id: string, o: { kind?: string; rule?: object; mailed: number; city?: string }) => w.env.DB.prepare("INSERT INTO bookings (account, id, message, sender, kind, title, sub, starts, ends, zone, city, from_place, to_place, status, rule, mailed) VALUES ('acc_ada', ?1, 'm', 'x@y.example', ?2, 'B', '', ?3, ?3, 'Europe/London', ?4, ?5, ?6, 'confirmed', ?7, ?8)").bind(id, o.kind ?? 'booking', soon, o.city ?? null, `A${id}`, `B${id}`, o.rule ? JSON.stringify(o.rule) : null, o.mailed).run();
+  const rule = (r: object, y = 2026) => ({ r: { freq: 'DAILY', interval: 1, count: null, until: null, byday: [], bymonthday: [], bymonth: [], bysetpos: [], wkst: 1, ...r }, w: { y, mo: 1, d: 1, hh: 9, mi: 0, ss: 0 }, z: 'Europe/London', ad: false, dur: 36e5, ex: [], rd: [] });
+  await put('club', { rule: rule({ freq: 'MONTHLY', byday: [{ n: 2, wd: 2 }] }), mailed: 1 }); await put('home', { kind: 'flight', mailed: 2, city: 'Lisbon' });
+  for (let i = 0; i < 600; i++) await put(`f${i}`, { kind: 'flight', mailed: 100 + i, city: `${'É'.repeat(50)}${i}` }); for (let i = 0; i < 600; i++) await put(`r${i}`, { rule: rule({ count: 9999, bysetpos: [1] }, 1995), mailed: 1000 + i });
+  const took = await cpu(() => publish(w.env, 'acc_ada', Date.now())); assert.ok(took < 5000, `${Math.round(took)} ms`); const all = [...told(w).values()]; assert.ok(all.filter((x) => x.ref.startsWith('booking:club~')).length >= 3); assert.ok(all.some((x) => x.ref === 'trip:trip-home')); assert.ok(all.some((x) => x.ref === 'booking:r300'), 'one of the last is there once');
+});
+test('one time moved in a series that hasn’t come yet stays with whoever said so first', async () => {
+  const w = await start(), moved = (from: string, h: number) => w.deliver(invite({ uid: 'wait@reed.example', from, lines: ['SUMMARY:Class', `RECURRENCE-ID:${stamp(soon + 7 * DAY)}`, `DTSTART:${stamp(soon + 7 * DAY + h * 36e5)}`, `DTEND:${stamp(soon + 7 * DAY + (h + 1) * 36e5)}`] }), 'ada@me.inflite.ai');
+  await moved('tom@reed.example', 2); await moved('someone@other.example', 9); await w.deliver(invite({ uid: 'wait@reed.example', lines: ['SUMMARY:Class', `DTSTART:${stamp(soon)}`, `DTEND:${stamp(soon + 36e5)}`, 'RRULE:FREQ=WEEKLY;COUNT=4'] }), 'ada@me.inflite.ai');
+  assert.ok([...told(w).values()].some((x) => x.starts === new Date(soon + 7 * DAY + 2 * 36e5).toISOString()));
+});

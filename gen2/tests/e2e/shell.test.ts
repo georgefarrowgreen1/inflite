@@ -34,10 +34,12 @@ test('a change is on the server and in another tab at once, and can be undone', 
 test('with no connection it opens, changes are kept through a reload, and each is sent once', { timeout: 90_000 }, async () => {
   await ready(maya.page); await maya.page.reload(); await maya.page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await maya.context.setOffline(true); await maya.page.waitForFunction(() => !hands.data.online.value); await maya.page.getByText('You’re offline.').waitFor();
-  const id = await maya.page.evaluate(async () => { const c = hands.data.items.make({ type: 'task', title: 'Water the tomatoes', data: {} }); await hands.data.items.change(c.id, { title: 'Water the tomatoes and beans' }).kept; return c.id; });
-  await maya.page.waitForFunction(() => hands.data.waiting.value > 0); await maya.page.goto(s.url + '/library'); await maya.page.waitForFunction(() => hands.data.state.value === 'in'); await maya.page.getByRole('heading', { name: 'Library' }).waitFor();
+  // (the page goes in the same moment as the second change is made: nothing is waited for)
+  const cdp = await maya.context.newCDPSession(maya.page); if (process.env.SLOWER) await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER) });
+  const id = await maya.page.evaluate(() => { const c = hands.data.items.make({ type: 'task', title: 'Water the tomatoes', data: {} }); hands.data.items.change(c.id, { title: 'Water the tomatoes and beans' }); location.href = '/library'; return c.id; });
+  await maya.page.waitForURL('**/library'); await maya.page.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await maya.page.getByRole('heading', { name: 'Library' }).waitFor();
   assert.ok(await maya.page.evaluate(() => hands.data.waiting.value) > 0, 'still to be sent'); assert.ok(await maya.page.evaluate(() => hands.session.openSealed !== undefined));
-  await maya.context.setOffline(false); await settled(maya.page); await shown(maya.page, id, 'Water the tomatoes and beans'); assert.deepEqual(await titles(maya.page), ['Post both parcels', 'Water the tomatoes and beans']);
+  await maya.context.setOffline(false); await settled(maya.page); await shown(maya.page, id, 'Water the tomatoes and beans'); assert.deepEqual(await titles(maya.page), ['Post both parcels', 'Water the tomatoes and beans']); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.detach();
 });
 test('two devices that change different things both win', { timeout: 90_000 }, async () => {
   const id = await maya.page.evaluate(async () => { const c = hands.data.items.make({ type: 'task', title: 'Book the hall', data: {} }); await c.saved; return c.id; }), other = await maya.tab('/library'); await shown(other, id, 'Book the hall');
@@ -50,6 +52,8 @@ test('a sealed note is only words to the devices that can open it', { timeout: 6
   const id = await maya.page.evaluate(async () => { const id = hands.data.newId('document'), sealed = await hands.session.sealNote({ id, title: 'Presents', body: 'A red kite for Tom' }); await hands.data.items.make({ id, type: 'document', title: 'Sealed note', sealed: true, data: { kind: 'note', sealed } }).saved; return id; });
   const row = JSON.stringify(await (await s.db('core')).prepare('SELECT * FROM items WHERE id = ?').bind(id).first()); assert.ok(!/kite|Presents/.test(row), 'the server can’t read it');
   assert.deepEqual(await maya.page.evaluate(async (id) => { const n = await hands.session.openSealed((await hands.data.call('items.get', { params: { id } })).item); return [n.title, n.body]; }, id), ['Presents', 'A red kite for Tom']);
+  // (a copy has an id of its own, and opens with it)
+  assert.equal(await maya.page.evaluate(async (id) => { const { item } = await hands.data.call('items.get', { params: { id } }), to = hands.data.newId('document'), sealed = await hands.session.reseal((item.data as { sealed: string }).sealed, id, to); return (await hands.session.openSealed({ ...item, id: to, data: { kind: 'note', sealed } } as typeof item)).body; }, id), 'A red kite for Tom');
 });
 test('a computer signs in with a phone, and can open what’s sealed', { timeout: 90_000 }, async () => {
   const desk = await device(b, s, { prf: false }), at = await desk.page.evaluate(async () => { const q = await hands.session.askPhone(); (globalThis as unknown as { q: typeof q }).q = q; return { url: q.url, number: q.number }; }), u = new URL(at.url);
@@ -63,23 +67,34 @@ test('someone who’s lost every device gets back in with the recovery key', { t
   assert.equal(await fresh.page.evaluate(async (c) => (await hands.session.recoverWith(c)).key, code), 'open'); assert.ok((await titles(fresh.page)).length >= 3); assert.deepEqual(fresh.errors, []); await fresh.close();
 });
 test('someone who’s lost everything is let back in by a person they trust, who hears the same two words, and can say no', { timeout: 90_000 }, async () => {
-  const ada = await device(b, s), { account: hers } = await join(ada, await s.invite(), 'Ada'); await maya.page.evaluate((a) => hands.session.trust(a), hers); const known = async () => await maya.page.evaluate(async () => (await hands.data.call('items.list', { query: { type: 'task' } })).items.length);
+  const ada = await device(b, s), { account: hers } = await join(ada, await s.invite(), 'Ada'); await maya.page.evaluate(async (a) => hands.session.trust(a, (await hands.session.keyOf(a)).box), hers); const known = async () => await maya.page.evaluate(async () => (await hands.data.call('items.list', { query: { type: 'task' } })).items.length);
   for (const yes of [false, true]) {
-    const fresh = await device(b, s, { path: '/recover' }), words = await fresh.page.evaluate(async () => { const a = await hands.session.askForHelp('Maya'); (globalThis as unknown as { back: Promise<string> }).back = a.done.then((x) => x.key, (e: Error) => `refused: ${e.message}`); return a.words; });
-    const heard = await ada.page.evaluate(async (yes) => { const [a, ...more] = await hands.session.asksForHelp(); if (!a || more.length) throw new Error('there should be one'); await hands.session.helpThem(a, yes); return [a.name, a.words]; }, yes); assert.deepEqual(heard, ['Maya', words]);
-    const back = await fresh.page.evaluate(() => (globalThis as unknown as { back: Promise<string> }).back); if (yes) { assert.equal(back, 'open'); assert.equal((await titles(fresh.page)).length, await known()); } else { assert.match(back, /^refused: They said no/); assert.equal(await fresh.page.evaluate(() => hands.data.state.value), 'out'); }
+    const fresh = await device(b, s, { path: '/signin' }); await fresh.page.evaluate(async () => { const a = await hands.session.askForHelp('Maya'), g = globalThis as unknown as { back: Promise<string>; ask: typeof a }; g.ask = a; g.back = a.done.then((x) => x.key, (e: Error) => `refused: ${e.message}`); }); assert.equal(await fresh.page.evaluate(() => (globalThis as unknown as { ask: { words: { value: string | null } } }).ask.words.value), null, 'no words until someone’s there');
+    if (!yes) await ada.page.evaluate(async () => { const [a, ...more] = (await hands.data.call('recover.asks')).asks; if (!a || more.length) throw new Error('there should be one'); await hands.session.turnAway(a); });
+    else {
+      await ada.page.evaluate(async () => { await hands.session.answerThem((await hands.data.call('recover.asks')).asks[0]!.account); }); const words = await (await fresh.page.waitForFunction(() => (globalThis as unknown as { ask: { words: { value: string | null } } }).ask.words.value)).jsonValue(); assert.match(words!, /^[a-z]+ [a-z]+$/);
+      // (as if nobody had been signed in as Maya for a week: otherwise it waits a day)
+      const db = await s.db('identity'); await db.prepare("UPDATE sessions SET seen = seen - ?1 WHERE account = (SELECT id FROM accounts WHERE name = 'Maya')").bind(8 * 864e5).run();
+      const said = await ada.page.evaluate(async (w) => { const to = (await hands.data.call('recover.asks')).asks[0]!.account, no = await hands.session.helpThem(to, 'apple pear').then(() => 'let in', (e: Error) => e.message); return [no, await hands.session.helpThem(to, ` ${w.toUpperCase().replace(' ', ' and ')} `)]; }, words!); assert.match(said[0]!, /aren’t the two words/); assert.equal(said[1], null, 'at once');
+    }
+    const back = await fresh.page.evaluate(() => (globalThis as unknown as { back: Promise<string> }).back); if (yes) { assert.equal(back, 'open'); assert.equal((await titles(fresh.page)).length, await known()); } else { assert.match(back, /^refused: Someone said no/); assert.equal(await fresh.page.evaluate(() => hands.data.state.value), 'out'); }
     assert.deepEqual(fresh.errors, []); await fresh.close();
   }
   assert.deepEqual(ada.errors, []); await ada.close();
 });
 test('signing out empties this device, in every tab', { timeout: 90_000 }, async () => {
   const tom = await device(b, s); await join(tom, await s.invite(), 'Tom'); await tom.page.evaluate(async () => { const c = hands.data.items.make({ type: 'task', title: 'Oil the chain', data: {} }); await c.saved; }); const two = await tom.tab('/people');
-  assert.deepEqual(await titles(tom.page), ['Oil the chain'], 'and never sees Maya’s'); await tom.page.evaluate(() => hands.session.signOut(true));
+  assert.deepEqual(await titles(tom.page), ['Oil the chain'], 'and never sees Maya’s'); await tom.page.setViewportSize({ width: 1366, height: 860 }); await tom.page.waitForFunction(() => hands.router.besideNow()); await tom.page.evaluate(() => hands.session.signOut(true)); assert.equal(await tom.page.evaluate(() => hands.router.beside.value.href), undefined, 'what was beside it is forgotten');
   for (const p of [tom.page, two]) { await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal(await p.locator('nav').count(), 0); } await tom.page.waitForTimeout(500);
   const left = await tom.page.evaluate(async () => { const out: string[] = []; for (const d of await indexedDB.databases()) { const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(d.name!); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error!); }); for (const n of db.objectStoreNames) out.push(...await new Promise<string[]>((ok) => { const r = db.transaction(n).objectStore(n).getAll(); r.onsuccess = () => ok(r.result.map((x) => `${d.name} ${n} ${JSON.stringify(x)}`)); })); db.close(); } return out; });
   assert.deepEqual(left, []); assert.equal((await tom.page.evaluate(() => fetch('/v2/me').then((r) => r.status))), 401);
   // and back in with the passkey, which opens the key again
   assert.equal(await tom.page.evaluate(async () => (await hands.session.signIn()).key), 'open'); await two.waitForFunction(() => hands.data.state.value === 'in'); assert.deepEqual(await titles(two), ['Oil the chain']); assert.deepEqual(tom.errors, []); await tom.close();
+});
+test('a device that’s been signed out from elsewhere is told nothing more, and what’s still to be sent is counted before an account goes', { timeout: 60_000 }, async () => {
+  const uma = await device(b, s), p = uma.page; await join(uma, await s.invite(), 'Uma'); await p.goto('/settings/delete'); await ready(p); await p.evaluate(async () => { await hands.data.kept.set('mail.post', [{ key: 'key_1', do: 'change', ids: ['msg_1'], body: { unread: false }, at: Date.now() + 9e6 }]); }); await uma.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
+  await p.evaluate(async () => { await hands.data.items.make({ type: 'task', title: 'Not yet sent', data: {} }).kept; }); await p.getByText('2 things on this device haven’t been sent, and won’t be.').waitFor();
+  await p.evaluate(async () => { PushManager.prototype.getSubscription = () => Promise.resolve({ unsubscribe: async () => { (globalThis as unknown as { quiet: boolean }).quiet = true; return true; } } as unknown as PushSubscription); await hands.data.signedOut(); }); await p.waitForFunction(() => (globalThis as unknown as { quiet?: boolean }).quiet); await uma.close();
 });
 test('on a phone, an item covers its list, and Back is always the way back to it', { timeout: 60_000 }, async () => {
   const phone = await device(b, s, { ...PHONE }); await join(phone, await s.invite(), 'Ada'); const p = phone.page, where = () => p.evaluate(() => location.pathname + location.search), opened = () => p.waitForFunction(() => document.activeElement?.id === 'pane'), covers = async () => (await p.locator('#pane').boundingBox())?.x === 0;

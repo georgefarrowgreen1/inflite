@@ -1,5 +1,5 @@
 // Who can see something and who may change it, worked out before anyone's shown a button that would be refused. Pure.
-import type { Item } from '@inflite/contract';
+import type { Item, NewItem } from '@inflite/contract';
 import type { Space } from './kinds.ts';
 import { count, listOf } from './words.ts';
 
@@ -12,6 +12,20 @@ export const mayEditIn = (space: string, spaces: Space[]) => space === 'me' || [
 export function whyNot(x: Placed, spaces: Space[]): string | null {
   if (!mayEditIn(x.space, spaces)) return `You can look at what’s in ${of(x.space, spaces)?.name ?? 'this space'}, but not change it.`;
   return x.readonly ? 'This comes from somewhere that doesn’t take changes. Change it there.' : null;
+}
+/** Null when something can go to `to`, or why it can't, as a sentence. It stays with whoever added it, so it goes only where they are:
+ *  their own things, or a space they're in too. (Whoever runs a space has what was added by someone who's left.) */
+export function staysWith(x: Pick<Item, 'space' | 'owner'>, to: string, spaces: Space[], me: string): string | null {
+  const from = of(x.space, spaces); if (x.space === to || mine(x.space, spaces) || !from) return null;
+  const who = from.members.find((m) => m.account === x.owner) ?? from.members.find((m) => m.role === 'owner'), there = of(to, spaces); if (!who || (mine(to, spaces) ? who.account === me : there?.members.some((m) => m.account === who.account))) return null;
+  const name = who.name.split(' ')[0]!; return who.account === me ? `You added this, and you’re not in ${there?.name ?? 'that space'}.` : mine(to, spaces) ? `${name} added this, so only they can take it out of ${from.name}.` : `${name} added this and isn’t in ${there?.name ?? 'that space'}, so it stays in ${from.name}.`;
+}
+const TIES = new Set(['list', 'from', 'folder', 'series', 'poll', 'same', 'split', 'owed', 'packing']);
+/** The same thing again, for somewhere else: what it says, without what ties it to where it was. Null for what can't be made here, as a file can't. */
+export function copyOf(i: Item, space: string): NewItem | null {
+  if (i.sealed || i.type === 'message' || (i.type === 'document' && (i.data.kind === 'file' || i.data.kind === 'folder'))) return null;
+  if (i.type === 'event' && !i.starts && !i.allDay) return null; const data = Object.fromEntries(Object.entries(i.data).filter(([k]) => !TIES.has(k))); if (i.type === 'trip') data.parts = i.data.parts.map(({ ticket: _, ...p }) => p);
+  return { type: i.type, title: i.title, space, ...(i.starts ? { starts: i.starts } : {}), ...(i.ends ? { ends: i.ends } : {}), ...(i.allDay ? { allDay: i.allDay } : {}), ...(i.allDayUntil ? { allDayUntil: i.allDayUntil } : {}), data } as NewItem;
 }
 /** The spaces someone can put something in: their own first. */
 export const writable = (spaces: Space[]) => spaces.filter((s) => s.kind !== 'private' && mayEditIn(s.id, spaces));

@@ -3,7 +3,7 @@ import type { z } from 'zod'; import type { Wrap as WrapShape } from '@inflite/c
 import { LockError, accountKey, b64u, check, context, epochOf, lock, random, unb64u, unlock, type Bytes } from './bytes.ts';
 import { ECDH, importPublic, shared } from './pairs.ts'; import { recoveryHint, recoveryProof, recoverySecret } from './recovery.ts';
 export type Wrap = z.infer<typeof WrapShape>;
-export type NewWrap = Omit<Wrap, 'created'> & { proof?: string };
+export type NewWrap = Omit<Wrap, 'created'> & { proof?: string; pub?: string };
 /** SHA-256 of `inflight/prf/v1`: Gen 1's, so one passkey prompt opens both generations. Ask for it as `prf.eval.first`. */
 export const PRF_SALT: Bytes = Uint8Array.of(52, 20, 217, 35, 223, 159, 233, 178, 207, 32, 157, 192, 232, 131, 227, 161, 172, 210, 88, 188, 36, 167, 92, 167, 209, 4, 167, 196, 243, 43, 239, 208);
 const ALG = { passkey: 'inflite2/prf/1', recovery: 'inflite2/recovery/1', device: 'inflite2/p256/1', trusted: 'inflite2/p256/1' } as const;
@@ -31,11 +31,12 @@ export async function wrapRecovery(ak: Uint8Array, epoch: number, code: string):
 export const openRecovery = async (w: Omit<Wrap, 'created'>, code: string) => open(parts(w, 'recovery'), recoverySecret(code));
 
 /** To whoever holds the private half of `publicBox`: a device, or someone you trust. `id` is that device's or that account's.
- *  It says nothing about who locked it, and nothing here can say whether `publicBox` is really theirs: docs/keys.md, “What to check”. */
+ *  It says nothing about who locked it, and nothing here can say whether `publicBox` is really theirs: docs/keys.md, “What to check”.
+ *  For someone trusted it's sent along (`pub`), and the server refuses one they've since replaced. */
 export async function wrapTo(ak: Uint8Array, epoch: number, kind: 'device' | 'trusted', id: string, publicBox: string): Promise<NewWrap> {
   check(kind === 'device' || kind === 'trusted'); const to = await importPublic(publicBox, ECDH), once = await crypto.subtle.generateKey(ECDH, false, ['deriveBits']) as CryptoKeyPair;
   const from = new Uint8Array(await crypto.subtle.exportKey('raw', once.publicKey) as ArrayBuffer);
-  return wrap(ak, epoch, kind, id, await shared(once.privateKey, to), from);
+  return { ...await wrap(ak, epoch, kind, id, await shared(once.privateKey, to), from), ...(kind === 'trusted' ? { pub: publicBox } : {}) };
 }
 export async function openTo(w: Omit<Wrap, 'created'>, privateKey: CryptoKey) {
   const p = parts(w, 'device', 'trusted'), from = await importPublic(b64u(p.salt), ECDH).catch(() => { throw new LockError('wrong_key'); });

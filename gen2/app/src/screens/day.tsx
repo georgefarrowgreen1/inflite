@@ -4,11 +4,12 @@ import { Button, Empty, Line, Title, useNarrow, type MenuItem } from '@inflite/u
 import { Me } from '../parts/me.tsx';
 import { AddButton, AddSheet } from '../parts/add.tsx';
 import { addKinds, type AddKind } from '../parts/draft.ts';
-import { Glance, Timeline, type Glancing } from '../parts/days.tsx';
-import type { View } from '../parts/days.ts';
+import { Glance, Timeline, useDays, type Glancing } from '../parts/days.tsx';
+import { ahead, nextOf, type View } from '../parts/days.ts';
+import { hrefOf as itemHref } from '../parts/kinds.ts';
 import { useNow } from '../parts/now.ts';
 import { dateName, dayName, isDay, weekdayName } from '../parts/words.ts';
-import { again, at, go, useTitle, type ScreenProps } from '../router.ts';
+import { again, at, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
 
 /** What /new/… may say, besides the sheet's own names. */
 const ALSO: Record<string, AddKind> = { task: 'todo', reminder: 'todo', 'to-do': 'todo', money: 'bill', birthday: 'person', document: 'note' };
@@ -16,9 +17,12 @@ const kindOf = (t: string | undefined): AddKind | undefined => (addKinds as read
 const hrefOf = (day: string) => `/day/${day}`;
 
 export default function Day({ params, query }: ScreenProps) {
-  const { today } = useNow(), asked = params.date ?? query.day ?? '', focus = isDay(asked) ? asked : today, now = focus === today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null);
+  const { today, now: clock } = useNow(), asked = params.date ?? query.day ?? '', focus = isDay(asked) ? asked : today, now = focus === today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null);
   const title = now ? weekdayName(today) : `${weekdayName(focus)} ${dateName(focus, today)}`, start = `${focus} ${again.value}`, narrow = useNarrow(); useTitle(now ? 'Day' : title); useEffect(() => setReading(null), [start]);
   const sections: MenuItem[] = [...(now ? [] : [{ label: 'Today', glyph: 'day' as const, href: '/' }]), { label: 'Week', glyph: 'list', onPick: () => look('week') }, { label: 'Month', glyph: 'library', onPick: () => look('month') }];
+  // (what's on now or next is shown beside it. These are the days the timeline asks for itself)
+  const [week, after] = ahead(focus, 0), a = useDays(week!), b = useDays(after!), next = nextOf([...a.data?.days ?? [], ...b.data?.days ?? []], focus, today, clock, (m) => opensBeside(itemHref(m)));
+  useBeside(a.waiting || (!next && b.waiting) ? undefined : next ? itemHref(next) : null);
   // (/new is Day with its sheet open; shutting it leaves Day, and Back doesn't open it again)
   const shut = () => { if (at.peek().list.params.new) go(now ? '/' : hrefOf(focus), { replace: true }); };
   return <><Timeline key={start} focus={focus} onReading={setReading} none={(week) => <Nothing day={focus} week={week} />}

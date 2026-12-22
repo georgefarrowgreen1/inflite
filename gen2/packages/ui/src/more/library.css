@@ -33,6 +33,12 @@
 body:has(.i-library-tools:not([data-top])) .i-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
 body:has(.i-library-bar) .i-toast { bottom: calc(92px + clamp(5rem, (380px - 100vw) * 99, 8rem) + env(safe-area-inset-bottom)); } /* (on the narrowest its buttons take two rows) */
 @media (min-width: 700px) { body:has(.i-library-bar) .i-toast { bottom: 8rem; } }
+/* (side by side, each column's messages only make room for what's at the foot of that one) */
+@media (min-width: 1080px) {
+  body:has(:where(.i-pane .i-library-tools, .i-pane .i-chat-bar)) .i-frame .i-toast:not([data-pane]) { bottom: var(--s5); }
+  body:has(:where(.i-list .i-library-bar)) .i-frame .i-toast:not([data-pane]) { bottom: 8rem; }
+  body:has(:where(.i-list .i-library-bar)):not(:has(:where(.i-pane .i-library-tools:not([data-top]), .i-pane .i-chat-bar))) .i-frame .i-toast[data-pane] { bottom: var(--s5); }
+}
 
 /* things to tick */
 .i-library-ticks { display: grid; gap: var(--s1); }

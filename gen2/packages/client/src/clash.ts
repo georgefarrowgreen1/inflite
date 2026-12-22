@@ -1,0 +1,78 @@
+// Two changes to one item: putting them together field by field, and what a person's answer comes to when only they can say.
+// Pure: no storage, no network. It's fetched apart from the rest, as most changes never meet another.
+import type { Item, NewItem } from '@inflite/contract';
+import { WHEN, dataOf, nothing, patched, same, sameWhen, type Clash, type Data, type Patch } from './apply.ts';
+import { whole, type Done, type Op, type Problem } from './queue.ts';
+import { mergeHtml } from './words.ts';
+
+/** Words someone wrote: when two devices both changed these, only a person can say which is right. */
+const WORDS = new Set(['body', 'notes', 'sealed']);
+export interface Merged { patch: Patch; clashes: Clash[]; /** short fields both changed, where this device's was kept */ over: Clash[]; /** it was ticked for a day it has already moved on from, so that's left out: the day it's on now */ moved?: string | null }
+const byId = (v: unknown): v is { id: string }[] => Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
+/** Lines with no name of their own, each of which is there or isn't: words, numbers, or who owes what. */
+const plain = (v: unknown): v is unknown[] => Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number' || (x && typeof x === 'object' && !('id' in x)));
+/** Two lists changed apart: what either added is there, what either took away isn't, and what this device didn't touch is theirs. */
+export function lists(base: unknown, mine: unknown, theirs: unknown): unknown[] | null {
+  const b = base ?? [], m = mine ?? [], t = theirs ?? [];
+  if (plain(b) && plain(m) && plain(t)) { const has = (all: unknown[], x: unknown) => all.some((y) => same(x, y)); return [...t.filter((x) => has(m, x) || !has(b, x)), ...m.filter((x) => !has(b, x) && !has(t, x))]; }
+  if (!byId(b) || !byId(m) || !byId(t)) return null;
+  const was = new Map(b.map((x) => [x.id, x])), ours = new Map(m.map((x) => [x.id, x])), had = new Set(t.map((x) => x.id));
+  const kept = t.flatMap((x) => { const w = was.get(x.id), o = ours.get(x.id); return !w ? [x] : !o ? same(w, x) ? [] : [x] : [fields(w, o, x)]; });
+  // (one they took away stays away, unless it was changed here since)
+  return [...kept, ...m.filter((x) => !had.has(x.id) && (!was.has(x.id) || !same(was.get(x.id), x)))];
+}
+const fields = (was: object, mine: object, theirs: object) => { const w = was as Data, m = mine as Data, out = { ...theirs } as Data; for (const k of new Set([...Object.keys(w), ...Object.keys(m)])) if (!same(w[k], m[k])) { if (m[k] === undefined) delete out[k]; else out[k] = m[k]; } return out; };
+
+/** `was` is the item this device was looking at, `now` is the item as it is there. What's left to send, and what to ask. */
+export function merge(was: Item, p: Patch, now: Item): Merged {
+  const out: Patch = {}, data: Data = {}, clashes: Clash[] = [], over: Clash[] = [], w = was as unknown as Data, n = now as unknown as Data;
+  const one = (field: string, base: unknown, mine: unknown, theirs: unknown, put: (v: unknown) => void) => {
+    if (same(mine, theirs)) return; if (same(base, theirs)) return put(mine);
+    // (different lines of one note go together; the same line is for them to settle)
+    if (field === 'body') { const both = mergeHtml(String(base ?? ''), String(mine ?? ''), String(theirs ?? '')); if (both !== null) { if (both !== theirs) put(both); return; } }
+    if (WORDS.has(field)) { clashes.push({ field, mine, theirs }); return; }
+    const both = Array.isArray(mine) || Array.isArray(theirs) ? lists(base, mine, theirs) : null;
+    if (both) { if (!same(both, theirs)) put(both); return; }
+    over.push({ field, mine, theirs }); put(mine);
+  };
+  if (p.title !== undefined) one('title', w.title, p.title, n.title, (v) => { out.title = v as string; });
+  if (p.space !== undefined) one('space', w.space, p.space, n.space, (v) => { out.space = v as string; });
+  if (p.links !== undefined) one('links', w.links, p.links, n.links, (v) => { out.links = v as string[]; });
+  if (WHEN.some((k) => p[k] !== undefined)) {
+    const mine = patched(was, p);
+    if (!sameWhen(mine, now)) {
+      if (sameWhen(was, now)) for (const k of WHEN) { if (p[k] !== undefined) (out as Data)[k] = p[k]; }
+      else { over.push({ field: 'when', mine: mine.starts ?? mine.allDay, theirs: now.starts ?? now.allDay }); for (const k of WHEN) (out as Data)[k] = (mine as unknown as Data)[k] ?? null; }
+    }
+  }
+  // (sealed there since: these words can't go where the server could read them)
+  const sealedSince = now.sealed && !was.sealed;
+  // (ticked for a day it has moved on from. The day it was put off to with that tick goes with it, or it would come back)
+  const moved = p.data?.done && dataOf(was).repeat && !same(dataOf(was).due, dataOf(now).due) ? dataOf(now).due as string ?? null : undefined;
+  for (const [k, v] of Object.entries(p.data ?? {})) {
+    if (sealedSince && (k === 'body' || k === 'checks')) { clashes.push({ field: k, mine: v, theirs: undefined }); continue; }
+    if (moved !== undefined && (k === 'done' || k === 'due' || k === 'alert')) continue;
+    one(k, dataOf(was)[k], v, dataOf(now)[k], (x) => { data[k] = x ?? null; });
+  }
+  if (Object.keys(data).length) out.data = data;
+  return { patch: out, clashes, over, moved };
+}
+
+/* ---- what the person said ---- */
+/** The item as this device saw it, but with the clashing words as they are there: so this device's now simply follow them. */
+const agreed = (x: Op, theirs: Item): Item => ({ ...x.from!, sealed: theirs.sealed, data: { ...x.from!.data, ...Object.fromEntries(x.clashes!.map((c) => [c.field, (theirs.data as Data)[c.field]])) } } as Item);
+export interface Answered { keep: Op[]; go: Op[]; /** what those that go came to; without it they were let go */ done?: Done; /** the words, for an item of their own */ copy?: NewItem }
+/** What an answer does to the queue: what's kept, what goes, and what's copied out of it first. */
+export function answered(x: Op, all: Op[], how: Parameters<Problem['answer']>[0]): Answered {
+  const of = all.filter((y) => y.id === x.id), rest = of.filter((y) => y.n > x.n), next: Op = { ...x, state: 'waiting', tries: 0, why: undefined, code: undefined, message: undefined, clashes: undefined, theirs: undefined, sent: undefined };
+  const copy = (i: Item, space = i.space, title = i.title): NewItem => { const { type, sealed, starts, ends, allDay, allDayUntil, links, data } = i, { folder, ...more } = data as Data; return { type, title, space, sealed, starts, ends, allDay, allDayUntil, links, data: space === i.space ? data : more } as NewItem; };
+  if (x.state === 'waiting') return { keep: [], go: [] };      // (it was answered already, here or in another tab)
+  if (how === 'own' || (how === 'again' && x.why === 'space')) return { keep: [], go: of, copy: copy(whole(of.find((y) => y.from)!, all)!, 'me') };
+  if (x.state === 'refused') return how === 'again' ? { keep: [next], go: [] } : { keep: [], go: [x, ...x.did === 'make' ? rest : []] };
+  if (x.why !== 'both') return { keep: [], go: [x, ...rest], copy: how === 'again' ? copy(whole(x, all)!) : undefined };
+  const theirs = x.theirs!, clash = new Set(x.clashes!.map((c) => c.field)), apart = ({ data, ...more }: Patch): Patch => { const left = Object.entries(data ?? {}).filter(([k]) => !clash.has(k)); return left.length ? { ...more, data: Object.fromEntries(left) } : more; };
+  if (how === 'mine') return { keep: [{ ...next, from: agreed(x, theirs) }], go: [] };
+  const mine = whole(x, all)!, given = typeof how === 'object', patch = given ? how : apart(x.patch!), gone = nothing(patch);
+  // (what was typed after it stands on words that aren't there any more: they're in the answer, or were let go with it)
+  return { keep: [...gone ? [] : [{ ...next, patch, ...given ? { from: theirs } : {} }], ...rest.filter((y) => y.did === 'change').map((y) => ({ ...y, from: theirs, patch: apart(y.patch!) }))], go: gone ? [x] : [], done: { id: x.id, item: theirs }, copy: how === 'both' ? copy(mine, mine.space, mine.title && !mine.sealed ? `${mine.title} (from this device)` : mine.title) : undefined };
+}

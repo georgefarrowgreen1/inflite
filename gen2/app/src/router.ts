@@ -5,8 +5,10 @@
 //   go('/library', { replace: true });  back()
 //   at.value                     { path, list, pane?, … }: what's on the screen now
 //   useTitle('Lisbon')           names the browser's tab, once the screen knows better than the table below
+//   useBeside('/item/itm_1')     for a list: what's worth showing beside it on a wide screen while nothing's open
+import { createContext } from 'preact';
 import { signal } from '@preact/signals';
-import { useEffect } from 'preact/hooks';
+import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
 
 export type ScreenName = 'welcome' | 'day' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'not-found';
@@ -87,9 +89,11 @@ function scrollBack(to: Scroll, n: number, tries = 60) {
 function show(next: Where, back?: Scroll) {
   const was = at.peek(); at.value = next; document.title = titled((next.pane ?? next.list).title); const n = trail().n;
   const list = was.under !== next.under, pane = was.pane && was.path !== next.path && !next.pane ? 'shut' : next.pane && (was.path !== next.path) ? 'new' : '';
+  // (before the new item is drawn: a chat then puts itself at its newest, and is left there)
+  const old = boxes().pane; if (pane && !back && old) old.scrollTop = 0;
   soon(() => {
     if (trail().n !== n) return; const b = boxes();
-    if (back) scrollBack(back, n); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } if (pane === 'new' && b.pane) b.pane.scrollTop = 0; }
+    if (back) scrollBack(back, n); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } }
     // (a screen that has put the cursor somewhere itself knows best)
     const on = document.activeElement; if (on && on !== document.body && on.matches('input, textarea, select, [contenteditable], dialog *')) return;
     if (pane === 'new') b.pane?.focus({ preventScroll: true });
@@ -101,14 +105,42 @@ function show(next: Where, back?: Scroll) {
 export const again = signal(0);
 const titled = (t: string) => `${t} · InFlite`;
 /** Names the browser's tab after what's on the screen, once it's known. */
-export function useTitle(title: string | null | undefined) { useEffect(() => { if (title) document.title = titled(title); }, [title]); }
+export function useTitle(title: string | null | undefined) { const still = useContext(OnlyShown); useEffect(() => { if (title && !still) document.title = titled(title); }, [title, still]); }
+
+/* ---- beside a list, while nothing's open ---- */
+/** On a wide screen a list with nothing open shows what it thinks is worth seeing. It isn't an open item: the address, the
+ *  focus and what's been read stay as they were, until someone uses it. Then it's the open item, as if they'd pressed its line. */
+export const OnlyShown = createContext(false);
+/** Whether there's room for a third column: the shell says. */
+export const roomy = signal(false);
+/** `of`: the list's own address. `href`: undefined while it isn't known, null when there's nothing worth it. `held`: it stays
+ *  while it's still in the list, whatever comes after it. */
+export const beside = signal<{ of: string; href?: string | null; held?: boolean }>({ of: '' });
+/** What's beside the list now, when that's something nobody has opened. */
+export const besideNow = (): string | null => { const w = at.value, b = beside.value; return roomy.value && !w.pane && !w.wide && b.of === w.under ? b.href ?? null : null; };
+/** Whether an address is something that opens beside a list, rather than a place of its own. */
+export const opensBeside = (href: string) => !!look(href).pane;
+/** For a list. `still`: whether what was chosen before is still in it, so that something newer doesn't take the place of what's
+ *  being looked at. `stale`: the list is from last time, so what it chooses is only held once it has been checked, or used. */
+export function useBeside(href: string | null | undefined, still?: (was: string) => boolean, stale = false): void {
+  const of = at.value.under, b = beside.peek(), stays = b.of === of && !!b.href && (href === undefined || !!b.held && !!still?.(b.href)); useEffect(() => { if (!stays) beside.value = { of, href, held: !stale }; }, [of, href, stays, stale]);
+}
+/** Someone's looking through what's beside the list, so it stays. */
+export const holdBeside = (): void => { const b = beside.peek(); if (b.href && !b.held) beside.value = { ...b, held: true }; };
+/** What was beside it has been used, so it's opened: nothing moves, and Back is the way to the list by itself. */
+export function openBeside(): void {
+  const href = besideNow(), next = href && look(href, at.peek().under); if (!next || !next.pane || next.under !== at.peek().under) return; mark(); const n = trail().n;
+  for (const k of scrolls.keys()) if (k > n) scrolls.delete(k); history.pushState({ n: n + 1, under: next.under, list: n } satisfies Trail, '', href); at.value = next; document.title = titled(next.pane.title);
+  // (whatever they pressed may have made way for the thing itself)
+  soon(() => { if (document.activeElement === document.body) boxes().pane?.focus({ preventScroll: true }); });
+}
 
 export function go(to: string, o: { replace?: boolean } = {}): void {
   const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u.href); return; }
   const moved = MOVED[u.pathname]; if (moved) return go(moved, { replace: o.replace });
   const url = u.pathname + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
-  // (the same place again is a way back to the top of it)
-  if (url === here() && u.hash === location.hash && !o.replace) { again.value++; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
+  // (the same place again is a way back to the top of it. Days are drawn again there, which would stop a slow scroll short)
+  if (url === here() && u.hash === location.hash && !o.replace) { again.value++; const calm = ['day', 'space'].includes(next.list.screen) || matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
   const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath };
   if (o.replace) history.replaceState(state, '', url + u.hash); else { for (const k of scrolls.keys()) if (k > now.n) scrolls.delete(k); history.pushState(state, '', url + u.hash); }
   show(next);

@@ -2,8 +2,8 @@
 // writes a change into the file as it was, so guests, alarms and anything else stay.
 import type { Change } from '@inflite/contract';
 import { changed, dayAfter, firstDay, onClock, readTimeId, timeId, zoneOf, type Ev, type EventItem } from './events.ts';
-import { escapeText, parseBlocks, prop, props, put, unescapeText, writeBlock, type Block, type Prop } from './lines.ts';
-import { expand, ruleOf } from './repeat.ts';
+import { eachBlock, escapeText, parseBlocks, prop, props, put, unescapeText, writeBlock, type Block, type Prop } from './lines.ts';
+import { enough, expand, ruleOf, tooMuch, type Work } from './repeat.ts';
 import { DAY, HOUR, dayOf, instantAt, instantBy, isDay, iso, offsetAt, wallAt, wallOf, weekday, zoneNamed } from './time.ts';
 
 /** A zone as the file has it: one this machine knows by name, or the file's own rules. */
@@ -11,13 +11,18 @@ interface Zone { name: string | null; at(wall: number): number }
 const known = (name: string): Zone => ({ name, at: (w) => instantAt(name, w) });
 const offsetOf = (s: string | undefined) => { const m = /^([+-])(\d\d)(\d\d)(\d\d)?$/.exec(s?.trim() ?? ''); return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * HOUR + Number(m[3]) * 6e4 + Number(m[4] ?? 0) * 1e3) : null; };
 const LIKELY = ['Europe/London', 'Europe/Paris', 'Europe/Athens', 'Europe/Istanbul', 'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Sao_Paulo', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Shanghai', 'Asia/Tokyo', 'Australia/Sydney', 'Australia/Brisbane', 'Pacific/Auckland'];
-function zoneFrom(b: Block): Zone | null {
+function zoneFrom(b: Block, work: Work): Zone | null {
   const name = zoneNamed(prop(b, 'TZID')?.value) ?? zoneNamed(prop(b, 'X-LIC-LOCATION')?.value); if (name) return known(name);
-  const parts = b.blocks.filter((x) => x.name === 'STANDARD' || x.name === 'DAYLIGHT').flatMap((x) => { const start = wallFrom(prop(x, 'DTSTART')?.value), to = offsetOf(prop(x, 'TZOFFSETTO')?.value), from = offsetOf(prop(x, 'TZOFFSETFROM')?.value); return start === null || to === null ? [] : [{ start, to, from: from ?? to, rule: prop(x, 'RRULE')?.value }]; });
+  // (what makes a zone happens once, or once a year; a real one has a few dozen changes at most)
+  const parts = b.blocks.filter((x) => x.name === 'STANDARD' || x.name === 'DAYLIGHT').slice(0, 100).flatMap((x) => { const start = wallFrom(prop(x, 'DTSTART')?.value), to = offsetOf(prop(x, 'TZOFFSETTO')?.value), from = offsetOf(prop(x, 'TZOFFSETFROM')?.value), rule = prop(x, 'RRULE')?.value; return start === null || to === null ? [] : [{ start, to, from: from ?? to, rule: rule && /(?:^|[;:])FREQ=YEARLY(?:;|$)/i.test(rule) && !/COUNT=/i.test(rule) ? rule : null }]; });
   if (!parts.length) return null;
-  // when the clocks last changed before an instant says what they read then
-  const last = (p: (typeof parts)[number], at: number) => { const wall = at + p.from; if (p.start > wall) return null; return p.rule ? expand(p.rule, p.start, null, Math.max(p.start, wall - 400 * DAY), wall + 1).at(-1) ?? p.start : p.start; };
-  const offset = (at: number) => { let best: { w: number; to: number } | null = null; for (const p of parts) { const w = last(p, at); if (w !== null && (!best || w - p.from > best.w)) best = { w: w - p.from, to: p.to }; } return best?.to ?? [...parts].sort((a, b2) => a.start - b2.start)[0]!.from; };
+  // when the clocks last changed before an instant says what they read then. (gone through once a year of it, and then looked up)
+  type Turn = { at: number; to: number }; const starts = parts.map((p): Turn => ({ at: p.start - p.from, to: p.to })), first = parts.toSorted((a, b2) => a.start - b2.start)[0]!.from, years = new Map<number, Turn[]>(), near = new Map<number, Turn[]>();
+  const changes = (y: number) => { let all = years.get(y); if (!all) years.set(y, all = parts.flatMap((p) => p.rule ? expand(p.rule, p.start, null, Date.UTC(y, 0, 1), Date.UTC(y + 1, 0, 1), work).map((w): Turn => ({ at: w - p.from, to: p.to })) : [])); return all; };
+  // (clocks that change more often than any real ones do aren't a zone to go by)
+  if (changes(new Date(Math.max(Date.now(), ...parts.map((p) => p.start))).getUTCFullYear() + 1).length > MOST.changes) return null;
+  const around = (y: number) => { let all = near.get(y); if (!all) { all = [starts, changes(y - 1).slice(0, MOST.changes), changes(y).slice(0, MOST.changes), changes(y + 1).slice(0, MOST.changes)].flat(); if ((work.left -= all.length) < 0) throw tooMuch(); near.set(y, all = all.sort((a, b2) => a.at - b2.at)); } return all; };
+  const offset = (at: number) => { const all = around(new Date(at).getUTCFullYear()); let lo = 0, hi = all.length; while (lo < hi) { const m = (lo + hi) >> 1; if (all[m]!.at <= at) lo = m + 1; else hi = m; } return lo ? all[lo - 1]!.to : first; };
   // (named after a zone whose clocks agree all this year, so a repeat keeps its time of day)
   const y = new Date().getUTCFullYear(), months = Array.from({ length: 24 }, (_, i) => Date.UTC(y, 0, 15 + i * 15)), like = LIKELY.find((z) => months.every((m) => offsetAt(z, m) === offset(m))) ?? null;
   return like ? known(like) : { name: null, at: (w) => instantBy(offset, w) };
@@ -29,27 +34,36 @@ function wallFrom(v: string | undefined): number | null {
 }
 type When = { day: string } | { at: number; zone: string | null };
 export function durationOf(v: string | undefined): number | null {
-  const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v?.trim() ?? ''); if (!m || /[PT]$/.test(v!.trim())) return null;
+  const m = /^([+-])?P(?:(\d{1,4})W)?(?:(\d{1,5})D)?(?:T(?:(\d{1,6})H)?(?:(\d{1,8})M)?(?:(\d{1,9})S)?)?$/.exec(v?.trim() ?? ''); if (!m || /[PT]$/.test(v!.trim())) return null;
   return (m[1] === '-' ? -1 : 1) * (Number(m[2] ?? 0) * 7 * DAY + Number(m[3] ?? 0) * DAY + Number(m[4] ?? 0) * HOUR + Number(m[5] ?? 0) * 6e4 + Number(m[6] ?? 0) * 1e3);
 }
 
+const set = (s: string) => new Set(s.split(' ')), ABOUT = { VCALENDAR: set('X-WR-CALNAME NAME X-WR-TIMEZONE'), VTIMEZONE: set('TZID X-LIC-LOCATION'), STANDARD: set('DTSTART TZOFFSETTO TZOFFSETFROM RRULE'), DAYLIGHT: set('DTSTART TZOFFSETTO TZOFFSETFROM RRULE') };
+const EVENTS = { VEVENT: set('UID DTSTART DTEND DURATION SUMMARY DESCRIPTION LOCATION RECURRENCE-ID STATUS RRULE RDATE EXDATE LAST-MODIFIED DTSTAMP SEQUENCE'), VALARM: set('TRIGGER') };
+/** As much as is ever read of one file: its events, the times in them, the zones they're in, how often in a year one of those changes its clocks, and the dates listed in one repeat. */
+const MOST = { events: 100_000, times: 500_000, zones: 100, changes: 12, dates: 5000 };
 /** Every event in a file. `zone` is the person's, for times that don't say where they are. */
 export function readIcs(text: string, zone: string): { events: Ev[]; name?: string; /** events that couldn't be read */ missed: number } {
-  const events: Ev[] = []; let missed = 0, name: string | undefined;
-  for (const cal of parseBlocks(text).filter((b) => b.name === 'VCALENDAR')) {
-    name ??= unescapeText(prop(cal, 'X-WR-CALNAME')?.value ?? prop(cal, 'NAME')?.value ?? '').trim() || undefined;
-    const here = zoneNamed(prop(cal, 'X-WR-TIMEZONE')?.value) ?? zone, zones = new Map<string, Zone>(); for (const b of cal.blocks) if (b.name === 'VTIMEZONE') { const id = prop(b, 'TZID')?.value, z = zoneFrom(b); if (id && z) zones.set(id, z); }
+  const events: Ev[] = [], blocks: Block[][] = [], work = enough(); let missed = 0, times = 0;
+  const cals = eachBlock(text, ABOUT, (b, n) => { if (b.name === 'VTIMEZONE' && (blocks[n] ??= []).length < 1000) blocks[n]!.push(b); }), name = cals.map((c) => unescapeText(prop(c, 'X-WR-CALNAME')?.value ?? prop(c, 'NAME')?.value ?? '').trim()).find(Boolean);
+  const readers = cals.map((cal, n) => {
+    const here = known(zoneNamed(prop(cal, 'X-WR-TIMEZONE')?.value) ?? zone), zones = new Map<string, Zone>();
+    // (worked out the first time something's in it: a file can have far more than it uses)
+    const zoneIn = (id: string | undefined): Zone => {
+      if (!id) return here; let z = zones.get(id); if (z || zones.size >= MOST.zones) return z ?? here;
+      const named = zoneNamed(id), b = named ? null : blocks[n]?.findLast((x) => prop(x, 'TZID')?.value === id); z = (named ? known(named) : b && zoneFrom(b, work)) || here; zones.set(id, z); return z;
+    };
     const when = (p: Prop | undefined, value = p?.value): When | null => {
       const v = value?.trim() ?? '', wall = wallFrom(v); if (!p || wall === null) return null;
       if (p.params.VALUE === 'DATE' || !v.includes('T')) return { day: dayOf(wall) };
       if (v.endsWith('Z')) return { at: wall, zone: 'UTC' };
-      const id = p.params.TZID, named = zoneNamed(id), z = named ? known(named) : (id && zones.get(id)) || known(here); return { at: z.at(wall), zone: z.name };
+      if (++times > MOST.times) throw tooMuch(); const z = zoneIn(p.params.TZID); return { at: z.at(wall), zone: z.name };
     };
-    const list = (b: Block, k: string) => props(b, k).flatMap((p) => p.value.split(',').flatMap((v) => { const w = when(p, v.split('/')[0]); return w ? ['day' in w ? w.day : iso(w.at)] : []; }));
-    for (const b of cal.blocks.filter((x) => x.name === 'VEVENT')) {
+    const list = (b: Block, k: string) => props(b, k).flatMap((p) => p.value.split(',').map((v) => [p, v.split('/')[0]!] as const)).slice(0, MOST.dates).flatMap(([p, v]) => { const w = when(p, v); return w ? ['day' in w ? w.day : iso(w.at)] : []; });
+    return (b: Block) => {
       const start = when(prop(b, 'DTSTART')), end = when(prop(b, 'DTEND')), uid = prop(b, 'UID')?.value.trim().slice(0, 300), long = durationOf(prop(b, 'DURATION')?.value), txt = (k: string) => { const v = prop(b, k)?.value; return v === undefined ? undefined : unescapeText(v); };
       const rid = when(prop(b, 'RECURRENCE-ID')), was = rid ? 'day' in rid ? `${rid.day}T00:00:00.000Z` : iso(rid.at) : undefined, cancelled = prop(b, 'STATUS')?.value.trim().toUpperCase() === 'CANCELLED';
-      if (!uid || (!start && !(cancelled && was))) { missed++; continue; }
+      if (!uid || (!start && !(cancelled && was))) { missed++; return; }
       const e: Ev = { id: was ? timeId(uid, was, !!rid && 'day' in rid) : uid, ...(was ? { of: uid, was } : {}), ...(cancelled ? { cancelled } : {}), title: txt('SUMMARY'), notes: txt('DESCRIPTION') ?? '', location: txt('LOCATION') ?? '' };
       if (start && 'day' in start) { e.allDay = start.day; const until = end && 'day' in end ? wallOf(end.day) - DAY : long && long >= DAY ? wallOf(start.day) + long - DAY : null; if (until !== null && until > wallOf(start.day)) e.allDayUntil = dayOf(until); }
       else if (start) { e.starts = start.at; if (start.zone) e.zone = start.zone; const ends = end && 'at' in end ? end.at : long !== null ? start.at + long : null; if (ends !== null && ends > start.at) e.ends = ends; }
@@ -57,9 +71,10 @@ export function readIcs(text: string, zone: string): { events: Ev[]; name?: stri
       const also = list(b, 'RDATE'), not = list(b, 'EXDATE'); if (also.length && !was) e.also = also; if (not.length) e.not = not;
       const alarms = b.blocks.filter((x) => x.name === 'VALARM').flatMap((x) => { const t = prop(x, 'TRIGGER'), d = t && t.params.RELATED !== 'END' && t.params.VALUE !== 'DATE-TIME' ? durationOf(t.value) : null; return d !== null && d <= 0 ? [Math.round(-d / 6e4)] : []; }); e.alerts = alarms;
       const stamp = prop(b, 'LAST-MODIFIED')?.value ?? prop(b, 'DTSTAMP')?.value; if (stamp) e.updated = `${stamp.trim()}.${prop(b, 'SEQUENCE')?.value ?? 0}`;
-      events.push(e);
-    }
-  }
+      if (events.push(e) > MOST.events) throw tooMuch();
+    };
+  });
+  eachBlock(text, EVENTS, (b, n) => { if (b.name === 'VEVENT') readers[n]!(b); });
   // (the same event twice, as some exports have it: the later one stands)
   return { events: [...new Map(events.map((e) => [e.id, e])).values()], ...(name ? { name } : {}), missed };
 }

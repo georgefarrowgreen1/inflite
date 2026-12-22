@@ -36,7 +36,8 @@ CREATE TABLE journal (
   before TEXT, after TEXT, version INTEGER, plan TEXT, undone INTEGER, undoes TEXT
 );
 CREATE INDEX journal_space ON journal (space, at); CREATE INDEX journal_item ON journal (item, at); CREATE INDEX journal_plan ON journal (plan) WHERE plan IS NOT NULL;
-CREATE TABLE plans (id TEXT PRIMARY KEY, account TEXT NOT NULL, title TEXT NOT NULL, asked TEXT, steps TEXT NOT NULL, state TEXT NOT NULL, results TEXT NOT NULL DEFAULT '[]', by TEXT NOT NULL, mark TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL);
+-- `said`: what an app called it. `title`, and each step's line, are InFlite's own, from what the steps do.
+CREATE TABLE plans (id TEXT PRIMARY KEY, account TEXT NOT NULL, title TEXT NOT NULL, asked TEXT, said TEXT, steps TEXT NOT NULL, state TEXT NOT NULL, results TEXT NOT NULL DEFAULT '[]', by TEXT NOT NULL, mark TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL);
 CREATE INDEX plans_account ON plans (account, created);
 CREATE UNIQUE INDEX plans_mark ON plans (account, mark) WHERE mark IS NOT NULL;
 CREATE TABLE rules (account TEXT NOT NULL, id TEXT NOT NULL, mode TEXT NOT NULL, last INTEGER, PRIMARY KEY (account, id)) WITHOUT ROWID;

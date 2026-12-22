@@ -1,6 +1,6 @@
 // What the account key locks: the Chat key, the signing key, Ask's key. And showing the account key was opened.
 import type { z } from 'zod'; import type { Sealed as SealedShape } from '@inflite/contract';
-import { accountKey, b64u, check, context, epochOf, json, lock, unb64u, unlock, utf8 } from './bytes.ts';
+import { LockError, accountKey, b64u, check, context, epochOf, json, lock, unb64u, unlock, utf8 } from './bytes.ts';
 import { ECDH, ECDSA, SIGN, fromJwk, importPair, importPublic, newPrivateJwk, privateJwk, type PrivateJwk } from './pairs.ts';
 export type Sealed = z.infer<typeof SealedShape>;
 export type SecretName = Sealed['name'];
@@ -19,13 +19,14 @@ export async function newKeys(ak: Uint8Array, epoch: number, chat?: JsonWebKey):
 }
 /** A Gen 1 Chat key brought across after the account key was set up: `sealed` and `pub` are the body of `keys.seal` for `chat`. */
 export async function lockChat(ak: Uint8Array, epoch: number, chat: JsonWebKey): Promise<{ sealed: Sealed; pub: string }> { const ecdh = privateJwk(chat); await importPair(ecdh, ECDH); return { sealed: await lockChatAs(ak, epoch, 'chat', ecdh), pub: fromJwk(ecdh) }; }
-/** On a device that has opened the account key: the pairs back from their locked copies. `chat` is the one conversations use, which is `box` unless an older one was brought across; `chatJwk` is for Gen 1's own client. */
-export async function openKeys(ak: Uint8Array, sealed: Sealed[]): Promise<Opened & { chat: CryptoKeyPair; chatJwk: PrivateJwk }> {
-  const find = async (name: SecretName) => { const s = sealed.find((x) => x.name === name); return s ? json<{ ecdh?: JsonWebKey; ecdsa?: JsonWebKey }>(await openSecret(ak, s)) : null; };
-  const [box, sign, older] = await Promise.all([find('box'), find('sign'), find('chat')]); check(box?.ecdh && sign?.ecdsa, 'missing');
-  const ecdh = privateJwk(box.ecdh), ecdsa = privateJwk(sign.ecdsa), chatJwk = older?.ecdh ? privateJwk(older.ecdh) : ecdh;
-  const [b, s, c] = await Promise.all([importPair(ecdh, ECDH), importPair(ecdsa, ECDSA), importPair(chatJwk, ECDH)]);
-  return { keys: { box: fromJwk(ecdh), sign: fromJwk(ecdsa) }, box: b, sign: s, chat: c, chatJwk };
+/** On a device that has opened the account key: the pairs back from their locked copies. `chat` is the one conversations use, which is
+ *  `box` unless an older one was brought across; `chatJwk` is for Gen 1's own client. `chatShut`: there's an older one that won't open,
+ *  which shuts nothing else. It can be brought again. */
+export async function openKeys(ak: Uint8Array, sealed: Sealed[]): Promise<Opened & { chat: CryptoKeyPair; chatJwk: PrivateJwk; chatShut: boolean }> {
+  type Inside = { ecdh?: JsonWebKey; ecdsa?: JsonWebKey }; const find = async (name: SecretName) => { const s = sealed.find((x) => x.name === name); return s ? json<Inside>(await openSecret(ak, s)) : null; };
+  const [box, sign, older] = await Promise.all([find('box'), find('sign'), find('chat').then(async (o) => { if (!o) return null; const j = privateJwk(o.ecdh ?? {}); return { j, pair: await importPair(j, ECDH) }; }).catch((e: unknown) => { if (e instanceof LockError) return 'shut' as const; throw e; })]); check(box?.ecdh && sign?.ecdsa, 'missing');
+  const ecdh = privateJwk(box.ecdh), ecdsa = privateJwk(sign.ecdsa), [b, s] = await Promise.all([importPair(ecdh, ECDH), importPair(ecdsa, ECDSA)]), brought = older && older !== 'shut' ? older : null;
+  return { keys: { box: fromJwk(ecdh), sign: fromJwk(ecdsa) }, box: b, sign: s, chat: brought?.pair ?? b, chatJwk: brought?.j ?? ecdh, chatShut: older === 'shut' };
 }
 
 const said = (what: string) => context('inflite2/opened/1', what);

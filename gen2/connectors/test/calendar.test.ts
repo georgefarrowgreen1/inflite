@@ -3,7 +3,7 @@ import type { Change, Found, ItemOf } from '@inflite/contract';
 import { series, windowAt, readTimeId, timeId } from '../lib/events.ts';
 import { durationOf, readIcs, writeIcs, zoneBlock } from '../lib/ics.ts';
 import { expand, fits, ruleOf } from '../lib/repeat.ts';
-import { dayOf } from '../lib/time.ts';
+import { dayOf, iso } from '../lib/time.ts';
 import { held, item, sound } from './fake.ts';
 
 const now = new Date('2026-12-21T09:00:00Z'), w = windowAt(now), cal = (...l: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...l, 'END:VCALENDAR'].join('\r\n'), ev = (...l: string[]) => ['BEGIN:VEVENT', ...l, 'END:VEVENT'].join('\r\n');
@@ -103,4 +103,35 @@ test('a zone’s own rules, as a server asks for them', () => {
     const lines = (b: ReturnType<typeof zoneBlock>): string[] => [`BEGIN:${b.name}`, ...b.props.map((p) => `${p.name}:${p.name === 'TZID' ? 'Mine' : p.value}`), ...b.blocks.flatMap(lines), `END:${b.name}`], z = lines(zoneBlock(zone, year));
     for (const d of ['20260115', '20260715']) assert.equal(items(cal(...z, ev('UID:1', `DTSTART;TZID=Mine:${d}T120000`)))[0]!.starts, items(cal(ev('UID:1', `DTSTART;TZID=${zone}:${d}T120000`)))[0]!.starts, `${zone} ${d}`);
   }
+});
+
+/* ---- odd files, and very big ones ---- */
+const cpu = (f: () => unknown) => { const t = process.cpuUsage(); f(); return process.cpuUsage(t).user / 1000; };
+const zoned = (parts: number, rule: string, id = 'Odd') => ['BEGIN:VTIMEZONE', `TZID:${id}`, ...Array.from({ length: parts }, (_, i) => ['BEGIN:STANDARD', `DTSTART:19700101T00${String(i % 60).padStart(2, '0')}00`, `TZOFFSETFROM:+0${i % 9}07`, `TZOFFSETTO:+0${(i + 1) % 9}07`, `RRULE:${rule}`, 'END:STANDARD']).flat(), 'END:VTIMEZONE'];
+const many = (n: number, ...l: string[]) => Array.from({ length: n }, (_, i) => ev(`UID:${i}`, ...l.map((x) => x.replaceAll('%', String(i % 28 + 1).padStart(2, '0'))))), refuses = (f: () => unknown) => assert.throws(f, /more in it than InFlite can hold/);
+test('a zone’s own rules are read quickly, however many and however odd', () => {
+  for (const [parts, rule] of [[40, 'FREQ=DAILY'], [2000, 'FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU'], [90, 'FREQ=YEARLY;COUNT=9999']] as const) { let n = 0; const ms = cpu(() => { n = readIcs(cal(...zoned(parts, rule), ...many(400, 'DTSTART;TZID=Odd:202612%T090000')), 'UTC').events.length; }); assert.equal(n, 400); assert.ok(ms < 1500, `${rule}: ${Math.round(ms)} ms`); }
+  // (each at a time of its own, in a zone that says its clocks change every day, and in one that changes as often as any may)
+  const apart = Array.from({ length: 6000 }, (_, i) => ev(`UID:${i}`, `DTSTART;TZID=Odd:${iso(Date.UTC(2026, 0, 1) + i * 61e3).replace(/[-:]|\.\d+Z$/g, '')}`)); for (const [parts, rule] of [[100, 'FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU'], [12, 'FREQ=YEARLY']] as const) { let n = 0; const ms = cpu(() => { n = readIcs(cal(...zoned(parts, rule), ...apart), 'UTC').events.length; }); assert.equal(n, 6000); assert.ok(ms < 1500, `${parts} of ${rule}: ${Math.round(ms)} ms`); }
+  assert.ok(cpu(() => readIcs(cal(...Array.from({ length: 1500 }, (_, i) => zoned(2, 'FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', `Z${i}`)).flat(), ...many(3, 'DTSTART;TZID=Z5:20261224T090000')), 'UTC')) < 1500, 'only those it uses');
+  assert.ok(cpu(() => readIcs(cal(ev('UID:1', `DTSTART;TZID=${'a'.repeat(300_000)}:20261224T090000`)), 'UTC')) < 500);
+});
+test('repeats that go on for ever, or never happen, come to an end', () => {
+  for (const [rule, from] of [['FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31;COUNT=5', '19700101'], ['FREQ=DAILY;BYSETPOS=1;COUNT=999999', '19800101'], ['FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYSETPOS=400;COUNT=9999', '19700101']] as const) { const { events } = readIcs(cal(...many(5000, `DTSTART:${from}T090000Z`, `RRULE:${rule}`)), 'UTC'); const ms = cpu(() => refuses(() => series(events, windowAt(now)))); assert.ok(ms < 6000, `${rule}: ${Math.round(ms)} ms`); }
+  assert.equal(items(cal(ev('UID:1', 'DTSTART:20261224T090000Z', `RRULE:FREQ=YEARLY;BYDAY=${'MO,'.repeat(5000)}TU`))).length, 1, 'a rule longer than any real one happens once');
+  refuses(() => items(cal(...many(200, 'DTSTART:20250101T090000Z', 'RRULE:FREQ=DAILY;BYSETPOS=1', `DESCRIPTION:${'words '.repeat(3000)}`))));
+});
+test('notes full of tags that never close are soon read', () => {
+  for (const tag of ['<br ', '<li ', '<a', '</p ', '<!--', '&', ' \\n']) assert.ok(cpu(() => items(cal(ev('UID:1', 'DTSTART:20261224T090000Z', `DESCRIPTION:<br>${tag.repeat(100_000)}`)))) < 1000, tag);
+  const [e] = items(cal(ev('UID:1', 'DTSTART:20261224T090000Z', 'DESCRIPTION:<p class="a">One</p><p>Two <b>three</b></p><ul><li>four'))); assert.equal(e!.data.notes, 'One\n\nTwo three\n• four');
+});
+test('one event that can’t be right doesn’t spoil the rest', () => { const all = items(cal(ev('UID:1', 'DTSTART:20261224', `DURATION:P${'9'.repeat(400)}D`), ev('UID:2', 'DTSTART:20261225'))); assert.equal(all.length, 2); });
+test('a file as big as InFlite takes is read in seconds, and what’s in it isn’t all held at once', () => {
+  const size = 8 * 1024 * 1024, fill = (s: string) => `BEGIN:VCALENDAR\r\n${s.repeat(Math.ceil(size / s.length))}END:VCALENDAR\r\n`;
+  for (const s of ['BEGIN:VEVENT\r\n', 'A:\r\n', 'BEGIN:VEVENT\r\nEND:VEVENT\r\n', 'X;A=1\r\n b\r\n', `${ev('UID:1', 'DTSTART;TZID=Europe/London:20151224T090000', 'SUMMARY:Lunch', 'DESCRIPTION:With everyone', 'BEGIN:VALARM', 'TRIGGER:-PT5M', 'END:VALARM')}\r\n`]) { const text = fill(s), ms = cpu(() => readIcs(text, 'UTC')); assert.ok(ms < 5000, `${s.slice(0, 20)}: ${Math.round(ms)} ms`); }
+  refuses(() => readIcs(fill('BEGIN:VEVENT\r\nUID:1\r\nDTSTART:20151224\r\nEND:VEVENT\r\n'), 'UTC'));
+});
+test('a zone no one has a name for keeps its own changes, year after year', () => {
+  const z = ['BEGIN:VTIMEZONE', 'TZID:Ours', 'BEGIN:STANDARD', 'DTSTART:20001029T020000', 'TZOFFSETFROM:+0545', 'TZOFFSETTO:+0445', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'BEGIN:DAYLIGHT', 'DTSTART:20000326T010000', 'TZOFFSETFROM:+0445', 'TZOFFSETTO:+0545', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT', 'END:VTIMEZONE'];
+  const { events } = readIcs(cal(ev('UID:1', 'DTSTART;TZID=Ours:20260701T120000'), ev('UID:2', 'DTSTART;TZID=Ours:20261224T120000'), ev('UID:3', 'DTSTART;TZID=Ours:20270101T000000'), ...z), 'UTC'); assert.deepEqual(events.map((e) => new Date(e.starts!).toISOString().slice(0, 16)), ['2026-07-01T06:15', '2026-12-24T07:15', '2026-12-31T19:15']);
 });

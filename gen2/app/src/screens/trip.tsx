@@ -11,7 +11,7 @@ import { kindOf } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
 import { useNow } from '../parts/now.ts';
 import { FilePick, TickRow } from '../parts/pick.tsx';
-import { writable } from '../parts/rights.ts';
+import { staysWith, writable } from '../parts/rights.ts';
 import { Failed, Gone, MissingSources } from '../parts/state.tsx';
 import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
 import { LookOnly, SpacePick, useSpaces, useWhyNot } from '../parts/where.tsx';
@@ -92,14 +92,15 @@ function AddTo({ shared, onPick, onClose }: { shared: boolean; onPick: (o: Open)
     ['A to-do', 'Before you go, or while you’re there', 'check', { kind: 'todo', over: { day: '' } }], ['A place', 'Somewhere to find again', 'pin', { kind: 'place' }], ['A cost', 'What it came to', 'money', { kind: 'bill' }], ['A note', 'Anything worth writing down', 'note', { kind: 'note' }], ['Something you have already', 'A ticket, a file, a route', 'link', 'link']];
   return <Sheet title="Add to the trip" onClose={onClose}><Rows>{all.map(([title, detail, glyph, to]) => <Row key={title} lead={<Glyph name={glyph} />} title={title} detail={detail} onOpen={() => onPick(to)} />)}</Rows></Sheet>;
 }
-/** Sharing a trip, with its tickets, places and packing, so that no one's asked for them twice. */
+/** Sharing a trip, with its tickets, places and packing, so that no one's asked for them twice. What others added stays where they are. */
 function Share({ trip, linked, onClose }: { trip: Trip; linked: Item[]; onClose: () => void }) {
-  const [space, set] = useState<string>(trip.space), [too, setToo] = useState(true), { may, nameOf } = useSpaces(), moving = linked.filter((x) => x.space !== space && x.space === trip.space && may(x.space) && !x.sealed && !x.readonly && x.type !== 'person' && x.type !== 'message'), sealed = linked.filter((x) => x.sealed).length;
+  const [space, set] = useState<string>(trip.space), [too, setToo] = useState(true), { may, nameOf, spaces } = useSpaces(), who = me.value?.account ?? '', stays = staysWith(trip, space, spaces, who), along = linked.filter((x) => x.space !== space && x.space === trip.space && may(x.space) && !x.sealed && !x.readonly && x.type !== 'person' && x.type !== 'message'), moving = along.filter((x) => !staysWith(x, space, spaces, who)), others = along.length - moving.length, sealed = linked.filter((x) => x.sealed).length;
   const go = () => {
     const made: Change[] = []; try { made.push(items.change(trip.id, { space })); if (too) for (const x of moving) made.push(items.change(x.id, { space })); } catch (e) { say(failed(e).message); }
     onClose(); if (made.length) say(space === 'me' ? `“${trip.title}” is only yours now` : `“${trip.title}” is shared with ${nameOf(space)}`, () => { void (async () => { for (const c of made.reverse()) await items.undo(c); })(); });
   };
-  return <Sheet title="Who can see this trip?" onClose={onClose} footer={<Button kind="go" disabled={space === trip.space} onClick={go}>{space === 'me' ? 'Keep it to yourself' : 'Share it'}</Button>}><SpacePick value={space} onChange={set} label="Kept in" />
-    {space !== trip.space && moving.length > 0 && <Rows><Row wrap title="And what goes with it" detail={`${moving.slice(0, 4).map((x) => x.title).join(', ')}${moving.length > 4 ? ` and ${moving.length - 4} more` : ''}`} end={<Switch label="And what goes with it" on={too} onChange={setToo} />} /></Rows>}{space !== 'me' && sealed > 0 && <Text size={2} tone="mut">{`${count(sealed, 'sealed note')} will stay yours. Only your devices can open ${sealed === 1 ? 'it' : 'them'}.`}</Text>}
-    {space !== trip.space && trip.space !== 'me' && <Text size={2} tone="mut">{`People in ${nameOf(trip.space)} won’t see it any more.`}</Text>}</Sheet>;
+  return <Sheet title="Who can see this trip?" onClose={onClose} footer={<Button kind="go" disabled={space === trip.space || !!stays} onClick={go}>{space === 'me' ? 'Keep it to yourself' : 'Share it'}</Button>}><SpacePick value={space} onChange={set} label="Kept in" />
+    {stays && <Text live>{stays}</Text>}{!stays && others > 0 && <Text size={2} tone="mut">{`${count(others, 'thing')} that goes with it ${others === 1 ? 'was' : 'were'} added by someone else, and ${others === 1 ? 'stays' : 'stay'} in ${nameOf(trip.space)}.`}</Text>}
+    {!stays && space !== trip.space && moving.length > 0 && <Rows><Row wrap title="And what goes with it" detail={`${moving.slice(0, 4).map((x) => x.title).join(', ')}${moving.length > 4 ? ` and ${moving.length - 4} more` : ''}`} end={<Switch label="And what goes with it" on={too} onChange={setToo} />} /></Rows>}{space !== 'me' && sealed > 0 && <Text size={2} tone="mut">{`${count(sealed, 'sealed note')} will stay yours. Only your devices can open ${sealed === 1 ? 'it' : 'them'}.`}</Text>}
+    {!stays && space !== trip.space && trip.space !== 'me' && <Text size={2} tone="mut">{`People in ${nameOf(trip.space)} won’t see it any more.`}</Text>}</Sheet>;
 }

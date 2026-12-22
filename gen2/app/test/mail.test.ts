@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOST, answer, answerTo, asked, backTo, blank, bodyOf, changesOf, check, claimable, doings, doneSaid, formatted, isAddress, itemOf, keyOf, laters, manyIn, nameOf, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, suggested, untouched, type Letter, type Row } from '../src/parts/mail.ts';
-import { TALLEST, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@me.inflite.ai' };
 const letter = (o: Partial<Letter> = {}): Letter => ({ id: 'msg_1', from: maya, to: [ada], cc: [], at: '2026-12-21T10:00:00Z', html: null, text: 'Hello', images: 'none', files: [], state: 'received', ...o });
@@ -72,3 +72,7 @@ test('only words, links, lists and quotes are kept of what’s typed or pasted',
   assert.equal(linkTo('a.example/x'), 'https://a.example/x'); assert.equal(linkTo('maya@lane.example'), 'mailto:maya@lane.example'); for (const no of ['javascript:alert(1)', 'data:text/html,x', 'hello', 'https://a b']) assert.equal(linkTo(no), null, no);
 });
 test('a letter as tall as its window doesn’t grow for ever', () => { let h = 0; for (let i = 0; i < 500; i++) h = heightNow(h, h + 40, i); assert.ok(h <= 61 * 40); assert.equal(heightNow(100, 1e9, 1), TALLEST); assert.equal(heightNow(100, 'x', 1), 100); assert.equal(heightNow(100, 50, 99), 50); });
+test('plain typing is told from a page with a look of its own', () => {
+  for (const x of ['<p>Hello Maya,</p><p>See you at 09:30.</p>', '<div dir="ltr">Shall I bring dessert?<br><br>Tom</div>', 'Only words', '<div lang="en-GB"><span>One</span></div>']) assert.equal(bare(x), true, x);
+  for (const x of ['<p style="color:#222">Hi</p>', '<p>See <a href="https://club.example/">this</a></p>', '<h1>January</h1>', '<img src="x">', '<table><tr><td>1</td></tr></table>', '<style>p{color:red}</style><p>Hi</p>']) assert.equal(bare(x), false, x);
+});

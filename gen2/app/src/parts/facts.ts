@@ -46,7 +46,7 @@ export function leadOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]
     case 'event': return i.data.poll && !i.data.poll.settled ? detailOf(i, a.zone, a.now) : whenName(i, a.zone, today);
     case 'activity': {
       const d = i.data, route = o.linked?.find((x) => x.id === d.route)?.title, far = [route, d.distance ? distance(d.distance) : ''].filter(Boolean).join(', '), ends = i.ends ?? (i.starts && d.minutes ? new Date(Date.parse(i.starts) + d.minutes * MIN).toISOString() : undefined);
-      return sentences(far, d.planned && !d.done && ends && Date.parse(ends) > a.now && `${OUT.has(d.sport) ? 'Back' : 'Done'} by ${timeAt(a.zone, ends)}`, o.told) || detailOf(i, a.zone, a.now);
+      return sentences(far, d.planned && !d.done && ends && Date.parse(ends) > a.now && `${OUT.has(d.sport) ? 'Back' : 'Done'} by ${timeAt(a.zone, ends)}`, o.told); // (when it is and how long are facts of their own, under it)
     }
     case 'document': return i.data.kind === 'file' ? sentences([sortOf(i.data.mime, i.title), i.data.size !== undefined ? sizeName(i.data.size) : ''].filter(Boolean).join(', '), i.data.expires && expiryName(i.data.expires, today)) : detailOf(i, a.zone, a.now);
     case 'message': return i.data.lands ? detailOf(i, a.zone, a.now) : i.data.from ?? '';
@@ -74,7 +74,7 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
     case 'message': return [...text('From', item.data.lands ? item.data.from : undefined), ...text('Distance', item.data.miles !== undefined && `${Math.round(item.data.miles).toLocaleString('en-GB')} miles`), ...(item.data.preview ? [{ name: 'It says', words: item.data.preview }] : [])];
     case 'activity': {
       const d = item.data, sort = d.effort ? /ride|run|swim|walk|activity|session/i.test(d.effort) ? d.effort : `${cap(d.effort)} ${SPORT[d.sport].toLowerCase()}` : SPORT[d.sport], hard = [d.load ? `training load ${Math.round(d.load)}` : '', d.power ? `${Math.round(d.power)} watts` : '', d.heart ? `${Math.round(d.heart)} beats a minute` : ''].filter(Boolean).join(', ');
-      return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
+      return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort.toLowerCase() !== item.title.trim().toLowerCase() && sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
     }
     case 'money': {
       const d = item.data, each = d.split?.length ? Math.round(Math.abs(d.amount) / d.split.length) : 0;
@@ -93,10 +93,11 @@ export function dayOf(i: Item, a: Around, on?: string): string | null {
   if (i.type === 'task') return i.data.done ? dayAt(a.zone, i.data.done) : i.data.due ? late(i.data.due.length > 10 ? dayAt(a.zone, i.data.due) : i.data.due) : today;
   if (i.type === 'money') return i.data.due && !i.data.paid ? late(i.data.due) : null; if (i.type === 'event' || i.type === 'activity') return i.starts ? dayAt(a.zone, i.starts) : i.allDay ?? null; return null;
 }
-/** What the day offers for it, leaving out the undo, which has a card of its own; or, before the day's known, what this device can do by itself. */
-export function actionsFor(i: Item, line: Moment | undefined, now: number): Action[] {
+/** What the day offers for it, leaving out the undo, which has a card of its own; or, before the day's known, what this device can do by itself.
+ *  `owes` is what the others owe for a shared bill once it's paid: without it, that isn't offered. */
+export function actionsFor(i: Item, line: Moment | undefined, now: number, owes?: (i: Of<'money'>) => object): Action[] {
   if (line) return line.actions.filter((x) => !(x.kind === 'undo' && x.route === 'journal.undo') && x.kind !== 'vote' && x.route !== 'items.settle'); const at = new Date(now).toISOString(), send = (kind: Action['kind'], label: string, data: object): Action[] => [{ kind, label, route: 'items.change', params: { id: i.id }, body: { version: i.version, data } }];
-  if (i.type === 'task') return i.data.done ? send('undo', 'Not done', { done: null }) : send('done', 'Done', { done: at }); if (i.type === 'money' && i.data.kind === 'bill' && !i.data.repeat) return i.data.paid ? send('undo', 'Not paid', { paid: null }) : send('pay', 'Mark paid', { paid: at }); return [];
+  if (i.type === 'task') return i.data.done ? send('undo', 'Not done', { done: null }) : send('done', 'Done', { done: at }); if (i.type === 'money' && i.data.kind === 'bill' && !i.data.repeat) return i.data.paid ? send('undo', 'Not paid', { paid: null, ...(i.data.split?.length ? { owed: null } : {}) }) : !i.data.split?.length ? send('pay', 'Mark paid', { paid: at }) : owes ? send('pay', 'Mark paid', { paid: at, ...owes(i) }) : []; return [];
 }
 export interface Vote { id: string; when: string; yes: string[]; mine: boolean; past: boolean }
 export const votesOf = (i: Of<'event'>, a: Around, me: string): Vote[] => (i.data.poll?.options ?? []).map((o) => ({ id: o.id, when: whenName({ starts: o.starts, ends: o.ends }, a.zone, dayAt(a.zone, a.now)), yes: o.yes, mine: o.yes.includes(me), past: Date.parse(o.starts) <= a.now }));

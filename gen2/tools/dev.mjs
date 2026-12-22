@@ -46,8 +46,8 @@ console.log('');
 
 let soon; const seen = (dir) => watch(join(root, dir), { recursive: true }, (_, f) => { if (!f || /(^|\/)(node_modules|test|gallery|\.[^/]*)(\/|$)|^web\/public(\/|$)|~$/.test(f)) return; clearTimeout(soon); soon = setTimeout(() => remake(`${dir}/${f}`), 150); });
 const watching = ['app', 'packages', 'services', 'connectors'].map(seen);
-// (what a crontab does on the live site: mail that's waiting to leave goes on the minute)
-const clock = setInterval(() => { void now?.tick('mail').catch(() => {}); }, 60e3);
+// (what a crontab does on the live site: mail that's waiting to leave goes on the minute, and whatever is due by itself every ten)
+let minutes = 0; const clock = setInterval(() => { void now?.tick('mail').catch(() => {}); if (++minutes % 10 === 0) void now?.tick('web', '*/10 * * * *').catch(() => {}); }, 60e3);
 let ending = false;
 async function end() { if (ending) return; ending = true; clearInterval(clock); clearTimeout(soon); for (const w of watching) w.close(); door?.close(); await busy; await now?.stop(); if (child && child.exitCode === null) { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)); } process.exit(0); }
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { void end(); });

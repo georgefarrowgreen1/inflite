@@ -73,6 +73,13 @@ test('all day and at a time are one or the other, whichever was said last', asyn
   const b = await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 2, allDay: '2026-12-31' } }); assert.equal(b.item.allDayUntil, '2027-01-02', 'moving a run of days keeps its length');
   const c = await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, starts: '2026-12-31T10:00:00Z' } }); assert.deepEqual([c.item.allDay, c.item.allDayUntil, c.item.starts], [undefined, undefined, '2026-12-31T10:00:00.000Z']);
 });
+test('one that was made and done before it was ever sent comes round again too', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T12:00:00Z') });
+  try {
+    const { core } = stage(), task = (data: object) => made(core, ada, { type: 'task', title: 'Tablets', data: { due: '2026-12-21', done: '2026-12-21T11:00:00Z', ...data } } as NewItem);
+    assert.deepEqual((await task({ repeat: { every: 'day' } })).item.data, { due: '2026-12-22', repeat: { every: 'day', interval: 1 } }); const last = (await task({ repeat: { every: 'day', count: 1 } })).item; assert.equal(last.type === 'task' && last.data.done, '2026-12-21T11:00:00Z', 'the last of them is done with'); const once = (await task({})).item; assert.equal(once.type === 'task' && once.data.done, '2026-12-21T11:00:00Z');
+  } finally { mock.timers.reset(); }
+});
 test('a repeating task that’s done comes round again on the same clock, and undo brings back the one that was due', async () => {
   mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-31T12:00:00Z') });
   try {

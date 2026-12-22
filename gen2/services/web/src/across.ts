@@ -134,13 +134,13 @@ export const across: Special = {
   },
   'access.notme': async (w, a) => {
     const r = await send(w, 'access.notme', a, { key: w.key });
-    // (whoever it was may have left themselves a way in, or somewhere for things to be sent)
-    let more = 0;
-    await Promise.all([endStreams(w, a, { keep: a.access }), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, a.account)), surely(w, 'keys and webhooks weren’t ended', async () => {
-      const ways = (await outside(w, a)).filter((x) => x.kind === 'key' || x.id.startsWith('hook:'));
-      for (const x of ways) { const id = x.id.replace(/^\w+:/, ''); await (x.id.startsWith('hook:') ? send(w, 'hooks.remove', a, { params: { id } }) : send(w, 'connections.end', a, { params: { id }, query: { keep: true } })); more++; }
+    // (so do the apps let in, the webhooks and the connections, made by whoever it was or not. What a connection brought stays)
+    const over = new Set<string>();
+    await Promise.all([endStreams(w, a, { keep: a.access }), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, a.account)), surely(w, 'connections and webhooks weren’t ended', async () => {
+      // (one that can't be ended just now doesn't keep the others)
+      const all = await Promise.allSettled((await outside(w, a)).map(async (x) => { const id = x.id.replace(/^\w+:/, ''); await (x.id.startsWith('hook:') ? send(w, 'hooks.remove', a, { params: { id } }) : send(w, 'connections.end', a, { params: { id }, query: { keep: true } })); over.add(x.id); })), bad = all.find((x) => x.status === 'rejected'); if (bad) throw bad.reason;
     })]);
-    return { ended: r.ended + more };
+    return { ...r, ended: r.ended + over.size };
   },
   'me.export': (w, a) => exported(w, a),
   'me.delete': async (w, a, i) => { await removeFrom(w, a); const r = await send(w, 'me.delete', a, { body: i.body as BodyOf<'me.delete'>, key: w.key }); await endStreams(w, a); return r; },

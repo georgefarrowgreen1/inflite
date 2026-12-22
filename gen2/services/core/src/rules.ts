@@ -55,16 +55,18 @@ export function drier(f: Forecast, starts: number, ends: number, o: { zone: stri
   return best;
 }
 async function rides(a: Around, mode: Mode): Promise<Ran> {
-  const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, db = c.env.DB, home = await homeOf(c.env, c.actor);
+  const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, db = c.env.DB, home = await homeOf(c.env, c.actor), held: [number, number][] = [];
   const mine = a.rows.filter((r) => { if (r.type !== 'activity' || r.owner !== c.actor.account || r.readonly || r.repeats || r.starts === null || r.starts < now + NOTICE || r.starts >= now + 2 * DAY) return false; const d = dataOf<'activity'>(r); return d.planned && !d.done && !d.indoor && OUT.has(d.sport); });
   for (const r of mine) {
     const at = whereOf(r, linked(a, r), c.actor) ?? home; if (!at) continue; const d = dataOf<'activity'>(r), starts = r.starts!, ends = r.ends ?? starts + (d.minutes ?? 60) * MIN;
     // (moved by a rule once, or put back by the person, is decided)
     if (await db.prepare("SELECT 1 FROM journal WHERE item = ?1 AND by = 'rule' AND at > ?2 LIMIT 1").bind(r.id, now - 3 * DAY).first()) continue;
     const f = await forecast(c.env, at), wet = outdoors(f.hours, starts, ends); if (!wet?.rain) continue;
-    const to = drier(f, starts, ends, { zone, now, busy: busy(a, r.id, starts - DAY, starts + DAY) }); if (to === null || to === starts) continue;
+    const to = drier(f, starts, ends, { zone, now, busy: [...busy(a, r.id, starts - DAY, starts + DAY), ...held] }); if (to === null || to === starts) continue;
+    // (the next one that needs a dry time doesn't take this one's)
+    held.push([to, to + ends - starts]);
     const time = timeAt(zone, to), title = `Moved from ${timeAt(zone, starts)}`, text = `${/ from /.test(wet.say) ? wet.say : `${cap(wet.say.replace(/^Expect /, ''))} at ${timeAt(zone, starts)}`}.`;
-    if (mode === 'do') { await change(c, r.id, { version: r.version, starts: iso(to), ...(r.ends === null ? {} : { ends: iso(to + ends - starts) }) }, { by: 'rule', who: 'Ride weather', title, text, say: `Moved “${r.title}” to ${time}, out of the rain` }); out.did++; c.tell({ account: c.actor.account, title: `${r.title} is now at ${time}`, body: `${text} Undo it from your day.`, url: `/item/${r.id}`, tag: `item-${r.id}` }); }
+    if (mode === 'do') { const { row } = await change(c, r.id, { version: r.version, starts: iso(to), ...(r.ends === null ? {} : { ends: iso(to + ends - starts) }) }, { by: 'rule', who: 'Ride weather', title, text, say: `Moved “${r.title}” to ${time}, out of the rain` }); Object.assign(r, { starts: row.starts, ends: row.ends, version: row.version }); out.did++; c.tell({ account: c.actor.account, title: `${r.title} is now at ${time}`, body: `${text} Undo it from your day.`, url: `/item/${r.id}`, tag: `item-${r.id}` }); }
     else if (await suggest(c, `ride-weather:${r.id}:${dayAt(zone, starts)}`, `Move “${r.title}” to ${time}`.slice(0, 200), [{ id: 's1', do: 'move-session', say: `Move it to ${time}. ${text}`, target: r.id, args: { starts: iso(to), version: r.version } }])) out.suggested++;
   }
   return out;

@@ -1,10 +1,10 @@
 // What's round every screen: the frame, the open item beside its list, and the few things worth saying wherever you are.
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
-import { Banner, Button, Empty, Frame, Stack, Title, Waiting, say, type SideLink } from '@inflite/ui';
-import { kept, me, online, problems, state, useRoute, waiting } from './data.ts';
-import { at, closePane, go, type ScreenName, type ScreenProps, type Shown } from './router.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { effect, signal } from '@preact/signals';
+import { Banner, Button, Empty, Frame, Stack, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
+import { kept, me, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
 type Screen = ComponentType<ScreenProps>;
@@ -49,20 +49,35 @@ function Notices() {
 let Settle: ComponentType<{ onClose: () => void }> | null = null;
 const loadSettle = async () => { try { Settle = (await import('./settle.tsx')).default; return true; } catch { say('That couldn’t be opened. Check your connection.'); return false; } };
 
+/* ---- beside a list with nothing open ---- */
+whenWide((on) => { roomy.value = on; });
+// (nobody's left what the last person here was shown)
+effect(() => { if (state.value === 'out') beside.value = { of: '' }; });
+/** Lists that say what's worth seeing beside them (useBeside). Until one has, its room is kept, so that nothing jumps. */
+const LISTS = new Set<ScreenName>(['day', 'people', 'library', 'space', 'ask', 'mail', 'settings']);
+/** What to show there: undefined while it isn't known, null for nothing, when the list has the middle to itself. */
+function sideOf(w: Where): Shown | null | undefined {
+  if (!roomy.value || w.pane || w.wide) return null; const b = beside.value, href = b.of === w.under ? b.href : undefined;
+  if (href) { const to = look(href, w.under); return to.pane ?? to.list; } return href === null || !LISTS.has(w.list.screen) || w.list.params.search ? null : undefined;
+}
+
 const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra' };
 export function Shell() {
-  const w = at.value, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
+  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
   useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? import('./parts/post.ts') : null).catch(() => {}); }, [now]);
-  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide}><Title title={w.list.title} /><Waiting lines={4} /></Frame>;
+  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} pane={sideOf(w) !== null && <></>}><Title title={w.list.title} /><Waiting lines={4} /></Frame>;
   if (!inside && !w.open) return <Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} />;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);
-  return <Frame place={w.place} wide={w.wide} pinned={inside ? pinned : []} spaces={spaces} pane={w.pane && <Show key={w.path.split('?')[0]} of={w.pane} pane />} paneOpen={!!w.pane} onClosePane={closePane} paneTitle={w.pane?.title}>
+  // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
+  if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
+  const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
+  return <Frame place={w.place} wide={w.wide} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
     <Notices /><Show key={w.list.screen} of={w.list} /></Frame>;
 }
 
@@ -71,7 +86,7 @@ export function Shell() {
 export async function offline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, hid = 0;
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) go(e.data.url); });
-  sw.addEventListener('controllerchange', () => { if (had && mine) location.reload(); });
+  sw.addEventListener('controllerchange', () => { if (had && mine) void written().then(() => location.reload()); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; mine = true; r.waiting.postMessage({ t: 'now' }); };
     const offer = () => { if (r.waiting && sw.controller) say('There’s a new version of InFlite.', take, 'Update'); };

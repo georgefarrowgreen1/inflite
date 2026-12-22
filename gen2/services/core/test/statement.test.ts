@@ -4,7 +4,7 @@ const o = { currency: 'GBP', today: '2026-12-21' }, read = (t: string, x = o) =>
 const short = (t: string, x = o) => read(t, x).rows.map((r) => `${r.date} ${r.amount} ${r.payee}`);
 
 test('money is read exactly, however it’s written', () => {
-  for (const [s, n] of [['£1,234.56', 123456], ['-£12.00', -1200], ['£-12', -1200], ['(12.34)', -1234], ['12.34-', -1234], ['1.234,56', 123456], ['1 234,56', 123456], ['+5.00', 500], ['12.34 DR', -1234], ['12.34CR', 1234], ['Â£9.99', 999], ['\ufffd9.99', 999], ['.5', 50], ['1,234', 123400], ['1,234,567', 123456700], ['12,5', 1250], ['-0.00', 0], ['−3.20', -320], ['12.34 GBP', 1234], ['0.29', 29], ['1.005', 101], ['1’234.50', 123450]] as const) assert.equal(amountOf(s), n, s);
+  for (const [s, n] of [['£1,234.56', 123456], ['-£12.00', -1200], ['£-12', -1200], ['(12.34)', -1234], ['12.34-', -1234], ['1.234,56', 123456], ['1 234,56', 123456], ['+5.00', 500], ['12.34 DR', -1234], ['12.34CR', 1234], ['Â£9.99', 999], ['\ufffd9.99', 999], ['.5', 50], ['1,234', 123400], ['1,234,567', 123456700], ['12,5', 1250], ['-0.00', 0], ['−3.20', -320], ['12.34 GBP', 1234], ['12.34 USD', 1234], ['-12.34 CAD', -1234], ['12.34 AUD', 1234], ['12.34 NZD', 1234], ['12.34 HKD', 1234], ['USD 12.34', 1234], ['12.34 USD DR', -1234], ['12.34 GBP CR', 1234], ['(12.34)C', -1234], ['0.29', 29], ['1.005', 101], ['1’234.50', 123450]] as const) assert.equal(amountOf(s), n, s);
   for (const s of ['', 'abc', '=1+1', '12.34.56', '1e5', '--1', '12/34', 'NaN', '99999999999999999999']) assert.equal(amountOf(s), null, s);
   assert.equal(amountOf('1,500', 0), 1500); assert.equal(amountOf('1.234', 2, true), 123400); assert.equal(amountOf('1.500', 3), 1500);
 });
@@ -42,6 +42,12 @@ for (const [bank, [text, want]] of Object.entries(banks)) test(`csv: ${bank}`, (
 
 test('the balance is the newest one, whichever way the file runs', () => {
   assert.deepEqual(read(banks['Lloyds, Halifax']![0]).balance, { amount: 88750, currency: 'GBP', day: '2026-12-20' }); assert.deepEqual(read(banks.Starling![0]).balance, { amount: 88750, currency: 'GBP', day: '2026-12-20' }); assert.equal(read(banks.Monzo![0]).balance, undefined);
+});
+test('an amount that names its own currency is in that one, never taken for the account’s', () => {
+  const one = (cell: string, head = 'Amount', currency = 'GBP') => { const s = readStatement(`Date,Description,${head}\n20/12/2026,Shop,"${cell}"\n19/12/2026,Tea,1.00`, { currency, today: '2026-12-21' }); return [s.rows.filter((r) => r.payee === 'Shop').map((r) => `${r.amount} ${r.currency}`)[0] ?? 'none', s.skipped]; };
+  for (const [cell, want] of [['12.00 EUR', '1200 EUR'], ['€12.00', '1200 EUR'], ['$12.00', '1200 USD'], ['EUR 12.00', '1200 EUR'], ['-12.00 USD', '-1200 USD'], ['12.00 CAD', '1200 CAD'], ['JPY 1,200', '1200 JPY'], ['£12.00', '1200 GBP'], ['12.00 GBP', '1200 GBP'], ['12.00', '1200 GBP'], ['12.00 DR', '-1200 GBP']] as const) assert.deepEqual(one(cell), [want, 0], cell);
+  assert.deepEqual(one('$12.00', 'Amount', 'CAD'), ['1200 CAD', 0]); assert.deepEqual(one('€12.00', 'Amount (GBP)'), ['none', 1], 'two currencies for one amount is neither'); assert.deepEqual(one('£12.00', 'Amount (GBP)'), ['1200 GBP', 0]);
+  const col = readStatement('Date,Description,Amount,Currency\n20/12/2026,Shop,€12.00,GBP\n20/12/2026,Cafe,€3.00,EUR', { currency: 'GBP', today: '2026-12-21' }); assert.deepEqual([col.rows.map((r) => `${r.payee} ${r.currency}`), col.skipped], [['Cafe EUR'], 1]);
 });
 test('a line that can’t be read is counted, not lost quietly; a total isn’t a payment', () => { const s = read('Date,Description,Amount\n20/12/2026,Tesco,-12.50\n19/12/2026,Smudged,???\nTotal,,-12.50\n,,'); assert.equal(s.rows.length, 1); assert.equal(s.skipped, 2); });
 test('ofx: the older unclosed kind, and the XML kind', () => {

@@ -4,6 +4,7 @@ import { Banner, Button, Field, Glyph, Row, Rows, Sheet, Stack, Text, say } from
 import type { Item } from '@inflite/contract';
 import { did, failed, items, me, type Change } from '../data.ts';
 import type { Doc } from './note.ts';
+import { staysWith } from './rights.ts';
 import { SpacePick, useSpaces } from './where.tsx';
 import { count } from './words.ts';
 
@@ -21,7 +22,7 @@ export function FolderNew({ space = 'me', onClose, onDone }: { space?: string; o
 export const undoAll = (all: Change[]) => () => { void (async () => { for (const c of [...all].reverse()) await items.undo(c); })(); };
 /** Puts things in a folder, or takes them out of theirs. Something in a folder is seen by whoever sees the folder, so that's said first. */
 export function FolderSheet({ of, onClose, onDone }: { of: Item[]; onClose: () => void; onDone?: () => void }) {
-  const { may, nameOf } = useSpaces(), folders = useFolders(of.length), [making, make] = useState(false), sealed = of.some((i) => i.sealed), own = of.filter((i): i is Doc => i.type === 'document' && i.data.kind !== 'folder'), now = new Set(own.map((i) => i.data.folder ?? '')), seen = folders.filter((f) => may(f.space) && (!sealed || f.space === 'me'));
+  const { may, nameOf, spaces } = useSpaces(), folders = useFolders(of.length), [making, make] = useState(false), sealed = of.some((i) => i.sealed), own = of.filter((i): i is Doc => i.type === 'document' && i.data.kind !== 'folder'), now = new Set(own.map((i) => i.data.folder ?? '')), seen = folders.filter((f) => may(f.space) && (!sealed || f.space === 'me') && !own.some((i) => staysWith(i, f.space, spaces, me.peek()?.account ?? '')));
   const put = (folder: string | null, space?: string, name?: string) => {
     try { const all = own.filter((i) => (i.data.folder ?? null) !== folder).map((i) => items.change(i.id, { data: { folder }, ...(space && space !== i.space ? { space } : {}) }, i)); say(folder ? `${own.length === 1 && !own[0]!.sealed ? `“${own[0]!.title || 'Untitled'}” is` : own.length === 1 ? 'It’s' : `${count(own.length, 'thing')} are`} in ${name}` : 'Out of the folder', undoAll(all)); } catch (e) { say(failed(e).message); }
     onClose(); onDone?.();

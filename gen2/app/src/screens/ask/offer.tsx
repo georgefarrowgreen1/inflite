@@ -1,5 +1,6 @@
 // A plan, wherever it's shown: what it would do with a switch for each part, then what it did and the way back. Changing
-// it makes a new one, so what's approved is always exactly what's on the screen.
+// it makes a new one, so what's approved is always exactly what's on the screen. For one an app put forward, each line is
+// InFlite's own, written from what the part does; what the app said of it is shown apart, as the app's words.
 import { useState } from 'preact/hooks';
 import { AskTurn, Button, Card, Check, Field, Label, Line, Plan, Receipt, Sheet, Stack, Text } from '@inflite/ui';
 import { online } from '../../data.ts';
@@ -9,12 +10,14 @@ import type { Step } from './records.ts';
 import type { Offer } from './talk.ts';
 
 const NOTHING = 'Nothing happens until you approve.';
-export function OfferCard({ of: o, by, front = true, onToggle, onApprove, onChange, onDrop, onUndo }: { of: Offer; /** the one that matters now, so the one with the lime button */ front?: boolean; /** who put it forward, when that isn't the line above it */ by?: string; onToggle: (id: string, on: boolean) => void; onApprove: () => void; onChange: (steps: Step[]) => Promise<void>; onDrop: () => void; onUndo: () => void }) {
-  const clock = useNow(), [changing, change] = useState(false), done = o.state === 'done' || o.state === 'undone', r = done ? receiptOf(o.steps, clock, o.id, o.on) : null, left = (o.plan?.steps.length ?? o.steps.length + o.off.length) - o.steps.length;
+/** What an app said of its own plan: once each, and not at length. */
+const wordsOf = (o: Offer, theirs?: string) => { const all = [...new Set([theirs, ...o.steps.map((s) => s.said)].filter((x): x is string => !!x))].map((x) => `“${x}”`).join(', '); return all.length > 400 ? `${all.slice(0, 398).trimEnd()}…` : all; };
+export function OfferCard({ of: o, by, theirs, front = true, onToggle, onApprove, onChange, onDrop, onUndo }: { of: Offer; /** the one that matters now, so the one with the lime button */ front?: boolean; /** who put it forward, when that isn't the line above it */ by?: string; /** what the app that put it forward called it */ theirs?: string; onToggle: (id: string, on: boolean) => void; onApprove: () => void; onChange: (steps: Step[]) => Promise<void>; onDrop: () => void; onUndo: () => void }) {
+  const clock = useNow(), [changing, change] = useState(false), done = o.state === 'done' || o.state === 'undone', r = done ? receiptOf(o.steps, clock, o.id, o.on) : null, left = (o.plan?.steps.length ?? o.steps.length + o.off.length) - o.steps.length, words = wordsOf(o, theirs);
   return <AskTurn label={done ? 'What was done' : o.title} now={o.state}>
     {r ? <Receipt title={r.title} undone={o.state === 'undone'} onUndo={onUndo} undoLabel={o.steps.length > 1 ? 'Undo all' : 'Undo'} action={o.state === 'done' && r.go ? <Button kind={front ? 'go' : undefined} href={r.go.href}>{r.go.label}</Button> : undefined}>{o.state === 'undone' ? 'Everything it did has been put back.' : <>{o.here && !online.value ? 'It’s kept on this device until you’re online. ' : ''}{r.text}{left > 0 && o.plan ? ` ${left === 1 ? 'One part wasn’t' : `${left} parts weren’t`} done.` : ''}</>}</Receipt>
       : o.state === 'gone' ? <Text size={2} tone="mut">This plan isn’t waiting any more. Nothing in it was done.</Text>
-        : <Plan title={by ? o.title : undefined} busy={o.state === 'busy'} lines={o.steps.map((s) => ({ id: s.id, when: s.when, text: s.say, on: !o.off.includes(s.id) }))} onToggle={onToggle} onApprove={onApprove} onChange={() => change(true)} note={o.state === 'busy' ? 'Doing it now.' : <>{by && <>{by}<br /></>}{o.notes.map((n) => <span key={n}>{n}<br /></span>)}{NOTHING}</>} />}
+        : <Plan title={by ? o.title : undefined} busy={o.state === 'busy'} lines={o.steps.map((s) => ({ id: s.id, when: s.when, text: s.say, on: !o.off.includes(s.id) }))} onToggle={onToggle} onApprove={onApprove} onChange={() => change(true)} note={o.state === 'busy' ? 'Doing it now.' : <>{by && <>{by}<br /></>}{words && <>{`In its own words: ${words}`}<br /></>}{o.notes.map((n) => <span key={n}>{n}<br /></span>)}{NOTHING}</>} />}
     {changing && o.state === 'open' && <ChangeSheet of={o} onClose={() => change(false)} onDrop={() => { change(false); onDrop(); }} onSave={async (steps) => { await onChange(steps); change(false); }} />}</AskTurn>;
 }
 /** An earlier plan that's still waiting, while a newer one is in front of it. */

@@ -1,12 +1,13 @@
 // Everything that can reach this account, in one list: devices, apps, tokens, connections and keys. End one, or all but this.
 import { useState } from 'preact/hooks';
+import type { AnswerOf } from '@inflite/contract';
 import { Button, Detail, Label, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import { call, confirmThen, refresh, useRoute } from '../data.ts';
 import { useTitle, type ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { Ender } from '../parts/ender.tsx';
 import { groupsOf, usedSaid, type Way } from '../parts/getting-in.ts';
-import { HelpAsked } from '../parts/help-asked.tsx';
+import { HelpAsked, LettingIn } from '../parts/help-asked.tsx';
 import { useNow } from '../parts/now.ts';
 import { whenSaid } from '../parts/said.ts';
 import { LiveOnly } from '../parts/not-kept.tsx';
@@ -18,18 +19,23 @@ export default function Access(_: ScreenProps) {
   useTitle('What can get in'); const all = useRoute('access.list', {}), { now, zone } = useNow(), [open, set] = useState<Way | null>(null), [not, notMe] = useState(false), [few, less] = useState(true), doing = useDoing();
   const others = async () => { const r = await doing.run(() => confirmThen(() => call('signout.others'))); if (r.ok) { await again(); say(`${count(r.got.ended, 'device')} signed out`); } };
   return <Detail title="What can get in" lead={<Text tone="mut" as="span">Everything that can reach your account. If you don’t know what something is, end it.</Text>}>
-    <HelpAsked /><LiveOnly of={all} what="This list" lines={5}>{({ access, recent }) => <Stack>
-      {groupsOf(access).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[w.detail !== 'Passkey' && w.detail, usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
+    <HelpAsked /><LiveOnly of={all} what="This list" lines={5}>{({ access, recent, held }) => <Stack><LettingIn of={held} />
+      {groupsOf(access).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[w.detail !== 'Passkey' && w.detail, w.id !== 'gen1' && usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
       <Trouble of={doing.error} /><NeedsConnection>Ending something needs a connection.</NeedsConnection>
-      <div><Label>Something you don’t recognise?</Label><Stack gap={3}><Text tone="mut" size={2}>End everything but this device in one go, then make a new recovery key.</Text><Button kind="bad" wide onClick={() => notMe(true)}>This wasn’t me</Button></Stack></div>
+      <div><Label>Something you don’t recognise?</Label><Stack gap={3}><Text tone="mut" size={2}>End everything but this device in one go, then replace your account key.</Text><Button kind="bad" wide onClick={() => notMe(true)}>This wasn’t me</Button></Stack></div>
       {recent.length > 0 && <div><Label>Lately</Label><Rows>{(few ? recent.slice(0, 6) : recent).map((e, i) => <Row key={`${e.at}${i}`} wrap title={e.say} detail={cap(`${whenSaid(e.at, zone, now)}${e.where ? `, near ${e.where}` : ''}`)} />)}</Rows>{few && recent.length > 6 && <Button kind="plain" onClick={() => less(false)}>{`Show all ${recent.length}`}</Button>}</div>}</Stack>}</LiveOnly>
     {open && <Ender of={open} onClose={() => set(null)} />}{not && <NotMe onClose={() => notMe(false)} />}</Detail>;
 }
-/** With a passkey, everything else goes. Without one, what was here before they signed in stays: this device might not be theirs. */
+/** With a passkey, everything else goes. Without one no key does: this device might not be theirs. */
 function NotMe({ onClose }: { onClose: () => void }) {
-  const doing = useDoing(), [ended, set] = useState<number | null>(null), stuck = doing.error?.field === 'passkey';
-  const go = (sure: boolean) => void doing.run(async () => { if (sure) await (await import('../session.ts')).confirm(); const r = await call('access.notme'); set(r.ended); await again(); });
-  if (ended !== null) return <Sheet title="Only this device can get in" onClose={onClose} footer={<Button kind="go" href="/settings/recovery">Choose a way back in</Button>}><Text live>{`${ended ? `${count(ended, 'thing')} ended.` : 'Nothing else was signed in.'} If you had a recovery key or people you trust, they may have gone too, so choose a way back in now.`}</Text><Text tone="mut">Your calendars and mailboxes are still connected. If someone else knows those passwords, change them where they’re kept.</Text></Sheet>;
+  const doing = useDoing(), [r, set] = useState<AnswerOf<'access.notme'> | null>(null), stuck = doing.error?.field === 'passkey';
+  const go = (sure: boolean) => void doing.run(async () => { if (sure) await (await import('../session.ts')).confirm(); set(await call('access.notme')); await again(); }), kept = r?.keys === 'kept';
+  if (r) return <Sheet title={kept ? 'Everything else is signed out' : r.older === 'open' || r.trusted ? 'Nearly everything has ended' : 'Only this device can get in'} onClose={onClose} footer={kept ? <Button kind="go" disabled={!!doing.busy} onClick={() => go(true)}>Confirm with your passkey</Button> : <Button kind="go" href="/settings/key">Replace your account key</Button>}>
+    <Text live>{`${r.ended ? `${count(r.ended, 'thing')} ended.` : 'Nothing else was signed in.'} ${kept ? 'Passkeys, your recovery key and the people you trust are as they were. Confirm with your passkey to remove those as well.' : 'Your other passkeys, your recovery key and the people you trust have gone too.'}`}</Text>
+    {r.trusted && <Text>{`${r.trusted} can still help you back in, because nothing else you have opens your account key. If you don’t trust them any more, make a recovery key first, and then remove them.`}</Text>}
+    {!kept && <Text>Someone who was in may have kept your account key. Replace it now, and you’ll get a new recovery key with it.</Text>}
+    {r.older === 'open' && <Text>{kept ? 'The older InFlite can still let someone in here. If someone knows that password, change it there.' : 'Whoever can sign in to the older InFlite as you can still get in here. Change that password now, then add a passkey here and shut the older InFlite in the list.'}</Text>}{r.older === 'shut' && <Text>Signing in to the older InFlite doesn’t let anyone in here any more. You can open that again in the list.</Text>}
+    <Text tone="mut">Your calendars and mailboxes were disconnected too. What they brought is still here, and you can connect them again. If someone else knows those passwords, change them first.</Text><Trouble of={doing.error} /></Sheet>;
   return <Sheet title="This wasn’t me" onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => go(true)}>{doing.busy ? 'Ending everything' : 'End everything else'}</Button></>}>
-    <Text>Every other device is signed out. Every app, token, webhook and waiting invitation stops. Every passkey but the one you’re about to use is removed, and so are your recovery key and the people you trust.</Text><Text tone="mut">Nothing in your days, notes or mail is deleted. This can’t be undone.</Text><Trouble of={doing.error} />{stuck && <Button wide onClick={() => go(false)}>Do it without a passkey</Button>}{stuck && <Text size={2} tone="mut">Keys from before you signed in here are kept, so that nobody holding your device can lock you out.</Text>}</Sheet>;
+    <Text>Every other device is signed out. Every app, connection, token, webhook and waiting invitation stops. Every passkey but the one you’re about to use is removed, and so are your recovery key and the people you trust.</Text><Text tone="mut">Nothing in your days, notes or mail is deleted, but you’ll need to connect your calendars and mailboxes again. This can’t be undone.</Text><Trouble of={doing.error} />{stuck && <Button wide onClick={() => go(false)}>Do it without a passkey</Button>}{stuck && <Text size={2} tone="mut">Without one, no passkey or way back in is removed, so that nobody holding your device can lock you out.</Text>}</Sheet>;
 }

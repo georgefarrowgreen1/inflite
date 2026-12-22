@@ -13,6 +13,7 @@ export class Fake extends WorkerEntrypoint {
     if (c.route === 'app.grant') { granted.set(c.body.grant, { ...actor, via: 'app', access: 'app_1', scopes: c.body.scopes }); return ok({ access: 'app_1' }); }
     if (c.route === 'live.end') return ok({ ok: true }); if (c.route === 'live.tell') { told.push(c.body); return ok({ ok: true }); }
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
+    if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });
     if (c.route === 'spaces.list') return ok({ spaces: [] }); if (c.route === 'identity.gone') return ok({ accounts: ['acc_gone'] });
     if (c.route.endsWith('.remove')) { told.push([c.route, c.actor.account]); return ok({ ok: true }); }
     return { ok: false, error: { code: 'not_found', message: 'Not here.' } }; }
@@ -59,6 +60,9 @@ test('an outside app gets in and uses a tool', async () => {
   const yes = await go('/v2/apps/allow', { method: 'POST', headers: me, body: JSON.stringify({ request, yes: true, scopes: ['day:read'] }) }), code = new URL((await yes.json() as { url: string }).url).searchParams.get('code')!;
   const t = await (await go('/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: client, redirect_uri: back, code, code_verifier: verifier }).toString() })).json() as { access_token: string };
   const r = await (await go('/mcp', { method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' })).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(r.result.tools.map((x) => x.name), ['read_day']);
+});
+test('every ten minutes, what identity has to say by now goes to their devices, and nobody’s removed', async () => {
+  await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('"title":"In an hour"'))); assert.ok(!JSON.stringify(await told()).includes('acc_gone'));
 });
 test('once a day, whoever has gone is removed everywhere', async () => {
   await (await mf.getWorker('web')).scheduled({ cron: '0 3 * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('["identity.remove","acc_gone"]'))); assert.ok(JSON.stringify(await told()).includes('["mail.remove","acc_gone"]'));

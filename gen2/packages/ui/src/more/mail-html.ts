@@ -54,3 +54,7 @@ export function wordsOf(root: Leaf): string {
  *  grow a while, then left at that and scrolled. */
 export const TALLEST = 24_000;
 export function heightNow(was: number, px: unknown, times: number): number { const n = Math.ceil(Number(px)); if (!Number.isFinite(n) || n <= 0) return was; return n > was && times > 60 ? was : Math.min(TALLEST, Math.max(24, n)); }
+
+/** Whether a letter has no look of its own: only lines and paragraphs, as someone's own typing comes out of most programs. Its
+ *  words can then be shown like any others here. Anything more, a colour, a picture or a link, and it's shown as it was sent. */
+export const bare = (html: string): boolean => (html.match(/<[^>]*>/g) ?? []).every((t) => /^<\/?(?:p|div|br|span)(?:\s+(?:dir|lang)="[^"]*")*\s*\/?>$/i.test(t));

@@ -21,11 +21,12 @@ export function Moment({ time, dateTime, title, detail, source, sealed, shared, 
 export const Now = ({ children }: Kids) => <div class="i-now">{children}</div>;
 
 /* 2. person, and the row every list is made of */
-export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean }
-export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{end !== undefined && end !== null && end !== false && <div class="i-li-end">{end}</div>}</div>;
+export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean; /** only this person's devices can open it: a lock says so */ sealed?: boolean }
+const Shut = () => <Glyph name="lock" label="Sealed" />;
+export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap, sealed }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{(sealed || (end !== undefined && end !== null && end !== false)) && <div class="i-li-end">{sealed && <Shut />}{end}</div>}</div>;
 export const Rows = ({ children }: Kids) => <div class="i-ls">{children}</div>;
-export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group, you }: { group?: boolean; /** yourself: the colour you are everywhere */ you?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
-  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
+export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group, you, sealed }: { sealed?: boolean; group?: boolean; /** yourself: the colour you are everywhere */ you?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
+  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} sealed={sealed} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
 
 /* 3. plan: what Ask proposes. Nothing happens until it's approved. */
 export interface PlanLine { id: string; when?: string; text: ComponentChildren; on: boolean }
@@ -38,16 +39,19 @@ export function Plan({ title = 'Here’s a plan', lines, onApprove, onChange, on
 /* 4. receipt: what was done, and the way back */
 export const Receipt = ({ title, children, onUndo, undone, action, undoLabel = 'Undo' }: Kids & { title: string; onUndo?: () => void; undone?: boolean; action?: ComponentChildren; undoLabel?: string }) =>
   <div class="i-card" role="status"><b>{undone ? 'Undone' : title}</b>{children && <p>{children}</p>}<div class="i-acts">{onUndo && !undone && <Button onClick={onUndo}>{undoLabel}</Button>}{action}</div></div>;
-interface Toast { id: number; text: string; undo?: () => void; undoLabel?: string }
-const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0;
+interface Toast { id: number; text: string; undo?: () => void; undoLabel?: string; /** it's about what's in the open item's column */ pane: boolean }
+const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0, inPane = false;
+/** (what's said is nearly always about whatever was last pressed, so it's shown over the column that's in) */
+const used = (e: Event) => { const at = (e.target as Element | null)?.closest?.('.i-pane, .i-list, .i-side'); if (at) inPane = at.classList.contains('i-pane'); };
 /** A receipt that passes: one line, with Undo when there's a way back. It stays while focus or a pointer is on it. */
-export function say(text: string, undo?: () => void, undoLabel = 'Undo') { clearTimeout(toastTimer); toast.value = { id: ++toastId, text, undo, undoLabel }; toastTimer = setTimeout(() => { toast.value = null; }, undo ? 9000 : 5000); }
+export function say(text: string, undo?: () => void, undoLabel = 'Undo') { clearTimeout(toastTimer); toast.value = { id: ++toastId, text, undo, undoLabel, pane: inPane }; toastTimer = setTimeout(() => { toast.value = null; }, undo ? 9000 : 5000); }
 /** (nothing behind an open sheet can be seen well or touched, so the last one opened says what's happened since) */
 const over = signal<object[]>([]);
 export function Toasts({ sheet }: { sheet?: boolean }) {
   const me = useRef({}).current, from = useRef(sheet ? toastId : 0).current; useEffect(() => { if (!sheet) return; over.value = [...over.peek(), me]; return () => { over.value = over.peek().filter((x) => x !== me); }; }, []);
+  useEffect(() => { if (sheet) return; for (const n of ['pointerdown', 'keydown']) document.addEventListener(n, used, true); return () => { for (const n of ['pointerdown', 'keydown']) document.removeEventListener(n, used, true); }; }, []);
   const last = toast.value, t = last && last.id > from && over.value.at(-1) === (sheet ? me : undefined) ? last : null, hold = () => clearTimeout(toastTimer), go = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = null; }, 4000); };
-  return <div class="i-live" aria-live="polite">{t && <div class="i-toast" key={t.id} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
+  return <div class="i-live" aria-live="polite">{t && <div class="i-toast" key={t.id} data-pane={t.pane || undefined} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
 }
 
 /* 5. sheet: one job, over whatever you were doing */
@@ -87,8 +91,10 @@ export function Menu({ label, glyph = 'more', items, title }: { label: string; g
 export type Place = 'day' | 'people' | 'library' | 'ask';
 export const places: { id: Place; label: string; href: string }[] = [{ id: 'day', label: 'Day', href: '/' }, { id: 'people', label: 'People', href: '/people' }, { id: 'library', label: 'Library', href: '/library' }, { id: 'ask', label: 'Ask', href: '/ask' }];
 export interface SideLink { label: string; href: string; on?: boolean }
-/** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. `wide` gives a deep app both columns. */
-export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; wide?: boolean; paneTitle?: string }) {
+/** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. When it isn't `paneOpen` it's only
+ *  something worth seeing beside the list, on a wide screen: `onUsePane` hears the first time someone does anything with it, and
+ *  `onScrollPane` when they only look further down it. `wide` gives a deep app both columns. */
+export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
   // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
@@ -97,15 +103,25 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
     if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input, textarea, select, [contenteditable]')) close.current?.(); };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [!!pane, paneOpen]);
+  // (a finger may only be scrolling it, so for one it's the tap that counts. A letter with a look of its own is a page of its own:
+  //  all that's heard of a press in there is that the focus has gone to it, as it also does when it's reached with Tab)
+  const use = paneOpen ? undefined : onUsePane, side = useRef<HTMLElement>(null), used = useRef(use), tabbed = useRef(0); used.current = use;
+  useEffect(() => {
+    if (!pane || paneOpen) return; const key = (e: KeyboardEvent) => { if (e.key === 'Tab') tabbed.current = e.timeStamp; }, gone = (e: Event) => { const by = e.timeStamp - tabbed.current; setTimeout(() => { const on = document.activeElement; if (on instanceof HTMLIFrameElement && side.current?.contains(on) && by > 300) used.current?.(); }); };
+    addEventListener('keydown', key, true); addEventListener('blur', gone); return () => { removeEventListener('keydown', key, true); removeEventListener('blur', gone); };
+  }, [!!pane, paneOpen]);
   // (a space is in Library, but where it has a line of its own only that one is marked)
   const nearer = [...pinned, ...spaces].some((l) => l.on), group = (name: string, all: SideLink[]) => all.length > 0 && <><small>{name}</small>{all.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>)}</>;
   return <div class="i-frame" data-wide={wide || undefined} data-solo={!wide && !pane || undefined}>
-    <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place && !nearer ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings">Settings</a></div></nav>
+    <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place && !nearer ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings" aria-current={settings ? 'page' : undefined}>Settings</a></div></nav>
     <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main></div>
-    {pane && <section class="i-pane" id="pane" tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
+    {pane && <section class="i-pane" id={paneOpen ? 'pane' : 'beside'} tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'} ref={side}
+      onPointerDownCapture={(e) => { if (e.button === 0 && e.pointerType === 'mouse') use?.(); }} onClickCapture={() => use?.()} onKeyDownCapture={(e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) onScrollPane?.(); else if (!/^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) use?.(); }} onWheel={onScrollPane} onTouchMove={onScrollPane}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
     <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
 }
-const PHONE = '(max-width: 699.98px)';
+const PHONE = '(max-width: 699.98px)', WIDE = '(min-width: 1080px)';
+/** Hears whether there's room for the open item beside its list, now and whenever that changes. */
+export function whenWide(hear: (on: boolean) => void): void { const m = matchMedia(WIDE); m.addEventListener('change', () => hear(m.matches)); hear(m.matches); }
 /** True on a phone: for what an open item covers, and the few words that are said shorter there. */
 export function useNarrow(): boolean { const [on, set] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches); useEffect(() => { const m = matchMedia(PHONE), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return on; }
 /** A place's title: large at the top, a slim bar once it has scrolled away. `sections` turns it into a menu. */

@@ -12,6 +12,7 @@ recovery key ───────────┤ each opens a wrap:   ┌─ bo
 this device's own key ──┤ a locked copy of ──▶ AK ─┤ sign  shows the AK was opened (ECDSA P-256)
 someone you trust ──────┘ the account key          ├─ chat  an older Chat key, if it was brought across later
                                                    ├─ ask   Ask's key
+                                                   ├─ was   the AKs and box keys before this one
                                                    └─ sealed notes
 ```
 
@@ -45,7 +46,10 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/note/1` | sealed notes |
 | `inflite2/recovery-hint/1`, `inflite2/recovery-proof/1` | what the server may know about a recovery key |
 | `inflite2/opened/1` | signatures showing the AK was opened |
-| `inflite2/words/1` | the two words |
+| `inflite2/ask/1` | what a device asking to be let back in settles first |
+| `inflite2/words/2` | the two words |
+| `inflite2/key-words/1` | the six words for someone's public key |
+| `inflite2/renew/1` | what's signed when the AK is replaced |
 | `inflight/prf/v1`, `inflight/passkey-vault/v1`, `inflight/vault/v1` | Gen 1's. Not length-prefixed: plain UTF-8 |
 
 ## Wraps
@@ -92,15 +96,16 @@ character and any two swapped.
 
 ## Sealed secrets
 
-`{ name, iv, box, epoch }`, `name` one of `box`, `sign`, `chat`, `ask`.
+`{ name, iv, box, epoch }`, `name` one of `box`, `sign`, `chat`, `ask`, `was`.
 `c = ctx("inflite2/secret/1", name, epoch)`, `(iv, box) = LOCK(AK, zero32, c, plain)`.
 
 | name | plain |
 |---|---|
 | `box` | `utf8` of `{"ecdh": <private JWK>}`, the same content as Gen 1's vault |
-| `chat` | the same, for a Gen 1 Chat key brought across after `box` was made. When it's there, conversations use it; `box` still opens wraps |
+| `chat` | the same, for a Chat key that isn't `box`: Gen 1's, brought across after `box` was made, or the one in use before the AK was replaced. When it's there, conversations use it; `box` still opens wraps. If it won't open, the rest still do |
 | `sign` | `utf8` of `{"ecdsa": <private JWK>}` |
 | `ask` | 32 random bytes |
+| `was` | `utf8` of `{"ak": {"1": b64u(32), …}, "box": [<private JWK>, …]}`: every AK before this one by its epoch, and every `box` before this one, newest first |
 
 ## Sealed notes
 
@@ -127,8 +132,45 @@ recovery only.
 
 ## The two words
 
-`h = SHA-256(ctx("inflite2/words/1", recovery id, one-time public key in b64u))`. The first 10 bits of `h` pick one word
-of the 1,024 in `src/words.ts` (counted from 0), the next 10 the other. Written with one space between.
+Someone locked out reads two words to a person they trust, who types them in. The words show that the helper's device and the
+asking device hold the same one-time key, whatever passed the messages between them. Two words are 20 bits, which is enough
+only because neither side can be shown to anyone before the other is settled:
+
+1. The **asking** device makes a one-time pair, whose public half is `key`, and 32 random bytes, `nonce` (b64u). It sends only
+   `commit = b64u(SHA-256(ctx("inflite2/ask/1", key, nonce)))`.
+2. The **helper's** device gets every `commit` waiting in that person's name, keeps them, and only then makes its own 32
+   random bytes, `part` (b64u), and sends it.
+3. The asking device takes the first `part` it's given, and no other, and only then sends `key` and `nonce`.
+4. The helper's device believes a `key` and `nonce` only if they give a `commit` it was holding before it made its `part`.
+5. Each works out `h = SHA-256(ctx("inflite2/words/2", key, nonce, part))`, and shows, or checks, two words.
+
+The first 10 bits of `h` pick one word of the 1,024 in `src/words.ts` (counted from 0), the next 10 the other. Written with one
+space between. A new request makes a new pair and a new `nonce`, and a new answer makes a new `part`: none is used twice. The
+helper's device holds at most 50 requests at once, and goes on only with one whose words are those it was told.
+
+## The six words for a key
+
+`h = SHA-256(ctx("inflite2/key-words/1", account id, that account's box in b64u))`, and six words from its first 60 bits, as
+above. Someone sees their own in Settings. Whoever's about to lock something to them compares them, unless Chat has the same
+key pinned already. They're longer than the two because a public key stays as it is.
+
+## Replacing the account key
+
+For when someone else may have it. A device with the AK open does it, and nothing else can:
+
+- A new AK at the next epoch, with new `box` and `sign`. `chat` is the Chat key in use, locked again, so conversations go on
+  and no friend sees a new key. `ask` is locked again too. `was` holds the AK and `box` being replaced, and all before them.
+- **The new AK is never locked with an old one**, or with anything an old one opens. It has new wraps only: the passkey that
+  was just used, and a new recovery key. Every other wrap goes. Other devices open it with their passkey or the recovery key.
+- `proof` is the signature (below) by the **old** `sign` over the text `renew:` ‖ from ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/renew/1",
+  from, keys.box, keys.sign, chat, others, number of sealed, …, number of wraps, …)`)), where `others` is 1 or 0; each sealed
+  secret, in the order of their names, adds name, iv, box, epoch; each wrap, in the order of their ids, adds id, kind, for, alg,
+  salt, iv, box, epoch, proof, with an empty string for what it hasn't got.
+- Afterwards each sealed note is opened with the AK for its own epoch (bytes 1–4), from `was` when it's an older one, and locked
+  again with the new one. Until that's done both open. A device goes on doing it whenever it has the key open, so it can stop anywhere.
+- A device that holds an older AK than the account's epoch forgets it, and seals nothing with it.
+
+What the old AK had locked and someone has already copied stays open to them. The Chat key isn't changed by this.
 
 ## Gen 1's vaults (only ever opened)
 
@@ -151,8 +193,9 @@ Gen 1's public key is `{"kty":"EC","crv":"P-256","x":…,"y":…}`: the same x a
 - **Recovery key:** the hint finds the account, the proof gets the wrap, the key opens it. Then `proveOpened` with the
   recovery's id, and a `passkey` wrap for the new passkey.
 - **Someone you trust:** they hold a `trusted` wrap `for` their account id, locked to their `keys.box`. To help, they open
-  it and lock the AK again to the asking device's one-time key, kind `device`, `for` the recovery's id. They keep the
-  epoch of the wrap they opened.
+  it, with an older `box` from `was` if it was locked to that, and lock the AK again to the asking device's one-time key, kind
+  `device`, `for` the recovery's id. They keep the epoch of the wrap they opened. If the account's been used in the last week,
+  the server gives that to the asking device a day later, and any of the account's own devices can stop it before then.
 - **From Gen 1:** `gen1.openVault` gives the old Chat key, and `newKeys` takes it, so `box` is that key and every old
   conversation opens. If the vault can't be opened yet, `newKeys` makes a new `box`, and `lockChat` brings the old key
   across later. Until then conversations have no key here: Gen 1's public key for the account isn't `keys.box`.
@@ -162,8 +205,10 @@ Gen 1's public key is `{"kty":"EC","crv":"P-256","x":…,"y":…}`: the same x a
 A lock says what it's for. It can't say these, so whoever calls has to:
 
 - **Whose public key it is.** `wrapTo` locks to the key it's given. For a trusted person, compare `keys.of`'s `box` with
-  the key already pinned for them in Chat, and stop if it changed. For someone asking to be let back in, both people
-  compare `askWords`, each worked out on their own device and never copied from the server's answer. For a QR sign-in, the
+  the key already pinned for them in Chat. If it isn't that one, or there's none, have the two people compare `keyWords`
+  first. It can differ honestly: their Chat key may have come from Gen 1, or their account key been replaced. `wrapTo` says
+  which key it locked to (`pub`), and the server refuses one that person has replaced since. For someone asking to be let
+  back in, follow "The two words" exactly, and take nothing in it from the server's answer unchecked. For a QR sign-in, the
   code on the screen carries the new device's key in its fragment, and the phone uses it only if `signin.qr.look` gives
   the same one.
 - **Who locked it.** Anyone with a public key can lock something to it. After `openTo`, `openKeys` has to open the

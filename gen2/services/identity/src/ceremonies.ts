@@ -3,7 +3,7 @@ import { Refused, type BodyOf } from '@inflite/contract';
 import { ECDH, ECDSA, importPublic } from '@inflite/crypto/pairs.ts';
 import { hashText, newId, secret } from '@inflite/server';
 import { MIN, origins, type Any } from './env.ts';
-import { parsed, type WrapOut } from './store.ts';
+import { OPENS, parsed, type WrapOut } from './store.ts';
 import type { Expected } from './webauthn.ts';
 
 export type Kind = 'join' | 'signin' | 'confirm' | 'passkey' | 'recover';
@@ -34,18 +34,20 @@ export function checkWrap(w: NewWrap, epoch: number, kinds: WrapOut['kind'][]): 
 }
 export function checkSealed(all: NewSealed[], epoch: number): NewSealed[] {
   const names = new Set(all.map((s) => s.name)); if (names.size !== all.length || !names.has('box') || !names.has('sign')) throw bad('Those locked keys aren’t right.', 'sealed');
-  for (const s of all) fits(s, epoch); return all;
+  for (const s of all) fits(s, epoch, s.name === 'was' ? 64000 : 8000); return all;
 }
-export function fits(s: { iv: string; box: string; epoch: number }, epoch: number) {
-  if (s.epoch !== epoch) throw new Refused('changed_elsewhere', LATE, { current: epoch }); if (!s.iv || s.iv.length > 64 || !s.box || s.box.length > 8000) throw bad('That locked key isn’t right.', 'sealed');
+export function fits(s: { iv: string; box: string; epoch: number }, epoch: number, most = 8000) {
+  if (s.epoch !== epoch) throw new Refused('changed_elsewhere', LATE, { current: epoch }); if (!s.iv || s.iv.length > 64 || !s.box || s.box.length > most) throw bad('That locked key isn’t right.', 'sealed');
 }
 export async function checkKeys(k: { box: string; sign: string }) { try { await Promise.all([importPublic(k.box, ECDH), importPublic(k.sign, ECDSA)]); } catch { throw bad('Those public keys aren’t right.', 'keys'); } }
 export async function checkBox(key: string, field = 'key') { try { await importPublic(key, ECDH); } catch { throw bad('That public key isn’t right.', field); } }
-/** One of each kind for each thing it's for: a new one takes the old one's place. There's one recovery key. */
-export async function saveWrap(db: D1Database, account: string, w: NewWrap, now: number) {
+/** One of each kind for each thing it's for: a new one takes the old one's place. There's one recovery key. `pub`: a trusted
+ *  person's key, as it is now. With another way to open the key, a copy kept only because it was the last one can go. */
+export async function saveWrap(db: D1Database, account: string, w: NewWrap, now: number, pub: string | null = null) {
   return [
     w.kind === 'recovery' ? db.prepare("DELETE FROM wraps WHERE account = ? AND kind = 'recovery'").bind(account) : db.prepare('DELETE FROM wraps WHERE account = ? AND kind = ? AND whose = ?').bind(account, w.kind, w.for),
-    db.prepare('INSERT INTO wraps (id, account, kind, whose, alg, salt, iv, box, epoch, proof, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(w.id, account, w.kind, w.for, w.alg, w.salt ?? null, w.iv ?? null, w.box, w.epoch, w.proof ? await hashText(w.proof) : null, now),
+    db.prepare('INSERT INTO wraps (id, account, kind, whose, alg, salt, iv, box, epoch, proof, pub, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(w.id, account, w.kind, w.for, w.alg, w.salt ?? null, w.iv ?? null, w.box, w.epoch, w.proof ? await hashText(w.proof) : null, pub, now),
+    ...(w.kind === 'device' ? [] : [db.prepare(`DELETE FROM wraps AS w WHERE account = ?1 AND kind <> 'device' AND id <> ?2 AND NOT ${OPENS}`).bind(account, w.id)]),
   ];
 }
 export const saveSealed = (db: D1Database, account: string, s: NewSealed, pub: string | null = null) =>

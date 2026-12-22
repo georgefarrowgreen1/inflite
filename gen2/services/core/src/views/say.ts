@@ -1,7 +1,8 @@
 // The words screens show for dates, lengths of time, distances and money. Plain text, always: nothing here is markup.
 import { addDays, daysFrom, weekday } from './when.ts';
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const weekdayName = (day: string) => DAYS[weekday(day) - 1]!;
 /** "21 December", with the year when it isn't this one. */
 export const dateName = (day: string, today: string) => `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}${day.slice(0, 4) === today.slice(0, 4) || Math.abs(daysFrom(today, day)) < 180 ? '' : ` ${day.slice(0, 4)}`}`;

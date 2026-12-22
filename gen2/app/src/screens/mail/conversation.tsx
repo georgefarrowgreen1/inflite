@@ -1,8 +1,8 @@
 // An open conversation: what was said, oldest first, with the older messages folded; what was found in it; and answering
 // it in the same place. What people send is only ever shown as words, or in a frame that can't reach the rest of InFlite.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Banner, Button, Detail, Fold, Glyph, Hidden, Label, Letter, LetterFrame, LetterHead, Line, Menu, Out, RoundButton, Row, Rows, Stack, Text, ToolBar, Waiting, say, Written, type MenuItem } from '@inflite/ui';
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Address, Banner, Button, Detail, Fold, Glyph, Hidden, Label, Letter, LetterFrame, LetterHead, Line, Menu, Out, RoundButton, Row, Rows, Stack, Text, ToolBar, Waiting, say, wordsAlone, Written, type MenuItem } from '@inflite/ui';
 import { addressOf, call, failed, me, newId, online, refresh, useRoute } from '../../data.ts';
 import { AddSheet } from '../../parts/add.tsx';
 import { putBack } from '../../parts/acts.tsx';
@@ -13,7 +13,7 @@ import { Failed, Gone, Older } from '../../parts/state.tsx';
 import { ago, count, dayAt, dayName, listOf, sizeName, timeAt } from '../../parts/words.ts';
 import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
-import { at, closePane, go, useTitle } from '../../router.ts';
+import { OnlyShown, at, closePane, go, useTitle } from '../../router.ts';
 import { DOES, LaterSheet, inList, useFromMail, useKeys, useOwn } from './shared.tsx';
 import { Write } from './write.tsx';
 
@@ -41,7 +41,8 @@ function Reading({ id, thread: row, messages: latest, older, own, images, onImag
   // (what arrives, or is sent, while it's open is shown)
   const newest = last?.id; useEffect(() => { if (newest) setOpen((s) => s.has(newest) ? s : new Set([...s, newest])); }, [newest]);
   const thread = settled([row], box, post.value.flatMap((j) => j.do === 'change' && j.body.unread !== undefined && !j.body.box && !j.body.later ? [j] : []), now)[0] ?? row;
-  const seen = useRef(false); useEffect(() => { if (!seen.current && row.unread) { seen.current = true; change([id], { unread: false }, { quiet: true }); } }, [row.unread]);
+  // (beside the list it's only been shown: it's read once someone does something with it)
+  const shown = useContext(OnlyShown), seen = useRef(false); useEffect(() => { if (!shown && !seen.current && row.unread) { seen.current = true; change([id], { unread: false }, { quiet: true }); } }, [row.unread, shown]);
   const [writing, setWriting] = useState<{ draft: Draft; how: 'reply' | 'all' | 'forward' } | null>(null), [later, setLater] = useState(false), [words, setWords] = useState<Set<string>>(new Set());
   const half = [...post.value.flatMap((j) => j.do === 'draft' && messages.some((m) => m.id === j.draft.reply) ? [j.draft] : []), ...latest.filter((m) => m.state === 'draft').map(reopened)][0];
   const begin = (m: Message, how: 'reply' | 'all' | 'forward') => setWriting({ draft: answer(letterId(), m, how, plain(row.subject), own), how }), many = !!last && manyIn(last, own);
@@ -53,7 +54,7 @@ function Reading({ id, thread: row, messages: latest, older, own, images, onImag
   }
   const may = doings(thread, box), first: Doing[] = may.filter((w) => w !== 'read' && w !== 'unread' && w !== 'spam');
   useKeys((k: Key) => {
-    if (writing) return false; if ((k === 'reply' || k === 'forward' || k === 'all') && last) { begin(last, k === 'all' && !many ? 'reply' : k); return true; }
+    if (writing || shown) return false; if ((k === 'reply' || k === 'forward' || k === 'all') && last) { begin(last, k === 'all' && !many ? 'reply' : k); return true; }
     const w: Doing | null = k === 'archive' || k === 'later' || k === 'bin' || k === 'spam' ? k : k === 'unread' ? 'unread' : null; if (!w || !may.includes(w)) return false; does(w); return true;
   });
   const earlier = async () => { if (!back || busy) return; setBusy(true); try { const x = await call('mail.thread', { params: { id }, query: { older: back, images: images ? '1' : '0' } }); setBefore((b) => [...x.messages, ...b]); setBack(x.older); setAll(true); } catch (e) { say(failed(e).message); } finally { setBusy(false); } };
@@ -62,7 +63,7 @@ function Reading({ id, thread: row, messages: latest, older, own, images, onImag
   const lines: ComponentChildren[] = []; let told = false;
   for (const m of messages) {
     if (hide.has(m.id)) { if (!told) { told = true; lines.push(<Line key="more"><Button kind="plain" glyph="down" onClick={() => setAll(true)}>{`Show ${count(hide.size, 'more message')}`}</Button></Line>); } continue; }
-    const tools: MenuItem[] = [{ label: 'Reply to this', glyph: 'reply', onPick: () => begin(m, 'reply') }, ...(manyIn(m, own) ? [{ label: 'Reply to all', glyph: 'people' as const, onPick: () => begin(m, 'all') }] : []), { label: 'Forward this', glyph: 'forward', onPick: () => begin(m, 'forward') }, ...(m.html ? [{ label: words.has(m.id) ? 'Show as it was sent' : 'Show as plain words', glyph: 'note' as const, onPick: () => setWords((s) => { const n = new Set(s); if (!n.delete(m.id)) n.add(m.id); return n; }) }] : [])];
+    const tools: MenuItem[] = [{ label: 'Reply to this', glyph: 'reply', onPick: () => begin(m, 'reply') }, ...(manyIn(m, own) ? [{ label: 'Reply to all', glyph: 'people' as const, onPick: () => begin(m, 'all') }] : []), { label: 'Forward this', glyph: 'forward', onPick: () => begin(m, 'forward') }, ...(m.html && wordsAlone(m.html) === null ? [{ label: words.has(m.id) ? 'Show as it was sent' : 'Show as plain words', glyph: 'note' as const, onPick: () => setWords((s) => { const n = new Set(s); if (!n.delete(m.id)) n.add(m.id); return n; }) }] : [])];
     lines.push(<OneMessage key={m.id} m={m} who={whose.of(m.from.address)} own={own} open={open.has(m.id)} only={messages.length === 1} plainly={words.has(m.id) || !m.html} tools={m.state === 'sending' ? [] : tools} now={now} zone={zone} images={images} onImages={onImages} onToggle={() => toggle(m.id)} />);
   }
   return <Detail title={plain(row.subject) || 'No subject'} from={`${row.labels.find((l) => l.includes('@')) ? `In ${plain(row.labels.find((l) => l.includes('@'))!)}. ` : 'From your mail. '}Private to you.`}>
@@ -84,16 +85,17 @@ const Words = ({ text, quiet }: { text: string; quiet?: boolean }) => <Written q
 function OneMessage({ m, who, own, open, only, plainly, tools, now, zone, images, onImages, onToggle }: { m: Message; who?: Listed; own: string[]; open: boolean; only: boolean; plainly: boolean; tools: MenuItem[]; now: number; zone: string; images: boolean; onImages: () => void; onToggle: () => void }) {
   const mine = m.state !== 'received' || own.some((a) => a.toLowerCase() === m.from.address.toLowerCase()), name = mine ? 'You' : nameOf(m.from), [quoted, setQuoted] = useState(false), [full, setFull] = useState(false), today = dayAt(zone, now);
   const you = (w: { name: string; address: string }) => own.some((a) => a.toLowerCase() === w.address.toLowerCase()) ? 'you' : shortName(w), to = [...m.to, ...m.cc], line = to.length ? `To ${listOf([...new Set(to.slice(0, 3).map(you)), ...(to.length > 3 ? [`${to.length - 3} more`] : [])])}` : '', each = (all: { name: string; address: string }[]) => all.map((w) => plain(w.name) ? `${plain(w.name)} <${plain(w.address)}>` : plain(w.address)).join(', ');
-  const body = said(m.text), address = mine ? '' : plain(m.from.address) === name ? '' : plain(m.from.address), text = <Stack gap={3}><Words text={body.words || 'There are no words in this message.'} />{body.quoted && <Fold label={quoted ? 'Hide what it answers' : 'Show what it answers'} open={quoted} onToggle={setQuoted}><Words quiet text={body.quoted.replace(/^> ?/gm, '')} /></Fold>}</Stack>;
+  // (plain typing is in this screen's own colours, even when it was sent as a page. A page is on white, as whoever made it saw it)
+  const alone = useMemo(() => m.html ? wordsAlone(m.html) : null, [m.html]), asWords = plainly || !!alone, body = said(alone || m.text), address = mine ? '' : plain(m.from.address) === name ? '' : plain(m.from.address), text = <Stack gap={3}><Words text={body.words || 'There are no words in this message.'} />{body.quoted && <Fold label={quoted ? 'Hide what it answers' : 'Show what it answers'} open={quoted} onToggle={setQuoted}><Words quiet text={body.quoted.replace(/^> ?/gm, '')} /></Fold>}</Stack>;
   const [due, setDue] = useState(() => !!m.leaves && Date.parse(m.leaves) > Date.now()); useEffect(() => { const left = m.leaves ? Date.parse(m.leaves) - Date.now() : 0; setDue(left > 0); if (left <= 0) return; const t = setTimeout(() => setDue(false), left); return () => clearTimeout(t); }, [m.leaves]);
   return <Letter><LetterHead id={who?.id ?? (m.from.address || m.id)} group={who?.kind === 'business'} you={mine} name={name} face={mine ? me.value?.name || name : name} address={open ? address : undefined} to={open ? line : body.words.slice(0, 120).replace(/\s+/g, ' ')} time={ago(m.at, now, zone)} dateTime={m.at} open={open} onToggle={only ? undefined : onToggle} end={open && tools.length > 0 ? <Menu label={`More for the message from ${name}`} items={[...tools, { label: full ? 'Hide the details' : 'Show the details', glyph: 'list', onPick: () => setFull(!full) }]} /> : undefined} />
     {open && <>
-      {full && <Text size={2} tone="mut">{[`From ${each([m.from])}`, m.to.length ? `To ${each(m.to)}` : '', m.cc.length ? `Cc ${each(m.cc)}` : '', m.bcc?.length ? `Bcc ${each(m.bcc)}` : '', `${dayName(dayAt(zone, m.at), today)}, ${timeAt(zone, m.at)}`].filter(Boolean).join('. ')}</Text>}
-      {m.replyTo && !mine && <Text size={2} tone="mut">{`An answer goes to ${plain(m.replyTo)}, not to the address it came from.`}</Text>}
+      {full && <Text size={2} tone="mut"><Address>{[`From ${each([m.from])}`, m.to.length ? `To ${each(m.to)}` : '', m.cc.length ? `Cc ${each(m.cc)}` : '', m.bcc?.length ? `Bcc ${each(m.bcc)}` : '', `${dayName(dayAt(zone, m.at), today)}, ${timeAt(zone, m.at)}`].filter(Boolean).join('. ')}</Address></Text>}
+      {m.replyTo && !mine && <Text size={2} tone="mut"><Address>{`An answer goes to ${plain(m.replyTo)}, not to the address it came from.`}</Address></Text>}
       {m.state === 'failed' && <Banner tone="bad" action={<Button onClick={() => { void takeBack(m.id); }}>Open it</Button>}>{`This wasn’t sent. ${m.problem ?? 'Try again.'}`}</Banner>}
       {m.state === 'sending' && <Banner action={due ? <Button onClick={() => { void takeBack(m.id); }}>Take it back</Button> : undefined}>{due ? 'It goes in a few seconds.' : m.problem ?? 'It’s on its way.'}</Banner>}
-      {!plainly && m.images === 'blocked' && !images && <Banner action={online.value && <Button onClick={onImages}>Show pictures</Button>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Banner>}
-      {plainly ? text : !online.value ? <Stack gap={2}><Text size={2} tone="mut">These are its words. It’s shown as it was sent when you’re online.</Text>{text}</Stack> : <LetterFrame html={m.html!} images={images} label={`Message from ${name}`}><Stack gap={2}><Text size={2} tone="mut">It couldn’t be shown as it was sent, so these are its words.</Text>{text}</Stack></LetterFrame>}
+      {!asWords && m.images === 'blocked' && !images && <Banner action={online.value && <Button onClick={onImages}>Show pictures</Button>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Banner>}
+      {asWords ? text : !online.value ? <Stack gap={2}><Text size={2} tone="mut">These are its words. It’s shown as it was sent when you’re online.</Text>{text}</Stack> : <LetterFrame html={m.html!} images={images} label={`Message from ${name}`}><Stack gap={2}><Text size={2} tone="mut">It couldn’t be shown as it was sent, so these are its words.</Text>{text}</Stack></LetterFrame>}
       {m.files.length > 0 && <div><Label>{count(m.files.length, 'file')}</Label><Rows>{m.files.map((f) => <AFile key={f.id} name={plain(f.name) || 'File'} mime={f.mime} size={f.size} href={addressOf('mail.file', { params: { id: f.id } })} />)}</Rows></div>}</>}</Letter>;
 }
 

@@ -2,7 +2,7 @@
 // moved or cancelled. Becomes items here, and a person's change becomes the few fields that differ.
 import type { Change, Found, Item, ItemOf } from '@inflite/contract';
 import { Refused } from '@inflite/contract';
-import { expand, fits, type Repeat } from './repeat.ts';
+import { enough, expand, fits, tooMuch, type Repeat, type Work } from './repeat.ts';
 import { DAY, addDays, dayIn, dayOf, instantAt, iso, wallAt, wallOf } from './time.ts';
 import { notesOf, titled, clip } from './text.ts';
 
@@ -15,18 +15,19 @@ export interface Ev {
   of?: string; was?: string; cancelled?: boolean;
   alerts?: number[]; readonly?: boolean; updated?: string; from?: string;
 }
-export interface Window { from: number; to: number }
+/** `work`: shared by everything read in one go. */
+export interface Window { from: number; to: number; work?: Work }
 /** What's asked for: a year back, and a little over a year on. `from` stays where it was when a calendar was first read, so nothing falls out of the past. */
-export const windowAt = (now: Date, from?: number): Window => ({ from: from ?? Math.floor(+now / DAY) * DAY - 366 * DAY, to: Math.floor(+now / DAY) * DAY + 400 * DAY });
+export const windowAt = (now: Date, from?: number): Window => ({ from: from ?? Math.floor(+now / DAY) * DAY - 366 * DAY, to: Math.floor(+now / DAY) * DAY + 400 * DAY, work: enough() });
 const midnight = (day: string) => `${day}T00:00:00.000Z`;
 const inside = (e: Ev, w: Window) => e.allDay ? wallOf(e.allDayUntil ?? e.allDay) + DAY > w.from && wallOf(e.allDay) < w.to : e.starts !== undefined && (e.ends ?? e.starts) >= w.from && e.starts < w.to;
 const longest = (e: Ev) => e.allDay ? wallOf(e.allDayUntil ?? e.allDay) - wallOf(e.allDay) : e.ends !== undefined ? e.ends - e.starts! : 0;
 
+const times = (e: Ev) => { const ends = e.ends !== undefined && e.ends > e.starts! ? e.ends : undefined; return e.allDay ? { allDay: e.allDay, ...(e.allDayUntil && e.allDayUntil > e.allDay ? { allDayUntil: e.allDayUntil } : {}) } : { starts: iso(e.starts!), ...(ends ? { ends: iso(ends) } : {}) }; };
 export function found(e: Ev, more: { repeat?: Repeat; except?: string[]; links?: string[] } = {}): Extract<Found, { type: 'event' }> {
-  const ends = e.ends !== undefined && e.ends > e.starts! ? e.ends : undefined;
   return {
     type: 'event', ref: e.id, title: titled(e.title, 'Untitled event'),
-    ...(e.allDay ? { allDay: e.allDay, ...(e.allDayUntil && e.allDayUntil > e.allDay ? { allDayUntil: e.allDayUntil } : {}) } : { starts: iso(e.starts!), ...(ends ? { ends: iso(ends) } : {}) }),
+    ...times(e),
     data: { ...(e.zone ? { zone: e.zone } : {}), location: clip(e.location, 300), notes: notesOf(e.notes), except: (more.except ?? []).slice(-500), ...(more.repeat ? { repeat: more.repeat } : {}), ...(e.alerts ? { alerts: [...new Set(e.alerts)].filter((n) => Number.isInteger(n) && n >= 0 && n <= 40320).slice(0, 5) } : {}) },
     ...(more.repeat ? {} : { clear: ['repeat'] }), ...(e.from ? { from: clip(e.from, 80) } : {}), ...(e.readonly ? { readonly: true } : {}), ...(e.updated ? { updated: e.updated } : {}), ...(more.links ? { links: more.links } : {}),
   };
@@ -34,10 +35,10 @@ export function found(e: Ev, more: { repeat?: Repeat; except?: string[]; links?:
 export interface Series { items: Extract<Found, { type: 'event' }>[]; /** which items each repeat became, so that later ones that aren't there any more can be taken away */ kids: Record<string, string[]> }
 /** Events and their moved times, as items. A repeat InFlite can keep is one item; any other is each time it happens. */
 export function series(all: Ev[], w: Window): Series {
-  const items: Series['items'] = [], kids: Series['kids'] = {}, moved = new Map<string, Ev[]>(), known = new Set(all.filter((e) => !e.of).map((e) => e.id));
+  const items: Series['items'] = [], kids: Series['kids'] = {}, moved = new Map<string, Ev[]>(), known = new Set(all.filter((e) => !e.of).map((e) => e.id)), work = w.work ?? enough(); let words = 0;
   for (const e of all) if (e.of && known.has(e.of)) { const had = moved.get(e.of); if (had) had.push(e); else moved.set(e.of, [e]); }
   for (const e of all) {
-    if (items.length > 20000) throw new Refused('too_big', 'That calendar has more in it than InFlite can hold.');
+    if (items.length > 20000) throw tooMuch();
     if (e.cancelled || (e.starts === undefined && !e.allDay)) continue;
     if (e.of && known.has(e.of)) continue;
     // (one moved time of a repeat that wasn't sent, such as an invitation to a single one, is just an event)
@@ -48,12 +49,13 @@ export function series(all: Ev[], w: Window): Series {
     if (repeat) items.push(found(e, { repeat, except: [...new Set(not)].sort() }));
     else {
       const skip = new Set(not), wide = longest(e), from = zone ? wallAt(zone, w.from) : w.from, to = zone ? wallAt(zone, w.to) : w.to;
-      const walls = new Set(e.rule ? expand(e.rule, start, zone, from - wide, to) : [start]);
+      const walls = new Set(e.rule ? expand(e.rule, start, zone, from - wide, to, work) : [start]), base = found(e), size = base.title.length + (base.data.notes?.length ?? 0) + (base.data.location?.length ?? 0);
       for (const x of e.also ?? []) { const wall = e.allDay ? wallOf(x.slice(0, 10)) : wallAt(zone!, Date.parse(x)); if (wall >= from - wide && wall < to) walls.add(wall); }
       for (const wall of [...walls].sort((a, b) => a - b)) {
+        if ((work.left -= 10) < 0) throw tooMuch();
         const at = zone ? instantAt(zone, wall) : wall, was = zone ? iso(at) : midnight(dayOf(wall)); if (skip.has(was)) continue;
         const one: Ev = { ...e, id: timeId(e.id, was, !!e.allDay), ...(e.allDay ? { allDay: dayOf(wall), allDayUntil: e.allDayUntil ? dayOf(wall + wide) : undefined } : { starts: at, ends: e.ends === undefined ? undefined : at + wide }) };
-        if (inside(one, w)) { items.push(found(one)); refs.push(one.id); }
+        if (inside(one, w)) { if ((words += size) > 30_000_000) throw tooMuch(); items.push({ ...base, ref: one.id, ...times(one) } as typeof base); refs.push(one.id); }
       }
     }
     for (const m of mine) if (!m.cancelled && (m.starts !== undefined || m.allDay) && inside(m, w)) { items.push(found({ ...m, title: m.title ?? e.title }, repeat ? { links: [e.id] } : {})); refs.push(m.id); }

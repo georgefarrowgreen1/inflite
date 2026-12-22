@@ -1,7 +1,7 @@
 // One thing, whatever it is: what it is, why it moved, what it goes with, who can see it, and what can be done about it.
 // It's the page of a file too (/file/…). Notes, lists, trips and people have screens of their own, and are sent on to them.
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useContext, useState } from 'preact/hooks';
 import { Button, Detail, Facts, Fold, Label, Links, Line, Out, Preview, Row, Rows, Sheet, Stack, Text, Waiting, WeatherStrip, Written } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { addressOf, did, items, me, online, useItem, useRoute } from '../data.ts';
@@ -19,8 +19,9 @@ import { writable } from '../parts/rights.ts';
 import { Failed, Gone, NeedsConnection } from '../parts/state.tsx';
 import { LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
-import { addDays, dayName, isDay, listOf } from '../parts/words.ts';
-import { closePane, useTitle, type ScreenProps } from '../router.ts';
+import { addDays, dayAt, dayName, isDay, listOf } from '../parts/words.ts';
+import { OnlyShown, at, closePane, useTitle, type ScreenProps } from '../router.ts';
+import { owedAfter } from './money/sums.ts';
 
 export default function OneItem({ params, query }: ScreenProps) {
   const id = params.id!, { item } = useItem(id), r = useRoute('items.get', { params: { id } }), moves = useOwnScreen(item), on = query.on && isDay(query.on) ? query.on : undefined; useTitle(item?.title);
@@ -37,14 +38,16 @@ function useLine(item: Item, on?: string): Moment | undefined {
 }
 function Whole({ item, linked, weather, history, on }: { item: Item; linked: Brief[]; weather: Asked['weather']; history: Asked['history']; on?: string }) {
   const { zone, now } = useNow(), { spaces } = useSpaces(), who = me.value?.account ?? '', fixed = useWhyNot(item), line = useLine(item, on), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now };
-  const kind = addKindOf(item), facts = factsOf(item, a, { on, linked }), acts = fixed ? [] : actionsFor(item, line, now), file = item.type === 'document' && item.data.kind === 'file', again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
+  const kind = addKindOf(item), facts = factsOf(item, a, { on, linked }), acts = fixed ? [] : actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, who, dayAt(zone, now)) })), file = item.type === 'document' && item.data.kind === 'file', again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
+  // (a space that can only be looked at has said so itself, when this is only shown beside it)
+  const saidSo = useContext(OnlyShown) && at.value.under.startsWith(`/space/${item.space}`);
   // (what's been named already isn't named again)
   const said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x)));
   const remove = () => { did(`“${item.title}” is removed`, items.remove(item.id)); shut(); closePane(); };
   const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message';
   return <Detail title={item.title || 'Untitled'} lead={leadOf(item, a, { on, linked, told }) || undefined} from={footOf(item, spaces, who)}
     actions={!fixed && <>{(kind || changesHere(item)) && <Button onClick={() => set('change')}>Change</Button>}{moves && <Button onClick={() => set('move')}>Who can see it</Button>}{item.type !== 'message' && <Button onClick={() => set('link')}>Link something</Button>}<Button kind="bad" onClick={() => again ? set('remove') : remove()}>Remove</Button></>}>
-    <LookOnly item={item} /><Because item={item} />{acts.length > 0 && <Line><Acts actions={acts} title={item.title} main /></Line>}
+    {!saidSo && <LookOnly item={item} />}<Because item={item} />{acts.length > 0 && <Line><Acts actions={acts} title={item.title} main /></Line>}
     {file && <TheFile item={item} />}{item.type === 'activity' && webOf(item.data.outside) && <Line><Out href={webOf(item.data.outside)!} glyph="link">Open it where it was recorded</Out></Line>}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
     <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}

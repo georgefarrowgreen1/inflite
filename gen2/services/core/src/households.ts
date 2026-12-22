@@ -42,8 +42,12 @@ export async function depart(c: Ctx, space: string, account: string): Promise<vo
   const heir = who.role === 'owner' && !rest.some((m) => m.role === 'owner') ? rest.find((m) => m.role === 'edit') ?? rest[0]! : null, runs = heir ?? rest.find((m) => m.role === 'owner')!;
   await together(db, [
     ...carry(db, space, account, "owner = ?2 AND source <> 'inflite'", [], +c.now),
+    // (what they'd removed goes with them too, so that if its source brings it back it's to them. It keeps its place in the
+    // space's history, where a device that hasn't looked since still hears that it went)
+    db.prepare("INSERT INTO moved (space, item, seq) SELECT space, id, seq FROM items WHERE space = ?1 AND owner = ?2 AND source <> 'inflite' AND deleted IS NOT NULL ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq").bind(space, account),
+    db.prepare("UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND owner = ?2 AND source <> 'inflite' AND deleted IS NOT NULL").bind(space, account),
     // (whoever runs the space looks after what's left, so nothing in it belongs to someone who can't see it)
-    db.prepare("UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2 AND source = 'inflite'").bind(space, account, runs.account),
+    db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),
     heir && db.prepare("UPDATE members SET role = 'owner' WHERE space = ?1 AND account = ?2").bind(space, heir.account),
     db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(space),

@@ -62,7 +62,7 @@ test('signing out ends this one, and everywhere else ends the others', async () 
 
 test('carries on from the first generation: the account, its passkeys, and services’ own way in', async () => {
   const w = world({ owner: 'x' }), on = new Authenticator(), g = w.gen1.add(); w.env.OWNER_GEN1 = g.id; const pk = await w.gen1.passkey(g, on), { r, cookie } = await carryOn(w, g), out = await did<{ me: { account: string; name: string; email: string; role: string; zone: string; fresh: boolean; has: object }; first: boolean; wraps: unknown[] }>(Promise.resolve(r));
-  assert.equal(out.first, true); assert.deepEqual([out.me.name, out.me.email, out.me.role, out.me.zone, out.me.fresh], ['Maya', 'maya@home.example', 'owner', 'Europe/Paris', false]); assert.deepEqual(out.me.has, { password: true, passkeys: 1, recovery: false, trusted: 0, gen1: true }); assert.deepEqual(out.wraps, []);
+  assert.equal(out.first, true); assert.deepEqual([out.me.name, out.me.email, out.me.role, out.me.zone, out.me.fresh], ['Maya', 'maya@home.example', 'owner', 'Europe/Paris', false]); assert.deepEqual(out.me.has, { password: true, passkeys: 1, recovery: false, trusted: 0, gen1: true, renew: false }); assert.deepEqual(out.wraps, []);
   const a = await who(w, { cookie }); assert.equal(a.gen1!.id, g.id); assert.notEqual(a.gen1!.cookie, [...g.cookies][0], 'its own, not the browser’s');
   const again = await carryOn(w, g); assert.equal((await did<{ first: boolean }>(Promise.resolve(again.r))).first, false); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM accounts'))!.n, 1);
   assert.equal((await did<{ me: { account: string } }>(Promise.resolve(await signIn(w, on, { pick: pk })))).me.account, out.me.account, 'and its passkey works here now');

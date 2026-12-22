@@ -4,7 +4,7 @@ import { Refused } from '@inflite/contract';
 import { gen1Fetch, keep, newId, reveal, together } from '@inflite/server';
 import { toJwk } from '@inflite/crypto/pairs.ts';
 import { MIN, type Env } from './env.ts';
-import { knownAs, noted, plain, type Account } from './store.ts';
+import { knownAs, lastUsed, noted, OPENS, plain, type Account } from './store.ts';
 
 export interface Adopted {
   signedIn: true; id: string; name: string; handle: string; email: string | null; authAt: number; pub?: { x?: string; y?: string }; made: boolean; password: boolean; salt: string | null; vault: string | null;
@@ -33,12 +33,13 @@ export async function adoptable(env: Env, by: { cookie: string } | { passkey: st
 /** The account here for one there: made the first time, and its passkeys brought up to date every time. */
 export async function carry(env: Env, from: Adopted, zone: string, place: string | null): Promise<{ id: string; first: boolean }> {
   if (from.made) throw new Refused('cannot', 'Sign in with your passkey instead.');
-  const db = env.DB, now = Date.now(), name = plain(from.name) || 'You', id = newId('acc');
+  const db = env.DB, now = Date.now(), name = plain(from.name.replaceAll('@', ' ')) || 'You', id = newId('acc');
+  if (await db.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_shut = 1').bind(from.id).first()) throw new Refused('cannot', 'The way in from the older InFlite is shut for this account. Sign in with your passkey, or get back in with your recovery key.', { field: 'passkey' });
   const [made] = await db.batch([
     db.prepare('INSERT INTO accounts (id, name, known, role, email, zone, password, gen1, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (gen1) DO UPDATE SET email = excluded.email, password = excluded.password RETURNING id, gone')
       .bind(id, name, knownAs(name), from.id === env.OWNER_GEN1 ? 'owner' : 'member', from.email, zone, Number(from.password), from.id, now),
     db.prepare(`INSERT INTO passkeys (id, account, key, alg, count, rp, label, carried, created) SELECT p.value ->> 'id', a.id, p.value ->> 'publicKey', p.value ->> 'alg', p.value ->> 'count', p.value ->> 'rp', p.value ->> 'label', 1, p.value ->> 'createdAt'
-      FROM json_each(?1) p JOIN accounts a ON a.gen1 = ?2 WHERE NOT EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id = p.value ->> 'id') ON CONFLICT DO NOTHING`)
+      FROM json_each(?1) p JOIN accounts a ON a.gen1 = ?2 AND a.gen1_shut = 0 WHERE NOT EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id = p.value ->> 'id') ON CONFLICT DO NOTHING`)
       .bind(JSON.stringify(from.passkeys.filter((p) => p.alg === -7 || p.alg === -257)), from.id),
     noted(db, id, 'Your InFlite account was brought here', place, now),
   ]);
@@ -46,11 +47,20 @@ export async function carry(env: Env, from: Adopted, zone: string, place: string
   if (row.gone) throw new Refused('cannot', 'This account is being deleted.');
   await dropPasskeys(db, row.id, from.passkeys.map((p) => p.id)); return { id: row.id, first: row.id === id };
 }
-/** A passkey taken off there stops working here. (Only those that came from there.) */
-const dropPasskeys = (db: D1Database, account: string, left: string[]) => db.batch([
-  db.prepare("DELETE FROM wraps WHERE account = ?1 AND kind = 'passkey' AND whose IN (SELECT id FROM passkeys WHERE account = ?1 AND carried = 1 AND id NOT IN (SELECT value FROM json_each(?2)))").bind(account, JSON.stringify(left)),
-  db.prepare('DELETE FROM passkeys WHERE account = ?1 AND carried = 1 AND id NOT IN (SELECT value FROM json_each(?2))').bind(account, JSON.stringify(left)),
-]);
+/** A passkey taken off there stops signing in here, and its owner's told. (Only those that came from there.) Its locked copy of
+ *  the account key goes too, unless nothing else could open it: then it's kept until something can (saveWrap). */
+const dropPasskeys = (db: D1Database, account: string, left: string[]) => {
+  const off = 'SELECT id FROM passkeys WHERE account = ?1 AND carried = 1 AND id NOT IN (SELECT value FROM json_each(?2))', list = JSON.stringify(left);
+  const others = `SELECT 1 FROM wraps w WHERE w.account = ?1 AND ${OPENS} AND NOT (w.kind = 'passkey' AND w.whose IN (${off}))`, title = 'A passkey was removed in the older InFlite';
+  return db.batch([
+    db.prepare(`INSERT INTO events (account, at, say) SELECT ?1, ?3, ?4 WHERE EXISTS (${off})`).bind(account, list, Date.now(), title),
+    db.prepare(`INSERT INTO notices (account, at, title, body, tag) SELECT ?1, ?3, ?4, CASE WHEN EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey' AND w.whose IN (${off})) AND NOT EXISTS (${others}) THEN ?5 ELSE ?6 END, 'access' WHERE EXISTS (${off})`)
+      .bind(account, list, Date.now(), title, 'It was the only one that opens your sealed notes and messages on a new device. Make a recovery key now.', 'It doesn’t work here any more either. If that wasn’t you, open this and choose This wasn’t me.'),
+    db.prepare(`DELETE FROM wraps WHERE account = ?1 AND kind = 'passkey' AND whose IN (${off}) AND EXISTS (${others})`).bind(account, list), db.prepare(`DELETE FROM passkeys WHERE id IN (${off})`).bind(account, list),
+  ]);
+};
+/** The public half of the Chat key: the one brought across, or kept when the account key was replaced, and `box` otherwise. */
+const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
 
 const EVERY = 10 * MIN, SOON = MIN;
 export const due = (env: Env, a: Account, now = Date.now()) => connected(env) && !!a.gen1 && now - a.gen1_checked > EVERY;
@@ -63,18 +73,18 @@ export async function checkGen1(env: Env, id: string, o: { proved?: boolean; now
   const a = await db.prepare('UPDATE accounts SET gen1_checked = ?2 WHERE id = ?1 AND gen1 IS NOT NULL AND gone IS NULL AND gen1_checked < ?3 RETURNING *').bind(id, now, now - (o.now ? 5000 : EVERY)).first<Account>();
   if (!a) return;
   try {
-    if (a.gen1_wanted) { await ask(env, 'create', { id: a.gen1, name: a.name, pub: toJwk(a.box!) }); await db.prepare('UPDATE accounts SET gen1_wanted = 0 WHERE id = ?').bind(id).run(); }
+    if (a.gen1_wanted) { await ask(env, 'create', { id: a.gen1, name: a.name, pub: toJwk((await chatPub(env, a))!) }); await db.prepare('UPDATE accounts SET gen1_wanted = 0 WHERE id = ?').bind(id).run(); }
     const had = a.gen1_kept ? (JSON.parse(await reveal(env.KEEP_KEY, 'gen1', id, a.gen1_kept).catch(() => '{}')) as Partial<Kept>).bearer : undefined;
     let r = await ask<Said>(env, 'session', { id: a.gen1, had, proved: o.proved });
     if (r.ended) {
-      await together(db, [db.prepare('DELETE FROM sessions WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]);
+      await together(db, [lastUsed(db, id, 'lone = 1'), db.prepare('DELETE FROM sessions WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]);
       if (!o.entering && !await db.prepare('SELECT 1 FROM sessions WHERE account = ?1 UNION SELECT 1 FROM tokens WHERE account = ?1 UNION SELECT 1 FROM apps WHERE account = ?1').bind(id).first()) return;
       r = await ask<Said>(env, 'session', { id: a.gen1, proved: o.proved });
     }
     if (r.cookie && r.bearer) await db.prepare('UPDATE accounts SET gen1_kept = ?2 WHERE id = ?1').bind(id, await keep(env.KEEP_KEY, 'gen1', id, JSON.stringify({ cookie: r.cookie, bearer: r.bearer } satisfies Kept))).run();
-    if (!a.gen1_made) await dropPasskeys(db, id, r.passkeys);
+    if (!a.gen1_made && !a.gen1_shut) await dropPasskeys(db, id, r.passkeys);
   } catch (e) {
-    if (e instanceof NotThere) { await together(db, [db.prepare('DELETE FROM sessions WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]); return; }
+    if (e instanceof NotThere) { await together(db, [lastUsed(db, id, 'lone = 1'), db.prepare('DELETE FROM sessions WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]); return; }
     // (not answering: again in a minute, and what's kept may still be good)
     await db.prepare('UPDATE accounts SET gen1_checked = ?2 WHERE id = ?1').bind(id, now - EVERY + SOON).run();
     if (!(e instanceof Refused)) throw e;
@@ -87,7 +97,7 @@ export async function oldKeys(env: Env, a: Account): Promise<{ vault: string | n
   const kept = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', a.id, a.gen1_kept)) as Kept, r = await adoptable(env, { cookie: kept.cookie }, true);
   if (!r || r.id !== a.gen1) return null;
   // (brought already, as this account's own key)
-  if (a.box) { const mine = toJwk(a.box); if (r.pub?.x === mine.x && r.pub.y === mine.y) return null; }
+  const pub = await chatPub(env, a); if (pub) { const mine = toJwk(pub); if (r.pub?.x === mine.x && r.pub.y === mine.y) return null; }
   return { vault: r.vault, salt: r.salt, passkeys: r.passkeys.map(({ id, vault }) => ({ id, vault })) };
 }
 
@@ -95,8 +105,10 @@ export async function oldKeys(env: Env, a: Account): Promise<{ vault: string | n
 export async function handleOf(env: Env, a: Account): Promise<string | null> {
   if (!connected(env) || !a.gen1) return null;
   // (asked again with the same id and key, an account made for them says who it is)
-  if (a.gen1_made) return a.box ? ask<{ handle?: string }>(env, 'create', { id: a.gen1, name: a.name, pub: toJwk(a.box) }).then((r) => r.handle ?? null, (e) => { if (e instanceof NotThere) return null; throw e; }) : null;
-  const p = await env.DB.prepare('SELECT id FROM passkeys WHERE account = ? AND carried = 1 LIMIT 1').bind(a.id).first<string>('id'); return p ? (await adoptable(env, { passkey: p }))?.handle ?? null : null;
+  if (a.gen1_made) return a.box ? ask<{ handle?: string }>(env, 'create', { id: a.gen1, name: a.name, pub: toJwk((await chatPub(env, a))!) }).then((r) => r.handle ?? null, (e) => { if (e instanceof NotThere) return null; throw e; }) : null;
+  const { results } = await env.DB.prepare('SELECT id FROM passkeys WHERE account = ? ORDER BY carried DESC, created LIMIT 5').bind(a.id).all<{ id: string }>();
+  // (one made here isn't known there; one that came from there may since have been taken off)
+  for (const p of results) { const r = await adoptable(env, { passkey: p.id }); if (r?.id === a.gen1) return r.handle; } return null;
 }
 
 /* ---- what it's still to be told ---- */

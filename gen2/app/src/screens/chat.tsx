@@ -1,21 +1,31 @@
 // One conversation, with a person or a group. The words are opened and sealed on this device by Chat's own client
 // (../chat.ts); what a message can say and how it's said are in ../parts/talk.ts.
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Waiting, say } from '@inflite/ui';
-import { ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia } from '../chat.ts';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Thread, Waiting, say } from '@inflite/ui';
+import { ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { AddToGroup, ChatsAway } from '../parts/chats.tsx';
 import { useNow } from '../parts/now.ts';
 import { canRecord, useRecorder } from '../parts/record.ts';
-import { REACTIONS, aboutNow, byDay, canTakeBack, digitsIn, footOf, markOf, membersSaid, quoteOf, saidIn, type Friend, type Group, type Msg } from '../parts/talk.ts';
-import { count, sizeName } from '../parts/words.ts';
-import { go, type ScreenProps } from '../router.ts';
+import { REACTIONS, aboutNow, byDay, canTakeBack, chatHref, digitsIn, footOf, markOf, membersSaid, quoteOf, saidIn, type Friend, type Group, type Msg } from '../parts/talk.ts';
+import { ago, count, sizeName } from '../parts/words.ts';
+import { OnlyShown, go, type ScreenProps } from '../router.ts';
 
 const MOST = 8 * 1024 * 1024, PICTURE = /\.(jpe?g|png|webp|gif|avif)$/i, TYPES: Record<string, string> = { png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' };
 type Doing = 'safety' | 'people' | 'add' | 'name' | 'leave' | 'block' | 'remove' | null;
 const told = (go: Promise<unknown>, done?: string) => go.then(() => { if (done) say(done); return true; }, (e) => { say(failed(e).message); return false; });
 
-export default function Chat({ params }: ScreenProps) {
+export default function Chat(p: ScreenProps) { return useContext(OnlyShown) ? <Shown {...p} /> : <Open {...p} />; }
+/** Beside the list, before anyone's opened it: what was said last, as words. Opening a chat is what tells
+ *  the other person it's been read, so this never does. */
+function Shown({ params }: ScreenProps) {
+  const id = params.id!, clock = useNow(), up = live.value, row = rows.value?.find((r) => r.id === id), group = groups.value.find((g) => g.id === id), friend = friends.value.find((f) => f.id === id), { data } = useRoute('people.list', {}, { fresh: 60e3 }), person = data?.people.find((p) => p.gen1 === id), [said, set] = useState('');
+  useEffect(() => { let on = true; set(''); if (up && row?.unread) void newestIn(id, row.at).then((x) => { if (on) set(x); }); return () => { on = false; }; }, [id, up, row?.at, row?.unread]);
+  if (!row) return <Waiting lines={2} label="Opening your chat" />; const name = person?.name ?? row.name, words = said || row.line || (row.flying ? 'A pigeon is on its way' : row.at ? 'A sealed message' : 'Nothing’s been said yet');
+  return <ChatPane head={<ChatHead id={person?.id ?? id} name={name} src={pictureOf(row.avatar)} group={row.kind === 'group'} detail={<><Source sealed>Sealed</Source><span>{group ? membersSaid(group, mine.value?.id) : friend ? aboutNow(friend, clock) : ''}</span></>} />} bar={<Line><Button href={chatHref(id, row.kind === 'group')} glyph="chat">{row.unread ? 'Read and answer' : 'Open the chat'}</Button></Line>}>
+    <Thread label={`The last message with ${name}`}>{row.at > 0 && <DayMark>{ago(row.at, clock.now, clock.zone)}</DayMark>}<ChatMsg from={row.unread ? name : 'Last said'} quiet={!said && !row.line} foot={row.unread > 1 ? `The newest of ${row.unread}` : row.unread ? 'New' : undefined}>{words}</ChatMsg></Thread></ChatPane>;
+}
+function Open({ params }: ScreenProps) {
   const id = params.id!, clock = useNow(), { chat, typing, gone } = useChat(id), up = live.value, isGroup = params.kind === 'group' || chat?.kind === 'group', me = mine.value?.id;
   const friend = friends.value.find((f) => f.id === id), group = groups.value.find((g) => g.id === id), row = rows.value?.find((r) => r.id === id), name = friend?.name ?? group?.name ?? row?.name ?? 'Chat', first = name.split(' ')[0]!;
   const { data } = useRoute('people.list', {}, { fresh: 60e3 }), person = isGroup ? undefined : data?.people.find((p) => p.gen1 === id);

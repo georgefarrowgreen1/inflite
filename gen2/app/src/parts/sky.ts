@@ -137,10 +137,12 @@ function spread(what: string, said: string[], n: number[]) { const lo = said[n.i
 const lengthTo = (day: string, today: string) => { const n = daysFrom(today, day) - 15; return n < 1 ? 'tomorrow' : `in ${count(n, 'day')}`; };
 
 /* ---- as time passes ---- */
-/** A forecast as it is by now: what's passed is gone, and once it's more than an hour old, `now` is what it had for this hour. Its
- *  sentence was about the hours there were then, so after that it isn't said. */
+/** A forecast as it is by now, for a page that's been left open: what's passed is gone, and once the clock is in a later hour than
+ *  it was worked out in, `now` is what it has for this hour, so that the top and the hours say one thing (as core's atNow does).
+ *  Its sentence was about the hours there were then, so after that it isn't said. */
 export function asOf(f: Fcast, now: number): Fcast {
-  const today = dayAt(f.zone, now), hours = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), h = hours[0], old = now - Date.parse(f.updated) > 90 * MIN;
+  const today = dayAt(f.zone, now), hours = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), h = hours[0] && Date.parse(hours[0].at) <= now ? hours[0] : undefined, later = !!h && Date.parse(h.at) > Date.parse(f.updated), old = now - Date.parse(f.updated) > 90 * MIN, quarter = f.soon.find((s) => { const t = Date.parse(s.at); return t <= now && now < t + QUARTER; }), label = h?.rain && quarter && quarter.mm < FALLS ? `${h.label} soon` : h?.label ?? '';
   return { ...f, hours, soon: f.soon.filter((s) => Date.parse(s.at) + QUARTER > now), days: f.days.filter((d) => d.date >= today), warnings: f.warnings.filter((w) => !w.to || Date.parse(w.to) > now),
-    ...(old && h ? { say: '', why: undefined, now: { temp: h.temp, feels: h.feels ?? h.temp, wind: h.wind, sky: h.sky, label: h.label, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }) } } : {}) };
+    ...(old || (h && h !== f.hours[0]) ? { say: '' } : {}), ...(old ? { why: undefined } : {}),
+    ...(h && later ? { now: { temp: h.temp, feels: h.feels ?? h.temp, wind: h.wind, sky: h.sky, label, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }) } } : {}) };
 }

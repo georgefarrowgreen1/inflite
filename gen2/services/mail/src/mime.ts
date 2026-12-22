@@ -6,6 +6,8 @@ export interface Letter { from: Person; to: Person[]; cc: Person[]; bcc: Person[
 const enc = new TextEncoder(), A = enc.encode('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/');
 /** One line, whatever was in it: nothing typed can start a header of its own. */
 export const flat = (s: string, most = 998) => s.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, ' ').trim().slice(0, most).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+/** A message's id, as it may go in a header: one word, with nothing in it that could end it or the line it's on. */
+export const idOf = (s: string) => s.replace(/[^\x21-\x7e]|[<>]/g, '').slice(0, 500);
 export const letterId = (address: string) => `${b64u(crypto.getRandomValues(new Uint8Array(18)))}@${address.split('@')[1] ?? 'localhost'}`;
 
 /** Base64, 76 to a line. */
@@ -44,8 +46,8 @@ export function write(l: Letter): Uint8Array {
     for (const [kind, body] of [['plain', l.text], ['html', l.html]] as const) say(`--${alt}\r\nContent-Type: text/${kind}; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${printable(body)}`);
     say(`--${alt}--`);
   };
-  say([`From: ${person(l.from)}`, ...people('To', l.to), ...people('Cc', l.cc), ...people('Bcc', l.bcc), ...(l.to.length || l.cc.length ? [] : ['To: undisclosed-recipients:;']), `Subject: ${coded(flat(l.subject))}`, `Date: ${date}`, `Message-ID: <${l.id}>`,
-    ...(l.reply ? [`In-Reply-To: <${l.reply}>`] : []), ...(l.references.length ? [`References: ${l.references.map((r) => `<${r}>`).join('\r\n ')}`] : []), 'MIME-Version: 1.0'].join('\r\n'));
+  say([`From: ${person(l.from)}`, ...people('To', l.to), ...people('Cc', l.cc), ...people('Bcc', l.bcc), ...(l.to.length || l.cc.length ? [] : ['To: undisclosed-recipients:;']), `Subject: ${coded(flat(l.subject))}`, `Date: ${date}`, `Message-ID: <${idOf(l.id)}>`,
+    ...(l.reply ? [`In-Reply-To: <${idOf(l.reply)}>`] : []), ...(l.references.length ? [`References: ${l.references.map((r) => `<${idOf(r)}>`).join('\r\n ')}`] : []), 'MIME-Version: 1.0'].join('\r\n'));
   if (!l.files.length) words();
   else {
     const mixed = mark(); say(`Content-Type: multipart/mixed; boundary="${mixed}"\r\n\r\n--${mixed}`); words();

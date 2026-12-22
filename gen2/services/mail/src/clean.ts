@@ -8,7 +8,7 @@
 
 export interface Cleaned { html: string; /** pictures from the web: none, left out, or let in */ images: 'none' | 'blocked' | 'shown'; /** the message's own pictures it shows */ used: Set<string> }
 export interface Look { images: boolean; /** one of the message's own pictures, as a data: address */ picture(cid: string): string | null }
-const MOST = 3_000_000, DEEP = 256;
+const MOST = 3_000_000, DEEP = 256, /** characters of its own pictures, however often it shows each */ PICTURES = 8_000_000;
 
 const words = (s: string) => new Set(s.split(' '));
 const KEEP = words('a abbr acronym address article aside b bdi bdo big blockquote br caption center cite code col colgroup dd del details dfn dir div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins kbd label legend li main map mark menu nav nobr ol p pre q s samp section small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul var wbr');
@@ -29,6 +29,9 @@ const decode = (s: string) => s.replace(/&(?:#x([0-9a-f]{1,8})|#(\d{1,8})|([a-z]
 });
 const quoted = (s: string) => s.replace(/\0/g, '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const written = (s: string) => quoted(s.replace(/&/g, '&amp;'));
+/** Plain words as a page has them, with their links and addresses to press. (An address is only looked for where one can begin, and is
+ *  no longer than one can be, so a long run of letters is gone over once.) */
+export const laidOut = (text: string) => written(text).replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g, (_, url?: string, mail?: string) => url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>` : `<a href="mailto:${mail}">${mail}</a>`).replace(/\r?\n/g, '<br>');
 
 /** An address out on the web: never this device, this network, or a bare number. */
 export function outside(host: string) { const h = host.toLowerCase().replace(/\.$/, ''); return h.includes('.') && !h.startsWith('[') && !/^[\d.]+$/.test(h) && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|private|arpa|test|invalid|onion)$/.test(h); }
@@ -44,12 +47,12 @@ function link(raw: string): string | null {
 const RASTER = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[A-Za-z0-9+/=\s]+$/i;
 
 class Page {
-  out = ''; open: string[] = []; look: Look; web = false; used = new Set<string>();
+  out = ''; open: string[] = []; look: Look; web = false; used = new Set<string>(); shown = 0;
   constructor(look: Look) { this.look = look; }
   /** a picture's address, as it may be used: null when it may not */
   picture(raw: string): string | null {
     const v = raw.trim(), cid = /^cid:(.+)$/is.exec(v)?.[1];
-    if (cid) { let id = cid.trim(); try { id = decodeURIComponent(id); } catch { /* as it's written */ } const p = this.look.picture(id); if (p) this.used.add(id); return p; }
+    if (cid) { let id = cid.trim(); try { id = decodeURIComponent(id); } catch { /* as it's written */ } const p = this.look.picture(id); if (!p || (this.shown += p.length) > PICTURES) return null; this.used.add(id); return p; }
     if (/^data:/i.test(v)) return v.length < 1_500_000 && RASTER.test(v) ? v.replace(/\s/g, '') : null;
     const u = address(v); if (!u || !/^https?:$/.test(u.protocol) || !outside(u.hostname) || u.username || u.password) return null;
     this.web = true; if (!this.look.images || (u.port && u.port !== '443')) return null;
@@ -87,7 +90,8 @@ export function clean(html: string, look: Look): Cleaned {
   /** where an element's end tag starts; null when it has none */
   const ends = (name: string, from: number) => { if (never.has(name)) return null; const re = new RegExp(`</${name}(?=[\\s/>])`, 'ig'); re.lastIndex = from; const m = re.exec(s); if (!m) never.add(name); return m ? m.index : null; };
   const after = (i: number) => { const e = s.indexOf('>', i); return e < 0 ? s.length : e + 1; };
-  for (let at = 0; at < s.length;) {
+  // (written out safely it can only grow so much)
+  for (let at = 0; at < s.length && p.out.length < 2 * MOST + PICTURES;) {
     const lt = s.indexOf('<', at); if (lt < 0) { text(s.slice(at)); break; }
     if (lt > at) text(s.slice(at, lt));
     if (s.startsWith('<!--', lt)) { if (s[lt + 4] === '>') { at = lt + 5; continue; } if (s.startsWith('->', lt + 4)) { at = lt + 6; continue; } const re = /--!?>/g; re.lastIndex = lt + 4; const m = re.exec(s); at = m ? m.index + m[0].length : s.length; continue; }
@@ -135,9 +139,9 @@ function declarations(css: string, p: Page): string {
   for (let at = 0; at < css.length;) {
     const e = next(css, at, ';'), one = css.slice(at, e), c = one.indexOf(':'); at = e + 1; if (c < 0) continue;
     const name = one.slice(0, c).trim().toLowerCase(); let v = one.slice(c + 1).replace(/\s+/g, ' ').trim(); if (!v || v.length > 1_600_000 || !STYLES.test(name)) continue;
-    // (an address is only ever let in as a background, and written out here from what it was read as)
+    // (an address is only ever let in as a background, and written out here from what it was read as. One without quotes has no bracket in it, so none is read past the next)
     const urls: string[] = [];
-    v = v.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)/gi, (_, a?: string, b?: string, d?: string) => { const u = /^background(-image)?$/.test(name) ? p.picture(a ?? b ?? d ?? '') : null; return u ? `\u0001${urls.push(u) - 1}\u0001` : ''; }).trim();
+    v = v.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^()"']*))\s*\)/gi, (_, a?: string, b?: string, d?: string) => { const u = /^background(-image)?$/.test(name) ? p.picture(a ?? b ?? d ?? '') : null; return u ? `\u0001${urls.push(u) - 1}\u0001` : ''; }).trim();
     if (!v || /url\s*\(/i.test(v) || REACHES.test(v) || v.includes(';') || !even(v)) continue;
     out += `${name}:${v.replace(/\u0001(\d+)\u0001/g, (_, n: string) => urls[Number(n)] ? `url("${urls[Number(n)]!.replace(/["\\\n]/g, '')}")` : '').replace(/[\u0001-\u001f]/g, '')};`;
   }
