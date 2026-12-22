@@ -44,9 +44,11 @@ export function outside(u: URL): Said {
 }
 
 /* ---- people ---- */
+// Each is at an address of their own, as they'd be, and so is what a test asks for them: a minute of every test at once isn't a minute of anyone's.
+let homes = 0;
 async function someone(b: Browser, s: Stack, link: string, name: string, o: Parameters<typeof device>[2]): Promise<Someone> {
-  const d = await device(b, s, o), { account } = await join(d, link, name), c = (await d.context.cookies()).find((x) => x.name === '__Host-inflite')!, cookie = `${c.name}=${c.value}`;
-  const send = async (path: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}) => { const raw = body instanceof Uint8Array; const r = await fetch(s.url + path, { method, headers: { cookie, ...(method === 'GET' ? {} : { origin: s.url }), ...(body === undefined ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : raw ? body as Uint8Array<ArrayBuffer> : JSON.stringify(body) }), text = await r.text(); if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 300)}`); return JSON.parse(text) as unknown; };
+  const d = await device(b, s, o), at = ++homes; await d.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `192.0.2.${at}` }); const { account } = await join(d, link, name), c = (await d.context.cookies()).find((x) => x.name === '__Host-inflite')!, cookie = `${c.name}=${c.value}`;
+  const send = async (path: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}) => { const raw = body instanceof Uint8Array; const r = await fetch(s.url + path, { method, headers: { cookie, 'cf-connecting-ip': `198.51.100.${at}`, ...(method === 'GET' ? {} : { origin: s.url }), ...(body === undefined ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : raw ? body as Uint8Array<ArrayBuffer> : JSON.stringify(body) }), text = await r.text(); if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 300)}`); return JSON.parse(text) as unknown; };
   const ok: Someone['ok'] = async (_, path, o2) => await send(path, o2) as never;
   return { name, account, cookie, device: d, ok, make: async (x) => (await ok('items.make', '/v2/items', { method: 'POST', body: x })).item,
     async file(title, mime, bytes, to = {}) { const { upload } = await ok('file.start', '/v2/files', { method: 'POST', body: { name: title, size: bytes.length, mime, ...to } }), id = encodeURIComponent(upload), { etag } = await ok('file.part', `/v2/files/${id}/parts/1`, { method: 'PUT', body: bytes }); return (await ok('file.finish', `/v2/files/${id}/finish`, { method: 'POST', body: { etags: [etag] } })).item; } };

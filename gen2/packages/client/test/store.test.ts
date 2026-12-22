@@ -135,3 +135,12 @@ test('what wasn’t there when its own screen asked is asked for again once it�
   const again = browser(server, db).tab(); await again.start(); server.net = 'up'; const r = again.route('items.get', { params: { id } }), stop = r.use(); await until(() => r.error.value?.code === 'not_found');
   await again.flush(); await until(() => !r.error.value && r.data.value?.item.title === 'Dinner'); stop();
 });
+for (const what of ['changed', 'removed'] as const) test(`its answer was lost, and it’s been ${what} since: asked again, that old answer isn’t taken for how things are`, async () => {
+  const server = core(), db = memoryDb(), ask = server.call as unknown as (n: string, a: never) => Promise<unknown>; let closed = false;
+  const t = browser(server, db).tab({ call: ((n: string, a: never) => closed ? new Promise(() => {}) : ask(n, a)) as never }); await t.signedIn(person()); const i = (await t.items.make(note('<p>One</p>')).saved).id; await t.pull(); server.log.length = 0;
+  server.net = 'lost'; void t.items.change(i, { title: 'Bags' }); await until(async () => server.log.length === 1 && (await db.all<Op>('queue')).some(([, o]) => o.sent)); closed = true; await rest(); server.net = 'up';
+  // (opened again: it's sent again before word of the newer change has come, and answered after it has)
+  let answer = () => {}, asked = false; const slow = new Promise<void>((ok) => { answer = ok; }), again = browser(server, db).tab({ call: (async (n: string, a: never) => { const r = await ask(n, a); if (n === 'items.change') { asked = true; await slow; } return r; }) as never });
+  await again.start(); const sent = again.flush(); await until(() => asked); if (what === 'changed') server.there(i, { title: 'Coats' }); else server.thereGone(i); await again.pull(); answer(); await sent; await until(() => !again.waiting.value);
+  assert.equal(server.log.length, 1, 'done once'); const now = await db.get<{ title: string }>('items', i); assert.equal(now?.title, what === 'changed' ? 'Coats' : undefined); assert.equal(again.item(i).item.value?.title, now?.title);
+});

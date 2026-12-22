@@ -248,7 +248,9 @@ export function queue(d: QueueDeps) {
       try {
         const r = await (d.call as (n: RouteName, a: unknown) => Promise<{ item?: Item | null; journal?: string; entry?: { id: string } }>)(ask.name, { ...ask.a, key: o.sent!.key });
         if (told.length) d.say(`${nameOf(now)} was changed on another device too. The ${told.map((c) => FIELD[c.field] ?? c.field).join(' and ')} from this one ${told.length > 1 ? 'were' : 'was'} kept.`);
-        if (moved) d.say(moved); return finish(o, r.item ?? null, o.did === 'undo' ? undefined : r.journal);
+        if (moved) d.say(moved);
+        // (asked before, the answer is the one it was given then; and an item that's left this device since may be gone: either way, how it is now is asked for)
+        const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, o.did === 'undo' ? undefined : r.journal);
       } catch (e) {
         const f = failed(e);
         if (f.code === 'changed_elsewhere') { at = await newest(o.id); if (o.did === 'remove' && at && !o.undoes) d.say(`${nameOf(at)} had been changed on another device. It was removed all the same.`); continue; }
@@ -263,6 +265,8 @@ export function queue(d: QueueDeps) {
   async function finish(o: Op, item: Item | null, journal?: string) {
     const made = o.did === 'make', done: Done = { id: o.id, item, journal };
     const merged = await d.lock('inflite:queue', async () => {
+      // (someone's later change may have come in before this one's answer did)
+      const had = item && await d.db.get<Item>('items', item.id); if (item && had && had.version > item.version) done.item = item = had;
       const mine = life, all = await load(), now = all.find((x) => x.n === o.n) ?? o, w: Write[] = [gone(o)];
       for (const x of all) if (x.id === o.id && x.n > o.n) {
         if (x.did === 'undo' && x.of === o.n && !x.journal) {
