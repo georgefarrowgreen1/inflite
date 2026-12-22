@@ -3,6 +3,7 @@
 import type { LiveNote } from '@inflite/contract';
 export interface LiveDeps {
   open(): WebSocket; heard(n: LiveNote): void; catchUp(): void;
+  /** it's open, so InFlite can be reached, whatever the last thing asked of it came to */ opened?(): void;
   /** the page is on the screen, someone is signed in, and there's a connection */
   wanted(): boolean;
 }
@@ -14,7 +15,7 @@ export function live(d: LiveDeps) {
   function start() {
     clearTimeout(timer); if (ws || !d.wanted()) return;
     let w: WebSocket; try { w = d.open(); } catch { return lost(); } ws = w; last = Date.now();
-    w.onopen = () => { tries = 0; last = Date.now(); clearInterval(poll); poll = undefined; if (been) d.catchUp(); been = true;
+    w.onopen = () => { tries = 0; last = Date.now(); clearInterval(poll); poll = undefined; d.opened?.(); if (been) d.catchUp(); been = true;
       // (a network that has gone quietly never says so: ask, and give up on it when nothing comes back)
       beat = setInterval(() => { if (Date.now() - last > QUIET) return lost(); try { w.send('ping'); } catch { lost(); } }, QUIET / 3); };
     w.onmessage = (e) => { last = Date.now(); if (typeof e.data !== 'string' || e.data === 'pong') return; try { d.heard(JSON.parse(e.data) as LiveNote); } catch { /* not a note */ } };

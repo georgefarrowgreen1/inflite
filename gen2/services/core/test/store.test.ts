@@ -61,6 +61,12 @@ test('a note keeps safe HTML and nothing else', async () => {
   assert.equal((item.data as { body: string }).body, '<p>Hi <b>there</b><a>a</a> <a href="https://example.com/?a=1&amp;b=2">b</a> 1 &lt; 2</p>');
   assert.equal((await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, data: { body: (item.data as { body: string }).body } } })).item.version, 1, 'what was cleaned once is left alone');
 });
+test('a picture in a note is one of its owner’s files and nothing else, and a note can be sealed and unsealed', async () => {
+  const { core } = stage(), src = '/v2/files/itm_abc', { item } = await made(core, ada, { type: 'document', title: 'Hill', data: { kind: 'note', body: `<p>Up<img src="${src}" alt="A &quot;hill&quot; &lt;b&gt;" onerror="x"><img src="https://x.example/a.png"><img src="/v2/files/../me"><img src="data:image/png;base64,AA"></p>` } }), body = `<p>Up<img src="${src}" alt="A &quot;hill&quot; &lt;b&gt;"></p>`;
+  assert.equal((item.data as { body: string }).body, body); const again = (await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, data: { body } } })).item; assert.equal(again.version, 1, 'what was cleaned once is left alone');
+  const sealed = (await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, data: { sealed: 'abc', body: null, checks: null } } })).item; assert.deepEqual([sealed.sealed, sealed.title, sealed.data], [true, 'Sealed note', { kind: 'note', sealed: 'abc' }]);
+  const open = (await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 2, title: 'Hill', data: { sealed: null, body } } })).item; assert.deepEqual([open.sealed, open.title, open.data], [false, 'Hill', { kind: 'note', body }]);
+});
 test('all day and at a time are one or the other, whichever was said last', async () => {
   const { core } = stage(), { item } = await made(core, ada, dinner), a = await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, allDay: '2026-12-25', allDayUntil: '2026-12-27' } });
   assert.deepEqual([a.item.starts, a.item.ends, a.item.allDay, a.item.allDayUntil], [undefined, undefined, '2026-12-25', '2026-12-27']);

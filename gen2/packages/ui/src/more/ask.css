@@ -1,0 +1,16 @@
+/* ask: a conversation that keeps the newest above its box, on every width */
+.i-ask-thread { gap: var(--s2); }
+.i-ask-thread > .i-msg[data-me]:not(:first-child) { margin-block-start: var(--s3); }
+.i-ask-turn { display: grid; gap: var(--s2); border-radius: var(--r-card); }
+.i-ask-turn:focus { outline: none; }
+.i-ask-turn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.i-ask-foot { scroll-margin-block-end: calc(172px + env(safe-area-inset-bottom)); }
+@media (min-width: 700px) { .i-ask-foot { scroll-margin-block-end: 96px; } }
+.i-ask-head { display: grid; justify-items: center; text-align: center; gap: var(--s2); }
+.i-ask-head p { max-width: 42ch; color: var(--mut); text-wrap: balance; }
+.i-ask-box { position: sticky; z-index: 6; bottom: 0; margin-top: var(--s4); padding-block: var(--s4) calc(92px + env(safe-area-inset-bottom)); margin-block-end: calc(-92px - env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--ground) var(--s4)); }
+@media (min-width: 700px) { .i-ask-box { padding-block-end: var(--s6); margin-block-end: calc(-1 * var(--s7)); } }
+/* (there the list scrolls by itself, and what sticks stops at its padding) */
+@media (min-width: 1080px) { .i-ask-box { bottom: calc(-1 * var(--s7)); } }
+/* (each switch in a plan is big enough for a thumb, without reaching into the next) */
+.i-ask-turn .i-plan li:has(.i-check) { min-height: var(--tap); align-items: center; }

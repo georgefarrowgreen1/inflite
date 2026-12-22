@@ -1,0 +1,34 @@
+// What someone has told Ask about themselves. It's kept by Hive's own vault on this device, locked with the secret that
+// only their account key opens, so nobody else who uses this browser can read it, and neither can InFlite.
+import { signal } from '@preact/signals';
+import { failed, me } from '../../data.ts';
+import { hive, type Row } from './hive.ts';
+
+export const MOST = 24, LONGEST = 280;
+/** `none`: there's no account key yet. `locked`: there is, and this device hasn't opened it. `off`: it can't be kept here. */
+export type Memory = { state: 'open'; rows: Row[] } | { state: 'none' | 'locked' | 'off'; why?: string };
+export const memory = signal<Memory | null>(null);
+const ALWAYS = 4102444800000; let key: { of: string; key: CryptoKey } | null = null;
+let whose: string | undefined;
+me.subscribe((who) => { if (who?.account === whose) return; whose = who?.account; key = null; memory.value = null; });
+async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await import('../../session.ts')).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
+async function edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }): Promise<Memory> {
+  const of = me.peek()?.account, box = of && await hive('private'); if (!of || !box) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened. Check your connection, then try again.' };
+  try { return memory.value = { state: 'open', rows: await box.memoryVault(of, () => me.peek()?.account === of, keyFor, localStorage).edit(change) }; }
+  catch (e) { const m = (e as Error).message; if (failed(e).code === 'broken' && m !== failed(e).message) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened on this device.' }; const s = await (await import('../../session.ts')).lookForKey().catch(() => 'locked' as const); return memory.value = s === 'open' ? { state: 'off', why: failed(e).message } : { state: s }; }
+}
+/** What's remembered here. It asks for nothing: with the key locked there's simply nothing to go on. */
+export const recall = async (): Promise<Memory> => memory.peek()?.state === 'open' ? memory.peek()! : edit();
+export const facts = async (): Promise<string[]> => { const m = await recall().catch(() => null); return m?.state === 'open' ? m.rows.map((r) => r.text) : []; };
+const cut = (s: string) => s.trim().slice(0, LONGEST);
+/** Null once it's kept, or why it isn't. (With the key locked, `memory` says so and it can be opened.) */
+export async function remember(fact: string): Promise<string | null> {
+  const text = cut(fact), had = await recall(); if (had.state === 'open' && had.rows.length >= MOST && !had.rows.some((r) => r.text.toLowerCase() === text.toLowerCase())) return 'Ask’s memory is full. Forget something first.';
+  const now = await edit({ mutate: (rows) => [{ id: crypto.randomUUID(), text, until: ALWAYS }, ...rows.filter((r) => r.text.toLowerCase() !== text.toLowerCase())] }); return now.state === 'open' ? null : now.why ?? 'Ask’s memory is locked on this device.';
+}
+export const correct = (id: string, fact: string) => edit({ mutate: (rows) => rows.map((r) => r.id === id ? { ...r, text: cut(fact) || r.text } : r) });
+export const forget = (ids: string[]) => edit({ mutate: (rows) => rows.filter((r) => !ids.includes(r.id)) });
+/** Everything, even when it can't be opened. */
+export const forgetAll = () => edit({ clear: true });
+/** After the key's been opened here. */
+export const reread = () => edit();

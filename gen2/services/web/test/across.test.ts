@@ -56,6 +56,10 @@ test('a new name reaches the spaces they’re in', async () => {
   const s = stage(), me = answerOf('me.get') as object; s.answers['me.change'] = (c) => ({ ...me, name: (c.body as unknown as { name?: string }).name ?? 'Maya' }); const change = async (body: object) => { s.asked.length = 0; assert.equal((await s.go(requestFor('me.change', { headers: s.as('good'), body }))).status, 200); return s.asked.filter((a) => a.name === 'spaces.list').map((a) => a.call.actor!.name); };
   assert.deepEqual(await change({ name: 'Maya Okafor' }), ['Maya Okafor']); assert.deepEqual(await change({ theme: 'dark' }), []);
 });
+test('ending the others, or one of them, says which streams go on', async () => {
+  for (const n of ['signout.others', 'access.notme'] as const) { const s = stage(); s.answers['connections.list'] = () => ({ connections: [] }); s.answers['hooks.list'] = () => ({ hooks: [] }); assert.equal((await go(s, n)).status, 200); assert.deepEqual(s.asked.find((a) => a.name === 'live.end')!.call.body, { keep: 'ses_1' }, n); }
+  const s = stage(); assert.equal((await s.go('/v2/access/ses_2', { method: 'DELETE', headers: { ...s.as('good'), origin: OWN } })).status, 200); assert.deepEqual(s.asked.find((a) => a.name === 'live.end')!.call.body, { access: ['ses_2'] });
+});
 test('signing out closes that device’s stream', async () => { const s = stage(); assert.equal((await go(s, 'signout')).status, 200); assert.deepEqual(s.asked.find((a) => a.name === 'live.end')!.call.body, { access: ['ses_1'] }); });
 test('the day says which sources couldn’t be read, and never waits long to find out', async () => {
   const s = stage(); s.answers['connections.list'] = () => ({ connections: [connection({ state: 'signed-out', lastSync: at }), connection({ id: 'x' })] }); const day = async () => (await (await go(s, 'day.get')).json() as { missing: { source: string; message: string }[] }).missing;

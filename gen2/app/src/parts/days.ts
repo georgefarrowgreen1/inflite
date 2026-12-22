@@ -1,0 +1,66 @@
+// How days are laid out: which to ask for, where now falls in one, what's worth saying about a week or a month. Pure.
+import type { AnswerOf } from '@inflite/contract';
+import type { Moment } from './kinds.ts';
+import { addDays, count, dayName, dateName, daysFrom, listOf, monthName, timeAt, weekday, weekdayName } from './words.ts';
+
+export type View = AnswerOf<'day.get'>['days'][number];
+type Hour = NonNullable<View['weather']>['hours'][number];
+/** Asked for from Monday to Monday, so that the same answer does for every day of a week, tomorrow and offline among them. `first` and `last` are the days of it that show. */
+export interface Span { from: string; to: string; first: string; last: string }
+export const mondayOf = (day: string) => addDays(day, 1 - weekday(day));
+const span = (from: string, days: number): Span => ({ from, to: addDays(from, days), first: from, last: addDays(from, days - 1) });
+/** The days from `focus` on: this week and next, then four weeks at a time. */
+export function ahead(focus: string, more: number): Span[] { const week = mondayOf(focus); return [{ ...span(week, 7), first: focus }, span(addDays(week, 7), 7), ...Array.from({ length: more }, (_, i) => span(addDays(week, 14 + i * 28), 28))]; }
+/** The days before it, a week at a time, oldest first. The first is what's left of its own week, unless it's a Monday. */
+export function behind(focus: string, more: number): Span[] {
+  const week = mondayOf(focus), own = focus > week ? [{ ...span(week, 7), last: addDays(focus, -1) }] : [];
+  return [...own, ...Array.from({ length: more }, (_, i) => span(addDays(week, -7 * (i + 1)), 7))].slice(0, more).reverse();
+}
+
+/** Days with nothing on them, one after another, are said once. */
+export type Run = { day: View } | { from: string; to: string };
+export function runsOf(days: View[], s: Pick<Span, 'first' | 'last'>, keep?: string): Run[] {
+  const out: Run[] = [];
+  for (const d of days) { if (d.date < s.first || d.date > s.last) continue; const last = out.at(-1); if (d.moments.length || d.date === keep) out.push({ day: d }); else if (last && 'to' in last) last.to = d.date; else out.push({ from: d.date, to: d.date }); }
+  return out;
+}
+/** "Tomorrow", "Saturday 26 December", "Tuesday 22 to Friday 25 December" */
+export function runName(from: string, to: string, today: string): string {
+  if (from === to) return dayName(from, today); const n = daysFrom(today, from), start = n >= -1 && n <= 1 ? dayName(from, today) : from.slice(0, 7) === to.slice(0, 7) ? `${weekdayName(from)} ${Number(from.slice(8))}` : `${weekdayName(from)} ${dateName(from, today)}`;
+  return daysFrom(from, to) === 1 ? `${start} and ${dayName(to, today).replace(/^T/, 't')}` : `${start} to ${dayName(to, today).replace(/^T/, 't')}`;
+}
+
+/** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. */
+export const over = (m: Pick<Moment, 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now);
+/** Where the mark for now goes among today's lines: after the last thing that's over, and before what's on. */
+export function nowAt(all: Moment[], now: number): number { const last = all.findLastIndex((m) => m.slot === 'timed' && over(m, now)); return last >= 0 ? last + 1 : all.findIndex((m) => m.slot !== 'all-day') < 0 ? all.length : all.findIndex((m) => m.slot !== 'all-day'); }
+/** How far into a stretch there's nothing on (none, if its first day has something), and whether it ends with nothing on. A stretch with no days left in it has neither. */
+export interface Free { to?: string; end: boolean }
+export function freeOf(days: View[], s: Pick<Span, 'first' | 'last'>): Free {
+  const all = days.filter((d) => d.date >= s.first && d.date <= s.last); let to: string | undefined; for (const d of all) { if (d.moments.length) break; to = d.date; }
+  return { to, end: !!all.length && !all.at(-1)!.moments.length };
+}
+/** "21 to 27 December", or "28 December to 3 January 2027" */
+export const weekName = (from: string, today: string) => { const to = addDays(from, 6); return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dateName(from, today)} to ${dateName(to, today)}`; };
+/** Today's lines either side of now. What's still to do is never behind us, whatever the time. */
+export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' && !m.past); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
+/** Six hours that say how a day will be: every other one from now, or from morning to night on any other day. */
+export function strip(hours: Hour[], now: number, today: boolean): { time: string; temp: number; rain: boolean; label: string }[] {
+  const some = hours.filter((h) => { const n = Number(h.time.slice(0, 2)); return today ? n % 2 === 0 && Date.parse(h.at) + 2 * 36e5 > now : n >= 7 && n % 3 === 1; });
+  return some.slice(0, 6).map((h) => ({ time: h.time.slice(0, 2), temp: h.temp, rain: h.rain, label: h.label.toLowerCase() }));
+}
+
+/* ---- a week or a month at a glance ---- */
+const timeOf = (m: Moment, zone: string) => m.slot === 'timed' && m.at ? `${timeAt(zone, m.at)} ` : '';
+/** "09:00 Long ride, 15:30 Call Nan and 2 more" */
+export function sumUp(d: View, most = 3): string {
+  const all = d.moments, few = all.length > most ? all.slice(0, most - 1) : all; if (!all.length) return 'Nothing planned';
+  return listOf([...few.map((m) => `${timeOf(m, d.zone)}${m.title}`), ...(all.length > few.length ? [`${all.length - few.length} more`] : [])]);
+}
+export const firstOf = (day: string) => `${day.slice(0, 7)}-01`;
+export const monthBy = (day: string, n: number) => { const [y, m] = day.split('-').map(Number) as [number, number], at = y * 12 + m - 1 + n; return `${String(Math.floor(at / 12)).padStart(4, '0')}-${String(at % 12 + 1).padStart(2, '0')}-01`; };
+/** The weeks a month touches, Monday first. */
+export function weeksOf(month: string): string[][] { const out: string[][] = [], end = monthBy(month, 1); for (let d = mondayOf(firstOf(month)); d < end; d = addDays(d, 7)) out.push(Array.from({ length: 7 }, (_, i) => addDays(d, i))); return out; }
+export const monthTitle = (month: string, today: string) => `${monthName(month)}${month.slice(0, 4) === today.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`}`;
+/** A day of the month as someone would hear it. */
+export const daySaid = (day: string, n: number | undefined, today: string) => `${/^[TY](o|e)/.test(dayName(day, today)) && !/^Tuesday/.test(dayName(day, today)) ? `${dayName(day, today)}, ` : ''}${weekdayName(day)} ${dateName(day, today)}${n === undefined ? '' : n ? `, ${count(n, 'thing')}` : ', nothing planned'}`;

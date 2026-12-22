@@ -1,0 +1,112 @@
+// Everything worth knowing about one item, as its own page says it: the line under its name, its facts one by one, what
+// can be done to it, and where it came from and who can see it. Pure.
+import type { AnswerOf, Brief, Item } from '@inflite/contract';
+import { onlyThis, type Around } from './draft.ts';
+import { detailOf, expiryName, hrefOf, sourceOf, type Action, type Moment, type Space } from './kinds.ts';
+import { whoSees } from './rights.ts';
+import { DAY, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, lengthName, listOf, money, repeatName, sizeName, timeAt, whenName } from './words.ts';
+
+export interface Way { label: string; href: string; /** outside InFlite */ out?: boolean }
+/** One line of what's known: a few words, someone's own words, people by their ids, or ways to somewhere. */
+export interface Fact { name: string; text?: string; words?: string; people?: string[]; accounts?: string[]; ways?: Way[] }
+type Of<T extends Item['type']> = Extract<Item, { type: T }>;
+type Weather = NonNullable<AnswerOf<'items.get'>['weather']>;
+
+/* ---- words from elsewhere ---- */
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ', '#39': '’' };
+/** Notes on an event often come from another calendar as HTML. They're shown as what they say, never as a page. */
+export function plainOf(s: string | undefined): string {
+  if (!s) return ''; if (!/<[a-z!/][^>]*>|&(?:[a-z]+|#\d+);/i.test(s)) return s.trim();
+  return s.replace(/<(script|style|template|noscript|svg|iframe|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<!--[\s\S]*?(?:-->|$)/gi, '').replace(/<a\b[^>]*\bhref\s*=\s*["']?(https?:\/\/[^\s"'<>]+)["']?[^>]*>([\s\S]*?)<\/a>/gi, (_, to: string, said: string) => said.includes('://') || !said.replace(/<[^>]*>/g, '').trim() ? ` ${to} ` : `${said} (${to})`)
+    .replace(/<\/?(p|div|h[1-6]|ul|ol|blockquote|pre|table|tr)\b[^>]*>/gi, '\n\n').replace(/<(br|li|hr)\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(#\d{1,7}|[a-z]+);/gi, (all, e: string) => NAMED[e.toLowerCase()] ?? all).replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+/** An address on the web, or nothing if it's anything else. */
+export const webOf = (s: string | undefined) => /^https?:\/\/[^\s/]\S*$/i.exec(s?.trim() ?? '')?.[0];
+/** Where a place is on a map: its own spot when it's known, or a search for what it's called. */
+export const mapOf = (p: { lat: number; lon: number } | string) => typeof p === 'string' ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(p)}` : `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=16/${p.lat}/${p.lon}`;
+/** Where something is, as a way there. A meeting's address opens the meeting. */
+export function placeWay(said: string): Way { const web = webOf(said); return web ? { label: new URL(web).hostname.replace(/^www\./, ''), href: web, out: true } : { label: said, href: mapOf(said), out: true }; }
+
+/* ---- files ---- */
+const SHOWN: [RegExp, 'picture' | 'pages' | 'sound' | 'film'][] = [[/^image\/(png|jpeg|gif|webp|avif|heic|bmp)$/, 'picture'], [/^(application\/pdf|text\/plain)$/, 'pages'], [/^audio\/(mpeg|mp4|aac|ogg|wav|x-wav|webm|flac)$/, 'sound'], [/^video\/(mp4|webm|ogg|quicktime)$/, 'film']];
+/** How a file can be shown where it is; null for one that can only be kept. (An SVG can carry a script, so it's never opened here.) */
+export const showsAs = (mime: string | undefined) => SHOWN.find(([is]) => is.test((mime ?? '').split(';')[0]!.trim().toLowerCase()))?.[1] ?? null;
+export function sortOf(mime: string | undefined, name: string): string {
+  const m = (mime ?? '').toLowerCase(), end = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase();
+  return m.startsWith('application/pdf') ? 'PDF' : m.startsWith('image/') ? 'Picture' : m.startsWith('audio/') ? 'Recording' : m.startsWith('video/') ? 'Film' : m.startsWith('text/plain') ? 'Text' : end ? `${end} file` : 'File';
+}
+
+/* ---- the line under its name ---- */
+const ended = (s: string) => /[.!?…]$/.test(s) ? s : `${s}.`, sentences = (...all: (string | false | undefined)[]) => { const s = all.filter((x): x is string => !!x); return s.length > 1 ? s.map(ended).join(' ') : s[0] ?? ''; };
+const OUT = new Set(['ride', 'run', 'walk']);
+/** "Box Hill loop, 62 km. Back by 12:10." `on`: which day of a repeat. `told`: what the day says about it, the weather above all. */
+export function leadOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]; told?: string } = {}): string {
+  const today = dayAt(a.zone, a.now), i = item.type === 'event' && item.data.repeat && o.on ? onlyThis(item, o.on, a).item : item;
+  switch (i.type) {
+    case 'event': return i.data.poll && !i.data.poll.settled ? detailOf(i, a.zone, a.now) : whenName(i, a.zone, today);
+    case 'activity': {
+      const d = i.data, route = o.linked?.find((x) => x.id === d.route)?.title, far = [route, d.distance ? distance(d.distance) : ''].filter(Boolean).join(', '), ends = i.ends ?? (i.starts && d.minutes ? new Date(Date.parse(i.starts) + d.minutes * MIN).toISOString() : undefined);
+      return sentences(far, d.planned && !d.done && ends && Date.parse(ends) > a.now && `${OUT.has(d.sport) ? 'Back' : 'Done'} by ${timeAt(a.zone, ends)}`, o.told) || detailOf(i, a.zone, a.now);
+    }
+    case 'document': return i.data.kind === 'file' ? sentences([sortOf(i.data.mime, i.title), i.data.size !== undefined ? sizeName(i.data.size) : ''].filter(Boolean).join(', '), i.data.expires && expiryName(i.data.expires, today)) : detailOf(i, a.zone, a.now);
+    case 'message': return i.data.lands ? detailOf(i, a.zone, a.now) : i.data.from ?? '';
+    case 'place': return i.data.home ? 'Home' : ''; default: return cap(detailOf(i, a.zone, a.now));
+  }
+}
+
+/* ---- its facts ---- */
+const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', strength: 'Strength', other: 'Activity' } as const;
+const text = (name: string, t: string | false | undefined): Fact[] => t ? [{ name, text: t }] : [], words = (s: string | undefined): Fact[] => { const w = plainOf(s); return w ? [{ name: 'Notes', words: w }] : []; };
+const cityOf = (zone: string) => zone.split('/').at(-1)!.replaceAll('_', ' ');
+/** "18:30 there", for something on another clock. */
+function elsewhere(i: Of<'event'>, a: Around): Fact[] { const z = i.data.zone; if (!z || !i.starts || z === a.zone || /^(UTC|Etc\/|GMT)/.test(z) || timeAt(z, i.starts) === timeAt(a.zone, i.starts)) return []; return text('Time there', `${timeAt(z, i.starts)} in ${cityOf(z)}`); }
+export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[] } = {}): Fact[] {
+  const today = dayAt(a.zone, a.now), named = (id: string | undefined): Way[] => { const b = id && o.linked?.find((x) => x.id === id); return b ? [{ label: b.title || 'Untitled', href: hrefOf(b) }] : []; }, way = (name: string, ways: Way[]): Fact[] => ways.length ? [{ name, ways }] : [];
+  switch (item.type) {
+    case 'event': {
+      const i = item.data.repeat && o.on ? onlyThis(item, o.on, a).item : item, d = item.data, first = item.allDay ?? (item.starts ? dayAt(a.zone, item.starts) : today);
+      return [...text('Leave at', i.data.leave && timeAt(a.zone, i.data.leave)), ...(d.location ? [{ name: 'Where', ways: [placeWay(d.location)] }] : []), ...elsewhere(i, a), ...(d.people?.length ? [{ name: 'With', people: d.people }] : []), ...text('Repeats', d.repeat && repeatName(d.repeat, first, today)), ...text('Reminder', d.alerts?.length ? listOf(d.alerts.map((m, n) => n ? beforeName(m).toLowerCase() : beforeName(m))) : undefined), ...words(d.notes)];
+    }
+    case 'task': { const d = item.data; return [...text('Repeats', d.repeat && repeatName(d.repeat, d.due ? d.due.length > 10 ? dayAt(a.zone, d.due) : d.due : today, today)), ...text('Reminder', d.alert && whenName({ starts: d.alert }, a.zone, today)), ...way('On the list', named(d.list)), ...way('From', named(d.from)), ...words(d.notes)]; }
+    case 'person': { const d = item.data; return [...text('Email', d.emails.join(', ')), ...text('Phone', d.phones.join(', ')), ...text('Address', d.address), ...words(d.notes)]; }
+    case 'place': return [{ name: item.data.address ? 'Address' : 'On the map', ways: [{ label: item.data.address ?? 'Open the map', href: mapOf(item.data), out: true }] }];
+    case 'document': return [];
+    case 'message': return [...text('From', item.data.lands ? item.data.from : undefined), ...text('Distance', item.data.miles !== undefined && `${Math.round(item.data.miles).toLocaleString('en-GB')} miles`), ...(item.data.preview ? [{ name: 'It says', words: item.data.preview }] : [])];
+    case 'activity': {
+      const d = item.data, sort = d.effort ? /ride|run|swim|walk|activity|session/i.test(d.effort) ? d.effort : `${cap(d.effort)} ${SPORT[d.sport].toLowerCase()}` : SPORT[d.sport], hard = [d.load ? `training load ${Math.round(d.load)}` : '', d.power ? `${Math.round(d.power)} watts` : '', d.heart ? `${Math.round(d.heart)} beats a minute` : ''].filter(Boolean).join(', ');
+      return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
+    }
+    case 'money': {
+      const d = item.data, each = d.split?.length ? Math.round(Math.abs(d.amount) / d.split.length) : 0;
+      return [...text('To', d.payee && d.payee !== item.title ? d.payee : undefined), ...text('Repeats', d.repeat && repeatName(d.repeat, d.due ?? today, today)), ...(each ? [{ name: 'Shared by', accounts: d.split!, text: `${money(each, d.currency)} each` }] : []), ...text('Account', d.account), ...text('Category', d.category), ...text('Units', d.units !== undefined && `${d.units.toLocaleString('en-GB')}${d.symbol ? ` of ${d.symbol}` : ''}`), ...way('From', named(d.from))];
+    }
+    case 'trip': return [...text('Place', item.data.place), ...words(item.data.notes)];
+  }
+}
+/** "11° and light rain, wind 14 km/h" */
+export const weatherSaid = (w: Weather) => `${degrees(w.temp)} and ${w.label.toLowerCase()}, wind ${Math.round(w.wind)} km/h${!w.rain && w.chance && w.chance >= 30 ? `, ${Math.round(w.chance)}% chance of rain` : ''}`;
+
+/* ---- what can be done ---- */
+/** The day it's to be found on, for asking core what can be done about it: it knows about offers, repeats and the weather. */
+export function dayOf(i: Item, a: Around, on?: string): string | null {
+  const today = dayAt(a.zone, a.now), late = (d: string) => d < today ? today : d; if (on) return on;
+  if (i.type === 'task') return i.data.done ? dayAt(a.zone, i.data.done) : i.data.due ? late(i.data.due.length > 10 ? dayAt(a.zone, i.data.due) : i.data.due) : today;
+  if (i.type === 'money') return i.data.due && !i.data.paid ? late(i.data.due) : null; if (i.type === 'event' || i.type === 'activity') return i.starts ? dayAt(a.zone, i.starts) : i.allDay ?? null; return null;
+}
+/** What the day offers for it, leaving out the undo, which has a card of its own; or, before the day's known, what this device can do by itself. */
+export function actionsFor(i: Item, line: Moment | undefined, now: number): Action[] {
+  if (line) return line.actions.filter((x) => !(x.kind === 'undo' && x.route === 'journal.undo') && x.kind !== 'vote' && x.route !== 'items.settle'); const at = new Date(now).toISOString(), send = (kind: Action['kind'], label: string, data: object): Action[] => [{ kind, label, route: 'items.change', params: { id: i.id }, body: { version: i.version, data } }];
+  if (i.type === 'task') return i.data.done ? send('undo', 'Not done', { done: null }) : send('done', 'Done', { done: at }); if (i.type === 'money' && i.data.kind === 'bill' && !i.data.repeat) return i.data.paid ? send('undo', 'Not paid', { paid: null }) : send('pay', 'Mark paid', { paid: at }); return [];
+}
+export interface Vote { id: string; when: string; yes: string[]; mine: boolean; past: boolean }
+export const votesOf = (i: Of<'event'>, a: Around, me: string): Vote[] => (i.data.poll?.options ?? []).map((o) => ({ id: o.id, when: whenName({ starts: o.starts, ends: o.ends }, a.zone, dayAt(a.zone, a.now)), yes: o.yes, mine: o.yes.includes(me), past: Date.parse(o.starts) <= a.now }));
+
+/* ---- where it's from ---- */
+/** "From Fitness. Private to you." "In Home, with Tom." */
+export function footOf(i: Item, spaces: Space[], me: string): string {
+  if (i.sealed) return 'Sealed. Only your devices can open it, and InFlite can’t.'; const s = spaces.find((x) => x.id === i.space && x.kind !== 'private'), from = sourceOf({ ...i, because: undefined, space: 'me' }, spaces), said = from && (from.startsWith('From ') ? from : `From ${from}`);
+  if (i.space === 'me') return sentences(said, 'Private to you') + (said ? '' : '.'); if (!s) return 'Shared.'; const seen = whoSees(i.space, spaces, me);
+  return sentences(said, `In ${s.name}`, seen.startsWith('Only') ? 'Only you’re in it so far' : `${seen.replace(` in ${s.name}`, '')} can see it`);
+}
+/** "Added 3 December", for something with no history to show. */
+export const addedSaid = (at: string, a: Around) => { const day = dayAt(a.zone, at), today = dayAt(a.zone, a.now), n = Math.abs(Date.parse(today) - Date.parse(day)) / DAY; return `Added ${n < 2 ? dayShort(day, today) : dateName(day, today)}`; };

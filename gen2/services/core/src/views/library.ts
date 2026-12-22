@@ -4,8 +4,8 @@ import { cursorOf, readCursor, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { textOf } from '../html.ts';
 import { toItem, typesFor, visible, type Row } from '../store.ts';
-import { sizeOf } from '../words.ts';
-import { clip, count, dateName, dayName, firstLine, km, listOf, monthName } from './say.ts';
+import { sizeOf, sortOf, wayOf } from '../words.ts';
+import { clip, count, dateName, dayName, firstLine, listOf, monthName } from './say.ts';
 import { DAY, dayAt, daysFrom, zoneOr } from './when.ts';
 
 type Doc = ItemData['document'];
@@ -34,12 +34,12 @@ export function tripDays(i: Extract<Item, { type: 'trip' }>, zone: string): [str
   if (i.allDay) return [i.allDay, i.allDayUntil ?? i.allDay]; const all = [i.starts, i.ends, ...i.data.parts.flatMap((p) => [p.starts, p.ends])].filter((x): x is string => !!x).map((t) => dayAt(zone, Date.parse(t))).sort(); return all.length ? [all[0]!, all[all.length - 1]!] : null;
 }
 const ticks = (i: Extract<Item, { type: 'document' }>, a: Around) => { const t = a.tasks.get(i.id), c = i.data.checks ?? []; return { done: c.filter((x) => x.done).length + (t?.done ?? 0), left: [...c.filter((x) => !x.done).map((x) => x.text), ...t?.left ?? []] }; };
-const base = (i: Item, detail: string, end: string): Brief => ({ id: i.id, type: i.type, title: i.title, ...(detail ? { detail: clip(detail, 200) } : {}), ...(end ? { end: clip(end, 80) } : {}), space: i.space, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), source: i.source, updated: i.updated });
+const base = (i: Item, detail: string, end: string): Brief => ({ id: i.id, type: i.type, title: i.title, ...sortOf(i), ...(detail ? { detail: clip(detail, 200) } : {}), ...(end ? { end: clip(end, 80) } : {}), space: i.space, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), source: i.source, updated: i.updated });
 function docDetail(i: Extract<Item, { type: 'document' }>, a: Around): string {
   const d: Doc = i.data; if (i.sealed) return 'Only your devices can open this';
   if (d.expires) return expiry(d.expires, a.today);
   if (d.kind === 'folder') { const n = a.inside.get(i.id) ?? 0; return n ? count(n, 'thing') : 'Empty'; }
-  if (d.kind === 'route') return [d.distance === undefined ? '' : km(d.distance), d.climb === undefined ? '' : `${Math.round(d.climb).toLocaleString('en-GB')} m climbing`].filter(Boolean).join(', ');
+  if (d.kind === 'route') return wayOf(d);
   if (d.kind === 'file') return d.size === undefined ? '' : sizeOf(d.size);
   const t = ticks(i, a), all = t.done + t.left.length; return all ? t.left.length ? `${t.done} of ${all} done` : 'All done' : firstLine(d.body && textOf(d.body));
 }

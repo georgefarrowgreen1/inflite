@@ -1,0 +1,11 @@
+/* the shared parts: progress, and what folds away */
+.i-progress { display: grid; gap: var(--s2); font-size: var(--t2); color: var(--mut); }
+.i-progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); margin: 0; font-variant-numeric: tabular-nums; }
+.i-progress p b { color: var(--ink); font-weight: var(--bold); }
+.i-progress progress { appearance: none; width: 100%; height: var(--s2); border: 0; border-radius: var(--r-pill); background: var(--dry); overflow: hidden; accent-color: var(--good); }
+.i-progress progress::-webkit-progress-bar { background: var(--dry); }
+.i-progress progress::-webkit-progress-value { background: var(--good); transition: inline-size var(--calm) var(--ease); }
+.i-progress progress::-moz-progress-bar { background: var(--good); }
+.i-fold { display: grid; gap: var(--s4); justify-items: start; }
+.i-fold-in { display: grid; gap: var(--s4); width: 100%; }
+@media (forced-colors: active) { .i-progress progress { appearance: auto; } }

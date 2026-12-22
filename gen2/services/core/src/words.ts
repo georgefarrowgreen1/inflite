@@ -19,16 +19,20 @@ export function wordsOf(type: ItemType, data: unknown): string {
   else { const d = D<'trip'>(data); all.push(d.place, d.notes, ...d.parts.flatMap((p) => [p.title, p.from, p.to, p.reference, p.notes])); }
   return all.filter(Boolean).join('\n').slice(0, 100000);
 }
-const KIND = { note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route' } as const, SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', strength: 'Strength', other: 'Activity' } as const;
+const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', strength: 'Strength', other: 'Activity' } as const;
 export const sizeOf = (n: number) => n < 1000 ? count(n, 'byte') : n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`;
 const dots = (...s: (string | false | undefined | null)[]) => s.filter(Boolean).join(' · ');
+/** "62 km, 890 m climbing" */
+export const wayOf = (d: Pick<ItemData['document'], 'distance' | 'climb'>) => [d.distance === undefined ? '' : km(d.distance), d.climb === undefined ? '' : `${Math.round(d.climb).toLocaleString('en-GB')} m climbing`].filter(Boolean).join(', ');
+/** Which sort of thing it is, of a type that has several. */
+export const sortOf = (i: Item): { kind?: string } => 'kind' in i.data && i.data.kind ? { kind: i.data.kind } : {};
 function detailOf(i: Item): string {
   switch (i.type) {
     case 'person': return i.data.emails[0] ?? i.data.phones[0] ?? (i.data.kind === 'business' ? 'Business' : '');
     case 'event': return i.data.location ?? firstLine(i.data.notes && textOf(i.data.notes));
     case 'task': return firstLine(i.data.notes);
     case 'place': return i.data.address ?? '';
-    case 'document': { const d = i.data; if (i.sealed) return 'Only your devices can open this'; if (d.checks?.length) return `${d.checks.filter((c) => c.done).length} of ${d.checks.length} done`; if (d.kind === 'file') return dots('File', d.size !== undefined && sizeOf(d.size)); if (d.kind === 'route') return dots(d.distance !== undefined && km(d.distance), d.climb !== undefined && `${Math.round(d.climb)} m up`) || 'Route'; return firstLine(d.body && textOf(d.body)) || KIND[d.kind]; }
+    case 'document': { const d = i.data; if (i.sealed) return 'Only your devices can open this'; if (d.checks?.length) return `${d.checks.filter((c) => c.done).length} of ${d.checks.length} done`; if (d.kind === 'file') return d.size === undefined ? '' : sizeOf(d.size); if (d.kind === 'route') return wayOf(d); return firstLine(d.body && textOf(d.body)); }
     case 'message': return i.data.preview ?? i.data.from ?? '';
     case 'activity': return dots(i.data.effort ?? SPORT[i.data.sport], i.data.distance !== undefined && km(i.data.distance), i.data.minutes !== undefined && lengthOf(i.data.minutes));
     case 'money': return dots(i.data.payee !== i.title && i.data.payee, i.data.paid ? 'Paid' : i.data.account);
@@ -42,7 +46,7 @@ const dueOf = (due: string | undefined, zone: string) => !due ? '' : due.length 
 /** An item as a row of a list. */
 export function brief(i: Item, zone = 'Europe/London'): Brief {
   const end = i.type === 'task' ? i.data.done ? 'Done' : dueOf(i.data.due, zone) : i.type === 'money' ? money(i.data.amount, i.data.currency) : whenOf(i, zone), detail = clip(detailOf(i), 200);
-  return { id: i.id, type: i.type, title: i.title, ...(detail ? { detail } : {}), ...(end ? { end } : {}), space: i.space, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), source: i.source, updated: i.updated };
+  return { id: i.id, type: i.type, title: i.title, ...sortOf(i), ...(detail ? { detail } : {}), ...(end ? { end } : {}), space: i.space, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), source: i.source, updated: i.updated };
 }
 export const quoted = (i: Item) => i.sealed ? 'a sealed note' : `“${clip(i.title || (i.type === 'document' ? 'Untitled' : i.type), 80)}”`;
 /** How a change is told, in the past tense and without saying who. */

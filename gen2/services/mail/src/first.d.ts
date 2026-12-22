@@ -13,6 +13,7 @@ declare module '*/email/src/quote.js' {
   export function personalMessage(text: string, who: { name: string; from: string; signature?: string }, o?: { richHtml?: string; quote?: Quote | null }): { text: string; html: string };
   export function quoteDate(ts: number): string;
   export function htmlToText(html: string): string;
+  export function withQuote(words: string, quote: Quote, html?: string): { text: string; html: string };
 }
 declare module '*/email/src/repeat.js' {
   export interface Rule { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY' | null; interval: number; count: number | null; until: string | null; byday: { n: number; wd: number }[]; bymonthday: number[]; bymonth: number[]; bysetpos: number[]; wkst: number }

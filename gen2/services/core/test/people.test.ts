@@ -18,6 +18,12 @@ test('one person in three address books, a space and Chats is one row', async ()
   const g = await core(env).ok(who, 'people.get', { params: { id: main.id } }); if (g.person.type !== 'person') throw new Error(); assert.deepEqual(g.person.data.emails, ['maya@okafor.example']); assert.equal(g.person.data.phones.length, 1); assert.equal(g.birthday!.date.slice(5), '03-02'); assert.equal(g.person.version, 1);
   const t = await core(env).ok(who, 'people.get', { params: { id: 'per_gen1-f2' } }); assert.equal(t.person.title, 'Tom Reyes'); assert.equal(t.person.readonly, true); assert.equal(t.gen1, 'f2');
 });
+test('someone who’s just said yes in Chat has a page at once, not when the kept list of friends runs out', async () => {
+  const friends = [{ id: 'f1', name: 'Maya Okafor', handle: 'mayao' }], env = envWith({ GEN1: gen1({ '/api/pigeon/sync': { friends } }) }), who: Actor = { ...ada, gen1: { id: 'g', cookie: 'c', bearer: 'b' } };
+  assert.equal((await core(env).ok(who, 'people.list')).people.length, 1); friends.push({ id: 'f2', name: 'Tom Reyes', handle: 'tomr' });
+  assert.equal((await core(env).ok(who, 'people.get', { params: { id: 'per_gen1-f2' } })).person.title, 'Tom Reyes'); assert.equal((await core(env).call(who, 'people.get', { params: { id: 'per_gen1-f3' } })).ok, false);
+  friends.push({ id: 'f4', name: 'Nan', handle: 'nan' }); assert.equal((await core(env).ok(who, 'people.list')).people.length, 2); assert.equal((await core(env).ok(who, 'people.list', { query: { friends: 'new' } })).people.length, 3);
+});
 test('people who only share something stay apart', async () => {
   const env = envWith(); await addAll(env, ada, [person('Ada Okafor', { emails: ['family@okafor.example'], phones: ['020 7946 0000'] }), person('Maya Okafor', { emails: ['family@okafor.example'], phones: ['020 7946 0000'] }), person('Sam Hill'), person('Sam Hill'), person('Hill & Co', { kind: 'business', emails: ['sam@hill.example'] }), person('Hill', { emails: ['sam@hill.example'] })]);
   assert.deepEqual(await names(env), ['Ada Okafor', 'Hill', 'Hill & Co', 'Maya Okafor', 'Sam Hill', 'Sam Hill']);

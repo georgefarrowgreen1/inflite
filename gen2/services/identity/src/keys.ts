@@ -2,7 +2,7 @@
 import { Refused } from '@inflite/contract';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
 import type { C } from './env.ts';
-import { oldKeys } from './gen1.ts';
+import { handleOf, oldKeys } from './gen1.ts';
 import { accountOf, lockedOf, must, noted, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
@@ -120,7 +120,8 @@ export const keys = {
   },
   async 'keys.of'(c: C<'keys.of'>) {
     const a = await c.env.DB.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(c.params.account).first<Account>(), k = a && pair(a);
-    if (!k) throw new Refused('not_found', 'They haven’t set up InFlite 2 yet.'); return { account: a.id, name: a.name, keys: k };
+    if (!k) throw new Refused('not_found', 'They haven’t set up InFlite 2 yet.');
+    const chat = c.query.chat ? await handleOf(c.env, a) : null; return { account: a.id, name: a.name, keys: k, ...(chat ? { chat } : {}) };
   },
 };
 async function owned(db: D1Database, account: string, ids: string[]) {

@@ -91,6 +91,14 @@ export async function oldKeys(env: Env, a: Account): Promise<{ vault: string | n
   return { vault: r.vault, salt: r.salt, passkeys: r.passkeys.map(({ id, vault }) => ({ id, vault })) };
 }
 
+/** The name someone goes by in Chat, which is how they're asked there. It isn't kept here: they can change it. */
+export async function handleOf(env: Env, a: Account): Promise<string | null> {
+  if (!connected(env) || !a.gen1) return null;
+  // (asked again with the same id and key, an account made for them says who it is)
+  if (a.gen1_made) return a.box ? ask<{ handle?: string }>(env, 'create', { id: a.gen1, name: a.name, pub: toJwk(a.box) }).then((r) => r.handle ?? null, (e) => { if (e instanceof NotThere) return null; throw e; }) : null;
+  const p = await env.DB.prepare('SELECT id FROM passkeys WHERE account = ? AND carried = 1 LIMIT 1').bind(a.id).first<string>('id'); return p ? (await adoptable(env, { passkey: p }))?.handle ?? null : null;
+}
+
 /* ---- what it's still to be told ---- */
 export type Owed = 'rename' | 'end' | 'end-all' | 'remove';
 export const owe = (db: D1Database, gen1: string, what: Owed, say: string | null = null) => db.prepare('INSERT INTO owed (gen1, what, say, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET say = ?3, tries = 0, at = ?4').bind(gen1, what, say, Date.now());

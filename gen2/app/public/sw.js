@@ -21,8 +21,12 @@ self.addEventListener('message', (e) => { if (e.data?.t === 'now') self.skipWait
 
 /** The same page can come with newer rules about what it may do. A different page waits for its own version. */
 async function fresher(cache, had) { try { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); if (r.status === 200 && await r.clone().text() === await had.text()) await cache.put('/', r); } catch { /* no connection */ } }
+/** Hive's own files, as they are now or as they were last used: what someone has downloaded for this device has to work with no connection too. */
+const HIVE = /^\/(hive\/(roof|local)|assets\/hive-local)\//;
+async function hive(r) { const cache = await caches.open('inflite2-hive'); try { const got = await fetch(r); if (got.status === 200) await cache.put(r.url, got.clone()).catch(() => {}); return got; } catch (e) { const had = await cache.match(r.url); if (had) return had; throw e; } }
 self.addEventListener('fetch', (e) => {
-  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
+  const r = e.request, u = new URL(r.url); if (r.method === 'GET' && u.origin === location.origin && HIVE.test(u.pathname) && r.mode !== 'navigate') { e.respondWith(hive(r)); return; }
+  if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
   if (r.mode === 'navigate') {
     if (/\.\w{1,12}$/.test(u.pathname)) return;
     e.respondWith((async () => { const cache = await caches.open(NAME), had = await cache.match('/'); if (!had) return fetch(r); e.waitUntil(fresher(cache, had.clone())); return had; })()); return;

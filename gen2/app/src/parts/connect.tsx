@@ -1,0 +1,30 @@
+// Connecting a service, by whichever way it signs in. For joining and settings.
+import { useState } from 'preact/hooks';
+import { Button, CopyBox, Field, Label, Stack, Steps, Text } from '@inflite/ui';
+import { call, confirmThen, refresh } from '../data.ts';
+import { Trouble, useDoing } from './doing.tsx';
+import type { Connection } from './getting-in.ts';
+import { NeedsConnection } from './state.tsx';
+
+/** `onDone`: it's connected. A service that's signed in to at its own address leaves here, and comes back to /settings/connections. */
+export function Connect({ of: c, again, onDone, main = true }: { of: Connection; /** it's been connected before: "Sign in again" */ again?: boolean; onDone: () => void; /** whether its button is this screen's lime one */ main?: boolean }) {
+  const [given, set] = useState<Record<string, string>>({}), [short, tell] = useState<string[]>([]), [key, show] = useState(''), doing = useDoing(), bad = doing.error, fields = c.fields ?? [];
+  const start = async () => {
+    const missing = fields.filter((f) => !f.optional && !given[f.id]?.trim()).map((f) => f.id); tell(missing); if (missing.length) return;
+    const filled = Object.fromEntries(Object.entries(given).flatMap(([k, v]) => v.trim() ? [[k, v.trim()]] : []));
+    const r = await doing.run(() => confirmThen(() => call('connections.start', { params: { id: c.id }, body: fields.length ? { fields: filled } : {} }))); if (!r.ok) return;
+    if (r.got.state === 'go' && r.got.url) { location.assign(r.got.url); return; } void refresh((n, s) => s === 'live' || n === 'access.list'); if (r.got.key) show(r.got.key); else onDone();
+  };
+  if (key) return <KeyShown id={c.id} name={c.name} value={key} onDone={onDone} />;
+  return <Stack>{c.signIn === 'oauth' && <Text tone="mut">{`You’ll go to ${c.name} to agree to it, then come back here.`}</Text>}{c.signIn === 'key' && <Text tone="mut">{`${c.name} sends things to InFlite itself, with a key that only works for that.${again ? ' A new key stops the old one working.' : ''}`}</Text>}
+    {fields.map((f, i) => <Field key={f.id} label={f.optional ? `${f.label}, if it’s needed` : f.label} type={f.type} hint={f.hint} value={given[f.id] ?? ''} onInput={(v) => { set((x) => ({ ...x, [f.id]: v })); tell((x) => x.filter((y) => y !== f.id)); }} error={short.includes(f.id) ? 'This is needed.' : bad?.field === f.id ? bad.message : undefined} autoComplete="off" onEnter={i === fields.length - 1 ? () => { void start(); } : undefined} />)}
+    <Trouble of={bad} but={fields.map((f) => f.id)} /><NeedsConnection>You need to be online to connect something.</NeedsConnection>
+    <Button kind={main ? 'go' : undefined} wide disabled={!!doing.busy} onClick={() => { void start(); }}>{doing.busy ? 'Connecting' : c.signIn === 'key' ? again ? 'Make a new key' : 'Make a key' : again ? 'Sign in again' : `Connect ${c.name}`}</Button></Stack>;
+}
+/** The key a service sends with: shown once, with where it goes. */
+function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {
+  return <Stack><Text>{`Your key for ${name} is ready. It’s only shown now, so copy it before you go.`}</Text>
+    <CopyBox label="Send to this address" value={`${location.origin}/v2/in/${id}`} /><CopyBox label="With this as the Authorization header" value={`Bearer ${value}`} hint="Anyone who has it can add readings to your account, and nothing else." />
+    {id === 'apple-health' && <div><Label>In the Shortcuts app on your iPhone</Label><Steps>{['Make a new shortcut. Add “Find Health Samples” for your sleep, your resting heart rate and your heart rate variability.', 'Add “Get Contents of URL” with the address above. Set its method to POST and its request body to JSON.', 'Add a header called Authorization, with the text above as its value.', 'In the body, add “sleep”, “rhr” and “hrv”, each with what the shortcut found.', 'Run it each morning with an automation. InFlite shows last night in your day.']}</Steps></div>}
+    <Button kind="go" wide onClick={onDone}>I’ve copied it</Button></Stack>;
+}

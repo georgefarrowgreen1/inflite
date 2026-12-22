@@ -61,7 +61,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
 
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell, { now: d.now() }); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
-  'live.end': async (c) => { await inside(c.env, c.mine, 'end', c.body.access); return ok; },
+  'live.end': async (c) => { await inside(c.env, c.mine, 'end', c.body.access, c.body.keep); return ok; },
   'live.remove': async (c) => { await inside(c.env, c.mine, 'remove'); return ok; },
   'live.export': async (c) => {
     const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');

@@ -1,0 +1,118 @@
+// Conversations in words: what Chat's client gives (../chat.ts), how a message, a pigeon and a missing chat are said, and
+// chats and mail put into one list of people. Pure: each is told the zone and the time.
+import type { AnswerOf } from '@inflite/contract';
+import { ago, cap, count, dayAt, dayName, dayShort, listOf, timeAt } from './words.ts';
+
+/* ---- what the client gives ---- */
+export type Standing = 'opening' | 'ready' | 'offline' | 'locked' | 'unset' | 'other' | 'none' | 'away';
+export interface TalkRow { id: string; kind: 'friend' | 'group'; name: string; avatar: string | null; unread: number; flying: number; pinned: boolean; at: number; keyChanged: boolean; /** '' when it's still in the air, or can't be read here; missing when it hasn't been asked for */ line?: string }
+export interface Friend { id: string; handle: string; name: string; avatar: string | null; online: boolean; lastSeen: number | null; place?: string; keyChanged: boolean; verified: boolean; blocked: boolean }
+export interface Group { id: string; name: string; members: { id: string; name: string }[]; muted: boolean }
+export interface Request { id: string; handle: string; name: string; at: number; dir: 'in' | 'out' }
+export interface Mine { id: string; name: string; handle: string; avatar: string | null; pigeons: boolean }
+export interface Air { id: string; chatId: string; kind: string; from: string; to: string; landsAt: number }
+export interface Outgoing { id: string; chatId: string; state: 'queued' | 'sending' | 'failed' }
+export interface KeyWarn { mine: boolean; friends: string[] }
+export interface SearchHit { token: string; chatId: string; title: string; sub: string; at: number }
+export interface WaitingChat { id: string; first: string; at: number; said: string; kind: 'invite' | 'ask' | 'question' | 'message' }
+export interface Msg {
+  id: string; from: string; at: number; kind: 'text' | 'photo' | 'voice' | 'file' | 'viewonce' | 'card' | 'ask' | 'plan' | 'answer' | 'when' | 'system'; text?: string;
+  flight?: { flying: boolean; sentAt: number | null; landsAt: number | null; lost: boolean; waiting: boolean; way: string | null; pigeon: string | null };
+  replyTo?: string; reactions: Record<string, number>; mine?: string; read: boolean; delivered: boolean; recalled: boolean; temporary?: boolean; expires?: number; opened?: number; card?: { say?: string }; media?: { ref: string; kind: 'photo' | 'voice' | 'file'; name?: string; secs?: number };
+}
+export interface ChatView { id: string; kind: 'friend' | 'group'; msgs: Msg[]; older: boolean; draft?: string }
+export const REACTIONS: [emoji: string, name: string][] = [['❤️', 'Love'], ['👍', 'Yes'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks']];
+type Clock = { zone: string; now: number };
+
+/* ---- one message ---- */
+const lands = (at: number, { zone, now }: Clock) => { const day = dayAt(zone, at), today = dayAt(zone, now); return `${day === today ? '' : `${/^\d/.test(dayShort(day, today)) ? 'on ' : ''}${dayShort(day, today)} `}at ${timeAt(zone, at)}`; };
+const PIGEONS: Record<string, string> = { swift: 'swift ', turbo: 'turbo ', rocket: 'rocket ', dumb: 'dumb ', mystery: 'mystery ', lunar: 'lunar ', lunarx: 'Lunar Express ', laser: 'laser ', orbital: 'orbital ' };
+/** "swift pigeon": the kinds there are in the first generation, by the names they have there. */
+export const pigeonName = (kind: string | null | undefined) => `${PIGEONS[kind ?? ''] ?? ''}pigeon`;
+/** The words of a message, or what there is in place of them. `quiet`: it isn't what they wrote. */
+export function saidIn(m: Msg, who: string, c: Clock): { text: string; quiet: boolean } {
+  const f = m.flight, quiet = (text: string) => ({ text, quiet: true });
+  if (m.recalled) return quiet(m.from === 'me' ? 'You took this back' : 'Taken back'); if (f?.lost) return quiet(m.from === 'me' ? 'This pigeon got lost on the way' : `A pigeon from ${who} got lost on the way`);
+  if (f?.flying && m.from !== 'me') return quiet(f.landsAt ? `A ${pigeonName(f.pigeon)} is on its way. It lands ${lands(f.landsAt, c)}` : `A ${pigeonName(f.pigeon)} is on its way`);
+  if (m.text) return { text: m.text, quiet: false }; if (m.kind === 'system') return quiet('This can’t be opened on this device'); if (m.media || m.kind === 'viewonce') return quiet('');
+  return m.card?.say ? { text: m.card.say, quiet: false } : quiet('This hasn’t been opened on this device yet');
+}
+/** Under a message: when, and how far it's got. */
+export function footOf(m: Msg, c: Clock, o: { out?: Outgoing; group?: boolean } = {}): string {
+  const at = timeAt(c.zone, m.at), f = m.flight; if (m.from !== 'me') return m.expires && m.expires > c.now ? `${at}, goes ${lands(m.expires, c)}` : at;
+  if (o.out?.state === 'failed') return 'Not sent'; if (o.out?.state === 'sending') return 'Sending'; if (o.out || (f?.waiting && !f.landsAt)) return 'Waiting to send'; if (m.recalled || f?.lost) return at;
+  if (f?.waiting && f.landsAt) return `Goes ${lands(f.landsAt, c)}`; if (f?.flying) return f.landsAt ? `By ${pigeonName(f.pigeon)}, lands ${lands(f.landsAt, c)}` : `By ${pigeonName(f.pigeon)}`;
+  return `${at}${m.kind === 'viewonce' && m.opened ? ', opened' : m.read && !o.group ? ', read' : ''}`;
+}
+/** Only a pigeon that's still flying, or one that hasn't set off, can be taken back: what's instant is there already. */
+export const canTakeBack = (m: Msg, out?: Outgoing) => m.from === 'me' && !m.recalled && !out && !!m.flight && (m.flight.flying || (m.flight.waiting && !!m.flight.landsAt));
+export interface DayOf { day: string; msgs: Msg[] }
+/** Messages under the day they were sent, oldest first. */
+export function byDay(msgs: Msg[], zone: string): DayOf[] {
+  const out: DayOf[] = []; for (const m of msgs) { const day = dayAt(zone, m.at || Date.now()), last = out.at(-1); if (last?.day === day) last.msgs.push(m); else out.push({ day, msgs: [m] }); } return out;
+}
+export const markOf = (day: string, { zone, now }: Clock) => dayName(day, dayAt(zone, now));
+/** What stands for a message where it's quoted. */
+export const quoteOf = (m: Msg | undefined) => !m ? 'An earlier message' : m.recalled ? 'Taken back' : m.text ? m.text.replace(/\s+/g, ' ').slice(0, 120) : m.media?.kind === 'voice' ? 'A recording' : m.media?.kind === 'file' ? m.media.name ?? 'A file' : m.media || m.kind === 'viewonce' ? 'A photo' : m.card?.say ?? 'A message';
+/** Names for who's in a group: "You, Maya and Tom" */
+export const membersSaid = (g: Group, me?: string) => { const all = g.members.filter((m) => m.id !== me).map((m) => m.name.split(' ')[0]!); return all.length > 4 ? `You and ${count(all.length, 'other')}` : listOf(['You', ...all]); };
+/** Whether someone's about, as far as they've let it be known. */
+export function aboutNow(f: Friend, c: Clock): string { if (f.online) return 'Here now'; if (!f.lastSeen) return ''; const s = ago(f.lastSeen, c.now, c.zone); return `Last here ${/^\d\d:/.test(s) ? `at ${s}` : /^\d+ \w+$/.test(s) ? `on ${s}` : s.charAt(0).toLowerCase() + s.slice(1)}`; }
+/** Sixty digits in twelves of five, as they're read out. */
+export const digitsIn = (s: string) => s.match(/.{1,5}/g) ?? [];
+
+/* ---- why there are no chats to show ---- */
+export type Way = 'open' | 'setup' | 'password' | 'again' | 'none';
+export function standingSaid(s: Standing, online: boolean): { title: string; text: string; way: Way } | null {
+  switch (s) {
+    case 'opening': case 'ready': return null;
+    case 'offline': return online ? { title: 'Chats can’t be reached', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'again' } : { title: 'You’re offline', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'none' };
+    case 'locked': return { title: 'Your chats are sealed', text: 'Confirm it’s you once on this device, and they’ll open by themselves after that.', way: 'open' };
+    case 'unset': return { title: 'Chats need your account key', text: 'It keeps them readable by you and nobody else. Making one takes a moment.', way: 'setup' };
+    case 'other': return { title: 'Bring your old messages', text: 'They’re locked with the password you had for InFlite before. Enter it once and they’ll open here from now on.', way: 'password' };
+    case 'none': return { title: 'Chats can’t be reached', text: 'This account isn’t connected to them. Mail and everything else about people still works.', way: 'again' };
+    case 'away': return { title: 'Chats can’t be reached', text: 'They aren’t answering just now. Mail and everything else about people still works.', way: 'again' };
+  }
+}
+
+/* ---- everyone once, with chats and mail in one list ---- */
+export type MailRow = AnswerOf<'mail.list'>['threads'][number];
+export type Listed = AnswerOf<'people.list'>['people'][number];
+export interface Conversation {
+  /** the person, the group or the address it's with */ key: string; id: string; name: string; group: boolean; avatar?: string | null; /** the newest of what's between you */ via: 'chat' | 'mail'; detail: string; end: string; unread: number; at: number; href: string; pinned: boolean;
+}
+const mailTo = (id: string) => `/people/mail/${encodeURIComponent(id)}`;
+export const chatHref = (id: string, group = false) => `/people/${group ? 'group' : 'chat'}/${encodeURIComponent(id)}`;
+/** One line for each person: the newest thing between you, or the oldest unread if there's one, with all that's unread counted.
+ *  `emails` says whose an address is. A chat's words are never put with a mail's: a line is one or the other, and says which. */
+export function conversations(rows: TalkRow[], threads: MailRow[], people: Listed[], emails: Map<string, string>, c: Clock): Conversation[] {
+  const out = new Map<string, Conversation>(), of = new Map(people.flatMap((p) => p.gen1 ? [[p.gen1, p]] : [])), named = new Map(people.map((p) => [p.id, p]));
+  for (const r of rows) {
+    const p = r.kind === 'friend' ? of.get(r.id) : undefined, key = p?.id ?? r.id, at = r.at;
+    out.set(key, { key, id: r.id, name: p?.name ?? r.name, group: r.kind === 'group', avatar: r.avatar, via: 'chat', detail: r.keyChanged ? 'Their key has changed' : r.flying && !r.line ? 'A pigeon is on its way' : r.line || (at ? 'A sealed message' : 'Say hello'), end: at ? ago(at, c.now, c.zone) : '', unread: r.unread, at, href: chatHref(r.id, r.kind === 'group'), pinned: r.pinned });
+  }
+  for (const t of threads) {
+    const p = named.get(emails.get(t.address.toLowerCase()) ?? ''), key = p?.id ?? t.address.toLowerCase(), at = Date.parse(t.at), had = out.get(key), n = t.unread ? 1 : 0;
+    const now: Conversation = { key, id: t.address || t.id, name: p?.name ?? (t.from || t.address || 'Someone'), group: p?.kind === 'business', via: 'mail', detail: t.subject || t.preview, end: 'Mail', unread: n, at, href: mailTo(t.id), pinned: false };
+    if (!had) { out.set(key, now); continue; }
+    // (a new mail isn't hidden behind a chat that's been read, nor the other way round)
+    const first = had.unread && !n ? had : n && !had.unread ? now : at > had.at ? now : had; out.set(key, { ...first, name: had.name, avatar: had.avatar, unread: had.unread + n, at: Math.max(at, had.at), pinned: had.pinned, group: had.group });
+  }
+  return [...out.values()].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at || a.name.localeCompare(b.name));
+}
+export const waitingSaid = (all: Conversation[]) => { const n = all.filter((x) => x.unread).length; return n ? `${n} waiting for you` : ''; };
+/** Those whose birthday is near enough for core to have said so. */
+export const birthdays = (people: Listed[]) => people.filter((p) => /^Birthday\b/.test(p.detail ?? '')).map((p) => ({ ...p, detail: cap(p.detail!.replace(/^Birthday (?:on )?/, '')) }));
+/** The people a request, a friend or a member could be joined to, or the other way round: everyone but themselves, nearest name first. */
+export function joinable(people: Listed[], id: string, name: string, kind: Listed['kind'], q = ''): Listed[] {
+  const s = q.trim().toLowerCase(), first = name.split(' ')[0]!.toLowerCase(), near = (p: Listed) => p.name.toLowerCase().split(' ').some((w) => w === first || (w.length > 2 && first.startsWith(w)) || (first.length > 2 && w.startsWith(first)));
+  return people.filter((p) => p.id !== id && p.kind === kind && (s ? p.name.toLowerCase().includes(s) : true)).sort((a, b) => Number(near(b)) - Number(near(a)));
+}
+/** A telephone number as a link takes it. */
+export const dialled = (s: string) => s.trim().replace(/^(\+.*?)\(0\)/, '$1').replace(/(?!^\+)\D/g, '');
+/** What came of asking someone to chat. The client answers in the first generation's words, whatever happened. */
+export function askedSaid(said: string, name = 'They'): string {
+  if (/^That.s you/.test(said)) return 'That’s your own name.'; if (/joined your flock|already in your flock/.test(said)) return `You and ${name === 'They' ? 'they' : name} can chat now.`; if (/^No one has/.test(said)) return 'Nobody goes by that name in Chat. Check how it’s spelt.';
+  if (/still waiting/.test(said)) return `You’ve asked already. ${name === 'They' ? 'They haven’t' : `${name} hasn’t`} answered yet.`; if (/^You blocked/.test(said)) return `You’ve blocked ${name === 'They' ? 'them' : name}. Unblock them first.`; if (/lot of requests/.test(said)) return `${name === 'They' ? 'They have' : `${name} has`} a lot of requests waiting. Try again another day.`;
+  return /^Request sent/.test(said) ? `Asked. You can chat once ${name === 'They' ? 'they say' : `${name} says`} yes.` : said;
+}

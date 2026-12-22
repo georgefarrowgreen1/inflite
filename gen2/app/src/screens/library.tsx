@@ -1,3 +1,105 @@
-import { Title, Waiting } from '@inflite/ui';
-import type { ScreenProps } from '../router.ts';
-export default function Library({ pane }: ScreenProps) { return <>{!pane && <Title title="Library" />}<Waiting lines={4} /></>; }
+// Everything that's kept: the apps, then notes, lists, files, trips and routes, newest first. Each kind is a section of the
+// title. A folder is this same screen with only what's in it, and Search is beside it in ./library/search.tsx.
+import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { Apps, Bar, Button, DropArea, Empty, Label, Menu, RoundButton, Rows, Shelf, Stack, Text, Title, Waiting, say, type AppId, type MenuItem } from '@inflite/ui';
+import type { Brief, Item } from '@inflite/contract';
+import { failed, items, me, online, useItem, useRoute, type Change, type Read } from '../data.ts';
+import { Me } from '../parts/me.tsx';
+import { AddSheet, type AddKind } from '../parts/add.tsx';
+import { FolderNew, FolderSheet, undoAll } from '../parts/folders.tsx';
+import { isOpen } from '../parts/item.tsx';
+import { detailOf, glyphOf, hrefOf, kindOf, kindName } from '../parts/kinds.ts';
+import { useUnlock } from '../parts/locked.tsx';
+import { gistOf, type Doc, type Words } from '../parts/note.ts';
+import { useNow } from '../parts/now.ts';
+import { Uploads } from '../parts/pick.tsx';
+import { key, useOpened } from '../parts/sealed.ts';
+import { Failed, Gone, More, Older } from '../parts/state.tsx';
+import { putUp, uploads } from '../parts/uploads.ts';
+import { LookOnly, useSpaces } from '../parts/where.tsx';
+import { count } from '../parts/words.ts';
+import { go, useTitle, type ScreenProps } from '../router.ts';
+import { FilesSheet, FolderGo, FolderName, ShareSheet } from './library/sheets.tsx';
+import Search from './library/search.tsx';
+
+type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
+const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything you keep'], ['note', 'Notes', 'Yours, and shared'], ['list', 'Lists', 'Things to tick off'], ['file', 'Files', 'And their folders'], ['trip', 'Trips', 'Days away'], ['route', 'Routes', 'To ride, run and walk']];
+const NONE: Record<Section, [string, string]> = {
+  all: ['Nothing’s kept here yet', 'Notes, lists, files and trips live here. Add one, or drop a file anywhere on this page.'], note: ['No notes yet', 'Write one, and it’s sealed so that only your devices can open it, unless you share it.'], list: ['No lists yet', 'Make one for the shopping or the packing. Share it, and everyone ticks the same one.'],
+  file: ['No files yet', 'Add some with the button, or drop them anywhere on this page. A file can be up to 5 GB.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
+};
+export default function Library(p: ScreenProps) { return p.params.search ? <Search {...p} /> : p.params.folder ? <Folder key={p.params.folder} id={p.params.folder} {...p} /> : <Home {...p} />; }
+
+function Home({ query, pane }: ScreenProps) {
+  const at = SECTIONS.find(([k]) => k === query.kind) ?? SECTIONS[0]!, [kind, name, about] = at, who = me.value, { spaces, nameOf } = useSpaces(), space = query.space && (query.space === 'me' || spaces.some((s) => s.id === query.space)) ? query.space : undefined, guest = who?.role === 'guest';
+  const to = (k: Section, s?: string) => { const q = new URLSearchParams({ ...(k === 'all' ? {} : { kind: k }), ...(s ? { space: s } : {}) }).toString(); return `/library${q ? `?${q}` : ''}`; }; useTitle(name);
+  const shared = spaces.filter((s) => s.kind !== 'private'), filter: MenuItem[] = !shared.length ? [] : [{ label: 'Everything', glyph: 'library', on: !space, onPick: () => go(to(kind), { replace: true }) }, { label: 'Only yours', glyph: 'key', on: space === 'me', onPick: () => go(to(kind, 'me'), { replace: true }) }, ...shared.map((s) => ({ label: s.name, glyph: 'people' as const, on: space === s.id, onPick: () => go(to(kind, s.id), { replace: true }) }))];
+  return <Page pane={pane} query={{ kind, space }} filter={filter} none={NONE[kind]} label={space ? space === 'me' ? 'Only yours' : nameOf(space) : 'Recent'} adds={kind === 'all' || kind === 'route' ? undefined : kind}
+    title={(end) => !pane && <Title title={name} detail={about} sections={SECTIONS.map(([k, label]) => ({ label: k === 'all' ? 'Everything' : label, on: k === kind, href: to(k, space), glyph: k === 'all' ? 'library' as const : glyphOf({ id: '', type: k === 'trip' ? 'trip' : 'document', data: { kind: k } }) }))} end={<>{end}<Me /></>} />}>
+    {kind === 'all' && <Apps show={(['weather', 'fitness', 'money', ...(guest ? [] : ['mail'])]) as AppId[]} />}</Page>;
+}
+function Folder({ id, pane }: ScreenProps & { id: string }) {
+  const { item } = useItem(id), { may, nameOf } = useSpaces(), [sheet, set] = useState<'' | 'name' | 'share' | 'go'>(''); useTitle(item?.title); if (item === undefined) return <Stack>{!pane && <Title title="Folder" />}<Waiting lines={4} label="Opening the folder" /></Stack>;
+  if (!item || item.type !== 'document' || item.data.kind !== 'folder') return <Stack>{!pane && <Title title="Folder" />}<Gone what="This folder" href="/library" back="Go to Library" /></Stack>;
+  const folder = item as Doc, edits = may(folder.space) && !folder.readonly, menu: MenuItem[] = [{ label: 'Rename', glyph: 'edit', onPick: () => set('name') }, { label: 'Who can see it', glyph: 'people', onPick: () => set('share') }, { label: 'Remove', glyph: 'bin', onPick: () => set('go') }];
+  return <Page query={{ kind: 'all', folder: id }} folder={folder} label={folder.space === 'me' ? 'Only yours' : `Shared in ${nameOf(folder.space)}`} none={['This folder’s empty', edits ? 'Add something with the button, or drop files anywhere on this page.' : 'Nothing’s been put in it yet.']}
+    title={(end) => !pane && <Title title={folder.title} detail="Folder" back={{ label: 'Back to Library', href: '/library' }} end={<>{end}{edits && <Menu label="More for this folder" items={menu} />}<Me /></>} />}>
+    <LookOnly item={folder} />{sheet === 'name' && <FolderName item={folder} onClose={() => set('')} />}{sheet === 'share' && <ShareSheet of={[folder]} onClose={() => set('')} />}{sheet === 'go' && <FolderGo item={folder} onClose={() => set('')} />}</Page>;
+}
+
+interface Asked { kind: Section; space?: string; folder?: string }
+/** The list itself, with adding, dropping files, and choosing several. */
+function Page({ query, folder, title, label, filter = [], none, adds, children, pane }: { query: Asked; folder?: Doc; title: (end: ComponentChildren) => ComponentChildren; label: string; filter?: MenuItem[]; none: [string, string]; adds?: Section; children?: ComponentChildren; pane?: boolean }) {
+  const [adding, add] = useState<'' | AddKind | 'folder' | 'files'>(''), [files, setFiles] = useState<File[]>([]), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [then, does] = useState<'' | 'folder' | 'share'>(''), [several, setSeveral] = useState<Item[]>([]), { may } = useSpaces();
+  const first = useRoute('library.get', { query }), guest = me.value?.role === 'guest', here = folder ? may(folder.space) : true, space = folder?.space ?? (query.space && may(query.space) ? query.space : undefined), up = uploads.value; useEffect(() => { choose(null); }, [query.kind, query.space]);
+  const want: MenuItem[] = [{ label: 'A note', glyph: 'note', onPick: () => add('note') }, { label: 'A list', glyph: 'list', onPick: () => add('list') }, ...(guest ? [] : [{ label: 'Files', glyph: 'file' as const, onPick: () => add('files') }]), ...(folder ? [] : [{ label: 'A folder', glyph: 'folder' as const, onPick: () => add('folder') }, { label: 'A trip', glyph: 'trip' as const, onPick: () => add('trip') }])];
+  const end = <>{!folder && <RoundButton glyph="search" kind="plain" label="Search" href="/search" />}{here && <Menu label="Add" glyph="plus" items={want} />}</>;
+  // (in a folder they go where the folder is; otherwise it's asked, when there's anywhere else they could go)
+  const took = (all: File[]) => { if (guest) { say('Adding files is for members of this InFlite.'); return; } if (folder) void putUp(all, { space: folder.space, folder: folder.id }); else { setFiles(all); add('files'); } };
+  const act = async (go: (all: Item[]) => void) => { const all = await items.all((i) => chosen!.has(i.id)); go(all); }, done = () => { choose(null); does(''); };
+  const remove = () => void act((all) => { const full = all.filter((i) => i.type === 'document' && i.data.kind === 'folder'); if (full.length) { say(`Open ${full.length === 1 ? `“${full[0]!.title}”` : 'the folders'} to remove ${full.length === 1 ? 'it' : 'them'}, so nothing inside goes with ${full.length === 1 ? 'it' : 'them'}.`); return; }
+    const gone: Change[] = []; let bad = ''; for (const i of all) try { gone.push(items.remove(i.id)); } catch (e) { bad = failed(e).message; } say(bad || (gone.length === 1 ? 'One thing is removed' : `${count(gone.length, 'thing')} are removed`), gone.length ? undoAll(gone) : undefined); done(); });
+  const choosing = chosen && { chosen, toggle: (id: string, on: boolean) => { const next = new Set(chosen); if (on) next.add(id); else next.delete(id); choose(next); } }, options: MenuItem[] = [...filter, { label: 'Choose several', glyph: 'check', onPick: () => choose(new Set()) }];
+  const begin = adds === 'file' ? guest ? null : 'files' : adds === 'trip' ? 'trip' : adds === 'list' ? 'list' : 'note';
+  const empty = <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Button href="/settings/connections">Connections</Button> : undefined}>{none[1]}</Empty>;
+  return <DropArea says={folder ? `Drop to put them in “${folder.title}”` : 'Drop to add them'} onFiles={took} off={pane || !here || guest}><Stack>{title(end)}{children}
+    {up.length > 0 && <div><Label>{!online.value ? 'Waiting for a connection' : 'On their way up'}</Label><Uploads all={up} /></div>}
+    <div><Label end={chosen ? <Button kind="plain" onClick={() => choose(null)}>Stop choosing</Button> : <Menu label="Show and choose" items={options} />}>{chosen ? 'Choose several' : label}</Label><List first={first} query={query} choosing={choosing || undefined} empty={empty} filtered={!!query.space} /></div>
+    {chosen && <Bar label="What to do with them" says={chosen.size ? `${chosen.size} chosen` : 'Tick what you want'}><Button disabled={!chosen.size} onClick={() => void act((all) => { setSeveral(all); does('folder'); })}>Folder</Button><Button disabled={!chosen.size} onClick={() => void act((all) => { setSeveral(all); does('share'); })}>Share</Button><Button kind="bad" disabled={!chosen.size} onClick={remove}>Remove</Button></Bar>}</Stack>
+    {(adding === 'note' || adding === 'list' || adding === 'trip') && <AddSheet kind={adding} over={space ? { space } : undefined} onClose={() => add('')} onDone={folder ? (id) => { if (adding !== 'trip') items.change(id, { data: { folder: folder.id } }); go(adding === 'list' ? `/list/${id}` : adding === 'note' ? `/note/${id}` : `/trip/${id}`); } : undefined} />}
+    {adding === 'folder' && <FolderNew space={space} onClose={() => add('')} onDone={(id) => { add(''); go(`/library/folder/${id}`); }} />}
+    {adding === 'files' && <FilesSheet files={files} space={space} folder={folder} onClose={() => { add(''); setFiles([]); }} />}
+    {then === 'folder' && <FolderSheet of={several} onClose={() => does('')} onDone={done} />}{then === 'share' && <ShareSheet of={several} onClose={() => does('')} onDone={done} />}</DropArea>;
+}
+
+interface Choosing { chosen: ReadonlySet<string>; toggle: (id: string, on: boolean) => void }
+type Got = Read<{ items: Brief[]; next: string | null }>;
+function List({ first, query, choosing, empty, filtered }: { first: Got; query: Asked; choosing?: Choosing; empty: ComponentChildren; filtered: boolean }) {
+  const { data, error } = first, words = useOpened(data, !!data?.items.some((x) => x.sealed)), offline = !data && error?.code === 'offline', { now } = useNow(), [own, set] = useState<Item[] | null>(null);
+  // (never opened on this device, but everything in it may still be here)
+  useEffect(() => { if (!offline) return; void items.all((i) => fits(i, query)).then((all) => set(all.sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 200))); }, [offline, query.kind, query.space, query.folder, now]);
+  if (offline && own) return own.length ? <Lines of={own} words={words} choosing={choosing} /> : <Failed error={error!} what="Your Library" onRetry={() => { void first.refresh(); }} />;
+  if (!data) return error && !first.waiting ? <Failed error={error} what="Your Library" onRetry={() => { void first.refresh(); }} /> : <Waiting lines={5} label="Opening your Library" />;
+  if (!data.items.length) return filtered ? <Empty title="Nothing here">Nothing of this kind is kept here. Show everything to see the rest.</Empty> : <>{empty}</>;
+  return <Stack gap={3}><Older of={first} />{key.value === 'locked' && data.items.some((x) => x.sealed) && <Locked />}<Lines of={data.items} words={words} choosing={choosing} />{data.next && <Next query={query} cursor={data.next} words={words} choosing={choosing} />}</Stack>;
+}
+/** The next page, once it's asked for, and the one after that. */
+function Next({ query, cursor, words, choosing }: { query: Asked; cursor: string; words: ReadonlyMap<string, Words>; choosing?: Choosing }) {
+  const [open, set] = useState(false), got = useRoute('library.get', open ? { query: { ...query, cursor } } : null); if (!got.data) return <>{got.error && !got.waiting && <Text size={2} tone="mut">{got.error.message}</Text>}<More next={cursor} busy={open && got.waiting} onMore={() => { if (open) void got.refresh(); else set(true); }} /></>;
+  return <><Lines of={got.data.items} words={words} choosing={choosing} />{got.data.next && <Next query={query} cursor={got.data.next} words={words} choosing={choosing} />}</>;
+}
+const Lines = ({ of, words, choosing }: { of: (Brief | Item)[]; words: ReadonlyMap<string, Words>; choosing?: Choosing }) => <Rows>{of.map((x) => <One key={x.id} of={x} words={words.get(x.id)} choosing={choosing} />)}</Rows>;
+function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choosing?: Choosing }) {
+  const { zone, now } = useNow(), { may, ready } = useSpaces(), href = hrefOf(x), name = (words?.title ?? x.title) || 'Untitled', whole = 'data' in x, detail = words ? gistOf(words) || 'Only your devices can open this' : whole ? detailOf(x, zone, now) : x.detail, end = whole ? kindName(x) : x.end;
+  // (brings it into reach, for what's done to several at once)
+  if (choosing) items.now(x.id);
+  const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
+  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
+}
+function fits(i: Item, q: Asked): boolean {
+  if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;
+  return q.kind === 'all' ? !folder : q.kind === 'file' ? !folder && (kind === 'file' || kind === 'folder') : kind === q.kind;
+}
+/** Sealed names need the account key, which this device hasn't got open. */
+function Locked() { const lock = useUnlock(); return <>{lock.trouble}{lock.sheet}<Button wide glyph="lock" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open your sealed notes here'}</Button></>; }

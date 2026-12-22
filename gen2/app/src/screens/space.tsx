@@ -1,3 +1,52 @@
-import { Title, Waiting } from '@inflite/ui';
-import type { ScreenProps } from '../router.ts';
-export default function Space({ pane }: ScreenProps) { return <>{!pane && <Title title="Space" />}<Waiting lines={4} /></>; }
+// A space: what's coming up in it, what's kept in it, and who's there. Someone who can only look sees all of it, and no
+// button that would be refused.
+import { useState } from 'preact/hooks';
+import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Select, Stack, Text, Title, type MenuItem } from '@inflite/ui';
+import { me, online, useRoute } from '../data.ts';
+import { Me } from '../parts/me.tsx';
+import { AddButton } from '../parts/add.tsx';
+import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days.tsx';
+import { ahead, over } from '../parts/days.ts';
+import { ItemRows } from '../parts/item.tsx';
+import type { Space as Shared } from '../parts/kinds.ts';
+import { Members, whoIsIn } from '../parts/members.tsx';
+import { useNow } from '../parts/now.ts';
+import { Uploads, useUploads } from '../parts/pick.tsx';
+import { Gone, More, NeedsConnection, Ready } from '../parts/state.tsx';
+import { dayName, isDay } from '../parts/words.ts';
+import { again, go, useTitle, type ScreenProps } from '../router.ts';
+
+type Show = 'all' | 'calendar' | 'library' | 'people'; type Kind = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
+const SHOW: Record<Show, string> = { all: 'Everything', calendar: 'Calendar', library: 'Library', people: 'People' }, KINDS: { value: Kind; label: string }[] = [{ value: 'all', label: 'Everything' }, { value: 'note', label: 'Notes' }, { value: 'list', label: 'Lists' }, { value: 'file', label: 'Files' }, { value: 'trip', label: 'Trips' }, { value: 'route', label: 'Routes' }];
+
+export default function OneSpace({ params, query }: ScreenProps) {
+  const id = params.id!, all = useRoute('spaces.list', {}), s = all.data?.spaces.find((x) => x.id === id); useTitle(s?.name);
+  return <>{!s && <Title title="Space" end=<Me /> />}<Ready of={all} what="This space">{({ spaces }) => !s || s.kind === 'private' ? <Gone what="This space" href="/library" back="Go to Library" /> : <One key={s.id} of={s} all={spaces} query={query} />}</Ready></>;
+}
+function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<string, string> }) {
+  const who = me.value!, { today } = useNow(), show = (Object.keys(SHOW) as Show[]).find((x) => x === query.show) ?? 'all', may = s.role !== 'view', day = isDay(query.day ?? '') ? query.day! : today, [reading, setReading] = useState<string | null>(null), [glance, look] = useState<Glancing | null>(null), to = (x: Show) => `/space/${s.id}${x === 'all' ? '' : `?show=${x}`}`, dayHref = (d: string) => `${to('calendar')}${d === today ? '' : `&day=${d}`}`;
+  const sections: MenuItem[] = (Object.keys(SHOW) as Show[]).map((x) => ({ label: SHOW[x], href: to(x), on: x === show })), title = (detail: string) => <Title title={s.name} detail={detail} sections={sections} slim={show === 'calendar' && reading ? dayName(reading, today) : undefined} end={<>{may && <AddButton over={{ space: s.id, day }} />}<Me /></>} />;
+  const looks = !may && <Banner>{`You can look at what’s in ${s.name}, but not change it.`}</Banner>;
+  if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
+    none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}</>;
+  return <>{title(show === 'all' ? whoIsIn(s, who.account) : SHOW[show])}<Stack>{show !== 'people' && looks}
+    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}</Stack></>;
+}
+/** The next few things in its calendar: this week's and next week's. */
+function Soon({ of: s, href, may }: { of: Shared; href: string; may: boolean }) {
+  const { today, now } = useNow(), [week, next] = ahead(today, 0), a = useDays(week!, s.id), b = useDays(next!, s.id);
+  return <div><Label end={<Button kind="plain" href={href}>Open the calendar</Button>}>Coming up</Label><Ready of={a} what="Its calendar">{(d) => {
+    let left = 5; const days = [...d.days, ...b.data?.days ?? []].filter((x) => x.date >= today).flatMap((x) => { const moments = x.moments.filter((m) => !over(m, now)).slice(0, left); left -= moments.length; return moments.length ? [{ ...x, moments }] : []; });
+    return days.length ? <>{days.map((x) => <div key={x.date}><DayNote>{dayName(x.date, today)}</DayNote><Moments of={x} plain within={s.name} /></div>)}</> : <Text tone="mut">{may ? 'Nothing in the next two weeks. Add something with the button at the top, and everyone here will see it.' : 'Nothing in the next two weeks.'}</Text>; }}</Ready></div>;
+}
+/** Its notes, lists, trips and files. A few to begin with; all of them, by kind, in its own section. */
+function Kept({ of: s, may, href }: { of: Shared; may: boolean; href?: string }) {
+  const [kind, set] = useState<Kind>('all'), [pages, more] = useState<string[]>([]), up = useUploads({ space: s.id });
+  return <div>{href && <Label end={<Button kind="plain" href={href}>See all of it</Button>}>Library</Label>}<Stack gap={3}>{!href && <Select label="Show" hideLabel value={kind} onChange={(k) => { set(k); more([]); }} options={KINDS} />}
+    {may && !href && me.value?.role !== 'guest' && <><Line><FileButton multiple disabled={!online.value} onPick={up.put}>Add a file</FileButton></Line><Uploads all={up.all} /><NeedsConnection>Adding a file needs a connection.</NeedsConnection></>}
+    {[undefined, ...pages].map((cursor, i, all) => <Page key={`${kind} ${cursor}`} space={s.id} kind={kind} cursor={cursor} few={href ? 5 : undefined} may={may} onMore={i === all.length - 1 && !href ? (c) => more([...pages, c]) : undefined} />)}</Stack></div>;
+}
+function Page({ space, kind, cursor, few, may, onMore }: { space: string; kind: Kind; cursor?: string; few?: number; may: boolean; onMore?: (cursor: string) => void }) {
+  const r = useRoute('library.get', { query: { space, kind, ...(cursor ? { cursor } : {}) } });
+  return <Ready of={r} what="Its library" empty={(d) => !cursor && !d.items.length} none={<Text tone="mut">{kind !== 'all' ? 'There are none of those here yet.' : may ? 'Nothing’s kept here yet. A note, a list, a trip or a file you put here is shared with everyone in it.' : 'Nothing’s kept here yet.'}</Text>}>{(d) => <><ItemRows all={few ? d.items.slice(0, few) : d.items} />{onMore && <More next={d.next} onMore={() => onMore(d.next!)} />}</>}</Ready>;
+}

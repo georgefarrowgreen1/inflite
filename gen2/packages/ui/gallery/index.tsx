@@ -1,7 +1,7 @@
 // Every component in the design system, on the approved mock-ups' own content. `node tools/gallery.mjs` builds and photographs it.
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { Apps, Avatar, Banner, Button, Card, Chart, Check, Choice, Detail, Empty, Facts, Field, Figure, Figures, Frame, Glyph, Grid, Label, Line, Message, Moment, Now, Orb, Person, Plan, Receipt, Row, Rows, RoundButton, Say, Select, Sheet, Stack, Switch, Text, Thread, Title, WeatherStrip, Welcome, Why, You, glyphNames, say, type Place, type PlanLine } from '../src/index.ts';
+import { Apps, Avatar, Banner, Button, Chart, Check, Choice, Detail, Empty, Facts, Field, Figure, Figures, Frame, Glyph, Grid, Label, Line, Message, Moment, Now, Orb, Person, Plan, Receipt, Row, Rows, RoundButton, Say, Select, Sheet, Stack, Switch, Text, Thread, Title, WeatherStrip, Welcome, Why, You, glyphNames, say, type Place, type PlanLine } from '../src/index.ts';
 
 const hours = [['12', 11], ['14', 12], ['16', 11], ['18', 9, 1], ['20', 8, 1], ['22', 8, 1]].map((h) => ({ time: String(h[0]), temp: Number(h[1]), rain: !!h[2] }));
 const me = <You id="acc_g" name="G" />;

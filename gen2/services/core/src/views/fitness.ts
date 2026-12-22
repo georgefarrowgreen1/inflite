@@ -1,5 +1,5 @@
 // The training week: what's planned, what's been done, and moving a session.
-import { Refused, type Actor, type Item, type ItemOf } from '@inflite/contract';
+import { Refused, type Actor, type AnswerOf, type Item, type ItemOf } from '@inflite/contract';
 import { gen1Json, iso, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { change, dataOf, find, toItem, type Row } from '../store.ts';
@@ -16,6 +16,21 @@ export function sameRide(a: Ride, b: Ride): boolean {
 }
 /** What was recorded, each outing once, as whichever record says most. */
 export function onceEach(all: Ride[]): Ride[] { const out: Ride[] = []; for (const r of all) { const n = out.findIndex((x) => sameRide(x, r)); if (n < 0) out.push(r); else if (says(r) > says(out[n]!)) out[n] = r; } return out; }
+
+const LONG = 42, SHORT = 7, YEAR = 400;
+/** The twelve weeks up to this one, and form: Fitness's own sums, from what every activity since then says of itself. */
+async function before(env: Env, account: string, zone: string, from: string, today: string): Promise<Pick<AnswerOf<'fitness.week'>, 'weeks' | 'form'>> {
+  const until = addDays(from, 7), first = addDays(from, -YEAR), w = windowOf(zone, first, until), end = today < until ? today : addDays(until, -1);
+  const { results } = await env.DB.prepare("SELECT * FROM items WHERE deleted IS NULL AND type = 'activity' AND owner = ?1 AND json_extract(data, '$.planned') = 0 AND ((starts >= ?2 AND starts < ?3) OR (all_day >= ?4 AND all_day < ?5))").bind(account, w.from, w.to, first, until).all<Row>();
+  const by = new Map<string, Ride[]>(); for (const r of results) { const day = r.starts !== null ? dayAt(zone, r.starts) : r.all_day!, i = toItem(r, { account } as Actor); if (i.type !== 'activity') continue; const had = by.get(day); if (had) had.push(i); else by.set(day, [i]); }
+  const on = new Map([...by].map(([d, all]) => [d, onceEach(all)])), sum = (all: Ride[], k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(all.reduce((n, r) => n + (r.data[k] ?? 0), 0)), of = (a: string, n: number) => [...eachDay(a, addDays(a, n))].flatMap((d) => on.get(d) ?? []);
+  const weeks = Array.from({ length: 12 }, (_, i) => addDays(from, (i - 11) * 7)).map((a) => { const all = of(a, 7); return { from: a, minutes: sum(all, 'minutes'), distance: sum(all, 'distance'), climb: sum(all, 'climb'), load: sum(all, 'load'), count: all.length }; });
+  // (one that doesn't say its load isn't one that was no work, so with too many of those there's nothing to go by)
+  const lately = of(addDays(end, 1 - LONG), LONG), said = lately.filter((r) => r.data.load !== undefined).length; if (said < 6 || said < .75 * lately.length) return { weeks, form: null };
+  // (form is what the day began with, before what was done on it, as the first generation says it)
+  let fit = 0, tired = 0, was = 0, form = 0; const month = addDays(end, -28); for (const d of eachDay(first, addDays(end, 1))) { const load = sum(on.get(d) ?? [], 'load'); form = fit - tired; fit += (load - fit) * (1 - Math.exp(-1 / LONG)); tired += (load - tired) * (1 - Math.exp(-1 / SHORT)); if (d === month) was = fit; }
+  return { weeks, form: { fitness: Math.round(fit), fatigue: Math.round(tired), form: Math.round(form), on: end, before: Math.round(was), said, of: lately.length } };
+}
 
 /** The first generation's training plans, by the names it gives them. */
 const PLANS: Record<string, { name: string; weeks: number }> = { sportive: { name: 'Sportive 160 km', weeks: 16 }, ftp: { name: 'FTP builder', weeks: 6 }, base: { name: 'Winter base', weeks: 8 }, '10k': { name: 'First 10k', weeks: 8 }, tri: { name: 'Sprint triathlon', weeks: 12 } };
@@ -43,7 +58,8 @@ export const fitnessViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness
     const all = results.map((r) => toItem(r, c.actor)).filter((i): i is Ride => i.type === 'activity'), done = onceEach(all.filter((r) => !r.data.planned)), on = (r: Item) => r.starts ? dayAt(zone, Date.parse(r.starts)) : r.allDay;
     // a session ticked off with nothing recorded for it still counts as done
     const ticked = all.filter((r) => r.data.planned && r.data.done && !done.some((d) => d.data.sport === r.data.sport && on(d) === on(r))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
-    return { from, plan, days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
+    const past = await before(c.env, c.actor.account, zone, from, dayAt(zone, now));
+    return { from, plan, ...past, days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
   },
   async 'fitness.move'(c) {
     const r = await find(c.env.DB, c.actor, c.params.id); if (r.type !== 'activity') throw new Refused('cannot', 'That isn’t a training session.'); const d = dataOf<'activity'>(r), starts = Date.parse(c.body.starts);

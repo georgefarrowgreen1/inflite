@@ -111,3 +111,17 @@ test('someone else’s change arrives, on the item and in the list', async () =>
   const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id, l = t.route('items.list'); l.use(); await until(() => l.data.value); server.there(i, { title: 'Dinner at eight' }); t.heard({ t: 'changed', kind: 'items', space: 'me' }); await until(() => t.item(i).item.value?.title === 'Dinner at eight' && l.data.value!.items[0]!.title === 'Dinner at eight');
   server.thereGone(i); t.heard({ t: 'changed', kind: 'items', space: 'me' }); await until(() => t.item(i).item.value === null && !l.data.value!.items.length);
 });
+test('a line in an answer can be acted on at once, offline too, though its item was never opened here', async () => {
+  const { server, t, db } = await signed(), i = (await t.items.make(dinner).saved).id, again = browser(server, db).tab(); await again.start(); const l = again.route('items.list'); l.use(); await until(() => l.data.value); await rest(); server.net = 'down';
+  again.items.change(i, { title: 'Supper' }); assert.equal(l.data.value!.items[0]!.title, 'Supper');
+  // (and one that's only in the answer: this device's own copy hasn't come yet)
+  const bare = memoryDb(), other = browser(server, bare).tab(); server.net = 'up'; await other.signedIn(person()); const m = other.route('items.list'); m.use(); await until(() => m.data.value); server.net = 'down'; await bare.write([{ in: 'items', key: i }]); other.items.change(i, { title: 'Tea' }); assert.equal(m.data.value!.items[0]!.title, 'Tea'); assert.throws(() => other.items.change('itm_00000000000000000000', { title: 'x' })); server.net = 'up'; await again.flush(); await other.flush(); assert.equal(t.waiting.value, 0);
+});
+test('asking again is never lost: not while the last answer’s being put away, nor when the one on its way fails', async () => {
+  const db = memoryDb(), write = db.write; let putting = 0, slow: Promise<void> | null = null, free = () => {}; const held = () => new Promise<void>((r) => { free = r; });
+  db.write = async (w, clear) => { if (slow && w.some((x) => x.in === 'answers')) { putting++; await slow; } return write(w, clear); };
+  const { server, t } = await signed(core(), db), i = (await t.items.make(dinner).saved).id, l = t.route('items.list'), says = () => l.data.value?.items[0]?.title; l.use(); await until(says); await rest();
+  slow = held(); void l.refresh(); await until(() => putting === 1); server.there(i, { title: 'Supper' }); const first = l.refresh(); slow = null; free(); await first; assert.equal(says(), 'Supper');
+  // (the connection comes back as the one that was waiting for it gives up)
+  let asked = 0; server.refuse = (n) => n === 'items.list' && !asked++ ? new CallFailed('offline') : undefined; server.hold = held(); void l.refresh(); await rest(); server.there(i, { title: 'Tea' }); const next = l.refresh(); server.hold = null; free(); await next; assert.equal(says(), 'Tea'); assert.equal(l.error.value, null);
+});

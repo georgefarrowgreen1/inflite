@@ -1,0 +1,82 @@
+// Words and small workings for joining, signing in, connecting and what can get in. Pure.
+import type { AnswerOf } from '@inflite/contract';
+import { ago, count, dayAt, dayShort, listOf } from './words.ts';
+
+export type Invite = AnswerOf<'invite.look'>;
+export type Way = AnswerOf<'access.list'>['access'][number];
+export type Connection = AnswerOf<'connections.list'>['connections'][number];
+export type Rule = AnswerOf<'rules.list'>['rules'][number];
+
+/* ---- invitations ---- */
+/** The code in an invitation, from the whole link or on its own; null when there isn't one in it. */
+export function inviteCode(s: string): string | null { const t = s.trim(), code = t.includes('#') ? t.slice(t.lastIndexOf('#') + 1) : /[/:.]/.test(t) ? '' : t; return /^[\w-]{8,80}$/.test(code) ? code : null; }
+/** What someone joining will share, and that they can leave. */
+export function inviteSaid({ space, role }: Pick<Invite, 'space' | 'role'>): string {
+  const to = !space ? 'You’ll have a day of your own here. Nothing’s shared until you share it.' : `You’ll join ${space.name}, ${space.kind === 'household' ? 'a household space' : 'a group'}. You can leave at any time.`;
+  return role === 'guest' ? `${to} You’ll be a guest, so you’ll see what’s shared with you.` : to;
+}
+/** "a day", "3 days", "2 hours": how long is left. */
+export function left(until: string, now: number): string { const m = Math.max(1, Math.round((Date.parse(until) - now) / 60e3)); return m < 60 ? count(m, 'minute') : m < 2880 ? count(Math.round(m / 60), 'hour') : count(Math.round(m / 1440), 'day'); }
+
+/* ---- what can get in ---- */
+export type Kind = 'device' | 'app' | 'token' | 'connection' | 'hook' | 'send-key' | 'passkey' | 'old-passkey' | 'recovery' | 'trusted';
+export function kindOfWay(w: Pick<Way, 'id' | 'kind' | 'name' | 'detail'>): Kind {
+  if (w.id.startsWith('hook:')) return 'hook'; if (w.kind !== 'key') return w.kind; if (w.id.startsWith('connection:')) return 'send-key';
+  return w.detail?.startsWith('Passkey from') ? 'old-passkey' : w.detail === 'Passkey' ? 'passkey' : w.name === 'Recovery key' ? 'recovery' : 'trusted';
+}
+const GROUPS: { label: string; kinds: Kind[] }[] = [{ label: 'Devices', kinds: ['device'] }, { label: 'Apps', kinds: ['app'] }, { label: 'Tokens', kinds: ['token'] }, { label: 'Connections', kinds: ['connection', 'send-key', 'hook'] }, { label: 'Keys', kinds: ['passkey', 'old-passkey', 'recovery', 'trusted'] }];
+export const groupsOf = (all: Way[]) => GROUPS.flatMap(({ label, kinds }) => { const ways = all.filter((w) => kinds.includes(kindOfWay(w))); return ways.length ? [{ label, ways }] : []; });
+/** What ending each one is called, and what it means, before it's done. There's no way back from any of them. */
+export const ENDS: Record<Kind, { act: string; means: (name: string) => string }> = {
+  device: { act: 'Sign it out', means: () => 'It’s signed out at once, and what it keeps of yours is wiped the next time it’s opened.' },
+  app: { act: 'End its access', means: (n) => `${n} can’t read or change anything from now on. It can ask again.` },
+  token: { act: 'End it', means: () => 'Anything using this token stops working at once.' },
+  connection: { act: 'Disconnect', means: (n) => `InFlite stops reading ${n}, and what it brought here is deleted. Nothing’s deleted there.` },
+  'send-key': { act: 'Disconnect', means: (n) => `The key for ${n} stops working, and what it brought here is deleted.` },
+  hook: { act: 'Stop it', means: (n) => `${n} won’t be told when something changes.` },
+  passkey: { act: 'Remove it', means: () => 'It can’t sign you in any more. Remove it from the device or password manager that has it, too.' },
+  'old-passkey': { act: 'Remove it', means: () => 'It stops working here. It carries on working at the old address.' },
+  recovery: { act: 'Cancel it', means: () => 'The key you wrote down stops working. You can make another at any time.' },
+  trusted: { act: 'Remove them', means: (n) => `${n} can’t help you back in any more. They aren’t told.` },
+};
+/** "Used 5 min ago", "Since 3 December" */
+export function usedSaid(w: Pick<Way, 'used' | 'created' | 'here'>, now: number, zone: string): string { return w.here ? 'This device' : w.used ? `Used ${lower(ago(w.used, now, zone))}` : `Added ${lower(ago(w.created, now, zone))}`; }
+const lower = (s: string) => /^(Just|Yesterday|Today)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : /^\d\d:\d\d$/.test(s) ? `at ${s}` : /^\d+ [A-Z]/.test(s) ? `on ${s}` : s;
+
+/* ---- connections ---- */
+const NAMES: Record<string, string> = { event: 'events', task: 'to-dos', person: 'people', message: 'mail', activity: 'rides and training', document: 'files and notes', money: 'money', place: 'places', trip: 'trips' };
+const named = (all: string[]) => listOf(all.map((t) => NAMES[t] ?? t));
+/** What a connection may do, in a sentence each. */
+export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn'>): string[] {
+  return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
+}
+export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
+/** Under a connection's name in the list. */
+export function connectionSaid(c: Connection, now: number, zone: string): string {
+  switch (c.state) {
+    case 'off': return c.gives; case 'soon': return c.note ?? 'Not ready yet.'; case 'paused': return 'Paused'; case 'signed-out': return 'Needs you to sign in again'; case 'failing': return c.note ?? 'Isn’t answering. InFlite keeps trying.';
+    default: return c.lastSync ? `${c.signIn === 'key' ? 'Last sent' : 'Read'} ${lower(ago(c.lastSync, now, zone))}` : c.signIn === 'key' ? 'Waiting for the first one to be sent' : 'Reading for the first time';
+  }
+}
+/** What came of signing in to a service, from the address it sent them back to. */
+export function returned(q: Record<string, string>, all: Pick<Connection, 'id' | 'name'>[]): { ok: boolean; say: string; id: string } | null {
+  const id = q.on ?? q.not; if (!id) return null; const name = all.find((c) => c.id === id)?.name ?? 'That service';
+  if (q.on) return { ok: true, id, say: `${name} is connected. What it has will be here in a minute or two.` };
+  return { ok: false, id, say: q.why === 'no' ? `${name} wasn’t connected, because access wasn’t given. Connect it again if you meant to.` : q.why === 'late' ? `That took too long, so ${name} wasn’t connected. Start again.` : q.why === 'down' ? `${name} isn’t answering just now, so it wasn’t connected. Try again in a few minutes.` : `${name} didn’t agree to that, so it wasn’t connected. Try again.` };
+}
+
+/* ---- rules ---- */
+export const MODES: { value: Rule['mode']; label: string }[] = [{ value: 'do', label: 'Do it' }, { value: 'suggest', label: 'Suggest' }, { value: 'quiet', label: 'Quiet' }];
+const DOES: Record<Rule['mode'], string> = { do: 'It’s done for you, and you’re told, with a way back.', suggest: 'You’re asked first.', quiet: 'It never happens.' };
+const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
+  birthdays: { do: 'They’re shown on the day.', suggest: 'They’re shown on the day, and you’re offered a reminder two days before.', quiet: 'They aren’t shown in your day.' },
+  leave: { do: 'You’re shown when to leave.', suggest: 'You’re asked before it’s added.', quiet: 'You aren’t told when to leave.' },
+};
+/** What a rule does as it's set now. */
+export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>) => OWN[r.id]?.[r.mode] ?? DOES[r.mode];
+/** The first generation has a rule that does the same, and both would move the same ride. */
+export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || r.id !== 'ride-weather' ? null : r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off, so that a ride’s only moved once.' : 'The same rule in the InFlite you had before has been turned off, so that a ride’s only moved once.';
+
+/* ---- how long something lasts ---- */
+/** "Until tomorrow", "Until 3 December" */
+export const until = (at: string, now: number, zone: string) => `Until ${dayShort(dayAt(zone, at), dayAt(zone, now))}`;

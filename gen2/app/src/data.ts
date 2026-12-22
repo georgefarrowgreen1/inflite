@@ -16,6 +16,7 @@
 // CHANGE an item. It shows at once everywhere, works with no connection, and is sent when it can be.
 //   const c = items.make({ type: 'task', title, data: {} });       // c.id is there straight away
 //   items.change(id, { title });  items.change(id, { data: { done } });   // only what changed; null takes a field away
+//   items.change(id, patch, from)                                  // `from`: the item as the person was looking at it, when it may have moved on since
 //   items.remove(id);  items.undo(c);  items.undo(entry.id)        // a change you've just made, or one from the history
 //   did('Moved to Thursday', c)                                    // a receipt that passes, with Undo
 //   await c.saved                                                  // once InFlite has it, which may be days from now. Only wait
@@ -23,20 +24,21 @@
 //   `problems` is what only the person can settle, usually two devices that changed the same words. The shell shows it.
 //
 // EVERYTHING ELSE
+//   const { data, old } = await answer('day.get', { query });      // one read, outside a component; `old`: this device's copy
 //   await call('mail.send', { body });                             // any route, by name. Needs a connection. Throws CallFailed,
 //                                                                  // whose message can be shown as it is; e.code is the contract's
 //   await confirmThen(() => call('invite.make', { body }));        // for routes marked `fresh`: asks for the passkey if it has to
 //   refresh((name) => name.startsWith('mail.'))                    // ask again for what's on the screen, after a call that changed it
-//   await upload(file, { space, folder }, (done) => {})            // a file of any size; gives its item
+//   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size; gives its item. Waits out a lost connection
 //   addressOf('file.get', { params: { id } })                      // the address of a file, for a link or a picture
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
 //   Signing in, keys, sealed notes, the recovery key and notifications are in ./session.ts: import() it when it's needed.
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
-import { CallFailed, addressOf, caller, failed, keyOf, live, newId, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
+import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
 import { say } from '@inflite/ui';
-export { addressOf, CallFailed, failed, messages, newId, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
+export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
 /* ---- one store, with this browser's own database, locks and tabs ---- */
 const queues = new Map<string, Promise<unknown>>();
@@ -72,7 +74,7 @@ export const flush = shop.flush;
 
 /* ---- the stream ---- */
 const stream = live({
-  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: () => { void shop.catchUp(); },
+  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: () => { void shop.catchUp(); }, opened: () => shop.reached(true),
   wanted: () => state.peek() === 'in' && document.visibilityState === 'visible' && navigator.onLine !== false,
 });
 let hid = 0, rest: ReturnType<typeof setTimeout> | undefined;
@@ -103,6 +105,10 @@ export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: Ro
   const held = data === undefined && o.hold ? last.current : data;
   return { data: held, error: at?.error.value ?? null, waiting: !!at && held === undefined && at.waiting.value, stale: at ? at.stale.value || held !== data : false, at: at?.at.value ?? 0, refresh: at ? at.refresh : async () => {} };
 }
+/** One answer now, for something that isn't drawing it: checked with InFlite, or this device's own copy when there's no connection. */
+export async function answer<N extends RouteName>(name: N, ask: Ask<N>): Promise<{ data: AnswerOf<N>; old: boolean }> {
+  const at = shop.route(name, ask as Ask<N> & Extra); await at.refresh(); const data = at.data.peek(); if (data === undefined) throw at.error.peek() ?? new CallFailed('broken'); return { data, old: at.stale.peek() };
+}
 /** One item as it is on this device now: undefined while it's being looked for, null when it isn't there. */
 export function useItem(id: string | null): { item: Item | null | undefined; waiting: boolean } {
   const at = useMemo(() => id ? shop.item(id) : null, [id]); useEffect(() => at?.look(), [at]);
@@ -112,11 +118,16 @@ export function useItem(id: string | null): { item: Item | null | undefined; wai
 /* ---- changing ---- */
 export const items = {
   make: shop.items.make, change: shop.items.change, remove: shop.items.remove,
+  /** An item as it is at this moment, this device's own changes in it. Doesn't follow it: that's useItem. Undefined the first
+   *  time, for one that hasn't been on the screen: it's then on its way from this device's own copy. */
+  now: (id: string): Item | null | undefined => shop.item(id).item.peek(),
   /** Every item on this device that `want` wants: for finding something with no connection. */
   all: shop.items.all,
-  /** A change just made here, or an entry in the history. */
-  async undo(what: Change | string): Promise<void> {
-    try { if (typeof what === 'string') await shop.items.undoEntry(what); else await what.undo(); } catch (e) { say(failed(e).message); }
+  /** Brings this device's items up to date first. */
+  fetch: shop.pull,
+  /** A change just made here, or an entry in the history. Says why if it can't be; true when it has been, or will be once there's a connection. */
+  async undo(what: Change | string): Promise<boolean> {
+    try { if (typeof what === 'string') await shop.items.undoEntry(what); else await what.undo(); return true; } catch (e) { say(failed(e).message); return false; }
   },
 };
 /** Says what was done, with the way back. */
@@ -127,19 +138,23 @@ export async function confirmThen<T>(go: () => Promise<T>): Promise<T> {
   try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; await (await import('./session.ts')).confirm(); return go(); }
 }
 
-/** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1. */
-export async function upload(file: File, to: { space?: string; folder?: string } = {}, told: (done: number) => void = () => {}, signal?: AbortSignal): Promise<Item> {
-  const up = await call('file.start', { body: { name: file.name.slice(0, 255) || 'File', size: file.size, mime: file.type || 'application/octet-stream', ...to }, signal });
-  const etags: string[] = new Array(up.parts); let next = 0, sent = 0;
+/** Until there's a connection again, or a moment has passed in case nobody noticed there is. */
+const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
+  const was = online.peek(), end = () => { clearTimeout(t); stop(); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, was ? 3000 : 15e3), stop = online.subscribe((on) => { if (on && !was) end(); }); signal?.addEventListener('abort', end);
+});
+/** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
+ *  waiting for a connection: it stays where it was, and carries on by itself. */
+export async function upload(file: File, to: { space?: string; folder?: string } = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal): Promise<Item> {
+  let next = 0, sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
+  const send = async <T>(go: () => Promise<T>): Promise<T> => {
+    for (let tries = 0; ;) try { const r = await go(); if (paused) say(false); return r; }
+    catch (e) { const f = failed(e); if (signal?.aborted) throw e; if (f.code === 'offline') { say(true); await reconnected(signal); if (signal?.aborted) throw e; continue; } if (tries >= 4 || !['busy', 'slow_down', 'broken'].includes(f.code)) throw e; await new Promise((r) => setTimeout(r, (f.retry ?? 2 ** tries++) * 1000)); }
+  };
+  const up = await send(() => call('file.start', { body: { name: file.name.slice(0, 255) || 'File', size: file.size, mime: file.type || 'application/octet-stream', ...to }, signal })), etags: string[] = new Array(up.parts);
   const one = async () => {
-    while (next < up.parts) {
-      const n = next++, part = file.slice(n * up.part, (n + 1) * up.part);
-      for (let tries = 0; ; tries++) try { etags[n] = (await call('file.part', { params: { id: up.upload, n: n + 1 }, body: part, signal })).etag; break; }
-      catch (e) { const f = failed(e); if (signal?.aborted || tries >= 4 || !['offline', 'busy', 'slow_down', 'broken'].includes(f.code)) throw e; await new Promise((r) => setTimeout(r, (f.retry ?? 2 ** tries) * 1000)); }
-      sent += part.size; told(file.size ? sent / file.size : 1);
-    }
+    while (next < up.parts) { const n = next++, part = file.slice(n * up.part, (n + 1) * up.part); etags[n] = (await send(() => call('file.part', { params: { id: up.upload, n: n + 1 }, body: part, signal }))).etag; sent += part.size; say(); }
   };
   await Promise.all(Array.from({ length: Math.min(4, up.parts) }, one));
-  const { item } = await call('file.finish', { params: { id: up.upload }, body: { etags }, signal }); void shop.pull(); return item;
+  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags }, signal })); void shop.pull(); return item;
 }
 export type { Args };

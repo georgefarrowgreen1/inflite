@@ -1,7 +1,7 @@
 // The app itself. One page for every place in it, its files, and the few addresses other programs look for.
 import type { Env, World } from './env.ts';
 import { b64std } from './hash.ts';
-import { mailFrame, pagePolicy, policyOf } from './headers.ts';
+import { fitnessFrame, mailFrame, pagePolicy, policyOf } from './headers.ts';
 import { resourceInfo, resourcesOf } from './apps.ts';
 
 /** The first part of every address the app has. Anything else gets the same page, which says it isn't here, and a 404. */
@@ -49,6 +49,7 @@ export async function page(w: World, r: Request): Promise<Response> {
   if (r.method !== 'GET' && r.method !== 'HEAD') return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const known = wellKnown(w, path); if (known) return known;
   if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
+  if (path === '/frame/fitness') return fitnessFrame(w.own);
   if (path === '/index.html') return go(`${w.own}/`, 308);
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   if (path.length > 1 && path.endsWith('/')) return go(w.own + (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search, 308);

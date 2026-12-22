@@ -17,6 +17,12 @@ test('ending a sign-in closes its streams and its notifications, and no others',
   await w.t.ok(sys(w), 'live.end', { body: { access: ['ses_1'] } }); assert.deepEqual([one.closed, two.closed], [4001, null]); assert.deepEqual(one.said.at(-1), { t: 'signed-out' }); await tell(w, [{ space: 'acc_ada' }], [{ account: 'acc_ada', title: 'Hi', url: '/' }]); await w.pass(1000); assert.equal(one.said.length, 1); assert.deepEqual(w.out.map((o) => new URL(o.url).hostname), ['web.push.apple.com']);
   const late = await w.object('acc_ada').me.fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': 'acc_ada', 'x-access': 'ses_1' } })); assert.equal(late.status, 401, 'one that was already on its way'); await w.t.ok(sys(w), 'live.end', { body: {} }); assert.equal(two.closed, 4001);
 });
+test('ending the others leaves the one that asked its stream, its notifications, and a way back', async () => {
+  const w = await world(), here = w.socket('acc_ada', 'ses_1'), there = w.socket('acc_ada', 'ses_2'), a = await browser(), b = await browser('https://web.push.apple.com/xyz'); await w.t.ok(w.ada, 'push.on', { body: a.sub }); await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: b.sub });
+  await w.t.ok(sys(w), 'live.end', { body: { keep: 'ses_1' } }); assert.deepEqual([here.closed, there.closed], [null, 4001]); assert.deepEqual((await w.env.DB.prepare('SELECT access FROM devices').all<{ access: string }>()).results.map((r) => r.access), ['ses_1']);
+  await tell(w, [{ space: 'acc_ada', seq: 3 }]); assert.equal(here.said.at(-1)!.t, 'changed'); await w.t.ok(sys(w), 'live.end', { body: { access: ['ses_9'] } }); assert.equal(here.closed, null);
+  const back = (id: string) => w.object('acc_ada').me.fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': 'acc_ada', 'x-access': id } })); assert.equal((await back('ses_2')).status, 401); assert.notEqual(await back('ses_1').then((r) => r.status, () => 'opened'), 401);
+});
 test('a sign-in that ran out by itself stops being notified within a day or so', async () => {
   const w = await world({ identity: { 'access.list': () => signedIn('ses_2') } }), a = await browser(), b = await browser('https://web.push.apple.com/xyz');
   await w.t.ok(sys(w), 'live.sync'); await w.t.ok(w.ada, 'push.on', { body: a.sub }); await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: b.sub }); await w.pass(27 * HOUR); assert.deepEqual((await w.env.DB.prepare('SELECT access FROM devices').all<{ access: string }>()).results.map((r) => r.access), ['ses_2']);

@@ -1,6 +1,7 @@
 // What a change does to an item, worked out here as core works it out there; and putting two people's changes together,
 // field by field. Pure: no storage, no network.
 import type { Item, ItemPatch, NewItem } from '@inflite/contract';
+import { mergeHtml } from './words.ts';
 /** What's sent to change an item, without the version: the queue adds that when it's sent. */
 export type Patch = Omit<ItemPatch, 'version'>;
 type Data = Record<string, unknown>;
@@ -29,7 +30,7 @@ export function patched(i: Item, p: Patch, at = i.updated): Item {
   if (p.allDayUntil !== undefined) set('allDayUntil', p.allDayUntil);
   if (p.data) {
     const d = { ...dataOf(i) }; for (const [k, v] of Object.entries(p.data)) if (v === null || v === undefined) delete d[k]; else d[k] = v;
-    if (i.type === 'document' && p.data.sealed) { delete d.body; delete d.checks; n.sealed = true; }
+    if (i.type === 'document' && p.data.sealed) { delete d.body; delete d.checks; n.sealed = true; } else if (i.type === 'document' && p.data.sealed === null) n.sealed = false;
     n.data = d as never;
   }
   return n;
@@ -61,7 +62,7 @@ export interface Merged { patch: Patch; clashes: Clash[]; /** short fields both 
 const byId = (v: unknown): v is { id: string }[] => Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
 const plain = (v: unknown): v is (string | number)[] => Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number');
 /** Two lists changed apart: what either added is there, what either took away isn't, and what this device didn't touch is theirs. */
-function lists(base: unknown, mine: unknown, theirs: unknown): unknown[] | null {
+export function lists(base: unknown, mine: unknown, theirs: unknown): unknown[] | null {
   const b = base ?? [], m = mine ?? [], t = theirs ?? [];
   if (plain(b) && plain(m) && plain(t)) return [...t.filter((x) => m.includes(x) || !b.includes(x)), ...m.filter((x) => !b.includes(x) && !t.includes(x))];
   if (!byId(b) || !byId(m) || !byId(t)) return null;
@@ -77,6 +78,8 @@ export function merge(was: Item, p: Patch, now: Item): Merged {
   const out: Patch = {}, data: Data = {}, clashes: Clash[] = [], over: Clash[] = [], w = was as unknown as Data, n = now as unknown as Data;
   const one = (field: string, base: unknown, mine: unknown, theirs: unknown, put: (v: unknown) => void) => {
     if (same(mine, theirs)) return; if (same(base, theirs)) return put(mine);
+    // (different lines of one note go together; the same line is for them to settle)
+    if (field === 'body') { const both = mergeHtml(String(base ?? ''), String(mine ?? ''), String(theirs ?? '')); if (both !== null) { if (both !== theirs) put(both); return; } }
     if (WORDS.has(field)) { clashes.push({ field, mine, theirs }); return; }
     const both = Array.isArray(mine) || Array.isArray(theirs) ? lists(base, mine, theirs) : null;
     if (both) { if (!same(both, theirs)) put(both); return; }

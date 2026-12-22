@@ -2368,6 +2368,17 @@
        "type": "string",
        "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
       }
+     },
+     {
+      "name": "chat",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "yes"
+       ]
+      }
      }
     ],
     "responses": {
@@ -2403,6 +2414,10 @@
             "box",
             "sign"
            ]
+          },
+          "chat": {
+           "type": "string",
+           "maxLength": 80
           }
          },
          "required": [
@@ -4276,6 +4291,17 @@
        "type": "string",
        "maxLength": 100
       }
+     },
+     {
+      "name": "friends",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "new"
+       ]
+      }
      }
     ],
     "responses": {
@@ -4741,6 +4767,10 @@
              "title": {
               "type": "string",
               "maxLength": 500
+             },
+             "kind": {
+              "type": "string",
+              "maxLength": 20
              },
              "detail": {
               "type": "string",
@@ -6180,6 +6210,44 @@
        "type": "string",
        "maxLength": 100
       }
+     },
+     {
+      "name": "day",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      }
+     },
+     {
+      "name": "temp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "c",
+       "type": "string",
+       "enum": [
+        "c",
+        "f"
+       ]
+      }
+     },
+     {
+      "name": "speed",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "kmh",
+       "type": "string",
+       "enum": [
+        "kmh",
+        "mph",
+        "ms",
+        "kn"
+       ]
+      }
      }
     ],
     "responses": {
@@ -6237,6 +6305,30 @@
             },
             "label": {
              "type": "string"
+            },
+            "gust": {
+             "type": "number"
+            },
+            "dir": {
+             "type": "number"
+            },
+            "humidity": {
+             "type": "number"
+            },
+            "dew": {
+             "type": "number"
+            },
+            "pressure": {
+             "type": "number"
+            },
+            "trend": {
+             "type": "number"
+            },
+            "visibility": {
+             "type": "number"
+            },
+            "uv": {
+             "type": "number"
             }
            },
            "required": [
@@ -6251,6 +6343,34 @@
            "type": "array",
            "items": {
             "$ref": "#/components/schemas/Hour"
+           }
+          },
+          "soon": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "time": {
+              "type": "string"
+             },
+             "mm": {
+              "type": "number"
+             },
+             "snow": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "at",
+             "time",
+             "mm"
+            ]
            }
           },
           "days": {
@@ -6303,6 +6423,63 @@
              },
              "say": {
               "type": "string"
+             },
+             "gust": {
+              "type": "number"
+             },
+             "dir": {
+              "type": "number"
+             },
+             "uv": {
+              "type": "number"
+             },
+             "sun": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "sure": {
+              "type": "object",
+              "properties": {
+               "level": {
+                "type": "string",
+                "enum": [
+                 "high",
+                 "medium",
+                 "low"
+                ]
+               },
+               "models": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "wet": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "high": {
+                "type": "array",
+                "prefixItems": [
+                 {
+                  "type": "number"
+                 },
+                 {
+                  "type": "number"
+                 }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+               }
+              },
+              "required": [
+               "level",
+               "models",
+               "wet",
+               "high"
+              ]
              }
             },
             "required": [
@@ -6313,6 +6490,119 @@
              "wind",
              "sky",
              "say"
+            ]
+           }
+          },
+          "air": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "index": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "fine": {
+               "type": "number"
+              },
+              "pollen": {
+               "anyOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "kind": {
+                   "type": "string"
+                  },
+                  "level": {
+                   "type": "string",
+                   "enum": [
+                    "low",
+                    "moderate",
+                    "high",
+                    "very high"
+                   ]
+                  }
+                 },
+                 "required": [
+                  "kind",
+                  "level"
+                 ]
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              }
+             },
+             "required": [
+              "index",
+              "pollen"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "sea": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "km": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "temp": {
+               "type": "number"
+              },
+              "wave": {
+               "type": "number"
+              },
+              "tides": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                 },
+                 "high": {
+                  "type": "boolean"
+                 }
+                },
+                "required": [
+                 "at",
+                 "high"
+                ]
+               }
+              }
+             },
+             "required": [
+              "km",
+              "tides"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "missing": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "air",
+             "sea",
+             "models"
             ]
            }
           },
@@ -6344,18 +6634,34 @@
              },
              "text": {
               "type": "string"
+             },
+             "issuer": {
+              "type": "string"
+             },
+             "area": {
+              "type": "string"
+             },
+             "advice": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string",
+              "format": "uri"
              }
             },
             "required": [
              "title",
              "level",
              "from",
-             "to",
              "text"
             ]
            }
           },
           "checked": {
+           "default": true,
+           "type": "boolean"
+          },
+          "covered": {
            "default": true,
            "type": "boolean"
           },
@@ -6376,9 +6682,14 @@
           "say",
           "now",
           "hours",
+          "soon",
           "days",
+          "air",
+          "sea",
+          "missing",
           "warnings",
           "checked",
+          "covered",
           "updated",
           "credit"
          ]
@@ -6402,6 +6713,123 @@
      }
     ],
     "x-limit": 60
+   }
+  },
+  "/v2/weather/saved": {
+   "get": {
+    "operationId": "weather.places",
+    "summary": "Your saved places, and how it is at each now",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "places": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "label": {
+              "type": "string"
+             },
+             "lat": {
+              "type": "number"
+             },
+             "lon": {
+              "type": "number"
+             },
+             "home": {
+              "type": "boolean"
+             },
+             "now": {
+              "anyOf": [
+               {
+                "type": "object",
+                "properties": {
+                 "temp": {
+                  "type": "number"
+                 },
+                 "sky": {
+                  "type": "string",
+                  "enum": [
+                   "sun",
+                   "moon",
+                   "cloud",
+                   "part",
+                   "rain",
+                   "snow",
+                   "storm",
+                   "fog"
+                  ]
+                 },
+                 "label": {
+                  "type": "string"
+                 },
+                 "high": {
+                  "type": "number"
+                 },
+                 "low": {
+                  "type": "number"
+                 }
+                },
+                "required": [
+                 "temp",
+                 "sky",
+                 "label",
+                 "high",
+                 "low"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             }
+            },
+            "required": [
+             "label",
+             "lat",
+             "lon",
+             "now"
+            ]
+           }
+          }
+         },
+         "required": [
+          "places"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "weather:read"
+      ]
+     }
+    ]
    }
   },
   "/v2/weather/places": {
@@ -6586,13 +7014,111 @@
             "climb",
             "load"
            ]
+          },
+          "weeks": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "from": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+             },
+             "minutes": {
+              "type": "number"
+             },
+             "distance": {
+              "type": "number"
+             },
+             "climb": {
+              "type": "number"
+             },
+             "load": {
+              "type": "number"
+             },
+             "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "from",
+             "minutes",
+             "distance",
+             "climb",
+             "load",
+             "count"
+            ]
+           }
+          },
+          "form": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "fitness": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "fatigue": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "form": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "on": {
+               "type": "string",
+               "format": "date",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "before": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "said": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "of": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "fitness",
+              "fatigue",
+              "form",
+              "on",
+              "before",
+              "said",
+              "of"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
           }
          },
          "required": [
           "from",
           "plan",
           "days",
-          "totals"
+          "totals",
+          "weeks",
+          "form"
          ]
         }
        }
@@ -6814,6 +7340,10 @@
                    "number",
                    "null"
                   ]
+                 },
+                 "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
                  }
                 },
                 "required": [
@@ -6877,6 +7407,61 @@
             "out",
             "currency"
            ]
+          },
+          "kept": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Item"
+           }
+          },
+          "owing": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Item"
+           }
+          },
+          "pay": {
+           "default": {},
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {
+            "$ref": "#/components/schemas/Action"
+           }
+          },
+          "months": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "month": {
+              "type": "string"
+             },
+             "currency": {
+              "type": "string"
+             },
+             "in": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "out": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "month",
+             "currency",
+             "in",
+             "out"
+            ]
+           }
           }
          },
          "required": [
@@ -6885,7 +7470,11 @@
           "payments",
           "accounts",
           "investments",
-          "month"
+          "month",
+          "kept",
+          "owing",
+          "pay",
+          "months"
          ]
         }
        }
@@ -7035,6 +7624,10 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "journal": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
          },
          "required": [
@@ -7100,6 +7693,15 @@
      },
      {
       "name": "person",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 320
+      }
+     },
+     {
+      "name": "mailbox",
       "in": "query",
       "required": false,
       "schema": {
@@ -7603,6 +8205,14 @@
          "reply": {
           "type": "string",
           "maxLength": 200
+         },
+         "quote": {
+          "type": "string",
+          "enum": [
+           "none",
+           "reply",
+           "forward"
+          ]
          },
          "files": {
           "default": [],
@@ -9446,6 +10056,15 @@
      "gust": {
       "type": "number"
      },
+     "dir": {
+      "type": "number"
+     },
+     "feels": {
+      "type": "number"
+     },
+     "uv": {
+      "type": "number"
+     },
      "sky": {
       "type": "string",
       "enum": [
@@ -10513,6 +11132,17 @@
          "climb": {
           "type": "number"
          },
+         "line": {
+          "type": "string",
+          "maxLength": 200000
+         },
+         "heights": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
          "outside": {
           "type": "string",
           "maxLength": 500
@@ -11026,9 +11656,55 @@
           "type": "string",
           "maxLength": 20
          },
+         "cost": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
          "category": {
           "type": "string",
           "maxLength": 60
+         },
+         "split": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "owed": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "who": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "to": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 9007199254740991
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+           },
+           "required": [
+            "who",
+            "to",
+            "amount",
+            "on"
+           ]
+          }
          }
         },
         "required": [
@@ -11378,6 +12054,10 @@
      "title": {
       "type": "string",
       "maxLength": 500
+     },
+     "kind": {
+      "type": "string",
+      "maxLength": 20
      },
      "detail": {
       "type": "string",
@@ -12100,6 +12780,17 @@
          "climb": {
           "type": "number"
          },
+         "line": {
+          "type": "string",
+          "maxLength": 200000
+         },
+         "heights": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
          "outside": {
           "type": "string",
           "maxLength": 500
@@ -12475,9 +13166,55 @@
           "type": "string",
           "maxLength": 20
          },
+         "cost": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
          "category": {
           "type": "string",
           "maxLength": 60
+         },
+         "split": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "owed": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "who": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "to": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 9007199254740991
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+           },
+           "required": [
+            "who",
+            "to",
+            "amount",
+            "on"
+           ]
+          }
          }
         },
         "required": [
@@ -13803,6 +14540,17 @@
          "climb": {
           "type": "number"
          },
+         "line": {
+          "type": "string",
+          "maxLength": 200000
+         },
+         "heights": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "number"
+          }
+         },
          "outside": {
           "type": "string",
           "maxLength": 500
@@ -14187,9 +14935,55 @@
           "type": "string",
           "maxLength": 20
          },
+         "cost": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
          "category": {
           "type": "string",
           "maxLength": 60
+         },
+         "split": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "owed": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "who": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "to": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 9007199254740991
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+           },
+           "required": [
+            "who",
+            "to",
+            "amount",
+            "on"
+           ]
+          }
          }
         },
         "required": [
@@ -14563,6 +15357,9 @@
         "item": {
          "type": "string",
          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+        },
+        "ref": {
+         "type": "string"
         }
        },
        "required": [
@@ -14737,6 +15534,14 @@
      },
      "reply": {
       "type": "string"
+     },
+     "quote": {
+      "type": "string",
+      "enum": [
+       "none",
+       "reply",
+       "forward"
+      ]
      }
     },
     "required": [
@@ -14807,6 +15612,14 @@
      "reply": {
       "type": "string",
       "maxLength": 200
+     },
+     "quote": {
+      "type": "string",
+      "enum": [
+       "none",
+       "reply",
+       "forward"
+      ]
      },
      "files": {
       "default": [],

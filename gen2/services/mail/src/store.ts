@@ -65,7 +65,7 @@ export function wanted(account: string, q: string): string | null {
   const all = q.replace(/["\0]/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 8);
   return all.length ? [`who : "${account}"`, ...all.map((w) => `{people subject body} : "${w.slice(0, 100)}" *`)].join(' AND ') : null;
 }
-export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean }
+export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean; /** only this one of theirs */ mailbox?: string }
 export interface Page { rows: { sort: number; row: MailRow }[]; more: boolean }
 export async function listed(env: Env, account: string, own: Own[], o: Ask): Promise<Page> {
   const many = several(own, o.also), v: unknown[] = [account], use = (x: unknown) => { v.push(x); return `?${v.length}`; }, where = ['t.account = ?1'], now = Date.now();
@@ -78,6 +78,7 @@ export async function listed(env: Env, account: string, own: Own[], o: Ask): Pro
     const p = lower(o.person), m = wanted(account, p); if (!m) return { rows: [], more: false };
     where.push(`t.id IN (SELECT m.thread FROM words JOIN messages m ON m.account = ?1 AND m.id = words.id WHERE words MATCH ${use(m)} AND instr(m.people, ${use(` ${p} `)}) > 0)`);
   }
+  if (o.mailbox) where.push(`EXISTS (SELECT 1 FROM messages b WHERE b.account = ?1 AND b.thread = t.id AND b.mailbox = ${use(o.mailbox)})`);
   if (everywhere) where.push("t.box NOT IN ('spam', 'bin')");
   else if (o.box === 'inbox') where.push(`t.box = 'inbox' AND (t.later IS NULL OR t.later <= ${use(now)})`);
   else if (o.box === 'later') { where.push(`t.later > ${use(now)} AND t.box NOT IN ('spam', 'bin')`); time = 't.later'; up = true; }
@@ -89,7 +90,7 @@ export async function listed(env: Env, account: string, own: Own[], o: Ask): Pro
 }
 async function drafts(env: Env, account: string, o: Ask): Promise<Page> {
   const words = o.q ? o.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8) : [], v: unknown[] = [account], use = (x: unknown) => { v.push(x); return `?${v.length}`; };
-  const where = ["m.account = ?1 AND m.state = 'draft'", ...words.map((w) => `instr(lower(m.subject || ' ' || m.preview || ' ' || m.to_json), ${use(w)}) > 0`), ...(o.person ? [`instr(m.people, ${use(` ${lower(o.person)} `)}) > 0`] : [])];
+  const where = ["m.account = ?1 AND m.state = 'draft'", ...words.map((w) => `instr(lower(m.subject || ' ' || m.preview || ' ' || m.to_json), ${use(w)}) > 0`), ...(o.person ? [`instr(m.people, ${use(` ${lower(o.person)} `)}) > 0`] : []), ...(o.mailbox ? [`m.mailbox = ${use(o.mailbox)}`] : [])];
   if (o.after) { const a = use(o.after[0]), b = use(o.after[1]); where.push(`(m.at < ${a} OR (m.at = ${a} AND m.id < ${b}))`); }
   const { results } = await env.DB.prepare(`SELECT m.* FROM messages m WHERE ${where.join(' AND ')} ORDER BY m.at DESC, m.id DESC LIMIT ${use(o.limit + 1)}`).bind(...v).all<Row>();
   return { more: results.length > o.limit, rows: results.slice(0, o.limit).map((m) => ({ sort: m.at, row: draftRow(m) })) };
@@ -103,9 +104,11 @@ export async function oneRow(env: Env, account: string, id: string, own: Own[], 
 
 /* ---- one conversation ---- */
 const PAGE = 40, HEAVY = 6_000_000, PICTURE = 1.5 * MB, PICTURES = 4 * MB, SHOWN = /^image\/(png|jpeg|jpg|gif|webp|avif|bmp)$/;
+/** What it passed on is part of what was sent: it's shown whole. */
+const passed = (w: Awaited<ReturnType<typeof bodyOf>>['written']) => w?.quote === 'forward';
 /** One message as it's shown. `room` is what's left for pictures in this answer. */
 export async function shown(env: Env, m: Row, files: FileRow[], images: boolean, room = { left: PICTURES }): Promise<MailMessage> {
-  const b = await bodyOf(env, m), mine = m.state !== 'received', html = mine ? b.written?.html ?? (b.written ? '' : b.html) : b.html, pictures = new Map<string, string>();
+  const b = await bodyOf(env, m), mine = m.state !== 'received', html = mine && !(m.state === 'sent' && passed(b.written)) ? b.written?.html ?? (b.written ? '' : b.html) : b.html, pictures = new Map<string, string>();
   if (/\bcid:/i.test(html)) for (const f of files) {
     if (!f.cid || !SHOWN.test(f.mime) || f.size > PICTURE || f.size > room.left) continue; const got = await env.MAIL.get(f.key); if (!got) continue;
     room.left -= f.size; pictures.set(f.cid, `data:${f.mime.replace('/jpg', '/jpeg')};base64,${plain64(new Uint8Array(await got.arrayBuffer()))}`);
@@ -115,7 +118,7 @@ export async function shown(env: Env, m: Row, files: FileRow[], images: boolean,
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
     html: safe?.html || null, text: text.trim() ? text : html ? htmlToText(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
-    state: m.state, ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}),
+    state: m.state, ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
   };
 }
 const plain64 = (b: Uint8Array) => { const s = b64u(b).replaceAll('-', '+').replaceAll('_', '/'); return s + '='.repeat((4 - s.length % 4) % 4); };

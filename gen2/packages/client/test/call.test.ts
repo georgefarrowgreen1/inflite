@@ -20,6 +20,10 @@ test('an error keeps what came with it, and one that isn’t ours never shows it
   await assert.rejects(answers(new Response('<h1>Sign in to the wifi</h1>')).call('me.get'), (e: CallFailed) => e.code === 'offline');
 });
 test('ids are the contract’s, and don’t meet', () => { assert.match(newId('event'), /^[a-z]+_[0-9a-hjkmnp-tv-z]{20}$/); assert.equal(new Set(Array.from({ length: 500 }, () => newId('event'))).size, 500); });
+test('an open stream means InFlite can be reached, even the first time', () => {
+  const w: { onopen?: () => void; close(): void } = { close() {} }, said: string[] = [], l = live({ open: () => w as never, heard() {}, catchUp: () => { said.push('catch up'); }, opened: () => { said.push('open'); }, wanted: () => true });
+  l.start(); w.onopen!(); assert.deepEqual(said, ['open']); l.stop();
+});
 test('the stream says what changed, and catches up after a gap', async (t) => {
   t.mock.method(Math, 'random', () => 0); const made: { onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: () => void; close(): void; send(): void; readyState: number }[] = [], heard: unknown[] = []; let caught = 0, wanted = true;
   const l = live({ open: () => { const w = { close() {}, send() {}, readyState: 1 }; made.push(w); return w as never; }, heard: (n) => { heard.push(n); }, catchUp: () => { caught++; }, wanted: () => wanted });

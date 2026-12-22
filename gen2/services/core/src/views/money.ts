@@ -5,7 +5,7 @@ import { gen1Json, iso, newId, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said } from '../journal.ts';
 import { Stale, change, commit, journalled, settled, toItem, visible, type Row, type Write } from '../store.ts';
-import { current, paidPatch } from './day.ts';
+import { current, paidPatch, payAction, payable } from './day.ts';
 import { clip, count, money } from './say.ts';
 import { payeeKey, readStatement, type Payment } from './statement.ts';
 import { addDays, dayAt, daysFrom, instantOn, monthOf, nextDay, shortOf, zoneOr } from './when.ts';
@@ -26,10 +26,12 @@ async function markets(env: Env, actor: Actor): Promise<Held | null> {
   }
   return out.length ? { value, currency: 'GBP', change, holdings: out.sort((a, b) => (b.value ?? -1) - (a.value ?? -1)), priced: time ? iso(time * 1000) : null, credit: CREDIT } : null;
 }
-/** What connectors have said is held, for someone Markets doesn't know or while it isn't answering. */
-function held(items: Cash[]): Held | null {
-  if (!items.length) return null; const by = new Map<string, number>(); for (const i of items) by.set(i.data.currency, (by.get(i.data.currency) ?? 0) + Math.abs(i.data.amount)); const currency = [...by].sort((a, b) => b[1] - a[1])[0]![0], mine = items.filter((i) => i.data.currency === currency);
-  return { value: mine.reduce((n, i) => n + i.data.amount, 0), currency, change: 0, holdings: items.map((i) => ({ name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, value: i.data.currency === currency ? i.data.amount : null, change: null })), priced: items.map((i) => i.updated).sort()[0]!, credit: 'As your connections last gave it.' };
+/** When what's written on one was true: the day it was given for, or when it was last written. */
+const asOf = (i: Cash, zone: string) => i.allDay ? iso(instantOn(zone, i.allDay, '12:00')) : i.updated;
+/** What connectors have said is held, or someone wrote down, for someone Markets doesn't know or while it isn't answering. */
+function held(items: Cash[], zone: string): Held | null {
+  if (!items.length) return null; const live = items.some((i) => i.source !== 'inflite'), mineToo = items.some((i) => i.source === 'inflite'), by = new Map<string, number>(); for (const i of items) by.set(i.data.currency, (by.get(i.data.currency) ?? 0) + Math.abs(i.data.amount)); const currency = [...by].sort((a, b) => b[1] - a[1])[0]![0], mine = items.filter((i) => i.data.currency === currency);
+  return { value: mine.reduce((n, i) => n + i.data.amount, 0), currency, change: 0, holdings: items.map((i) => ({ name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, value: i.data.currency === currency ? i.data.amount : null, change: null, id: i.id })), priced: items.map((i) => asOf(i, zone)).sort()[0]!, credit: live ? mineToo ? 'As your connections last gave it, and as you wrote it down.' : 'As your connections last gave it.' : 'As you last wrote it down.' };
 }
 
 /* ---- statements ---- */
@@ -70,18 +72,23 @@ const blank = (c: Ctx): Omit<Row, 'id' | 'title' | 'ref' | 'data' | 'all_day'> =
 
 export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import'> = {
   async 'money.get'(c) {
-    const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), month = monthOf(today), spaces = JSON.stringify(await visible(db, c.actor));
+    const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), month = monthOf(today), year = monthOf(addDays(month.from, -335)).from, spaces = JSON.stringify(await visible(db, c.actor));
     const ask = async (where: string, ...v: (string | number)[]) => (await db.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND ${where}`).bind(spaces, ...v).all<Row>()).results.map((r) => ({ r, i: toItem(r, c.actor) as Cash }));
-    const [bills, paid, sums, rest, live] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
+    const [bills, paid, sums, rest, live, months, may] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
       db.prepare("SELECT json_extract(data, '$.currency') AS currency, count(*) AS n, sum(CASE WHEN json_extract(data, '$.amount') > 0 THEN json_extract(data, '$.amount') ELSE 0 END) AS got, sum(CASE WHEN json_extract(data, '$.amount') < 0 THEN -json_extract(data, '$.amount') ELSE 0 END) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1 ORDER BY n DESC").bind(spaces, month.from, month.to).all<{ currency: string; n: number; got: number; went: number }>(),
-      ask("json_extract(data, '$.kind') IN ('holding', 'account') ORDER BY title, id"), markets(c.env, c.actor)]);
+      ask("json_extract(data, '$.kind') IN ('holding', 'account') ORDER BY title, id"), markets(c.env, c.actor),
+      db.prepare("SELECT substr(all_day, 1, 7) AS month, json_extract(data, '$.currency') AS currency, sum(max(json_extract(data, '$.amount'), 0)) AS got, sum(max(-json_extract(data, '$.amount'), 0)) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1, 2 ORDER BY 1, 2").bind(spaces, year, month.to).all<{ month: string; currency: string; got: number; went: number }>(),
+      db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>()]);
     const next = (r: Row, d: ItemData['money']) => d.due ? current(d.due, d.repeat, d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, shortOf(r)) : d.paid ? null : '9999';
+    const edit = new Set([c.actor.account, ...may.results.map((x) => x.space)]), pay: Money['pay'] = {};
+    for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r)); }
     const line = (kind: string) => bills.filter((x) => x.i.data.kind === kind).flatMap(({ r, i }) => { let on = next(r, i.data); if (kind === 'subscription' && on && i.data.repeat && i.data.due && on < today) on = nextDay(i.data.repeat, i.data.due, addDays(today, -1), shortOf(r)); return on ? [{ on, i: on === '9999' ? i : { ...i, data: { ...i.data, due: on } } }] : []; }).sort((a, b) => a.on < b.on ? -1 : a.on > b.on ? 1 : a.i.title < b.i.title ? -1 : 1).map((x) => x.i);
-    const main = sums.results[0], others = rest.filter(({ r, i }) => i.data.kind === 'holding' && !(live && r.source === 'gen1-markets')).map((x) => x.i), more = held(live ? others.filter((i) => i.data.currency === 'GBP') : others);
+    const main = sums.results[0], others = rest.filter(({ r, i }) => i.data.kind === 'holding' && !(live && r.source === 'gen1-markets')).map((x) => x.i), more = held(live ? others.filter((i) => i.data.currency === 'GBP') : others, zone);
     return {
       due: line('bill'), subscriptions: line('subscription'), payments: paid.map((x) => x.i),
-      accounts: rest.filter((x) => x.i.data.kind === 'account').map(({ i }) => ({ name: i.data.account && i.data.account !== i.title ? `${i.title}, ${i.data.account}` : i.title, balance: i.data.amount, currency: i.data.currency, asOf: i.allDay ? iso(instantOn(zone, i.allDay, '12:00')) : i.updated })),
+      accounts: rest.filter((x) => x.i.data.kind === 'account').map(({ i }) => ({ name: i.data.account && i.data.account !== i.title ? `${i.title}, ${i.data.account}` : i.title, balance: i.data.amount, currency: i.data.currency, asOf: asOf(i, zone) })),
       investments: live && more ? { ...live, value: live.value + more.value, holdings: [...live.holdings, ...more.holdings] } : live ?? more, month: { in: main?.got ?? 0, out: main?.went ?? 0, currency: main?.currency ?? 'GBP' },
+      kept: rest.map((x) => x.i), owing: bills.filter((x) => x.i.data.owed?.length).map((x) => x.i), pay, months: months.results.map((m) => ({ month: m.month, currency: m.currency, in: m.got, out: m.went })),
     };
   },
   async 'money.import'(c) {
@@ -89,15 +96,15 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
     const days = s.rows.map((r) => r.date).sort(), first = days[0]!, last = days[days.length - 1]!;
     // (one that was removed here is still known, so sending the file again doesn't bring it back)
     const refs = (await db.prepare("SELECT ref FROM items WHERE owner = ?1 AND source = 'statement' AND ref >= ?2 AND ref < ?3").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<{ ref: string }>()).results.map((r) => r.ref), fresh = freshOf(s.rows, refs, account);
-    const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND i.readonly = 0 AND i.type = 'money' AND json_extract(i.data, '$.kind') = 'bill' AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>();
+    const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND (i.readonly = 0 OR json_extract(i.data, '$.repeat') IS NULL) AND i.type = 'money' AND json_extract(i.data, '$.kind') = 'bill' AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>();
     const paid = settles(open.map((row) => ({ row, item: toItem(row, c.actor) as Cash })), s.rows, new Set(fresh.map((x) => x.p)), zone);
-    const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount })), matched: paid.length, skipped: s.skipped }; if (!c.body.save) return answer;
+    const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount })), matched: paid.length, skipped: s.skipped }; if (!c.body.save) return answer; const entry = said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name);
     const writes = fresh.map(({ p, ref }): Write => ({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: p.payee || 'Payment', ref, all_day: p.date, data: JSON.stringify({ kind: p.amount < 0 ? 'payment' : 'income', amount: p.amount, currency: p.currency, account: name, ...(p.payee ? { payee: clip(p.payee, 200) } : {}), ...(p.category ? { category: clip(p.category, 60) } : {}) } satisfies ItemData['money']) }) }));
     if (s.balance) {
       const ref = `${account}|balance`, was = await db.prepare("SELECT * FROM items WHERE owner = ?1 AND source = 'statement' AND ref = ?2").bind(c.actor.account, ref).first<Row>(), data = JSON.stringify({ kind: 'account', amount: s.balance.amount, currency: s.balance.currency } satisfies ItemData['money']), day = s.balance.day <= today ? s.balance.day : today;
       if (!was) writes.push({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: name, ref, all_day: day, data }) }); else if (was.deleted === null && (was.all_day ?? '') <= day && was.data !== data) writes.push({ was, now: settled({ ...was, all_day: day, data, version: was.version + 1, updated: +c.now }) });
     }
-    const told = fresh.length ? journalled(db, [{ ...said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name), after: JSON.stringify({ type: 'money' }) }]) : [];
+    const told = fresh.length ? journalled(db, [{ ...entry, after: JSON.stringify({ type: 'money' }) }]) : [];
     try { for (let i = 0; i < writes.length; i += LOT) { const lot = writes.slice(i, i + LOT); await commit(db, lot, i ? [] : told); c.touch(c.actor.account, 'items', lot[lot.length - 1]!.now.seq); } }
     catch (e) { if (e instanceof Stale) throw new Refused('busy', 'That statement is being read somewhere else too. Try again in a moment.'); throw e; }
     for (const { row, due, p } of paid) {
@@ -105,6 +112,6 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
       // (someone changed the bill in the meantime: their change stands, and the payment is here either way)
       catch (e) { if (!(e instanceof Refused) || !['changed_elsewhere', 'not_found', 'not_allowed', 'cannot'].includes(e.code)) throw e; answer.matched--; }
     }
-    return answer;
+    return fresh.length ? { ...answer, journal: entry.id } : answer;
   },
 };

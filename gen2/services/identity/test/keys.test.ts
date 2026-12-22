@@ -45,6 +45,12 @@ test('locked copies: one recovery key at a time, five trusted people, and only o
   const friends = await Promise.all(Array.from({ length: 6 }, (_, i) => join(w, `Friend ${i}`))), r = []; for (const f of friends) r.push(await put(await wrapTo(p.ak, 1, 'trusted', f.id, (await w.t.ok(a, 'keys.of', { params: { account: f.id } })).keys.box))); assert.deepEqual(r.map(codeOf), ['fine', 'fine', 'fine', 'fine', 'fine', 'cannot']);
   assert.ok(r[0]!.ok && r[0]!.tell!.some((t) => t.account === friends[0]!.id && /Maya chose you/.test(t.title))); assert.equal(codeOf(await put(await wrapTo(p.ak, 1, 'trusted', friends[0]!.id, friends[0]!.keys.keys.box))), 'fine', 'the same person again takes their old place'); assert.equal((await w.t.ok(a, 'me.get')).has.trusted, 5);
 });
+test('the name someone goes by in Chat is asked for when it’s wanted, for someone who joined here and someone who came across', async () => {
+  const w = world(), a = await who(w, await join(w)), tom = await join(w, 'Tom'), of = (account: string, chat?: 'yes') => w.t.ok(a, 'keys.of', { params: { account }, query: chat ? { chat } : {} });
+  assert.equal((await of(tom.id)).chat, undefined); assert.ok((await of(tom.id, 'yes')).chat);
+  const on = new Authenticator(), g = w.gen1.add({ name: 'Ada', authAt: Date.now() }), id = await w.gen1.passkey(g, on), ada = await who(w, await carryOn(w, g)), ak = newAccountKey(), k = await newKeys(ak, 1); await w.t.ok(ada, 'keys.start', { body: { keys: k.keys, sealed: k.sealed, wraps: [await wrapPasskey(ak, 1, id, await on.prf(id))] } });
+  assert.equal((await of(ada.account, 'yes')).chat, 'maya'); w.gen1.down = true; assert.equal((await of(tom.id)).chat, undefined, 'and not at all when it isn’t'); assert.equal(await refused(w.t.call(a, 'keys.of', { params: { account: tom.id }, query: { chat: 'yes' } })), 'source_down');
+});
 
 /* ---- getting back in ---- */
 async function finish(w: World, id: string, secret: string, sign: CryptoKeyPair, ak: Uint8Array, o: { on?: Authenticator } = {}) {

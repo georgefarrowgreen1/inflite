@@ -98,6 +98,11 @@ test('the same thing from two calendars is one line', async () => {
   const env = envWith(); await add(env, ada, event('Dentist', T, '09:30', '10:00'), { source: 'google', ref: 'g1', chip: 'Work' }); await add(env, ada, event('dentist ', T, '09:30', '10:00', { location: 'High Street' }), { source: 'icloud', ref: 'i1' }); await addAll(env, ada, [event('Walk', T, '11:00'), event('Walk', T, '11:00')]);
   assert.deepEqual(await lines(env), ['09:30 / dentist / High Street / iCloud', '11:00 / Walk', '11:00 / Walk']);
 });
+test('nothing on a line is said twice: where it’s from, or when to leave', async () => {
+  const env = envWith(), table = await add(env, ada, event('Table at The Mill', T, '13:00', '14:00', { location: 'Mill Lane' }), { source: 'mail', ref: 'm1', chip: 'From your mail' }), choir = await add(env, ada, event('Choir', T, '19:30', '21:00'));
+  await alter(env, ada, table.id, { version: 1, data: { notes: 'For two' } }, { by: 'rule', title: 'From your mail' }); await alter(env, ada, choir.id, { version: 1, data: { leave: at(T, '19:05') } }, { by: 'rule', title: 'Set off at 19:05', text: 'It’s about 25 min from home.' });
+  assert.deepEqual(await lines(env), ['13:00 / Table at The Mill / Mill Lane / From your mail / [Undo]', '19:30 / Choir / Set off at 19:05. It’s about 25 min from home. / [Undo]']);
+});
 test('only what someone may see: not another person’s day, nor a space they’ve left', async () => {
   const env = envWith(); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'view']]); await add(env, ada, event('Secret', T, '10:00')); await add(env, ada, { ...event('Shared', T, '11:00'), space: 'spc_home' }); await add(env, ada, { type: 'task', title: 'Shared job', space: 'spc_home', data: {} });
   assert.deepEqual(await lines(env, maya), ['11:00 / Shared / Ada added this / Home calendar', 'to-do / Shared job / Ada added this / Home'], 'someone who can only look is offered nothing they can’t do');

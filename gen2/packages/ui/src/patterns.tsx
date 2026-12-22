@@ -24,8 +24,8 @@ export const Now = ({ children }: Kids) => <div class="i-now">{children}</div>;
 export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean }
 export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{end !== undefined && end !== null && end !== false && <div class="i-li-end">{end}</div>}</div>;
 export const Rows = ({ children }: Kids) => <div class="i-ls">{children}</div>;
-export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group }: { group?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
-  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
+export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group, you }: { group?: boolean; /** yourself: the colour you are everywhere */ you?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
+  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
 
 /* 3. plan: what Ask proposes. Nothing happens until it's approved. */
 export interface PlanLine { id: string; when?: string; text: ComponentChildren; on: boolean }
@@ -42,18 +42,29 @@ interface Toast { id: number; text: string; undo?: () => void; undoLabel?: strin
 const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setTimeout> | undefined, toastId = 0;
 /** A receipt that passes: one line, with Undo when there's a way back. It stays while focus or a pointer is on it. */
 export function say(text: string, undo?: () => void, undoLabel = 'Undo') { clearTimeout(toastTimer); toast.value = { id: ++toastId, text, undo, undoLabel }; toastTimer = setTimeout(() => { toast.value = null; }, undo ? 9000 : 5000); }
-export function Toasts() {
-  const t = toast.value, hold = () => clearTimeout(toastTimer), go = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = null; }, 4000); };
-  return <div aria-live="polite">{t && <div class="i-toast" key={t.id} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
+/** (nothing behind an open sheet can be seen well or touched, so the last one opened says what's happened since) */
+const over = signal<object[]>([]);
+export function Toasts({ sheet }: { sheet?: boolean }) {
+  const me = useRef({}).current, from = useRef(sheet ? toastId : 0).current; useEffect(() => { if (!sheet) return; over.value = [...over.peek(), me]; return () => { over.value = over.peek().filter((x) => x !== me); }; }, []);
+  const last = toast.value, t = last && last.id > from && over.value.at(-1) === (sheet ? me : undefined) ? last : null, hold = () => clearTimeout(toastTimer), go = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = null; }, 4000); };
+  return <div class="i-live" aria-live="polite">{t && <div class="i-toast" key={t.id} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
 }
 
 /* 5. sheet: one job, over whatever you were doing */
 export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
-  useEffect(() => { const d = ref.current; if (!d || !open) return; if (!d.open) d.showModal(); return () => { if (d.open) d.close(); }; }, [open]);
+  const ask = useRef(onClose), from = useRef<Element | null | undefined>(undefined); ask.current = onClose; if (!open) from.current = undefined; else if (from.current === undefined) from.current = globalThis.document?.activeElement;
+  useEffect(() => {
+    const d = ref.current, was = from.current; if (!d || !open) return; if (!d.open) d.showModal();
+    // (a browser shuts it by itself at a second Escape, or a second Back, without asking. It's put back, and asked for as ever.)
+    const shut = () => { if (d.isConnected && !d.open) { d.showModal(); ask.current(); } };
+    d.addEventListener('close', shut); return () => { d.removeEventListener('close', shut); if (d.open) d.close();
+      // (back to what opened it: a browser forgets, when something in the sheet took the cursor as it opened)
+      queueMicrotask(() => { const on = document.activeElement; if (was instanceof HTMLElement && was.isConnected && (!on || on === document.body)) was.focus(); }); };
+  }, [open]);
   if (!open) return null;
   return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}</dialog>;
+    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 
 /** A short list of actions from one button. */
@@ -79,27 +90,29 @@ export interface SideLink { label: string; href: string; on?: boolean }
 /** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. `wide` gives a deep app both columns. */
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; wide?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
-  const covered = useCovered(!!pane && !!paneOpen);
+  const covered = useNarrow() && !!pane && !!paneOpen;
   // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
   const close = useRef(onClosePane); close.current = onClosePane;
   useEffect(() => {
     if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input, textarea, select, [contenteditable]')) close.current?.(); };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [!!pane, paneOpen]);
-  const group = (name: string, all: SideLink[]) => all.length > 0 && <><small>{name}</small>{all.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>)}</>;
+  // (a space is in Library, but where it has a line of its own only that one is marked)
+  const nearer = [...pinned, ...spaces].some((l) => l.on), group = (name: string, all: SideLink[]) => all.length > 0 && <><small>{name}</small>{all.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>)}</>;
   return <div class="i-frame" data-wide={wide || undefined} data-solo={!wide && !pane || undefined}>
-    <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings">Settings</a></div></nav>
+    <nav class="i-side" aria-label="Places">{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place && !nearer ? 'page' : undefined}>{p.label}</a>)}{group('Pinned', pinned)}{group('Spaces', spaces)}<div class="i-side-end"><a href="/settings">Settings</a></div></nav>
     <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main></div>
     {pane && <section class="i-pane" id="pane" tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
     <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
 }
-const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 699.98px)').matches;
-function useCovered(open: boolean) { const [on, set] = useState(phone); useEffect(() => { const m = matchMedia('(max-width: 699.98px)'), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return open && on; }
+const PHONE = '(max-width: 699.98px)';
+/** True on a phone: for what an open item covers, and the few words that are said shorter there. */
+export function useNarrow(): boolean { const [on, set] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches); useEffect(() => { const m = matchMedia(PHONE), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return on; }
 /** A place's title: large at the top, a slim bar once it has scrolled away. `sections` turns it into a menu. */
-export function Title({ title, detail, end, sections }: { title: string; detail?: ComponentChildren; end?: ComponentChildren; sections?: MenuItem[] }) {
+export function Title({ title, detail, end, sections, back, slim: said }: { title: string; /** what it's in, when that isn't one of the four places */ back?: { label: string; href: string }; detail?: ComponentChildren; end?: ComponentChildren; sections?: MenuItem[]; /** what the slim bar says, when it isn't the title: the day being read */ slim?: string }) {
   const mark = useRef<HTMLElement>(null), [slim, set] = useState(false);
   useEffect(() => { if (!mark.current || !('IntersectionObserver' in globalThis)) return; const o = new IntersectionObserver(([e]) => set(!e!.isIntersecting)); o.observe(mark.current); return () => o.disconnect(); }, []);
-  return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{title}</div></div><header class="i-title" ref={mark}><div>{sections ? <Menu label="Sections" title={title} items={sections} /> : <h1>{title}</h1>}{detail && <p>{detail}</p>}</div>{end && <div class="i-title-end">{end}</div>}</header></>;
+  return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{said ?? title}</div></div><header class="i-title" ref={mark}>{back && <RoundButton glyph="back" label={back.label} href={back.href} kind="plain" />}<div>{sections ? <Menu label="Sections" title={title} items={sections} /> : <h1>{title}</h1>}{detail && <p>{detail}</p>}</div>{end && <div class="i-title-end">{end}</div>}</header></>;
 }
 /** You: opens settings, from every place. */
 export const You = ({ id, name, src }: { id: string; name: string; src?: string }) => <a class="i-open" href="/settings" aria-label="Settings"><Avatar id={id} name={name} src={src} hue="navy" /></a>;
@@ -114,7 +127,7 @@ export const Card = ({ title, children, actions, href, onOpen, on }: Kids & { ti
   <div class="i-card" data-on={on || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
 
 export interface Hour { time: string; temp: number; rain?: boolean; label?: string }
-export const WeatherStrip = ({ hours, label = 'Weather by the hour' }: { hours: Hour[]; label?: string }) => <div class="i-wx" role="list" aria-label={label} tabIndex={0}>{hours.map((h) => <div role="listitem" key={h.time} data-rain={h.rain || undefined}>{h.time}<b>{Math.round(h.temp)}°</b><i />{h.rain && <span class="i-sr">{h.label ?? 'rain'}</span>}</div>)}</div>;
+export const WeatherStrip = ({ hours, label = 'Weather by the hour' }: { hours: Hour[]; label?: string }) => <div class="i-wx" role="list" aria-label={label} tabIndex={0}>{hours.map((h) => <div role="listitem" key={h.time} data-rain={h.rain || undefined}>{h.time}<b>{String(Math.round(h.temp)).replace('-', '−')}°</b><i />{h.rain && <span class="i-sr">{h.label ?? 'rain'}</span>}</div>)}</div>;
 export type AppId = 'weather' | 'fitness' | 'money' | 'mail' | 'astra' | 'status';
 const appNames: Record<AppId, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra', status: 'Status' };
 export const Apps = ({ show = ['weather', 'fitness', 'money', 'mail'] }: { show?: AppId[] }) => <nav class="i-apps" aria-label="Apps">{show.map((a) => <a href={`/${a}`} key={a}><i style={{ '--app': `var(--app-${a})` }}><Glyph name={a} /></i>{appNames[a]}</a>)}</nav>;
@@ -124,11 +137,11 @@ export const Thread = ({ children, label }: Kids & { label: string }) => <div cl
 export const DayMark = ({ children }: Kids) => <span class="i-day-mark">{children}</span>;
 export const Message = ({ mine, who, children, foot }: Kids & { mine?: boolean; who?: string; foot?: ComponentChildren }) => <div class="i-msg" data-me={mine || undefined}><span class="i-sr">{mine ? 'You' : who}: </span>{children}{foot && <small>{foot}</small>}</div>;
 /** One box that takes words: Ask, a chat, a reply. Enter sends; Shift+Enter makes a line. */
-export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock }: { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean }) {
-  return <form class={dock ? 'i-say i-say-dock' : 'i-say'} onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>{start}<textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}<RoundButton glyph="send" label="Send" type="submit" kind="go" disabled={busy || !value.trim()} /></form>;
+export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock, quiet }: { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean; /** something else on the screen is the next step: that has the lime */ quiet?: boolean }) {
+  return <form class={dock ? 'i-say i-say-dock' : 'i-say'} onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>{start}<textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}<RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={busy || !value.trim()} /></form>;
 }
 /** Joining and signing in. `actions` sit at the foot. */
-export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
+export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1 tabIndex={-1}>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
 
 /** A small line or bar chart that says itself in words. `points` are drawn evenly from left to right. */
 export function Chart({ kind = 'line', points, labels, summary, height = 120, tone, min, format = (n) => String(Math.round(n)) }: { kind?: 'line' | 'bar'; points: number[]; labels?: string[]; summary: string; height?: number; tone?: 'ink'; min?: number; format?: (n: number) => string }) {

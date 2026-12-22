@@ -36,7 +36,7 @@
 
   /* people and apps: white text and glyphs pass 3:1 on every one at 14px bold or larger */
   --hue-navy: #2e3a70; --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
-  --hue-violet: #5a4fe0; --hue-amber: #a86f00; --hue-slate: #6b7180; --hue-green: #177f47;
+  --hue-violet: #5a4fe0; --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
   --app-weather: linear-gradient(#5aa9ff, #2b69de);
   --app-fitness: linear-gradient(#ff8f62, #ef5236);
   --app-money: linear-gradient(#4bd487, #199a55);

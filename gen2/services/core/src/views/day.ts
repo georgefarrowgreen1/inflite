@@ -58,10 +58,11 @@ export interface Look { actor: Actor; zone: string; now: number; today: string; 
 const at = (s: string) => Date.parse(s);
 /** One sentence stands without its full stop; two or more have theirs. */
 const lines = (all: (string | undefined | null | false)[]) => { const s = all.filter((x): x is string => !!x && !!x.trim()); return s.length > 1 ? clip(s.map(sentence).join(' '), 200) : s[0] ? clip(/[.!?…] /.test(s[0]) ? s[0] : s[0].replace(/(?<![.…])\.$/, ''), 200) : undefined; };
-/** The part of why it's here that's worth a line in the day. That someone merely added it isn't, unless there's nothing else to say. */
-function reason(i: Item): { strong?: string; weak?: string } {
+/** The part of why it's here that's worth a line in the day. That someone merely added it isn't, unless there's nothing else to say; and
+ *  what its chip says already, as "From your mail", isn't said again. */
+function reason(r: Row, i: Item): { strong?: string; weak?: string } {
   const b = i.because; if (!b || b.by === 'you') return {};
-  if (b.by === 'rule' || b.by === 'connector') return { strong: lines([b.title, b.text]) };
+  if (b.by === 'rule' || b.by === 'connector') return { strong: lines([b.title !== r.chip && b.title, b.text]) };
   return b.text && b.by !== 'ask' ? { strong: b.text } : { weak: b.title };
 }
 const SOURCES: Record<string, string> = { mail: 'From Mail', 'gen1-calendar': 'Calendar', 'gen1-reminders': 'Reminders', 'gen1-fitness': 'Fitness', 'gen1-day': 'InFlite', icloud: 'iCloud' };
@@ -96,16 +97,16 @@ function offerFor(i: Item, look: Look): Action[] {
   return [{ kind: 'move', label: `Move to ${same ? '' : `${dayName(day, look.today)} at `}${timeAt(look.zone, t)}`, route: 'plans.approve', params: { id: o.plan } }];
 }
 function eventLine(r: Row, i: ItemOf<'event'>, once: Once, day: string, w: Window, look: Look): Moment {
-  const why = reason(i), { span, ...where } = place(once, day, w, look), b = base(r, i, look, once.day === day ? once.day : day, !r.repeats && !span?.startsWith('Until') && !/^Day (?!1 )/.test(span ?? ''));
+  const why = reason(r, i), { span, ...where } = place(once, day, w, look), b = base(r, i, look, once.day === day ? once.day : day, !r.repeats && !span?.startsWith('Until') && !/^Day (?!1 )/.test(span ?? ''));
   // (a repeat's time to leave is as long before each one as it is before the first)
-  const leave = i.data.leave && i.starts && once.starts !== undefined && !span ? once.starts - (at(i.starts) - at(i.data.leave)) : undefined, going = leave !== undefined && leave < once.starts! && !where.past ? `Leave at ${timeAt(look.zone, leave)}` : undefined;
+  const leave = i.data.leave && i.starts && once.starts !== undefined && !span ? once.starts - (at(i.starts) - at(i.data.leave)) : undefined, going = leave !== undefined && leave < once.starts! && !where.past && !why.strong?.includes(timeAt(look.zone, leave)) ? `Leave at ${timeAt(look.zone, leave)}` : undefined;
   const spot = i.data.location ? clip(i.data.location, 80) : '', who = withPeople(i.data.people, look), at2 = spot && who ? `${spot}, ${who}` : spot || cap(who);
   const main = [span, why.strong, going].filter(Boolean), detail = lines(main.length ? main : [at2 || firstLine(i.data.notes && textOf(i.data.notes)) || why.weak]);
   return { ...b, ...where, title: i.title, ...(detail ? { detail } : {}), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
 }
 const OUTSIDE = new Set(['ride', 'run', 'walk', 'other']);
 function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w: Window, look: Look): Moment {
-  const d = i.data, done = !d.planned || !!d.done, why = reason(i), ends = once.starts === undefined ? undefined : once.ends ?? (d.minutes ? once.starts + d.minutes * MIN : undefined), { span, ...where } = place({ ...once, ends }, day, w, look), b = base(r, i, look, day, !r.repeats && !span);
+  const d = i.data, done = !d.planned || !!d.done, why = reason(r, i), ends = once.starts === undefined ? undefined : once.ends ?? (d.minutes ? once.starts + d.minutes * MIN : undefined), { span, ...where } = place({ ...once, ends }, day, w, look), b = base(r, i, look, day, !r.repeats && !span);
   if (done) { const detail = lines([[d.distance ? km(d.distance) : '', d.climb ? `${Math.round(d.climb).toLocaleString('en-GB')} m climbing` : '', d.minutes ? lengthOf(d.minutes) : ''].filter(Boolean).join(', ')]); return { ...b, ...where, past: where.past || d.done === true, title: i.title, ...(detail ? { detail } : {}) }; }
   const long = d.minutes ? lengthOf(d.minutes) : '', told = /\d\s?(min|h|hours?)\b/i.test(i.title), hours = d.indoor || !OUTSIDE.has(d.sport) || where.past ? [] : look.hours;
   const wx = why.strong ? null : once.starts !== undefined ? outdoors(hours, once.starts, ends ?? once.starts + HOUR) : dryPart(hours, day, look);
@@ -121,7 +122,7 @@ export function current(due: string, repeat: Repeat | undefined, settled: string
   for (let d = nextDay(repeat, due, due, how); d && d <= settled; d = nextDay(repeat, due, d, how)) last = d; return nextDay(repeat, due, last, how);
 }
 function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | null {
-  const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes && textOf(i.data.notes)), why = reason(i);
+  const { due, done } = i.data, timed = due && due.length > 10 ? at(due) : null, on = timed === null ? due : dayAt(look.zone, timed), b = base(r, i, look, day, true), note = firstLine(i.data.notes && textOf(i.data.notes)), why = reason(r, i);
   if (done) { if (dayAt(look.zone, at(done)) !== day) return null; return { ...b, slot: 'timed', at: done, title: i.title, detail: 'Done', past: true, actions: canChange(r, look) ? [patch(i, 'undo', 'Not done', { done: null })] : [] }; }
   // (one that comes round again is worth seeing on its days ahead, though it's only the next that can be done)
   if (on !== undefined && i.data.repeat && day > on && day > look.today && nextDay(i.data.repeat, on, addDays(day, -1), shortOf(r)) === day) return { ...b, id: `${i.id}@${day}`, ...(timed === null ? { slot: 'to-do' } : { slot: 'timed', at: iso(instantOn(look.zone, day, timeAt(look.zone, timed))) }), title: i.title, ...(note ? { detail: note } : {}), past: false, actions: [] };
@@ -138,6 +139,10 @@ export function paidPatch(i: ItemOf<'money'>, due: string, when: number, how: Sh
   // (moved on to a short month, a bill for the 31st still means the 31st)
   return { due: next, paid: null, ...(p.every === 'month' || p.every === 'year' || p.count ? { repeat: { ...p, ...(p.every === 'month' || p.every === 'year' ? { day: p.day ?? Number(base2.slice(8)) } : {}), ...(p.count ? { count: p.count - gone } : {}) } } : {}) };
 }
+/** Marking it paid, from wherever it's listed. */
+/** One found in mail can't be edited, but that it's paid is ours to say (OURS in ../store.ts). A repeat is paid by moving its day on, which isn't. */
+export const payable = (r: Pick<Row, 'readonly'>, i: ItemOf<'money'>) => !r.readonly || !i.data.repeat;
+export const payAction = (i: ItemOf<'money'>, due: string, when: number, how: Short): Action => patch(i, 'pay', 'Mark paid', paidPatch(i, due, when, how));
 function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment | null {
   const d = i.data, title = d.amount && !i.title.includes(money(d.amount, d.currency)) ? `${i.title}, ${money(d.amount, d.currency)}` : i.title, b = base(r, i, look, day, false), paidOn = d.paid ? dayAt(look.zone, at(d.paid)) : undefined;
   if (paidOn === day && d.kind === 'bill') return { ...b, slot: 'all-day', title, detail: 'Paid', past: true };
@@ -148,7 +153,7 @@ function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment 
   }
   // On its day; and today, if it's due tomorrow or up to a fortnight late. (Past that it was paid some other way, or never will be.)
   const now = day === look.today, late = due < day; if (day < look.today || !(due === day || (now && due === addDays(day, 1)) || (now && late && daysFrom(due, day) <= 14))) return repeatsOn(i, due, day, r) ? { ...b, slot: 'all-day', title, detail: 'Due today', past: day < look.today } : null;
-  return { ...b, slot: 'to-do', title, detail: lines([reason(i).strong, dueSay(due, day)])!, past: false, actions: [...b.actions, ...(canChange(r, look) ? [patch(i, 'pay', 'Mark paid', paidPatch(i, due, look.now, shortOf(r)))] : [])] };
+  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r))] : [])] };
 }
 /** Further on, a repeating bill is still worth seeing on its days. */
 const repeatsOn = (i: ItemOf<'money'>, due: string, day: string, r: Row) => !!i.data.repeat && day > due && nextDay(i.data.repeat, i.data.due!, addDays(day, -1), shortOf(r)) === day;
@@ -161,7 +166,7 @@ const GOING = { flight: 'Flight', train: 'Train', ferry: 'Ferry', coach: 'Coach'
 function tripLines(r: Row, i: ItemOf<'trip'>, day: string, w: Window, look: Look): Moment[] {
   const parts = i.data.parts.map((p) => ({ p, starts: at(p.starts), ends: p.ends ? at(p.ends) : undefined })), days = [...parts.map((x) => x.starts), ...parts.flatMap((x) => x.ends ?? [])].map((t) => dayAt(look.zone, t)).sort();
   const from = i.allDay ?? (i.starts ? dayAt(look.zone, at(i.starts)) : days[0]), to = i.allDay ? i.allDayUntil ?? i.allDay : i.ends ? dayAt(look.zone, at(i.ends) - 1) : days[days.length - 1], b = base(r, i, look, day, false), out: Moment[] = [];
-  if (from && to && from <= day && day <= to) { const all = daysFrom(from, to) + 1, detail = lines([reason(i).strong, all > 1 ? `Day ${daysFrom(from, day) + 1} of ${all}` : i.data.place && i.data.place !== i.title ? i.data.place : undefined]); out.push({ ...b, slot: 'all-day', title: i.title, ...(detail ? { detail } : {}), past: day < look.today }); }
+  if (from && to && from <= day && day <= to) { const all = daysFrom(from, to) + 1, detail = lines([reason(r, i).strong, all > 1 ? `Day ${daysFrom(from, day) + 1} of ${all}` : i.data.place && i.data.place !== i.title ? i.data.place : undefined]); out.push({ ...b, slot: 'all-day', title: i.title, ...(detail ? { detail } : {}), past: day < look.today }); }
   for (const { p, starts, ends } of parts) {
     if (!touches({ starts, ends: p.kind === 'stay' ? undefined : ends }, w)) continue;
     const { span, ...where } = place({ day, starts, ends }, day, w, look), way = GOING[p.kind] && p.from && p.to ? `${p.from} to ${p.to}` : p.from ?? p.to, till = p.kind === 'stay' && ends ? `Until ${dayName(dayAt(look.zone, ends), day)}` : undefined;

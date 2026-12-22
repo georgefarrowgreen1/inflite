@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import { openapi, served } from '../src/openapi.ts'; import { addressOf } from '../src/guard.ts'; import { OWN, names, specOf, stage } from './fake.ts';
+import { openapi, served } from '../src/openapi.ts'; import { addressOf } from '../src/guard.ts'; import { policyOf } from '../src/headers.ts'; import { OWN, names, specOf, stage } from './fake.ts';
 const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
 test('every place in the app is the app; anywhere else is too, and says 404', async () => {
   const s = stage(); for (const p of ['/', '/day/2026-12-21', '/people', '/apps/allow?client_id=x', '/join/abc', '/settings/connections']) assert.equal((await s.go(p)).status, 200, p); const no = await s.go('/wp-admin'); assert.equal(no.status, 404); assert.match(await no.text(), /<title>InFlite/);
@@ -12,9 +12,14 @@ test('the page allows its own scripts and what’s written into it, by hash, and
 test('files: named by their content are kept for good, others are asked about; only Hive’s engine may compile', async () => {
   const s = stage(), of = async (p: string) => (await s.go(p)).headers; assert.match((await of('/app-ABCDEFGH.js')).get('cache-control')!, /immutable/); assert.equal((await of('/sw.js')).get('cache-control'), 'no-cache');
   assert.match((await of('/hive/local/engine.js')).get('content-security-policy')!, /wasm-unsafe-eval/); for (const p of ['/sw.js', '/app-ABCDEFGH.js', '/hive/local/download.js', '/']) assert.doesNotMatch((await of(p)).get('content-security-policy')!, /wasm/); assert.match((await of('/hive/local/download.js')).get('content-security-policy')!, /huggingface/);
+  assert.match(policyOf('/weather/vendor/maplibre-gl-worker.mjs')!, /connect-src 'self' https:\/\/tiles\.openfreemap\.org;/); assert.doesNotMatch(policyOf('/weather/radarwork.js')!, /https:/);
 });
 test('the mail frame has no origin, runs one script, and shows pictures only when asked', async () => {
   const s = stage(), r = await s.go('/frame/mail'), p = r.headers.get('content-security-policy')!, script = /<script>([\s\S]*)<\/script>/.exec(await r.text())![1]!; assert.match(p, /^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox;/); assert.ok(p.includes(`script-src ${hash(script)}`)); assert.match(p, /img-src data:;/); assert.match(p, /frame-ancestors 'self'/); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match((await s.go('/frame/mail?images=1')).headers.get('content-security-policy')!, /img-src data: https:;/);
+});
+test('the first generation’s Fitness has a page only this app may frame, with nothing loose in it', async () => {
+  const s = stage(), r = await s.go('/frame/fitness'), p = r.headers.get('content-security-policy')!, html = await r.text(); assert.equal(r.status, 200); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match(p, /frame-ancestors 'self'/); assert.match(p, /script-src 'self';/); assert.doesNotMatch(p, /unsafe|\*/); assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)|<style|\sstyle=/);
+  assert.match(r.headers.get('permissions-policy')!, /bluetooth=\(self\)/, 'a trainer is found over Bluetooth'); assert.equal((await s.go('/fitness')).headers.get('x-frame-options'), 'DENY');
 });
 test('what other programs look for', async () => {
   const s = stage(), t = await (await s.go('/.well-known/security.txt')).text(); assert.match(t, /^Contact: https:/m); assert.ok(Date.parse(/^Expires: (.+)$/m.exec(t)![1]!) > Date.now()); assert.equal((await s.go('/.well-known/change-password')).headers.get('location'), `${OWN}/settings`); assert.equal((await s.go('/.well-known/nothing')).status, 404); assert.equal((await s.go('/.well-known/apple-app-site-association')).status, 404);

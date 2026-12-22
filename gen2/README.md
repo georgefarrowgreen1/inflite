@@ -40,6 +40,14 @@ Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, 
 
 A screen is `app/src/screens/<name>.tsx`: a default export given `{ params, query, pane }` (see `app/src/router.ts` for the addresses). It's drawn only with `packages/ui`, and reads and changes everything through [`app/src/data.ts`](app/src/data.ts), which says how at the top. If a control is missing, add it to `packages/ui`: `tools/lint-design.mjs` refuses a colour, a size or a raw control anywhere else.
 
+What several screens share, such as dates in words, an item as a row, the sheet that adds things, and what to show when there's nothing to show, is in [`app/src/parts`](app/src/parts/README.md). A control only one screen needs is two files of its own in `packages/ui/src/more`. To see a screen with something in it:
+
+```sh
+node tools/shots.mjs --port 4400 --out /tmp/shots --as maya / '/item/{dinner}'
+```
+
+It signs in to an invented household (`tests/e2e/scene.ts`), photographs each address at three widths in light and dark, and says what's wrong: errors, sideways scrolling, accessibility, and controls too small to touch.
+
 ## Check it
 
 ```sh
@@ -63,6 +71,7 @@ There are two of everything: the live site at `2.inflite.ai`, and staging at `2-
 3. After a deploy that brings a new file in `migrations`, in `identity`, `core`, `mail` and `live`: `npx wrangler d1 migrations apply DB --remote`. A migration only ever adds, so the version that's running keeps working while it's applied. For the first deploy, do this before `web`.
 4. Set each secret with `npx wrangler secret put NAME`. A deploy says which are missing.
 5. To let the first person in: someone with a first-generation account signs in with it. Without one (staging), `node tools/invite.mjs --env next`.
+   A passkey made at the first generation's address shows it's them here only once `https://2.inflite.ai` is in the accounts repository's `HUB_ORIGINS`. Until then, someone who last signed in there more than ten minutes ago is asked to sign in there again first.
 6. Send mail for `me.inflite.ai` to the `inflite2-mail` Worker with a catch-all rule in Email Routing.
 
 | Secret | Where | What it is |

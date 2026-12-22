@@ -1,0 +1,209 @@
+// Turning what was asked into steps that wait for a yes. It says each step as it would happen, looks first at what's
+// already there, and asks when a name could be two people or two things. It changes nothing itself. Pure.
+import type { Item, ItemOf, NewItem } from '@inflite/contract';
+import { MIN, addDays, cap, count, dateName, dayAt, dayShort, daysFrom, daysName, instantOn, lengthName, listOf, money, repeatName, timeAt, weekdayName } from '../../parts/words.ts';
+import { bodyOf, checksOf } from '../../parts/draft.ts';
+import { detailOf } from '../../parts/kinds.ts';
+import { whyNot } from '../../parts/rights.ts';
+import { dryFrom, listNamed, onePerson, which, type Told } from './answers.ts';
+import type { Intent, Part } from './read.ts';
+import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
+import type { Clock, When } from './when.ts';
+import { weekOf } from './when.ts';
+
+export interface Proposal { title: string; steps: Step[]; /** what's worth knowing before saying yes */ notes: string[]; day?: string }
+export type Planned = { plan: Proposal } | { no: Answer };
+export interface Making extends Told { id: (type: Item['type']) => string; /** mail isn't theirs to use: a guest */ noMail?: boolean }
+type Made = Omit<Step, 'id'>;
+class Say extends Error { answer: Answer; constructor(answer: Answer) { super('say'); this.answer = answer; } }
+const no = (say: string, used: Answer['used'] = [], more: Partial<Answer> = {}): never => { throw new Say({ say, used, ...more }); };
+const uncap = (s: string) => /^(?:I\b|I’|[A-Z]{2})/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+
+/* ---- how a step is said ---- */
+/** The label before it: its time on the day being planned, and otherwise its day. */
+const label = (day: string | undefined, time: string | undefined, on: string | undefined, c: Clock) => (!day ? 'To do' : day === on ? time ?? 'All day' : cap(dayShort(day, c.today))).slice(0, 60);
+const at = (day: string | undefined, time: string | undefined, on: string | undefined) => time && day !== on ? ` at ${time}` : '';
+const lengthOf = (i: { starts?: string; ends?: string; data: object }) => i.starts && i.ends ? (Date.parse(i.ends) - Date.parse(i.starts)) / MIN : (i.data as { minutes?: number }).minutes;
+const about = (title: string) => /^(?:the|my|our|a|an|that|it)\b/i.test(title) ? `Remind you about ${uncap(title)}` : `Remind you to ${uncap(title)}`;
+/** What making something is, in a sentence, and the label before it. `more` is why it's there. */
+export function said(i: NewItem, c: Clock, on?: string, more = ''): Pick<Step, 'when' | 'say'> {
+  const zone = (i.data as { zone?: string }).zone ?? c.zone, day = i.starts ? dayAt(zone, i.starts) : i.allDay, time = i.starts ? timeAt(zone, i.starts) : undefined, repeat = (i.data as { repeat?: Parameters<typeof repeatName>[0] }).repeat, often = repeat ? `, ${uncap(repeatName({ ...repeat, interval: repeat.interval ?? 1 }, day ?? c.today, c.today))}` : '', end = more ? ` ${more}` : '', clip = (s: string) => s.length > 300 ? `${s.slice(0, 299)}…` : s;
+  switch (i.type) {
+    case 'task': { const due = i.data.due, d = due && due.length > 10 ? dayAt(c.zone, due) : due, t = due && due.length > 10 ? timeAt(c.zone, due) : undefined; return { when: label(d, undefined, undefined, c), say: clip(d ? `${about(i.title)}${t ? ` at ${t}` : ''}${often}.${end}` : `${i.title}.${end}`) }; }
+    case 'event': case 'activity': { const min = lengthOf(i as { starts?: string; ends?: string; data: object }); return { when: label(day, time, on, c), say: clip(`${i.title}${at(day, time, on)}${min && min !== 60 ? `, ${lengthName(min)}` : ''}${i.allDayUntil ? `, ${daysName(day!, i.allDayUntil, c.today)}` : day && !time && day !== on ? ', all day' : ''}${often}.${end}`) }; }
+    case 'document': return i.data.kind === 'list' ? { when: 'List', say: clip(`${i.title}${i.data.checks?.length ? `: ${listOf(i.data.checks.map((x) => x.text))}` : ''}.`) } : { when: 'Note', say: clip(`“${i.title}”`) };
+    case 'money': return { when: label(i.data.due, undefined, undefined, c), say: `${i.title}, ${money(Math.abs(i.data.amount), i.data.currency)}.` };
+    case 'trip': return { when: 'Trip', say: `${i.title}, ${daysName(i.allDay!, i.allDayUntil ?? i.allDay!, c.today)}.` };
+    default: return { when: 'Person', say: clip(`${i.title}.`) };
+  }
+}
+export const saidDraft = (names: string, text: string) => { const s = `to ${names}: “${text.replace(/\s+/g, ' ')}”`; return s.length > 300 ? `${s.slice(0, 298)}…”` : s; };
+const add = (item: NewItem, c: Clock, on?: string, more?: string): Made => ({ do: 'create', ...said(item, c, on, more), item });
+
+/* ---- when and what ---- */
+const MEALS: Record<string, [string, number]> = { breakfast: ['08:30', 60], brunch: ['11:00', 90], lunch: ['13:00', 90], dinner: ['19:00', 120], supper: ['19:00', 120], drinks: ['18:00', 120] };
+const mealIn = (s: string) => MEALS[/\b(breakfast|brunch|lunch|dinner|supper|drinks)\b/i.exec(s)?.[1]?.toLowerCase() ?? ''];
+const PART_AT = { morning: '09:00', afternoon: '14:00', evening: '19:00' } as const;
+/** The first day a repeat falls that's still to come, and a day for one that was given only a time or a length. */
+function dayOf(w: When, c: Clock, time?: string): string | undefined { if (!w.day) return w.repeat ? !time || Date.parse(instantOn(c.zone, c.today, time)) > c.now ? c.today : addDays(c.today, 1) : undefined; if (w.repeat && time && w.day === c.today && Date.parse(instantOn(c.zone, c.today, time)) <= c.now) { const { every, interval, on } = w.repeat; let d = addDays(c.today, 1); if (every === 'week' && on?.length) while (!on.includes((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 + 1)) d = addDays(d, 1); else d = addDays(c.today, every === 'week' ? 7 * interval : 1); return d; } return w.day; }
+const later = (starts: string, minutes: number) => new Date(Date.parse(starts) + minutes * MIN).toISOString();
+const SAY_TIME = 'No time was said, so it’s down for the whole day.';
+/** What it would sit on top of, in a sentence. */
+async function clash(r: Records, day: string, from: number, minutes: number, title: string, except: (string | undefined)[] = []): Promise<string | undefined> { const c = r.clock, [d] = await r.days(day, day), hit = taken(day, d?.moments ?? [], c.zone).filter((b) => !except.includes(b.item) && b.from < from + minutes && b.to > from); return hit.length ? `${title} overlaps ${listOf(hit.slice(0, 3).map((b) => `${b.title} at ${clockOf(b.from)}`))}.` : undefined; }
+async function whoIs(r: Records, names: string[], m: Making): Promise<Listed[]> { const out: Listed[] = [], all = (await r.people()).filter((p) => p.account !== r.account); for (const n of names) { const hit = peopleNamed(n, all); if (hit.length > 1) throw new Say(which(n, m.typed, hit)); if (hit[0]) out.push(hit[0]); } return out; }
+const idOf = (p: Listed, all: Item[]) => recordOf(p, all)?.id ?? p.id;
+const placeCalled = (where: string | undefined, all: Item[]) => where ? all.find((i): i is ItemOf<'place'> => i.type === 'place' && flat(i.title) === flat(where)) : undefined;
+
+/* ---- finding the thing meant ---- */
+interface Meant { item: Item; day?: string; moment?: Placed }
+/** The one thing someone means, soonest first when it happens more than once. Two that fit as well are asked about. */
+async function meant(r: Records, q: string, m: Making, o: { when?: When; types?: Item['type'][]; open?: boolean } = {}): Promise<Meant> {
+  const c = r.clock, w = o.when, all = (await r.things()).filter((i) => i.title && (!o.types || o.types.includes(i.type)) && !(o.open && 'done' in i.data && i.data.done) && !(o.open && 'paid' in i.data && i.data.paid)), kind = kindAsked(q), from = w?.day ?? c.today, to = w?.to ?? (w?.day ? from : addDays(from, AHEAD)), by = new Map(all.map((i) => [i.id, i]));
+  const hits = momentsOf(await r.days(from, to)).filter((x) => x.item && by.has(x.item)), named = kind ? hits.filter((x) => kind(by.get(x.item!)!)) : best(q, hits, (x) => x.title), upcoming = w?.day ? named : soonest(named), seen = new Map<string, Placed>(); for (const x of upcoming) if (!seen.has(x.item!)) seen.set(x.item!, x);
+  const rest = w?.day ? [] : (kind ? all.filter((i) => kind(i) && !(i.type === 'activity' && !i.data.planned)) : best(q, all, (i) => i.title)).filter((i) => !seen.has(i.id) && !(i.type === 'activity' && !i.data.planned) && !(i.starts && Date.parse(i.starts) < c.now && !(i.data as { repeat?: unknown }).repeat)), first = [...seen.values()].map((x): Meant => ({ item: by.get(x.item!)!, day: x.day, moment: x })), found = [...first, ...rest.map((item): Meant => ({ item }))], score = (x: Meant) => kind ? 1 : fits(q, x.item.title), top = Math.max(0, ...found.map(score)), close = found.filter((x) => score(x) >= top - .05);
+  // ("the Sunday ride" is more likely a name than a day when nothing's on that Sunday)
+  if (!close.length && w?.day && !w.to) { const day = flat(weekdayName(w.day)), called = all.filter((i) => flat(i.title).split(' ').includes(day) && fits(q, i.title) > 0); if (called.length === 1) return { item: called[0]! }; }
+  if (!close.length) return no(w?.day ? `There’s no ${q} ${w.to ? w.name ?? 'then' : onDay(w.day, c.today)}.` : `Nothing called “${q}” was found, so there’s nothing to change.`);
+  // (several of the same name is the soonest of them; several names is a question)
+  const names = new Set(close.map((x) => flat(x.item.title))); if (names.size > 1 || (close.length > 1 && !close[0]!.moment)) return no(`More than one thing could be “${q}”. Which did you mean?`, [], { choices: close.slice(0, 6).map((x) => ({ label: x.item.title, detail: x.day ? cap(`${dayShort(x.day, c.today)}${x.moment?.at ? ` at ${timeAt(c.zone, x.moment.at)}` : ''}`) : detailOf(x.item, c.zone, c.now), as: m.typed.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll("'", "['’]"), 'i'), () => x.item.title) })) });
+  return close[0]!;
+}
+async function may(r: Records, i: Item) { const why = whyNot(i, await r.spaces()); if (why) no(`${i.title} can’t be changed here. ${why}`, [usedOf(i, r.clock)]); }
+
+/* ---- each kind of thing asked ---- */
+type Doing = { r: Records; m: Making; on?: string; around: boolean; notes: string[] };
+async function session({ r, on, around, notes }: Doing, p: Extract<Part, { do: 'session' }>): Promise<Made[]> {
+  const c = r.clock, w = p.when, day = (w.assumed ? undefined : dayOf(w, c, w.time)) ?? on ?? w.day; if (!day) return no('Which day?'); const all = await r.things(), long = /\blong\b/i.test(p.title), usual = long ? { ride: 180, run: 90, walk: 180 }[p.sport as string] ?? 90 : 60;
+  // (when a day's planned round a ride, it's the ride this week's plan already has)
+  const week = weekOf(day), mine = around ? all.filter((i): i is ItemOf<'activity'> => i.type === 'activity' && i.data.planned && i.data.sport === p.sport && !!i.starts && !i.data.done && Date.parse(i.starts) > c.now && dayAt(c.zone, i.starts) >= week && dayAt(c.zone, i.starts) <= addDays(week, 6)) : [], have = mine.find((i) => dayAt(c.zone, i.starts!) === day && (!long || /\blong\b/i.test(i.title))) ?? best(p.title, mine, (i) => i.title)[0], minutes = w.minutes ?? have?.data.minutes ?? usual;
+  const f = r.home && p.sport !== 'strength' ? await r.weather(r.home).catch(() => null) : null, hours = f?.hours.filter((h) => dayAt(f.zone, h.at) === day) ?? [];
+  let time = w.time ?? (w.part ? PART_AT[w.part] : undefined) ?? (have && dayAt(c.zone, have.starts!) === day ? timeAt(c.zone, have.starts!) : undefined); if (!time) { const [d] = await r.days(day, day), busy = taken(day, d?.moments ?? [], c.zone), now = day === c.today ? minutesOf(timeAt(c.zone, c.now)) + 30 : 0, ok = (t: number) => t >= now && !busy.some((b) => b.from < t + minutes && b.to > t && b.item !== have?.id), dry = (t: number) => !hours.some((h) => h.rain && minutesOf(h.time) >= t && minutesOf(h.time) < t + minutes); const slots = [540, 600, 660, 480, 720, 780, 840, 420]; time = clockOf(slots.find((t) => ok(t) && dry(t)) ?? slots.find(ok) ?? 540); }
+  const dry = f ? dryFrom(f, day, time) : null, days = f?.days.find((d) => d.date === day), sky = dry ? dry.until && dry.until <= time ? 'It’s likely to rain.' : dry.until && minutesOf(dry.until) - minutesOf(time) < 720 ? `Dry until ${dry.until}.` : 'Dry all day.' : days ? `${days.say.replace(/\.$/, '')}.` : '', starts = instantOn(c.zone, day, time), crash = await clash(r, day, minutesOf(time), minutes, p.title, [have?.id]); if (crash) notes.push(crash);
+  if (have) { if (Date.parse(have.starts!) === Date.parse(starts)) { notes.push(`${have.title} is already down for ${time}${day === on ? '' : ` ${onDay(day, c.today)}`}, so that stays as it is.`); return []; } await may(r, have); const was = dayAt(c.zone, have.starts!); return [{ do: 'move-session', when: label(day, time, on, c), say: `${have.title}${at(day, time, on)}, ${lengthName(minutes)}, moved from ${was === day ? timeAt(c.zone, have.starts!) : dayShort(was, c.today)}. ${sky}`.trim(), target: have.id, args: { starts } }]; }
+  return [add({ type: 'activity', title: p.title, starts, data: { sport: p.sport, planned: true, minutes } }, c, on, sky)];
+}
+async function event(d: Doing, p: Extract<Part, { do: 'event' | 'meal' }>): Promise<Made[]> {
+  const { r, m, on, notes } = d;
+  const c = r.clock, w = p.when, meal = mealIn(p.title), all = await r.things(), blocked = p.title === 'Blocked out' && !!w.part && !w.time, time = w.time ?? (w.part ? blocked ? PARTS[w.part][0] : PART_AT[w.part] : w.to ? undefined : meal?.[0]), day = w.assumed && on ? on : dayOf(w, c, time) ?? on; if (!day) return no(`Which day is ${p.title}?`); const who = await whoIs(r, p.who, m), place = placeCalled(p.where, all), minutes = w.minutes ?? (blocked ? 300 : meal?.[1]) ?? 60;
+  if (!w.time && time && !blocked && !(p.do === 'meal' && d.around)) notes.push(`No time was said for ${p.title}, so it’s down for ${time}.`); if (!time && !w.to && !w.repeat) notes.push(`${p.title}: ${uncap(SAY_TIME)}`); if (w.note) notes.push(w.note);
+  const there = momentsOf(await r.days(day, day)).find((x) => flat(x.title) === flat(p.title) && (!time || !x.at || timeAt(c.zone, x.at) === time)); if (there) { notes.push(`${there.title} is already in Day ${onDay(day, c.today)}${there.at ? ` at ${timeAt(c.zone, there.at)}` : ''}.`); return []; }
+  if (time && !w.repeat) { const crash = await clash(r, day, minutesOf(time), minutes, p.title); if (crash) notes.push(crash); } const starts = time && instantOn(c.zone, day, time);
+  return [add({ type: 'event', title: p.title, ...(starts ? { starts, ends: later(starts, minutes) } : { allDay: day, ...(w.to && w.to > day ? { allDayUntil: w.to } : {}) }), ...(place ? { links: [place.id] } : {}), data: { zone: c.zone, ...(p.where ? { location: p.where } : {}), ...(who.length ? { people: who.map((x) => idOf(x, all)) } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c, on)];
+}
+/** Dinner while a day is being planned: ask who it's with, and remember the table. With nobody to ask, it's just put down. */
+async function mealPlan(d: Doing, p: Extract<Part, { do: 'meal' }>): Promise<Made[]> {
+  const { r, m, on, notes } = d, c = r.clock, day = d.on!, meal = /\b(breakfast|brunch|lunch|dinner|supper|drinks)\b/i.exec(p.title)![1]!.toLowerCase(), time = p.when.time ?? (p.when.part ? PART_AT[p.when.part] : MEALS[meal]![0]), all = await r.things();
+  const there = momentsOf(await r.days(day, day)).find((x) => x.type === 'event' && new RegExp(`\\b${meal}\\b`, 'i').test(x.title)); if (there) { notes.push(`${there.title} is already in Day${there.at ? ` at ${timeAt(c.zone, there.at)}` : ''}, so there’s nothing to add for ${meal}.`); return []; }
+  const house = (await r.spaces()).filter((s) => s.kind === 'household').flatMap((s) => s.members.filter((x) => x.account !== r.account)), others = [...new Map(house.map((x) => [x.account, x.name])).entries()], listed = await r.people(), asked = p.who.length ? await whoIs(r, p.who, m) : others.length === 1 ? listed.filter((x) => x.account === others[0]![0]) : [], one = asked[0], mail = one && recordOf(one, all)?.data.emails[0];
+  if (!one || !mail || m.noMail) { if (one && !mail) notes.push(`${firstName(one.name)}’s email address isn’t in People, so there’s no message to write.`); return event({ ...d, notes }, { ...p, when: { ...p.when, day, time } }); }
+  const table = !/^(?:home|ours|mine|theirs|my place|our place|the garden)$/i.test(p.where ?? '') && !/[’']s$/.test(p.where ?? ''), had = all.find((i): i is ItemOf<'task'> => i.type === 'task' && !i.data.done && /\bbook a table\b/i.test(i.title)), before = addDays(day, -4), due = before > c.today ? before : addDays(c.today, daysFrom(c.today, day) > 1 ? 1 : 0), out: Made[] = [], people = asked.length + 1;
+  if (table && meal !== 'breakfast') if (had) notes.push(`“${had.title}” is already on your list.`); else out.push(add({ type: 'task', title: `Book a table${p.where ? ` at ${p.where.replace(/^The (?=[a-z])/, 'the ')}` : ''} for ${['', 'one', 'two', 'three', 'four', 'five', 'six'][people] ?? people}`, data: { due } }, c, on));
+  const hour = spokenTime(time), text = `${cap(meal)}${p.where ? ` at ${p.where.replace(/^The (?=[a-z])/, 'the ')}` : ''} at ${hour} on ${dayShort(day, c.today).replace(/^(today|tomorrow)$/, (x) => x)}?`.replace(/ on (today|tomorrow)\?/, ' $1?'); out.push(draftTo([{ name: one.name, mail }], text, `${cap(meal)} on ${dateName(day, c.today)}`)); return out;
+}
+/** "seven", "half past seven": how someone would write it to a friend. */
+export function spokenTime(t: string): string { const N = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'], h = Number(t.slice(0, 2)), m = t.slice(3); return m === '00' ? N[h % 12]! : m === '30' ? `half past ${N[h % 12]!}` : t; }
+const draftTo = (to: { name: string; mail: string }[], text: string, subject: string): Made => ({ do: 'draft', when: 'Draft', say: saidDraft(listOf(to.map((x) => firstName(x.name))), text), draft: { to: to.map((x) => x.mail), subject, text, via: 'mail' } });
+async function message(d: Doing, p: Extract<Part, { do: 'message' }>): Promise<Made[]> {
+  const { r, m } = d, all = await r.things(), to: { name: string; mail: string }[] = []; if (m.noMail) return no('Guests don’t have InFlite mail, so there’s nowhere to keep a draft. You can still write to people in People.', [], { next: { label: 'Open People', href: '/people' } });
+  for (const n of p.to) { const got = await onePerson(r, n, m); if ('no' in got) throw new Say(got.no); const { who } = got, mail = recordOf(who, all)?.data.emails[0]; if (!mail) return no(`${who.name}’s email address isn’t in People, so there’s no draft to write.${who.account ? ' You can write to them in Chat.' : ''}`, [{ id: who.id, title: who.name, href: `/people/${encodeURIComponent(who.id)}` }]); to.push({ name: who.name, mail }); }
+  const out = [draftTo(to, p.text, p.subject)]; return p.invite ? [...await event(d, { do: 'event', title: `${p.invite.title} with ${listOf(to.map((x) => firstName(x.name)))}`, who: p.to, when: p.invite.when }), ...out] : out;
+}
+const swap = (i: Item, patch: object, when: string, say: string): Made => ({ do: 'change', when, say, target: i.id, patch: { version: i.version, ...patch } });
+async function move({ r, m, on, notes }: Doing, p: Extract<Part, { do: 'move' }>): Promise<Made[]> {
+  const c = r.clock, w = p.when; if (/^(?:everything|all|it|that|them|it all)$/i.test(p.q)) return no('Say which thing to move. Ask moves things one by one, so that you can see each of them first.'); const got = await meant(r, p.q, m, { when: p.from, types: ['event', 'activity', 'task', 'trip', 'money'], open: true }), { item: i } = got; await may(r, i); if (i.type === 'activity' && (!i.data.planned || i.data.done)) return no(`${i.title} has been done, so there’s nothing to move.`, [usedOf(i, c)]);
+  const due = i.type === 'task' || i.type === 'money' ? i.data.due : undefined, from = got.moment?.at && i.type !== 'task' ? got.moment.at : i.starts ?? (due && due.length > 10 ? due : undefined), day0 = got.day ?? (from ? dayAt(c.zone, from) : i.allDay ?? due), time0 = from && timeAt(c.zone, from); if (!day0 && !w.day) return no(`${i.title} has no day yet. Say which one.`);
+  let day = (w.assumed ? day0 : w.day) ?? day0 ?? c.today, time = w.time ?? (w.part ? PART_AT[w.part] : time0); if (p.by !== undefined) { const n = new Date(Date.parse(from ?? instantOn(c.zone, day0!, '12:00')) + p.by * MIN); day = Math.abs(p.by) % 1440 === 0 ? addDays(day0!, p.by / 1440) : dayAt(c.zone, +n); time = from ? Math.abs(p.by) % 1440 === 0 ? time0 : timeAt(c.zone, +n) : undefined; } else if (w.guessed && time && time < '12:00' && time0 && time0 >= '12:00') time = clockOf(minutesOf(time) + 720);
+  if (day < c.today) return no(`${cap(dayShort(day, c.today))} has gone already.`); if (w.note) notes.push(w.note); if (day === day0 && time === time0) return no(`${i.title} is already ${onDay(day, c.today)}${time ? ` at ${time}` : ''}.`, [usedOf(i, c)]);
+  const starts = time ? instantOn(c.zone, day, time) : undefined, back = `, moved from ${day0 === day && time0 ? time0 : day0 ? dayShort(day0, c.today) : 'no day'}`, when = label(day, time, on, c), say = `${i.title}${at(day, time, on)}${back}.`; if (time && time !== time0 && timeAt(c.zone, starts!) !== time) return no('The clocks change that night, and there’s no such time.');
+  const min = got.moment?.until && got.moment.at ? (Date.parse(got.moment.until) - Date.parse(got.moment.at)) / MIN : lengthOf(i) ?? 60; if (starts && i.type !== 'task' && i.type !== 'money') { const crash = await clash(r, day, minutesOf(time!), min, i.title, [i.id]); if (crash) notes.push(crash); }
+  if (i.type === 'activity') return starts ? [{ do: 'move-session', when, say, target: i.id, args: { starts } }] : no(`Say what time ${i.title} should be.`); if (i.type === 'task') return [swap(i, { data: { due: starts && (w.time || time0) ? starts : day } }, when, say)]; if (i.type === 'money') return [swap(i, { data: { due: day } }, cap(dayShort(day, c.today)), `${i.title}, due then instead of ${dayShort(day0!, c.today)}.`)];
+  if (i.type === 'event' && i.data.repeat) { const out = from ?? `${day0}T00:00:00.000Z`, { repeat: _, except: __, poll: ___, ...data } = i.data; return [{ do: 'create', when, say: `${i.title}${at(day, time, on)}, just this once${back}.`, item: { type: 'event', title: i.title, space: i.space, links: i.links, ...(starts ? { starts, ends: later(starts, min) } : { allDay: day }), data: { ...data, series: i.id } } as NewItem }, swap(i, { data: { except: [...i.data.except ?? [], out] } }, cap(dayShort(day0!, c.today)), `Take ${i.title} off, this time only.`)]; }
+  if (starts) return [swap(i, { starts, ends: i.ends ? later(starts, min) : null, ...(i.allDay ? { allDay: null, allDayUntil: null } : {}) }, when, say)]; const last = i.allDay && i.allDayUntil ? addDays(day, daysFrom(i.allDay, i.allDayUntil)) : null; return [swap(i, { allDay: day, allDayUntil: last }, when, say)];
+}
+async function cancel({ r, m }: Doing, p: Extract<Part, { do: 'cancel' }>): Promise<Made[]> {
+  const c = r.clock; if (/^(?:everything|all|all of (?:it|them)|it all|it|that|them)$/i.test(p.q)) return no('Say which thing to remove. Ask only removes things one by one, so that you can see each of them first.'); const every = /^(?:all(?: of)?|every)\s+(?:the |my )?/i, q = p.q.replace(every, ''), got = await meant(r, q || p.q, m, { when: p.when.day ? p.when : undefined, open: true }), { item: i } = got; await may(r, i); const when = got.day ? cap(dayShort(got.day, c.today)) : 'Remove';
+  if (i.type === 'event' && i.data.repeat && !every.test(p.q)) { if (!p.when.day) return no(`${i.title} repeats. Take off just one, or all of them?`, [], { choices: [...(got.day ? [{ label: `Just ${dayShort(got.day, c.today)}`, as: `cancel ${i.title} on ${got.day}` }] : []), { label: 'All of them', as: `cancel all ${i.title}` }] }); return [swap(i, { data: { except: [...i.data.except ?? [], got.moment?.at ?? `${got.day}T00:00:00.000Z`] } }, when, `Take ${i.title} off, this time only.`)]; }
+  return [{ do: 'remove', when, say: `Remove ${i.title}${got.moment?.at ? ` at ${timeAt(c.zone, got.moment.at)}` : ''}${every.test(p.q) && i.type === 'event' && i.data.repeat ? ', every time it repeats' : ''}.`, target: i.id }];
+}
+async function done({ r, m }: Doing, p: Extract<Part, { do: 'done' }>): Promise<Made[]> {
+  const c = r.clock, now = new Date(c.now).toISOString(), all = await r.things(), one = (types: Item['type'][]) => meant(r, p.q, m, { types, open: true });
+  if (p.paid || best(p.q, all.filter((i) => i.type === 'money' && !i.data.paid), (i) => i.title).length && !best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) { const { item: i } = await one(['money']); await may(r, i); return [swap(i, { data: { paid: now } }, 'Paid', `${i.title}, ${i.type === 'money' ? money(Math.abs(i.data.amount), i.data.currency) : ''}, marked as paid today.`)]; }
+  if (!best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) for (const l of all) if (l.type === 'document' && l.data.checks && !l.sealed) { const x = l.data.checks.find((k) => !k.done && fits(p.q, k.text) > 0); if (x) { await may(r, l); return [swap(l, { data: { checks: l.data.checks.map((k) => k.id === x.id ? { ...k, done: true } : k) } }, 'Done', `Tick off ${x.text} on ${l.title}.`)]; } }
+  const { item: i } = await one(['task']); await may(r, i); return [swap(i, { data: { done: now } }, 'Done', `Tick off “${i.title}”.`)];
+}
+let made = 0; const check = () => `k${Date.now().toString(36)}${(++made).toString(36)}`;
+async function put({ r, m, notes }: Doing, p: Extract<Part, { do: 'put' }>): Promise<Made[]> {
+  const all = listNamed(p.list, await r.things()), spaces = await r.spaces(), i = all.length > 1 && fits(p.list, all[0]!.title.replace(/\s+list$/i, '')) < 1 ? no('Which list?', [], { choices: all.slice(0, 6).map((x) => ({ label: x.title, as: m.typed.replace(new RegExp(p.list.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), () => x.title.replace(/\s+list$/i, '')) })) }) : all[0];
+  if (!i) { const title = `${cap(p.list)}${/^(?:shopping|packing)$/i.test(p.list) ? ' list' : ''}`; notes.push(`There’s no ${uncap(title)}${/list$/i.test(title) ? '' : ' list'} yet, so this makes one.`); return [add({ type: 'document', title, data: { kind: 'list', checks: checksOf(p.what.join('\n'), check) } }, r.clock)]; }
+  await may(r, i); const checks = i.data.checks ?? [], had = p.what.filter((x) => checks.some((k) => !k.done && flat(k.text) === flat(x))), fresh = p.what.filter((x) => !had.includes(x)); if (had.length) notes.push(`${listOf(had)} ${had.length === 1 ? 'is' : 'are'} on ${i.title} already.`); if (!fresh.length) return []; if (checks.length + fresh.length > 500) return no(`${i.title} is full.`);
+  const shared = spaces.find((s) => s.id === i.space); return [swap(i, { data: { checks: [...checks, ...checksOf(fresh.join('\n'), check)] } }, 'List', `Add ${listOf(fresh.map(uncap))} to ${i.title}${shared && shared.kind !== 'private' ? `, shared in ${shared.name}` : ''}.`.slice(0, 300))];
+}
+async function step(d: Doing, p: Part): Promise<Made[]> {
+  const { r, m, on } = d, c = r.clock, w = 'when' in p ? p.when : { rest: '' };
+  switch (p.do) {
+    case 'session': return session(d, p); case 'meal': return mealPlan(d, p); case 'event': return event(d, p); case 'message': return message(d, p); case 'move': return move(d, p); case 'cancel': return cancel(d, p); case 'done': return done(d, p); case 'put': return put(d, p);
+    case 'remind': { const time = w.time ?? (w.part ? PART_AT[w.part] : undefined), day = dayOf(w, c, time) ?? on, due = day && time ? instantOn(c.zone, day, time) : day; if (day && day < c.today) return no(`${cap(dayShort(day, c.today))} has gone already.`); if (w.note) d.notes.push(w.note); if (!due && /\bremind/i.test(m.typed)) d.notes.push('No day was said, so it’s a to-do and nothing will remind you. Say when and it will.'); return [add({ type: 'task', title: p.title, data: { ...(due ? { due } : {}), ...(due && time ? { alert: due } : {}), ...(w.repeat && due ? { repeat: w.repeat } : {}) } }, c, on)]; }
+    case 'note': { const [first = '', ...rest] = p.text.split('\n'), title = first.length > 60 ? `${first.slice(0, 59)}…` : first, body = title === first ? rest.join('\n').trim() : p.text; d.notes.push('A note made here isn’t sealed. To seal one, write it in Library.'); return [add({ type: 'document', title, data: { kind: 'note', ...(body ? { body: bodyOf(body) } : {}) } }, c)]; }
+    case 'list': return [add({ type: 'document', title: p.title, data: { kind: 'list', checks: checksOf(p.lines.join('\n'), check) } }, c)];
+    case 'bill': return [add({ type: 'money', title: p.title, data: { kind: 'bill', amount: -p.amount, currency: p.currency, payee: p.title, ...(w.day ? { due: w.day } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c)];
+    case 'trip': return [add({ type: 'trip', title: p.title, allDay: w.day!, ...(w.to ? { allDayUntil: w.to } : {}), data: { place: p.place, parts: [] } }, c)];
+    case 'birthday': { const hit = await whoIs(r, [p.who], m), i = hit[0] && recordOf(hit[0], await r.things()), birthday = `--${w.day!.slice(5)}`, say = `${dateName(w.day!, w.day!)}`; if (i) { await may(r, i); return [swap(i, { data: { birthday } }, 'Birthday', `${i.title}’s birthday is ${say}.`)]; } const name = cap(p.who); return [{ do: 'create', when: 'Birthday', say: `Add ${name} to People, with a birthday on ${say}.`, item: { type: 'person', title: name, data: { kind: 'person', birthday, emails: [], phones: [], ...(hit[0]?.account ? { account: hit[0].account } : {}) } } }]; }
+    case 'rename': { const { item: i } = await meant(r, p.q, m); await may(r, i); return [swap(i, { title: p.title }, 'Rename', `“${i.title}” becomes “${p.title}”.`)]; }
+  }
+}
+const letters = 'abcdefghijklmnopqrst';
+/** What a plan's called afterwards, in the history and beside whatever it made. */
+const nameFor = (steps: Step[], day: string | undefined, c: Clock) => day ? `Plan for ${dayShort(day, c.today)}` : steps.length === 1 ? cap(steps[0]!.do === 'draft' ? `A message ${steps[0]!.say.split(':')[0]}` : steps[0]!.say.replace(/\.$/, '')).slice(0, 200) : `${count(steps.length, 'change')} you asked for`;
+
+/** Everything asked for, as steps. What can't be done is said: on its own when nothing can, and beside the plan otherwise. */
+export async function propose(ask: Extract<Intent, { kind: 'plan' }>, r: Records, m: Making): Promise<Planned> {
+  const c = r.clock, on = ask.day?.day, notes: string[] = [], out: Made[] = [], bad: Answer[] = [];
+  for (const p of ask.parts) try { out.push(...await step({ r, m, on, around: !!ask.day, notes }, p)); } catch (e) { if (!(e instanceof Say)) throw e; if (e.answer.choices) return { no: e.answer }; bad.push(e.answer); }
+  if (!out.length) return { no: bad[0] ? { ...bad[0], ...(notes.length ? { detail: notes.join(' ') } : {}) } : { say: 'There’s nothing to change.', detail: notes.join(' '), used: [], ...(on ? { next: { label: `Open ${dayShort(on, c.today)}`, href: `/day/${on}` } } : {}) } };
+  if (out.length > 20) return { no: { say: 'That’s more than 20 changes. Ask for some of them at a time.', used: [] } };
+  // (on a day being planned, in the order it'll happen; then what's before it, then what's written)
+  const place = (s: Made) => s.do === 'draft' ? 2 : on && s.when && /^\d\d:\d\d$/.test(s.when) ? 0 : 1; if (on) out.sort((a, b) => place(a) - place(b) || (place(a) === 0 ? (a.when! < b.when! ? -1 : 1) : 0));
+  const steps = out.map((s, i): Step => ({ ...s, id: letters[i]!, ...(s.item && !s.item.id ? { item: { ...s.item, id: m.id(s.item.type) } } : {}) })); return { plan: { title: nameFor(steps, on, c), steps, notes: [...notes, ...bad.map((b) => b.say)], ...(on ? { day: on } : {}) } };
+}
+
+/* ---- changing a plan before it's approved ---- */
+/** What someone can put right in a step: its words, its day and time, or what a message says. */
+export interface Edits { title?: string; day?: string; time?: string; text?: string }
+export function editable(s: Step, c: Clock): Edits {
+  if (s.draft) return { text: s.draft.text }; if (s.do === 'move-session') { const t = String(s.args?.starts ?? ''); return { day: dayAt(c.zone, t), time: timeAt(c.zone, t) }; } const i = s.do === 'create' ? s.item : undefined; if (!i) return {};
+  if (i.type === 'event' || i.type === 'activity') return { title: i.title, ...(i.starts ? { day: dayAt(c.zone, i.starts), time: timeAt(c.zone, i.starts) } : { day: i.allDay }) }; if (i.type === 'task') { const d = i.data.due; return { title: i.title, day: d ? d.length > 10 ? dayAt(c.zone, d) : d : '', ...(d && d.length > 10 ? { time: timeAt(c.zone, d) } : {}) }; } return { title: i.title };
+}
+export function edited(s: Step, e: Edits, c: Clock, on?: string): Step {
+  const had = editable(s, c), title = e.title?.trim() || had.title, day = e.day ?? had.day, time = e.time ?? had.time;
+  if (s.draft) { const text = e.text?.trim() || s.draft.text; return { ...s, draft: { ...s.draft, text }, say: saidDraft(s.say.replace(/^to /, '').split(': “')[0]!, text) }; }
+  if (s.do === 'move-session' && day && time) { const name = s.say.split(/, | at \d/)[0]!, long = /, \d[^,.]*/.exec(s.say)?.[0] ?? ''; return { ...s, args: { ...s.args, starts: instantOn(c.zone, day, time) }, when: label(day, time, on, c), say: `${name}${at(day, time, on)}${long}.` }; }
+  const i = s.item; if (s.do !== 'create' || !i || !title) return s; const base = { ...i, title } as NewItem;
+  if ((base.type === 'event' || base.type === 'activity') && day) { const min = lengthOf(i as { starts?: string; ends?: string; data: object }) ?? 60, starts = time ? instantOn(c.zone, day, time) : undefined, next = { ...base, starts, ends: starts && base.type === 'event' ? later(starts, min) : undefined, allDay: starts ? undefined : day, allDayUntil: !starts && i.allDay && i.allDayUntil ? addDays(day, daysFrom(i.allDay, i.allDayUntil)) : undefined }, item = JSON.parse(JSON.stringify(next)) as NewItem; return { ...s, item, ...said(item, c, on) }; }
+  if (base.type === 'task') { const due = day ? time ? instantOn(c.zone, day, time) : day : undefined, item = JSON.parse(JSON.stringify({ ...base, data: { ...base.data, due, alert: time ? due : undefined } })) as NewItem; return { ...s, item, ...said(item, c, on) }; }
+  return { ...s, item: base, ...said(base, c, on) };
+}
+/** "Make the ride 10am" or "drop the reminder", about the plan that's waiting: its steps as they'd be, or null when it isn't about them. */
+export function revise(steps: Step[], p: Part, c: Clock, on?: string): Step[] | null {
+  if (p.do !== 'move' && p.do !== 'cancel') return null; const name = (s: Step) => `${s.item?.title ?? ''} ${s.say} ${s.do === 'draft' ? 'message draft email' : ''} ${s.item?.type === 'task' ? 'reminder to-do' : ''} ${s.item?.type ?? ''}`, hit = steps.filter((s) => fits(p.q, name(s)) > 0); if (hit.length !== 1) return null;
+  if (p.do === 'cancel') return p.when.day ? null : steps.filter((s) => s !== hit[0]); const was = editable(hit[0]!, c), w = p.when; if (!was.day && was.title === undefined) return null; let time = w.time; if (time && w.guessed && time < '12:00' && was.time && was.time >= '12:00') time = clockOf(minutesOf(time) + 720);
+  if (p.by !== undefined && was.day && was.time) { const n = new Date(Date.parse(instantOn(c.zone, was.day, was.time)) + p.by * MIN).toISOString(); return steps.map((s) => s === hit[0] ? edited(s, { day: dayAt(c.zone, n), time: timeAt(c.zone, n) }, c, on) : s); } if (!time && !w.day) return null; return steps.map((s) => s === hit[0] ? edited(s, { ...(w.day && !w.assumed ? { day: w.day } : {}), ...(time ? { time } : {}) }, c, on) : s);
+}
+
+/* ---- afterwards ---- */
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'], THE: Record<string, string> = { ride: 'the ride', run: 'the run', swim: 'the swim', walk: 'the walk', strength: 'the session', other: 'the session' };
+export const toWhom = (s: Step) => /^to (.+?): “/.exec(s.say)?.[1] ?? 'them';
+const ours = (who: string) => /[^s]$/.test(who) ? `${who}’s` : `${who}’`;
+/** What came of a plan, and where to look at it. `done` are the steps that were. */
+export function receiptOf(done: Step[], c: Clock, plan: string, on?: string): { title: string; text: string; go?: { label: string; href: string } } {
+  const inDay: string[] = [], said: string[] = [], sent: string[] = []; let reminders = 0, first: string | undefined, go: { label: string; href: string } | undefined; const seen = (day?: string) => { if (day && (!first || day < first)) first = day; }, opens = (label: string, href: string) => { go ??= { label, href }; };
+  for (const s of done) {
+    const i = s.item; if (s.do === 'draft') { sent.push(toWhom(s)); continue; } if (s.do === 'move-session') { inDay.push(s.say.split(/, | at \d/)[0]!); seen(dayAt(c.zone, String(s.args?.starts))); continue; } if (!i) { said.push(s.say); const p = s.patch; seen(p?.starts ? dayAt(c.zone, p.starts) : p?.allDay ?? undefined); if (s.do === 'change' && s.target) opens('Open it', `/item/${s.target}`); continue; }
+    if (i.type === 'activity') { inDay.push(THE[i.data.sport ?? 'other']!); seen(i.starts && dayAt(c.zone, i.starts)); } else if (i.type === 'event') { inDay.push(i.title); seen(i.starts ? dayAt(c.zone, i.starts) : i.allDay); } else if (i.type === 'task') { if (i.data.due) { reminders++; seen(i.data.due.length > 10 ? dayAt(c.zone, i.data.due) : i.data.due); } else { inDay.push(`“${i.title}”`); seen(c.today); } }
+    else if (i.type === 'document') { said.push(`${i.data.kind === 'note' ? 'The note' : i.title} is in Library.`); opens('Open it', `/${i.data.kind === 'note' ? 'note' : 'list'}/${i.id}`); } else if (i.type === 'money') { said.push(`${i.title} is in Money${i.data.due ? ' and Day' : ''}.`); opens('Open Money', '/money'); } else if (i.type === 'trip') { said.push(`${i.title} is in Library.`); opens('Open the trip', `/trip/${i.id}`); } else { said.push(`${i.title} is in People.`); opens('Open People', '/people'); }
+  }
+  if (reminders) inDay.push(reminders === 1 ? 'the reminder' : `the ${reminders} reminders`); const texts = [...(inDay.length ? [`${cap(listOf(inDay))} ${inDay.length > 1 || reminders > 1 ? 'are' : 'is'} in Day.`] : []), ...said, ...(sent.length ? [sent.length === 1 ? `${cap(ours(sent[0]!))} message is a draft until you send it.` : `The messages to ${listOf(sent)} are drafts until you send them.`] : [])], n = done.length, day = on ?? first;
+  if (inDay.length || (day && !go)) go = { label: 'See Day', href: day && day !== c.today ? `/day/${day}` : '/' }; const letter = done.find((s) => s.do === 'draft'); if (!go && letter) go = { label: 'Read the draft', href: `/mail/${plan}_${letter.id}` };
+  return { title: `Done. ${n === 1 ? 'One thing' : `${NUMBERS[n] ?? n} things`} changed.`, text: texts.join(' '), ...(go ? { go } : {}) };
+}
+/** Who put a plan forward, for one that's opened from somewhere else. */
+export function proposedBy(p: { by: string; asked?: string }): string { return p.by === 'rule' ? 'Suggested by one of your rules.' : p.by === 'app' ? `Asked for by an app you’ve let in${p.asked ? `: “${p.asked}”` : ''}.` : p.asked ? `You asked: “${p.asked}”` : 'You asked for this.'; }

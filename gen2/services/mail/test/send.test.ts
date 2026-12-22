@@ -77,3 +77,15 @@ test('answering mail that came to a connected mailbox is from that address; sign
   const { w, sys } = await connected(); await w.ingest(w.ada, eml({ To: 'ada@post.example' }), 'con_1', '1'); const q = (await open(w, (await list(w, 'inbox'))[0]!.id)).messages[0]!; await send(w, { reply: q.id }); assert.equal((await state(w, q.id)).from.address, 'ada@post.example');
   await w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body: { address: '', state: 'signed-out' } }); assert.match(await try_(w, { reply: q.id }), /^source_signed_out: Sign in to ada@post\.example/);
 });
+test('words with their own formatting have the original under them when it’s asked for, and none when it isn’t', async () => {
+  const w = await start(); await w.deliver(eml({ 'Message-ID': '<q@lane.example>', Subject: 'Dinner', 'Content-Type': 'text/html', body: '<p>Eight <b>o’clock</b>?</p><img src="https://track.example/1.gif" width="90">', 'Content-Transfer-Encoding': '8bit' }), 'ada@me.inflite.ai'); const [t] = await list(w, 'inbox'), q = (await open(w, t!.id)).messages[0]!;
+  await send(w, { reply: q.id, text: 'Perfect', html: '<p><b>Perfect</b></p>', quote: 'reply' }); await send(w, { reply: q.id, text: 'Alone', html: '<p><i>Alone</i></p>' }); await send(w, { reply: q.id, text: 'Bare', quote: 'none' }); await tick(w.env, soon());
+  const [a, b, c] = ['Perfect', 'Alone', 'Bare'].map((x) => w.sent.find((m) => m.text.startsWith(x))!); assert.match(a!.html, /<b>Perfect<\/b>[\s\S]*wrote:[\s\S]*<blockquote[\s\S]*Eight <b>o’clock/); assert.match(a!.text, /Perfect[\s\S]*wrote:[\s\S]*> Eight o’clock\?/); assert.doesNotMatch(a!.html, /track\.example/); for (const m of [b!, c!]) assert.doesNotMatch(m.html + m.text, /Eight/);
+  assert.equal((await open(w, t!.id)).messages.length, 4);
+});
+test('something passed on has the whole of it, starts its own conversation, and is refused once the original has gone', async () => {
+  const w = await start(); await w.deliver(eml({ 'Message-ID': '<q@lane.example>', Subject: 'Dinner', body: 'Eight?' }), 'ada@me.inflite.ai'); const [t] = await list(w, 'inbox'), q = (await open(w, t!.id)).messages[0]!, id = 'msg_forward01', body = { reply: q.id, quote: 'forward' as const, subject: 'Fwd: Dinner', text: 'See below' };
+  await w.t.ok(w.ada, 'mail.draft', { params: { id }, body }); const d = (await open(w, id)).messages[0]!; assert.deepEqual([d.quote, d.reply, d.text], ['forward', q.id, 'See below'], 'and a draft of it says so on another device');
+  await send(w, { id, ...body }); await tick(w.env, soon()); const m = w.sent[0]!; assert.match(m.text, /See below[\s\S]*Begin forwarded message:[\s\S]*From: Maya Lane <maya@lane\.example>[\s\S]*Subject: Dinner[\s\S]*Eight\?/); assert.equal(m.headers?.['In-Reply-To'], undefined); assert.equal((await open(w, id)).messages.length, 1); assert.match((await open(w, id)).messages[0]!.text, /Eight\?/, 'what went is what’s shown'); assert.equal((await open(w, t!.id)).messages.length, 1);
+  assert.match(await try_(w, { reply: 'msg_nothere1', quote: 'forward' }), /^cannot: The message you’re forwarding/);
+});

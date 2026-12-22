@@ -10,7 +10,7 @@
 //   await s.tick('mail')                           what the clock would start;  s.db('core')  a service's database
 //   await s.stop()
 import { build } from 'esbuild'; import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as Said, fetch as ask, type Request as Asked, type V4ServiceDesignator } from 'miniflare';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { request } from 'node:http'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -55,10 +55,19 @@ export async function bundle(entry: string): Promise<string> {
 }
 
 /** The first generation, asked as the live site asks it: its addresses are ports here, and its cookie has a plainer name. */
-export interface Gen1Person { id: string; name: string; handle: string; password: string; cookie: string; ip: string }
-export interface Gen1 { hub: string; admin: Gen1Person; member: Gen1Person; ports: Record<string, number>; keys: { hub: string; gen2: string } }
+export interface Gen1Person { id: string; name: string; handle: string; email: string; password: string; cookie: string; ip: string }
+export interface Gen1 { /** when it was started and filled */ at: number; hub: string; src: { gf: string }; admin: Gen1Person; member: Gen1Person; ports: Record<string, number>; keys: { hub: string; gen2: string } }
 const HOSTS: Record<string, string> = { account: 'account', chat: 'chat', weather: 'weather', fitness: 'fitness', finance: 'finance', email: 'email', auth: 'auth' };
 export function gen1Of(folder: string): Gen1 { const f = join(folder, 'accounts.json'); if (!existsSync(f) || !existsSync(join(folder, 'up'))) throw new Error(`The first generation isn’t running from ${folder}. Start it with: GEN1_STATE=${folder} node tools/gen1.mjs`); return JSON.parse(readFileSync(f, 'utf8')) as Gen1; }
+/** Someone signing in there now, with their password, as its own page does it: the cookie. Coming across asks for nothing more in
+ *  the ten minutes after that; the sign-in in accounts.json is as old as that first generation has been running. */
+export async function signInThere(g: Gen1, who = g.admin): Promise<string> {
+  const { E2E } = await import(pathToFileURL(join(g.src.gf, 'pigeon/crypto.js')).href) as { E2E: { fromPassword(password: string, salt: string): Promise<{ proof: string }> } }, host = `auth.${new URL(g.hub).host}`;
+  const say = (path: string, body: object) => new Promise<{ body: { salt?: string }; cookie?: string }>((done, fail) => {
+    const q = request({ host: '127.0.0.1', port: g.ports.front, path: `/api/account/signin/${path}`, method: 'POST', headers: { host, origin: `http://${host}`, 'content-type': 'application/json', 'cf-connecting-ip': who.ip } }, (r) => { let t = ''; r.setEncoding('utf8').on('data', (x: string) => { t += x; }).on('end', () => { if (r.statusCode !== 200) fail(new Error(`${path}: ${r.statusCode}`)); else done({ body: JSON.parse(t) as { salt?: string }, cookie: r.headers['set-cookie']?.map((x) => /^(?:__Secure-)?account=([^;]+)/.exec(x)?.[1]).find(Boolean) }); }); });
+    q.on('error', fail).end(JSON.stringify(body)); });
+  const { salt } = (await say('salt', { email: who.email })).body, { cookie } = await say('password', { email: who.email, proof: (await E2E.fromPassword(who.password, salt!)).proof }); if (!cookie) throw new Error('It gave no cookie.'); return cookie;
+}
 const throughTo = (g: Gen1) => async (r: Asked): Promise<Said> => {
   const u = new URL(r.url), name = u.hostname === 'inflite.ai' ? 'ifl' : HOSTS[u.hostname.split('.')[0]!], port = name && g.ports[name]; if (!port) return new Said('No such address.', { status: 404 });
   const local = (v: string) => v.replace(/https:\/\/(?:(\w+)\.)?inflite\.ai/g, (_, h?: string) => h ? g.hub.replace('://', `://${h}.`) : g.hub), h = new Headers(r.headers as unknown as Headers); for (const k of ['origin', 'referer']) { const v = h.get(k); if (v) h.set(k, local(v)); }

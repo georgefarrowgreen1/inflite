@@ -4,7 +4,7 @@ import { isPlace, linkOf, look, ways } from '../src/router.ts';
 const says = (url: string, under?: string) => { const w = look(url, under); return [w.list.screen, w.pane?.screen ?? null, w.under]; };
 test('every address shows its own screen, with what’s in it', () => {
   assert.deepEqual(says('/'), ['day', null, '/']); assert.deepEqual(look('/day/2026-12-21').list.params, { date: '2026-12-21' }); assert.deepEqual(look('/library?kind=trip').list.query, { kind: 'trip' });
-  assert.deepEqual(look('/money/holdings/x').list.params, { rest: 'holdings/x' }); assert.equal(look('/money').wide, true); assert.deepEqual(look('/astra').list.params, { rest: 'astra' });
+  assert.deepEqual(look('/money/holdings/x').list.params, { rest: 'holdings/x' }); assert.equal(look('/money').wide, true); const m = look('/mail/msg_1', '/mail/box/later?at=a%40b.example'); assert.deepEqual([m.wide, m.under, m.list.params, m.pane?.params], [false, '/mail/box/later?at=a%40b.example', { box: 'later' }, { thread: 'msg_1' }], 'a message sits beside the box it was opened from'); assert.deepEqual(look('/astra').list.params, { rest: 'astra' });
   assert.deepEqual(look('/people/mail/a%20b').pane?.params.thread, 'a b'); assert.equal(look('/item/x/').pane?.params.id, 'x');
   assert.equal(look('/nothing/here').list.screen, 'not-found'); assert.equal(look('/item/%E0%A4%A').list.screen, 'not-found', 'an address that can’t be read');
   for (const w of ways) { const got = look(w.at.replace(/[:*]\w+/g, 'x')); assert.equal((got.pane ?? got.list).screen, w.screen, w.at); }

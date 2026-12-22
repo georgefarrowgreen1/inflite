@@ -1,7 +1,7 @@
 // Both generations on the same data. It needs a running first generation, so it's only run when it's told where:
 //   GEN1_STATE=/tmp/gen1 node tools/gen1.mjs     and then     GEN1_STATE=/tmp/gen1 npm run test:e2e
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, type Device } from './people.ts'; import { gen1Of, stack, type Stack } from './stack.ts';
+import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, type Device } from './people.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null;
 
@@ -9,10 +9,11 @@ let s: Stack, b: Browser, d: Device;
 before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>): Promise<T> => { for (let i = 0; i < 80; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 250)); } throw new Error(`never happened: ${what}`); };
-const day = () => d.page.evaluate(async () => (await hands.data.call('day.get', { query: { from: new Date().toLocaleDateString('sv') } as never })) as unknown);
+/** The day that first generation was filled, which is when its lunch is. */
+const day = () => d.page.evaluate(async (at) => (await hands.data.call('day.get', { query: { from: new Date(at).toLocaleDateString('sv') } as never })) as unknown, g!.at);
 
 test('someone signed in to the first generation carries on here, as its owner, with their day', { skip, timeout: 120_000 }, async () => {
-  d = await device(b, s); await d.context.addCookies([{ name: 'account', value: g!.admin.cookie.replace(/^\w+=/, ''), url: s.url }]);
+  d = await device(b, s); await d.context.addCookies([{ name: 'account', value: await signInThere(g!), url: s.url }]);
   const r = await d.page.evaluate(async () => { const r = await hands.session.carryOn(); return { name: r.me.name, role: r.me.role, first: r.first, key: r.key }; }); assert.deepEqual(r, { name: 'Ada Admin', role: 'owner', first: true, key: 'none' });
   await until('their events arrive', async () => JSON.stringify(await day()).includes('Lunch at Koya'));
 });

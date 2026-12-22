@@ -1,0 +1,75 @@
+/* the library: writing a note, things to tick, tools at the foot, choosing several, and dropping files */
+.i-library-note { display: grid; gap: var(--s3); align-content: start; grid-template-columns: minmax(0, 1fr); padding-bottom: var(--keys, 0px); }
+.i-library-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--tap); margin-inline-end: calc(-1 * var(--s3)); }
+.i-pane:has(> .i-library-note) > .i-back { height: 0; position: relative; z-index: 1; width: var(--tap); }
+.i-pane[data-open] > .i-library-note > .i-library-head { padding-inline-start: 36px; }
+@media (min-width: 1080px) { .i-pane[data-open] > .i-library-note > .i-library-head { padding-inline-start: 0; } }
+.i-library-name { display: block; width: 100%; border: 0; padding: 0; background: none; resize: none; field-sizing: content; font-size: var(--t6); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; min-height: var(--tap); padding-block: 8px; overflow: hidden; }
+.i-library-name:focus { outline: none; }
+.i-library-name::placeholder, .i-library-tick textarea::placeholder { color: var(--mut); opacity: 1; }
+.i-library-note .i-round:disabled { opacity: .35; cursor: default; }
+.i-library-write { position: relative; align-content: start; min-height: 34vh; outline: none; overflow-wrap: anywhere; padding-bottom: var(--s5); }
+.i-library-write[data-bare]::before { content: attr(data-hint); color: var(--mut); position: absolute; inset-inline: 0; top: 0; pointer-events: none; }
+.i-library-write img { cursor: default; }
+.i-library-write img::selection { background: color-mix(in srgb, var(--focus) 40%, transparent); }
+.i-library-write a { cursor: text; }
+
+/* tools: a pill that stays in reach, over a phone's keyboard as well; or a plain row over what they're for */
+.i-library-tools, .i-library-bar { position: sticky; z-index: 6; bottom: calc(var(--s2) + var(--keys, 0px) + env(safe-area-inset-bottom)); display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-dock); padding: var(--s1); box-shadow: var(--shade); }
+.i-library-tools { justify-self: start; max-width: 100%; }
+.i-pane .i-library-tools { background: var(--ground); }
+:is(.i-library-tools, .i-pane .i-library-tools)[data-top] { position: static; padding: 0; margin-inline-start: calc(-1 * var(--s2)); background: none; border: 0; box-shadow: none; }
+.i-library-tool { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); display: grid; place-items: center; font-size: var(--t4); font-weight: 600; }
+.i-library-tool[data-letter="bold"] { font-weight: 800; }
+.i-library-tool[data-letter="italic"] { font-style: italic; font-family: inherit; }
+.i-library-tool[aria-pressed="true"], .i-library-tool[aria-expanded="true"] { background: var(--ink); color: var(--ground); }
+.i-library-tool:disabled { opacity: .45; cursor: default; }
+.i-library-up { bottom: calc(100% + var(--s2)); inset-inline-start: 0; }
+.i-library-up [aria-checked="true"] { background: var(--quiet); }
+.i-library-bar { justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2) var(--s4); bottom: calc(92px + env(safe-area-inset-bottom)); margin-top: var(--s3); }
+.i-library-bar > span { flex: 1 1 auto; font-weight: var(--bold); }
+@media (min-width: 700px) { .i-library-bar { bottom: var(--s3); } }
+/* (a message sits above what's at the foot, never over it) */
+body:has(.i-library-tools:not([data-top])) .i-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+body:has(.i-library-bar) .i-toast { bottom: calc(92px + clamp(5rem, (380px - 100vw) * 99, 8rem) + env(safe-area-inset-bottom)); } /* (on the narrowest its buttons take two rows) */
+@media (min-width: 700px) { body:has(.i-library-bar) .i-toast { bottom: 8rem; } }
+
+/* things to tick */
+.i-library-ticks { display: grid; gap: var(--s1); }
+.i-library-ticks ul { --on: var(--surface); border-radius: var(--r-card); background: var(--on); }
+.i-pane .i-library-ticks ul { --on: var(--ground); }
+.i-library-tick { position: relative; display: flex; align-items: flex-start; gap: var(--s2); min-height: 48px; padding: 2px; border-bottom: 1px solid var(--hair); }
+.i-library-tick:last-child { border-bottom: 0; }
+.i-library-tick textarea { flex: 1; border: 0; background: none; resize: none; field-sizing: content; padding: 11px 0; line-height: 1.375; font-size: var(--t4); min-height: var(--tap); overflow: hidden; }
+.i-library-tick textarea:focus { outline: none; }
+.i-library-tick:has(textarea:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); border-radius: var(--r-field); }
+/* (what's at the front keeps to the middle of the first line, however large the words are) */
+.i-library-tick .i-check { margin: max(10px, .6875 * var(--t4) - 2px) 2px 10px; }
+.i-library-tick > button:first-child, .i-library-tick > .i-glyph { margin-top: max(0px, .6875 * var(--t4) - 12px); }
+.i-library-tick > .i-glyph { width: var(--tap); height: var(--tap); padding: 12px; color: var(--mut); }
+.i-library-tick[data-add] { gap: 2px; padding-inline-end: 14px; }
+.i-library-ticks [data-done] .i-library-tick { padding-inline-start: 14px; }
+.i-library-ticks [data-done] textarea { color: var(--mut); text-decoration: line-through; }
+/* (room for a thumb, with its dots close to what they move) */
+.i-library-grip { width: var(--tap); height: var(--tap); margin-inline: -7px -13px; display: grid; place-items: center; color: var(--mut); cursor: grab; touch-action: none; border-radius: var(--r-field); }
+.i-library-tick .i-round { opacity: 0; color: var(--mut); }
+.i-library-tick:is(:focus-within, :hover) .i-round { opacity: 1; }
+.i-library-tick[data-held] { z-index: 3; background: var(--on); box-shadow: var(--shade); border-radius: var(--r-field); cursor: grabbing; }
+.i-library-read { display: grid; gap: var(--s2); }
+.i-library-read li { display: flex; gap: var(--s2); align-items: flex-start; }
+.i-library-read li[data-done] { color: var(--mut); text-decoration: line-through; }
+
+/* choosing several, and dropping */
+/* (the row's own way in covers it otherwise) */
+.i-li > .i-check { z-index: 1; }
+.i-library-pick { display: contents; }
+/* (one box, and the whole row is where it's touched) */
+.i-library-pick .i-check { position: static; }
+.i-library-pick .i-check::before { inset: 0; }
+.i-library-nopick { width: 24px; height: 24px; flex: none; }
+.i-library-drop { position: relative; }
+.i-library-over { position: fixed; inset: var(--s3); z-index: 30; display: grid; place-items: center; border: 3px dashed var(--focus); border-radius: var(--r-sheet); background: color-mix(in srgb, var(--ground) 88%, transparent); font-size: var(--t5); pointer-events: none; }
+@media (forced-colors: active) {
+  .i-library-tool[aria-pressed="true"], .i-library-tool[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .i-library-tick:has(textarea:focus-visible) { outline: 2px solid Highlight; }
+}

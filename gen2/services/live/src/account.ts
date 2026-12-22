@@ -110,11 +110,12 @@ export class Account {
     if (of('items')) this.sooner('out', now + 1000);
     if (of('account')) this.sooner('morning', now + 2000);
   }
-  /** Sign-ins have ended: their streams close now, and their notifications stop. */
-  async end(access?: string[]) {
-    for (const a of access ?? this.ctx.getWebSockets().map((s) => seat(s).access)) if (a) this.markDone(`ended:${a}`);
-    for (const s of this.ctx.getWebSockets()) if (!access || access.includes(seat(s).access)) { try { s.send(JSON.stringify({ t: 'signed-out' } satisfies LiveNote)); } catch { /* already gone */ } shut(s, 4001, 'signed out'); }
-    if (access) for (const a of access) await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access = ?2').bind(this.account, a).run(); else await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1').bind(this.account).run();
+  /** Sign-ins have ended: their streams close now, and their notifications stop. With no list it's all of them but `keep`,
+   *  which has to be said: one that's marked as ended here never gets a stream again. */
+  async end(access?: string[], keep?: string) {
+    const over = (a: string) => access ? access.includes(a) : a !== keep; for (const a of access ?? this.ctx.getWebSockets().map((s) => seat(s).access)) if (a && over(a)) this.markDone(`ended:${a}`);
+    for (const s of this.ctx.getWebSockets()) if (over(seat(s).access)) { try { s.send(JSON.stringify({ t: 'signed-out' } satisfies LiveNote)); } catch { /* already gone */ } shut(s, 4001, 'signed out'); }
+    if (access) for (const a of access) await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access = ?2').bind(this.account, a).run(); else await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access IS NOT ?2').bind(this.account, keep ?? null).run();
     await this.devices();
   }
 

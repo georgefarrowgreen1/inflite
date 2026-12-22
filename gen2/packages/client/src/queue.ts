@@ -22,12 +22,12 @@ export interface Op {
 }
 export interface Done { id: string; item: Item | null; /** the way back, when core gave one */ journal?: string }
 /** What a change gives back straight away. `saved` settles once core has it, however long that is. */
-export interface Change { id: string; saved: Promise<Done>; undo(): Promise<void> }
+export interface Change { id: string; saved: Promise<Done>; /** settles once it's written on this device: closing now loses nothing */ kept: Promise<void>; undo(): Promise<void> }
 /** Something only the person can settle. */
 export interface Problem {
   n: string; id: string; title: string; kind: 'both-edited' | 'gone' | 'refused'; message: string;
   /** both-edited: which field, and each side's words */
-  clashes: Clash[]; mine?: Item; theirs?: Item;
+  clashes: Clash[]; mine?: Item; theirs?: Item; /** how it was before either */ was?: Item;
   /** both-edited: keep `mine`, keep `theirs`, or `both` (this device's words go in a copy); or a patch that puts them together.
    *  gone and refused: `again` (gone: as a new one), or `drop` */
   answer(how: 'mine' | 'theirs' | 'both' | 'again' | 'drop' | Patch): Promise<void>;
@@ -40,6 +40,8 @@ export interface QueueDeps {
   reachable(): boolean; later(go: () => void, ms: number): void;
   /** this item as core last had it */
   held(id: string): Signal<Item | null | undefined>;
+  /** the item as an answer on this device had it, for one that has no copy of its own here */
+  seen(id: string): Item | null;
   /** core has it now: answers on the screen are put right in the same moment */
   settled(all: Map<string, Now>): void;
   tell(m: { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } }): void;
@@ -111,7 +113,8 @@ export function queue(d: QueueDeps) {
   const outcome = (n: string) => new Promise<Done>((ok, no) => { const o = over.get(n); if (o) return o.error ? no(o.error) : ok(o.done!); waiters.set(n, [...waiters.get(n) ?? [], { ok, no }]); });
   function given(id: string, landed: Promise<string>, o: Op): Change {
     const saved = landed.then((n) => n ? outcome(n) : { id, item: null }); saved.catch(() => {});
-    return { id, saved, undo: async () => { await takeBack(await landed, o); void flush(); } };
+    const kept = landed.then(() => {}); kept.catch(() => {});
+    return { id, saved, kept, undo: async () => { await takeBack(await landed, o); void flush(); } };
   }
   /** Undoes one of this device's own changes: out of the queue if it's still here, otherwise with core's journal. */
   async function takeBack(n: string, o: Op) {
@@ -220,7 +223,7 @@ export function queue(d: QueueDeps) {
   /* ---- what only the person can settle ---- */
   const problems: ReadonlySignal<Problem[]> = computed(() => ops.value.filter((o) => o.state !== 'waiting').map((o): Problem => {
     const item = o.did === 'change' && o.from ? patched(o.from, o.patch!, iso(o.at)) : o.from, name = nameOf(item);
-    return { n: o.n, id: o.id, title: item?.title ?? '', kind: o.state === 'refused' ? 'refused' : o.why === 'gone' ? 'gone' : 'both-edited', clashes: o.clashes ?? [], mine: item, theirs: o.theirs, answer: (how) => settle(o, how),
+    return { n: o.n, id: o.id, title: item?.title ?? '', kind: o.state === 'refused' ? 'refused' : o.why === 'gone' ? 'gone' : 'both-edited', clashes: o.clashes ?? [], mine: item, theirs: o.theirs, was: o.from, answer: (how) => settle(o, how),
       message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : o.why === 'gone' ? `${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
   }));
   async function settle(o: Op, how: Parameters<Problem['answer']>[0]) {
@@ -247,10 +250,11 @@ export function queue(d: QueueDeps) {
   const agreed = (x: Op, theirs: Item): Item => ({ ...x.from!, sealed: theirs.sealed, data: { ...x.from!.data, ...Object.fromEntries(x.clashes!.map((c) => [c.field, (theirs.data as Record<string, unknown>)[c.field]])) } } as Item);
 
   /* ---- what a person does ---- */
-  const base = (id: string): Item => { const c = changes.value.get(id), i = c ? c.item : d.held(id).peek(); if (!i) throw new CallFailed('not_found'); return i; };
+  const base = (id: string): Item => { const c = changes.value.get(id), i = c ? c.item : d.held(id).peek() ?? d.seen(id); if (!i) throw new CallFailed('not_found'); return i; };
   function put1(o: Op): Change { const landed = add(o); landed.then(() => flush(), () => {}); return given(o.id, landed, o); }
   function make(x: NewItem): Change { const id = x.id ?? newId(x.type), at = d.now(); d.held(id); return put1({ n: place(), id, did: 'make', at, from: drafted({ ...x, id }, d.account(), iso(at)), merged: 1, tries: 0, state: 'waiting' }); }
-  const change = (id: string, patch: Patch): Change => put1({ n: place(), id, did: 'change', at: d.now(), from: base(id), patch, merged: 1, tries: 0, state: 'waiting' });
+  /** `from`: the item as the person was looking at it, when what's here now has moved on from that. Two people's words are then never written over. */
+  const change = (id: string, patch: Patch, from?: Item): Change => put1({ n: place(), id, did: 'change', at: d.now(), from: from ?? base(id), patch, merged: 1, tries: 0, state: 'waiting' });
   const remove = (id: string): Change => put1({ n: place(), id, did: 'remove', at: d.now(), from: base(id), merged: 1, tries: 0, state: 'waiting' });
   /** By its journal entry: a change made by a rule, another person or another device. */
   async function undoEntry(journal: string): Promise<Done> {

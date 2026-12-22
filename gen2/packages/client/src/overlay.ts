@@ -28,6 +28,7 @@ function momentOf(i: Item, day: string, zone: string): MomentLike & Any | null {
   const first = dayIn(zone, i.starts), last = i.ends && Date.parse(i.ends) > Date.parse(i.starts) ? dayIn(zone, Date.parse(i.ends) - 1) : first;
   return between(day, first, last) ? line({ at: i.starts, until: i.ends }) : null;
 }
+const dueOf = (i: Item | undefined) => i?.type === 'task' && !i.data.done || i?.type === 'money' && !i.data.paid ? i.data.due : undefined, stillDue = (c: Now) => !!c.item && !!dueOf(c.item) && dueOf(c.item) === dueOf(c.was);
 const repeats = (i: Item | null | undefined) => !!i && 'repeat' in i.data && !!i.data.repeat;
 const SLOT = { 'all-day': 0, timed: 1, 'to-do': 2 };
 const inOrder = (a: MomentLike, b: MomentLike) => (a.slot === 'all-day' ? 0 : 1) - (b.slot === 'all-day' ? 0 : 1) || (a.at && b.at ? Date.parse(a.at) - Date.parse(b.at) : a.at ? -1 : b.at ? 1 : SLOT[a.slot] - SLOT[b.slot]);
@@ -39,7 +40,8 @@ function days(all: DayLike[], changes: Changes): DayLike[] {
       if (!c.item) return [];
       // (where a repeat falls is core's to say: here it only changes its name)
       if (repeats(c.item) || repeats(c.was)) return [{ ...m, title: c.item.title }];
-      const now = momentOf(c.item, d.date, d.zone); if (!now) return c.item.type === 'message' || c.item.type === 'document' ? [{ ...m, title: c.item.title }] : [];
+      // (what's late is on today by core's say-so, and stays there until it's done or has another day)
+      const now = momentOf(c.item, d.date, d.zone); if (!now && m.slot === 'to-do' && stillDue(c)) return [{ ...m, title: c.item.title, space: c.item.space }]; if (!now) return c.item.type === 'message' || c.item.type === 'document' ? [{ ...m, title: c.item.title }] : [];
       return [{ ...m, title: now.title, slot: now.slot, at: now.at, until: now.until, space: now.space, ...'detail' in now && now.detail !== undefined ? { detail: now.detail } : {} }];
     });
     for (const [id, c] of changes) { if (seen.has(id) || !c.item || (repeats(c.item) && !c.made)) continue; const m = momentOf(c.item, d.date, d.zone); if (m) { moments.push(m); touched = true; } }
@@ -58,8 +60,8 @@ function walk(v: unknown, changes: Changes): unknown {
   if (isBrief(o)) { const c = changes.get(o.id as string); return !c ? o : c.item ? { ...o, title: c.item.title, space: c.item.space, updated: c.item.updated } : GONE; }
   let out: Any | null = null; for (const [k, x] of Object.entries(o)) { if (!x || typeof x !== 'object') continue; const r = walk(x, changes); if (r !== x) (out ??= { ...o })[k] = r === GONE ? null : r; } return out ?? o;
 }
-const GONE = Symbol('gone');
-const briefOf = (i: Item): Brief => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }) });
+const GONE = Symbol('gone'), SHELF = { note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route' } as const;
+const briefOf = (i: Item): Brief => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), ...(i.type === 'trip' ? { end: 'Trip' } : i.type === 'document' ? { end: SHELF[i.data.kind] } : {}) });
 const madeHere = (changes: Changes, has: { id: string }[], want: (i: Item) => boolean) => { const ids = new Set(has.map((x) => x.id)); return [...changes.values()].flatMap((c) => c.item && c.made && !ids.has(c.item.id) && want(c.item) ? [c.item] : []).reverse(); };
 const kindOf = (i: Item) => i.type === 'trip' ? 'trip' : i.type === 'document' ? i.data.kind : null;
 
@@ -76,7 +78,7 @@ export function overlay<T>(name: RouteName, asked: { query?: Any; params?: Any }
   if (q.cursor) return a;
   if (name === 'items.list') { const had = (a.items as Item[]).filter(still), add = madeHere(changes, had, (i) => inSpace(i) && (!q.type || i.type === q.type) && (!q.link || i.links.includes(q.link as string)) && !q.from && !q.to); return { ...a, items: [...add, ...had] }; }
   if (name === 'library.get') { const had = (a.items as Brief[]).filter(still), add = madeHere(changes, had, (i) => inSpace(i) && !!kindOf(i) && (!q.kind || q.kind === 'all' || q.kind === kindOf(i)) && (!q.folder || (i.type === 'document' && i.data.folder === q.folder))); return { ...a, items: [...add.map(briefOf), ...had] }; }
-  if (name === 'money.get') { const had = a.due as Item[], add = madeHere(changes, had, (i) => i.type === 'money' && i.data.kind === 'bill' && !i.data.paid); return add.length ? { ...a, due: [...had, ...add] } : a; }
+  if (name === 'money.get') { const more = (k: string, kinds: string[]) => { const had = (a[k] ?? []) as Item[], add = madeHere(changes, had, (i) => i.type === 'money' && kinds.includes(i.data.kind) && !i.data.paid); return add.length ? { [k]: [...had, ...add] } : {}; }; return { ...a, ...more('due', ['bill']), ...more('subscriptions', ['subscription']), ...more('kept', ['holding', 'account']) }; }
   if (name === 'people.list') {
     type P = { id: string; name: string; kind: string }; let people = a.people as P[];
     people = people.flatMap((p) => { const c = changes.get(p.id); return !c ? [p] : c.item?.type === 'person' ? [{ ...p, name: c.item.title, kind: c.item.data.kind }] : []; });

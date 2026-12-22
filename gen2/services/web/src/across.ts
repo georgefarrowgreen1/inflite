@@ -12,7 +12,8 @@ async function surely(w: World, what: string, go: () => Promise<unknown>) {
     w.wait((async () => { for (let i = 0; i < 2; i++) { await new Promise((r) => setTimeout(r, 500 * 6 ** i)); try { await go(); return; } catch (e) { if (i) say(what, { request: w.request, code: (e as Refused).code }); } } })());
   }
 }
-const endStreams = (w: World, a: Actor, access?: string[]) => surely(w, 'streams weren’t closed', () => send(w, 'live.end', asSystem(a), { body: { access } }));
+/** Closes the streams of sign-ins that have ended: these, or all of them, or all but the one that asked. */
+const endStreams = (w: World, a: Actor, which: { access?: string[]; keep?: string } = {}) => surely(w, 'streams weren’t closed', () => send(w, 'live.end', asSystem(a), { body: which }));
 
 /* ---- spaces ---- */
 async function runs(w: World, a: Actor, id: string): Promise<z.infer<typeof Space>> {
@@ -118,8 +119,8 @@ export const across: Special = {
     // (core keeps a name beside each membership, and takes the one it's asked with)
     if (i.body.name !== undefined && r.name !== a.name) await surely(w, 'a new name isn’t in their spaces yet', () => send(w, 'spaces.list', { ...a, name: r.name })); return r;
   },
-  'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }); await endStreams(w, a, [a.access]); return r; },
-  'signout.others': async (w, a) => { const r = await send(w, 'signout.others', a, { key: w.key }); await endStreams(w, a); return r; },
+  'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }); await endStreams(w, a, { access: [a.access] }); return r; },
+  'signout.others': async (w, a) => { const r = await send(w, 'signout.others', a, { key: w.key }); await endStreams(w, a, { keep: a.access }); return r; },
   'access.list': async (w, a) => {
     const [r, more] = await Promise.all([send(w, 'access.list', a), outside(w, a).catch(() => null)]);
     return more ? { ...r, access: [...r.access, ...more] } : { ...r, recent: [{ at: new Date().toISOString(), say: 'Your connections couldn’t be checked just now, so they aren’t listed.', where: null }, ...r.recent] };
@@ -129,13 +130,13 @@ export const across: Special = {
     if (kind === 'connection') return send(w, 'connections.end', a, { params: { id: id! }, key: w.key });
     if (kind === 'hook') return send(w, 'hooks.remove', a, { params: { id: id! }, key: w.key });
     const r = await send(w, 'access.end', a, { params: i.params, key: w.key });
-    await Promise.all([endStreams(w, a), surely(w, 'an app’s sign-in wasn’t ended', () => endApp(w, a.account, i.params.id))]); return r;
+    await Promise.all([endStreams(w, a, { access: [i.params.id] }), surely(w, 'an app’s sign-in wasn’t ended', () => endApp(w, a.account, i.params.id))]); return r;
   },
   'access.notme': async (w, a) => {
     const r = await send(w, 'access.notme', a, { key: w.key });
     // (whoever it was may have left themselves a way in, or somewhere for things to be sent)
     let more = 0;
-    await Promise.all([endStreams(w, a), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, a.account)), surely(w, 'keys and webhooks weren’t ended', async () => {
+    await Promise.all([endStreams(w, a, { keep: a.access }), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, a.account)), surely(w, 'keys and webhooks weren’t ended', async () => {
       const ways = (await outside(w, a)).filter((x) => x.kind === 'key' || x.id.startsWith('hook:'));
       for (const x of ways) { const id = x.id.replace(/^\w+:/, ''); await (x.id.startsWith('hook:') ? send(w, 'hooks.remove', a, { params: { id } }) : send(w, 'connections.end', a, { params: { id }, query: { keep: true } })); more++; }
     })]);

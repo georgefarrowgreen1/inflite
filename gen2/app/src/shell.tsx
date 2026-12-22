@@ -3,7 +3,7 @@ import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Stack, Title, Waiting, say, type SideLink } from '@inflite/ui';
-import { me, online, problems, state, useRoute, waiting } from './data.ts';
+import { kept, me, online, problems, state, useRoute, waiting } from './data.ts';
 import { at, closePane, go, type ScreenName, type ScreenProps, type Shown } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
@@ -40,6 +40,8 @@ function Notices() {
   const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
+  // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
+  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void import('./parts/sealed.ts').then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
   return <>{!online.value ? <Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
     {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
     {open && Settle && <Settle onClose={() => set(false)} />}</>;
@@ -52,6 +54,8 @@ export function Shell() {
   const w = at.value, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
+  // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
+  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? import('./parts/post.ts') : null).catch(() => {}); }, [now]);
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide}><Title title={w.list.title} /><Waiting lines={4} /></Frame>;
   if (!inside && !w.open) return <Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} />;
   if (w.bare) return <Show of={screen} />;

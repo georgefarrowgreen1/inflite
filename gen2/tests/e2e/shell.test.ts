@@ -34,7 +34,7 @@ test('a change is on the server and in another tab at once, and can be undone', 
 test('with no connection it opens, changes are kept through a reload, and each is sent once', { timeout: 90_000 }, async () => {
   await ready(maya.page); await maya.page.reload(); await maya.page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await maya.context.setOffline(true); await maya.page.waitForFunction(() => !hands.data.online.value); await maya.page.getByText('You’re offline.').waitFor();
-  const id = await maya.page.evaluate(() => { const c = hands.data.items.make({ type: 'task', title: 'Water the tomatoes', data: {} }); hands.data.items.change(c.id, { title: 'Water the tomatoes and beans' }); return c.id; });
+  const id = await maya.page.evaluate(async () => { const c = hands.data.items.make({ type: 'task', title: 'Water the tomatoes', data: {} }); await hands.data.items.change(c.id, { title: 'Water the tomatoes and beans' }).kept; return c.id; });
   await maya.page.waitForFunction(() => hands.data.waiting.value > 0); await maya.page.goto(s.url + '/library'); await maya.page.waitForFunction(() => hands.data.state.value === 'in'); await maya.page.getByRole('heading', { name: 'Library' }).waitFor();
   assert.ok(await maya.page.evaluate(() => hands.data.waiting.value) > 0, 'still to be sent'); assert.ok(await maya.page.evaluate(() => hands.session.openSealed !== undefined));
   await maya.context.setOffline(false); await settled(maya.page); await shown(maya.page, id, 'Water the tomatoes and beans'); assert.deepEqual(await titles(maya.page), ['Post both parcels', 'Water the tomatoes and beans']);

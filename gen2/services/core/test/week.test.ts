@@ -17,6 +17,13 @@ test('a training week: planned, done, and each outing counted once', async () =>
   assert.equal((await c.ok(me, 'fitness.week', { query: { from: '2027-03-01' } })).plan, null, 'past the end of the plan there is none'); assert.equal((await core(envWith()).ok(me, 'fitness.week', { query: { from: M } })).plan, null, 'Fitness not answering doesn’t stop the week');
   assert.equal((await makeDays(env, { ...ada, home: undefined }, M, '2026-12-15', Date.parse(at(M, '20:00')))).days[0]!.moments.filter((m) => m.title.includes('ride') || m.title.includes('loop')).length, 1, 'nor is it in the day twice');
 });
+test('twelve weeks and form, from what each activity says of itself, and nothing when too few do', async () => {
+  const env = envWith(), c = core(env), first = '2026-10-05'; await addAll(env, ada, Array.from({ length: 70 }, (_, i) => ride(`Ride ${i}`, at(addDays(first, i), '08:00'), { minutes: 60, distance: 25000, load: 50 })));
+  const w = await c.ok(ada, 'fitness.week', { query: { from: '2026-12-07' } }); assert.equal(w.weeks.length, 12); assert.deepEqual([w.weeks[0]!.from, w.weeks[11]!.from], ['2026-09-21', '2026-12-07']); assert.deepEqual(w.weeks[11], { from: '2026-12-07', minutes: 420, distance: 175000, climb: 0, load: 350, count: 7 }); assert.equal(w.weeks[0]!.count, 0);
+  // (the first generation's own fitness() in fitness/load.js, given the same seventy days)
+  assert.deepEqual(w.form, { fitness: 41, fatigue: 50, form: -10, on: '2026-12-13', before: 32, said: 42, of: 42 });
+  const few = envWith(); await addAll(few, ada, Array.from({ length: 10 }, (_, i) => ride(`Walk ${i}`, at(addDays('2026-12-01', i), '08:00'), { minutes: 60, ...(i < 7 ? { load: 40 } : {}) }))); assert.equal((await core(few).ok(ada, 'fitness.week', { query: { from: '2026-12-07' } })).form, null);
+});
 test('moving a session keeps its length, and what’s done or past stays put', async () => {
   const env = envWith(), c = core(env), soon = at(addDays(today, 2), '12:30'), a = await add(env, ada, ride('Endurance', at(addDays(today, 1), '17:30'), { planned: true, minutes: 75 })), b = await add(env, ada, ride('Done', at(addDays(today, -1), '08:00'), { minutes: 60 }));
   const r = await c.ok(ada, 'fitness.move', { params: { id: a.id }, body: { starts: soon } }); assert.equal(r.item.starts, soon); assert.equal(Date.parse(r.item.ends!) - Date.parse(soon), 75 * 60e3); assert.match(r.journal, /^jrn_/);

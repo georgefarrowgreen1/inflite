@@ -40,6 +40,7 @@ interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal
 interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number }
 /** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
 const NEVER = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+const ITEM = /^[a-z]{3}_[a-z0-9]{20}$/;
 const MOST = 300, CORE: Service[] = ['core'];
 const spell = (v: unknown): unknown => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== 'signal' && k !== 'key').sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, spell(x)])) : v;
 export const keyOf = (name: RouteName, ask: object = {}) => `${name} ${JSON.stringify(spell(ask))}`;
@@ -57,8 +58,16 @@ export function store(d: StoreDeps) {
     d.db.get<Item>('items', id).then((i) => { if (mine === life && at.peek() === undefined) at.value = i ?? null; }, () => { if (mine === life && at.peek() === undefined) at.value = null; }); return s;
   }
 
+  /** Brings what an answer names into reach, so that a line can be acted on the moment it's shown, with no connection too. */
+  function warm(v: unknown): void { if (typeof v === 'string') { if (ITEM.test(v)) held(v); } else if (v && typeof v === 'object') for (const x of Object.values(v)) warm(x); }
+  /** An item as an answer had it, for one this device has no copy of. */
+  function seen(id: string): Item | null {
+    const find = (v: unknown): Item | null => { if (!v || typeof v !== 'object') return null; const o = v as Partial<Item>; if (o.id === id && o.type && o.version && o.data && o.space) return o as Item; for (const x of Object.values(v)) { const r = find(x); if (r) return r; } return null; };
+    let best: Item | null = null; for (const e of entries.values()) { const i = find(e.raw.peek()); if (i && (!best || i.version > best.version)) best = i; } return best;
+  }
+
   /* ---- answers ---- */
-  const q = queue({ db: d.db, call: d.call, now, account, lock: d.lock, reachable, later, held, settled, tell: (m) => d.tabs.post(m), say: d.say, signedOut: () => { void check(); } });
+  const q = queue({ db: d.db, call: d.call, now, account, lock: d.lock, reachable, later, held, seen, settled, tell: (m) => d.tabs.post(m), say: d.say, signedOut: () => { void check(); } });
   function entry(name: RouteName, ask: Ask<RouteName>, o: RouteOptions): Entry {
     const key = keyOf(name, ask), had = entries.get(key); if (had) { had.used = now(); return had; }
     if (entries.size > MOST) for (const [k, e] of [...entries].sort(([, a], [, b]) => a.used - b.used).slice(0, 50)) if (!e.users) entries.delete(k);
@@ -67,7 +76,7 @@ export function store(d: StoreDeps) {
     const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
       pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
     entries.set(key, e);
-    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((k) => { if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); }, () => {});
+    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((k) => { if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
     return e;
   }
   function load(e: Entry, force = false): Promise<void> {
@@ -78,11 +87,13 @@ export function store(d: StoreDeps) {
         await e.disk;
         for (let i = 0; i < 4; i++) {
           e.again = false; const seen = commits;
-          const raw = await (d.call as (n: RouteName, a: unknown) => Promise<unknown>)(e.name, e.ask); if (mine !== life) return;
+          let raw: unknown; try { raw = await (d.call as (n: RouteName, a: unknown) => Promise<unknown>)(e.name, e.ask); } catch (x) { if (mine === life && e.again && i < 3) continue; throw x; } if (mine !== life) return;
           // (a change of ours was settled while this was on its way, so this may be from before it)
           if ((seen !== commits && CORE.includes(factOf(e.name).service) || e.again) && i < 3) continue;
-          batch(() => { e.raw.value = raw; e.error.value = null; e.old.value = false; e.at.value = now(); });
-          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek() } }], mine).catch(() => {}); return;
+          batch(() => { e.raw.value = raw; e.error.value = null; e.old.value = false; e.at.value = now(); }); if (CORE.includes(factOf(e.name).service)) warm(raw);
+          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek() } }], mine).catch(() => {});
+          // (and it may have been asked for again while it was being put away)
+          if (mine !== life || !e.again) return;
         }
       } catch (x) {
         if (mine !== life) return; const f = failed(x); batch(() => { e.error.value = f; if (e.raw.peek() !== undefined) e.old.value = true; });

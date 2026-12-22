@@ -18,7 +18,7 @@ export const holdOf = (env: Env) => { const n = Number(env.HOLD ?? 10); return N
 
 export type State = 'received' | 'sending' | 'sent' | 'failed' | 'draft';
 export interface Who { name: string; address: string }
-export interface Chip { kind: 'bill' | 'parcel' | 'booking' | 'time'; say: string }
+export interface Chip { kind: 'bill' | 'parcel' | 'booking' | 'time'; say: string; /** what core knows the item by */ ref?: string }
 export interface Row {
   account: string; id: string; thread: string; mailbox: string; uid: string | null; state: State; message_id: string | null; reply: string | null; refs: string | null;
   from_name: string; from_address: string; to_json: string; cc_json: string; bcc_json: string; reply_to: string | null; people: string; subject: string; preview: string; at: number;
@@ -27,7 +27,7 @@ export interface Row {
 }
 export interface FileRow { account: string; id: string; message: string | null; name: string; mime: string; size: number; cid: string | null; origin: string | null; pos: number; key: string; at: number }
 /** A message's words. `written` is what was typed here, before a name and the message it answers were added. */
-export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string } }
+export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string; quote?: 'none' | 'reply' | 'forward' } }
 
 export const keyOf = {
   all: (account: string) => `a/${account}/`,

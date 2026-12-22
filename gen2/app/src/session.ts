@@ -40,12 +40,14 @@ const listed = (l?: Listed[]) => (l ?? []).map((x) => ({ type: x.type, id: un(x.
 const evaluated = (o: OptionsJson) => { const first = o.extensions?.prf?.eval?.first; return first ? { prf: { eval: { first: un(first) } } } : undefined; };
 /** Whether this browser can make and use passkeys at all. */
 export const canPasskey = () => 'PublicKeyCredential' in globalThis && !!navigator.credentials;
-async function asked(go: () => Promise<Credential | null>, making: boolean): Promise<PublicKeyCredential> {
+async function asked(go: () => Promise<Credential | null>, making: boolean, site?: string): Promise<PublicKeyCredential> {
   if (!canPasskey()) throw no('This browser can’t use passkeys. Open InFlite in Safari, Chrome, Edge or Firefox, or sign in with your phone.', 'passkey');
   try { const c = await go(); if (c) return c as PublicKeyCredential; throw no('No passkey was used. Try again.', 'passkey'); }
   catch (e) {
     if (e instanceof CallFailed) throw e; const name = (e as Error).name;
     if (name === 'InvalidStateError' && making) throw no('This device already has a passkey for InFlite. Sign in with that one.', 'passkey');
+    // (one made at the first generation's old address works here only in a browser that lets the two be one)
+    if (name === 'SecurityError' && site && site !== location.hostname && !location.hostname.endsWith(`.${site}`)) throw no('Your passkey is from InFlite’s old address, and this browser can’t use it here. Sign in to your InFlite account again, then come back.', 'gen1');
     if (name === 'SecurityError') throw no('Passkeys don’t work at this address. Open InFlite at its own address.', 'passkey');
     if (name === 'NotSupportedError' || name === 'ConstraintError') throw no('This device can’t make that kind of passkey. Try your phone.', 'passkey');
     throw no('That was cancelled, or took too long. Try again.', 'passkey');
@@ -55,7 +57,7 @@ async function asked(go: () => Promise<Credential | null>, making: boolean): Pro
 const outside = (c: PublicKeyCredential, response: Record<string, unknown>) => ({ id: c.id, rawId: en(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment ?? undefined, clientExtensionResults: {}, response });
 const prfOf = (c: PublicKeyCredential) => { const r = c.getClientExtensionResults().prf, f = r?.results?.first; return { can: r?.enabled === true, got: f ? new Uint8Array(f instanceof ArrayBuffer ? f : (f as Uint8Array).slice()) as Bytes : null }; };
 async function use(o: OptionsJson): Promise<Proof> {
-  const { extensions: _, ...plain } = o, c = await asked(() => navigator.credentials.get({ publicKey: { ...plain as object, challenge: un(o.challenge), allowCredentials: listed(o.allowCredentials), extensions: evaluated(o) } as PublicKeyCredentialRequestOptions }), false), r = c.response as AuthenticatorAssertionResponse;
+  const { extensions: _, ...plain } = o, c = await asked(() => navigator.credentials.get({ publicKey: { ...plain as object, challenge: un(o.challenge), allowCredentials: listed(o.allowCredentials), extensions: evaluated(o) } as PublicKeyCredentialRequestOptions }), false, o.rpId), r = c.response as AuthenticatorAssertionResponse;
   return { id: c.id, prf: prfOf(c).got, credential: outside(c, { clientDataJSON: en(r.clientDataJSON), authenticatorData: en(r.authenticatorData), signature: en(r.signature), userHandle: en(r.userHandle) }) };
 }
 async function make(o: OptionsJson): Promise<Proof> {
@@ -207,14 +209,15 @@ export const recoverWith = (code: string): Promise<Entered> => plainly((async ()
   return backIn(r.id, r.secret, await checked(await openRecovery(r.wrap, code), r.wrap.epoch, r.sealed ?? []));
 })());
 /** Asks the people `name` trusts. `words` are to be read to one of them, on the phone or in person: they're worked out here. */
-export async function askForHelp(name: string, told: (state: string) => void = () => {}): Promise<{ words: string; expires: string; done: Promise<Entered>; stop(): void }> {
-  const pair = await oneTimePair(), r = await call('recover.start', { body: { account: name, by: 'trusted', key: pair.key } }), words = await askWords(r.id, pair.key), stop = new AbortController();
+export async function askForHelp(name: string, told: (state: string) => void = () => {}): Promise<{ words: string; expires: string; done: Promise<Entered>; /** once they've helped and only the passkey went wrong: another go at that */ again(): Promise<Entered>; stop(): void }> {
+  const pair = await oneTimePair(), r = await call('recover.start', { body: { account: name, by: 'trusted', key: pair.key } }), words = await askWords(r.id, pair.key), stop = new AbortController(); let ready: Key | null = null;
+  const again = () => plainly((async () => { if (!ready) throw no(RAN_OUT); return backIn(r.id, r.secret, ready); })());
   const done = plainly((async () => {
     const a = await until(() => call('recover.wait', { params: { id: r.id }, body: { secret: r.secret } }), ['waiting'], told, stop.signal);
     if (a.state !== 'ready' || !a.wrap || a.wrap.for !== r.id) throw no(a.state === 'refused' ? 'They said no. Call them, then start again.' : RAN_OUT);
-    return backIn(r.id, r.secret, await checked(await openTo(a.wrap, pair.privateKey), a.wrap.epoch, a.sealed ?? []));
+    ready = await checked(await openTo(a.wrap, pair.privateKey), a.wrap.epoch, a.sealed ?? []); return again();
   })()); done.catch(() => {});
-  return { words, expires: r.expires, done, stop: () => stop.abort() };
+  return { words, expires: r.expires, done, again, stop: () => stop.abort() };
 }
 export type AskedForHelp = AnswerOf<'recover.asks'>['asks'][number];
 /** People asking this person to let them back in, with the two words each should have, worked out on this device. */
@@ -232,7 +235,7 @@ export async function helpThem(ask: AskedForHelp, yes: boolean): Promise<void> {
 /** Another passkey, or one in place of `replaces`. Each holds its own copy of the account key. `opens`: whether this one can. */
 export async function addPasskey(replaces?: string): Promise<{ id: string; opens: boolean }> {
   return plainly((async () => {
-    const start = await confirmThen(() => call('passkey.start')), p = await make(options(start.options)), k = await held();
+    const start = await confirmThen(() => call('passkey.start')), p = await make(options(start.options)), k = await held(); if (!k) remember(p); // (so that one tap is enough to set the account key up as well)
     const wrap = k && p.prf ? await wrapPasskey(k.ak, k.epoch, p.id, p.prf) : undefined, { id } = await call('passkey.finish', { body: { ceremony: start.ceremony, credential: p.credential, wrap, replaces } }); return { id, opens: !!wrap };
   })());
 }

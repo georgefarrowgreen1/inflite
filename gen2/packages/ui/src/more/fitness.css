@@ -1,0 +1,29 @@
+/* fitness: the week, a route as a line, and the first generation's own page */
+.i-fitness-route { background: var(--sunk); border-radius: var(--r-field); }
+.i-fitness-route svg { display: block; width: 100%; max-height: 300px; }
+.i-fitness-route path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.i-fitness-route [data-part="under"] { stroke: var(--surface); stroke-width: 9; }
+.i-fitness-route circle { fill: var(--good); stroke: var(--surface); stroke-width: 2.5; }
+.i-fitness-route [data-part="end"] { fill: var(--ink); }
+
+.i-fitness-day { padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.i-fitness-day h3 { font-size: var(--t2); font-weight: var(--bold); padding: 0 var(--s1) var(--s2); }
+.i-fitness-day h3 span { color: var(--mut); font-weight: 400; margin-inline-start: 6px; }
+.i-fitness-day > div { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr); }
+.i-fitness-day[data-on] { border-top: 2px solid var(--lime); }
+* + .i-fitness-week { margin-top: var(--s4); }
+.i-fitness-day .i-moment:first-child { padding-top: 0; }
+.i-card-p .i-fig b { color: var(--ink); }
+@media (min-width: 700px) {
+  .i-fitness-day { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--s2); }
+  .i-fitness-day h3 { padding: 0; }
+  .i-fitness-day:has(.i-moment) h3 { padding-top: 11px; }
+  .i-fitness-day h3 span { display: block; margin: 0; }
+}
+
+/* (as tall as what's left of the screen: what's in it scrolls by itself, as a page does) */
+.i-fitness-page { display: block; border: 0; width: 100%; height: calc(100dvh - 110px); margin-bottom: calc(-104px - env(safe-area-inset-bottom)); background: transparent; color-scheme: inherit; }
+.i-fitness-page:not([data-shown]) { position: absolute; visibility: hidden; }
+.i-fitness-page[data-whole] { position: fixed; inset: 0; z-index: 30; height: 100dvh; background: var(--navy); }
+@media (min-width: 700px) { .i-fitness-page { height: calc(100dvh - 120px); margin-bottom: 0; } }
+@media (forced-colors: active) { .i-fitness-route path { stroke: CanvasText; } .i-fitness-route [data-part="under"] { stroke: Canvas; } }

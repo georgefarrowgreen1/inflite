@@ -1,2 +1,93 @@
-import { Waiting } from '@inflite/ui';
-export default function Item() { return <Waiting lines={4} label="Item" />; }
+// One thing, whatever it is: what it is, why it moved, what it goes with, who can see it, and what can be done about it.
+// It's the page of a file too (/file/…). Notes, lists, trips and people have screens of their own, and are sent on to them.
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { Button, Detail, Facts, Fold, Label, Links, Line, Out, Preview, Row, Rows, Sheet, Stack, Text, Waiting, WeatherStrip, Written } from '@inflite/ui';
+import type { Brief, Item } from '@inflite/contract';
+import { addressOf, did, items, me, online, useItem, useRoute } from '../data.ts';
+import { Acts } from '../parts/acts.tsx';
+import { AddSheet } from '../parts/add.tsx';
+import { ChangeSheet, changesHere } from '../parts/change.tsx';
+import { mondayOf, strip } from '../parts/days.ts';
+import { addKindOf, onlyThis } from '../parts/draft.ts';
+import { actionsFor, dayOf, factsOf, footOf, leadOf, showsAs, votesOf, weatherSaid, webOf, type Fact } from '../parts/facts.ts';
+import { useOwnScreen } from '../parts/item.tsx';
+import { hrefOf, type Moment } from '../parts/kinds.ts';
+import { LinkSheet } from '../parts/link.tsx';
+import { useNow } from '../parts/now.ts';
+import { writable } from '../parts/rights.ts';
+import { Failed, Gone, NeedsConnection } from '../parts/state.tsx';
+import { LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
+import { Because, History } from '../parts/why.tsx';
+import { addDays, dayName, isDay, listOf } from '../parts/words.ts';
+import { closePane, useTitle, type ScreenProps } from '../router.ts';
+
+export default function OneItem({ params, query }: ScreenProps) {
+  const id = params.id!, { item } = useItem(id), r = useRoute('items.get', { params: { id } }), moves = useOwnScreen(item), on = query.on && isDay(query.on) ? query.on : undefined; useTitle(item?.title);
+  if (moves) return null; if (item === null || r.error?.code === 'not_found') return <Gone what="This" />;
+  if (!item) return r.error && !r.waiting ? <Failed error={r.error} what="This" onRetry={() => { void r.refresh(); }} /> : <Waiting lines={4} label="Opening it" />;
+  return <Whole item={item} linked={r.data?.linked ?? []} weather={r.data?.weather ?? null} history={r.data?.history ?? []} on={on} />;
+}
+type Asked = NonNullable<ReturnType<typeof useRoute<'items.get'>>['data']>;
+type Open = '' | 'change' | 'move' | 'link' | 'remove';
+/** The line of the day for it, as core tells it: whether it'll be dry, and what's offered. */
+function useLine(item: Item, on?: string): Moment | undefined {
+  const { zone, now } = useNow(), day = dayOf(item, { zone, now }, on), from = day && mondayOf(day), { data } = useRoute('day.get', from ? { query: { from, to: addDays(from, 7) } } : null);
+  return data?.days.find((d) => d.date === day)?.moments.find((m) => m.item === item.id && !m.id.includes('#'));
+}
+function Whole({ item, linked, weather, history, on }: { item: Item; linked: Brief[]; weather: Asked['weather']; history: Asked['history']; on?: string }) {
+  const { zone, now } = useNow(), { spaces } = useSpaces(), who = me.value?.account ?? '', fixed = useWhyNot(item), line = useLine(item, on), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now };
+  const kind = addKindOf(item), facts = factsOf(item, a, { on, linked }), acts = fixed ? [] : actionsFor(item, line, now), file = item.type === 'document' && item.data.kind === 'file', again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
+  // (what's been named already isn't named again)
+  const said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x)));
+  const remove = () => { did(`“${item.title}” is removed`, items.remove(item.id)); shut(); closePane(); };
+  const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message';
+  return <Detail title={item.title || 'Untitled'} lead={leadOf(item, a, { on, linked, told }) || undefined} from={footOf(item, spaces, who)}
+    actions={!fixed && <>{(kind || changesHere(item)) && <Button onClick={() => set('change')}>Change</Button>}{moves && <Button onClick={() => set('move')}>Who can see it</Button>}{item.type !== 'message' && <Button onClick={() => set('link')}>Link something</Button>}<Button kind="bad" onClick={() => again ? set('remove') : remove()}>Remove</Button></>}>
+    <LookOnly item={item} /><Because item={item} />{acts.length > 0 && <Line><Acts actions={acts} title={item.title} main /></Line>}
+    {file && <TheFile item={item} />}{item.type === 'activity' && webOf(item.data.outside) && <Line><Out href={webOf(item.data.outside)!} glyph="link">Open it where it was recorded</Out></Line>}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
+    <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
+    {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
+    {others.length > 0 && <Facts items={[['Linked', <Links items={others.map((x) => ({ label: x.title || 'Untitled', href: hrefOf(x) }))} />]]} />}
+    {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
+    {open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
+}
+
+/** Facts drawn: names and addresses are ways to somewhere. */
+export function Known({ facts }: { facts: Fact[] }) {
+  const names = useRoute('people.list', facts.some((f) => f.people) ? {} : null, { fresh: 60e3 }).data?.people ?? [], { spaces } = useSpaces(), mine = me.value?.account, member = (id: string) => id === mine ? 'You' : spaces.flatMap((s) => s.members).find((m) => m.account === id)?.name.split(' ')[0] ?? 'Someone';
+  const all = facts.flatMap((f): [string, ComponentChildren][] => {
+    if (f.people) { const ways = f.people.flatMap((id) => { const p = names.find((x) => x.id === id); return p ? [{ label: p.name, href: `/people/${id}` }] : []; }); return ways.length ? [[f.name, <Links items={ways} />]] : []; }
+    if (f.accounts) return [[f.name, `${listOf(f.accounts.map(member))}, ${f.text}`]]; return [[f.name, f.ways ? <Links items={f.ways} /> : f.words ? <Written>{f.words}</Written> : f.text]];
+  });
+  return all.length ? <Facts items={all} /> : null;
+}
+/** Who can make which time. Anyone who can see it can answer; whoever may change it can settle it. */
+function Votes({ item, may }: { item: Extract<Item, { type: 'event' }>; may: boolean }) {
+  const { zone, now } = useNow(), who = me.value?.account ?? '', { spaces } = useSpaces(), poll = item.data.poll!, all = votesOf(item, { zone, now }, who), members = spaces.find((s) => s.id === item.space)?.members ?? [], name = (id: string) => id === who ? 'you' : members.find((m) => m.account === id)?.name.split(' ')[0] ?? 'someone';
+  if (poll.settled) return null; const said = (yes: string[]) => { const n = listOf([...yes].sort((x, y) => Number(y === who) - Number(x === who)).map(name)); return n ? `${n.charAt(0).toUpperCase()}${n.slice(1)} can` : 'No one has said yes yet'; };
+  return <div><Label>Which time?</Label><Stack gap={3}><Rows>{all.map((o) => <Row key={o.id} wrap title={o.when} detail={o.past ? 'That time has gone' : said(o.yes)} end={!o.past && <Acts title={o.when} actions={[{ kind: 'vote', label: o.mine ? 'I can’t' : 'I can', route: 'items.vote', params: { id: item.id }, body: { option: o.id, yes: !o.mine } }]} />} />)}</Rows>
+    {may && all.some((o) => o.yes.length && !o.past) && <Settle item={item} all={all.filter((o) => o.yes.length && !o.past)} />}<NeedsConnection>Voting needs a connection.</NeedsConnection></Stack></div>;
+}
+/** The time most people can make is offered first. */
+function Settle({ item, all }: { item: Item; all: ReturnType<typeof votesOf> }) {
+  const most = [...all].sort((a, b) => b.yes.length - a.yes.length).slice(0, 2);
+  return <Line><Acts title={item.title} main actions={most.map((o) => ({ kind: 'approve', label: `Settle on ${o.when.charAt(0).toLowerCase() === 't' ? o.when.charAt(0).toLowerCase() + o.when.slice(1) : o.when}`, route: 'items.settle', params: { id: item.id }, body: { option: o.id, version: item.version } }))} /></Line>;
+}
+function TheFile({ item }: { item: Extract<Item, { type: 'document' }> }) {
+  const src = addressOf('file.get', { params: { id: item.id } }), how = showsAs(item.data.mime), away = !online.value, page = webOf(item.data.outside);
+  // (one that's kept somewhere else is only opened there)
+  if (!item.data.file) return page ? <Line><Out href={page} glyph="link">Open it where it’s kept</Out></Line> : null;
+  return <Stack gap={3}>{away ? <Text tone="mut">The file itself needs a connection. What InFlite knows about it is here.</Text> : <>{how ? <Preview kind={how} src={src} label={item.title} fail="This one can’t be shown here. Download it to open it." /> : <Text tone="mut">There’s no preview of this kind of file. Download it to open it.</Text>}
+    <Line>{how && <Out href={src}>Open it</Out>}<Out href={src} save={item.title}>Download</Out>{page && <Out href={page} glyph="link">Open it where it’s kept</Out>}</Line></>}</Stack>;
+}
+/** The next hours at a place of theirs. */
+function WeatherThere({ id, name }: { id: string; name: string }) {
+  const { now } = useNow(), { data } = useRoute('weather.get', { query: { place: id } }, { fresh: 600e3 }), hours = data ? strip(data.hours, now, true) : []; if (!hours.length) return null;
+  return <div><Label>Weather there</Label><Stack gap={2}><WeatherStrip hours={hours} label={`${name}, hour by hour`} /><Text size={2} tone="mut">{data!.say}</Text></Stack></div>;
+}
+/** A repeating event: only the time that was opened, or every one. */
+function RemoveSheet({ item, on, onAll, onClose }: { item: Extract<Item, { type: 'event' }>; on?: string; onAll: () => void; onClose: () => void }) {
+  const { zone, now, today } = useNow(), one = () => { did(`“${item.title}” is removed, only ${/^[TY]/.test(dayName(on!, today)) ? dayName(on!, today).toLowerCase() : dayName(on!, today)}`, items.change(item.id, { data: { except: onlyThis(item, on!, { zone, now }).except } })); onClose(); closePane(); };
+  return <Sheet title={`Remove “${item.title}”?`} onClose={onClose}><Text>{on ? 'It comes round again. Remove one time, or all of them.' : 'It comes round again, and this removes every time. To remove one, open it from its day.'}</Text><Stack gap={2}>{on && <Button wide onClick={one}>{`Only ${dayName(on, today)}`}</Button>}<Button wide kind="bad" onClick={onAll}>Every one</Button></Stack></Sheet>;
+}

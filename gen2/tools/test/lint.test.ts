@@ -1,6 +1,6 @@
 // The checks catch what they're for, and let through what's allowed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports } from '../lint-walls.mjs';
+import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs';
 
 const screen = (text: string) => lint({ 'app/src/screens/day.tsx': text });
 test('a look outside packages/ui is found, and named by its line', () => {
@@ -15,6 +15,13 @@ test('a look outside packages/ui is found, and named by its line', () => {
 });
 test('what a screen really says is let through', () => {
   for (const good of ["go('/join#code')", "<a href='#pane'>", "// a colour like '#fff', 12px, <button>", "/* <style> */ const style = pick();", "<Button tone=\"go\">5 km</Button>", "new Intl.NumberFormat('en-GB', { style: 'currency' })", "const why = 'It’s 20 km away'", "location.hash === '#invite'", "<Input label=\"Name\" />"]) assert.deepEqual(screen(good), [], good);
+});
+test('a screen’s own styles in packages/ui/src/more are made of tokens', () => {
+  const own = (text: string, name = 'packages/ui/src/more/day.css') => lint({ [name]: text });
+  for (const [bad, what] of [['.i-x { color: #fff; }', 'a colour'], ['.i-x { background: rgb(0 0 0); }', 'a colour'], ['.i-x { color: white; }', 'a colour'], ['.i-x { font-size: 14px; }', 'a text size'], ['.i-x { font: 600 .9em var(--font); }', 'a text size'], ['@media (min-width: 640px) { .i-x { gap: 0; } }', 'one of the three'], ['.day { gap: 0; }', '.i-'], ['.i-x { gap: 0 !important; }', '!important']] as const) assert.ok(own(bad).some((x) => x.includes(what)), `${bad} → ${own(bad)}`);
+  assert.deepEqual(own('/* #fff, 12px */ .i-x { color: var(--ink); font-size: var(--t2); height: 44px; background: color-mix(in srgb, var(--ink) 10%, transparent); }\n@media (min-width: 700px) { .i-x[data-on]:not(.i-y) { gap: .5rem; } }\n@media (prefers-reduced-motion: reduce) { .i-x { animation: none; } }'), []);
+  assert.match(own("const c = '#1a2b3c';", 'packages/ui/src/more/day.tsx')[0]!, /^packages\/ui\/src\/more\/day\.tsx:1: a colour/); assert.deepEqual(own('<div class="i-x" style={{ inset: 0 }} />', 'packages/ui/src/more/day.tsx'), []);
+  assert.deepEqual(sheets().slice(0, 2), ['tokens.css', 'ui.css']); assert.ok(sheets().includes('more/parts.css'), 'and are in the one stylesheet');
 });
 
 const at = (name: string, text: string) => lintImports({ [name]: text });

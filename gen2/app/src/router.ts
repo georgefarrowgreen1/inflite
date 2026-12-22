@@ -33,10 +33,10 @@ export const ways: Way[] = [
   { at: '/note/:id', screen: 'note', title: 'Note', beside: '/library' }, { at: '/list/:id', screen: 'note', title: 'List', beside: '/library' }, { at: '/file/:id', screen: 'item', title: 'File', beside: '/library' }, { at: '/trip/:id', screen: 'trip', title: 'Trip', beside: '/library' },
   { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
   { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
-  { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
+  { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/day/:day', screen: 'weather', title: 'Day', beside: '/weather', own: true, open: true }, { at: '/weather/map', screen: 'weather', title: 'Rain map', beside: '/weather', own: true, open: true, params: { map: 'yes' } }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
   { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/*rest', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/astra', screen: 'fitness', title: 'Astra', wide: true, params: { rest: 'astra' } },
   { at: '/money', screen: 'money', title: 'Money', wide: true }, { at: '/money/*rest', screen: 'money', title: 'Money', wide: true },
-  { at: '/mail', screen: 'mail', title: 'Mail', wide: true }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail', wide: true }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
+  { at: '/mail', screen: 'mail', title: 'Mail' }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail' }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
   { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true },
   { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
   { at: '/welcome', screen: 'welcome', title: 'Welcome', bare: true, open: true }, { at: '/join', screen: 'welcome', title: 'Join', bare: true, open: true, params: { step: 'join' } }, { at: '/signin', screen: 'welcome', title: 'Sign in', bare: true, open: true, params: { step: 'signin' } }, { at: '/recover', screen: 'welcome', title: 'Get back in', bare: true, open: true, params: { step: 'recover' } },
@@ -97,6 +97,8 @@ function show(next: Where, back?: Scroll) {
     else if (list) document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
   });
 }
+/** Goes up each time someone asks for the place they're already in: Day goes back to today. */
+export const again = signal(0);
 const titled = (t: string) => `${t} · InFlite`;
 /** Names the browser's tab after what's on the screen, once it's known. */
 export function useTitle(title: string | null | undefined) { useEffect(() => { if (title) document.title = titled(title); }, [title]); }
@@ -106,7 +108,7 @@ export function go(to: string, o: { replace?: boolean } = {}): void {
   const moved = MOVED[u.pathname]; if (moved) return go(moved, { replace: o.replace });
   const url = u.pathname + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
   // (the same place again is a way back to the top of it)
-  if (url === here() && u.hash === location.hash && !o.replace) { const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
+  if (url === here() && u.hash === location.hash && !o.replace) { again.value++; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
   const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath };
   if (o.replace) history.replaceState(state, '', url + u.hash); else { for (const k of scrolls.keys()) if (k > now.n) scrolls.delete(k); history.pushState(state, '', url + u.hash); }
   show(next);

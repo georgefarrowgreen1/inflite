@@ -11,16 +11,18 @@ export function pagePolicy(own: string, inline: { scripts: string[]; styles: str
   // (the stream's own address is written out: older Safari doesn't count it as 'self')
   return `default-src 'none'; script-src 'self'${hashes(inline.scripts)}; style-src 'self'${hashes(inline.styles)}; img-src 'self' data: blob: ${OUT.img.join(' ')}; font-src 'self'; connect-src 'self' ${own.replace(/^http/, 'ws')} ${OUT.connect.join(' ')}; media-src 'self' blob:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'${own.startsWith('https:') ? '; upgrade-insecure-requests' : ''}`;
 }
-/** A worker is held to its own file's policy, not the page's: so only Hive's engine and Chat's client (whose sums for a password are WebAssembly) may compile, and only Hive's downloader may fetch a model. */
+/** A worker is held to its own file's policy, not the page's: so only Hive's engine and Chat's client (whose sums for a password are WebAssembly) may compile, only Hive's downloader may fetch a model, and only the rain map's may fetch a map. */
 export const workerPolicy = {
   module: "default-src 'none'; frame-ancestors 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:",
   engine: "default-src 'none'; frame-ancestors 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'",
   download: "default-src 'none'; frame-ancestors 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co",
+  map: "default-src 'none'; frame-ancestors 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob:",
 };
-export const policyOf = (path: string) => /^\/(hive\/local\/engine|chats\/roof\/core)\.js$/.test(path) ? workerPolicy.engine : path === '/hive/local/download.js' ? workerPolicy.download : /\.m?js$/.test(path) ? workerPolicy.module : undefined;
+export const policyOf = (path: string) => /^\/(hive\/local\/engine|chats\/roof\/core)\.js$/.test(path) ? workerPolicy.engine : path === '/hive/local/download.js' ? workerPolicy.download : path === '/weather/vendor/maplibre-gl-worker.mjs' ? workerPolicy.map : /\.m?js$/.test(path) ? workerPolicy.module : undefined;
 
 const ONLY_DATA = "default-src 'none'; frame-ancestors 'none'";
-const MAY = 'publickey-credentials-get=(self), publickey-credentials-create=(self), microphone=(self), geolocation=(self), camera=(self), accelerometer=(), bluetooth=(), browsing-topics=(), display-capture=(), gyroscope=(), hid=(), magnetometer=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()';
+// (Bluetooth is for Astra: a turbo trainer, a heart strap)
+const MAY = 'publickey-credentials-get=(self), publickey-credentials-create=(self), microphone=(self), geolocation=(self), camera=(self), bluetooth=(self), accelerometer=(), browsing-topics=(), display-capture=(), gyroscope=(), hid=(), magnetometer=(), midi=(), payment=(), serial=(), usb=(), xr-spatial-tracking=()';
 /** The last thing done to every answer: what it already says for itself stands, and the rest is the strictest. */
 export function finish(res: Response, own: string, request: string, cookies: string[] = []): Response {
   if (res.status === 101) return res;
@@ -34,20 +36,29 @@ export function finish(res: Response, own: string, request: string, cookies: str
   return out;
 }
 
+/* ---- the first generation's Fitness ---- */
+// Its styles are for a whole page and its sheets go on that page's body, so it has a page: this one, which only our own app
+// may frame. What's in it is put beside the app by tools/build.mjs, and tools/gen1-frame/host.js says how the two talk.
+export const fitnessFrame = (own: string) => new Response(`<!DOCTYPE html><html lang="en-GB" data-app="fitness"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fitness</title><link rel="stylesheet" href="/assets/gen1/app.css"><link rel="stylesheet" href="/assets/gen1/roof/roof.css"><link rel="stylesheet" href="/assets/gen1/frame.css"><script type="module" src="/assets/gen1/host.js"></script></head><body><main id="stage"></main><p class="ifm-say" role="status" aria-live="polite"></p></body></html>`,
+  { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': pagePolicy(own, { scripts: [], styles: [] }).replace("frame-ancestors 'none'", "frame-ancestors 'self'") } });
+
 /* ---- the mail frame ---- */
 // A message is somebody else's HTML. Mail has already made it safe; here it's also shown in a document of its own with
 // no origin, no cookies, no scripts but this one, and no pictures from anywhere unless the person asked for them.
 // The app: <iframe sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" src="/frame/mail">, waits for
 // { t: 'ready' }, posts { t: 'mail', html } with '*' (it has no origin to name), and gets { t: 'height', px } as it settles.
-const SHOW = `const m=document.getElementById('m'),tell=(x)=>parent.postMessage(x,location.origin),size=()=>tell({t:'height',px:Math.ceil(document.documentElement.getBoundingClientRect().height)});
+// Something laid out wider than the screen is drawn smaller, down to under half, before it has to be scrolled sideways.
+const SHOW = `const m=document.getElementById('m'),tell=(x)=>parent.postMessage(x,location.origin),size=()=>{const w=document.documentElement.clientWidth;m.style.zoom='';const x=m.scrollWidth;if(w&&x>w+1)m.style.zoom=Math.max(.45,w/x);tell({t:'height',px:Math.ceil(document.documentElement.getBoundingClientRect().height)})};
 addEventListener('message',(e)=>{if(e.source!==parent||e.origin!==location.origin||!e.data||e.data.t!=='mail')return;
 const d=new DOMParser().parseFromString(String(e.data.html),'text/html');
 for(const x of d.querySelectorAll('script,iframe,frame,object,embed,form,base,meta,link'))x.remove();
 for(const a of d.querySelectorAll('a[href],area[href]')){a.target='_blank';a.rel='noopener noreferrer';if(!/^(https?|mailto|tel):/i.test(a.getAttribute('href').trim()))a.removeAttribute('href')}
-m.replaceChildren(...d.querySelectorAll('head style'),...d.body.childNodes);size()});
-new ResizeObserver(size).observe(m);tell({t:'ready'});`;
+m.replaceChildren(...d.querySelectorAll('head style'),...d.body.childNodes);
+const q=m.querySelector('.gmail_quote,blockquote[type=cite]');if(q){const r=document.createRange();r.setStart(m,0);r.setEndBefore(q);if(r.toString().trim()){const f=document.createElement('details'),s=document.createElement('summary');s.textContent='Show what it answers';s.className='ifl-q';q.replaceWith(f);f.append(s,q)}}
+size()});
+let was=0;new ResizeObserver(()=>{const h=m.offsetHeight+innerWidth;if(h!==was){was=h;size()}}).observe(m);addEventListener('resize',size);addEventListener('load',size,true);tell({t:'ready'});`;
 export async function mailFrame(images: boolean): Promise<Response> {
-  const html = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Message</title><style>:root{color-scheme:light}body{margin:0;color:CanvasText;background:Canvas;font:1rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}#m{display:flow-root}img{max-width:100%;height:auto}</style></head><body><div id="m"></div><script>${SHOW}</script></body></html>`;
+  const html = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Message</title><style>:root{color-scheme:light}body{margin:0;color:CanvasText;background:Canvas;font:1rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}#m{display:flow-root}img{max-width:100%;height:auto}:where(#m>:first-child){margin-top:0}:where(#m>:last-child){margin-bottom:0}.ifl-q{cursor:pointer;padding:12px 0}</style></head><body><div id="m"></div><script>${SHOW}</script></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer',
     'content-security-policy': `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'sha256-${await b64std(SHOW)}'; style-src 'unsafe-inline'; img-src data:${images ? ' https:' : ''}; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` } });
 }

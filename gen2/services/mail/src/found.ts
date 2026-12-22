@@ -45,10 +45,10 @@ async function booked(env: Env, r: Read, list: Booking[]): Promise<Chip[]> {
     if (b.override) {
       ops.push(env.DB.prepare('INSERT INTO occasions (account, series, was, message, sender, starts, ends, off, title, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) ON CONFLICT (account, series, was) DO UPDATE SET message = ?4, sender = ?5, starts = ?6, ends = ?7, off = ?8, title = ?9, mailed = ?10 WHERE ?10 >= occasions.mailed')
         .bind(account, id, b.override.rid, message, sender, b.start, b.end, Number(cancelled), title, letter.at));
-      if (b.start) chips.push({ kind: 'booking', say: `${title}, ${date(b.start, zone)}${cancelled ? ' (cancelled)' : ''}` }); continue;
+      if (b.start) chips.push({ kind: 'booking', say: `${title}, ${date(b.start, zone)}${cancelled ? ' (cancelled)' : ''}`, ref: `booking:${id}` }); continue;
     }
     if (b.start === null) { if (cancelled) { ops.push(env.DB.prepare("UPDATE bookings SET status = 'cancelled', message = ?3, mailed = ?4 WHERE account = ?1 AND id = ?2 AND mailed <= ?4").bind(account, id, message, letter.at)); chips.push({ kind: 'booking', say: `${title} (cancelled)` }); } continue; }
-    chips.push({ kind: 'booking', say: `${title}, ${date(b.start, zone)}${cancelled ? ' (cancelled)' : ''}` });
+    chips.push({ kind: 'booking', say: `${title}, ${date(b.start, zone)}${cancelled ? ' (cancelled)' : ''}`, ref: `booking:${id}` });
     const last = b.rule ? lastOf(b.rule.r, { wall: b.rule.w, zone: b.rule.z, ex: b.rule.ex, rd: b.rule.rd }) : b.start; if (last !== null && last + (b.rule?.dur ?? (b.end ?? b.start) - b.start) < now - 12 * HOUR) continue;
     const row: Record<(typeof COLS)[number], unknown> = {
       account, id, message, sender, kind: b.kind, title, sub: clip(b.sub, 300), starts: b.start, ends: b.end, zone, place: b.place ? clip(b.place.name, 200) : null, lat: b.place?.lat ?? null, lon: b.place?.lon ?? null, dest_lat: b.dest?.lat ?? null, dest_lon: b.dest?.lon ?? null,
@@ -77,15 +77,16 @@ async function parcelled(env: Env, r: Read, list: Parcel[]): Promise<Chip[]> {
     };
     await env.DB.prepare(`INSERT INTO parcels (${PCOLS.join(', ')}) VALUES (${marks(PCOLS.length)}) ON CONFLICT (account, id) DO UPDATE SET ${PCOLS.slice(2).map((c) => `${c} = excluded.${c}`).join(', ')}`).bind(...PCOLS.map((c) => x[c])).run();
     const when = p.window ? `${date(p.window.from, r.zone)}, ${clock(p.window.from, r.zone)} to ${clock(p.window.to, r.zone)}` : p.due ? date(p.due, r.zone) : '';
-    chips.push({ kind: 'parcel', say: `${clip(x.shop || x.carrier, 60) || 'Parcel'}: ${p.stage < 3 && when ? `due ${when}` : lower(STAGE[p.stage] ?? 'on its way')}` });
+    chips.push({ kind: 'parcel', say: `${clip(x.shop || x.carrier, 60) || 'Parcel'}: ${p.stage < 3 && when ? `due ${when}` : lower(STAGE[p.stage] ?? 'on its way')}`, ref: `parcel:${id}` });
   }
   return chips;
 }
 async function billed(env: Env, r: Read, list: ReturnType<typeof billsOf>): Promise<Chip[]> {
   const good = list.filter((b) => Number.isSafeInteger(b.amount) && b.amount > 0 && Number.isFinite(b.due)); if (!good.length) return [];
-  await together(env.DB, await Promise.all(good.map(async (b) => env.DB.prepare('INSERT INTO bills (account, id, message, sender, kind, payee, category, amount, due, auto, per, number, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT (account, id) DO UPDATE SET message = ?3, sender = ?4, payee = ?6, category = ?7, amount = ?8, due = ?9, auto = ?10, per = ?11, mailed = ?13 WHERE ?13 >= bills.mailed')
-    .bind(r.account, `bill-${await hashOf([b.key, b.kind, b.account, dayIn(b.due, 'UTC')].join('|').toLowerCase())}`, r.message, r.letter.from.address, b.kind, clip(b.sender, 80), clip(b.cat, 60), b.amount, b.due, Number(b.auto), b.per, b.account || null, r.letter.at))));
-  return good.map((b): Chip => ({ kind: 'bill', say: `${pounds(b.amount)}${b.kind === 'trial' ? ', trial ends' : b.auto ? ', taken' : ', due'} ${date(b.due, r.zone)}` }));
+  const ids = await Promise.all(good.map(async (b) => `bill-${await hashOf([b.key, b.kind, b.account, dayIn(b.due, 'UTC')].join('|').toLowerCase())}`));
+  await together(env.DB, good.map((b, i) => env.DB.prepare('INSERT INTO bills (account, id, message, sender, kind, payee, category, amount, due, auto, per, number, mailed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13) ON CONFLICT (account, id) DO UPDATE SET message = ?3, sender = ?4, payee = ?6, category = ?7, amount = ?8, due = ?9, auto = ?10, per = ?11, mailed = ?13 WHERE ?13 >= bills.mailed')
+    .bind(r.account, ids[i], r.message, r.letter.from.address, b.kind, clip(b.sender, 80), clip(b.cat, 60), b.amount, b.due, Number(b.auto), b.per, b.account || null, r.letter.at)));
+  return good.map((b, i): Chip => ({ kind: 'bill', say: `${pounds(b.amount)}${b.kind === 'trial' ? ', trial ends' : b.auto ? ', taken' : ', due'} ${date(b.due, r.zone)}`, ref: `bill:${ids[i]}` }));
 }
 
 /* ---- telling core ---- */

@@ -31,6 +31,8 @@ export async function friendsOf(env: Env, actor: Actor, now: number): Promise<Fr
     await env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(key, JSON.stringify(all), now + 10 * MIN).run(); return all;
   } catch { return []; }
 }
+/** They're only asked for every ten minutes, which is long after someone has said yes. */
+const forgetFriends = (env: Env, actor: Actor) => env.DB.prepare('DELETE FROM cache WHERE key = ?').bind(`flock:${actor.account}`).run();
 const friendId = (f: Friend) => `per_gen1-${f.id}`;
 /** Which record stands for someone: one that can be changed, then the one that's been here longest. */
 const worth = (r: Row) => (r.space.startsWith('spc_') ? 0 : 4) + (r.readonly ? 0 : 2) + (r.source === 'inflite' || r.source === 'gen1-people' ? 1 : 0);
@@ -85,7 +87,7 @@ const birthdaySoon = (s: Someone, today: string) => { const b = nextBirthday(s.d
 
 export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.get' | 'people.join'> = {
   async 'people.list'(c) {
-    const now = +c.now, db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, now), q = plain(c.query.q ?? '').split(' ').filter(Boolean), digits = (c.query.q ?? '').replace(/\D/g, '');
+    if (c.query.friends) await forgetFriends(c.env, c.actor); const now = +c.now, db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, now), q = plain(c.query.q ?? '').split(' ').filter(Boolean), digits = (c.query.q ?? '').replace(/\D/g, '');
     const [all, coming] = await Promise.all([everyone(c.env, c.actor, now), plansWith(db, c.actor, now, null)]), soon = new Map<string, string>();
     for (const p of coming) if (daysFrom(today, p.day) <= 14) for (const id of p.people) if (!soon.has(id)) soon.set(id, `${p.r.title} ${onDay(p.day < today ? today : p.day, today)}`);
     const matches = (s: Someone) => { if (!q.length) return true; const words = plain([s.name, ...s.data.emails, s.friend?.handle].join(' ')).split(' '); return q.every((x) => words.some((w) => w.startsWith(x))) || (digits.length >= 3 && s.data.phones.some((p) => p.replace(/\D/g, '').includes(digits.replace(/^0/, '')))); };
@@ -94,7 +96,8 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     return { people, shared: q.length || !mayRead(c.actor, 'document') ? [] : await sharedWithYou(db, c.actor, now) };
   },
   async 'people.get'(c) {
-    const now = +c.now, db = c.env.DB, today = dayAt(zoneOr(c.actor.zone), now), s = (await everyone(c.env, c.actor, now)).find((x) => x.id === c.params.id || x.ids.includes(c.params.id)); if (!s) throw new Refused('not_found', 'That person isn’t here any more.');
+    const now = +c.now, db = c.env.DB, today = dayAt(zoneOr(c.actor.zone), now), find = async () => (await everyone(c.env, c.actor, now)).find((x) => x.id === c.params.id || x.ids.includes(c.params.id)); let s = await find();
+    if (!s && c.params.id.startsWith('per_gen1-')) { await forgetFriends(c.env, c.actor); s = await find(); } if (!s) throw new Refused('not_found', 'That person isn’t here any more.');
     const spaces = await visible(db, c.actor), ids = [...new Set([...s.ids, ...s.rows.flatMap((r) => JSON.parse(r.links) as string[])])], person = itemOf(s, c.actor, now);
     const [plans, common, tied] = await Promise.all([plansWith(db, c.actor, now, s.ids), s.account ? db.prepare('SELECT space FROM members WHERE account = ?1').bind(s.account).all<{ space: string }>() : null,
       db.prepare('SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3))) ORDER BY i.updated DESC LIMIT 100').bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);

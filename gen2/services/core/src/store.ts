@@ -165,10 +165,12 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
   if (r.type === 'document') return d.kind === 'note' || d.kind === 'list' ? 'gen1-notes' : null;
   if (r.type === 'person') return 'gen1-people';
   if (r.type === 'task') { const p = d.repeat as ItemData['task']['repeat']; return !p || ((p.interval ?? 1) === 1 && (p.on?.length ?? 0) < 2 && !p.until && !p.count && !!d.due) ? 'gen1-reminders' : null; }
+  // (a balance in pounds, or shares of something with a symbol to price it by: the rest it couldn't value)
+  if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && !!d.units) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
   return null;
 }
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */
-export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category'], trip: ['packing'] };
+export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed'], trip: ['packing'] };
 const STORED = ['file', 'mime', 'size'];
 const without = (json: string, keys: string[]) => JSON.stringify(sorted(Object.fromEntries(Object.entries(JSON.parse(json) as object).filter(([k]) => !keys.includes(k)))));
 /** Whether anything the source would recognise has changed. */

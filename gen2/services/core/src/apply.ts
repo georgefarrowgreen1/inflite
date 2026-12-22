@@ -14,7 +14,7 @@ import { zoneOr } from './views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from './words.ts';
 type Core = Handlers<'core', Env>;
 /** What a connection is called where a change is told. */
-const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Markets', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive' };
+const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Money', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive' };
 export const nameOf = (connector: string) => NAMES[connector] ?? connector.charAt(0).toUpperCase() + connector.slice(1);
 /** What's remembered of a record so that the same one again is known: the source's own mark, a hash of it, and when it was last pushed. */
 interface Mark { u?: string; h?: string; p?: number }

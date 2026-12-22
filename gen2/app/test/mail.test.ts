@@ -1,0 +1,74 @@
+// What Mail works out for itself, without a browser.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MOST, answer, answerTo, asked, backTo, blank, bodyOf, changesOf, check, claimable, doings, doneSaid, formatted, isAddress, itemOf, keyOf, laters, manyIn, nameOf, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, suggested, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { TALLEST, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+
+const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@me.inflite.ai' };
+const letter = (o: Partial<Letter> = {}): Letter => ({ id: 'msg_1', from: maya, to: [ada], cc: [], at: '2026-12-21T10:00:00Z', html: null, text: 'Hello', images: 'none', files: [], state: 'received', ...o });
+const row = (o: Partial<Row> = {}): Row => ({ id: 'a', subject: 'Dinner', from: 'Maya', address: 'maya@lane.example', preview: '', at: '2026-12-21T10:00:00Z', unread: true, count: 1, labels: [], files: 0, found: [], ...o });
+
+test('later: only times still to come, soonest first, on the person’s own clock', () => {
+  const of = (s: string) => laters(at(s), Z).map((l) => [l.id, l.say]);
+  assert.deepEqual(of('2026-12-21T10:00:00Z'), [['today', 'today at 18:00'], ['tomorrow', 'tomorrow at 08:00'], ['weekend', 'Saturday at 09:00'], ['week', '28 December at 08:00']]);
+  assert.deepEqual(of('2026-12-25T17:30:00Z'), [['tomorrow', 'tomorrow at 08:00'], ['week', 'Monday at 08:00']]); assert.deepEqual(of('2026-12-27T09:00:00Z').map(([x]) => x), ['today', 'tomorrow'], 'on a Sunday, next week is tomorrow');
+  assert.deepEqual(of('2026-12-21T02:00:00Z').slice(0, 2), [['morning', 'today at 08:00'], ['today', 'today at 18:00']]); assert.equal(laters(at('2026-07-01T10:00:00Z'), Z)[0]!.at, '2026-07-01T17:00:00.000Z', 'in summer the clocks are an hour on');
+});
+test('a name can’t turn the line round, or hide anything in it', () => {
+  assert.equal(plain('Bank\u202e txt.exe'), 'Bank txt.exe'); assert.equal(plain('  a\u200b\n b '), 'a b'); assert.equal(plain('נועה'), '\u2068נועה\u2069', 'right to left stays in its own place'); assert.equal(nameOf({ name: '\u202e', address: 'x@y.example' }), 'x@y.example'); assert.equal(nameOf({ name: '', address: '' }), 'Unknown sender');
+});
+test('people as they’re typed or pasted', () => {
+  assert.deepEqual(people('Maya Lane <maya@lane.example>, tom@reed.example; "Lane, Ada" <ada@lane.example>'), [maya, { name: '', address: 'tom@reed.example' }, { name: 'Lane, Ada', address: 'ada@lane.example' }]);
+  assert.deepEqual(people('a@b.example c@d.example').map((p) => p.address), ['a@b.example', 'c@d.example']); assert.deepEqual(people(' , ;'), []); assert.deepEqual(people('maya').map((p) => isAddress(p.address)), [false]);
+  for (const bad of ['a@b', 'a b@c.example', '.a@b.example', 'a..b@c.example', '<x@y.example>', 'x@y.example>']) assert.equal(isAddress(bad), false, bad); assert.equal(once([maya, { name: '', address: 'MAYA@lane.example' }]).length, 1);
+});
+test('who an answer goes to', () => {
+  const own = ['ada@me.inflite.ai']; assert.deepEqual(answerTo(letter(), own, false), { to: [maya], cc: [] }); assert.deepEqual(answerTo(letter({ to: [ada, tom], cc: [maya] }), own, true), { to: [maya], cc: [tom] }); assert.equal(manyIn(letter(), own), false); assert.equal(manyIn(letter({ cc: [tom] }), own), true);
+  assert.deepEqual(answerTo(letter({ from: ada, to: [tom], state: 'sent' }), own, false).to, [tom], 'your own goes on to them'); assert.deepEqual(answerTo(letter({ replyTo: 'list@lane.example' }), own, false).to, [{ name: '', address: 'list@lane.example' }]); assert.deepEqual(answerTo(letter({ from: ada, to: [ada], state: 'sent' }), own, false).to, [ada], 'a note to yourself');
+});
+test('an answer, and something passed on', () => {
+  const f = { id: 'fil_1', name: 'plan.pdf', mime: 'application/pdf', size: 9 }, r = answer('msg_x', letter({ files: [f], to: [{ ...ada, address: 'ADA@me.inflite.ai' }] }), 'reply', 'Dinner', ['ada@me.inflite.ai']); assert.deepEqual([r.subject, r.reply, r.quote, r.files.length, r.from], ['Re: Dinner', 'msg_1', 'reply', 0, 'ADA@me.inflite.ai']);
+  const g = answer('msg_x', letter({ files: [f] }), 'forward', 'Dinner', []); assert.deepEqual([g.subject, g.quote, g.files, g.to], ['Fwd: Dinner', 'forward', [f], []]); assert.equal(reSubject('RE: Dinner'), 'RE: Dinner'); assert.equal(reSubject('AW: Dinner'), 'AW: Dinner');
+  assert.equal(bodyOf(g).quote, 'forward'); assert.deepEqual(reopened(letter({ state: 'draft', reply: 'msg_0', quote: 'none', subject: 'S', html: '<p>x</p>' })).quote, 'none');
+});
+test('what’s sent: plain words by themselves, formatting when there is some, and only whole addresses', () => {
+  const d = blank('msg_x', { to: [maya, { name: '', address: 'half' }], text: 'Hi', html: '<p>Hi</p>' }); assert.equal('html' in bodyOf(d), false); assert.deepEqual(bodyOf(d).to, ['maya@lane.example']); assert.equal(bodyOf({ ...d, html: '<p><b>Hi</b></p>' }).html, '<p><b>Hi</b></p>'); assert.equal(formatted('<p>a &lt;b&gt;</p>'), false);
+  assert.ok(untouched(blank('x', { html: '<p><br></p>' }))); assert.match(check(d).to!, /“half” isn’t an email address/); assert.equal(check(blank('x')).to, 'Add someone to send it to.'); assert.deepEqual(check(blank('x', { to: [maya] })), {}); assert.match(check(blank('x', { to: [maya], files: [{ id: 'f', name: 'a', mime: '', size: MOST + 1 }] })).files!, /18 MB/);
+  assert.deepEqual(asked('msg_x', { to: 'maya@lane.example', subject: 'Hi\u202e', body: '<b>x</b>\ny' }), blank('msg_x', { to: [{ name: '', address: 'maya@lane.example' }], subject: 'Hi', text: '<b>x</b>\ny', html: '<p>&lt;b&gt;x&lt;/b&gt;</p><p>y</p>' }));
+});
+test('files: what there’s room for, and why the rest were left out', () => {
+  const f = (name: string, size: number) => ({ name, size }), r = room([f('had', 10e6)], [f('ok', 5e6), f('empty', 0), f('huge', 30e6), f('no room', 9e6)]); assert.deepEqual(r.fit.map((x) => x.name), ['ok']); assert.match(r.why, /“empty” is empty\. “huge” is 30 MB/); assert.match(room([f('had', 15e6)], [f('b', 9e6)]).why, /There isn’t room for “b”/); assert.match(room(Array.from({ length: 20 }, () => f('x', 1)), [f('b', 1)]).why, /20 files/);
+});
+test('links in plain words, and nothing that only looks like one', () => {
+  assert.deepEqual(linked('See https://a.example/x_(y). Or (https://b.example), or maya@lane.example!', (a) => `/mail/new?to=${encodeURIComponent(a)}`).filter((b) => b.href).map((b) => b.href), ['https://a.example/x_(y)', 'https://b.example', '/mail/new?to=maya%40lane.example']); assert.deepEqual(linked('javascript:alert(1) data:text/html,x'), [{ text: 'javascript:alert(1) data:text/html,x' }]); assert.equal(linked('a https://b.example c').map((b) => b.text).join(''), 'a https://b.example c');
+});
+test('what was written, apart from what it answers', () => {
+  assert.deepEqual(said('Perfect.\n\nOn 3 Nov 2026 at 14:02, Maya <maya@lane.example>\nwrote:\n\n> Eight?\n>\n> Maya\n'), { words: 'Perfect.', quoted: 'On 3 Nov 2026 at 14:02, Maya <maya@lane.example>\nwrote:\n\n> Eight?\n>\n> Maya' }); assert.deepEqual(said('> Eight?\nYes'), { words: '> Eight?\nYes', quoted: '' }, 'answered under each line'); assert.deepEqual(said('> only this'), { words: '> only this', quoted: '' }); assert.deepEqual(said('Hello\r\nyou\n\n'), { words: 'Hello\nyou', quoted: '' });
+});
+test('a list while changes are on their way, and what comes next', () => {
+  const now = at('2026-12-21T12:00:00Z'), rows = [row(), row({ id: 'b' }), row({ id: 'c', later: '2026-12-22T08:00:00Z' })], see = (box: Parameters<typeof settled>[1], body: object, id = 'a') => settled(rows, box, [{ thread: id, body }], now).map((r) => r.id).join('');
+  assert.equal(see('inbox', { box: 'archive' }), 'bc'); assert.equal(see('inbox', { later: '2026-12-22T08:00:00Z' }), 'bc'); assert.equal(see('later', { later: null }, 'c'), 'ab'); assert.equal(see('archive', { box: 'archive' }), 'abc'); assert.equal(settled(rows, 'inbox', [{ thread: 'a', body: { unread: false } }], now)[0]!.unread, false); assert.equal(settled(rows, 'inbox', [], now), rows);
+  assert.equal(nextAfter(['a', 'b', 'c'], ['a'], 'a'), 'b'); assert.equal(nextAfter(['a', 'b', 'c'], ['c'], 'c'), 'b'); assert.equal(nextAfter(['a', 'b', 'c'], ['b', 'c'], 'b'), 'a'); assert.equal(nextAfter(['a'], ['a'], 'a'), null); assert.equal(nextAfter(['a'], [], 'z'), null);
+  assert.deepEqual(backTo({ unread: true, box: 'inbox', later: '2026-12-20T08:00:00Z' }, { box: 'bin' }, now), { box: 'inbox', later: null }, 'a time that’s gone by is let go'); assert.deepEqual(backTo({ unread: true, box: 'inbox', later: null }, { unread: false }, now), { unread: true });
+  assert.equal(doneSaid({ box: 'archive' }, 1), 'Archived'); assert.equal(doneSaid({ box: 'bin' }, 3), '3 binned'); assert.equal(doneSaid({ later: 'x' }, 1, 'tomorrow at 08:00'), 'Put off until tomorrow at 08:00');
+});
+test('what can be done depends on where it is, and the keys leave the browser’s alone', () => {
+  assert.deepEqual([changesOf('inbox', 'later'), changesOf('inbox', 'bin'), changesOf('later', 'inbox', 'x'), changesOf('read', 'inbox'), changesOf('bin', 'later')], [{ later: null }, { box: 'inbox' }, { later: 'x' }, { unread: false }, { box: 'bin' }]);
+  assert.deepEqual(doings(row(), 'inbox'), ['archive', 'later', 'bin', 'read', 'spam']); assert.deepEqual(doings(row(), 'later').slice(0, 2), ['inbox', 'archive']); assert.deepEqual(doings(row(), 'spam'), ['inbox', 'bin']); assert.deepEqual(doings(row(), 'bin'), ['inbox']); assert.deepEqual(doings(row(), 'drafts'), ['bin']);
+  const k = (key: string, o = {}) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false, ...o }); assert.deepEqual([k('e'), k('J'), k('#'), k('Delete'), k('r', { metaKey: true }), k('q'), k('Enter')], ['archive', 'next', 'bin', 'bin', null, null, null]);
+});
+test('a first address', () => { assert.equal(suggested('Zoë O’Hill'), 'zoe.o.hill'); assert.equal(suggested('李'), ''); for (const [s, ok] of [['maya', true], ['m', false], ['.maya', false], ['ma ya', false], ['maya@me.inflite.ai', true]] as const) assert.equal(!claimable(s), ok, s); });
+test('what a finding became: itself, one of a run, or part of a trip', () => {
+  const all = [{ id: 'i1', type: 'money', ref: 'bill:b1', data: {} }, { id: 'i2', type: 'event', ref: 'booking:k~2026-12-22', data: {} }, { id: 'i3', type: 'trip', ref: 'trip:t', data: { parts: [{ id: 'f1' }] } }]; const of = (ref?: string) => itemOf(all, { ref })?.id; assert.deepEqual([of('bill:b1'), of('booking:k'), of('booking:f1'), of('bill:none'), of()], ['i1', 'i2', 'i3', undefined, undefined]);
+});
+
+/* ---- what's kept of formatting ---- */
+const t = (nodeValue: string): Leaf => ({ nodeType: 3, nodeName: '#text', nodeValue, childNodes: [] }), el = (nodeName: string, kids: (Leaf | string)[] = [], attrs: Record<string, string> = {}): Leaf => ({ nodeType: 1, nodeName, childNodes: kids.map((k) => typeof k === 'string' ? t(k) : k), getAttribute: (n) => attrs[n] ?? null });
+test('only words, links, lists and quotes are kept of what’s typed or pasted', () => {
+  assert.equal(tidy(el('BODY', [el('DIV', ['Hello ', el('B', ['you'], { onclick: 'x()' }), el('BR')]), el('DIV', ['There'])])), '<p>Hello <b>you</b></p><p>There</p>'); assert.equal(tidy(el('BODY', [el('SCRIPT', ['x()']), el('STYLE', ['a{}']), el('IMG', [], { src: 'https://t.example/1.gif' }), '<b>&'])), '<p>&lt;b&gt;&amp;</p>');
+  assert.equal(tidy(el('BODY', [el('A', ['go'], { href: 'javascript:x()' }), ' ', el('A', ['on'], { href: 'https://a.example/?a="b' })])), '<p>go <a href="https://a.example/?a=&quot;b">on</a></p>'); assert.equal(tidy(el('BODY', [el('UL', [el('LI', ['one']), el('LI', [el('P', ['two'])]), ' ']), el('BLOCKQUOTE', ['q'])])), '<ul><li>one</li><li>two</li></ul><blockquote><p>q</p></blockquote>');
+  assert.equal(tidy(el('BODY', [el('B', [el('P', ['a']), el('P', ['b'])], { style: 'font-weight:normal' })])), '<p>a</p><p>b</p>'); assert.equal(tidy(el('BODY', [el('SPAN', ['x'], { style: 'font-weight: 700; color: red' })])), '<p><b>x</b></p>'); assert.equal(tidy(el('BODY', [el('P', [el('BR')])])), '');
+  assert.equal(wordsOf(el('BODY', [el('P', ['Hi ', el('A', ['here'], { href: 'https://a.example/' })]), el('P', [el('BR')]), el('OL', [el('LI', ['one']), el('LI', ['two'])]), el('BLOCKQUOTE', [el('P', ['said'])])])), 'Hi here (https://a.example/)\n\n1. one\n2. two\n> said');
+  assert.equal(linkTo('a.example/x'), 'https://a.example/x'); assert.equal(linkTo('maya@lane.example'), 'mailto:maya@lane.example'); for (const no of ['javascript:alert(1)', 'data:text/html,x', 'hello', 'https://a b']) assert.equal(linkTo(no), null, no);
+});
+test('a letter as tall as its window doesn’t grow for ever', () => { let h = 0; for (let i = 0; i < 500; i++) h = heightNow(h, h + 40, i); assert.ok(h <= 61 * 40); assert.equal(heightNow(100, 1e9, 1), TALLEST); assert.equal(heightNow(100, 'x', 1), 100); assert.equal(heightNow(100, 50, 99), 50); });

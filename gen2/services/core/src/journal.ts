@@ -28,7 +28,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
-  if (row.readonly) return 'It comes from somewhere that doesn’t take changes.';
+  // (what a rule put here from mail is InFlite’s own doing, and can be taken out again: nothing at the source changes)
+  if (row.readonly && !(e.did === 'made' && e.by === 'rule')) return 'It comes from somewhere that doesn’t take changes.';
   return null;
 }
 async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Promise<Shown[]> {

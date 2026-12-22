@@ -24,16 +24,18 @@ const cursor = { write: (a: At | null | false, b: string | null | false) => `${a
   read(c: string | undefined): { a: At | null | false; b: string | null | false } { if (!c) return { a: null, b: null }; const m = /^(?:(-)|(\d{1,16})\.([\w-]{1,100}))?~(?:(-)|(-?\d{1,16}:[\w-]{1,128}))?$/.exec(c); if (!m) throw new Refused('bad_request'); return { a: m[1] ? false : m[2] ? [Number(m[2]), m[3]!] : null, b: m[4] ? false : m[5] ?? null }; } };
 async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>> {
   const { env, actor, query: q } = c, first = gen1.hasGen1(env, actor), at = cursor.read(q.cursor), own = await owned(env, c.mine), missing: Missing[] = own.filter((o) => o.state === 'signed-out').map((o) => ({ source: o.mailbox, label: o.address, message: 'Sign in to it again to see new mail.' }));
+  // (one address at a time: it's one of the mailboxes here, or one of Gen 1's)
+  const one = lower(q.mailbox), box = one ? own.find((o) => o.address === one) : undefined, theirs = first && !box;
   const [here, there, unread] = await Promise.all([
-    at.a === false ? { rows: [], more: false } : listed(env, c.mine, own, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a, also: first }),
-    !first || at.b === false ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine),
+    at.a === false || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a, also: first, mailbox: box?.mailbox }),
+    !theirs || at.b === false ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine),
   ]);
   // (a draft being moved here is only ever shown once)
   const drafts = there && q.box === 'drafts' ? new Set((await env.DB.prepare("SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))").bind(c.mine, JSON.stringify(there.rows.map((r) => r.row.id))).all<{ id: string }>()).results.map((r) => r.id)) : null;
   const up = q.box === 'later' ? -1 : 1, all = [...here.rows.map((r) => ({ ...r, g: false })), ...(there?.rows ?? []).map((r) => ({ ...r, g: true }))].sort((x, y) => up * (y.sort - x.sort) || Number(x.g) - Number(y.g)).slice(0, q.limit);
   const got = (g: boolean) => all.filter((r) => r.g === g), a = got(false).at(-1), b = got(true).at(-1), moreA = here.more || got(false).length < here.rows.length, moreB = !!there && (there.more || got(true).length < there.rows.length);
   const next = moreA || moreB ? cursor.write(moreA ? a ? [a.sort, a.row.id] : at.a || null : false, moreB ? b ? `${b.sort}:${b.row.id.slice(3)}` : at.b || null : false) : null;
-  return { threads: all.filter((r) => !r.g || !drafts?.has(r.row.id)).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing };
+  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing };
 }
 
 /* ---- one conversation ---- */

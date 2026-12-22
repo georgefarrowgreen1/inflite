@@ -15,6 +15,13 @@ const DONE = [
   [/\.style\b|\.(?:classList|className|cssText|adoptedStyleSheets)\b|\bfont(?:Size|Weight|Family)\b/, 'a look set by hand'],
   [/<(?:button|input|select|textarea|dialog|svg|canvas|img)\b/, 'a raw control: use the one in packages/ui'],
 ];
+// (a screen's own stylesheet in packages/ui/src/more: made of tokens, so that a theme or a text size changes it with the rest)
+const OWN = [
+  [/#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|light-dark)\(/gi, 'a colour written down: use a token'],
+  [/(?:[\s:])(?:white|black|red|green|blue|gr[ae]y|silver|orange|yellow|purple|pink|brown|navy|teal|lime)\s*[;!}]/gi, 'a colour written down: use a token'],
+  [/font(?:-size)?\s*:[^;}]*\d(?:px|pt|em|vw)\b/gi, 'a text size that doesn’t follow the reader’s: use --t1 to --t7'], [/font-family\s*:(?!\s*(?:inherit|var\())/gi, 'a typeface of its own'],
+  [/@media[^{]*?\b(?!(?:700|699\.98|1080|1079\.98)px)\d[\d.]*(?:px|r?em)/gi, 'a width that isn’t one of the three (700px, 1080px)'], [/!important/gi, '!important'],
+];
 const MADE = /\b(?:h|createElement)\(\s*['"](button|input|select|textarea|dialog|svg|style|canvas|img)['"]/;
 
 /** What's wrong in these files ({ path: text }), as 'path:line: what'. */
@@ -22,6 +29,12 @@ export function lint(all) {
   const found = [];
   for (const [name, text] of Object.entries(all)) {
     const say = (at, what) => found.push(`${name}:${lineOf(text, at)}: ${what} belongs in packages/ui`);
+    if (/^packages\/ui\/src\/more\//.test(name)) {
+      const bare = uncommented(text), told = (at, what) => found.push(`${name}:${lineOf(text, at)}: ${what}`);
+      if (name.endsWith('.css')) { for (const [rx, what] of OWN) for (const m of bare.matchAll(rx)) told(m.index, what); for (const m of bare.replace(/\{[^{}]*\}/g, (x) => x.replace(/[^\n]/g, ' ')).matchAll(/\.(?!i-)[a-z][\w-]*/gi)) told(m.index, `${m[0]}: every class here begins with .i-`); }
+      else for (const q of quoted(text)) { const m = SAID[0][0].exec(q.text) ?? SAID[1][0].exec(q.text); if (m) told(q.at + m.index, 'a colour written down: use a token'); }
+      continue;
+    }
     if (name.endsWith('.css')) { found.push(`${name}: a stylesheet belongs in packages/ui`); continue; }
     if (!name.startsWith('app/')) continue;
     if (/\.(html|webmanifest)$/.test(name)) { for (const [rx, what] of [[/<style\b/, '<style>'], [/\sstyle=/, 'style='], [/\sclass=/, 'class='], [/<(?:button|input|select|textarea|dialog|svg)\b/, 'a raw control'], ...SAID.slice(0, 2)]) { const m = rx.exec(text); if (m) say(m.index, what); } continue; }
@@ -34,4 +47,4 @@ export function lint(all) {
   return [...new Set(found)];
 }
 
-if (import.meta.main) report('Design', lint({ ...files(['app'], /\.(tsx?|m?js|html|webmanifest|css)$/), ...files(['packages/client', 'packages/contract', 'packages/crypto', 'packages/server', 'services', 'connectors', 'tools'], /\.css$/) }));
+if (import.meta.main) report('Design', lint({ ...files(['app'], /\.(tsx?|m?js|html|webmanifest|css)$/), ...files(['packages/ui/src/more'], /\.(tsx?|css)$/), ...files(['packages/client', 'packages/contract', 'packages/crypto', 'packages/server', 'services', 'connectors', 'tools'], /\.css$/) }));
