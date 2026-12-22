@@ -39,7 +39,8 @@ async function shell(w: World, status: number): Promise<Response> {
   const html = await a.text();
   // (anything written into the page itself is allowed by its hash, never by allowing all of it)
   if (kept?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept = { html, policy: pagePolicy(w.own, { scripts, styles }) }; }
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': kept.policy } });
+  // (sent as it is: otherwise Cloudflare writes a script of its own into it, to count visits, which the policy then stops)
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'content-security-policy': kept.policy } });
 }
 /** One of the app's own files, if there's one at that address. */
 export async function file(w: World, r: Request, path: string): Promise<Response | null> {
