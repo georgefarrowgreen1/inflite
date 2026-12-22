@@ -1,0 +1,43 @@
+// What only the iPhone app has: widgets and sharing, its own notifications, and Health straight from the phone. Loaded only
+// inside the app (usePhone in ./in-app.ts): a browser never runs it.
+import { useEffect } from 'preact/hooks';
+import { Button, Card, Label, Line, Row, Rows, Stack, Text, say } from '@inflite/ui';
+import { me } from '../data.ts';
+import { ask, healthOn, hello, latest, makePass, passHere, plainly, sharesLocked, takeShares } from '../native.ts';
+import { Trouble, useDoing } from './doing.tsx';
+import type { Connection } from './getting-in.ts';
+import { useUnlock } from './locked.tsx';
+import { useNow } from './now.ts';
+import { NeedsConnection } from './state.tsx';
+import { count, dateName, dayAt } from './words.ts';
+import { ThisDevice, useNotifying } from './you.tsx';
+
+/** InFlite's own page in the phone's settings: what it may do is changed there. */
+export function PhoneSettings() { const doing = useDoing(); return <Stack gap={2}><Line><Button disabled={!!doing.busy} onClick={() => { void doing.run(() => plainly(ask('settings', {}))); }}>Open iPhone Settings</Button></Line><Trouble of={doing.error} /></Stack>; }
+
+const sent = (n: number) => n ? `${count(n, 'reading')} sent` : 'There’s nothing new to send';
+function SendNow() { const doing = useDoing(); return <Stack gap={2}><Line><Button disabled={!!doing.busy} glyph="repeat" onClick={() => { void doing.run(() => plainly(ask('health.now', {}))).then((r) => { if (r.ok) say(sent(r.got.sent)); }); }}>{doing.busy ? 'Sending' : 'Send it now'}</Button></Line><Trouble of={doing.error} /></Stack>; }
+/** On Apple Health's own page: this phone sending it, in place of a Shortcut. */
+export function HealthHere({ of: c, on = false, onDone }: { of: Connection; on?: boolean; onDone: () => void }) {
+  const doing = useDoing(), h = hello.value; useEffect(() => { void latest(); }, []); if (!h?.can.health) return null;
+  if (on && h.health === 'on') return <Card title="This iPhone sends it"><Stack gap={3}><Text>Your sleep, resting heart rate, heart rate variability and workouts, as Health gets them. To change which, open Health, then your picture, then Apps, then InFlite.</Text><SendNow /></Stack></Card>;
+  return <Card title="From this iPhone"><Stack gap={3}><Text>{`InFlite reads your sleep, resting heart rate, heart rate variability and workouts from Health, and sends them to your account by itself. Your iPhone asks which it may read.${on ? ' If a Shortcut sends your Health data now, this takes its place.' : ''}`}</Text><Trouble of={doing.error} /><NeedsConnection>Setting this up needs a connection.</NeedsConnection>
+    <Button kind={on ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => { void doing.run(() => healthOn(on)).then((r) => { if (r.ok) onDone(); }); }}>{doing.busy ? `Connecting ${c.name}` : 'Use this iPhone'}</Button></Stack></Card>;
+}
+
+function Waiting({ n }: { n: number }) {
+  const lock = useUnlock(() => takeShares()), shut = sharesLocked.value;
+  return <Card title={`${count(n, 'thing')} you shared ${n === 1 ? 'is' : 'are'} waiting`}><Stack gap={3}><Text>{shut ? 'What you share is kept in Library as sealed notes, and this iPhone hasn’t opened your notes yet.' : 'It’s kept on this iPhone, and goes to your account when there’s a connection.'}</Text>{shut && <Line><Button disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open with your passkey'}</Button></Line>}{lock.trouble}{lock.sheet}</Stack></Card>;
+}
+/** "This iPhone", in Settings. */
+export function ThisIphone() {
+  const h = hello.value, who = me.value, notifying = useNotifying(), doing = useDoing(), { today, zone } = useNow(); useEffect(() => { void latest(); }, []); if (!h || !who) return <Text tone="mut">The app isn’t answering. Close InFlite and open it again.</Text>;
+  const pass = passHere(h, who.account), guest = who.role === 'guest', until = pass && dateName(dayAt(zone, pass.expires), today);
+  return <Stack>{h.waiting > 0 && <Waiting n={h.waiting} />}
+    <div><Label>Widgets and sharing</Label><Stack gap={2}><Rows><Row wrap title={guest ? 'Not for guests' : pass ? 'On' : 'Not set up yet'} detail={guest ? 'To have them, ask whoever invited you to make you a member. Everything else in the app works.' : pass ? `Your day and the weather can be on your Home Screen, and InFlite is in every app’s Share menu. They can only read those two and add things, until ${until!}.` : 'Your day and the weather on your Home Screen, and InFlite in every app’s Share menu. It takes your passkey once.'} /></Rows>
+      {!guest && !pass && <Line><Button disabled={!!doing.busy} onClick={() => { void doing.run(makePass).then((r) => { if (r.ok) say('Widgets and sharing are on'); }); }}>{doing.busy ? 'Setting them up' : 'Set them up'}</Button></Line>}<Trouble of={doing.error} />{!guest && !pass && <NeedsConnection>Setting them up needs a connection.</NeedsConnection>}
+      {pass && <Text size={2} tone="mut">Signing out here ends them. So does ending “Widgets and sharing, iPhone” in What can get in, which also stops this iPhone sending Health.</Text>}</Stack></div>
+    <div><Label>Notifications</Label><ThisDevice of={notifying} /></div>
+    {!guest && <div><Label>Health</Label><Stack gap={2}><Rows>{h.can.health ? <Row wrap title="Apple Health" detail={h.health === 'on' ? 'This iPhone sends your sleep, heart and workouts.' : 'Not sent from this iPhone.'} href="/settings/connections/apple-health" /> : <Row wrap title="Apple Health" detail="This device doesn’t have it." />}</Rows>{h.health === 'on' && <SendNow />}</Stack></div>}
+    <div><Label>The app</Label><Stack gap={2}><Rows><Row title="Version" detail={`${h.app.version} (${h.app.build})`} /></Rows><PhoneSettings /></Stack></div></Stack>;
+}

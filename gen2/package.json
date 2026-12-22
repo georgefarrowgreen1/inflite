@@ -21,6 +21,8 @@
     "docs": "node tools/docs.mjs",
     "test": "node --test --test-concurrency=4 \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\" \"connectors/test/*.test.ts\" \"tools/test/*.test.ts\" \"app/test/*.test.ts\"",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
+    "ready": "node tools/ready.mjs",
+    "release": "node tools/release.mjs",
     "check": "npm run types && npm run lint && node tools/docs.mjs --check && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {

@@ -11,7 +11,7 @@ import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, li
 import { finish } from './headers.ts';
 import { mcp } from './mcp.ts';
 import { openapi, served } from './openapi.ts';
-import { page } from './pages.ts';
+import { PASSKEY_HOST, page, passkeyHost } from './pages.ts';
 
 /* ---- the table ---- */
 interface Way { name: RouteName; method: string; parts: string[] }
@@ -122,7 +122,9 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
 
 export async function front(r: Request, env: Env, ctx: ExecutionContext, o: (own: string) => OAuth | null): Promise<Response> {
   const own = env.ORIGIN ?? new URL(r.url).origin, w = world(env, ctx, own, o(own), r);
-  let res: Response; try { res = await answer(w, r, ctx); } catch (e) { res = refusal(e, w.request); }
+  // (nothing's said there of how to treat the rest of that site, so it's finished as no address of ours)
+  const theirs = new URL(r.url).hostname === PASSKEY_HOST;
+  let res: Response; try { res = theirs ? passkeyHost(env, r) : await answer(w, r, ctx); } catch (e) { res = refusal(e, w.request); }
   if (r.method === 'HEAD' && res.body) { res.body.cancel().catch(() => {}); res = new Response(null, res); }
-  return finish(res, own, w.request, w.cookies);
+  return finish(res, theirs ? '' : own, w.request, w.cookies);
 }

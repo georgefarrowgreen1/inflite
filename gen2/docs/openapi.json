@@ -3916,6 +3916,9 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 365
+         },
+         "here": {
+          "type": "boolean"
          }
         },
         "required": [
@@ -10257,6 +10260,9 @@
             "string",
             "null"
            ]
+          },
+          "apple": {
+           "type": "boolean"
           }
          },
          "required": [

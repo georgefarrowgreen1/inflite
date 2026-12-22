@@ -6,6 +6,7 @@ import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { connected, connectionSaid, mayDo, returned, type Connection } from '../parts/getting-in.ts';
+import { inApp, usePhone } from '../parts/in-app.ts';
 import { useNow } from '../parts/now.ts';
 import { whenSaid } from '../parts/said.ts';
 import { Gone, NeedsConnection, Ready } from '../parts/state.tsx';
@@ -26,9 +27,9 @@ export default function Connections({ params, query }: ScreenProps) {
 }
 const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 'Paused', failed: 'Failed', removed: 'Removed' };
 function One({ of: c }: { of: Connection }) {
-  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key';
+  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone();
   const set = async (body: { paused?: boolean; sync?: true }, said: string) => { if ((await doing.run(() => call('connections.set', { params: { id: c.id }, body }))).ok) { await again(); say(said); } };
-  const stop = async (keep: boolean) => { if ((await doing.run(() => call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }))).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
+  const stop = async (keep: boolean) => { if ((await doing.run(async () => { if (inApp()) await (await import('../native.ts')).healthOff(c.id); return call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }); })).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
   const back = <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;
   // (a key that's only shown once stays until it's been copied, though it's connected by then)
   if (!on || adding) return <Detail title={c.name} lead={c.gives}>{back}<div><Label>What it may do</Label><Stack gap={1}>{mayDo(c).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack></div>{c.state === 'soon' ? <Banner>{c.note ?? 'This isn’t ready yet.'}</Banner> : <Connect of={c} onDone={() => { added(false); void again(); say(`${c.name} is connected`); }} />}</Detail>;
@@ -36,6 +37,7 @@ function One({ of: c }: { of: Connection }) {
     {c.state === 'signed-out' && <Banner tone="bad">{c.note ?? `${c.name} needs you to sign in again. What it brought before is still here.`}</Banner>}{c.state === 'failing' && <Banner tone="bad">{c.note ?? `${c.name} isn’t answering. InFlite keeps trying.`}</Banner>}{c.state === 'paused' && <Banner>It’s paused. Nothing’s read or changed until you start it again.</Banner>}
     {c.state === 'signed-out' ? <Connect of={c} again onDone={() => { say(`${c.name} is connected again`); }} /> : <Line gap={2}>{!theirs && c.state !== 'paused' && <Button disabled={!!doing.busy} glyph="repeat" onClick={() => { void set({ sync: true }, `Reading ${c.name} now`); }}>Read it now</Button>}<Button disabled={!!doing.busy} onClick={() => { void set({ paused: c.state !== 'paused' }, c.state === 'paused' ? `${c.name} is going again` : `${c.name} is paused`); }}>{c.state === 'paused' ? 'Start it again' : 'Pause it'}</Button><Button disabled={!!doing.busy} onClick={() => end(true)}>Disconnect</Button></Line>}
     <Trouble of={doing.error} /><NeedsConnection>Changing a connection needs one.</NeedsConnection>
+    {phone && c.id === 'apple-health' && c.state !== 'paused' && <phone.HealthHere of={c} on onDone={() => { void again(); say('This iPhone sends it now'); }} />}
     <Facts items={[['What it may do', <>{mayDo(c).map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</>], [theirs ? 'Last sent' : 'Last read', c.lastSync ? cap(whenSaid(c.lastSync, zone, now)) : 'Not yet'], ...(c.nextSync && !theirs ? [['Next', Date.parse(c.nextSync) <= now ? 'In a moment' : cap(whenSaid(c.nextSync, zone, now))] as [string, string]] : []), ['So far', `${count(c.read, 'thing')} read${c.writes.length ? `, ${count(c.changed, 'thing')} changed there` : ''}`], ...(c.connected ? [['Connected', dateName(dayAt(zone, c.connected), today)] as [string, string]] : [])]} />
     <Ready of={log} what="What it’s done" lines={2}>{({ log: all }) => !all.length ? null : <div><Label>What it’s done</Label><Rows>{(few ? all.slice(0, 5) : all).map((l, i) => <Row key={`${l.at}${i}`} wrap title={l.say || DID[l.did]} detail={ago(l.at, now, zone)} />)}</Rows>{few && all.length > 5 && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>}</Ready>
     {theirs && <Line><Button onClick={() => over(true)}>Make a new key</Button></Line>}{anew && <Sheet title={`A new key for ${c.name}`} onClose={() => over(false)}><Connect of={c} again onDone={() => over(false)} /></Sheet>}

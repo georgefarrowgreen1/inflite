@@ -1,0 +1,554 @@
+# InFlite for iPhone
+
+The app is InFlite’s own web app in a thin native shell. The shell adds only what a web page can’t do on an iPhone: Apple Health, widgets, the share sheet, storage iOS won’t clear, notifications inside the app, and Apple’s own on-device model. Every screen stays the web’s.
+
+This file is the working contract between the app, the page and the services. Change it first, then the code. Nothing here is live: publishing and deploying wait for the owner.
+
+## 1. What’s built
+
+| Target | Kind | What it does | Bundle id |
+| --- | --- | --- | --- |
+| `InFlite` | app | The web view, the bridge, Health, Apple’s model, notifications | `$(INFLITE_BUNDLE_ID)` |
+| `InFliteWidgets` | widget extension | Next up, and weather | `….widgets` |
+| `InFliteShare` | share extension | Text, links, pictures and files, to Library or a task | `….share` |
+| `InFliteNotices` | notification service extension | Opens a locked notification on the phone, so Apple never sees its words | `….notices` |
+| `InFliteTests` | unit tests, with no host app | The parts that need no phone | `….tests` |
+
+- **iPhone only, iOS 18.0 or later** (`TARGETED_DEVICE_FAMILY` 1, portrait and landscape). Apple’s model needs iOS 26 and is optional.
+- Swift 5 language mode, `SWIFT_STRICT_CONCURRENCY` minimal, SwiftUI with a `UIApplicationDelegateAdaptor`. No packages from anyone else.
+- `Kit` and `Sharing` aren’t frameworks. Their files are compiled into each target that needs them, so nothing is public and nothing is embedded. Everything in them must be safe in an extension: no `UIApplication`.
+- Two files in one target may not share a name, even in different folders.
+- `project.yml` is the project. The `.xcodeproj`, the Info.plists and the entitlements are made from it by XcodeGen and never committed.
+
+## 2. Files, and whose they are
+
+Four builders: **A** app shell, bridge, sign-in and shared kit; **B** Health, widgets, sharing and opening notices; **C** the web side and the services; **D** checks, staging, going live and moving across. Nobody edits another’s file: ask for the change in your report.
+
+```
+ios/
+  README.md                     this contract (the architect’s; corrections go in reports)
+  project.yml                   A  every target, Info.plist and entitlement
+  Config/Base.xcconfig          A  what both share
+  Config/Live.xcconfig          A
+  Config/Staging.xcconfig       A
+  Config/Team.example.xcconfig  A  copied to Team.xcconfig (never committed) by the owner
+  Fixtures/bridge.json          A  messages both ends test against (section 6)
+  Kit/                          in all five targets
+    Settings.swift              A  what the Info.plist says
+    Vault.swift                 A  the keychain, and a pretend one for tests
+    Pass.swift                  A  what’s kept in it
+    Api.swift                   A  the few calls native code makes
+    Shelf.swift                 A  small files in the App Group
+    AppLink.swift               A  which addresses open in InFlite
+    Here.swift                  A  signing this iPhone in and out
+    Look.swift                  A  colours and spaces, written by tools/ios-look.mjs
+  App/                          the app only
+    InFliteApp.swift            A  the app, its delegate, links and wake-ups
+    WebScreen.swift             A  the web view
+    WebRules.swift              A  where each navigation goes (pure, tested)
+    Bridge.swift                A  hears the page and answers it
+    BridgeWords.swift           A  the messages (pure, tested)
+    AppleModel.swift            A  Foundation Models
+    ConnectSheet.swift          A  signing in to another service
+    Downloads.swift             A  saving and showing a file
+    AppNotices.swift            A  permission, the device’s address and keys
+    OfflineScreen.swift         A  a first opening with no connection
+    Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
+    PrivacyInfo.xcprivacy       A
+  Health/                       the app only
+    HealthHands.swift           B  asking, reading and waking
+    HealthDays.swift            B  sums and shapes (pure, tested)
+  Sharing/                      the app, the share extension and tests
+    Shared.swift                B  one shared thing, and its queue
+    SendShared.swift            B  sending it
+  Widgets/                      the widget extension
+    WidgetsBundle.swift         B
+    DayWidget.swift             B
+    WeatherWidget.swift         B
+    WidgetAnswers.swift         B  reading the answers, and what to show (pure, tested)
+  Share/                        the share extension
+    ShareController.swift       B
+    ShareSheet.swift            B
+    ShareRead.swift             B  what the other app handed over
+  Notices/                      the notification extension
+    NoticeService.swift         B
+    OpenNotice.swift            B  RFC 8291, opened (pure, tested)
+  Tests/
+    BridgeTests.swift  WebRulesTests.swift  KitTests.swift                    A
+    HealthTests.swift  SharingTests.swift  WidgetTests.swift  NoticeTests.swift  B
+```
+
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `Health/HealthDays.swift`, `Widgets/WidgetAnswers.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+
+`tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
+
+## 3. Settings
+
+Owner’s own values are never made up. A build without them still compiles for the simulator.
+
+| Setting | Where | Live | Staging | Whose |
+| --- | --- | --- | --- | --- |
+| `INFLITE_TEAM_ID` | `Config/Team.xcconfig`, or the release workflow | empty | empty | **the owner’s** |
+| `INFLITE_BUNDLE_ID` | `Live` / `Staging.xcconfig` | `ai.inflite.app` | `ai.inflite.app.next` | the owner may change it before the first upload |
+| `INFLITE_SITE_HOST` | same | `2.inflite.ai` | `2-next.inflite.ai` | fixed |
+| `INFLITE_PASSKEY_HOST` | same | `inflite.ai` | `2-next.inflite.ai` | must equal identity’s `RP_ID` |
+| `INFLITE_SCHEME` | same | `inflite` | `inflite-next` | fixed |
+| `INFLITE_NAME` | same | `InFlite` | `InFlite Next` | fixed |
+| `INFLITE_APNS` | per configuration in `project.yml` | `development` in Debug, `production` in Release | same | fixed |
+| `INFLITE_VERSION`, `INFLITE_BUILD` | `Base.xcconfig` | `2.0.1`, `1` | same | the release workflow sets the build number |
+
+An xcconfig file treats `//` as a comment, so only hosts are written there, never addresses.
+
+Configurations: `LiveDebug`, `LiveRelease`, `StagingDebug`, `StagingRelease`. Schemes: `InFlite` (live) and `InFlite Next` (staging). Each has the tests in it. The two apps can be installed side by side and share nothing.
+
+Every target’s Info.plist carries `IFSiteHost`, `IFPasskeyHost`, `IFScheme`, `IFAppGroup`, `IFAppBundle`, `IFApns` and `IFStaging` (`YES` or `NO`), which `Settings` reads.
+
+On the services:
+
+| Setting | Service | Value |
+| --- | --- | --- |
+| `APPLE_APP` (a var, empty until known) | web, live | `<team id>.<bundle id>`. Staging has its own |
+| `APNS_KEY_ID`, `APNS_KEY` (secrets, optional) | live | **the owner’s**: an Apple push key’s id, and its `.p8` text |
+
+While `APPLE_APP` is empty the association file answers 404, as today. While either push secret is missing, notifications in the app are off and say so.
+
+### Entitlements
+
+- App: `com.apple.developer.associated-domains`; `com.apple.security.application-groups`; `keychain-access-groups`; `aps-environment` = `$(INFLITE_APNS)`; `com.apple.developer.healthkit` true; `com.apple.developer.healthkit.background-delivery` true.
+- Extensions: the App Group and the keychain group only.
+- App Group: `group.$(INFLITE_BUNDLE_ID)`.
+- Keychain group: `$(AppIdentifierPrefix)$(INFLITE_BUNDLE_ID).shared`, the only one in each list, so it’s the default and no query names it.
+
+### The app’s Info.plist
+
+- `WKAppBoundDomains`: `$(INFLITE_SITE_HOST)`.
+- `CFBundleURLTypes`: `$(INFLITE_SCHEME)`.
+- No `UIBackgroundModes`: neither notifications that are shown nor Health’s delivery needs one.
+- Words shown when iOS asks:
+  - `NSHealthShareUsageDescription`: “InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.”
+  - `NSCameraUsageDescription`: “To take a picture you’re adding or sending.”
+  - `NSMicrophoneUsageDescription`: “To dictate to Ask, or record something you’re sending.”
+  - `NSSpeechRecognitionUsageDescription`: “To turn what you say to Ask into words.”
+  - `NSLocationWhenInUseUsageDescription`: “To show the weather where you are.”
+  - `NSPhotoLibraryAddUsageDescription`: “To save a picture to Photos.”
+- `ITSAppUsesNonExemptEncryption` is left out: the owner answers it at the first upload.
+
+## 4. Signing in
+
+People sign in on the web page inside the app, with the same passkey as anywhere else. There’s no native sign-in screen.
+
+**The web view.** `WKWebsiteDataStore.default()`, `limitsNavigationsToAppBoundDomains = true`, `applicationNameForUserAgent = "InFliteApp/<version>"`. App-Bound Domains is what lets a service worker run in the web view.
+
+**Associated domains.**
+
+| | Live | Staging |
+| --- | --- | --- |
+| Passkeys | `webcredentials:inflite.ai`, `webcredentials:2.inflite.ai` | `webcredentials:2-next.inflite.ai` |
+| Links | `applinks:2.inflite.ai` | `applinks:2-next.inflite.ai` |
+
+Live passkeys belong to `inflite.ai` (identity’s `RP_ID`), so Apple must find the file there and not only at `2.inflite.ai`. The first generation serves `inflite.ai`, and isn’t changed. Instead gen2’s web service takes exactly one path of it, added when `APPLE_APP` is set:
+
+```jsonc
+{ "pattern": "inflite.ai/.well-known/apple-app-site-association", "zone_name": "inflite.ai" }
+```
+
+**What the front door serves** at `/.well-known/apple-app-site-association`: JSON, status 200, no redirect, no sign-in. `services/web/src/pages.ts` already makes it from `APPLE_APP`. On the host `inflite.ai` it answers only this path, and with `webcredentials` only: links to the first generation must not open the new app. Any other request that reaches the service with that host gets 404. Apple fetches the file through its own cache, so a change can take a day to be seen.
+
+**Passkeys from the first generation’s older address** can’t be used by the app. In that case the page’s existing ways in are used: a recovery key, or another device that’s signed in. The page already offers these.
+
+### A pass of the phone’s own
+
+Native code never reads the page’s cookie. It has a **pass**: a personal token with only what the widgets and sharing need.
+
+1. The page calls `token.make` (`POST /v2/tokens`), with `{ "name": "Widgets and sharing, iPhone", "scopes": ["day:read", "weather:read", "items:write"], "days": 365, "here": true }` and an `Idempotency-Key`.
+2. It hands the answer to the app over the bridge (`token.set`). The page doesn’t keep it.
+3. The app puts it in the keychain, for its extensions to read.
+
+`here: true` is the one change to this route. It means **“ends when this device is signed out”**: the token is tied to the session that made it, and is deleted with it. So signing out here, signing this iPhone out from another device, and “this wasn’t me” all end the pass with nothing further to do. The row in “What can get in” can end it on its own too.
+
+`token.make` needs a sign-in confirmed in the last ten minutes. Just after signing in it is, so the page makes the pass without asking. Otherwise the page shows a button in Settings that confirms first. A pass with less than 60 days left is replaced the next time the sign-in is fresh, and the old one is ended with `access.end`. A guest can’t have one: widgets and sharing say so, and everything else works.
+
+**What it’s used for.** `Authorization: Bearer <pass>`, never a cookie:
+
+| Route | Permission | For |
+| --- | --- | --- |
+| `GET /v2/me` | `day:read` | Is this phone still signed in? |
+| `GET /v2/day?from&to` | `day:read` | The Next up widget |
+| `GET /v2/weather` | `weather:read` | The weather widget |
+| `POST /v2/items` | `items:write` | A task from the share sheet |
+| `POST /v2/files`, `PUT /v2/files/{id}/parts/{n}`, `POST /v2/files/{id}/finish` | `items:write` | A picture or file from the share sheet |
+
+Every `POST` and `PUT` carries an `Idempotency-Key` that’s the same each time the same thing is tried.
+
+**Losing it.** Any 401 to the pass (`Here.passEnded`): the app deletes the pass, the Health key, what the widgets kept and anything waiting. So ending “Widgets and sharing, iPhone” in What can get in stops Health from this phone as well, and the page says so. Notifications go on, as whoever ended it may still be signed in: the page knows, and says `hello` with nobody if not. When the page signs out it sends `out`, or if it finds nobody or someone else signed in it says so in `hello`: then the keys for notifications go too.
+
+Whichever it was, once the pass has gone the app also takes its notifications off the lock screen and out of Notification Centre, as each shows its words there, and deletes any file it was showing. If a widget or the share sheet found out first, the app does that the next time it runs.
+
+`Shelf` refuses to keep an answer for a pass that has gone or changed meanwhile.
+
+The keychain outlives a deleted app, so on the first opening after an install it’s cleared before anything reads it.
+
+## 5. The web view’s manners
+
+`WebRules.where(…)` decides, in this order:
+
+| Asked for | What happens |
+| --- | --- |
+| The page marks it a download, or the answer can’t be shown | Saved to a temporary folder and shown with Quick Look, over the page, with Done and Share |
+| Main frame or new window, the site’s own `/v2/…`: a stored file, an attachment, the API’s description | The same. In the page’s place it would fill the screen, with no way back |
+| Main frame, `https`, the site’s own host, default port, and `/v2/connections/{id}/back` | Loads |
+| A frame inside our page, `https`, `about:blank`, `about:srcdoc` or `blob:` | Loads |
+| A new window for any other page of the site’s own host | Loads in the same view |
+| Main frame or new window, any other `https` host | Opens outside the app |
+| Main frame or new window, any `http` address, after a tap | Opens outside the app: older emails are full of them |
+| `mailto:`, `tel:`, `sms:`, `maps:` after a tap | Opens outside the app |
+| Anything else, including `http:` in a frame or without a tap, `file:` and `javascript:` | Refused |
+
+Also: swipe back works; the page fills the screen and `contentInsetAdjustmentBehavior` is `.never`, as the page already leaves room for the notch; the page’s `alert`, `confirm` and `prompt` are shown; the camera and microphone are allowed only for the site’s own host, and iOS still asks; the page is loaded again if iOS ends its process; Safari’s inspector works in staging only.
+
+**Storage.** iOS clears a website’s storage after seven days without a visit only in Safari and its like. In the app the page’s database, its cache and its sealed keys live in the app’s own container, and go only when the app is deleted. The page still asks for persistent storage, and works if refused. iOS can remove caches when a phone is very full, so the server stays the true copy.
+
+**Offline.** The page’s service worker does what it does in Safari: it opens without a connection, and changes wait. The native offline screen is only for a first opening with nothing kept: “No connection”, “InFlite needs a connection the first time it’s opened.”, and “Try again”.
+
+**Links.** A universal link, a widget’s link, or a notification gives an address. `AppLink.page(for:)` turns it into a page of the site, or nothing. When the page is up it’s sent `go`; otherwise the address is what’s loaded. Never opened this way: `/v2`, `/oauth`, `/mcp`, `/apps`, `/api`, `/gen1`, `/frame`, `/assets`, `/hive`, `/.well-known`, and anything that names a file.
+
+**Connecting another service** (Google, Strava and others). Some of them refuse to sign people in inside an app’s web view. So the page sends the address over the bridge (`connect.open`), the app shows it in `ASWebAuthenticationSession`, and Safari’s own sign-ins are there. It returns to `https://<site>/v2/connections/{id}/back`, which the app hears through `.https(host:path:)` and loads in its own web view, where the person is signed in. The app opens only `https` addresses, and only accepts a return to that exact path.
+
+## 6. The bridge
+
+One handler, `webkit.messageHandlers.inflite`, made with `addScriptMessageHandler(_:contentWorld:name:)` in the page’s world. `postMessage` returns a promise: the answer, or an `Error` whose message is one of the codes below.
+
+**Who’s heard.** All of these must be true, or the answer is `refused` and nothing happens:
+
+- it’s from our own web view, and from its main frame (`frameInfo.isMainFrame`);
+- `frameInfo.securityOrigin` is `https`, the exact site host, and port 0 or 443. No other subdomain, and not the older apps in frames under `/frame`.
+
+**What’s heard.** An object with `v: 1` and a known `do`, with exactly the shape for it, under 64 KB as JSON. Unknown fields are ignored; missing, mistyped or over-long ones are `wrong`. The page can’t name a file, a host to call, a header, or a key to read back. Nothing the app answers contains the pass or the Health key.
+
+Codes: `refused`, `unknown` (no such `do`: an older app), `wrong`, `off` (not on this iPhone, or not set up), `blocked` (the person said no; it can be changed in iOS Settings), `busy`, `stopped`, `failed`.
+
+### From the page to the app
+
+```ts
+// app/src/native.ts (C). BridgeWords.swift (A) says the same.
+export type Theme = 'light' | 'dark' | 'auto';
+export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot';
+export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
+export interface Hello {
+  v: 1; app: { version: string; build: string }; ios: string;
+  can: { health: boolean; model: AppleModel };
+  /** whose pass is held, and until when; never the pass */
+  pass: { account: string; id: string; expires: string } | null;
+  health: 'on' | 'off'; notices: NoticeState;
+  /** shared things not sent yet */ waiting: number;
+}
+/** Something shared as words or a link, for the page to seal and keep. */
+export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
+export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
+export interface Asks {
+  'hello': [{ account: string | null }, Hello];
+  'token.set': [{ account: string; id: string; token: string; expires: string }, Hello];
+  'out': [{}, null];
+  'health.ask': [{}, null];
+  'health.on': [{ key: string }, Hello];
+  'health.off': [{}, Hello];
+  'health.now': [{}, { sent: number }];
+  'model.run': [{ id: string; instructions: string; text: string }, { text: string }];
+  'model.stop': [{ id: string }, null];
+  'notices.ask': [{}, NoticePlace];
+  'notices.off': [{}, { endpoint: string | null }];
+  'shares.take': [{}, { shares: ToSeal[] }];
+  'shares.done': [{ ids: string[] }, null];
+  'connect.open': [{ url: string; back: string }, { back: string }];
+  'look': [{ theme: Theme }, null];
+  'settings': [{}, null];
+}
+export type Ask = keyof Asks;
+```
+
+On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
+
+| `do` | Notes |
+| --- | --- |
+| `hello` | Sent once the page knows whether anyone’s signed in, never while it’s still finding out or only offline. `account: null` erases what’s held, as `out` does. An account that isn’t the pass’s erases it too |
+| `token.set` | `token` must look like `if2_…`, at most 400 characters. The answer is a new `hello` |
+| `health.ask` | iOS’s own sheet. Apple never says whether reading was allowed, so this only means it was asked. `off` where there’s no Health |
+| `health.on` | `key` must look like `ifk_…`. Sends the last 30 days, then keeps going |
+| `model.run` | `instructions` at most 2,000 characters, `text` at most 6,000. One at a time: `busy` |
+| `notices.ask` | iOS’s own question if it hasn’t been asked; `blocked` if it was refused |
+| `shares.take` | At most 20, oldest first. They stay until `shares.done` |
+| `connect.open` | `back` is the path to return to, `/v2/connections/<id>/back`. The app loads the return itself, so the page usually goes before it hears the answer. Closed by the person: `stopped` |
+| `look` | The colour behind the page and the status bar’s |
+| `settings` | Opens InFlite’s page in iOS Settings |
+
+### From the app to the page
+
+`callAsyncJavaScript`, with the value passed as an argument and never pasted into code, runs `window.dispatchEvent(new CustomEvent('inflite:native', { detail }))`, only when the page showing is the site’s own.
+
+```ts
+export type FromApp =
+  | { t: 'go'; url: string }        // a path within InFlite, starting with /
+  | { t: 'shares' }                 // there’s something to seal
+  | { t: 'state'; hello: Hello };   // something in hello changed: signed out, allowed, gone
+```
+
+### Kept in step
+
+`Fixtures/bridge.json` is read by both ends’ tests:
+
+```json
+{ "good": [ { "say": "what it is", "message": { "v": 1, "do": "hello", "account": "acc_ada" } } ],
+  "bad":  [ { "say": "what’s wrong", "message": { "v": 1, "do": "health.on" }, "code": "wrong" } ],
+  "hello": { }, "toSeal": { }, "events": [ ] }
+```
+
+It has at least one good and one bad message for every `do`. `hello` is one whole answer, `toSeal` one shared thing, and `events` one of each from the app.
+
+## 7. The parts
+
+### Health
+
+Asked for only from Connections, Apple Health, “Use this iPhone”. In order: `health.ask`; then the page calls `connections.start` for `apple-health` (it confirms first), gets the connection’s own key, and sends `health.on`. A new key takes the place of an old one, so the page says first: “If a Shortcut sends your Health data now, this takes its place.”
+
+Read only, never written: `sleepAnalysis`, `restingHeartRate`, `heartRateVariabilitySDNN` and workouts, with their average heart rate and distance.
+
+Sent as `POST /v2/in/{connection}` with the connection’s key, in the shape the existing connector reads, one request a day of data:
+
+```json
+{ "day": "2026-12-21", "sleep": "25920 s", "rhr": 52, "hrv": 61,
+  "workouts": [ { "name": "Outdoor Cycling", "start": "2026-12-21T08:00:00Z", "end": "2026-12-21T09:30:00Z",
+                  "distance": { "qty": 41200, "units": "m" }, "heart": 138 } ] }
+```
+
+- `connection` is `apple-health`. No `Idempotency-Key`: the connector knows a night by its day and a workout by its start and sport, so sending one again changes nothing.
+- A night belongs to the day it ends on, from noon to noon. Overlapping sleep from a watch and a phone is counted once. Only the asleep stages count, not `inBed` or `awake`.
+- Workout names must hold a word the connector knows (cycling, running, swimming, walking, hiking, strength, HIIT). `HKMetadataKeyIndoorWorkout` puts “Indoor” first.
+- A day with nothing in it isn’t sent. Times are sent in UTC, to the second, and the same each time.
+- Turning it on sends 30 days. After that, an observer query for each type with hourly background delivery sends the last three days again, with anything changed.
+- Before each send in the background, `GET /v2/me` with the pass. Signed out means Health stops too. With no pass (a guest, or not made yet) Health can’t be turned on.
+- 401 to the key: forget it, say `state`. 422 (paused in Connections): keep it, try again later. 429, 5xx or no connection: later.
+
+Turning it off: `health.off` forgets the key and stops waking. The page then ends the connection the usual way, which asks whether to keep what’s been brought in.
+
+### Widgets
+
+- **Next up.** `GET /v2/day` from today to the day after tomorrow. Small, medium, and the Lock Screen’s rectangular and inline. Shows the first timed moment that isn’t past, with its time and title; medium shows three. All-day things come after timed ones. Nothing left: “Nothing else today”, with tomorrow’s first. The timeline has an entry for each moment’s end, so it moves on with no connection.
+- **Weather.** `GET /v2/weather`. Small, and the Lock Screen’s circular and rectangular: the temperature now, the sky, today’s high and low, and `say` where there’s room. No home set: “Choose a place in Weather”.
+- Asked for again after half an hour at the soonest, and when the app goes to the background. iOS decides when.
+- The last answer is kept in the App Group and shown when there’s no connection, with “From 9:40” once it’s over three hours old.
+- Titles are `.privacySensitive()`, so a locked phone can hide them. A sealed item’s title comes already neutral from the service: show it as it comes.
+- No pass: “Open InFlite to finish setting up”. A tap opens the day, the item, or weather, by `AppLink`.
+
+### Sharing
+
+The extension takes text, one web link, pictures and files: up to 10 at once. It asks one thing, **Library or Task**, with a title that can be changed. A task may be due today or tomorrow.
+
+- **A task** goes at once: `POST /v2/items` with `{ id, type: "task", title, space: "me", links, data: { notes?, due? } }`. Files go up first, and the task links to them.
+- **Pictures and files to Library** go at once too, by the three file routes, in the parts `file.start` asks for. Anything over 20 MB, or that the extension runs out of time for, waits for the app, whole.
+- **Text and links to Library** become a sealed note, and only the page can seal. They wait on the phone and the page keeps them the next time InFlite opens. The sheet says so: “Saved on this iPhone. It’ll be in Library when you next open InFlite.”
+- Everything goes to the person’s own space.
+- With no connection it waits, and goes when the app next opens or wakes. It says so.
+- Not signed in: “Sign in to InFlite first.” Nothing is kept.
+
+One shared thing is one folder in the App Group, `shares/<uuid>/`, with `shared.json` and its files. Its id is a UUID, and all else follows from it, so that trying again never makes two: the item’s id is `itm_<uuid without dashes>`; the keys are `<uuid>:task`, `<uuid>:f0:start`, `<uuid>:f0:p1`, `<uuid>:f0:finish`. Files are protected until the phone’s first unlocked after starting.
+
+The page keeps a `ToSeal` as Add does a new note (sealed when this device can, unsealed only where Add would be): `items.make` with id `itm_<id without dashes>`, then `shares.done` once it’s safely in the page’s own store.
+
+### Apple’s model
+
+One more choice in Ask’s “On this device” page: “Apple’s model. Already on this iPhone. Nothing to download.” Shown only when `can.model` isn’t `cannot`. `off` says to turn on Apple Intelligence in iOS Settings; `getting` says the iPhone is still fetching it.
+
+It does the one job Hive’s downloaded model does: a sentence or two from what Ask has already found. `instructions` are Hive’s own for that job, `text` is the same prompt, and the answer goes through Hive’s same check (`checkedInsight`) before anyone sees it. An answer that fails the check isn’t shown.
+
+If it’s chosen and can’t answer: Hive’s downloaded model if that’s there, and otherwise Ask as it is without one. Nothing in InFlite ever needs it.
+
+### Notifications
+
+Web notifications don’t work in an app’s web view, so without this the app would do less than the Home Screen does. The existing `push.on` is used as it is:
+
+- The app asks iOS for permission and an address, and makes a P-256 key and a 16-byte secret of its own.
+- The page calls `push.on` with `{ endpoint: "https://api.push.apple.com/3/device/<token>", keys, device: "iPhone, InFlite app" }` (`api.sandbox.push.apple.com` for a Debug build). It ends with the session, as any device’s does.
+- For those two hosts the live service signs with the owner’s Apple key instead of its own, and sends `{ "aps": { "alert": { "title": "InFlite", "body": "Something new for you" }, "sound": "default", "mutable-content": 1 }, "box": "<base64url>" }`. `box` is what a browser would have been sent, locked the same way (RFC 8291, `aes128gcm`).
+- `InFliteNotices` opens the box: `{ title, body?, url?, tag? }`. If it can’t, the general words stay.
+- `push.key` also answers `apple: true` when the service can do this. Without it, the page says notifications in the app aren’t set up yet.
+
+## 8. Swift between the parts
+
+```swift
+// Kit/Settings.swift
+enum Settings {
+  static let host: String          // "2.inflite.ai"
+  static let site: URL             // https://2.inflite.ai
+  static let scheme: String
+  static let group: String
+  static let appBundle: String
+  static let apnsHost: String      // api.push.apple.com or api.sandbox.push.apple.com
+  static let staging: Bool
+  static let version: String
+  static let build: String
+}
+
+// Kit/Vault.swift
+enum VaultName: String, CaseIterable { case pass, health, notices }
+protocol Vault {
+  func read(_ name: VaultName) -> Data?
+  @discardableResult func write(_ name: VaultName, _ data: Data) -> Bool
+  func remove(_ name: VaultName)
+}
+struct Keychain: Vault { init() }          // kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+final class MemoryVault: Vault { init() }
+
+// Kit/Pass.swift
+struct Pass: Codable, Equatable { let account: String; let id: String; let token: String; let expires: Date }
+struct HealthKey: Codable, Equatable { let account: String; let key: String }
+struct NoticeKeys: Codable, Equatable { let privateKey: Data; let publicKey: Data; let auth: Data }  // raw 32, x963 65, 16
+extension Vault {
+  var pass: Pass? { get }
+  var healthKey: HealthKey? { get }
+  var noticeKeys: NoticeKeys? { get }
+  @discardableResult func keep(_ pass: Pass) -> Bool
+  @discardableResult func keep(_ key: HealthKey) -> Bool
+  @discardableResult func keep(_ keys: NoticeKeys) -> Bool
+}
+
+// Kit/Api.swift
+enum ApiFault: Error, Equatable {
+  case noPass                             // nothing held
+  case signedOut                          // 401: Here.passEnded() has already run
+  case offline
+  case later(seconds: Int)                // 429, 5xx, or being done already
+  case refused(status: Int, code: String, message: String)
+}
+struct Api {
+  init(vault: Vault = Keychain(), shelf: Shelf = Shelf(), session: URLSession = Api.quiet, site: URL = Settings.site)
+  static let quiet: URLSession            // ephemeral, no cookies, no cache, no redirects to another host
+  func get<Out: Decodable>(_ path: String, _ query: [String: String] = [:], as: Out.Type) async throws -> Out
+  func post<In: Encodable, Out: Decodable>(_ path: String, _ body: In, key: String, as: Out.Type) async throws -> Out
+  func put<Out: Decodable>(_ path: String, bytes: Data, key: String, as: Out.Type) async throws -> Out
+  /// To a connection, with its own key and not the pass. A 401 is .refused(401, …): the caller forgets the key.
+  func give<In: Encodable>(_ body: In, to connection: String, key: String) async throws
+}
+extension JSONDecoder { static let inflite: JSONDecoder }   // dates with or without fractions of a second
+extension JSONEncoder { static let inflite: JSONEncoder }
+
+// Kit/Shelf.swift
+struct Kept<Value: Codable>: Codable { let value: Value; let at: Date; let account: String }
+struct Shelf {
+  init(folder: URL? = nil)                // nil: the App Group’s
+  var folder: URL? { get }                // nil when there’s no App Group (an unsigned build)
+  func read<V: Codable>(_ name: String, as: V.Type) -> Kept<V>?
+  /// Kept only if that account’s pass is still held.
+  func keep<V: Codable>(_ value: V, as name: String, account: String, vault: Vault)
+  func clear()                            // everything, shares too
+}
+
+// Kit/AppLink.swift
+enum AppLink {
+  static func url(_ path: String) -> URL          // inflite://open/item/itm_1, for widgets
+  static func page(for url: URL) -> URL?          // https://<site>/item/itm_1, or nil if it isn’t InFlite’s to open
+  static func path(_ s: String) -> String?        // "/item/itm_1" if it’s a page of ours
+}
+
+// Kit/Here.swift
+enum Here {
+  static func firstOpening(vault: Vault = Keychain())   // clears what an earlier install left
+  static func signIn(_ pass: Pass, vault: Vault = Keychain(), shelf: Shelf = Shelf())  // another account’s things go first
+  static func signOut(vault: Vault = Keychain(), shelf: Shelf = Shelf())
+  static func passEnded(vault: Vault = Keychain(), shelf: Shelf = Shelf())   // all but notifications
+  /// Who the page says is signed in, or nil. Anyone else’s things go.
+  static func match(_ account: String?, vault: Vault = Keychain(), shelf: Shelf = Shelf(), notes: UserDefaults = .standard)
+  static let changed: Notification.Name           // posted in this process after any of these
+}
+
+// Kit/Look.swift (written by tools/ios-look.mjs)
+enum Look {
+  static let ground, surface, sunk, ink, mut, line, navy, onNavy, lime, onLime, link, rain, bad, warn: Color
+  static let space1, space2, space3, space4, space5, space6, space7: CGFloat   // 4 8 12 16 20 28 40
+  static let corner: CGFloat; static let tap: CGFloat
+  static func text(_ size: Int) -> Font           // 1…7, following the phone’s text size
+}
+
+// Health/HealthHands.swift (B; A calls it)
+enum HealthFault: Error { case notHere, noPass, failed }
+@MainActor final class HealthHands {
+  static let shared: HealthHands
+  var isHere: Bool { get }
+  var isOn: Bool { get }
+  func begin()                            // at every launch, before it’s finished: observers, if on
+  func ask() async throws
+  func turnOn(key: String) async throws   // keeps the key, sends 30 days in the background
+  func turnOff()
+  func sendNow() async throws -> Int      // days sent
+}
+
+// Health/HealthDays.swift (B)
+struct HealthWorkout: Encodable, Equatable {
+  struct Distance: Encodable, Equatable { let qty: Double; let units: String }   // "m"
+  let name: String; let start: String; let end: String; let distance: Distance?; let heart: Double?
+}
+struct HealthDay: Encodable, Equatable { let day: String; let sleep: String?; let rhr: Double?; let hrv: Double?; let workouts: [HealthWorkout] }
+enum HealthDays {
+  static func asleep(_ parts: [DateInterval]) -> TimeInterval       // overlaps once
+  static func night(endingAt: Date, calendar: Calendar) -> String   // "2026-12-21"
+}
+
+// Sharing/Shared.swift (B; A calls the three marked)
+struct SharedThing: Codable, Identifiable { let id: UUID; let account: String; let at: Date; /* … */ }
+enum Sharing {
+  static func waiting(shelf: Shelf = Shelf()) -> Int                // A: hello.waiting
+  static func toSeal(shelf: Shelf = Shelf()) -> [ToSeal]            // A: shares.take
+  static func sealed(_ ids: [UUID], shelf: Shelf = Shelf())         // A: shares.done
+  static func sendWaiting(api: Api = Api(), shelf: Shelf = Shelf()) async   // A: on opening and on waking
+}
+struct ToSeal: Codable, Equatable { let id: UUID; let at: Date; let title: String; let text: String?; let link: String? }
+
+// Notices/OpenNotice.swift (B)
+struct Notice: Codable, Equatable { let title: String; let body: String?; let url: String?; let tag: String? }
+enum OpenNotice { static func open(_ box: Data, keys: NoticeKeys) throws -> Notice }
+
+// App/BridgeWords.swift (A)
+enum BridgeCode: String, Error { case refused, unknown, wrong, off, blocked, busy, stopped, failed }
+enum PageAsk: Equatable { /* one case for each `do` */ static func read(_ body: Any) throws -> PageAsk }   // throws BridgeCode
+struct HelloAnswer: Codable, Equatable { /* as Hello above */ }
+enum BridgeOrigin { static func allows(mainFrame: Bool, scheme: String, host: String, port: Int, site: String) -> Bool }
+```
+
+`ToSeal.id` goes to the page as lower-case text. Dates cross the bridge as ISO 8601 in UTC. After a widget-worthy change, A calls `WidgetCenter.shared.reloadAllTimelines()`: `Here` and `Sharing.sendWaiting` do so themselves.
+
+Who calls whom at launch: `InFliteApp`’s delegate runs `Here.firstOpening()`, then `HealthHands.shared.begin()`, then shows the page. On `Here.changed` with no pass it calls `HealthHands.shared.turnOff()`, takes away delivered notifications and downloaded files, and tells the page `state`. With no keys for notifications it stops them. On coming to the front it runs `Sharing.sendWaiting()`, then sends `shares` if there’s anything to seal.
+
+## 9. What changes in the services
+
+Three additions. Nothing that works today changes.
+
+1. **identity.** `token.make` takes `here?: boolean`. Migration `0005_token_session.sql`: `ALTER TABLE tokens ADD COLUMN session TEXT REFERENCES sessions (id) ON DELETE CASCADE`, and an index on it. A token whose session is over is refused, even before the session’s row is cleared away.
+2. **live.** `push.key` answers `apple?: boolean`, and Apple’s two hosts are sent to as in section 7.
+3. **web.** The association file on `inflite.ai`, and `APPLE_APP` named in both environments.
+
+Health, sharing and the widgets need nothing new.
+
+## 10. The page’s own part
+
+`main.tsx` loads `native.ts` only when the bridge is there, so other browsers never fetch it and the first load grows by a line. Anything the page asks goes through `ask()`, and anything the app can’t do falls back to what the page does today. In the app the page doesn’t suggest adding InFlite to the Home Screen.
+
+## 11. Looks
+
+Widgets and the share sheet use `Look` and nothing else: no colour, size or space written by hand. Text follows the phone’s size setting. Weather uses SF Symbols, one for each `sky`. Everything that can be tapped is at least 44 points and says what it is to VoiceOver. Light and dark both.
+
+## 12. Not in this app
+
+iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Live Activities; Siri and App Intents; Bluetooth sensors; background refresh of the page; and native versions of any web screen.
+
+## 13. Making it
+
+```
+brew install xcodegen
+cd gen2/ios
+cp Config/Team.example.xcconfig Config/Team.xcconfig   # then fill in the team id
+xcodegen generate
+open InFlite.xcodeproj
+```
+
+The automatic checks make it for the simulator with `CODE_SIGNING_ALLOWED=NO`. There, the keychain and the App Group aren’t available, so tests use `MemoryVault` and a temporary folder, and the app must open and show the page or its offline screen without them.
+
+Needs a real, signed iPhone to be sure of: passkeys, sealed notes, Health, the shared keychain, notifications, the share sheet’s memory, Apple’s model.

@@ -16,9 +16,11 @@
     "consumers": [{ "queue": "inflite2-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-jobs-dead" }]
   },
   "services": [{ "binding": "CORE", "service": "inflite2-core" }, { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "GEN1", "service": "inflite-apps" }],
-  "vars": { "ORIGIN": "https://2.inflite.ai" },
+  "vars": { "ORIGIN": "https://2.inflite.ai", "APPLE_APP": "" },
   // KEEP_KEY locks people's sign-ins to other services at rest: never change it. A service people sign in to is there to connect once
-  // its own two are set: GOOGLE_ID and GOOGLE_SECRET, MICROSOFT_, STRAVA_, WAHOO_.
+  // its own two are set: GOOGLE_ID and GOOGLE_SECRET, MICROSOFT_, STRAVA_, WAHOO_. The iPhone app can be notified once APPLE_APP (above:
+  // the owner's team id, a dot, and the app's bundle id) and two more secrets are set: APNS_KEY_ID and APNS_KEY, an Apple push key's id
+  // and its .p8 text.
   "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] },
 
   "env": { "next": {
@@ -27,7 +29,7 @@
     "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
     "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }] },
     "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "APPLE_APP": "" },
     "secrets": { "required": ["KEEP_KEY"] }
   } }
 }

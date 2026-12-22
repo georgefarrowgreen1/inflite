@@ -1,0 +1,224 @@
+# Going live
+
+What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first generation. Nothing here replaces or removes anything of the first generation’s: people can use either, on the same data, until the owner decides otherwise.
+
+**Owner** steps need an account, a key or a decision only the owner has. **Builder** steps are work in a repository. `npm run ready` says at any point what’s still missing, in words, and only ever reads.
+
+## Before you start
+
+| | Whose | What |
+| --- | --- | --- |
+| 1 | Builder | The checks pass (`npm run check`, or the InFlite 2 checks on GitHub). |
+| 2 | Owner | [Staging](staging.md) is made, has been used, and going back has been tried on it. |
+| 3 | Owner | Decide who’s let in first. One person, for two weeks, is a good start. **Anyone with a first-generation account can sign in as soon as it’s live**, invited or not, so give the address only to those you want to start. |
+| 4 | Owner | Decide about InFlite addresses. Each needs a rule of its own (below), so it can wait. |
+
+## 1. The first generation’s side
+
+InFlite 2 reads the first generation’s data through one small file there, `functions/_gen2.js`. It does nothing until its key is set.
+
+1. **Builder.** In the accounts repository, on a branch, make one change with these two in it, and run that repository’s own checks. **Don’t merge it yet.**
+   - `functions/_gen2.js`, and the lines that call it.
+   - `https://2.inflite.ai` added to `HUB_ORIGINS` in both `wrangler.worker.jsonc` and `wrangler.gfg.jsonc`. Browsers ask the second whether a passkey made at `georgefarrowgreen.com` may be used at this address, to confirm it’s someone or to open their key.
+2. **Owner.** Say yes to that change. Merging it to `main` puts the first generation live with it, at once.
+3. **Builder.** Merge it, and watch the deployment until it’s green. Check that people can still sign in there.
+4. **Owner.** Make one key of 32 characters or more (`openssl rand -base64 48`) and keep it in your password manager. From `gen2`, signed in to Cloudflare, give it to the first generation when this asks for it:
+
+   ```sh
+   npx wrangler secret put GEN2_KEY --name inflite-apps
+   ```
+
+*To go back:* `npx wrangler secret delete GEN2_KEY --name inflite-apps`. The way in is shut at once, and everything else there goes on as before.
+
+## 2. Make the live site’s parts
+
+**Owner**, from `gen2`, signed in to Cloudflare. As for staging, in this order:
+
+```sh
+npx wrangler queues create inflite2-jobs
+npx wrangler queues create inflite2-jobs-dead
+for d in identity core mail live; do npx wrangler d1 create inflite2-$d; done
+```
+
+Then the secrets, each with `npx wrangler secret put NAME --env=""` in the service’s folder. A Worker can’t first be sent without the ones it needs, and the command offers to make the Worker: say yes.
+
+| Secret | In | What to give it |
+| --- | --- | --- |
+| `GEN2_KEY` | identity, core, live, web | The key from section 1, the same in all four |
+| `KEEP_KEY` | identity, mail, live | A new one in each. **Never change one**: what it locked can’t be opened again. Keep them in your password manager |
+| `OWNER_GEN1` | identity | Your account id in the first generation (below) |
+| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://2.inflite.ai/v2/connections/<id>/back` |
+
+**Finding your account id.** This only reads. It lists the first generation’s oldest accounts: copy the `id` beside your own name, exactly.
+
+```sh
+npx wrangler d1 execute bio-db --remote --command "SELECT id, handle, name FROM pg_users ORDER BY created_at LIMIT 20"
+```
+
+If it turns out to be wrong, you’re let in as an ordinary member. Set `OWNER_GEN1` again, sign out of InFlite 2, and carry on with your first-generation account once more: that makes you the owner. Signing in with a passkey doesn’t.
+
+*To go back:* delete what was made, the parts named `inflite2-…` and never `inflite2-next-…`. Nobody uses them yet.
+
+## 3. Release
+
+**First, to release from GitHub**, the code has to be on `claude/inflite`, the repository’s default branch. That branch also puts Today and Mail live each time it changes, so it needs a yes of its own.
+
+1. **Builder.** Bring the InFlite 2 branch up to date with `claude/inflite`, and run the checks again.
+2. **Builder.** From the top of the repository, see that nothing of Today’s or Mail’s would change. This should list nothing:
+
+   ```sh
+   git fetch origin
+   git diff --stat origin/claude/inflite -- ':!gen2' ':!docs' ':!.github'
+   ```
+
+3. **Owner.** Say yes, knowing that Today and Mail are sent again, as they are now.
+4. **Builder.** Merge it, and watch both deployments until they’re green.
+
+To release by hand, none of that is needed.
+
+**Then the release.** The **owner** says yes. By hand:
+
+```sh
+npm run ready -- live
+npm run release -- live          # says what it would do
+npm run release -- live --go     # does it
+```
+
+or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either way it does the same things, and stops at the first that fails:
+
+1. Looks for anything missing, and notes which version of each service is running.
+2. Builds all six without sending them.
+3. Gives each database its new migrations: identity, core, mail, live. A migration only ever adds, so the version that’s running keeps working.
+4. Sends the six in order: `routes`, `identity`, `core`, `mail`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release.
+5. Checks that the site sends the app, that it’s this build, and that someone can begin to sign in. If not, it goes back.
+
+*To go back at each step:*
+
+| After | Do |
+| --- | --- |
+| 1 or 2 | Nothing. Nothing was changed. |
+| 3 | Nothing. The databases keep what they were given, and the older version works with it. |
+| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts `web` back first and `routes` last. For one service alone, in its folder: `npx wrangler rollback --env=""`. |
+| The very first release | There’s no older version. Take the address away: in the Cloudflare dashboard, `inflite2-web`, Settings, Domains & Routes. |
+
+Going back changes code only. It doesn’t undo a migration, a secret or an address. If a database itself is wrong, Cloudflare can put it back to any minute of the last 30 days (7 on the free plan) with `npx wrangler d1 time-travel restore`. That loses everything saved since, so it’s a last resort, and the owner’s decision. A release that changes how `live` keeps its accounts (`migrations` in its `wrangler.jsonc`) can’t be gone back from: such a release says so in its notes.
+
+**One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it, so it isn’t taken until step 6 of the iPhone app’s, below.
+
+## 4. Let people in
+
+1. **Owner.** In the browser where you’re signed in to the first generation, open `https://2.inflite.ai` and carry on with that account. Make a passkey, and write the recovery key down.
+2. **Owner.** Look at your day, people, a note, a chat, your mail, weather, fitness and money. Change one thing here and see it there, and the other way round.
+3. **Owner.** End a session in Settings on one device, and see the other signed out.
+4. **Owner.** Invite the next person from the app, when you’re ready. Nothing holds back someone who already has a first-generation account: they can sign in as soon as they know the address. So share it only with those you want to start.
+
+*To go back:* stop using `2.inflite.ai`. What was made in a private space for an app the first generation has is there too. Sealed notes, shared spaces and anything it has no idea of are only here: Settings can give you a copy of all of it first.
+
+## 5. Mail for InFlite addresses
+
+Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s belongs to the first generation’s Mail. **Leave that rule alone.** Addresses at `me.inflite.ai` need a rule each, up to 200.
+
+1. **Owner.** In Email Routing for `inflite.ai`, open Settings and add the subdomain `me.inflite.ai`.
+2. **Owner.** In Email Sending, add `me.inflite.ai`.
+3. **Owner.** For each person who has chosen an address, add a rule that sends that address to the Worker `inflite2-mail`. Until it’s there, mail to it doesn’t arrive.
+4. Send a message each way, with a file.
+
+*To go back:* turn the rule off. The rule for `inflite.ai` was never touched.
+
+For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address.
+
+## 6. The iPhone app
+
+No Mac is needed, though any computer is, once, to read the iPhone’s id. Everything Apple asks for is the **owner’s**.
+
+There are two apps, and each needs steps 3 and 4 to itself: `ai.inflite.app.next`, InFlite Next, which is for staging, and `ai.inflite.app`, the live one. Do both at once, or InFlite Next first.
+
+1. Join the Apple Developer Program. Your team id is under Membership details.
+2. Settle the bundle id: `ai.inflite.app` is suggested, in `ios/Config/Live.xcconfig`, and `ai.inflite.app.next` for staging. It can’t change after the first upload.
+3. For each app, at developer.apple.com, under Identifiers, add:
+   - the app group `group.<bundle id>`
+   - the bundle id, with App Groups, Associated Domains, HealthKit and Push Notifications
+   - `<bundle id>.widgets`, `<bundle id>.share` and `<bundle id>.notices`, each with App Groups
+
+   Then put the app group in each one.
+
+   Once for both, under Devices, add your iPhone: Apple won’t sign a first build for a team with none. It asks for the phone’s UDID. Connect the phone to any computer with a cable, and open it in Finder on a Mac, or in Apple Devices on Windows. Click the line under the phone’s name until it shows the UDID, and copy it.
+4. For each app, in App Store Connect, add an app with that bundle id. Then, once for both, under Users and Access, Integrations, make a team key with the Admin role. It can be downloaded once.
+5. On GitHub, make the environment `inflite2-app-store` with yourself as a required reviewer. Give it the variables `INFLITE_TEAM_ID`, `APP_STORE_KEY_ID` and `APP_STORE_ISSUER`, and the secret `APP_STORE_KEY`, the text of the `.p8` file.
+6. Set `APPLE_APP` to `<team id>.<bundle id>` in both `services/web/wrangler.jsonc` and `services/live/wrangler.jsonc` (**builder**: the two must match, and staging has its own), and release. A team id isn’t a secret. In the same change, add the route for `inflite.ai/.well-known/apple-app-site-association` that’s written out in `services/web/wrangler.jsonc`: it takes that one address of the first generation’s and nothing else there. To give it back, delete the route from `inflite2-web` and from the file.
+7. Optional, for notifications: under Keys, make a key for Apple Push Notifications, and set `APNS_KEY_ID` and `APNS_KEY` (the text of its `.p8` file) on `live`.
+8. Run “Send InFlite for iPhone to TestFlight” on GitHub, for InFlite Next first. It sets the build number itself.
+9. App Store Connect then asks about encryption. InFlite locks sealed notes and chats with standard methods of its own, beyond what iOS does for it. How to answer is the owner’s to decide, and Apple’s page on export compliance explains it. The app doesn’t answer it for you.
+10. In App Store Connect, open the app, then TestFlight. Make an internal testing group, add yourself, and add the build to it. On the iPhone, get TestFlight from the App Store, sign in with the same Apple Account, and install InFlite from there. Do the same for the second app.
+
+**Reaching people.** TestFlight is enough for a household. For the App Store, Apple’s reviewers need a way in: an account of their own, invited, with nothing real in it. If that isn’t wanted, ask Apple for an unlisted app, which still needs review, or stay with TestFlight, where each build lasts 90 days.
+
+**Try on a real iPhone.** The simulator can’t show any of these:
+
+- signing in with a passkey made on the web
+- a sealed note
+- Health in your day
+- sharing a picture and a link from another app
+- a notification, and what it opens
+- signing the phone out from another device, and its widgets emptying
+
+*To go back:* in TestFlight, stop testing the build and choose the one before. The web goes on without it. Clear `APPLE_APP` and release to end its passkeys and notifications.
+
+### From the Home Screen app to this one
+
+Each person, in this order:
+
+1. Open InFlite from the Home Screen with a connection, and leave it open until nothing says it’s waiting.
+2. Install the app, and sign in with the same passkey.
+3. Check that your day is there, then remove the Home Screen icon.
+
+A passkey made at the first generation’s older address, `georgefarrowgreen.com`, can’t be used in the app. Sign in with another device or your recovery key, and make a new passkey when it’s offered.
+
+## 7. What to watch
+
+For the first two weeks, in the Cloudflare dashboard:
+
+- **Errors** in each Worker, above all `inflite2-web`. More than a few in an hour is worth reading.
+- **The queue `inflite2-jobs-dead`.** It should be empty. Anything there is work that was given up on.
+- **`inflite-apps` and `inflite-email`.** InFlite 2 asks them for things, so a rise in their errors or use may be ours.
+- **Mail**, once there are addresses: one message each way every few days.
+- **Each person**, once a week: is anything missing here that they go back to the old one for?
+
+Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.
+
+## Releasing from GitHub
+
+“Put InFlite 2 on staging or live” is started by hand. It runs every check, then does the release in section 3. It does nothing without a token, and GitHub shows it only once the file is on the repository’s default branch (section 3).
+
+**Owner**, once:
+
+1. In Cloudflare, make two API tokens, one for staging and one for live, each from the template “Edit Cloudflare Workers”, for this account and the zone `inflite.ai`. Add D1 edit and Queues edit. To have it check mail too, add read for Email Routing rules. Give each an end date.
+2. On GitHub, make the environments `inflite2-staging` and `inflite2-live`. Give **both** yourself as a required reviewer. Let the live one be used only from the branch `claude/inflite`, and staging only from that and the branch being worked on.
+3. In each, set `INFLITE2_CLOUDFLARE_TOKEN`, with its own token, and `INFLITE2_CLOUDFLARE_ACCOUNT`.
+
+Staging is separate in its data, but not in what its token can do. Cloudflare’s tokens cover the whole account, so staging’s could change the live site and the first generation too. That’s why it asks for you as well. Having two means either can be ended by itself.
+
+It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo.
+
+*To take it away:* delete both tokens in Cloudflare.
+
+## Turning the first generation off
+
+A later decision, and the owner’s alone. Nothing here does it. Two things come first.
+
+**Its people have moved.** Everything in [moving across](moving-across.md) is done, and each old address has sent people on for a month with nobody left behind.
+
+**InFlite 2 no longer needs it.** It still does, for:
+
+| What | Needed for | Before it can go |
+| --- | --- | --- |
+| The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders; Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
+| The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there | The mailbox is moved into `services/mail`, then the rule |
+| The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
+| `today/public` in this repository | Hive’s engine and Fitness’s frame, at build time | Moved into `gen2` |
+| `email/src` | Reading mail, bookings, bills and parcels | Moved into `services/mail` |
+| `tools/hive-local-assets.mjs`, and the packages at the root | Hive’s engine, at build time | Moved into `gen2/tools` |
+| `pigeon` and `weather` in the accounts repository | Chat’s client and the rain map | Moved into `gen2` |
+| `functions/_gen2.js` and `GEN2_KEY` | Everything above that asks as a person | Last of all |
+
+Then, in order: a full copy of its databases and files, kept somewhere else; each address only sending people on, for a month; its scheduled jobs stopped; its Workers deleted, one a week, with the databases left alone for another month; and last the databases. georgefarrowgreen.com’s home page and Fit Studio share the accounts repository and aren’t part of this.

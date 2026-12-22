@@ -17,11 +17,13 @@
 //   keyOf(account) / trust(account, box)   someone who can let this person back in, once it's sure the key's theirs; myWords() is what they compare
 //   newKey(others)                replaces the account key; renewing follows the notes being sealed again
 //   addPasskey(), newRecovery(), sealNote(), openSealed(), account(), signOut(), notify()
+//   notifying(), notify(), stopNotifying()   this device's notifications; in the iPhone app they go through the app
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Note, type Sealed, type Wrap } from '@inflite/crypto';
 import { CallFailed, call, confirmThen, failed, flush, items, kept, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { inApp } from './parts/in-app.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
 
 const no = (message: string, field?: string) => new CallFailed('cannot', message, { field });
@@ -31,7 +33,7 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/L
 /** What this device is called in the list of what can get in. */
 export function deviceName(ua = navigator.userAgent, touch = navigator.maxTouchPoints): string {
   const on = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux computer' : 'Browser';
-  const by = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by ? `${on}, ${by}` : on;
+  const by = /InFliteApp\//.test(ua) ? 'InFlite app' : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''; return by ? `${on}, ${by}` : on;
 }
 
 /* ---- passkeys ---- */
@@ -405,19 +407,23 @@ export async function openSealed(item: Item): Promise<Note> { const s = item.typ
 /* ---- out ---- */
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
 export async function signOut(anyway = false): Promise<number> {
-  if (await unsent()) { await Promise.race([Promise.all([flush(), import('./parts/post.ts').then((p) => p.flush())]).catch(() => {}), pause(5000)]); const left = anyway ? 0 : await unsent(); if (left) return left; }
-  await stopNotifying().catch(() => {}); await call('signout'); last = null; await signedOut(); return 0;
+  // (in the iPhone app, what's been shared and hasn't got here yet would go too)
+  const app = inApp() ? await import('./native.ts') : null; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(() => app.hello.peek()?.waiting ?? 0)]) : 0;
+  if (await unsent() || shared) { await Promise.race([Promise.all([flush(), import('./parts/post.ts').then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
+  await stopNotifying().catch(() => {}); await call('signout'); last = null; await app?.ask('out', {}).catch(() => {}); await signedOut(); return 0;
 }
 
 /* ---- notifications ---- */
-export type Notifying = 'on' | 'off' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot';
+export type Notifying = 'on' | 'off' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot' | /** the iPhone app: only iPhone Settings can change it */ 'refused' | /** the iPhone app: InFlite can't send there yet */ 'soon';
 const worker = async () => { const r = await navigator.serviceWorker?.getRegistration(); return r?.active ? r : null; };
 export async function notifying(): Promise<Notifying> {
+  if (inApp()) { const h = await (await import('./native.ts')).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!('Notification' in globalThis) || !('PushManager' in globalThis)) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
   if (Notification.permission === 'denied') return 'blocked'; return Notification.permission === 'granted' && await (await worker())?.pushManager.getSubscription() ? 'on' : 'off';
 }
 /** Asks the browser, then InFlite. Call it from a tap: a browser won't ask otherwise. */
 export async function notify(): Promise<Notifying> {
+  if (inApp()) return notifyApp();
   const now = await notifying(); if (now === 'install' || now === 'cannot' || now === 'blocked') return now;
   if (await Notification.requestPermission() !== 'granted') return notifying();
   const { key: pub } = await call('push.key'), r = await worker(); if (!pub || !r) throw no('Notifications can’t be turned on just now. Try again in a minute.');
@@ -427,5 +433,15 @@ export async function notify(): Promise<Notifying> {
   await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName() } }); return 'on';
 }
 export async function stopNotifying(): Promise<void> {
+  if (inApp()) { const { endpoint } = await native('notices.off'); await kept.set(PLACE, null).catch(() => {}); if (endpoint) await call('push.off', { body: { endpoint } }); return; }
   const s = await (await worker())?.pushManager.getSubscription(); if (!s) return; await call('push.off', { body: { endpoint: s.endpoint } }); await s.unsubscribe();
 }
+/** In the iPhone app a web page can't be notified, so the app is: iOS asks, and gives an address and keys that go to InFlite as a browser's would. */
+const PLACE = 'notices', native = async <K extends 'notices.ask' | 'notices.off'>(what: K) => { const n = await import('./native.ts'); return n.plainly(n.ask(what, {})); };
+async function notifyApp(): Promise<Notifying> {
+  if (!(await call('push.key')).apple) return 'soon'; const n = await import('./native.ts'); let at; try { at = await n.ask('notices.ask', {}); } catch (e) { if (e instanceof n.AppFailed && e.code === 'blocked') return 'refused'; return n.plainly(Promise.reject(e)); }
+  // (an iPhone that InFlite doesn't know of would say it's on and never hear anything)
+  try { await call('push.on', { body: { endpoint: at.endpoint, keys: at.keys, device: deviceName() } }); } catch (e) { await n.ask('notices.off', {}).catch(() => {}); throw e; } await kept.set(PLACE, at.endpoint).catch(() => {}); return 'on';
+}
+/** iOS gives the app a new address now and then: InFlite is told when it isn't the one it has. Asks nobody anything. */
+export async function keepNotified(): Promise<void> { const at = await native('notices.ask'); if (await kept.get(PLACE) === at.endpoint || !(await call('push.key')).apple) return; await call('push.on', { body: { endpoint: at.endpoint, keys: at.keys, device: deviceName() } }); await kept.set(PLACE, at.endpoint); }

@@ -20,7 +20,7 @@ export interface Env extends Gen1Env {
   HUB_KEY?: string;
   /** '1' in tests and staging: an answer the contract doesn't describe is refused, not just logged */
   STRICT?: string;
-  /** the iPhone app, TEAMID.bundle.id, for links that open it */
+  /** the iPhone app, TEAMID.bundle.id, for links that open it and the passkeys it may use. Empty until there is one */
   APPLE_APP?: string;
 }
 export interface Input { params: unknown; query: unknown; body: unknown }

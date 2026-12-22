@@ -1,0 +1,120 @@
+name: Put InFlite 2 on staging or live
+# Started by hand. It does nothing without a Cloudflare token, which the owner puts in the environment it's for:
+# `inflite2-staging` or `inflite2-live`. Both should ask for a reviewer first, as either token covers the whole account.
+# What to put there, and what each step does and undoes, is in gen2/docs/going-live.md. It never sets a secret of
+# InFlite's own.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Where
+        type: choice
+        options: [staging, live]
+        default: staging
+      what:
+        description: What to do
+        type: choice
+        options: [only say what is missing, release, go back]
+        default: only say what is missing
+      run:
+        description: To go back, the number of the run to undo (the last part of its address)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: gen2-deploy-${{ inputs.site }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  checks:
+    name: The same checks as every change
+    if: inputs.what == 'release'
+    uses: ./.github/workflows/gen2.yml
+  deploy:
+    name: ${{ inputs.site }}, ${{ inputs.what }}
+    needs: checks
+    # (looking and going back don't wait for the checks)
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || inputs.what != 'release') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: inflite2-${{ inputs.site }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      SITE: ${{ inputs.site == 'live' && 'live' || 'next' }}
+      WHAT: ${{ inputs.what }}
+      UNDO: ${{ inputs.run }}
+    steps:
+      - name: Is there a token?
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN != '' && secrets.INFLITE2_CLOUDFLARE_ACCOUNT != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::warning::Nothing was done. INFLITE2_CLOUDFLARE_TOKEN and INFLITE2_CLOUDFLARE_ACCOUNT aren’t both set in the environment inflite2-${{ inputs.site }}."
+            exit 0
+          fi
+          if [ "$SITE" = live ] && [ "$GITHUB_REF" != refs/heads/claude/inflite ]; then echo "::error::The live site is only changed from claude/inflite."; exit 1; fi
+          if [ "$WHAT" = "go back" ] && ! [[ "$UNDO" =~ ^[0-9]+$ ]]; then echo "::error::Say which run to undo, by its number."; exit 1; fi
+          echo "there=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.token.outputs.there
+        with:
+          persist-credentials: false
+      # (Chat's client is built in from what's live there)
+      - name: The accounts repository beside this one
+        if: steps.token.outputs.there
+        run: git clone --quiet --depth 1 --branch main https://github.com/georgefarrowgreen1/georgefarrowgreen ../georgefarrowgreen
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.token.outputs.there
+        with:
+          node-version: 24
+      - name: Packages
+        if: steps.token.outputs.there
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
+          npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
+      - name: What is still missing
+        if: steps.token.outputs.there && inputs.what != 'go back'
+        working-directory: gen2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
+        # (what stops a release stops it in the next step, which looks again)
+        run: |
+          node tools/ready.mjs "$SITE" > "$RUNNER_TEMP/ready.txt" || true
+          cat "$RUNNER_TEMP/ready.txt"
+          { echo '```'; cat "$RUNNER_TEMP/ready.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Release
+        if: steps.token.outputs.there && inputs.what == 'release'
+        working-directory: gen2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
+        run: node tools/release.mjs "$SITE" --go --note "$GITHUB_SHA, run $GITHUB_RUN_ID"
+      - name: Keep what was running before, to go back to
+        if: always() && steps.token.outputs.there && inputs.what == 'release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: before-${{ inputs.site }}
+          path: gen2/.state/releases
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Go back
+        if: steps.token.outputs.there && inputs.what == 'go back'
+        working-directory: gen2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
+        run: |
+          gh run download "$UNDO" --repo "$GITHUB_REPOSITORY" --name "before-${{ inputs.site }}" --dir "$RUNNER_TEMP/before"
+          file=$(ls "$RUNNER_TEMP/before/$SITE"-*.json | tail -1)
+          cat "$file"
+          node tools/release.mjs "$SITE" --back "$file"

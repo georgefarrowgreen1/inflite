@@ -380,7 +380,7 @@ Shut or open the way in from the older InFlite. `access.older`
 A personal token, for your own tools. `token.make`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 10 a minute
-- Sent in the body: `{ name: string, scopes: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], days?: whole number }`
+- Sent in the body: `{ name: string, scopes: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], days?: whole number, here?: boolean }`
 - Answer: `{ id: string, token: string, expires: string }`
 
 ## The day, items, people, the library, spaces, rules and plans
@@ -927,7 +927,7 @@ Stop notifying this device. `push.off`
 The key push subscriptions are made for. `push.key`
 
 - Who: signed in
-- Answer: `{ key: string | null }`
+- Answer: `{ key: string | null, apple?: boolean }`
 
 ## Routes
 

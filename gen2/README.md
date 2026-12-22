@@ -9,6 +9,7 @@ What it is and why: [the design](../docs/superpowers/specs/2026-12-21-inflite-2-
 Node 22.18 or later.
 
 ```sh
+(cd .. && npm ci && npm ci --prefix email)   # Hive's engine and Mail's reader use the first generation's packages
 npm ci
 npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
@@ -33,6 +34,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/mail` | Mail for InFlite addresses. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
+| `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
 Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
 
@@ -64,27 +66,36 @@ npm run test:e2e            # all six Workers and a real browser
 
 The end-to-end tests with both generations need one running: `GEN1_STATE=/tmp/gen1 node tools/gen1.mjs`, then `GEN1_STATE=/tmp/gen1 npm run test:e2e`. Without it they're skipped, and say so. `tests/e2e/spine.test.ts` is the whole product in ten steps, from an invitation to a deleted account; read it first. `tests/e2e/stack.ts` starts the Workers, and `tests/e2e/people.ts` gives a person a browser with a passkey.
 
+GitHub does all of it on every change here, or to what's used of the first generation, in parts at once: `.github/workflows/gen2.yml`. It uses the accounts repository's branch of the same name if there is one, and the tests with both generations wait for one that has the bridge. `gen2-ios.yml` makes the iPhone app for the simulator when `ios` changes, runs its Swift tests, opens it and takes its picture.
+
 ## Put it live
 
-There are two of everything: the live site at `2.inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`), which shares nothing with it and has no first generation.
+There are two of everything: the live site at `2.inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`), which has its own data, keys and passkeys, and no first generation. Both are in one Cloudflare account. Nothing goes live without the owner’s word.
 
-1. Once, make the queues: `npx wrangler queues create inflite2-jobs` and `inflite2-jobs-dead` (staging: `inflite2-next-jobs` and `inflite2-next-jobs-dead`). The databases, buckets and key store are made by the first deploy, which writes their ids into `wrangler.jsonc`: commit those.
-2. Deploy each service from its own folder with `npx wrangler deploy` (staging adds `--env next`), in this order, as each is bound to the ones before it: `routes`, `identity`, `core`, `mail`, `live`, `web`. `web` builds the app first.
-3. After a deploy that brings a new file in `migrations`, in `identity`, `core`, `mail` and `live`: `npx wrangler d1 migrations apply DB --remote`. A migration only ever adds, so the version that's running keeps working while it's applied. For the first deploy, do this before `web`.
-4. Set each secret with `npx wrangler secret put NAME`. A deploy says which are missing.
-5. To let the first person in: someone with a first-generation account signs in with it. Without one (staging), `node tools/invite.mjs --env next`.
-   A passkey made at the first generation's address shows it's them here only once `https://2.inflite.ai` is in the accounts repository's `HUB_ORIGINS`. Until then, someone who last signed in there more than ten minutes ago is asked to sign in there again first.
-6. Send mail for `me.inflite.ai` to the `inflite2-mail` Worker with a catch-all rule in Email Routing.
+```sh
+npm run ready -- next         # what's still missing, in words; it only reads (or: live)
+npm run release -- next       # what a release would do
+npm run release -- next --go  # does it
+```
+
+A release builds all six first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live` and `web`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+
+- [Staging](docs/staging.md): making it, using it, starting again.
+- [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.
+- [Moving across](docs/moving-across.md): what must be true before an old address may send people here.
+
+The first time, queues, databases and secrets come before the first release: a Worker can’t first be sent without the secrets it needs. A migration only ever adds, which a test holds it to, so that the version that’s running keeps working. To let the first person in, someone with a first-generation account signs in with it; without one, `node tools/invite.mjs --env next`.
 
 | Secret | Where | What it is |
 | --- | --- | --- |
-| `GEN2_KEY` | web, identity, core, live | Shared with the accounts repository's Worker, which answers only to it. 32 characters or more. |
-| `KEEP_KEY` | identity, mail, live | Locks sign-ins at rest. 32 characters or more, different in each. **Never change one**: what it locked can't be opened again. |
-| `OWNER_GEN1` | identity | The owner's first-generation account id. |
-| `HUB_KEY` | web | The first generation's own, so that its apps believe where a request came from. |
+| `GEN2_KEY` | web, identity, core, live | Shared with the accounts repository’s Worker, which answers only to it. 32 characters or more. |
+| `KEEP_KEY` | identity, mail, live | Locks sign-ins at rest. 32 characters or more, different in each. **Never change one**: what it locked can’t be opened again. |
+| `OWNER_GEN1` | identity | The owner’s first-generation account id. [Going live](docs/going-live.md) says how to find it. |
+| `HUB_KEY` | web | Optional. With it the first generation’s apps believe where a request came from, but only while their own Workers hold the same one. Today they hold none. |
 | `GOOGLE_ID`, `GOOGLE_SECRET` | live | Google Calendar, Contacts, Gmail and Drive. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://2.inflite.ai/v2/connections/<id>/back`. |
+| `APNS_KEY_ID`, `APNS_KEY` | live | Notifications in the iPhone app. |
 
-To go back, `npx wrangler rollback` in that service's folder.
+Staging needs only `KEEP_KEY`, in the same three. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.
 
 ## Habits
 

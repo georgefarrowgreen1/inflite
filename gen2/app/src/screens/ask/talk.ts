@@ -9,7 +9,7 @@ import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
 import { hrefOf } from '../../parts/kinds.ts';
 import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
-import { engine, grounded, look } from './engine.ts';
+import { canWrite, engine, grounded, look } from './engine.ts';
 import { helpers, hive, type Kept, type Threads } from './hive.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
 import { caughtUp, followed, leaveOut } from './leave-out.ts';
@@ -76,7 +76,7 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     }
     case 'find': {
       const all = await find(i.q, r); if (!i.question) return answered(all); const about = keywords(i.q), a = { ...all, used: all.used.filter((u) => { const has = flat(`${u.title} ${u.detail ?? ''}`); return about.some((w) => w.length > 3 && has.includes(flat(w))); }).slice(0, 4), next: undefined }; const e = engine.peek() ?? await look();
-      if (e?.state === 'on' && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); return said ? { answer: { say: said, used: a.used }, foot: 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
+      if (canWrite() && a.used.length) { stopping = new AbortController(); patch(id, { busy: 'reading' }); const said = await grounded(asked, a.used, stopping.signal).catch((e: unknown) => { if (r.offline) return ''; throw e; }); if (stopping.signal.aborted) return answered({ ...a, say: 'Stopped. This is what was found.' }); if (said !== null) return said ? { answer: { say: said, used: a.used }, foot: 'Put into words on this device, from what’s below. Check anything that matters.', model: true } : answered({ ...a, say: 'What’s here doesn’t answer that, and Ask won’t guess. This is the nearest.' }); }
       return answered(a.used.length ? { ...a, say: `Ask can’t answer that from your records, but ${a.used.length === 1 ? 'this looks' : 'these look'} close.`, ...(e?.state === 'off' ? { next: { label: 'What a model would add', href: '/ask/device' } } : {}) } : { say: 'Nothing here answers that. Ask only knows what’s in your InFlite.', used: [] });
     }
   }

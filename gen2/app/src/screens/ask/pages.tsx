@@ -9,7 +9,7 @@ import { ago, cap, count } from '../../parts/words.ts';
 import { at } from '../../router.ts';
 import { proposedBy } from './planner.ts';
 import type { Plan } from './records.ts';
-import { engine, fetchModel, look, removeModel, stop, type Size } from './engine.ts';
+import { apple, chooseApple, engine, fetchModel, look, removeModel, stop, type Size } from './engine.ts';
 import type { Row as Fact, Tier } from './hive.ts';
 import { LONGEST, MOST, correct, forget, forgetAll, memory, recall, remember, reread } from './memory.ts';
 import { lookBack, past, talk, threads, type Past } from './talk.ts';
@@ -41,8 +41,15 @@ function FactSheet({ of: f, onClose, onForget }: { of: Fact; onClose: () => void
 /* ---- the model ---- */
 const NAMES: Record<Tier, string> = { compact: 'Small', standard: 'Medium', plus: 'Large' };
 const SAYS: Record<Tier, string> = { compact: 'The quickest, and the least able. It suits an older phone.', standard: 'Better sentences. It suits a recent phone or any laptop.', plus: 'The best of the three. It needs this device’s graphics chip, which it has.' };
-export function DevicePage() {
-  const e = engine.value, [tier, pick] = useState<Tier | null>(null), [sure, ask] = useState(false); useEffect(() => { void look(); }, []);
+export function DevicePage() { useEffect(() => { void look(); }, []); return apple.value ? <Stack gap={4}><Apple of={apple.value} /><Downloaded /></Stack> : <Downloaded />; }
+const APPLE = { ready: 'Already on this iPhone. Nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Come back in a while.' };
+/** In the iPhone app, on a phone that can have it. */
+function Apple({ of: a }: { of: NonNullable<typeof apple.value> }) {
+  const flip = () => { chooseApple(!a.chosen); say(a.chosen ? 'Ask doesn’t use Apple’s model now' : 'Ask uses Apple’s model now'); };
+  return <Card title="Apple’s model" actions={a.chosen ? <Button onClick={flip}>Stop using it</Button> : a.state === 'ready' ? <Button onClick={flip}>Use it</Button> : undefined}><Stack gap={2}><Text>{APPLE[a.state]}</Text>{a.chosen && <Text size={2}>{a.state === 'ready' ? 'Ask uses it. What it says is checked against what was found, and isn’t shown if it doesn’t match.' : 'You’ve chosen it, so Ask uses it as soon as it’s here.'}</Text>}</Stack></Card>;
+}
+function Downloaded() {
+  const e = engine.value, [tier, pick] = useState<Tier | null>(null), [sure, ask] = useState(false);
   if (!e) return <Waiting label="Checking this device" />; if (e.state === 'cannot') return <Card title="Not on this browser">{`${e.why} Ask works here without one.`}</Card>; if (e.state === 'missing') return <Empty title="This couldn’t be checked" action={<Button onClick={() => { void look(); }}>Try again</Button>}>{e.why}</Empty>;
   if (!('sizes' in e)) return null; const want = e.sizes.find((s) => s.tier === (tier ?? e.tier)) ?? e.sizes[0]!, on = e.state === 'on', here = e.sizes.filter((s) => s.here), get = (s: Size) => { pick(null); void fetchModel(s.tier); };
   return <Stack gap={4}><Text tone="mut">Ask finds things, answers from your records and makes plans without this. With a model on this device, it can also read what it finds and put the answer into a sentence. It runs here: nothing you type and nothing it reads leaves the device, and it says so when the answer isn’t there.</Text>

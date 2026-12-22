@@ -1,0 +1,97 @@
+# Moving across
+
+Before an old address may send people on to InFlite 2, everything they had there must be here, and nothing they did may be left behind on a device. This says what comes across by itself, what a device may still be holding, and exactly what must be built or done first.
+
+**No address may redirect yet.** Until the work below is done, both run side by side, which loses nothing.
+
+## What comes across by itself
+
+It’s on the first generation’s servers, and InFlite 2 reads it there and writes it back:
+
+- Calendar, notes, people and reminders; what Today changed by itself, and its rules
+- Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2
+- Weather: home and saved places, once they’re saved to an account
+- Money: holdings and cash
+- Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password
+- The owner’s mailbox
+- The account, and passkeys made at `inflite.ai`. One made at `georgefarrowgreen.com` can’t be used here: people sign in there once and carry on, then make a new one
+
+## What doesn’t, though it’s on a server
+
+| What | Now | What must be done |
+| --- | --- | --- |
+| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Nothing brings the private files | A connector that copies them, with their folders, and checks each copy |
+| Hive’s conversations and memory, for those who turned its sync on | Locked with keys only their devices have. InFlite 2 can’t open them | The old page opens them and hands them over (below), or people are told plainly that they stay behind |
+| The layout of the old desktop and its dock | InFlite 2 has no such thing | Nothing. Say so |
+| Notifications | Allowed for one address at a time | InFlite 2 asks again. The old address must stop sending first, or people get two |
+
+## What a device may still be holding
+
+A browser keeps these for one address only, and another address can’t see them. A redirect would hide them for good, with no warning. **Unsent** means nobody else has it: losing it loses someone’s work.
+
+| Address | Unsent | Only on that device, though not unsent |
+| --- | --- | --- |
+| `inflite.ai`, `os.inflite.ai`, `next.inflite.ai`: Today, Calendar, Notes, People, Files, Hive | Changes to notes, events and people made offline; half-written forms; things captured; files waiting to go up; settings. All in the store `ifl:offline:v1:…`, locked for one account | Hive’s conversations, memory and index, unless its sync is on; its downloaded model, which can be fetched again |
+| `inflite.ai/chats`, `chat.inflite.ai`, `georgefarrowgreen.com/pigeon` | Messages waiting to go, drafts, pins, in the store `inflight` | The key that opens every conversation. **Without it or another way in, old messages can’t be read** |
+| `inflite.ai/mail`, `email.inflite.ai` | Messages with files that haven’t gone, in `mail-outbox`; the copy of a message that was neither sent nor saved | Reading settings |
+| `inflite.ai/fitness`, `fitness.inflite.ai`, `astra.inflite.ai`, `fitness.georgefarrowgreen.com` | Changes to the plan, how a session felt, workouts and rides not yet saved, in the store `fitness`; a ride being recorded; a planned route | Copies of the last files; Astra’s camera, buttons, sound and measurements |
+| `inflite.ai/weather`, `weather.inflite.ai`, `weather.georgefarrowgreen.com` | Signed in: a change to places made offline. **Signed out: every place and setting**, as there’s nowhere else for them | Units and layout |
+| `inflite.ai/markets`, `finance.inflite.ai` | Nothing: each change is saved at once | The goal and monthly amount used for looking ahead; news hidden or read |
+| `account.`, `auth.` and `status.inflite.ai` | Nothing | Nothing that matters |
+
+The same app opened from the Home Screen, in Safari and in another browser has three stores, not one. Each must be emptied by itself, and only when it’s opened.
+
+Today’s part of this is good news: `today/public/app.js` can already tell that work is waiting, without unlocking it, and sends it when the app’s next opened with a connection. Chat has a way to hand over what it holds, `pigeon/handover.html`, made when it last moved address.
+
+## What must be built first
+
+In the first generation, one address at a time, each change small. None of it is done, as nothing there may change without the owner’s word.
+
+1. **Say what’s waiting.** One function for each address, answering “is anything unsent here?” from the stores above, never by sending a private word anywhere. Today has one. Chat, Mail, Fitness and Weather need one.
+2. **Send it.** On opening, each sends what’s waiting, as it does now, and doesn’t move until that’s answered. What can’t be sent, such as a half-written form or an unsent message, is kept as a draft on the server or shown to the person to copy.
+3. **Hand over what’s only there.** A page with nothing to see at each old address, which gives what it holds to InFlite 2 and nobody else, after checking that it’s the same person, and forgets it only once InFlite 2 says it has it. Chat’s is the pattern. It carries: Chat’s key, for anyone with no other way in; Hive’s conversations and memory; a planned route; the goal in Money; Weather’s places, for anyone signed out.
+4. **Count.** Each address notes, with no names, how many devices opened it this week and how many still had something waiting. An address may move when that’s been none for a month.
+5. **Move.** The service worker at each old address keeps answering with the old app even after the address changes, so the last release there must replace it with one that clears its files, leaves people’s stores alone, and lets the redirect through. Keep it up for a year: a device may not be opened until then.
+6. **Send each page to its own place**, not to the front page, with links to a note, chat, day or shared thing still opening it. Only pages move. **Calls from apps and other services stay where they are** until each is replaced.
+
+In InFlite 2:
+
+1. The other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses.
+2. A connector for private files.
+3. A line in Settings that says what came across, and what’s still on the older one.
+
+## What else uses the old addresses
+
+Check each before its address changes. These aren’t pages, and don’t follow a redirect well, or at all:
+
+- Astra for Mac, and Apple Health’s shortcut, which send to `fitness.inflite.ai`
+- Strava, Garmin and Google: the addresses people are sent back to, and the ones they send news to
+- Live tracking links and shared pages already given to someone
+- Links in emails already sent
+- Status’s checks from outside, and the jobs that run on a timer
+- Icons on Home Screens, which open the old address for as long as they’re there
+
+## The order
+
+Each address is moved only when the one before has been quiet for a month.
+
+1. `next.inflite.ai` and `os.inflite.ai`: nobody relies on them.
+2. `status.inflite.ai`: holds nothing.
+3. `finance.inflite.ai` and Markets: nothing unsent.
+4. Weather, once signed-out places can be handed over.
+5. Fitness, with Astra last, as Astra for Mac needs a release of its own.
+6. Mail.
+7. Chat, only when everyone who uses it can open their old messages here.
+8. `inflite.ai` itself, last. InFlite 2 could then have that address. Passkeys already belong to it, so they’d go on working.
+
+*To go back* from any of these, put the old pages back at that address. Nothing on the device was deleted by moving, only by a hand-over that was answered.
+
+## What each person does
+
+Nothing, until their address moves. Those who’d rather move now can:
+
+1. Open the old app on each device they use, with a connection, and leave it open until nothing says it’s waiting. Send or copy any half-written message.
+2. If it’s Weather and they aren’t signed in, sign in, so that its places are saved.
+3. Sign in at `2.inflite.ai`, make a passkey, write the recovery key down, and see that old chats open.
+4. Turn notifications off in the old one and on in the new one.
+5. Only then, remove the old icon.

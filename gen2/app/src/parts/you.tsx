@@ -5,6 +5,7 @@ import type { BodyOf } from '@inflite/contract';
 import { call, me, signedIn } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Notifying } from '../session.ts';
+import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
 
 /** Saves a change to the account, and shows it everywhere at once. */
@@ -13,16 +14,17 @@ export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { awai
 const session = () => import('../session.ts');
 /** How notifications stand on this device; null until that's known. */
 export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<void> } {
-  const [state, set] = useState<Notifying | null>(null), look = async () => set(await (await session()).notifying()); useEffect(() => { void look(); }, []);
+  const [state, set] = useState<Notifying | null>(null), look = async () => set(await (await session()).notifying()); useEffect(() => { void look(); if (!inApp()) return; const again = () => { void look(); }; addEventListener('inflite:native', again); return () => removeEventListener('inflite:native', again); }, []);
   return { state, async turn(on) { const s = await session(); if (on) set(await s.notify()); else { await s.stopNotifying(); await look(); } } };
 }
 const NOTIFYING: Record<Notifying, string> = {
   on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.',
   blocked: 'Turned off in this browser’s settings. Allow notifications for this address there, then come back.', install: 'On an iPhone or iPad, add InFlite to your Home Screen first: choose Share, then Add to Home Screen, and open it from there.', cannot: 'This browser can’t show notifications. Try your phone.',
+  refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.',
 };
 export function ThisDevice({ of }: { of: ReturnType<typeof useNotifying> }) {
-  const { state, turn } = of, doing = useDoing(); if (!state) return null;
-  return <Stack gap={2}><Rows><Row wrap title="Notifications on this device" detail={NOTIFYING[state]} end={state === 'on' || state === 'off' ? <Switch label="Notifications on this device" on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows><Trouble of={doing.error} /></Stack>;
+  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (!state) return null;
+  return <Stack gap={2}><Rows><Row wrap title="Notifications on this device" detail={state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state]} end={state === 'on' || state === 'off' ? <Switch label="Notifications on this device" on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows>{state === 'refused' && phone && <phone.PhoneSettings />}<Trouble of={doing.error} /></Stack>;
 }
 // (switches show what's been chosen while it's being saved, and go back if it couldn't be)
 /** The morning summary: whether there is one, and when. */

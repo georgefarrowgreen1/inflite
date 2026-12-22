@@ -17,7 +17,7 @@ Gen 1 put twelve apps in one window. InFlite 2 is one product for your day, shar
 
 ## Where it lives
 `gen2/` in this repository, an npm workspace of its own. Everything new goes there. Gen 1 stays where it is, deployed as it is, until it is deleted. The one Gen 1 change is a small bridge in the accounts repository, `functions/_gen2.js`.
-Address: `2.inflite.ai` (staging: `2-next.inflite.ai`, with its own databases, buckets and keys, and a Gen 1 stand-in, never the live one).
+Address: `2.inflite.ai`, and one path of `inflite.ai`'s, which lets the iPhone app use the passkeys there (staging: `2-next.inflite.ai`, with its own databases, buckets and keys, and a Gen 1 stand-in, never the live one).
 
 ```
 gen2/
@@ -34,7 +34,8 @@ gen2/
   services/routes     the route planner's front           (binding to inflite-routing)
   connectors/         one file each
   app/                the screens. No CSS, no colours, no raw <button>: only packages/ui
-  ios/                the iPhone app
+  ios/                the iPhone app: this app in a native shell, with Health, widgets, sharing and notifications
+  tools/              building, checking, and releasing: ready.mjs says what's missing, release.mjs sends it and goes back
   tests/e2e           the whole thing, in real browsers on real workerd
 ```
 
@@ -63,7 +64,8 @@ Chat is one system: Gen 2 speaks to the same conversations with the same keys, t
 - **Passkeys**: relying party `inflite.ai`, user verification required, discoverable, `prf` asked for every time. Identity checks them itself. Gen 1's passkeys are carried over (public key, counter) the first time someone arrives signed in to Gen 1; ones tied to georgefarrowgreen.com are offered a one-tap replacement.
 - **Gen 1 sessions**: identity keeps one per account, made through the bridge, locked at rest, given to services inside `actor.gen1`. The browser never sees it. Gen 1's own cookie is read once, to carry on (`signin.gen1`), and never passed further.
 - **The account key** (AK): 32 random bytes made on the device. It never leaves in the clear. It locks the Chat private key, the signing key, Ask's key and sealed notes. Locked copies: one per passkey (PRF), one per device (a non-extractable key in IndexedDB, kept locally), a recovery key, and one for each trusted person (to their public key).
-- **Recovery**: another device (QR with number matching, which also hands the key over), the recovery key, or someone you trust (they compare two words with you, then re-lock the key for your new device). All keep every old message. Every way in tells your other devices.
+- **Recovery**: another device (QR with number matching, which also hands the key over), the recovery key, or someone you trust (they compare two words with you, then re-lock the key for your new device's one-time key). All keep every old message. Every way in tells your other devices. If the account was used in the last week, what someone you trust locked reaches the new device a day later, and any of the account's own devices can stop it before then. Before it makes a passkey, the new device shows who helped and whose account it is. If it isn't theirs, that's the end of it: what was locked is deleted, and the owner is told and asked to replace the key.
+- **Replacing the account key**: for when someone else may have it. A device with the key open makes a new one, and nothing else can. The new key is never locked with an old one: it's locked only to the passkey just used and to a new recovery key, and every other locked copy goes, so other devices open it with their passkey or the recovery key, and trusted people are chosen again. The Chat key stays as it was, locked again, so conversations go on and no friend sees a change. Earlier keys are kept inside the new one, and sealed notes are locked again little by little; until that's done both open. What someone had already copied stays open to them. The exact shapes are in `gen2/packages/crypto/docs/keys.md`.
 - **Access**: devices, apps, tokens, connections and keys in one list; each can be ended alone; "This wasn't me" ends all but this one, Gen 1's sessions too, and asks for a new recovery key.
 - **Outside apps**: OAuth 2.1 with PKCE in the front door (`@cloudflare/workers-oauth-provider`), narrow permissions, consent on our own screen.
 
@@ -82,4 +84,4 @@ Every screen works offline from the local store, says when it's waiting, empty o
 ## Done when
 1 Foundations: Weather has one front end, and every deploy passes the same checks. 2 Account: someone joins with only a passkey, loses the phone, and still reads old chats. 3 Four places: used for two weeks without wanting to go back. 4 Everyone: a member sees the same product as the owner. 5 Connections: a new service is one file, no shell edits. 6 iPhone app, and Gen 1's code is deleted.
 Targets: invite to a useful Day in under three minutes; one sign-in per device; a change on one device on another within a second; one request becomes a plan across three apps and one tap undoes it; navigation 16% of a phone's height; first load under 60 KB of script, compressed.
-Stage 6's deletion, and anything live, waits for the owner's word.
+Stage 6's deletion, and anything live, waits for the owner's word. The order for going live, and back, is `gen2/docs/going-live.md`; what must be true before an old address may send people on is `gen2/docs/moving-across.md`.

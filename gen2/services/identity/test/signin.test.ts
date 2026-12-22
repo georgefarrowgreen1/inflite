@@ -69,6 +69,11 @@ test('carries on from the first generation: the account, its passkeys, and servi
   const h = w.gen1.add({ name: 'Tom', authAt: Date.now() - MIN }); assert.deepEqual((await did<{ me: { fresh: boolean; role: string } }>(carryOn(w, h).then((x) => x.r))).me.fresh, true, 'as fresh as it was there');
   assert.equal(code((await carryOn(w, h, 'nobody-has-this-cookie')).r), 'signed_out'); assert.equal(code((await carryOn(w, h, '')).r), 'signed_out'); assert.equal(code((await carryOn(world({ gen1: false }), h)).r), 'source_down');
 });
+test('an owner whose id was given wrongly becomes the owner by carrying on again, and nobody else does', async () => {
+  const w = world({ owner: 'mistyped' }), g = w.gen1.add(), h = w.gen1.add({ name: 'Tom' }), role = async (x: typeof g) => (await did<{ me: { role: string } }>(carryOn(w, x).then((o) => o.r))).me.role;
+  assert.deepEqual([await role(g), await role(h)], ['member', 'member']); w.env.OWNER_GEN1 = g.id; assert.deepEqual([await role(g), await role(h)], ['owner', 'member']);
+  w.env.OWNER_GEN1 = undefined; assert.equal(await role(g), 'owner', 'and stays so');
+});
 test('an older sign-in that doesn’t say when it was made is let in, until something’s been ended', async () => {
   const w = world(), g = w.gen1.add({ authAt: 0 }); for (const when of ['first', 'on another browser']) assert.equal(code((await carryOn(w, g)).r), 'fine', when); const a = await who(w, await carryOn(w, g)); await w.t.ok({ ...a, fresh: true }, 'signout.others'); const cookie = `one-with-no-time-of-its-own-${crypto.randomUUID()}`; g.cookies.add(cookie); assert.equal(code((await carryOn(w, g, cookie)).r), 'signed_out');
 });

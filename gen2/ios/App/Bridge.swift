@@ -1,0 +1,132 @@
+import Foundation
+import UIKit
+import WebKit
+
+/// Hears the page and answers it. Everything here has already been checked by BridgeWords, and nothing it answers holds
+/// the pass or a key.
+@MainActor final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
+  private let connect = ConnectSheet()
+  /// The last account of itself the page was given, so that it’s told again only when something has changed.
+  private static var told: HelloAnswer?
+
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+    let from = message.frameInfo, origin = from.securityOrigin
+    guard message.webView === Web.shared.view,
+      BridgeOrigin.allows(mainFrame: from.isMainFrame, scheme: origin.protocol, host: origin.host, port: origin.port, site: Settings.host)
+    else { return (nil, BridgeCode.refused.rawValue) }
+    do {
+      let ask = try PageAsk.read(message.body)
+      Web.shared.heard()
+      return (try await answer(ask), nil)
+    } catch {
+      return (nil, (error as? BridgeCode ?? .failed).rawValue)
+    }
+  }
+
+  /// The page was loaded again or ended: nobody’s waiting for what it asked.
+  func pageGone() {
+    AppleModel.shared.stop()
+    Self.told = nil
+  }
+
+  private func answer(_ ask: PageAsk) async throws -> Any {
+    switch ask {
+    case .hello(let account):
+      Here.match(account)
+      let hello = await Self.sayHello()
+      if account != nil { Self.offerShares() }
+      return hello
+    case .tokenSet(let pass):
+      Here.signIn(pass)
+      // (an unsigned build has no keychain)
+      guard Keychain().pass?.token == pass.token else { throw BridgeCode.failed }
+      return await Self.sayHello()
+    case .out:
+      Here.signOut()
+      Self.told = await Self.hello()
+      return NSNull()
+
+    case .healthAsk:
+      try await health { try await HealthHands.shared.ask() }
+      return NSNull()
+    case .healthOn(let key):
+      try await health { try await HealthHands.shared.turnOn(key: key) }
+      return await Self.sayHello()
+    case .healthOff:
+      HealthHands.shared.turnOff()
+      return await Self.sayHello()
+    case .healthNow:
+      return ["sent": try await health { try await HealthHands.shared.sendNow() }]
+
+    case .modelRun(let id, let instructions, let text):
+      return ["text": try await AppleModel.shared.run(id: id, instructions: instructions, text: text)]
+    case .modelStop(let id):
+      AppleModel.shared.stop(id: id)
+      return NSNull()
+
+    case .noticesAsk:
+      let place = try await AppNotices.shared.ask()
+      Self.told = await Self.hello()
+      return place.words
+    case .noticesOff:
+      let was = AppNotices.shared.off()
+      Self.told = await Self.hello()
+      if let was { return ["endpoint": was] }
+      return ["endpoint": NSNull()]
+
+    case .sharesTake: return ["shares": Sharing.toSeal().prefix(20).map(\.words)]
+    case .sharesDone(let ids):
+      Sharing.sealed(ids)
+      return NSNull()
+
+    case .connectOpen(let url, let back):
+      let came = try await connect.open(url, back: back)
+      Web.shared.comeBack(came)
+      return ["back": back]
+    case .look(let look):
+      Look.use(look)
+      return NSNull()
+    case .settings:
+      Screen.openSettings()
+      return NSNull()
+    }
+  }
+
+  private func health<T>(_ what: () async throws -> T) async throws -> T {
+    do {
+      return try await what()
+    } catch let fault as HealthFault {
+      throw fault == .failed ? BridgeCode.failed : BridgeCode.off
+    }
+  }
+
+  // MARK: - What it says of itself
+
+  static func hello() async -> HelloAnswer {
+    let pass = Keychain().pass
+    return HelloAnswer(
+      app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state),
+      pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
+      notices: await AppNotices.shared.state(), waiting: Sharing.waiting())
+  }
+
+  private static func sayHello() async -> [String: Any] {
+    let now = await hello()
+    told = now
+    return now.words
+  }
+
+  /// If anything the page was told has changed since: signed out, allowed in iOS Settings, sent.
+  static func sayIfChanged() async {
+    guard let was = told else { return }
+    let now = await hello()
+    guard told == was, now != was else { return }
+    told = now
+    Web.shared.tell(.state(now))
+  }
+
+  static func offerShares() {
+    if !Sharing.toSeal().isEmpty { Web.shared.tell(.shares) }
+  }
+}

@@ -1,0 +1,151 @@
+name: InFlite 2 checks
+# Everything `npm run check` does in gen2, split up so it finishes sooner. The deploy workflow runs it first, too.
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - gen2/**
+      # (what the first generation lends it: Mail's reader, Hive, Fitness's frame and the icons they need)
+      - email/src/**
+      - email/rs/mail-read/corpus/**
+      - email/package*.json
+      - today/public/**
+      - tools/hive-local-assets.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/gen2.yml
+  push:
+    branches: [claude/inflite, claude/bold-ritchie-6o91je]
+    paths: *paths
+permissions:
+  contents: read
+concurrency:
+  group: gen2-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+env:
+  WRANGLER_SEND_METRICS: "false"
+jobs:
+  still:
+    name: Types, design, walls, documents and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Chat's client, the rain map and the bridge are in the accounts repository. A branch of the same name there is
+      # used if there is one, so that both sides of a change are checked together. Otherwise, what's live.
+      - &accounts
+        name: The accounts repository beside this one
+        env:
+          PAIR: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '') || github.ref_name }}
+        run: |
+          repo=https://github.com/georgefarrowgreen1/georgefarrowgreen
+          branch=main
+          if [ -n "$PAIR" ] && git check-ref-format --branch "$PAIR" >/dev/null &&
+             git ls-remote --exit-code --heads "$repo" "refs/heads/$PAIR" >/dev/null; then
+            branch="$PAIR"
+          fi
+          git clone --quiet --depth 1 --branch "$branch" "$repo" ../georgefarrowgreen
+          echo "Using $branch"
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      # (Hive's engine is built from the packages at the root, and Mail's reader has one of its own)
+      - &packages
+        name: Packages
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
+          npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
+      - run: npm run types
+        working-directory: gen2
+      - run: npm run lint
+        working-directory: gen2
+      - run: npm run docs -- --check
+        working-directory: gen2
+      - name: Build all six, for staging and for live, without sending them
+        working-directory: gen2
+        run: |
+          for service in routes identity core mail live web; do
+            for site in "" next; do
+              echo "::group::$service ${site:-live}"
+              (cd "services/$service" && npx wrangler deploy --dry-run --env "$site")
+              echo "::endgroup::"
+            done
+          done
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    container: &browser
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --init --ipc=host
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - run: npm test
+        working-directory: gen2
+
+  browser:
+    name: End to end, part ${{ matrix.part }} of 5
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - name: All six Workers and a real browser
+        working-directory: gen2
+        run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/5 "tests/e2e/*.test.ts"
+
+  both:
+    name: Both generations together
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 40
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - name: Is the bridge there?
+        id: bridge
+        run: |
+          if [ -f ../georgefarrowgreen/functions/_gen2.js ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::The accounts repository has no bridge to InFlite 2 on this branch yet, so these tests were left out."; fi
+      - name: The first generation, with two people who have data there
+        if: steps.bridge.outputs.there
+        run: |
+          export GEN1_STATE="$RUNNER_TEMP/gen1"
+          echo "GEN1_STATE=$GEN1_STATE" >> "$GITHUB_ENV"
+          npm ci --prefix ../georgefarrowgreen/.tools/tests --ignore-scripts --no-audit --no-fund
+          echo "127.0.0.1 chat.localhost" >> /etc/hosts
+          mkdir -p "$GEN1_STATE"
+          cd gen2
+          nohup node tools/gen1.mjs > "$RUNNER_TEMP/gen1.log" 2>&1 &
+          for _ in $(seq 120); do [ -f "$GEN1_STATE/up" ] && exit 0; sleep 5; done
+          tail -50 "$RUNNER_TEMP/gen1.log"
+          exit 1
+      - name: Accounts, chats, fitness and keys that come across
+        if: steps.bridge.outputs.there
+        working-directory: gen2
+        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/fitness.test.ts
+      - name: What the first generation said
+        if: failure() && steps.bridge.outputs.there
+        run: tail -200 "$RUNNER_TEMP/gen1.log"

@@ -8,7 +8,11 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "observability": { "enabled": true },
   "workers_dev": false, "preview_urls": false,
-  "routes": [{ "pattern": "2.inflite.ai", "custom_domain": true }],
+  "routes": [
+    { "pattern": "2.inflite.ai", "custom_domain": true }
+    // When there's an iPhone app, one address of the first generation's site is added here, so that iPhones let the app use the passkeys
+    // that belong there: { "pattern": "inflite.ai/.well-known/apple-app-site-association", "zone_name": "inflite.ai" }
+  ],
   // (the app is built into ./public first, so a deploy can never carry an old one)
   "build": { "command": "node ../../tools/build.mjs" },
   // Every request comes through the Worker: files are sent with its headers, and never by themselves.
@@ -25,8 +29,10 @@
     { "name": "RATE", "namespace_id": "4200", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } },
     { "name": "RATE_30", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4204", "simple": { "limit": 120, "period": 60 } }
   ],
-  "vars": { "ORIGIN": "https://2.inflite.ai" },
-  "secrets": { "required": ["GEN2_KEY", "HUB_KEY"] },
+  // APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
+  "vars": { "ORIGIN": "https://2.inflite.ai", "APPLE_APP": "" },
+  // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
+  "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
 
   // Staging: its own of everything, and nothing of the live site's. There's no first generation in it.
@@ -39,7 +45,7 @@
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },
       { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
     ],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "STRICT": "1" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
     "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
   } }
 }

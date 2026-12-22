@@ -1,0 +1,254 @@
+# The project. `xcodegen generate` makes InFlite.xcodeproj, and every Info.plist and entitlement in Generated/, from this
+# file. None of those is committed. What each setting is, and whose: README.md, section 3.
+name: InFlite
+
+options:
+  minimumXcodeGenVersion: 2.40.0
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  defaultConfig: LiveRelease
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configs:
+  LiveDebug: debug
+  LiveRelease: release
+  StagingDebug: debug
+  StagingRelease: release
+
+configFiles:
+  LiveDebug: Config/Live.xcconfig
+  LiveRelease: Config/Live.xcconfig
+  StagingDebug: Config/Staging.xcconfig
+  StagingRelease: Config/Staging.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: NO
+  configs:
+    # Which of Apple's two notification services this build's phones are known to.
+    LiveDebug:
+      INFLITE_APNS: development
+    LiveRelease:
+      INFLITE_APNS: production
+    StagingDebug:
+      INFLITE_APNS: development
+    StagingRelease:
+      INFLITE_APNS: production
+
+targetTemplates:
+  # What every target is: an iPhone one that knows its site, and where the shared keychain and files are.
+  Part:
+    platform: iOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        PRODUCT_NAME: $(TARGET_NAME)
+        CODE_SIGN_IDENTITY: Apple Development
+    info:
+      path: Generated/${target_name}-Info.plist
+      properties:
+        CFBundleDevelopmentRegion: en-GB
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        IFSiteHost: $(INFLITE_SITE_HOST)
+        IFPasskeyHost: $(INFLITE_PASSKEY_HOST)
+        IFScheme: $(INFLITE_SCHEME)
+        IFAppGroup: group.$(INFLITE_BUNDLE_ID)
+        IFAppBundle: $(INFLITE_BUNDLE_ID)
+        IFApns: $(INFLITE_APNS)
+        IFStaging: $(INFLITE_STAGING)
+  # The app and its extensions, which share one keychain group and one App Group.
+  Together:
+    entitlements:
+      path: Generated/${target_name}.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(INFLITE_BUNDLE_ID)
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)$(INFLITE_BUNDLE_ID).shared
+  Extension:
+    type: app-extension
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+
+targets:
+  InFlite:
+    templates: [Part, Together]
+    type: application
+    sources:
+      - path: App
+        excludes: [PrivacyInfo.xcprivacy]
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Health
+      - path: Kit
+      - path: Sharing
+    dependencies:
+      - target: InFliteWidgets
+      - target: InFliteShare
+      - target: InFliteNotices
+      # Only iOS 26 has it, so an older phone must be able to open the app without it.
+      - sdk: FoundationModels.framework
+        weak: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      properties:
+        CFBundleDisplayName: $(INFLITE_NAME)
+        CFBundleURLTypes:
+          - CFBundleURLName: $(INFLITE_BUNDLE_ID)
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - $(INFLITE_SCHEME)
+        LSRequiresIPhoneOS: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: Ground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # The only site the web view may open. It's also what lets the page's service worker run.
+        WKAppBoundDomains:
+          - $(INFLITE_SITE_HOST)
+        NSHealthShareUsageDescription: InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.
+        NSCameraUsageDescription: To take a picture you’re adding or sending.
+        NSMicrophoneUsageDescription: To dictate to Ask, or record something you’re sending.
+        NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words.
+        NSLocationWhenInUseUsageDescription: To show the weather where you are.
+        NSPhotoLibraryAddUsageDescription: To save a picture to Photos.
+        # ITSAppUsesNonExemptEncryption is left out on purpose: the owner answers that at the first upload.
+    entitlements:
+      properties:
+        # (on staging the first two are the same host, which does no harm)
+        com.apple.developer.associated-domains:
+          - webcredentials:$(INFLITE_PASSKEY_HOST)
+          - webcredentials:$(INFLITE_SITE_HOST)
+          - applinks:$(INFLITE_SITE_HOST)
+        aps-environment: $(INFLITE_APNS)
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
+
+  InFliteWidgets:
+    templates: [Part, Together, Extension]
+    sources:
+      - path: Widgets
+      - path: Kit
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).widgets
+    info:
+      properties:
+        CFBundleDisplayName: $(INFLITE_NAME)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  InFliteShare:
+    templates: [Part, Together, Extension]
+    sources:
+      - path: Share
+      - path: Sharing
+      - path: Kit
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).share
+    info:
+      properties:
+        CFBundleDisplayName: $(INFLITE_NAME)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 10
+              NSExtensionActivationSupportsFileWithMaxCount: 10
+
+  InFliteNotices:
+    templates: [Part, Together, Extension]
+    sources:
+      - path: Notices
+      - path: Kit
+      - path: App/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).notices
+    info:
+      properties:
+        CFBundleDisplayName: $(INFLITE_NAME)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NoticeService
+
+  # No host app: only what needs no phone is in it.
+  InFliteTests:
+    templates: [Part]
+    type: bundle.unit-test
+    sources:
+      - path: Tests
+      - path: Kit
+      - path: Sharing
+      - path: App/WebRules.swift
+      - path: App/BridgeWords.swift
+      - path: Health/HealthDays.swift
+      - path: Widgets/WidgetAnswers.swift
+      - path: Notices/OpenNotice.swift
+      - path: Fixtures
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(INFLITE_BUNDLE_ID).tests
+
+schemes:
+  InFlite:
+    build:
+      targets:
+        InFlite: all
+        InFliteTests: [test]
+    run:
+      config: LiveDebug
+    test:
+      config: LiveDebug
+      targets: [InFliteTests]
+    profile:
+      config: LiveRelease
+    analyze:
+      config: LiveDebug
+    archive:
+      config: LiveRelease
+  InFlite Next:
+    build:
+      targets:
+        InFlite: all
+        InFliteTests: [test]
+    run:
+      config: StagingDebug
+    test:
+      config: StagingDebug
+      targets: [InFliteTests]
+    profile:
+      config: StagingRelease
+    analyze:
+      config: StagingDebug
+    archive:
+      config: StagingRelease

@@ -15,7 +15,7 @@ interface Modules {
   history: { localHistory(owner: string, current: () => boolean): Threads };
   data: { insightPrompt(source: { topic: string; facts: string; combined?: string[]; dialogue?: string[] }, question: string): string | undefined };
   tool: { sharedLocalChat(): { run(input: { task: 'insight'; text: string }, signal: AbortSignal, report?: (s: string) => void): Promise<{ text: string }>; release(): void }; errors: Record<string, string> };
-  model: { tiers: Record<Tier, Pack>; sizeOf(bytes: number): string };
+  model: { tiers: Record<Tier, Pack>; sizeOf(bytes: number): string; /** what each task is told: the words, then how much it may say */ localTasks: { insight: readonly [string, number] }; /** the answer, or '' when it says anything the evidence doesn't */ checkedInsight(source: string, answer: string): string };
   storage: { stateOf(p: Pack): Promise<{ ready: boolean; bytes: number }>; install(p: Pack, abort: AbortSignal, progress: (percent: number) => void): Promise<void>; removed(p: Pack): Promise<boolean>; writingPack(gpu: boolean | null): Promise<{ pack: Pack | null; wanted: Pack }>; preferences(): Record<string, unknown> & { tier: string }; savePreferences(p: object): void };
   device: { useGpu(): Promise<boolean>; filesKept(): Promise<string>; storageAdvice(state: string): string };
 }

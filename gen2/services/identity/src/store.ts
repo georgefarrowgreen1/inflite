@@ -93,11 +93,11 @@ export async function bySession(env: Env, token: string, now: number): Promise<{
   const renew = now - f.s_seen > HOUR; if (renew) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(now, f.s_id).run();
   return { actor: await actorFrom(env, f, { via: 'session', access: f.s_id, scopes: '*', fresh: now - f.s_proved < FRESH }), account: f, ...(renew ? { cookie: giveCookie(token) } : {}) };
 }
-/** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. */
+/** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. A token that belongs to a sign-in is refused once that's over. */
 export async function byToken(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account } | null> {
   const own = token.startsWith('if2_'), table = own ? 'tokens' : 'apps'; if (token.length < 20) return null;
-  const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.used AS s_used FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2' : ''}`)
-    .bind(...own ? [await hashText(token), now] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_used: number | null }>();
+  const f = await env.DB.prepare(`SELECT a.*, t.id AS s_id, t.scopes AS s_scopes, t.used AS s_used FROM ${table} t JOIN accounts a ON a.id = t.account WHERE t.hash = ?1 AND a.gone IS NULL${own ? ' AND t.expires > ?2 AND (t.session IS NULL OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = t.session AND s.account = t.account AND s.seen > ?3 AND s.created > ?4))' : ''}`)
+    .bind(...own ? [await hashText(token), now, now - IDLE, now - LONGEST] : [await hashText(token)]).first<Account & { s_id: string; s_scopes: string; s_used: number | null }>();
   if (!f) return null;
   if (now - (f.s_used ?? 0) > HOUR) await env.DB.prepare(`UPDATE ${table} SET used = ? WHERE id = ?`).bind(now, f.s_id).run();
   return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };

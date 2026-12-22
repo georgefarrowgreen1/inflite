@@ -1,6 +1,7 @@
 // What live answers. Anything about one account's streams or connections is done inside that account's own object.
 import { Refused, type LiveNote } from '@inflite/contract';
 import { hashText, iso, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
+import { appleReady } from './apns.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
 import { comeBack } from './oauth.ts';
@@ -55,7 +56,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'hooks.make': (c) => hooks.make(c.env, d, c.mine, c.body.url, c.body.events),
   'hooks.remove': async (c) => { if (!(await c.env.DB.prepare('DELETE FROM hooks WHERE id = ?1 AND account = ?2').bind(c.params.id, c.mine).run()).meta.changes) throw new Refused('not_found'); return ok; },
 
-  'push.key': async (c) => ({ key: (await vapid(c.env)).pub }),
+  'push.key': async (c) => ({ key: (await vapid(c.env)).pub, ...(appleReady(c.env) ? { apple: true } : {}) }),
   'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return ok; },
   'push.off': async (c) => { await c.env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(await hashText(c.body.endpoint), c.mine).run(); await inside(c.env, c.mine, 'devices'); return ok; },
 

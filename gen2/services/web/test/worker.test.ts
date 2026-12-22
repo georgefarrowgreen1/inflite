@@ -28,7 +28,7 @@ before(async () => {
   const out = await build({ entryPoints: [src], bundle: true, format: 'esm', target: 'es2024', write: false, external: ['cloudflare:workers', 'node:*'], conditions: ['workerd', 'worker', 'browser'], logLevel: 'error' }), fake = { name: 'fake', entrypoint: 'Fake' };
   const compatibilityDate = '2026-06-01';
   mf = new Miniflare(convertV4MiniflareOptions({ workers: [
-    { name: 'web', modules: [{ type: 'ESModule', path: 'index.js', contents: out.outputFiles[0]!.text }], compatibilityDate, compatibilityFlags: ['global_fetch_strictly_public'], kvNamespaces: ['OAUTH_KV'], bindings: { STRICT: '1' },
+    { name: 'web', modules: [{ type: 'ESModule', path: 'index.js', contents: out.outputFiles[0]!.text }], compatibilityDate, compatibilityFlags: ['global_fetch_strictly_public'], kvNamespaces: ['OAUTH_KV'], bindings: { STRICT: '1', ORIGIN: OWN, APPLE_APP: 'TEAM.example' },
       serviceBindings: { IDENTITY: fake, CORE: fake, MAIL: fake, LIVE: fake, ROUTES: fake, ASSETS: (r: { url: string }) => new URL(r.url).pathname === '/index.html' ? new Said('<!DOCTYPE html><title>InFlite</title><p>Here</p>', { headers: { 'content-type': 'text/html' } }) : new Said('', { status: 404 }) } },
     { name: 'fake', modules: [{ type: 'ESModule', path: 'fake.js', contents: FAKE }], compatibilityDate },
   ] }));
@@ -43,6 +43,9 @@ const until = async (f: () => Promise<boolean>) => { for (let i = 0; i < 40; i++
 test('a call goes to its service and back, and what changed is told after', async () => {
   const r = await go('/v2/spaces', { headers: me }); assert.equal(r.status, 200, await r.clone().text()); assert.deepEqual(await r.json(), { spaces: [] }); assert.equal((await go('/v2/spaces')).status, 401);
   const d = await go('/v2/plans/pln_1/dismiss', { method: 'POST', headers: me, body: '{}' }); assert.equal(d.status, 200, await d.clone().text()); assert.match(d.headers.get('set-cookie')!, /^__Host-inflite=next/); assert.ok(await until(async () => JSON.stringify(await told()).includes('"acc_maya","seq":3')));
+});
+test('at the address passkeys belong to, only the file for iPhones is ours', async () => {
+  const at = 'https://inflite.ai/.well-known/apple-app-site-association', r = await go(at); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { webcredentials: { apps: ['TEAM.example'] } }); assert.equal((await go('https://inflite.ai/')).status, 404); assert.equal((await go('https://inflite.ai/v2/spaces', { headers: me })).status, 404); assert.ok('applinks' in (await (await go('/.well-known/apple-app-site-association')).json() as object));
 });
 test('bytes go through as they come, and their note is taken off', async () => {
   const r = await go('/v2/files/up1/parts/1', { method: 'PUT', headers: { ...me, 'content-type': 'application/octet-stream' }, body: new Uint8Array(3 << 20) }); assert.deepEqual(await r.json(), { etag: String(3 << 20) }); assert.equal(r.headers.get('x-inflite-after'), null); assert.ok(await until(async () => JSON.stringify(await told()).includes('"part"')));

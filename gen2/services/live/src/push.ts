@@ -1,7 +1,9 @@
 // Notifications: Web Push. What's sent is locked to the device (RFC 8291, aes128gcm), so Apple, Google or Mozilla's
-// service sees that something was sent and never what; and signed (RFC 8292) with a key made here on first use.
+// service sees that something was sent and never what; and signed (RFC 8292) with a key made here on first use. The iPhone app's
+// go the same way with another signature: ./apns.ts.
 import { Refused } from '@inflite/contract';
 import { b64u, hashText, keep, reveal, unb64u } from '@inflite/server';
+import { appleReady, atApple, isApple, sendApple } from './apns.ts';
 import { after, reach } from './safe.ts';
 import { broke, type Deps, type Env, type Note } from './types.ts';
 
@@ -9,7 +11,7 @@ const enc = new TextEncoder(), EC = { name: 'ECDSA', namedCurve: 'P-256' } as co
 const join = (...a: Uint8Array[]) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of a) { out.set(x, at); at += x.length; } return out; };
 /** The services browsers use. Any other address is refused, so a subscription can't point this at anywhere else. */
 const SERVICES = ['fcm.googleapis.com', 'android.googleapis.com', 'updates.push.services.mozilla.com', 'push.services.mozilla.com', '*.push.apple.com', '*.notify.windows.com'];
-export const pushable = (endpoint: string) => { try { const u = new URL(endpoint); return endpoint.length <= 1000 && u.protocol === 'https:' && !u.port && !u.username && !u.password && SERVICES.some((s) => s.startsWith('*.') ? u.hostname.endsWith(s.slice(1)) : u.hostname === s); } catch { return false; } };
+export const pushable = (endpoint: string) => { try { const u = new URL(endpoint); return endpoint.length <= 1000 && u.protocol === 'https:' && !u.port && !u.username && !u.password && SERVICES.some((s) => s.startsWith('*.') ? u.hostname.endsWith(s.slice(1)) : u.hostname === s) && (!atApple(endpoint) || isApple(endpoint)); } catch { return false; } };
 
 /* ---- the key that says it's InFlite ---- */
 interface Vapid { pub: string; key: CryptoKey }
@@ -43,15 +45,16 @@ export async function lock(sub: Pick<Sub, 'p256dh' | 'auth'>, text: Uint8Array, 
   head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = pub.length; return join(head, pub, box);
 }
 /** A note as the device gets it, never over what one message may hold: a long body is cut, not refused. */
-export function pack(n: Note): Uint8Array {
+export function pack(n: Note, most = 3900): Uint8Array {
   let body = n.body ?? '', out = enc.encode(JSON.stringify({ ...n, body }));
-  while (out.length > 3900 && body) { body = [...body].slice(0, -40).join('').trimEnd(); out = enc.encode(JSON.stringify({ ...n, body: body && `${body}…` })); }
+  while (out.length > most && body) { body = [...body].slice(0, -40).join('').trimEnd(); out = enc.encode(JSON.stringify({ ...n, body: body && `${body}…` })); }
   return out;
 }
 
 /* ---- devices ---- */
 export async function remember(env: Env, account: string, access: string, s: Sub, name: string, now: number) {
   if (!pushable(s.endpoint)) throw new Refused('cannot', 'This browser’s notifications go through a service InFlite doesn’t know.');
+  if (isApple(s.endpoint) && !appleReady(env)) throw new Refused('cannot', 'Notifications in the app aren’t set up yet.');
   let ok = false; try { const p = unb64u(s.p256dh); ok = p.length === 65 && p[0] === 4 && unb64u(s.auth).length === 16; if (ok) await crypto.subtle.importKey('raw', p, DH, false, []); } catch { ok = false; }
   if (!ok) throw new Refused('bad_request', 'Those notification keys aren’t right.');
   const hash = await hashText(s.endpoint), sub = await keep(env.KEEP_KEY, 'push', account, JSON.stringify(s));
@@ -62,6 +65,7 @@ export async function remember(env: Env, account: string, access: string, s: Sub
 }
 export type Sent = 'sent' | 'gone' | 'refused' | { again: number };
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
+  if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
   const contact = env.ORIGIN ?? 'https://2.inflite.ai', headers: Record<string, string> = { authorization: await authorization(await vapid(env), sub.endpoint, contact, d.now()), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(0, Math.round((at + 864e5 - d.now()) / 1000))), urgency: 'high' };
   // (a newer note with the same tag takes the place of one still waiting; the service sees only a hash, different for each device)
   if (n.tag) headers.topic = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);

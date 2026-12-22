@@ -75,11 +75,14 @@ export const access = {
   },
   async 'token.make'(c: C<'token.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('tok'), token = `if2_${secret()}`, expires = now + b.days * DAY, name = plain(b.name); if (!name) throw new Refused('bad_request', 'Give it a name.', { field: 'name' });
+    // (one that ends with this device belongs to its sign-in, which has to be there still)
+    const session = b.here ? c.actor.access : null, signed = () => db.prepare('SELECT 1 FROM sessions WHERE id = ? AND account = ?').bind(session, c.actor.account).first();
     if (!await sure(db, [
-      must(db, 'SELECT 1 WHERE (SELECT COUNT(*) FROM tokens WHERE account = ?1 AND expires > ?2) < 50', c.actor.account, now),
-      db.prepare('INSERT INTO tokens (id, hash, account, name, scopes, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(token), c.actor.account, name, JSON.stringify([...new Set(b.scopes)]), now, expires), noted(db, c.actor.account, `Made a token called ${name}`, c.place, now),
-    ])) throw new Refused('cannot', 'You have 50 tokens. End one first.');
-    warn(c, c.actor.account, 'A token was made', `It’s called ${name}. If that wasn’t you, open this and choose This wasn’t me.`); return { id, token, expires: iso(expires) };
+      ...(session ? [must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', session, c.actor.account)] : []), must(db, 'SELECT 1 WHERE (SELECT COUNT(*) FROM tokens WHERE account = ?1 AND expires > ?2) < 50', c.actor.account, now),
+      db.prepare('INSERT INTO tokens (id, hash, account, name, scopes, created, expires, session) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(id, await hashText(token), c.actor.account, name, JSON.stringify([...new Set(b.scopes)]), now, expires, session), noted(db, c.actor.account, `Made a token called ${name}`, c.place, now),
+    ])) throw session && !await signed() ? new Refused('signed_out') : new Refused('cannot', 'You have 50 tokens. End one first.');
+    // (one that ends with this device can do nothing its own sign-in couldn't, so it's only listed)
+    if (session) c.touch(c.actor.account, 'account'); else warn(c, c.actor.account, 'A token was made', `It’s called ${name}. If that wasn’t you, open this and choose This wasn’t me.`); return { id, token, expires: iso(expires) };
   },
   async 'app.grant'(c: C<'app.grant'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), id = newId('app'), name = plain(b.name) || 'An app', now = c.now.getTime(); if (b.grant.length < 32) throw new Refused('bad_request');

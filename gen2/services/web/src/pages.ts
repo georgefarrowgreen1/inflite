@@ -18,9 +18,15 @@ function wellKnown(w: World, path: string): Response | null {
     case '/.well-known/passkey-endpoints': return json({ enroll: `${w.own}/settings`, manage: `${w.own}/settings` });
     case '/.well-known/oauth-protected-resource': case '/.well-known/oauth-protected-resource/mcp': return open(resourceInfo(w.own, resourcesOf(w.own).mcp));
     case '/.well-known/oauth-protected-resource/v2': return open(resourceInfo(w.own, resourcesOf(w.own).api));
-    case '/.well-known/apple-app-site-association': return w.env.APPLE_APP ? json({ applinks: { details: [{ appIDs: [w.env.APPLE_APP], components: [...['/v2/*', '/oauth/*', '/mcp', '/apps/*', '/api/*', '/gen1/*', '/.well-known/*'].map((x) => ({ '/': x, exclude: true })), { '/': '/*' }] }] }, webcredentials: { apps: [w.env.APPLE_APP] } }) : null;
+    case '/.well-known/apple-app-site-association': return w.env.APPLE_APP ? json({ applinks: { details: [{ appIDs: [w.env.APPLE_APP], components: [...['/v2/*', '/oauth/*', '/mcp', '/apps/*', '/api/*', '/gen1/*', '/frame/*', '/assets/*', '/hive/*', '/.well-known/*'].map((x) => ({ '/': x, exclude: true })), { '/': '/*' }] }] }, webcredentials: { apps: [w.env.APPLE_APP] } }) : null;
     default: return null;
   }
+}
+/** The site passkeys belong to is the first generation's. One address of it comes here (wrangler.jsonc), so that iPhones let the app use
+ *  them. It names the app for passkeys alone: links there go on opening what they always did. */
+export const PASSKEY_HOST = 'inflite.ai';
+export function passkeyHost(env: Env, r: Request): Response {
+  const read = r.method === 'GET' || r.method === 'HEAD', app = env.APPLE_APP; return read && app && new URL(r.url).pathname === '/.well-known/apple-app-site-association' ? json({ webcredentials: { apps: [app] } }) : new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 }
 /** Read by programs on other sites, and says nothing private. */
 const open = (x: unknown) => { const r = json(x); r.headers.set('access-control-allow-origin', '*'); return r; };

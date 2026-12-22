@@ -12,6 +12,7 @@ export type Job = FoundJob | SendJob
   | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string };
 export interface Env extends Gen1Env {
   DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string;
+  /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding;
   ACCOUNT: { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): AccountStub };
   JOBS: { send(job: Job, o?: { delaySeconds?: number }): Promise<unknown>; sendBatch(all: { body: Job; delaySeconds?: number }[]): Promise<unknown> };

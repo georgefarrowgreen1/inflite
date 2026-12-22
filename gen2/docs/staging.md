@@ -1,0 +1,68 @@
+# Staging
+
+A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own six Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). There’s no first generation in it, so nobody’s real data is ever there, and what comes from the first generation can’t be tried there. `npm run dev -- --gen1` is for that.
+
+## Make it, once
+
+From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: a Worker can’t first be sent while a secret it needs is missing.
+
+1. Packages, and the accounts repository beside this one, from which Chat’s client is built in:
+
+   ```sh
+   (cd .. && npm ci && npm ci --prefix email) && npm ci
+   ```
+
+2. Two queues and four databases:
+
+   ```sh
+   npx wrangler queues create inflite2-next-jobs
+   npx wrangler queues create inflite2-next-jobs-dead
+   for d in identity core mail live; do npx wrangler d1 create inflite2-next-$d; done
+   ```
+
+   They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves.
+
+3. Three secrets, each different. This makes them and stores them, with an empty Worker to keep each in, and shows none.
+
+   ```sh
+   for s in identity mail live; do (cd services/$s && openssl rand -base64 48 | npx wrangler secret put KEEP_KEY --env next); done
+   ```
+
+   Never change one: what it locked can’t be opened again.
+
+4. See what’s missing, then release:
+
+   ```sh
+   npm run ready -- next
+   npm run release -- next          # says what it would do
+   npm run release -- next --go     # does it
+   ```
+
+5. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
+
+6. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
+
+## Use it
+
+Release each change here first. Staging is strict: an answer the contract doesn’t describe is an error there, and only written down on the live site. Then, on a computer and a phone:
+
+- Join from an invitation with a passkey, write the recovery key down, and sign in on a second device.
+- Lock yourself out, and come back with the recovery key, then by asking someone you trust.
+- Seal a note, and open it on the other device. Change something with no connection, and see it arrive.
+- Connect a calendar. Share a space with a second person. Ask for something that makes a plan, and undo it.
+- Turn notifications on, and get one. Send a message to an InFlite address, and from one.
+- Undo the release (below), see that it all still works, and release again.
+
+The iPhone app for staging is InFlite Next. It can be on a phone beside the live one.
+
+## Go back
+
+Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. By hand:
+
+```sh
+node tools/release.mjs next --back .state/releases/next-….json
+```
+
+## Start again
+
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the six Workers, `web` first, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

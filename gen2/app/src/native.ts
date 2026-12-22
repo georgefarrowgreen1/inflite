@@ -1,0 +1,152 @@
+// The iPhone app round this page: what it's asked for, and what it says. The app only does what a web page can't (Health,
+// widgets, sharing, notifications inside it, Apple's own model); every screen is this one's. What's said between them is set
+// down in ios/README.md, and both ends are tested against ios/Fixtures/bridge.json. In a browser none of this is loaded.
+//
+//   inApp()                       whether there's an app at all, without loading this (parts/in-app.ts)
+//   hello.value                   what the app last said of itself: null until it has
+//   ask('health.now', {})         any one thing; it throws an AppFailed, whose code is one of the app's own words
+//   plainly(ask(…))               the same, but throws what a screen can show
+//   makePass(), takeShares(), healthOn(), healthOff(), signInTo()       the things that take several steps
+//
+// The pass and the Health key go to the app, which keeps them in its keychain. Nothing here writes them down.
+import { computed, effect, signal, type Signal } from '@preact/signals';
+import { say } from '@inflite/ui';
+import { CallFailed, call, confirmThen, failed, items, me, online, refresh, state } from './data.ts';
+import { bodyOf } from './parts/draft.ts';
+import { bridge, inApp } from './parts/in-app.ts';
+import { escaped, linkTo } from './parts/note.ts';
+import { go, isPlace } from './router.ts';
+export { inApp };
+
+export type Theme = 'light' | 'dark' | 'auto';
+export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
+/** Something shared as words or a link, for this page to seal and keep. */
+export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
+export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
+/** What can be asked, what goes with it and what comes back. */
+export interface Asks {
+  'hello': [{ account: string | null }, Hello]; 'token.set': [{ account: string; id: string; token: string; expires: string }, Hello]; 'out': [{}, null];
+  'health.ask': [{}, null]; 'health.on': [{ key: string }, Hello]; 'health.off': [{}, Hello]; 'health.now': [{}, { sent: number }];
+  'model.run': [{ id: string; instructions: string; text: string }, { text: string }]; 'model.stop': [{ id: string }, null];
+  'notices.ask': [{}, NoticePlace]; 'notices.off': [{}, { endpoint: string | null }];
+  'shares.take': [{}, { shares: ToSeal[] }]; 'shares.done': [{ ids: string[] }, null];
+  'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; 'settings': [{}, null];
+}
+export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello };
+
+/* ---- asking ---- */
+const WHY = {
+  refused: 'The app wouldn’t do that here. Close InFlite and open it again.', unknown: 'This needs a newer version of the app. Update InFlite in the App Store.', wrong: 'The app didn’t understand that. Update InFlite in the App Store, then try again.',
+  off: 'This iPhone can’t do that just now.', blocked: 'Settings on this iPhone doesn’t allow that for InFlite. Change it there, then try again.', busy: 'It’s still doing the last one. Try again in a moment.', stopped: 'That was stopped. Try again when you’re ready.', failed: 'That didn’t work. Try again in a moment.',
+};
+export type BridgeCode = keyof typeof WHY;
+export class AppFailed extends Error { code: BridgeCode; constructor(code: BridgeCode) { super(code); this.name = 'AppFailed'; this.code = code; } }
+export async function ask<K extends keyof Asks>(what: K, body: Asks[K][0]): Promise<Asks[K][1]> {
+  const to = bridge(); if (!to || !inApp()) throw new AppFailed('off');
+  try { return await to.postMessage({ v: 1, do: what, ...body }) as Asks[K][1]; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
+}
+export const plainly = async <T>(going: Promise<T>): Promise<T> => { try { return await going; } catch (e) { if (e instanceof AppFailed) throw new CallFailed('cannot', WHY[e.code]); throw e; } };
+const quietly = (going: Promise<unknown>) => { going.catch(() => {}); };
+
+/* ---- what it says of itself ---- */
+export const hello: Signal<Hello | null> = signal(null);
+let nth = 0;
+/** Tells the app who's signed in here. `null` empties it, so it's only ever said once InFlite has said so. */
+async function tell(account: string | null): Promise<Hello> { const mine = ++nth, h = await ask('hello', { account }); if (mine === nth) hello.value = h; return h; }
+/** As it is now, for something that may have been changed outside the page. */
+export async function latest(): Promise<Hello | null> { const who = me.peek(); if (state.peek() !== 'in' || !who) return hello.peek(); return tell(who.account).catch(() => hello.peek()); }
+
+/* ---- its pass ---- */
+/** What widgets and sharing get in with: a token with only what those need, which ends when this device is signed out. */
+const PASS = { name: 'Widgets and sharing, iPhone', scopes: ['day:read' as const, 'weather:read' as const, 'items:write' as const], days: 365, here: true }, LEFT = 60 * 864e5;
+export const passHere = (h: Hello | null, account: string | undefined) => h?.pass && h.pass.account === account ? h.pass : null;
+const passNeeded = () => { const had = passHere(hello.peek(), me.peek()?.account); return !had || !(Date.parse(had.expires) - Date.now() > LEFT); };
+let making: Promise<void> | null = null, tried = '';
+async function newPass(may: <T>(go: () => Promise<T>) => Promise<T>): Promise<void> {
+  const who = me.peek()!.account, had = passHere(hello.peek(), who), t = await may(() => call('token.make', { body: PASS }));
+  // (one the app didn't take, or that's for someone who has gone, is no use to anyone)
+  const end = (id: string) => quietly(call('access.end', { params: { id } })); if (me.peek()?.account !== who) { end(t.id); return; }
+  nth++; try { hello.value = await ask('token.set', { account: who, id: t.id, token: t.token, expires: t.expires }); } catch (e) { end(t.id); throw e; }
+  if (had && had.id !== t.id) end(had.id); void refresh((n) => n === 'access.list');
+}
+const once = (may: Parameters<typeof newPass>[0]) => making ??= newPass(may).finally(() => { making = null; });
+/** From a button: asks for the passkey if it has to. */
+export const makePass = (): Promise<void> => plainly(once(confirmThen));
+/** By itself, while InFlite doesn't have to ask: just after signing in, or after a yes to something else. Once, so that it can't go round. */
+function keepPass() {
+  const who = me.peek(); if (state.peek() !== 'in' || !who?.fresh || who.role === 'guest' || !hello.peek() || making || tried === who.account || !passNeeded()) return;
+  tried = who.account; quietly(once((go) => go()).catch((e) => { if (['confirm', 'offline'].includes(failed(e).code)) tried = ''; }));
+}
+
+/* ---- what was shared ---- */
+/** The key here is shut, so what was shared waits: a sealed note can't be made without it, and it's never left unsealed for that. */
+export const sharesLocked = signal(false);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const noteOf = (s: ToSeal) => { const link = linkTo(s.link ?? ''), text = (s.text ?? '').trim(), title = (s.title.trim() || text.split('\n')[0]!.trim() || link || 'Something shared').slice(0, 200), web = link && /^https?:/i.test(link) ? link : null; return { title, body: `${text && text !== web ? bodyOf(text) : ''}${web ? `<p><a href="${escaped(web)}">${escaped(web)}</a></p>` : ''}` }; };
+let taking: Promise<void> | null = null, more = false;
+/** Puts what was shared as words or a link in Library, as Add does a new note, and lets the app forget each once it's safe here. */
+export function takeShares(): Promise<void> {
+  if (taking) { more = true; return taking; }
+  return taking = (async () => { do { more = false; await take(); } while (more); })().catch(() => {}).finally(() => { taking = null; });
+}
+async function take() {
+  const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ours()) return;
+  const s = await import('./session.ts'), names: string[] = [];
+  for (let turns = 0; turns < 50; turns++) {
+    const { shares } = await ask('shares.take', {}), good = shares.filter((x) => UUID.test(x.id)); if (!good.length) break;
+    const key = await s.lookForKey(); if (key === 'locked') { if (!sharesLocked.peek()) { sharesLocked.value = true; say('Something you shared is waiting. Open your notes with your passkey to keep it', () => go('/settings/iphone'), 'Open'); } break; }
+    const ids: string[] = [], ofNow = good.map((x) => `itm_${x.id.replaceAll('-', '')}`), had = new Set((await items.all((i) => ofNow.includes(i.id))).map((i) => i.id));
+    for (const x of good) {
+      const id = `itm_${x.id.replaceAll('-', '')}`, words = noteOf(x), sealed = had.has(id) || key === 'none' ? undefined : await s.sealNote({ id, ...words }); if (!ours()) return;
+      // (its id comes from the share, so one that's here already was kept before the app heard)
+      if (!had.has(id)) { await items.make(sealed ? { id, type: 'document', title: '', sealed: true, data: { kind: 'note', sealed } } : { id, type: 'document', title: words.title, space: 'me', data: { kind: 'note', body: words.body || undefined } }).kept; names.push(words.title); } ids.push(x.id);
+    }
+    await ask('shares.done', { ids }); sharesLocked.value = false; const h = hello.peek(); if (h) hello.value = { ...h, waiting: Math.max(0, h.waiting - ids.length) }; if (shares.length < 20) break;
+  }
+  if (names.length) say(names.length === 1 ? `“${names[0]!}” is in Library` : `${names.length} things you shared are in Library`);
+}
+/** How many shared things would go if this device were signed out now. */
+export const stillHere = async () => { await takeShares(); return (await latest())?.waiting ?? 0; };
+
+/* ---- Health, and signing in to a service ---- */
+const HEALTH = 'apple-health', living = (n: string, s: string) => s === 'live' || n === 'access.list';
+/** The phone's own question, then InFlite's yes, then a key that goes straight to the app. `was`: something sends it already, and this takes its place. */
+export async function healthOn(was: boolean): Promise<void> {
+  await plainly(ask('health.ask', {})); if (passNeeded()) await makePass();
+  const { key } = await confirmThen(() => call('connections.start', { params: { id: HEALTH }, body: {} })); void refresh(living);
+  try { if (!key) throw new AppFailed('failed'); nth++; hello.value = await ask('health.on', { key }); } catch (e) {
+    // (one that never sent anything isn't left looking connected; `keep`, so that what an earlier one brought stays)
+    if (!was) { await call('connections.end', { params: { id: HEALTH }, query: { keep: '1' } as never }).catch(() => {}); void refresh(living); return plainly(Promise.reject(e)); }
+    throw new CallFailed('cannot', 'This iPhone couldn’t take over. If a Shortcut was sending your Health data, it needs a new key now. Try again, or make a new key.');
+  }
+}
+/** Stops the app sending, before that connection is ended or given to something else. The key's no use after that anyway. */
+export async function healthOff(id: string): Promise<void> { if (id !== HEALTH || (await latest())?.health !== 'on') return; try { nth++; hello.value = await ask('health.off', {}); } catch { /* it finds out the next time it sends */ } }
+/** A service's own page, shown by the app where the person's usual sign-ins are. The app brings them back by itself. */
+export async function signInTo(url: string, id: string): Promise<void> { try { await ask('connect.open', { url, back: `/v2/connections/${encodeURIComponent(id)}/back` }); } catch (e) { if ((e as AppFailed).code !== 'stopped') await plainly(Promise.reject(e)); } }
+
+/* ---- what it says ---- */
+function heard(e: Event) {
+  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null }> | null>).detail; if (!d || typeof d !== 'object') return;
+  if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
+  else if (d.t === 'shares') void takeShares();
+  else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
+}
+/** Once, by main.tsx, and only in the app. */
+let begun = false;
+export function begin(): void {
+  if (begun || !inApp()) return; begun = true; addEventListener('inflite:native', heard);
+  const who = computed(() => state.value === 'in' ? me.value?.account ?? null : null), theme = computed<Theme>(() => me.value?.theme ?? (document.documentElement.dataset.theme as Theme | undefined) ?? 'auto');
+  effect(() => { quietly(ask('look', { theme: theme.value })); });
+  effect(() => {
+    const account = who.value; tried = ''; sharesLocked.value = false; if (!account) return;
+    quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(import('./session.ts').then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
+  });
+  effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
+  // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)
+  effect(() => {
+    if (state.value !== 'out' || !online.value) return;
+    void call('me.get').catch((e) => { if (failed(e).code === 'signed_out' && state.peek() === 'out') quietly(tell(null)); });
+  });
+}
