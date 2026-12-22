@@ -10,7 +10,7 @@ import { unpack } from '../src/tnef.ts';
 
 const enc = new TextEncoder(), now = Date.parse('2026-12-21T12:00:00Z'), { env } = world(), bytes = (s: string) => enc.encode(s.replace(/\r?\n/g, '\r\n'));
 const take = (raw: string | Uint8Array, host: string | null = 'cloudflare') => read(env, typeof raw === 'string' ? bytes(raw) : raw, { id: 'msg_1', envelope: 'x@lane.example', host, now });
-const b64 = (b: Uint8Array | string) => Buffer.from(b).toString('base64').replace(/(.{76})/g, '$1\n'), corpus = '/../../../../email/rs/mail-read/corpus', folder = `${import.meta.dirname}${corpus}`;
+const b64 = (b: Uint8Array | string) => Buffer.from(b).toString('base64').replace(/(.{76})/g, '$1\n'), corpus = '/../reader/mail-read/corpus', folder = `${import.meta.dirname}${corpus}`;
 
 /* ---- what's written can be read back ---- */
 const letter = (o: Partial<Out> = {}): Out => ({ from: { name: 'Ada Marsh', address: 'ada@post.example' }, to: [{ name: 'Maya Lane', address: 'maya@lane.example' }], cc: [], bcc: [], subject: 'Hello', text: 'Hello', html: '<p>Hello</p>', files: [], id: 'one@post.example', date: now - 1000, reply: null, references: [], ...o });

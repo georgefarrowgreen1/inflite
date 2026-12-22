@@ -1,7 +1,7 @@
 // Conversations and their messages: keeping them in step, and reading them back as lists and threads.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
-import { proposedTime } from '../../../../email/src/time-change.js';
+import { proposedTime } from '../reader/time-change.js';
 import { clean } from './clean.ts';
 import { DAY, MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 import { inWords } from './plainer.ts';

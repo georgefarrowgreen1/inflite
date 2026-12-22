@@ -1,6 +1,6 @@
 // A message as it came, read into what's kept: who it's from and whether that can be believed, its words, its files.
-import { readIncoming } from '../../../../email/src/reader.js';
-import { siteOf } from '../../../../email/src/parcels.js';
+import { readIncoming } from '../reader/reader.js';
+import { siteOf } from '../reader/parcels.js';
 import { flat, idOf } from './mime.ts';
 import { spelt } from './plainer.ts';
 import { isTnef, unpack } from './tnef.ts';

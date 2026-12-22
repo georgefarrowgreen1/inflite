@@ -1,1 +1,1 @@
-{ "name": "@inflite/service-mail", "version": "2.0.0", "private": true, "type": "module" }
+{ "name": "@inflite/service-mail", "version": "2.0.0", "private": true, "type": "module", "dependencies": { "postal-mime": "4.2.1" } }

@@ -1,7 +1,7 @@
 // What mail answers. Every question carries an account, and only ever reaches that account's mail.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { iso, isoOr, newId, notYet, together, type Context, type Handlers } from '@inflite/server';
-import { attachmentDisposition } from '../../../../email/src/attachment-export.js';
+import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';

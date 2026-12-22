@@ -4,8 +4,8 @@
 // by itself.
 import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contract';
 import { hashText, iso, keep, marks, newId, reveal } from '@inflite/server';
-import { personalMessage, withQuote } from '../../../../email/src/quote.js';
-import { snippet } from '../../../../email/src/read.js';
+import { personalMessage, withQuote } from '../reader/quote.js';
+import { snippet } from '../reader/read.js';
 import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
 import { flat, idOf, letterId, write } from './mime.ts';

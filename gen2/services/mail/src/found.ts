@@ -1,11 +1,11 @@
-// What a message holds besides its words: bookings, parcels and bills, read by the first generation's rules and kept
+// What a message holds besides its words: bookings, parcels and bills, read by the rules in ../reader and kept
 // here. Core is told what's different each time, and shows it in the day. Nothing leaves to be read anywhere else.
 import type { Found, FoundJob, ItemData } from '@inflite/contract';
 import { hashText, iso, marks, together } from '@inflite/server';
-import { expand, lastOf, type Rule, type Wall } from '../../../../email/src/repeat.js';
-import { hashOf, jsonLd, microdata, okZone, spotEmail, tripsOf, zoneParts, zonedMs, type Booking, type Leg } from '../../../../email/src/spot.js';
-import { courierOf, parcelsOf, sameSender, siteOf, trackOf, type Parcel } from '../../../../email/src/parcels.js';
-import { billsOf } from '../../../../email/src/bills.js';
+import { expand, lastOf, type Rule, type Wall } from '../reader/repeat.js';
+import { hashOf, jsonLd, microdata, okZone, spotEmail, tripsOf, zoneParts, zonedMs, type Booking, type Leg } from '../reader/spot.js';
+import { courierOf, parcelsOf, sameSender, siteOf, trackOf, type Parcel } from '../reader/parcels.js';
+import { billsOf } from '../reader/bills.js';
 import { flat } from './mime.ts';
 import { DAY, HOUR, broke, lower, parsed, type Chip, type Env } from './env.ts';
 import { forBookings } from './plainer.ts';

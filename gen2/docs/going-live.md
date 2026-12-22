@@ -216,7 +216,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 | The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there | The mailbox is moved into `services/mail`, then the rule |
 | The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
 | `today/public` in this repository | Hive’s engine and Fitness’s frame, at build time | Moved into `gen2` |
-| `email/src` | Reading mail, bookings, bills and parcels | Moved into `services/mail` |
+| `email/src` | Reading mail, bookings, bills and parcels | Done: in `services/mail/reader`. Two tests still run the old one beside it (`same` and `gen1box`), and go with it |
 | `tools/hive-local-assets.mjs`, and the packages at the root | Hive’s engine, at build time | Moved into `gen2/tools` |
 | `pigeon` and `weather` in the accounts repository | Chat’s client and the rain map | Moved into `gen2` |
 | `functions/_gen2.js` and `GEN2_KEY` | Everything above that asks as a person | Last of all |
