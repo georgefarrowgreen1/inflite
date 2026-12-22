@@ -50,6 +50,8 @@ export interface Connector {
   signIn: SignIn; reads: ItemType[]; writes?: ItemType[];
   /** hosts it may reach; anything else is refused. `*.example.com` is any address under it; `*` is any public one, for an address the person types */
   hosts: string[];
+  /** more than one may be connected at once, each with an id of its own: `calendar-link~` and eight hex characters */
+  many?: true;
   /** minutes between syncs */
   every?: number;
   /** set while a service still has to approve InFlite: shown as coming, not connectable */

@@ -20,6 +20,8 @@ export interface Context<N extends RouteName, Env> {
 }
 type Raw<N extends RouteName> = Routes[N] extends { raw: 'out' } ? Response : OutputOf<N>;
 export type Handlers<S extends Service, Env> = { [N in NamesOf<S>]: (c: Context<N, Env>) => Promise<Raw<N>> };
+/** For a route that's in the contract and has nothing behind it yet: it says so, and does nothing. */
+export async function notYet(): Promise<never> { throw new Refused('cannot', 'InFlite can’t do that yet.'); }
 type Loose = Record<string, (c: Context<RouteName, unknown>) => Promise<unknown>>;
 
 /** 'me' is how a person says their private space; stored, it's their account's id. */

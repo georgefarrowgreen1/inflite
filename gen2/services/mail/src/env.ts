@@ -10,6 +10,7 @@ export interface Env {
   FOUND: { send(j: FoundJob | SendJob): Promise<unknown> };
   /** the first generation's Mail, while both run */
   GEN1MAIL?: { fetch(r: Request): Promise<Response> };
+  /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string;
   KEEP_KEY: string; MAIL_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
 }
 export const MIN = 60e3, HOUR = 36e5, DAY = 864e5, MB = 1024 * 1024;

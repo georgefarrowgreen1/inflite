@@ -44,8 +44,8 @@ export async function lock(sub: Pick<Sub, 'p256dh' | 'auth'>, text: Uint8Array, 
   const box = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, join(text, new Uint8Array([2])))), head = new Uint8Array(21);
   head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = pub.length; return join(head, pub, box);
 }
-/** A note as the device gets it, never over what one message may hold: a long body is cut, not refused. */
-export function pack(n: Note, most = 3900): Uint8Array {
+/** A note as the device gets it, never over what one message may hold: a long body is cut, not refused. (Its kind has done its work here.) */
+export function pack({ kind: _k, urgent: _u, until: _t, ...n }: Note, most = 3900): Uint8Array {
   let body = n.body ?? '', out = enc.encode(JSON.stringify({ ...n, body }));
   while (out.length > most && body) { body = [...body].slice(0, -40).join('').trimEnd(); out = enc.encode(JSON.stringify({ ...n, body: body && `${body}…` })); }
   return out;

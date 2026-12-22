@@ -28,7 +28,7 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
   /* ---- Cloudflare ---- */
   const me = jsonIn((await run(site, 'web', ['whoami', '--json'])).out);
   if (!me?.loggedIn) { say('release', 'You aren’t signed in to Cloudflare here.', 'npx wrangler login, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'); say('unsure', 'Queues, databases, secrets and mail rules, until you’re signed in.'); } else {
-    const jobs = S.live.queues.consumers.flatMap((c) => [c.queue, c.dead_letter_queue]);
+    const jobs = [...new Set(S.live.queues.consumers.flatMap((c) => [c.queue, c.dead_letter_queue]))].filter(Boolean);
     for (const q of jobs) { const r = await run(site, 'live', ['queues', 'info', q]); r.ok ? say('done', `The queue ${q} is there.`) : notThere(r) ? say('release', `The queue ${q} isn’t there.`, `npx wrangler queues create ${q}`) : say('unsure', `The queue ${q}.`); }
 
     const got = await run(site, 'core', ['d1', 'list', '--json']), names = got.ok ? jsonIn(got.out)?.map((d) => d.name) : null;

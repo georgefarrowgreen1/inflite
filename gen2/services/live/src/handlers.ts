@@ -2,10 +2,15 @@
 import { Refused, type LiveNote } from '@inflite/contract';
 import { hashText, iso, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
 import { appleReady } from './apns.ts';
+import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
+import { morningViews } from './moves/morning.ts';
+import { moveViews } from './moving.ts';
+import { noticeViews, openNote } from './notices.ts';
 import { comeBack } from './oauth.ts';
 import { remember, vapid, type Sub } from './push.ts';
+import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
 import { tellAll } from './tell.ts';
 import { broke, inside, type Deps, type Env } from './types.ts';
@@ -25,6 +30,7 @@ async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
 }
 
 export const handlers = (d: Deps): Handlers<'live', Env> => ({
+  ...moveViews(d), ...morningViews(d), ...noticeViews(d), ...runningViews(d), ...bringViews(d),
   'live': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
     const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
@@ -57,16 +63,20 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'hooks.remove': async (c) => { if (!(await c.env.DB.prepare('DELETE FROM hooks WHERE id = ?1 AND account = ?2').bind(c.params.id, c.mine).run()).meta.changes) throw new Refused('not_found'); return ok; },
 
   'push.key': async (c) => ({ key: (await vapid(c.env)).pub, ...(appleReady(c.env) ? { apple: true } : {}) }),
-  'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return ok; },
+  'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return { ...ok, id: await hashText(c.body.endpoint) }; },
   'push.off': async (c) => { await c.env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(await hashText(c.body.endpoint), c.mine).run(); await inside(c.env, c.mine, 'devices'); return ok; },
 
-  'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell, { now: d.now() }); return ok; },
+  'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
   'live.end': async (c) => { await inside(c.env, c.mine, 'end', c.body.access, c.body.keep); return ok; },
   'live.remove': async (c) => { await inside(c.env, c.mine, 'remove'); return ok; },
   'live.export': async (c) => {
     const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');
+    const all = async <T>(sql: string) => (await c.env.DB.prepare(sql).bind(c.mine).all<T>()).results;
     return {
+      moves: await all('SELECT area, part, state, there, here, note, started, done FROM moves WHERE account = ?1'), lost: (await all<{ name: string; at: number }>('SELECT name, at FROM lost WHERE account = ?1 ORDER BY at')).map((x) => ({ device: x.name, stopped: iso(x.at) })),
+      missed: await Promise.all((await all<{ at: number; note: string }>('SELECT at, note FROM missed WHERE account = ?1 ORDER BY at')).map(async (x) => { const { title, body, url } = await openNote(c.env, c.mine, x.note); return { at: iso(x.at), title, body, url }; })),
+      failed: (await all<{ what: string; why: string; at: number }>('SELECT what, why, at FROM given_up WHERE account = ?1 ORDER BY at')).map((x) => ({ ...x, at: iso(x.at) })),
       connections: await Promise.all(connections.map(async (x) => ({ ...x, log: await readLog(c.env, c.mine, x.id) }))), webhooks: await hooks.list(c.env, c.mine),
       notifications: await Promise.all(devices.map(async (v) => ({ device: v.name, service: new URL((JSON.parse(await reveal(c.env.KEEP_KEY, 'push', c.mine, v.sub)) as Sub).endpoint).hostname, since: iso(v.made) }))),
     };

@@ -4,7 +4,8 @@
   "name": "inflite2-live",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
-  "observability": { "enabled": true },
+  // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // No address of its own: only the services bound to it can reach it.
   "workers_dev": false, "preview_urls": false,
   "d1_databases": [{ "binding": "DB", "database_name": "inflite2-live", "migrations_dir": "migrations" }],
@@ -13,10 +14,15 @@
   "queues": {
     "producers": [{ "binding": "JOBS", "queue": "inflite2-jobs" }],
     // (it gives up on a job itself, after eight tries: these only catch what it couldn't)
-    "consumers": [{ "queue": "inflite2-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-jobs-dead" }]
+    "consumers": [
+      { "queue": "inflite2-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-jobs-dead" },
+      // …and what they catch is written down, for whoever runs InFlite to see and try again (src/running.ts)
+      { "queue": "inflite2-jobs-dead", "max_batch_size": 20, "max_retries": 3 }
+    ]
   },
   "services": [{ "binding": "CORE", "service": "inflite2-core" }, { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "GEN1", "service": "inflite-apps" }],
-  "vars": { "ORIGIN": "https://2.inflite.ai", "APPLE_APP": "" },
+  // MOVES: what may move here from the first generation, and for whom: "diary:owner,files:ask,weather:all" (src/moving.ts). Empty: nothing is offered.
+  "vars": { "ORIGIN": "https://2.inflite.ai", "APPLE_APP": "", "MOVES": "" },
   // KEEP_KEY locks people's sign-ins to other services at rest: never change it. A service people sign in to is there to connect once
   // its own two are set: GOOGLE_ID and GOOGLE_SECRET, MICROSOFT_, STRAVA_, WAHOO_. The iPhone app can be notified once APPLE_APP (above:
   // the owner's team id, a dot, and the app's bundle id) and two more secrets are set: APNS_KEY_ID and APNS_KEY, an Apple push key's id
@@ -27,9 +33,9 @@
     "name": "inflite2-next-live", "workers_dev": false, "preview_urls": false,
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-live", "migrations_dir": "migrations" }],
     "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
-    "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }] },
-    "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "APPLE_APP": "" },
+    "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }, { "queue": "inflite2-next-jobs-dead", "max_batch_size": 20, "max_retries": 3 }] },
+    "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "APPLE_APP": "", "MOVES": "diary:all" },
     "secrets": { "required": ["KEEP_KEY"] }
   } }
 }

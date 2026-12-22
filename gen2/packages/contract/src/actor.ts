@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { UnitsKept } from './routes.ts';
 /** What a token or an outside app may do. A session may do everything its role allows. Routes with no scope take a session only. */
 export const scopes = {
   'day:read': 'See your day', 'items:read': 'Read your events, tasks, notes and places', 'items:write': 'Add, change and remove them, each with an undo',
@@ -20,6 +21,12 @@ export interface Actor {
   fresh: boolean;
   zone: string;
   home?: { label: string; lat: number; lon: number };
+  /** the units they read, once they've chosen */
+  units?: UnitsKept;
+  /** they've asked for the account to be deleted, and it hasn't been yet */
+  leaving?: true;
+  /** the first-generation account they had has gone: what it gave stays, and nothing more will come */
+  gen1gone?: true;
   /** the first-generation account behind this one, while both run: its id, and a session of its own there that only services hold */
   gen1?: { id: string; cookie: string; bearer?: string };
 }

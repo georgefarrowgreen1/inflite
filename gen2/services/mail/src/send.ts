@@ -151,7 +151,7 @@ export async function settled(env: Env, account: string, id: string, how: { ok: 
   // (Gen 1's Mail has its own copy of what it sent)
   if (how.ok && r.mailbox === 'gen1') { const files = (await filesOf(db, account, [id])).get(id)!; await db.batch([db.prepare('DELETE FROM words WHERE rowid = (SELECT word FROM messages WHERE account = ?1 AND id = ?2)').bind(account, id), db.prepare('DELETE FROM messages WHERE account = ?1 AND id = ?2').bind(account, id), db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(account, id), ...rethread(db, account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); }
   else await db.batch(rethread(db, account, r.thread));
-  return { touched: [{ space: account, kind: 'mail' }], ...(how.ok ? {} : { tell: [{ account, title: 'Your message wasn’t sent', body: how.say, url: `/people/mail/${r.thread}`, tag: id }] }) };
+  return { touched: [{ space: account, kind: 'mail' }], ...(how.ok ? {} : { tell: [{ account, title: 'Your message wasn’t sent', body: how.say, url: `/people/mail/${r.thread}`, tag: id, kind: 'mail' as const }] }) };
 }
 const spread = async (env: Env, account: string, x: After | null) => { if (x) await env.FOUND.send({ do: 'found', account, items: [], ...x }).catch((e) => broke('tell', e)); };
 const REFUSED: Record<string, string> = {

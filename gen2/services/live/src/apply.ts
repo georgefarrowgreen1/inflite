@@ -19,7 +19,7 @@ const theirs = (e: unknown) => e instanceof Refused && ['bad_request', 'cannot',
 export async function apply(env: Env, g: Give): Promise<Applied> {
   const sum: Applied = { added: 0, changed: 0, removed: 0, hurt: 0, touched: [] };
   const call = async (items: Found[], gone: string[], last: boolean) => {
-    g.alive?.(); const r = await asking(env.CORE, g.actor, 'item.apply', { body: { connector: g.connector, items: items as unknown as Record<string, unknown>[], gone, whole: !!g.whole, batch: g.whole?.batch, last: g.whole ? last : true } });
+    g.alive?.(); const r = await asking(env.CORE, g.actor, 'item.apply', { body: { connector: g.connector, items: items as unknown as Record<string, unknown>[], gone, whole: !!g.whole, batch: g.whole?.batch, last: g.whole ? last : true, links: false, careful: false } });
     sum.added += r.body.added; sum.changed += r.body.changed; sum.removed += r.body.removed; sum.touched.push(...r.touched);
   };
   let taken = 0, core = false;

@@ -347,6 +347,125 @@
     ]
    }
   },
+  "/v2/invites/accept": {
+   "post": {
+    "operationId": "invite.accept",
+    "summary": "Use an invitation with the account you have",
+    "tags": [
+     "invites"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 80
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "space": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "name": {
+               "type": "string"
+              },
+              "kind": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "name",
+              "kind"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "already": {
+           "type": "boolean"
+          },
+          "enter": {
+           "type": "object",
+           "properties": {
+            "space": {
+             "anyOf": [
+              {
+               "type": "string",
+               "const": "me"
+              },
+              {
+               "type": "string",
+               "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
+              }
+             ]
+            },
+            "role": {
+             "type": "string",
+             "enum": [
+              "edit",
+              "view"
+             ]
+            },
+            "by": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            }
+           },
+           "required": [
+            "space",
+            "role",
+            "by"
+           ]
+          }
+         },
+         "required": [
+          "space",
+          "already"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
   "/v2/join/start": {
    "post": {
     "operationId": "join.start",
@@ -401,6 +520,45 @@
             "type": "string"
            },
            "additionalProperties": {}
+          },
+          "post": {
+           "type": "object",
+           "properties": {
+            "to": {
+             "type": "string",
+             "maxLength": 320
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "email-code",
+              "email-changed",
+              "invited",
+              "leaving",
+              "leaving-soon",
+              "left",
+              "security",
+              "running"
+             ]
+            },
+            "values": {
+             "default": {},
+             "type": "object",
+             "propertyNames": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "additionalProperties": {
+              "type": "string",
+              "maxLength": 2000
+             }
+            }
+           },
+           "required": [
+            "to",
+            "kind",
+            "values"
+           ]
           }
          },
          "required": [
@@ -854,6 +1012,71 @@
           "wraps",
           "sealed",
           "first"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/signin/current/look": {
+   "post": {
+    "operationId": "signin.gen1.look",
+    "summary": "Whose InFlite account this browser is already signed in to. Nobody is signed in by it",
+    "tags": [
+     "signin"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "known": {
+           "type": "boolean"
+          },
+          "same": {
+           "type": "boolean"
+          },
+          "at": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "name",
+          "known",
+          "same",
+          "at"
          ]
         }
        }
@@ -1386,7 +1609,7 @@
    },
    "patch": {
     "operationId": "me.change",
-    "summary": "Change your name, home, look or morning summary",
+    "summary": "Change your name, home, look, units or what you’re told",
     "tags": [
      "me"
     ],
@@ -1456,6 +1679,115 @@
           "items": {
            "type": "string"
           }
+         },
+         "units": {
+          "anyOf": [
+           {
+            "type": "object",
+            "properties": {
+             "temp": {
+              "type": "string",
+              "enum": [
+               "c",
+               "f"
+              ]
+             },
+             "speed": {
+              "type": "string",
+              "enum": [
+               "kmh",
+               "mph",
+               "ms",
+               "kn"
+              ]
+             },
+             "rain": {
+              "type": "string",
+              "enum": [
+               "mm",
+               "in"
+              ]
+             },
+             "distance": {
+              "type": "string",
+              "enum": [
+               "km",
+               "mi"
+              ]
+             },
+             "pressure": {
+              "type": "string",
+              "enum": [
+               "hpa",
+               "inhg",
+               "mmhg"
+              ]
+             }
+            },
+            "required": [
+             "temp",
+             "speed",
+             "rain",
+             "distance",
+             "pressure"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "quiet": {
+          "anyOf": [
+           {
+            "type": "string",
+            "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d)?$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "off": {
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "weather",
+            "mail",
+            "chat",
+            "money",
+            "fitness",
+            "space"
+           ]
+          }
+         },
+         "ride": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "all",
+             "apps",
+             "none"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "setup": {
+          "type": "object",
+          "properties": {
+           "shut": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "shut"
+          ]
          }
         }
        }
@@ -1485,7 +1817,7 @@
    },
    "delete": {
     "operationId": "me.delete",
-    "summary": "Delete your account and everything in it",
+    "summary": "Delete your account and everything in it, in fourteen days or now",
     "tags": [
      "me"
     ],
@@ -1504,6 +1836,10 @@
          "sure": {
           "type": "string",
           "const": "delete my account"
+         },
+         "now": {
+          "type": "boolean",
+          "const": true
          }
         },
         "required": [
@@ -1524,10 +1860,63 @@
           "ok": {
            "type": "boolean",
            "const": true
+          },
+          "leaves": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "post": {
+           "type": "object",
+           "properties": {
+            "to": {
+             "type": "string",
+             "maxLength": 320
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "email-code",
+              "email-changed",
+              "invited",
+              "leaving",
+              "leaving-soon",
+              "left",
+              "security",
+              "running"
+             ]
+            },
+            "values": {
+             "default": {},
+             "type": "object",
+             "propertyNames": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "additionalProperties": {
+              "type": "string",
+              "maxLength": 2000
+             }
+            }
+           },
+           "required": [
+            "to",
+            "kind",
+            "values"
+           ]
           }
          },
          "required": [
-          "ok"
+          "ok",
+          "leaves"
          ]
         }
        }
@@ -1577,6 +1966,714 @@
     ],
     "description": "Needs a passkey confirmed in the last ten minutes.",
     "x-limit": 3
+   }
+  },
+  "/v2/me/keep": {
+   "post": {
+    "operationId": "me.keep",
+    "summary": "Keep the account you asked to delete",
+    "tags": [
+     "me"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/me/email": {
+   "post": {
+    "operationId": "email.change",
+    "summary": "Use another email address: a code is sent to it",
+    "tags": [
+     "me"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+         }
+        },
+        "required": [
+         "email"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "to": {
+           "type": "string"
+          },
+          "expires": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "post": {
+           "type": "object",
+           "properties": {
+            "to": {
+             "type": "string",
+             "maxLength": 320
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "email-code",
+              "email-changed",
+              "invited",
+              "leaving",
+              "leaving-soon",
+              "left",
+              "security",
+              "running"
+             ]
+            },
+            "values": {
+             "default": {},
+             "type": "object",
+             "propertyNames": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "additionalProperties": {
+              "type": "string",
+              "maxLength": 2000
+             }
+            }
+           },
+           "required": [
+            "to",
+            "kind",
+            "values"
+           ]
+          }
+         },
+         "required": [
+          "to",
+          "expires"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "description": "Needs a passkey confirmed in the last ten minutes.",
+    "x-limit": 5
+   },
+   "delete": {
+    "operationId": "email.cancel",
+    "summary": "Keep the address you have",
+    "tags": [
+     "me"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/me/email/confirm": {
+   "post": {
+    "operationId": "email.confirm",
+    "summary": "The code that was sent there",
+    "tags": [
+     "me"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "account": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "name": {
+           "type": "string"
+          },
+          "role": {
+           "type": "string",
+           "enum": [
+            "owner",
+            "member",
+            "guest"
+           ]
+          },
+          "email": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "zone": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64
+          },
+          "home": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "label": {
+               "type": "string"
+              },
+              "lat": {
+               "type": "number"
+              },
+              "lon": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "label",
+              "lat",
+              "lon"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "theme": {
+           "type": "string",
+           "enum": [
+            "auto",
+            "light",
+            "dark"
+           ]
+          },
+          "morning": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "pinned": {
+           "maxItems": 12,
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "has": {
+           "type": "object",
+           "properties": {
+            "password": {
+             "type": "boolean"
+            },
+            "passkeys": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "recovery": {
+             "type": "boolean"
+            },
+            "trusted": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "gen1": {
+             "type": "boolean"
+            },
+            "older": {
+             "type": "string",
+             "enum": [
+              "here",
+              "gone"
+             ]
+            },
+            "renew": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "password",
+            "passkeys",
+            "recovery",
+            "trusted",
+            "gen1"
+           ]
+          },
+          "epoch": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "fresh": {
+           "type": "boolean"
+          },
+          "created": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "units": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "temp": {
+               "type": "string",
+               "enum": [
+                "c",
+                "f"
+               ]
+              },
+              "speed": {
+               "type": "string",
+               "enum": [
+                "kmh",
+                "mph",
+                "ms",
+                "kn"
+               ]
+              },
+              "rain": {
+               "type": "string",
+               "enum": [
+                "mm",
+                "in"
+               ]
+              },
+              "distance": {
+               "type": "string",
+               "enum": [
+                "km",
+                "mi"
+               ]
+              },
+              "pressure": {
+               "type": "string",
+               "enum": [
+                "hpa",
+                "inhg",
+                "mmhg"
+               ]
+              }
+             },
+             "required": [
+              "temp",
+              "speed",
+              "rain",
+              "distance",
+              "pressure"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "quiet": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "string",
+             "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d)?$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "off": {
+           "default": [],
+           "maxItems": 9,
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "reminder",
+             "morning",
+             "weather",
+             "mail",
+             "chat",
+             "money",
+             "fitness",
+             "space",
+             "account"
+            ]
+           }
+          },
+          "ride": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "string",
+             "enum": [
+              "all",
+              "apps",
+              "none"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "leaves": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "setup": {
+           "default": {
+            "shut": false
+           },
+           "type": "object",
+           "properties": {
+            "shut": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "shut"
+           ]
+          },
+          "emailProved": {
+           "default": false,
+           "type": "boolean"
+          },
+          "post": {
+           "type": "object",
+           "properties": {
+            "to": {
+             "type": "string",
+             "maxLength": 320
+            },
+            "kind": {
+             "type": "string",
+             "enum": [
+              "email-code",
+              "email-changed",
+              "invited",
+              "leaving",
+              "leaving-soon",
+              "left",
+              "security",
+              "running"
+             ]
+            },
+            "values": {
+             "default": {},
+             "type": "object",
+             "propertyNames": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "additionalProperties": {
+              "type": "string",
+              "maxLength": 2000
+             }
+            }
+           },
+           "required": [
+            "to",
+            "kind",
+            "values"
+           ]
+          }
+         },
+         "required": [
+          "account",
+          "name",
+          "role",
+          "email",
+          "zone",
+          "home",
+          "theme",
+          "morning",
+          "pinned",
+          "has",
+          "fresh",
+          "created",
+          "units",
+          "quiet",
+          "off",
+          "ride",
+          "setup",
+          "emailProved"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/undo-email": {
+   "post": {
+    "operationId": "email.undo",
+    "summary": "Put an old address back, with the link that was sent to it",
+    "tags": [
+     "undo-email"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "email": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "email"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/reports": {
+   "post": {
+    "operationId": "report.make",
+    "summary": "Tell whoever runs InFlite about a problem, or a person",
+    "tags": [
+     "reports"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "problem",
+           "crash",
+           "person"
+          ]
+         },
+         "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+         },
+         "about": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "page": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "version": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "detail": {
+          "type": "string",
+          "maxLength": 4000
+         }
+        },
+        "required": [
+         "kind",
+         "words"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "code"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 5
    }
   },
   "/v2/passkeys/start": {
@@ -4168,6 +5265,523 @@
     "x-limit": 20
    }
   },
+  "/v2/owner/older": {
+   "post": {
+    "operationId": "older.agree",
+    "summary": "Those older accounts really have gone",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "n"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/reports": {
+   "get": {
+    "operationId": "report.list",
+    "summary": "What people have reported",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "closed"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "reports": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "code": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string"
+             },
+             "by": {
+              "type": "object",
+              "properties": {
+               "account": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "account",
+               "name"
+              ]
+             },
+             "about": {
+              "type": "object",
+              "properties": {
+               "account": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "account",
+               "name"
+              ]
+             },
+             "words": {
+              "type": "string"
+             },
+             "page": {
+              "type": "string"
+             },
+             "version": {
+              "type": "string"
+             },
+             "device": {
+              "type": "string"
+             },
+             "detail": {
+              "type": "string"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "open",
+               "closed"
+              ]
+             },
+             "answer": {
+              "type": "string"
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "id",
+             "code",
+             "kind",
+             "words",
+             "state",
+             "at"
+            ]
+           }
+          }
+         },
+         "required": [
+          "reports"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/reports/{id}/close": {
+   "post": {
+    "operationId": "report.close",
+    "summary": "Done with a report, with an answer if there is one",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "default": {},
+        "type": "object",
+        "properties": {
+         "answer": {
+          "type": "string",
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner": {
+   "get": {
+    "operationId": "owner.look",
+    "summary": "How InFlite is running",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "state": {
+           "type": "string",
+           "enum": [
+            "fine",
+            "trouble"
+           ]
+          },
+          "parts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "service": {
+              "type": "string"
+             },
+             "ok": {
+              "type": "boolean"
+             },
+             "ms": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "service",
+             "ok",
+             "ms"
+            ]
+           }
+          },
+          "troubles": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "code": {
+              "type": "string",
+              "maxLength": 60
+             },
+             "what": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "service": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "first": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "last": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "times": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "watching",
+               "open",
+               "over"
+              ]
+             }
+            },
+            "required": [
+             "code",
+             "what",
+             "service",
+             "first",
+             "last",
+             "times",
+             "state"
+            ]
+           }
+          },
+          "gave": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "maxLength": 80
+             },
+             "what": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "why": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "id",
+             "what",
+             "why",
+             "at"
+            ]
+           }
+          },
+          "jobs": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string",
+              "maxLength": 80
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "ok": {
+              "type": "boolean"
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "name",
+             "at",
+             "ok"
+            ]
+           }
+          },
+          "checks": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "by": {
+              "type": "string",
+              "enum": [
+               "itself",
+               "release",
+               "outside"
+              ]
+             },
+             "ok": {
+              "type": "boolean"
+             },
+             "version": {
+              "type": "string"
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "at",
+             "by",
+             "ok"
+            ]
+           }
+          },
+          "numbers": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "label": {
+              "type": "string",
+              "maxLength": 80
+             },
+             "n": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "label",
+             "n"
+            ]
+           }
+          },
+          "unsure": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "state",
+          "parts",
+          "troubles",
+          "gave",
+          "jobs",
+          "checks",
+          "numbers",
+          "unsure"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
   "/v2/day": {
    "get": {
     "operationId": "day.get",
@@ -4652,6 +6266,18 @@
       }
      },
      {
+      "name": "all",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     },
+     {
       "$ref": "#/components/parameters/Once"
      }
     ],
@@ -4666,10 +6292,95 @@
           "journal": {
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "count": {
+           "default": 1,
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
           }
          },
          "required": [
-          "journal"
+          "journal",
+          "count"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:write"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/items/{id}/pin": {
+   "put": {
+    "operationId": "items.pin",
+    "summary": "Keep it at the top of your Library, or don’t",
+    "tags": [
+     "items"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "on"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
          ]
         }
        }
@@ -5415,11 +7126,19 @@
             "string",
             "null"
            ]
+          },
+          "pinned": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Brief"
+           }
           }
          },
          "required": [
           "items",
-          "next"
+          "next",
+          "pinned"
          ]
         }
        }
@@ -5655,6 +7374,10 @@
           ]
          },
          "folder": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "replaces": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
          }
@@ -5932,6 +7655,1109 @@
      {
       "app": [
        "items:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/files/{id}/versions": {
+   "get": {
+    "operationId": "file.versions",
+    "summary": "A file as it is, and as it was before, newest first",
+    "tags": [
+     "files"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "now": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "name": {
+             "type": "string"
+            },
+            "size": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "mime": {
+             "type": "string"
+            },
+            "made": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "who": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "id",
+            "name",
+            "size",
+            "mime",
+            "made"
+           ]
+          },
+          "versions": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "name": {
+              "type": "string"
+             },
+             "size": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "mime": {
+              "type": "string"
+             },
+             "made": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "who": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "size",
+             "mime",
+             "made"
+            ]
+           }
+          }
+         },
+         "required": [
+          "now",
+          "versions"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/files/{id}/versions/{version}": {
+   "get": {
+    "operationId": "file.version",
+    "summary": "An earlier version itself",
+    "tags": [
+     "files"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/files/{id}/versions/{version}/restore": {
+   "post": {
+    "operationId": "file.back",
+    "summary": "Put an earlier version back. What it is now becomes one",
+    "tags": [
+     "files"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "item": {
+           "$ref": "#/components/schemas/Item"
+          },
+          "journal": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "required": [
+          "item",
+          "journal"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:write"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/files/{id}/copy": {
+   "post": {
+    "operationId": "file.copy",
+    "summary": "Copy a file, or a folder and what’s in it",
+    "tags": [
+     "files"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "default": {},
+        "type": "object",
+        "properties": {
+         "space": {
+          "anyOf": [
+           {
+            "type": "string",
+            "const": "me"
+           },
+           {
+            "type": "string",
+            "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
+           }
+          ]
+         },
+         "folder": {
+          "anyOf": [
+           {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "item": {
+           "$ref": "#/components/schemas/Item"
+          },
+          "journal": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "item",
+          "journal",
+          "count"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:write"
+      ]
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/room": {
+   "get": {
+    "operationId": "files.room",
+    "summary": "How much room your files take, and what takes most",
+    "tags": [
+     "room"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "used": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "limit": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "bin": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "versions": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "largest": {
+           "maxItems": 10,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "type": {
+              "type": "string",
+              "enum": [
+               "person",
+               "event",
+               "task",
+               "place",
+               "document",
+               "message",
+               "activity",
+               "money",
+               "trip"
+              ]
+             },
+             "title": {
+              "type": "string",
+              "maxLength": 500
+             },
+             "kind": {
+              "type": "string",
+              "maxLength": 20
+             },
+             "detail": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "end": {
+              "type": "string",
+              "maxLength": 80
+             },
+             "space": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "me"
+               },
+               {
+                "type": "string",
+                "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             },
+             "sealed": {
+              "type": "boolean"
+             },
+             "shared": {
+              "type": "boolean"
+             },
+             "source": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "updated": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "size": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "id",
+             "type",
+             "title",
+             "space",
+             "source",
+             "updated",
+             "size"
+            ]
+           }
+          }
+         },
+         "required": [
+          "used",
+          "limit",
+          "bin",
+          "versions",
+          "count",
+          "largest"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/bin": {
+   "get": {
+    "operationId": "bin.list",
+    "summary": "What’s been removed and can be put back, newest first",
+    "tags": [
+     "bin"
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 40,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "type": {
+              "type": "string",
+              "enum": [
+               "person",
+               "event",
+               "task",
+               "place",
+               "document",
+               "message",
+               "activity",
+               "money",
+               "trip"
+              ]
+             },
+             "title": {
+              "type": "string",
+              "maxLength": 500
+             },
+             "kind": {
+              "type": "string",
+              "maxLength": 20
+             },
+             "detail": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "end": {
+              "type": "string",
+              "maxLength": 80
+             },
+             "space": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "me"
+               },
+               {
+                "type": "string",
+                "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             },
+             "sealed": {
+              "type": "boolean"
+             },
+             "shared": {
+              "type": "boolean"
+             },
+             "source": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "updated": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "removed": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "goes": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "who": {
+              "type": "string"
+             },
+             "inside": {
+              "default": 0,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "mine": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "id",
+             "type",
+             "title",
+             "space",
+             "source",
+             "updated",
+             "removed",
+             "goes",
+             "inside",
+             "mine"
+            ]
+           }
+          },
+          "next": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "items",
+          "next"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/bin/{id}/restore": {
+   "post": {
+    "operationId": "bin.restore",
+    "summary": "Put it back, and for a folder what went with it",
+    "tags": [
+     "bin"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "item": {
+           "$ref": "#/components/schemas/Item"
+          },
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "folder": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "item",
+          "count",
+          "folder"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "items:write"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/bin/{id}": {
+   "delete": {
+    "operationId": "bin.remove",
+    "summary": "Remove it for good",
+    "tags": [
+     "bin"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "count"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/bin/empty": {
+   "post": {
+    "operationId": "bin.empty",
+    "summary": "Remove for good what you added to the Bin before a time",
+    "tags": [
+     "bin"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "before": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         }
+        },
+        "required": [
+         "before"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "count"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/photos": {
+   "get": {
+    "operationId": "photo.list",
+    "summary": "Who has a photo you may see, and which",
+    "tags": [
+     "photos"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "photos": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "v": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "account",
+             "v"
+            ]
+           }
+          }
+         },
+         "required": [
+          "photos"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "people:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/photos/me": {
+   "put": {
+    "operationId": "photo.put",
+    "summary": "Your photo, a JPEG",
+    "tags": [
+     "photos"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "v": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "v"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   },
+   "delete": {
+    "operationId": "photo.remove",
+    "summary": "Take your photo away",
+    "tags": [
+     "photos"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/photos/{account}": {
+   "get": {
+    "operationId": "photo.get",
+    "summary": "Someone’s photo",
+    "tags": [
+     "photos"
+    ],
+    "parameters": [
+     {
+      "name": "account",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "v",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 40
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "people:read"
       ]
      }
     ]
@@ -6996,7 +9822,6 @@
       "in": "query",
       "required": false,
       "schema": {
-       "default": "c",
        "type": "string",
        "enum": [
         "c",
@@ -7009,7 +9834,6 @@
       "in": "query",
       "required": false,
       "schema": {
-       "default": "kmh",
        "type": "string",
        "enum": [
         "kmh",
@@ -7411,6 +10235,10 @@
              "area": {
               "type": "string"
              },
+             "id": {
+              "type": "string",
+              "maxLength": 200
+             },
              "advice": {
               "type": "string"
              },
@@ -7670,6 +10498,1129 @@
      {}
     ],
     "x-limit": 60
+   }
+  },
+  "/v2/weather/warnings": {
+   "get": {
+    "operationId": "weather.warnings",
+    "summary": "Official warnings at a place, with where they cover",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -90,
+       "maximum": 90
+      }
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -180,
+       "maximum": 180
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "warnings": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "title": {
+              "type": "string"
+             },
+             "level": {
+              "type": "string",
+              "enum": [
+               "yellow",
+               "amber",
+               "red"
+              ]
+             },
+             "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "to": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "issuer": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string",
+              "format": "uri"
+             },
+             "areas": {
+              "type": "array",
+              "items": {
+               "type": "array",
+               "items": {
+                "type": "number"
+               }
+              }
+             }
+            },
+            "required": [
+             "id",
+             "title",
+             "level",
+             "from",
+             "areas"
+            ]
+           }
+          },
+          "checked": {
+           "type": "boolean"
+          },
+          "covered": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "warnings",
+          "checked",
+          "covered"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {},
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "weather:read"
+      ]
+     }
+    ],
+    "x-limit": 60
+   }
+  },
+  "/v2/weather/more": {
+   "get": {
+    "operationId": "weather.more",
+    "summary": "Good times to be out, what’s changed since yesterday, and how it compares with other years",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -90,
+       "maximum": 90
+      }
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -180,
+       "maximum": 180
+      }
+     },
+     {
+      "name": "temp",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "c",
+        "f"
+       ]
+      }
+     },
+     {
+      "name": "speed",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "kmh",
+        "mph",
+        "ms",
+        "kn"
+       ]
+      }
+     },
+     {
+      "name": "rain",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "mm",
+        "in"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "best": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "outing": {
+              "type": "string",
+              "enum": [
+               "run",
+               "walk",
+               "ride",
+               "golf",
+               "sail",
+               "garden",
+               "tennis",
+               "hike",
+               "bbq",
+               "swim"
+              ]
+             },
+             "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "to": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "how": {
+              "type": "string",
+              "enum": [
+               "great",
+               "good",
+               "fair"
+              ]
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "outing",
+             "from",
+             "to",
+             "how",
+             "say"
+            ]
+           }
+          },
+          "none": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "run",
+             "walk",
+             "ride",
+             "golf",
+             "sail",
+             "garden",
+             "tennis",
+             "hike",
+             "bbq",
+             "swim"
+            ]
+           }
+          },
+          "also": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "what": {
+              "type": "string",
+              "enum": [
+               "washing",
+               "stars",
+               "sunset"
+              ]
+             },
+             "from": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "to": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "what",
+             "from",
+             "say"
+            ]
+           }
+          },
+          "changed": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "since": {
+               "type": "string"
+              },
+              "say": {
+               "type": "string"
+              },
+              "days": {
+               "maxItems": 3,
+               "type": "array",
+               "items": {
+                "type": "object",
+                "properties": {
+                 "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                 },
+                 "say": {
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "date",
+                 "say"
+                ]
+               }
+              }
+             },
+             "required": [
+              "since",
+              "say",
+              "days"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "normal": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "date": {
+               "type": "string",
+               "format": "date",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              "say": {
+               "type": "string"
+              },
+              "high": {
+               "type": "number"
+              },
+              "low": {
+               "type": "number"
+              },
+              "usual": {
+               "type": "object",
+               "properties": {
+                "low": {
+                 "type": "number"
+                },
+                "mid": {
+                 "type": "number"
+                },
+                "high": {
+                 "type": "number"
+                }
+               },
+               "required": [
+                "low",
+                "mid",
+                "high"
+               ]
+              },
+              "wet": {
+               "type": "number"
+              },
+              "record": {
+               "type": "object",
+               "properties": {
+                "high": {
+                 "type": "object",
+                 "properties": {
+                  "temp": {
+                   "type": "number"
+                  },
+                  "year": {
+                   "type": "integer",
+                   "minimum": -9007199254740991,
+                   "maximum": 9007199254740991
+                  }
+                 },
+                 "required": [
+                  "temp",
+                  "year"
+                 ]
+                },
+                "low": {
+                 "type": "object",
+                 "properties": {
+                  "temp": {
+                   "type": "number"
+                  },
+                  "year": {
+                   "type": "integer",
+                   "minimum": -9007199254740991,
+                   "maximum": 9007199254740991
+                  }
+                 },
+                 "required": [
+                  "temp",
+                  "year"
+                 ]
+                }
+               },
+               "required": [
+                "high",
+                "low"
+               ]
+              },
+              "from": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "to": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "date",
+              "say",
+              "high",
+              "low",
+              "usual",
+              "wet",
+              "from",
+              "to"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "missing": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "best",
+             "changed",
+             "normal"
+            ]
+           }
+          }
+         },
+         "required": [
+          "best",
+          "none",
+          "also",
+          "changed",
+          "normal",
+          "missing"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {},
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "weather:read"
+      ]
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/weather/choices": {
+   "get": {
+    "operationId": "weather.choices",
+    "summary": "What you want from Weather",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "choices": {
+           "type": "object",
+           "properties": {
+            "rain": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "warn": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "outings": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "run",
+               "walk",
+               "ride",
+               "golf",
+               "sail",
+               "garden",
+               "tennis",
+               "hike",
+               "bbq",
+               "swim"
+              ]
+             }
+            },
+            "also": {
+             "maxItems": 3,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "washing",
+               "stars",
+               "sunset"
+              ]
+             }
+            }
+           },
+           "required": [
+            "rain",
+            "warn",
+            "outings",
+            "also"
+           ]
+          },
+          "places": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "key",
+             "label"
+            ]
+           }
+          },
+          "older": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "rain": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "warn": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "emails": {
+               "type": "boolean"
+              },
+              "ready": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "rain",
+              "warn",
+              "emails",
+              "ready"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "choices",
+          "places",
+          "older"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "patch": {
+    "operationId": "weather.choose",
+    "summary": "Change what you want from Weather",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "rain": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+           "anyOf": [
+            {
+             "type": "string",
+             "const": "home"
+            },
+            {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            }
+           ]
+          }
+         },
+         "warn": {
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+           "anyOf": [
+            {
+             "type": "string",
+             "const": "home"
+            },
+            {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            }
+           ]
+          }
+         },
+         "outings": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "run",
+            "walk",
+            "ride",
+            "golf",
+            "sail",
+            "garden",
+            "tennis",
+            "hike",
+            "bbq",
+            "swim"
+           ]
+          }
+         },
+         "also": {
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "washing",
+            "stars",
+            "sunset"
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "choices": {
+           "type": "object",
+           "properties": {
+            "rain": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "warn": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "outings": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "run",
+               "walk",
+               "ride",
+               "golf",
+               "sail",
+               "garden",
+               "tennis",
+               "hike",
+               "bbq",
+               "swim"
+              ]
+             }
+            },
+            "also": {
+             "maxItems": 3,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "washing",
+               "stars",
+               "sunset"
+              ]
+             }
+            }
+           },
+           "required": [
+            "rain",
+            "warn",
+            "outings",
+            "also"
+           ]
+          },
+          "places": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "key",
+             "label"
+            ]
+           }
+          },
+          "older": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "rain": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "warn": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "emails": {
+               "type": "boolean"
+              },
+              "ready": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "rain",
+              "warn",
+              "emails",
+              "ready"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "choices",
+          "places",
+          "older"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/weather/notices/bring": {
+   "post": {
+    "operationId": "weather.bring",
+    "summary": "Be told of rain and warnings from here, not from the older InFlite. Or leave it as it is",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "yes": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "yes"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "choices": {
+           "type": "object",
+           "properties": {
+            "rain": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "warn": {
+             "maxItems": 12,
+             "type": "array",
+             "items": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             }
+            },
+            "outings": {
+             "maxItems": 10,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "run",
+               "walk",
+               "ride",
+               "golf",
+               "sail",
+               "garden",
+               "tennis",
+               "hike",
+               "bbq",
+               "swim"
+              ]
+             }
+            },
+            "also": {
+             "maxItems": 3,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "washing",
+               "stars",
+               "sunset"
+              ]
+             }
+            }
+           },
+           "required": [
+            "rain",
+            "warn",
+            "outings",
+            "also"
+           ]
+          },
+          "places": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "anyOf": [
+               {
+                "type": "string",
+                "const": "home"
+               },
+               {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               }
+              ]
+             },
+             "label": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "key",
+             "label"
+            ]
+           }
+          },
+          "older": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "rain": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "warn": {
+               "type": "array",
+               "items": {
+                "type": "string"
+               }
+              },
+              "emails": {
+               "type": "boolean"
+              },
+              "ready": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "rain",
+              "warn",
+              "emails",
+              "ready"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "choices",
+          "places",
+          "older"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
    }
   },
   "/v2/fitness/week": {
@@ -9524,6 +13475,10 @@
             "go"
            ]
           },
+          "id": {
+           "type": "string",
+           "maxLength": 40
+          },
           "url": {
            "type": "string"
           },
@@ -10182,10 +14137,14 @@
           "ok": {
            "type": "boolean",
            "const": true
+          },
+          "id": {
+           "type": "string"
           }
          },
          "required": [
-          "ok"
+          "ok",
+          "id"
          ]
         }
        }
@@ -10259,6 +14218,118 @@
       "session": []
      }
     ]
+   },
+   "get": {
+    "operationId": "push.list",
+    "summary": "The devices InFlite notifies, how each is doing, and what didn’t reach you",
+    "tags": [
+     "push"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "here": {
+              "type": "boolean"
+             },
+             "made": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "sent": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "ok",
+               "failing",
+               "lost"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "here",
+             "made",
+             "state"
+            ]
+           }
+          },
+          "missed": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "title": {
+              "type": "string"
+             },
+             "body": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string"
+             },
+             "why": {
+              "type": "string",
+              "enum": [
+               "lost",
+               "quiet",
+               "ride"
+              ]
+             }
+            },
+            "required": [
+             "at",
+             "title",
+             "url",
+             "why"
+            ]
+           }
+          }
+         },
+         "required": [
+          "devices",
+          "missed"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
    }
   },
   "/v2/push/key": {
@@ -10289,6 +14360,1291 @@
          },
          "required": [
           "key"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/push/test": {
+   "post": {
+    "operationId": "push.test",
+    "summary": "Send one to each of your devices, to see that it comes",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "devices": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "went": {
+              "type": "string",
+              "enum": [
+               "sent",
+               "refused",
+               "gone",
+               "later"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "went"
+            ]
+           }
+          }
+         },
+         "required": [
+          "devices"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 5
+   }
+  },
+  "/v2/push/missed": {
+   "delete": {
+    "operationId": "push.seen",
+    "summary": "You’ve seen what you missed",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/push/older": {
+   "get": {
+    "operationId": "notices.older",
+    "summary": "What the older InFlite sends you each morning",
+    "tags": [
+     "push"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "morning": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "at": {
+               "type": "string"
+              },
+              "from": {
+               "type": "string",
+               "enum": [
+                "today",
+                "weather",
+                "fitness"
+               ]
+              },
+              "email": {
+               "type": "boolean"
+              },
+              "brought": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "at",
+              "from",
+              "email",
+              "brought"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "morning"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10,
+    "x-guests": false
+   }
+  },
+  "/v2/push/older/morning": {
+   "post": {
+    "operationId": "morning.bring",
+    "summary": "Have your morning summary from here, and not from the older InFlite",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "at"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10,
+    "x-guests": false
+   },
+   "delete": {
+    "operationId": "morning.leave",
+    "summary": "Have it from the older InFlite again",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10,
+    "x-guests": false
+   }
+  },
+  "/v2/moves": {
+   "get": {
+    "operationId": "moves.list",
+    "summary": "What can move here from the older InFlite, and what has. Empty for anyone with nothing to move",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "moves": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "offered",
+               "moving",
+               "waiting",
+               "moved",
+               "returning",
+               "stuck"
+              ]
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "canGoBack": {
+              "type": "boolean"
+             },
+             "parts": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "maxLength": 40
+                },
+                "name": {
+                 "type": "string"
+                },
+                "state": {
+                 "type": "string",
+                 "enum": [
+                  "offered",
+                  "moving",
+                  "waiting",
+                  "moved",
+                  "returning",
+                  "stuck"
+                 ]
+                },
+                "there": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "here": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "late": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "at": {
+                 "type": "string",
+                 "format": "date-time",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "note": {
+                 "type": "string",
+                 "maxLength": 300
+                },
+                "held": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "needs": {
+                 "type": "string",
+                 "enum": [
+                  "notify",
+                  "calendars",
+                  "resume",
+                  "answer",
+                  "switch",
+                  "rule",
+                  "quiet"
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "name",
+                "state",
+                "late",
+                "held"
+               ]
+              }
+             },
+             "left": {
+              "default": [],
+              "type": "array",
+              "items": {
+               "type": "string",
+               "maxLength": 300
+              }
+             }
+            },
+            "required": [
+             "id",
+             "state",
+             "canGoBack",
+             "parts",
+             "left"
+            ]
+           }
+          }
+         },
+         "required": [
+          "moves"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/moves/{id}": {
+   "post": {
+    "operationId": "moves.start",
+    "summary": "Move it here",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "diary",
+        "files",
+        "photo",
+        "weather",
+        "money",
+        "mail",
+        "fitness",
+        "astra",
+        "chat"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "default": {},
+        "type": "object",
+        "properties": {
+         "quiet": {
+          "type": "boolean",
+          "const": true
+         },
+         "without": {
+          "type": "boolean"
+         },
+         "step": {
+          "type": "string",
+          "enum": [
+           "copy",
+           "switch",
+           "again",
+           "spare"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "move": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "enum": [
+              "diary",
+              "files",
+              "photo",
+              "weather",
+              "money",
+              "mail",
+              "fitness",
+              "astra",
+              "chat"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "offered",
+              "moving",
+              "waiting",
+              "moved",
+              "returning",
+              "stuck"
+             ]
+            },
+            "at": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "canGoBack": {
+             "type": "boolean"
+            },
+            "parts": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "maxLength": 40
+               },
+               "name": {
+                "type": "string"
+               },
+               "state": {
+                "type": "string",
+                "enum": [
+                 "offered",
+                 "moving",
+                 "waiting",
+                 "moved",
+                 "returning",
+                 "stuck"
+                ]
+               },
+               "there": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "here": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "late": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               "note": {
+                "type": "string",
+                "maxLength": 300
+               },
+               "held": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "needs": {
+                "type": "string",
+                "enum": [
+                 "notify",
+                 "calendars",
+                 "resume",
+                 "answer",
+                 "switch",
+                 "rule",
+                 "quiet"
+                ]
+               }
+              },
+              "required": [
+               "id",
+               "name",
+               "state",
+               "late",
+               "held"
+              ]
+             }
+            },
+            "left": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "string",
+              "maxLength": 300
+             }
+            }
+           },
+           "required": [
+            "id",
+            "state",
+            "canGoBack",
+            "parts",
+            "left"
+           ]
+          }
+         },
+         "required": [
+          "move"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "description": "Needs a passkey confirmed in the last ten minutes.",
+    "x-limit": 10,
+    "x-guests": false
+   },
+   "delete": {
+    "operationId": "moves.back",
+    "summary": "Move it back to the older InFlite",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "diary",
+        "files",
+        "photo",
+        "weather",
+        "money",
+        "mail",
+        "fitness",
+        "astra",
+        "chat"
+       ]
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "move": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "enum": [
+              "diary",
+              "files",
+              "photo",
+              "weather",
+              "money",
+              "mail",
+              "fitness",
+              "astra",
+              "chat"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "offered",
+              "moving",
+              "waiting",
+              "moved",
+              "returning",
+              "stuck"
+             ]
+            },
+            "at": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "canGoBack": {
+             "type": "boolean"
+            },
+            "parts": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "maxLength": 40
+               },
+               "name": {
+                "type": "string"
+               },
+               "state": {
+                "type": "string",
+                "enum": [
+                 "offered",
+                 "moving",
+                 "waiting",
+                 "moved",
+                 "returning",
+                 "stuck"
+                ]
+               },
+               "there": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "here": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "late": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               "note": {
+                "type": "string",
+                "maxLength": 300
+               },
+               "held": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "needs": {
+                "type": "string",
+                "enum": [
+                 "notify",
+                 "calendars",
+                 "resume",
+                 "answer",
+                 "switch",
+                 "rule",
+                 "quiet"
+                ]
+               }
+              },
+              "required": [
+               "id",
+               "name",
+               "state",
+               "late",
+               "held"
+              ]
+             }
+            },
+            "left": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "string",
+              "maxLength": 300
+             }
+            }
+           },
+           "required": [
+            "id",
+            "state",
+            "canGoBack",
+            "parts",
+            "left"
+           ]
+          }
+         },
+         "required": [
+          "move"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "description": "Needs a passkey confirmed in the last ten minutes.",
+    "x-limit": 10,
+    "x-guests": false
+   }
+  },
+  "/v2/moves/{id}/{part}": {
+   "post": {
+    "operationId": "moves.answer",
+    "summary": "What to do with those the older one says have gone",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "diary",
+        "files",
+        "photo",
+        "weather",
+        "money",
+        "mail",
+        "fitness",
+        "astra",
+        "chat"
+       ]
+      }
+     },
+     {
+      "name": "part",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "gone": {
+          "type": "string",
+          "enum": [
+           "keep",
+           "remove"
+          ]
+         }
+        },
+        "required": [
+         "gone"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "move": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "enum": [
+              "diary",
+              "files",
+              "photo",
+              "weather",
+              "money",
+              "mail",
+              "fitness",
+              "astra",
+              "chat"
+             ]
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "offered",
+              "moving",
+              "waiting",
+              "moved",
+              "returning",
+              "stuck"
+             ]
+            },
+            "at": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "canGoBack": {
+             "type": "boolean"
+            },
+            "parts": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string",
+                "maxLength": 40
+               },
+               "name": {
+                "type": "string"
+               },
+               "state": {
+                "type": "string",
+                "enum": [
+                 "offered",
+                 "moving",
+                 "waiting",
+                 "moved",
+                 "returning",
+                 "stuck"
+                ]
+               },
+               "there": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "here": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "late": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               "note": {
+                "type": "string",
+                "maxLength": 300
+               },
+               "held": {
+                "default": 0,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "needs": {
+                "type": "string",
+                "enum": [
+                 "notify",
+                 "calendars",
+                 "resume",
+                 "answer",
+                 "switch",
+                 "rule",
+                 "quiet"
+                ]
+               }
+              },
+              "required": [
+               "id",
+               "name",
+               "state",
+               "late",
+               "held"
+              ]
+             }
+            },
+            "left": {
+             "default": [],
+             "type": "array",
+             "items": {
+              "type": "string",
+              "maxLength": 300
+             }
+            }
+           },
+           "required": [
+            "id",
+            "state",
+            "canGoBack",
+            "parts",
+            "left"
+           ]
+          }
+         },
+         "required": [
+          "move"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   }
+  },
+  "/v2/import": {
+   "post": {
+    "operationId": "import.file",
+    "summary": "Bring in a calendar (.ics) or contacts (.vcf)",
+    "tags": [
+     "import"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "text": {
+          "type": "string",
+          "maxLength": 4194304
+         },
+         "save": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "name",
+         "text"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "type": "string",
+           "enum": [
+            "event",
+            "person"
+           ]
+          },
+          "found": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "skipped": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "sample": {
+           "maxItems": 5,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "title": {
+              "type": "string"
+             },
+             "detail": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "title",
+             "detail"
+            ]
+           }
+          },
+          "journal": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "required": [
+          "kind",
+          "found",
+          "skipped",
+          "sample"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10,
+    "x-guests": false
+   }
+  },
+  "/v2/owner/jobs/{id}/retry": {
+   "post": {
+    "operationId": "owner.retry",
+    "summary": "Try something again that was given up on",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/jobs/{id}": {
+   "delete": {
+    "operationId": "owner.drop",
+    "summary": "Let it go",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
          ]
         }
        }
@@ -10579,6 +15935,13 @@
        "gen1": {
         "type": "boolean"
        },
+       "older": {
+        "type": "string",
+        "enum": [
+         "here",
+         "gone"
+        ]
+       },
        "renew": {
         "type": "boolean"
        }
@@ -10603,6 +15966,134 @@
       "type": "string",
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "units": {
+      "default": null,
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "temp": {
+          "type": "string",
+          "enum": [
+           "c",
+           "f"
+          ]
+         },
+         "speed": {
+          "type": "string",
+          "enum": [
+           "kmh",
+           "mph",
+           "ms",
+           "kn"
+          ]
+         },
+         "rain": {
+          "type": "string",
+          "enum": [
+           "mm",
+           "in"
+          ]
+         },
+         "distance": {
+          "type": "string",
+          "enum": [
+           "km",
+           "mi"
+          ]
+         },
+         "pressure": {
+          "type": "string",
+          "enum": [
+           "hpa",
+           "inhg",
+           "mmhg"
+          ]
+         }
+        },
+        "required": [
+         "temp",
+         "speed",
+         "rain",
+         "distance",
+         "pressure"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "quiet": {
+      "default": null,
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d-([01]\\d|2[0-3]):[0-5]\\d)?$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "off": {
+      "default": [],
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "reminder",
+        "morning",
+        "weather",
+        "mail",
+        "chat",
+        "money",
+        "fitness",
+        "space",
+        "account"
+       ]
+      }
+     },
+     "ride": {
+      "default": null,
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "all",
+         "apps",
+         "none"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "leaves": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "setup": {
+      "default": {
+       "shut": false
+      },
+      "type": "object",
+      "properties": {
+       "shut": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "shut"
+      ]
+     },
+     "emailProved": {
+      "default": false,
+      "type": "boolean"
      }
     },
     "required": [
@@ -10617,7 +16108,13 @@
      "pinned",
      "has",
      "fresh",
-     "created"
+     "created",
+     "units",
+     "quiet",
+     "off",
+     "ride",
+     "setup",
+     "emailProved"
     ]
    },
    "Wrap": {
@@ -16620,6 +22117,9 @@
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
+     },
+     "many": {
+      "type": "boolean"
      }
     },
     "required": [

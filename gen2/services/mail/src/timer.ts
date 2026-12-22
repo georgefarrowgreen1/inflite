@@ -12,12 +12,12 @@ export async function tick(env: Env, now: number): Promise<void> {
   // (one that fails never holds up the others)
   await Promise.all([each('send', () => flush(env, now)), each('waiting', () => waiting(env, now)), each('later', () => back(env, now)), each('day', () => daily(env, now)), ...(Math.floor(now / 6e4) % 10 === 0 ? [each('bin', () => emptied(env, now)), each('files', () => loose(env, now)), each('once', () => tidyOnce(env.DB))] : [])]);
 }
-/** Conversations put off until now. */
+/** Conversations put off until now. (A reminder, since they chose the time.) */
 async function back(env: Env, now: number) {
   const { results } = await env.DB.prepare("UPDATE threads SET woke = later, later = NULL, at = max(at, later) WHERE (account, id) IN (SELECT account, id FROM threads WHERE later <= ?1 LIMIT 50) RETURNING account, id, box, lead, last").bind(now).all<{ account: string; id: string; box: string; lead: string | null; last: string }>();
   for (const t of results) try {
     const m = await env.DB.prepare('SELECT subject, from_name, from_address FROM messages WHERE account = ?1 AND id = ?2').bind(t.account, t.lead ?? t.last).first<Pick<Row, 'subject' | 'from_name' | 'from_address'>>();
-    await env.FOUND.send({ do: 'found', account: t.account, items: [], touched: [{ space: t.account, kind: 'mail' }], ...(m && t.box === 'inbox' ? { tell: [{ account: t.account, title: m.from_name || m.from_address || 'Mail', body: `Back from Later: ${subjectOf(m.subject)}`.slice(0, 200), url: `/people/mail/${t.id}`, tag: t.id }] } : {}) });
+    await env.FOUND.send({ do: 'found', account: t.account, items: [], touched: [{ space: t.account, kind: 'mail' }], ...(m && t.box === 'inbox' ? { tell: [{ account: t.account, title: m.from_name || m.from_address || 'Mail', body: `Back from Later: ${subjectOf(m.subject)}`.slice(0, 200), url: `/people/mail/${t.id}`, tag: t.id, kind: 'reminder' as const }] } : {}) });
   } catch (e) { broke('later', e); }
 }
 /** What core was told moves on with the days: a repeat's next dates, a trip that's grown. A few accounts each minute, each once a day. */

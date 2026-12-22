@@ -119,7 +119,7 @@ export const keys = {
       ])) throw new Refused('changed_elsewhere', LATE);
     } catch (e) { if (taken(e, 'wraps.')) throw new Refused('already_done'); throw e; }
     if (w.kind === 'device') c.touch(a.id, 'account'); else warn(c, a.id, WHO[w.kind as keyof typeof WHO], 'If that wasn’t you, open this and choose This wasn’t me.');
-    if (helper) { c.tell({ account: helper.id, title: `${a.name} chose you to help them back in`, body: 'If they lose their devices, you can let them in again. They’re told whenever you do.', url: '/settings/access', tag: 'trusted' }); c.touch(helper.id, 'account'); }
+    if (helper) { c.tell({ account: helper.id, title: `${a.name} chose you to help them back in`, body: 'If they lose their devices, you can let them in again. They’re told whenever you do.', url: '/settings/access', tag: 'trusted', kind: 'account' }); c.touch(helper.id, 'account'); }
     return ok;
   },
   async 'keys.unwrap'(c: C<'keys.unwrap'> | C<'access.end'>) {
@@ -151,7 +151,7 @@ export const keys = {
     } catch (e) { if (taken(e, 'wraps.')) throw new Refused('bad_request', 'Two of those locked keys are the same.', { field: 'wraps' }); throw e; }
     warn(c, a.id, 'Your account key was replaced', 'If that wasn’t you, open this and choose This wasn’t me.');
     for (const x of theirs) {
-      c.tell({ account: x.account, ...(b.others ? { title: `Someone else may have had ${a.name}’s key`, body: 'They could have opened yours with it. Replace your key in Settings, then choose them again.' } : { title: `${a.name} has a new key`, body: 'They can still help you back in. Choose them again when you have a moment, so that it’s their new key that does.' }), url: '/settings/recovery', tag: 'trusted' }); c.touch(x.account, 'account');
+      c.tell({ account: x.account, ...(b.others ? { title: `Someone else may have had ${a.name}’s key`, body: 'They could have opened yours with it. Replace your key in Settings, then choose them again.' } : { title: `${a.name} has a new key`, body: 'They can still help you back in. Choose them again when you have a moment, so that it’s their new key that does.' }), url: '/settings/recovery', tag: 'trusted', kind: 'account' }); c.touch(x.account, 'account');
     }
     return ok;
   },

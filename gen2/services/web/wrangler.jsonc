@@ -1,4 +1,4 @@
-// The front door: the only one of the six with an address. Everything it's bound to is listed here, once for the live site and once for staging.
+// The front door: the only one of the services with an address. Everything it's bound to is listed here, once for the live site and once for staging.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "inflite2-web",
@@ -6,7 +6,8 @@
   "compatibility_date": "2026-10-01",
   // an outside app's own address is fetched as the internet sees it, never as something inside this account
   "compatibility_flags": ["global_fetch_strictly_public"],
-  "observability": { "enabled": true },
+  // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "workers_dev": false, "preview_urls": false,
   "routes": [
     { "pattern": "2.inflite.ai", "custom_domain": true }
@@ -35,11 +36,11 @@
   "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
 
-  // Staging: its own of everything, and nothing of the live site's. There's no first generation in it.
+  // Staging: its own of everything, and nothing of the live site's. What stands in for the first generation is tools/older, which is sent before these are.
   "env": { "next": {
     "name": "inflite2-next-web", "workers_dev": false, "preview_urls": false,
     "routes": [{ "pattern": "2-next.inflite.ai", "custom_domain": true }],
-    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }],
+    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
     "kv_namespaces": [{ "binding": "OAUTH_KV" }],
     "ratelimits": [
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },

@@ -5,7 +5,8 @@ import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/ser
 import type { Ctx, Env } from './env.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
-import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, restore, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { putBack } from './bin.ts';
+import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -79,7 +80,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   // (whoever has it now keeps it: whose it is may have passed on since)
   let done;
   if (e.did === 'made') done = await erase(c, now, why, e.id);
-  else if (e.did === 'removed') done = await restore(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
+  else if (e.did === 'removed') done = await putBack(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
   else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
   else done = await write(c, now, { ...before!, owner: now.owner, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
   await db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now).run();

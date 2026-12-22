@@ -214,12 +214,12 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false };
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list' };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */
   function changed(kind: Kind) {
     due.add(kind); if (soon) return; soon = true; const mine = life;
-    later(() => { soon = false; if (mine !== life) return; const kinds = [...due]; due.clear(); void (async () => { if (kinds.includes('items')) await pull(); if (kinds.includes('account')) void check(); await refresh((n, s) => kinds.some((k) => about[k](n, s))); })(); }, 60);
+    later(() => { soon = false; if (mine !== life) return; const kinds = [...due]; due.clear(); void (async () => { if (kinds.includes('items')) await pull(); if (kinds.includes('account')) void check(); await refresh((n, s) => kinds.some((k) => about[k]?.(n, s))); })(); }, 60);
   }
   function heard(n: LiveNote) { for (const f of hearers) f(n); if (n.t === 'changed') changed(n.kind); else if (n.t === 'signed-out') void check(); }
   /** Back after being away, asleep or offline: anything may have changed. */

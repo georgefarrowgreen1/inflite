@@ -2,7 +2,7 @@
 import type { Item } from '@inflite/contract';
 import { patched, type Patch } from '../src/apply.ts'; import { CallFailed, type Call } from '../src/call.ts'; import { memoryDb, type Db } from '../src/db.ts'; import { store, type Me, type StoreDeps, type TabNote } from '../src/store.ts';
 type Any = Record<string, never> & { params?: { id: string }; query?: { since?: string; version?: number }; body?: unknown; key?: string };
-export const person = (account = 'acc_ada', name = 'Ada'): Me => ({ account, name, role: 'member', email: null, zone: 'Europe/London', home: null, theme: 'auto', morning: null, pinned: [], has: { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: false }, fresh: true, created: '2026-12-01T09:00:00.000Z' });
+export const person = (account = 'acc_ada', name = 'Ada'): Me => ({ account, name, role: 'member', email: null, zone: 'Europe/London', home: null, theme: 'auto', morning: null, pinned: [], units: null, quiet: null, off: [], ride: null, setup: { shut: false }, emailProved: false, has: { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: false }, fresh: true, created: '2026-12-01T09:00:00.000Z' });
 export function core() {
   const items = new Map<string, Item & { seq: number }>(), gone: { id: string; seq: number }[] = [], journal = new Map<string, { id: string; before: Item | null; after: Item | null; undone?: boolean }>(), once = new Map<string, { hash: string; answer: unknown }>();
   let seq = 0, tick = 0; const log: { name: string; key?: string; body: unknown }[] = [];

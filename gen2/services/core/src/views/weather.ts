@@ -2,7 +2,7 @@
 // a few kilometres), so that a day, an item, a rule and the weather screen all tell one story. The first generation has no
 // forecast route of its own; what it does have, and is asked for, is the official warnings and a person's saved places.
 import { Refused, type Actor, type AnswerOf, type ItemData } from '@inflite/contract';
-import { gen1Json, iso, type Context } from '@inflite/server';
+import { gen1Json, iso, notYet, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { cap, deg } from './say.ts';
@@ -247,6 +247,7 @@ async function find(env: Env, q: string, now: number): Promise<AnswerOf<'weather
 }
 
 export const weatherViews = {
+  'weather.warnings': notYet,
   'weather.get': async (c: Context<'weather.get', Env>) => {
     const now = +c.now, q = c.query; let spot: Spot | null = null;
     if ((q.lat === undefined) !== (q.lon === undefined)) throw new Refused('bad_request', 'A place needs both a latitude and a longitude.', { field: 'lat' });
@@ -261,7 +262,7 @@ export const weatherViews = {
     if (!spot) throw new Refused('cannot', 'Choose a place to see its weather.', { field: 'place' });
     const [f, w, sure, breathe, shore] = await Promise.all([forecast(c.env, spot, now).then((x) => atNow(x, now)), warnings(c.env, spot, now), beside(c, models(c.env, spot, now)), beside(c, air(c.env, spot, now)), beside(c, sea(c.env, spot, now))]);
     const today = dayAt(f.zone, now), ahead = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), rest = ahead.filter((h, i) => dayAt(f.zone, Date.parse(h.at)) === today || i < 6);
-    return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(rest, false, q, f.soon), why: why(f), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + QUARTER > now).slice(0, 16),
+    return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(rest, false, { temp: q.temp ?? c.actor?.units?.temp ?? METRIC.temp, speed: q.speed ?? c.actor?.units?.speed ?? METRIC.speed }, f.soon), why: why(f), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + QUARTER > now).slice(0, 16),
       days: f.days.filter((d) => d.date >= today).map((d) => sure?.[d.date] ? { ...d, sure: sure[d.date] } : d), air: breathe ?? null, sea: shore ?? null, missing: ([['models', sure], ['air', breathe], ['sea', shore]] as const).flatMap(([k, v]) => v === undefined ? [k] : []), ...w, updated: iso(f.updated), credit: CREDIT };
   },
   'weather.places': async (c: Context<'weather.places', Env>) => {

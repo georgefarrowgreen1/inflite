@@ -85,8 +85,8 @@ export const recover = {
     // (what's said back is the same whoever that is, and if it's nobody. Each of them is told a few times at most, however often it's
     //  asked, and only what could be for them counts towards that)
     const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x', 'h', false))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND ${couldBe('x', 'k', false)})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();
-    for (const h of results) if (h.asked <= TOLD) c.tell({ account: h.whose, title: `Someone says they’re ${h.name}, and is locked out`, body: 'Call them before you help. They’ll have two words to read to you.', url: '/settings/access', tag: `help-${id}` });
-    for (const [a, h] of new Map(results.map((h) => [h.id, h]))) if (h.many <= TOLD) c.tell({ account: a, title: 'Someone’s asking to get back into your account', body: 'They’ve asked the people you trust. If it isn’t you, tell those people not to help.', url: '/settings/access', tag: `help-${id}` });
+    for (const h of results) if (h.asked <= TOLD) c.tell({ account: h.whose, title: `Someone says they’re ${h.name}, and is locked out`, body: 'Call them before you help. They’ll have two words to read to you.', url: '/settings/access', tag: `help-${id}`, kind: 'account' });
+    for (const [a, h] of new Map(results.map((h) => [h.id, h]))) if (h.many <= TOLD) c.tell({ account: a, title: 'Someone’s asking to get back into your account', body: 'They’ve asked the people you trust. If it isn’t you, tell those people not to help.', url: '/settings/access', tag: `help-${id}`, kind: 'account' });
     return { id, secret: s, expires: iso(expires) };
   },
   async 'recover.wait'(c: C<'recover.wait'>): Promise<{ state: 'waiting' | 'answered' | 'held' | 'ready' | 'refused' | 'expired'; part?: string; by?: string; from?: string; expires?: string; whose?: { account: string; name: string; email: string | null; joined: string }; wrap?: WrapOut; sealed?: Awaited<ReturnType<typeof lockedOf>>['sealed'] }> {
@@ -141,7 +141,7 @@ export const recover = {
       db.prepare("UPDATE recoveries SET state = 'refused' WHERE account = ? AND helper = ? AND state = 'answered' AND id <> ?").bind(a.account, me, r.id),
       from > now && notice(db, a.account, 'In an hour, someone can get into your account', `${helper.name} is letting them in as you. ${stop}`, { at: from - HOUR, tag: `held-${r.id}`, recovery: r.id }),
     ])) throw new Refused('not_found', NOT_ASKING);
-    if (from > now) { c.tell({ account: a.account, title: `${helper.name} is letting someone in as you`, body: `They can get into your account from ${when}. ${stop}`, url: '/settings/access', tag: `held-${r.id}` }); c.touch(a.account, 'account'); }
+    if (from > now) { c.tell({ account: a.account, title: `${helper.name} is letting someone in as you`, body: `They can get into your account from ${when}. ${stop}`, url: '/settings/access', tag: `held-${r.id}`, kind: 'account' }); c.touch(a.account, 'account'); }
     else warn(c, a.account, `${helper.name} is letting you back in`, 'If you aren’t locked out, open this now and choose This wasn’t me.');
     return { from: from > now ? iso(from) : null };
   },

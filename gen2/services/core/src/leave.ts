@@ -23,6 +23,12 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
   ]);
 }
+/** What came with 2.1: where things live now, the files as they were, what's kept at the top, and what's wanted from Weather. */
+async function more(all: <T>(sql: string) => Promise<T[]>) {
+  const [homes, versions, pins, photo, wants] = await Promise.all([all('SELECT part, at, back FROM homes WHERE account = ?1'), all("SELECT v.item, v.id, v.at, s.size, s.mime FROM versions v JOIN items i ON i.id = v.item LEFT JOIN stored s ON s.key = v.key WHERE i.owner = ?1 AND i.space = ?1 AND i.deleted IS NULL ORDER BY v.at"),
+    all('SELECT item, at FROM pins WHERE account = ?1'), all('SELECT at, size FROM photos WHERE account = ?1 AND key IS NOT NULL'), all<{ data: string }>('SELECT data FROM weather_choices WHERE account = ?1')]);
+  return { homes, versions, pins, photo: photo[0] ?? null, weather: { choices: wants[0] ? JSON.parse(wants[0].data) as unknown : null } };
+}
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
     const db = c.env.DB, a = c.actor, me = a.account, all = async <T>(sql: string) => (await db.prepare(sql).bind(me).all<T>()).results;
@@ -33,6 +39,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
+      ...await more(all),
     };
   },
   async 'core.remove'(c) {
@@ -40,7 +47,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
     const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
     const { results: files } = await db.prepare("SELECT json_extract(data, '$.file') AS file FROM items WHERE space = ?1 AND type = 'document' AND json_extract(data, '$.file') IS NOT NULL").bind(me).all<{ file: string }>(), { results: uploads } = await db.prepare('SELECT id, key, upload FROM uploads WHERE account = ?1').bind(me).all<{ id: string; key: string; upload: string }>();
-    await unstore(c.env, files.map((f) => f.file)); for (const u of uploads) await drop(c.env, u);
+    const photo = await db.prepare('SELECT key FROM photos WHERE account = ?1 AND key IS NOT NULL').bind(me).first<string>('key'); await unstore(c.env, [...files.map((f) => f.file), ...photo ? [photo] : []]); for (const u of uploads) await drop(c.env, u);
     await together(db, [
       db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
@@ -48,7 +55,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
       db.prepare(`UPDATE items SET data = replace(replace(replace(data, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '') WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
-      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'photos', 'crossings', 'carried', 'stored', 'weather_choices', 'weather_told'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me),
     ]);
     return { ok: true };

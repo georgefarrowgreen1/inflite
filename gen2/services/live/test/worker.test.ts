@@ -1,5 +1,5 @@
 // The Worker itself, on real workerd: real sockets, a real alarm and queue, and an object that has been put away.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import type { Actor, Call, LiveNote, Reply, RouteName } from '@inflite/contract'; import { newId, rawCall } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)), date = '2026-10-01', ada = testActor({ account: 'acc_ada' }), tom = testActor({ account: 'acc_tom', access: 'ses_tom' });
 const CONNECTORS = `export const connectors = [{ id: 'link', name: 'Link', kind: 'calendar', gives: 'Events', hosts: ['*'], reads: ['event'], signIn: { how: 'fields', fields: [{ id: 'url', label: 'Link', type: 'url' }] }, every: 30,
@@ -18,9 +18,9 @@ before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, workers: [
     { name: 'front', modules: true, script: FRONT, compatibilityDate: date, serviceBindings: { LIVE: 'live', AROUND: 'around' } },
     { name: 'around', modules: true, script: AROUND, compatibilityDate: date },
-    { name: 'live', modules: true, script: out.outputFiles[0]!.text, compatibilityDate: date, bindings: { KEEP_KEY: 'k'.repeat(40), ORIGIN: 'https://2.inflite.ai' }, d1Databases: { DB: 'live' }, serviceBindings: { CORE: 'around', IDENTITY: 'around', MAIL: 'around' }, durableObjects: { ACCOUNT: { className: 'Account', useSQLite: true } }, queueProducers: { JOBS: 'jobs' }, queueConsumers: { jobs: { maxBatchTimeout: 0 } }, outboundService: web as never },
+    { name: 'live', modules: true, script: out.outputFiles[0]!.text, compatibilityDate: date, bindings: { KEEP_KEY: 'k'.repeat(40), ORIGIN: 'https://2.inflite.ai' }, d1Databases: { DB: 'live' }, serviceBindings: { CORE: 'around', IDENTITY: 'around', MAIL: 'around' }, durableObjects: { ACCOUNT: { className: 'Account', useSQLite: true } }, queueProducers: { JOBS: 'jobs', DEAD: 'jobs-dead' }, queueConsumers: { jobs: { maxBatchTimeout: 0 }, 'jobs-dead': { maxBatchTimeout: 0 } }, outboundService: web as never },
   ] }));
-  url = await mf.ready; const db = await mf.getD1Database('DB', 'live'); for (const s of readFileSync(at('../migrations/0001_live.sql'), 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
+  url = await mf.ready; const db = await mf.getD1Database('DB', 'live'); for (const f of readdirSync(at('../migrations')).sort()) for (const s of readFileSync(at(`../migrations/${f}`), 'utf8').replace(/--.*$/gm, '').split(';')) if (s.trim()) await db.prepare(s).run();
 });
 after(() => mf?.dispose());
 const callOf = (actor: Actor | null, route: string, o: object = {}) => ({ route, actor, params: {}, query: {}, request: newId('req'), origin: 'https://2.inflite.ai', ...o }) as unknown as Call;
@@ -48,4 +48,8 @@ test('a connection signs in, syncs by its own alarm, tells the stream, and ends'
 test('a notification goes by the queue to the push service, signed', async () => {
   const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair, b = (x: ArrayBuffer) => Buffer.from(x).toString('base64url'); await call(tom, 'push.on', { body: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: b(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer), auth: b(crypto.getRandomValues(new Uint8Array(16)).buffer) }, device: 'Phone' } });
   await call(sys(tom), 'live.tell', { body: { touched: [], tell: [{ account: 'acc_tom', title: 'Hi', url: '/' }] } }); for (let i = 0; i < 60 && !pushed.length; i++) await new Promise((f) => setTimeout(f, 50)); assert.match(pushed[0]!, /^vapid t=/); await call(sys(tom), 'live.remove'); assert.deepEqual(await call(tom, 'connections.list').then((x) => (x as { connections: { state: string }[] }).connections.map((c) => c.state)), ['off']);
+});
+test('what the queue gave up on is written down, and not tried again by itself', async () => {
+  const q = await mf.getQueueProducer<unknown>('DEAD', 'live'), db = await mf.getD1Database('DB', 'live'), before = pushed.length; await q.send({ do: 'push', account: 'acc_ada', note: { title: 'Hi', url: '/', kind: 'mail' }, at: Date.now() }); await q.send({ do: 'hooks', account: 'acc_ada' });
+  let rows: unknown[] = []; for (let i = 0; i < 60 && !rows.length; i++) { await new Promise((f) => setTimeout(f, 50)); rows = (await db.prepare('SELECT what FROM given_up').all()).results; } assert.deepEqual(rows, [{ what: 'Telling someone’s webhooks what changed' }]); assert.equal(pushed.length, before);
 });

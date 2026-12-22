@@ -1,7 +1,7 @@
 // What InFlite may do by itself. Each rule does it, suggests it, or keeps quiet; whatever one does is in the journal with
 // its reason and an Undo, and nothing is done to the same thing twice.
 import { Refused, type Actor } from '@inflite/contract';
-import { gen1Json, iso, isoOr, ms, tidyOnce, type Handlers } from '@inflite/server';
+import { gen1Json, iso, isoOr, ms, notYet, tidyOnce, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from './env.ts';
 import { whereOf } from './items.ts';
 import { suggest } from './plans.ts';
@@ -66,7 +66,7 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
     // (the next one that needs a dry time doesn't take this one's)
     held.push([to, to + ends - starts]);
     const time = timeAt(zone, to), title = `Moved from ${timeAt(zone, starts)}`, text = `${/ from /.test(wet.say) ? wet.say : `${cap(wet.say.replace(/^Expect /, ''))} at ${timeAt(zone, starts)}`}.`;
-    if (mode === 'do') { const { row } = await change(c, r.id, { version: r.version, starts: iso(to), ...(r.ends === null ? {} : { ends: iso(to + ends - starts) }) }, { by: 'rule', who: 'Ride weather', title, text, say: `Moved “${r.title}” to ${time}, out of the rain` }); Object.assign(r, { starts: row.starts, ends: row.ends, version: row.version }); out.did++; c.tell({ account: c.actor.account, title: `${r.title} is now at ${time}`, body: `${text} Undo it from your day.`, url: `/item/${r.id}`, tag: `item-${r.id}` }); }
+    if (mode === 'do') { const { row } = await change(c, r.id, { version: r.version, starts: iso(to), ...(r.ends === null ? {} : { ends: iso(to + ends - starts) }) }, { by: 'rule', who: 'Ride weather', title, text, say: `Moved “${r.title}” to ${time}, out of the rain` }); Object.assign(r, { starts: row.starts, ends: row.ends, version: row.version }); out.did++; c.tell({ account: c.actor.account, title: `${r.title} is now at ${time}`, body: `${text} Undo it from your day.`, url: `/item/${r.id}`, tag: `item-${r.id}`, kind: 'fitness' }); }
     else if (await suggest(c, `ride-weather:${r.id}:${dayAt(zone, starts)}`, `Move “${r.title}” to ${time}`.slice(0, 200), [{ id: 's1', do: 'move-session', say: `Move it to ${time}. ${text}`, target: r.id, args: { starts: iso(to), version: r.version } }])) out.suggested++;
   }
   return out;
@@ -102,7 +102,8 @@ async function birthdays(a: Around, mode: Mode): Promise<Ran> {
 }
 const RUN: Partial<Record<RuleId, (a: Around, mode: Mode) => Promise<Ran>>> = { 'ride-weather': rides, leave: setOff, birthdays };
 
-export const rules: Pick<Core, 'rules.list' | 'rules.set' | 'rules.run'> = {
+export const rules: Pick<Core, 'rules.list' | 'rules.set' | 'rules.run' | 'rules.move'> = {
+  'rules.move': notYet,
   async 'rules.list'(c) { const now = await chosen(c.env.DB, c.actor); return { rules: ids.map((id) => shown(id, now.get(id)!)) }; },
   async 'rules.set'(c) {
     const id = c.params.id as RuleId, { mode } = c.body; if (!Object.hasOwn(RULES, id)) throw new Refused('not_found', 'There’s no rule like that.');

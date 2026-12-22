@@ -11,11 +11,13 @@ export const imports = {
   'packages/crypto': ['@inflite/contract', '@noble/hashes/', 'type zod'],
   'packages/client': ['@inflite/contract', '@preact/signals'],
   'packages/ui': ['preact', 'preact/', '@preact/signals'],
+  // (the rain map, moved from the first generation as it was. Only what reads one point of the radar is anyone else's: core's, by name)
+  'packages/radar': [],
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
   'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/crypto', '@inflite/crypto/', 'type zod'],
-  'services/core': all, 'services/mail': all, 'services/routes': all,
+  'services/core': [...all, '@inflite/radar/point.ts'], 'services/mail': all, 'services/routes': all,
   'services/live': [...all, '@inflite/connectors', 'cloudflare:sockets'],
 };
 /** The services each one may be bound to: ours by name, and the first generation's by the Worker's. */
@@ -23,6 +25,8 @@ export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'inflite-apps'], live: ['core', 'mail', 'identity', 'inflite-apps'],
   identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: ['inflite-routing'],
 };
+/** On staging, one Worker of ours stands in for the first generation (tools/older), bound as what it stands in for. */
+const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email' };
 /** Outside this folder, one thing: Mail reads messages with the first generation's own readers, so that both find the same things in them. */
 const SHARED = { 'services/mail': 'email/src/' };
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
@@ -50,7 +54,7 @@ const named = (c) => [...(c.d1_databases ?? []).flatMap((x) => [x.database_name,
 const bound = (c) => [...['d1_databases', 'r2_buckets', 'kv_namespaces', 'services', 'analytics_engine_datasets'].flatMap((k) => c[k] ?? []).map((x) => x.binding), ...(c.ratelimits ?? []).map((x) => x.name), ...(c.send_email ?? []).map((x) => x.name), ...(c.queues?.producers ?? []).map((x) => x.binding), ...(c.durable_objects?.bindings ?? []).map((x) => x.name), ...Object.keys(c.vars ?? {})];
 const PRIVATE = /KEY|SECRET|TOKEN|PASSWORD|GEN1$/;
 
-/** The six wrangler.jsonc files, as { web: { text, src } }: `src` is all of that service's code, to see that what it's given is what it uses. */
+/** Each service's wrangler.jsonc, as { web: { text, src } }: `src` is all of that service's code, to see that what it's given is what it uses. */
 export function lintBindings(services) {
   const found = [], live = new Set();
   const parsed = Object.fromEntries(Object.entries(services).map(([n, s]) => [n, jsonc(s.text)]));
@@ -59,15 +63,18 @@ export function lintBindings(services) {
   for (const n of Object.keys(calls)) if (!parsed[n]) found.push(`services/${n}: has no wrangler.jsonc`);
   for (const [n, c] of Object.entries(parsed)) {
     const say = (why) => found.push(`services/${n}/wrangler.jsonc: ${why}`), next = c.env?.next;
-    if (!calls[n]) { say('isn’t one of the six'); continue; }
+    if (!calls[n]) { say('isn’t in the list of services: add it to `calls`'); continue; }
     if (!next) { say('has no staging (env.next)'); continue; }
     for (const other of Object.keys(c.env)) if (other !== 'next') say(`has an environment nothing here knows of: ${other}`);
     for (const [where, e, own] of [['live', c, 'inflite2-'], ['staging', next, 'inflite2-next-']]) {
       if (e.name !== own + n) say(`${where} is named ${e.name}, and should be ${own}${n}`);
       if (e.workers_dev !== false || e.preview_urls !== false) say(`${where} has an address of Cloudflare's: set workers_dev and preview_urls to false`);
       if (n !== 'web' && (e.routes?.length || e.route)) say(`${where} has an address: only web may`);
+      // (Cloudflare writes down each request with its whole address, and an invitation's code can be in one)
+      if ((e.observability ?? c.observability)?.logs?.invocation_logs !== false) say(`${where} keeps every address that’s asked for: set observability.logs.invocation_logs to false`);
       if (e.compatibility_date && e.compatibility_date !== parsed.web?.compatibility_date) say('has another compatibility date than web');
       for (const s of e.services ?? []) {
+        if (where === 'staging' && s.service === STANDIN && calls[n].some((x) => Object.values(AS).includes(x))) { if (!calls[n].includes(AS[s.binding])) say(`${STANDIN} stands in for the first generation, so it’s bound as ${Object.keys(AS).find((k) => calls[n].includes(AS[k]))}`); continue; }
         const ours = s.service.startsWith(own) ? s.service.slice(own.length) : null;
         if (where === 'staging' && !ours) say(`staging may not call ${s.service}: it's live`);
         else if (!calls[n].includes(ours ?? s.service)) say(`${n} may not call ${s.service}`);
@@ -85,7 +92,7 @@ export function lintBindings(services) {
 }
 
 if (import.meta.main) {
-  const sources = files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`)], /\.tsx?$/), given = {};
+  const sources = files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`)], /\.tsx?$/), given = {};
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
   report('Walls', [...lintImports(sources), ...lintBindings(given)]);
 }

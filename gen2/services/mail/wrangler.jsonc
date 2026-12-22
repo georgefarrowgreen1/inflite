@@ -4,7 +4,8 @@
   "name": "inflite2-mail",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
-  "observability": { "enabled": true },
+  // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // No address of its own: only the services bound to it can reach it.
   "workers_dev": false, "preview_urls": false,
   "d1_databases": [{ "binding": "DB", "database_name": "inflite2-mail", "migrations_dir": "migrations" }],
@@ -13,7 +14,7 @@
   "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-jobs" }] },
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
-  "vars": { "MAIL_DOMAIN": "me.inflite.ai" },
+  "vars": { "MAIL_DOMAIN": "me.inflite.ai", "ORIGIN": "https://2.inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 
@@ -23,7 +24,8 @@
     "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-next-mail" }],
     "send_email": [{ "name": "EMAIL" }],
     "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-next-jobs" }] },
-    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai" },
+    "services": [{ "binding": "GEN1MAIL", "service": "inflite2-next-gen1" }],
+    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

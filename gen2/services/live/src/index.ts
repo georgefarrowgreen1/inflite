@@ -6,6 +6,7 @@ import { service } from '@inflite/server/service.ts';
 import { Account as Inside } from './account.ts';
 import { handlers } from './handlers.ts';
 import { work } from './jobs.ts';
+import { buried } from './running.ts';
 import { lookup } from './safe.ts';
 import type { Deps, Env, Job, Op, Said } from './types.ts';
 
@@ -20,7 +21,7 @@ const deps: Deps = {
 };
 
 export default class Live extends service('live', handlers(deps)) {
-  override queue(batch: MessageBatch<unknown>) { return work(batch as MessageBatch<Job>, this.env, deps); }
+  override queue(batch: MessageBatch<unknown>) { const b = batch as MessageBatch<Job>; return batch.queue.endsWith('-dead') ? buried(b, this.env, deps) : work(b, this.env, deps); }
 }
 export class Account extends DurableObject<Env> {
   private me: Inside;

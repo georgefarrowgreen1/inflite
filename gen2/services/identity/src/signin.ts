@@ -1,6 +1,6 @@
 // The ways in: an invitation, a passkey, the first generation's own sign-in, and a phone that's already in.
 import { Refused } from '@inflite/contract';
-import { b64u, hashText, iso, newId, same, secret } from '@inflite/server';
+import { b64u, hashText, iso, newId, notYet, same, secret } from '@inflite/server';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
@@ -31,6 +31,7 @@ async function openInvite(c: Any, code: string) {
   if (!i || i.from_gone) throw new Refused('not_found', NO_INVITE); return i;
 }
 export const invites = {
+  'invite.accept': notYet,
   async 'invite.look'(c: C<'invite.look'>) {
     const i = await openInvite(c, c.params.code);
     return { from: i.from_name ?? 'InFlite', space: i.space ? { name: i.space_name ?? 'A shared space', kind: i.space_kind ?? 'group' } : null, role: i.role, expires: iso(i.expires) };
@@ -89,7 +90,7 @@ export const join = {
     c.cookie(made.cookie);
     // (Chat between the generations needs an account there too. If it can't be made now it's made later, and joining doesn't wait on it)
     if (gen1) await checkGen1(c.env, a, { now: true, proved: true });
-    if (i.by) { c.tell({ account: i.by, title: `${d.name} joined InFlite`, body: 'They used your invitation.', url: '/people', tag: 'joined' }); c.touch(i.by, 'account'); }
+    if (i.by) { c.tell({ account: i.by, title: `${d.name} joined InFlite`, body: 'They used your invitation.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
     return { me: await meOf(c.env, await accountOf(db, a), true), ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}) };
   },
 };
@@ -134,6 +135,7 @@ export const signin = {
     await readyGen1(c, a, { proved: true });
     return enter(c, a, { device: c.body.device, proved: true, passkey: key.id, say: 'Signed in with a passkey' }, used);
   },
+  'signin.gen1.look': notYet,
   /** The front door reads the first generation's cookie and hands it over as `gen1`: it's used once, here, and not kept. */
   async 'signin.gen1'(c: C<'signin.gen1'>) {
     const cookie = c.headers.gen1 ?? '', not = () => new Refused('signed_out', 'You’re not signed in to InFlite on this device.'); if (!connected(c.env)) throw new Refused('source_down', 'Your InFlite account can’t be reached from here yet.');

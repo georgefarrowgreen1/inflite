@@ -77,13 +77,21 @@ Take back an invitation. `invite.cancel`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### POST /v2/invites/accept
+
+Use an invitation with the account you have. `invite.accept`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ code: string }`
+- Answer: `{ space: { name: string, kind: string } | null, already: boolean, enter?: { space: "me" | string, role: "edit" | "view", by: string } }`
+
 ### POST /v2/join/start
 
 Begin joining: passkey options. `join.start`
 
 - Who: anyone. At most 10 a minute
 - Sent in the body: `{ invite: string, name: string }`
-- Answer: `{ ceremony: string, options: { [name]: anything } }`
+- Answer: `{ ceremony: string, options: { [name]: anything }, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
 
 ### POST /v2/join/finish
 
@@ -116,6 +124,13 @@ Carry on with the InFlite account you’re already signed in to. `signin.gen1`
 - Who: anyone. At most 30 a minute
 - Sent in the body: `{ device: string, zone: string }`
 - Answer: `{ me: Me, wraps: Wrap[], sealed: Sealed[], first: boolean }`
+
+### POST /v2/signin/current/look
+
+Whose InFlite account this browser is already signed in to. Nobody is signed in by it. `signin.gen1.look`
+
+- Who: anyone. At most 30 a minute
+- Answer: `{ name: string | null, known: boolean, same: boolean, at: string | null }`
 
 ### POST /v2/signin/qr
 
@@ -174,10 +189,10 @@ You. `me.get`
 
 ### PATCH /v2/me
 
-Change your name, home, look or morning summary. `me.change`
+Change your name, home, look, units or what you’re told. `me.change`
 
 - Who: signed in
-- Sent in the body: `{ name?: string, zone?: string, home?: { label: string, lat: number, lon: number } | null, theme?: "auto" | "light" | "dark", morning?: string | null, pinned?: string[] }`
+- Sent in the body: `{ name?: string, zone?: string, home?: { label: string, lat: number, lon: number } | null, theme?: "auto" | "light" | "dark", morning?: string | null, pinned?: string[], units?: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet?: string | null, off?: ("weather" | "mail" | "chat" | "money" | "fitness" | "space")[], ride?: "all" | "apps" | "none" | null, setup?: { shut: boolean } }`
 - Answer: `Me`
 
 ### GET /v2/me/export
@@ -189,11 +204,57 @@ Everything InFlite holds about you. `me.export`
 
 ### DELETE /v2/me
 
-Delete your account and everything in it. `me.delete`
+Delete your account and everything in it, in fourteen days or now. `me.delete`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 3 a minute
-- Sent in the body: `{ sure: "delete my account" }`
+- Sent in the body: `{ sure: "delete my account", now?: true }`
+- Answer: `{ ok: true, leaves: string | null, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+
+### POST /v2/me/keep
+
+Keep the account you asked to delete. `me.keep`
+
+- Who: signed in. At most 10 a minute
+- Answer: `Me`
+
+### POST /v2/me/email
+
+Use another email address: a code is sent to it. `email.change`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
+- Sent in the body: `{ email: string }`
+- Answer: `{ to: string, expires: string, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+
+### POST /v2/me/email/confirm
+
+The code that was sent there. `email.confirm`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ code: string }`
+- Answer: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean, post?: { to: string, kind: "email-code" | "email-changed" | "invited" | "leaving" | "leaving-soon" | "left" | "security" | "running", values: { [name]: string } } }`
+
+### DELETE /v2/me/email
+
+Keep the address you have. `email.cancel`
+
+- Who: signed in
 - Answer: `{ ok: true }`
+
+### POST /v2/undo-email
+
+Put an old address back, with the link that was sent to it. `email.undo`
+
+- Who: anyone. At most 10 a minute
+- Sent in the body: `{ code: string }`
+- Answer: `{ email: string | null }`
+
+### POST /v2/reports
+
+Tell whoever runs InFlite about a problem, or a person. `report.make`
+
+- Who: signed in. At most 5 a minute
+- Sent in the body: `{ kind: "problem" | "crash" | "person", words: string, about?: string, page?: string, version?: string, detail?: string }`
+- Answer: `{ code: string }`
 
 ### POST /v2/passkeys/start
 
@@ -384,6 +445,31 @@ A personal token, for your own tools. `token.make`
 - Sent in the body: `{ name: string, scopes: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], days?: whole number, here?: boolean }`
 - Answer: `{ id: string, token: string, expires: string }`
 
+### POST /v2/owner/older
+
+Those older accounts really have gone. `older.agree`
+
+- Who: InFlite’s owner
+- Sent in the body: `{ n: whole number }`
+- Answer: `{ ok: true }`
+
+### GET /v2/owner/reports
+
+What people have reported. `report.list`
+
+- Who: InFlite’s owner
+- Sent in the query: `{ state?: "open" | "closed" }`
+- Answer: `{ reports: ({ id: string, code: string, kind: string, by?: { account: string, name: string }, about?: { account: string, name: string }, words: string, page?: string, version?: string, device?: string, detail?: string, state: "open" | "closed", answer?: string, at: string })[] }`
+
+### POST /v2/owner/reports/{id}/close
+
+Done with a report, with an answer if there is one. `report.close`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ answer?: string }`
+- Answer: `{ ok: true }`
+
 ## The day, items, people, the library, spaces, rules and plans
 
 ### GET /v2/day
@@ -435,8 +521,17 @@ Remove one. `items.remove`
 
 - Who: signed in, or `items:write`
 - Sent in the address: `{ id: string }`
-- Sent in the query: `{ version: whole number }`
-- Answer: `{ journal: string }`
+- Sent in the query: `{ version: whole number, all?: "0" | "1" }`
+- Answer: `{ journal: string, count: whole number }`
+
+### PUT /v2/items/{id}/pin
+
+Keep it at the top of your Library, or don’t. `items.pin`
+
+- Who: signed in, or `items:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ on: boolean }`
+- Answer: `{ ok: true }`
 
 ### POST /v2/items/{id}/vote
 
@@ -496,7 +591,7 @@ What you keep. `library.get`
 
 - Who: signed in, or `items:read`
 - Sent in the query: `{ kind?: "all" | "note" | "list" | "file" | "trip" | "route", folder?: string, space?: "me" | string, cursor?: string, limit?: whole number }`
-- Answer: `{ items: Brief[], next: string | null }`
+- Answer: `{ items: Brief[], next: string | null, pinned: Brief[] }`
 
 ### GET /v2/search
 
@@ -512,7 +607,7 @@ Find anything that isn’t sealed. `search`
 Begin a file of any size up to 5 GB. `file.start`
 
 - Who: signed in, not a guest, or `items:write`
-- Sent in the body: `{ name: string, size: whole number, mime: string, space?: "me" | string, folder?: string }`
+- Sent in the body: `{ name: string, size: whole number, mime: string, space?: "me" | string, folder?: string, replaces?: string }`
 - Answer: `{ upload: string, part: whole number, parts: whole number }`
 
 ### PUT /v2/files/{id}/parts/{n}
@@ -539,6 +634,109 @@ The file itself. `file.get`
 
 - Who: signed in, or `items:read`
 - Sent in the address: `{ id: string }`
+- Answer: bytes
+
+### GET /v2/files/{id}/versions
+
+A file as it is, and as it was before, newest first. `file.versions`
+
+- Who: signed in, or `items:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ now: { id: string, name: string, size: whole number, mime: string, made: string, who?: string }, versions: { id: string, name: string, size: whole number, mime: string, made: string, who?: string }[] }`
+
+### GET /v2/files/{id}/versions/{version}
+
+An earlier version itself. `file.version`
+
+- Who: signed in, or `items:read`
+- Sent in the address: `{ id: string, version: string }`
+- Answer: bytes
+
+### POST /v2/files/{id}/versions/{version}/restore
+
+Put an earlier version back. What it is now becomes one. `file.back`
+
+- Who: signed in, or `items:write`
+- Sent in the address: `{ id: string, version: string }`
+- Answer: `{ item: Item, journal: string }`
+
+### POST /v2/files/{id}/copy
+
+Copy a file, or a folder and what’s in it. `file.copy`
+
+- Who: signed in, not a guest, or `items:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ space?: "me" | string, folder?: string | null, name?: string }`
+- Answer: `{ item: Item, journal: string, count: whole number }`
+
+### GET /v2/room
+
+How much room your files take, and what takes most. `files.room`
+
+- Who: signed in, or `items:read`
+- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[] }`
+
+### GET /v2/bin
+
+What’s been removed and can be put back, newest first. `bin.list`
+
+- Who: signed in, or `items:read`
+- Sent in the query: `{ cursor?: string, limit?: whole number }`
+- Answer: `{ items: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, removed: string, goes: string, who?: string, inside: whole number, mine: boolean })[], next: string | null }`
+
+### POST /v2/bin/{id}/restore
+
+Put it back, and for a folder what went with it. `bin.restore`
+
+- Who: signed in, or `items:write`
+- Sent in the address: `{ id: string }`
+- Answer: `{ item: Item, count: whole number, folder: boolean }`
+
+### DELETE /v2/bin/{id}
+
+Remove it for good. `bin.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ count: whole number }`
+
+### POST /v2/bin/empty
+
+Remove for good what you added to the Bin before a time. `bin.empty`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ before: string }`
+- Answer: `{ count: whole number }`
+
+### GET /v2/photos
+
+Who has a photo you may see, and which. `photo.list`
+
+- Who: signed in, or `people:read`
+- Answer: `{ photos: { account: string, v: string }[] }`
+
+### PUT /v2/photos/me
+
+Your photo, a JPEG. `photo.put`
+
+- Who: signed in. At most 10 a minute
+- Sent: bytes
+- Answer: `{ v: string }`
+
+### DELETE /v2/photos/me
+
+Take your photo away. `photo.remove`
+
+- Who: signed in
+- Answer: `{ ok: true }`
+
+### GET /v2/photos/{account}
+
+Someone’s photo. `photo.get`
+
+- Who: signed in, or `people:read`
+- Sent in the address: `{ account: string }`
+- Sent in the query: `{ v?: string }`
 - Answer: bytes
 
 ### GET /v2/spaces
@@ -669,7 +867,7 @@ The forecast for a place; signed out too. `weather.get`
 
 - Who: anyone, or `weather:read`. At most 60 a minute
 - Sent in the query: `{ lat?: number, lon?: number, place?: string, label?: string, day?: string, temp?: "c" | "f", speed?: "kmh" | "mph" | "ms" | "kn" }`
-- Answer: `{ place: string, lat: number, lon: number, zone: string, say: string, why?: string, now: { temp: number, feels: number, wind: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string, gust?: number, dir?: number, humidity?: number, dew?: number, pressure?: number, trend?: number, visibility?: number, uv?: number }, hours: Hour[], soon: { at: string, time: string, mm: number, snow?: boolean }[], days: ({ date: string, high: number, low: number, mm: number, chance?: number, wind: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", sunrise?: string, sunset?: string, say: string, gust?: number, dir?: number, uv?: number, sun?: whole number, sure?: { level: "high" | "medium" | "low", models: whole number, wet: whole number, high: anything[] } })[], air: { index: whole number, fine?: number, pollen: { kind: string, level: "low" | "moderate" | "high" | "very high" } | null } | null, sea: { km: whole number, temp?: number, wave?: number, tides: { at: string, high: boolean }[] } | null, missing: ("air" | "sea" | "models")[], warnings: ({ title: string, level: "yellow" | "amber" | "red", from: string, to?: string, text: string, issuer?: string, area?: string, advice?: string, url?: string })[], checked: boolean, covered: boolean, updated: string, credit: string }`
+- Answer: `{ place: string, lat: number, lon: number, zone: string, say: string, why?: string, now: { temp: number, feels: number, wind: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string, gust?: number, dir?: number, humidity?: number, dew?: number, pressure?: number, trend?: number, visibility?: number, uv?: number }, hours: Hour[], soon: { at: string, time: string, mm: number, snow?: boolean }[], days: ({ date: string, high: number, low: number, mm: number, chance?: number, wind: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", sunrise?: string, sunset?: string, say: string, gust?: number, dir?: number, uv?: number, sun?: whole number, sure?: { level: "high" | "medium" | "low", models: whole number, wet: whole number, high: anything[] } })[], air: { index: whole number, fine?: number, pollen: { kind: string, level: "low" | "moderate" | "high" | "very high" } | null } | null, sea: { km: whole number, temp?: number, wave?: number, tides: { at: string, high: boolean }[] } | null, missing: ("air" | "sea" | "models")[], warnings: ({ title: string, level: "yellow" | "amber" | "red", from: string, to?: string, text: string, issuer?: string, area?: string, id?: string, advice?: string, url?: string })[], checked: boolean, covered: boolean, updated: string, credit: string }`
 - Ask’s tool: `weather`
 
 ### GET /v2/weather/saved
@@ -686,6 +884,45 @@ Find a place by name. `weather.find`
 - Who: anyone. At most 60 a minute
 - Sent in the query: `{ q: string }`
 - Answer: `{ places: { label: string, detail?: string, lat: number, lon: number }[] }`
+
+### GET /v2/weather/warnings
+
+Official warnings at a place, with where they cover. `weather.warnings`
+
+- Who: anyone, or `weather:read`. At most 60 a minute
+- Sent in the query: `{ lat: number, lon: number }`
+- Answer: `{ warnings: ({ id: string, title: string, level: "yellow" | "amber" | "red", from: string, to?: string, issuer?: string, url?: string, areas: number[][] })[], checked: boolean, covered: boolean }`
+
+### GET /v2/weather/more
+
+Good times to be out, what’s changed since yesterday, and how it compares with other years. `weather.more`
+
+- Who: anyone, or `weather:read`. At most 30 a minute
+- Sent in the query: `{ lat: number, lon: number, temp?: "c" | "f", speed?: "kmh" | "mph" | "ms" | "kn", rain?: "mm" | "in" }`
+- Answer: `{ best: ({ outing: "run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim", from: string, to: string, how: "great" | "good" | "fair", say: string })[], none: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ({ what: "washing" | "stars" | "sunset", from: string, to?: string, say: string })[], changed: { since: string, say: string, days: { date: string, say: string }[] } | null, normal: { date: string, say: string, high: number, low: number, usual: { low: number, mid: number, high: number }, wet: number, record?: { high: { temp: number, year: whole number }, low: { temp: number, year: whole number } }, from: whole number, to: whole number } | null, missing: ("best" | "changed" | "normal")[] }`
+
+### GET /v2/weather/choices
+
+What you want from Weather. `weather.choices`
+
+- Who: signed in
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+
+### PATCH /v2/weather/choices
+
+Change what you want from Weather. `weather.choose`
+
+- Who: signed in
+- Sent in the body: `{ rain?: ("home" | string)[], warn?: ("home" | string)[], outings?: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also?: ("washing" | "stars" | "sunset")[] }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+
+### POST /v2/weather/notices/bring
+
+Be told of rain and warnings from here, not from the older InFlite. Or leave it as it is. `weather.bring`
+
+- Who: signed in
+- Sent in the body: `{ yes: boolean }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
 
 ### GET /v2/fitness/week
 
@@ -838,7 +1075,7 @@ Connect a service. `connections.start`
 - Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 20 a minute
 - Sent in the address: `{ id: string }`
 - Sent in the body: `{ fields?: { [name]: string } }`
-- Answer: `{ state: "on" | "go", url?: string, key?: string }`
+- Answer: `{ state: "on" | "go", id?: string, url?: string, key?: string }`
 
 ### GET /v2/connections/{id}/back
 
@@ -913,7 +1150,7 @@ Notify this device. `push.on`
 
 - Who: signed in
 - Sent in the body: `{ endpoint: string, keys: { p256dh: string, auth: string }, device: string }`
-- Answer: `{ ok: true }`
+- Answer: `{ ok: true, id: string }`
 
 ### DELETE /v2/push
 
@@ -929,6 +1166,105 @@ The key push subscriptions are made for. `push.key`
 
 - Who: signed in
 - Answer: `{ key: string | null, apple?: boolean }`
+
+### GET /v2/push
+
+The devices InFlite notifies, how each is doing, and what didn’t reach you. `push.list`
+
+- Who: signed in
+- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+
+### POST /v2/push/test
+
+Send one to each of your devices, to see that it comes. `push.test`
+
+- Who: signed in. At most 5 a minute
+- Answer: `{ devices: ({ id: string, name: string, went: "sent" | "refused" | "gone" | "later" })[] }`
+
+### DELETE /v2/push/missed
+
+You’ve seen what you missed. `push.seen`
+
+- Who: signed in
+- Answer: `{ ok: true }`
+
+### GET /v2/push/older
+
+What the older InFlite sends you each morning. `notices.older`
+
+- Who: signed in, not a guest. At most 10 a minute
+- Answer: `{ morning: { at: string, from: "today" | "weather" | "fitness", email: boolean, brought: boolean } | null }`
+
+### POST /v2/push/older/morning
+
+Have your morning summary from here, and not from the older InFlite. `morning.bring`
+
+- Who: signed in, not a guest. At most 10 a minute
+- Answer: `{ at: string }`
+
+### DELETE /v2/push/older/morning
+
+Have it from the older InFlite again. `morning.leave`
+
+- Who: signed in, not a guest. At most 10 a minute
+- Answer: `{ ok: true }`
+
+### GET /v2/moves
+
+What can move here from the older InFlite, and what has. Empty for anyone with nothing to move. `moves.list`
+
+- Who: signed in, not a guest
+- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] })[] }`
+
+### POST /v2/moves/{id}
+
+Move it here. `moves.start`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 10 a minute
+- Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat" }`
+- Sent in the body: `{ quiet?: true, without?: boolean, step?: "copy" | "switch" | "again" | "spare" }`
+- Answer: `{ move: { id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] } }`
+
+### POST /v2/moves/{id}/{part}
+
+What to do with those the older one says have gone. `moves.answer`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", part: string }`
+- Sent in the body: `{ gone: "keep" | "remove" }`
+- Answer: `{ move: { id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] } }`
+
+### DELETE /v2/moves/{id}
+
+Move it back to the older InFlite. `moves.back`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 10 a minute
+- Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat" }`
+- Answer: `{ move: { id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] } }`
+
+### POST /v2/import
+
+Bring in a calendar (.ics) or contacts (.vcf). `import.file`
+
+- Who: signed in, not a guest. At most 10 a minute
+- Sent in the body: `{ name: string, text: string, save?: boolean }`
+- Answer: `{ kind: "event" | "person", found: whole number, skipped: whole number, sample: { title: string, detail: string }[], journal?: string }`
+
+### POST /v2/owner/jobs/{id}/retry
+
+Try something again that was given up on. `owner.retry`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/owner/jobs/{id}
+
+Let it go. `owner.drop`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
 
 ## Routes
 
@@ -958,6 +1294,13 @@ Let an outside app in, or don’t. `app.allow`
 - Sent in the body: `{ request: string, yes: boolean, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[] }`
 - Answer: `{ url: string }`
 
+### GET /v2/owner
+
+How InFlite is running. `owner.look`
+
+- Who: InFlite’s owner. At most 30 a minute
+- Answer: `{ state: "fine" | "trouble", parts: { service: string, ok: boolean, ms: whole number, say?: string }[], troubles: ({ code: string, what: string, service: string, first: string, last: string, times: whole number, state: "watching" | "open" | "over" })[], gave: { id: string, what: string, why: string, at: string }[], jobs: { name: string, at: string, ok: boolean, say?: string }[], checks: ({ at: string, by: "itself" | "release" | "outside", ok: boolean, version?: string, say?: string })[], numbers: { label: string, n: whole number }[], unsure: whole number }`
+
 ## Between the services
 
 Never served by the front door: only services bound to each other can call these.
@@ -968,16 +1311,29 @@ Never served by the front door: only services bound to each other can call these
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `identity.export` | identity | Everything identity holds about an account |
-| `identity.gone` | identity | Accounts whose first-generation account has been deleted, for the front door to remove everywhere |
+| `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
+| `identity.health` | identity | How identity is |
+| `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
 | `item.apply` | core | What a connector read: added, changed or gone |
 | `outbox.take` | core | Changes made here that a connector should make at its source |
 | `outbox.done` | core | How that went |
 | `source.end` | core | A connection ended: delete what it gave |
+| `source.move` | core | A part of someone’s life lives here from now on, if both sides agree on every record of it |
+| `source.back` | core | It lives where it came from again. Some at a time: asked until none are left |
+| `source.homes` | core | Which parts live here |
+| `source.mark` | core | InFlite changed these there itself: that’s not news |
+| `source.missing` | core | What to do with those the source says have gone |
+| `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
+| `carry.run` | core | Copy an area across from the first InFlite, as far as `to` |
+| `rules.move` | core | Which InFlite moves a ride out of the rain: this one, or the older one again |
 | `rules.run` | core | Look at the next two days and do, or suggest, what the rules allow |
 | `day.morning` | core | The morning summary, in a sentence or two |
 | `day.alerts` | core | Reminders due between two times |
+| `day.riding` | core | Whether they’re out on a ride now, and when at the latest that ends |
+| `weather.notices` | core | Rain on its way and new warnings, for the places they chose |
+| `core.health` | core | How core is |
 | `spaces.accounts` | core | Who’s in a space |
 | `spaces.enter` | core | An invitation accepted |
 | `core.export` | core | Everything core holds about an account |
@@ -987,10 +1343,16 @@ Never served by the front door: only services bound to each other can call these
 | `mail.sent` | mail | How sending it went |
 | `mail.export` | mail | Everything mail holds about an account, as JSON that’s written as it’s read. A very large mailbox comes in parts: `next`, at its end, is null on the last |
 | `mail.remove` | mail | Delete it all |
+| `mail.notice` | mail | An email from InFlite itself, in words of its own |
+| `mail.health` | mail | How mail is |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
 | `live.end` | live | Close streams whose sign-in has ended |
+| `moves.run` | live | Move every area for someone who hasn’t come to do it, and quieten nothing |
+| `trouble.note` | live | Something went wrong with InFlite itself |
+| `check.note` | live | What the front door found when it looked at the site |
+| `live.health` | live | How live is, and what it’s been told of the rest |
 | `live.export` | live | Everything live holds about an account |
 | `live.remove` | live | Delete it all, and sign out of connected services |
 
@@ -1000,7 +1362,7 @@ Never served by the front door: only services bound to each other can call these
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
-- **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number }`
+- **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean }`
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string } | null, moments: Moment[] }`
 - **Entry**: `{ id: string, at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who: string, why?: string, say: string, item?: string, space: "me" | string, plan?: string, undo: "can" | "done" | "cannot", reason?: string }`
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`
@@ -1008,7 +1370,7 @@ Never served by the front door: only services bound to each other can call these
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
-- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, renew?: boolean }, epoch?: whole number, fresh: boolean, created: string }`
+- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, actions: Action[], past: boolean }`

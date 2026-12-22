@@ -6,7 +6,7 @@
 // A new route with no row here fails the last test.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { routes } from '@inflite/contract';
-import { tester, testActor } from '@inflite/server/testing.ts';
+import { notYet } from '@inflite/server'; import { tester, testActor } from '@inflite/server/testing.ts';
 import type { NewItem } from '@inflite/contract';
 import { handlers } from '../src/handlers.ts';
 import { add, envWith, meteo, online, shared } from './scene.ts';
@@ -104,10 +104,12 @@ for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => 
 });
 test('nobody reaches the routes between services', async () => {
   const wrong: string[] = [], s = await scene(); const names = Object.entries(routes).filter(([, r]) => r.service === 'core' && r.access === 'internal').map(([n]) => n); assert.ok(names.length > 8);
-  const args: Record<string, Args> = { 'item.apply': { body: { connector: 'google', items: [] } }, 'outbox.take': { body: { connector: 'google' } }, 'outbox.done': { body: { id: 'x', ok: true } }, 'source.end': { body: { connector: 'google', keep: false } }, 'day.alerts': { query: { from: soon, to: later } }, 'spaces.accounts': { params: { id: 'spc_home' } }, 'spaces.enter': { params: { id: 'spc_home' }, body: { account: 'acc_zed', name: 'Z', role: 'edit' } } };
+  const args: Record<string, Args> = { 'item.apply': { body: { connector: 'google', items: [] } }, 'outbox.take': { body: { connector: 'google' } }, 'outbox.done': { body: { id: 'x', ok: true } }, 'source.end': { body: { connector: 'google', keep: false } }, 'day.alerts': { query: { from: soon, to: later } }, 'spaces.accounts': { params: { id: 'spc_home' } }, 'spaces.enter': { params: { id: 'spc_home' }, body: { account: 'acc_zed', name: 'Z', role: 'edit' } },
+    'source.move': { body: { connector: 'gen1-notes', refs: [] } }, 'source.back': { body: { connector: 'gen1-notes' } }, 'source.mark': { body: { connector: 'gen1-notes', marks: [] } }, 'source.missing': { body: { connector: 'gen1-notes', do: 'keep' } }, 'source.carry': { body: { from: 'gen1-reminders', chip: 'a', to: 'gen1-notes' } }, 'rules.move': { body: { back: false } }, 'weather.notices': { body: { told: [], rain: true } }, 'carry.run': { body: { area: 'files', to: 'copy' } } };
   for (const n of names) for (const role of roles) { const r = await s.core.call(who[role], n, args[n] ?? {}); if (r.ok || r.error.code !== 'not_found') wrong.push(`${n} as ${role}: ${r.ok ? 'answered' : r.error.code}`); } assert.deepEqual(wrong, []);
 });
 test('without an account, only the weather', async () => {
   const s = await scene(), wrong: string[] = []; for (const x of cases) { if ((routes as any)[x.route].access === 'public') continue; const a = await x.args(s) as any; if (a.params?.account === '@self') a.params.account = 'acc_zed'; const r = await s.core.raw(null, x.route, a); if (r.status !== 401) wrong.push(`${x.route}: ${r.status}`); } assert.deepEqual(wrong, []);
 });
-test('every route has a row', () => { const had = new Set([...cases.map((x) => x.route), ...Object.keys(NOBODYS)]); assert.deepEqual(Object.entries(routes).filter(([n, r]) => r.service === 'core' && r.access !== 'internal' && !had.has(n)).map(([n]) => n), []); });
+// (one that isn't built yet has nothing to let anyone see. The day it is, it needs a row)
+test('every route has a row', () => { const had = new Set([...cases.map((x) => x.route), ...Object.keys(NOBODYS), ...Object.entries(handlers).filter(([, h]) => h === notYet).map(([n]) => n)]); assert.deepEqual(Object.entries(routes).filter(([n, r]) => r.service === 'core' && r.access !== 'internal' && !had.has(n)).map(([n]) => n), []); });

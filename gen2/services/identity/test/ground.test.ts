@@ -1,0 +1,26 @@
+// What someone chooses about how InFlite reads and tells them things, kept with their account; and that all of it is in
+// their copy and goes when they do.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { testActor } from '@inflite/server/testing.ts';
+import { join, who, world } from './support/people.ts';
+const UNITS = { temp: 'f', speed: 'mph', rain: 'mm', distance: 'mi', pressure: 'hpa' }, system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false });
+
+test('units, quiet hours, kinds turned off and rides: nothing until chosen, kept as chosen, and put back to never chosen', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), change = (body: object) => w.t.ok(a, 'me.change', { body: body as never }), was = await w.t.ok(a, 'me.get'); assert.deepEqual([was.units, was.quiet, was.off, was.ride, was.setup, was.leaves], [null, null, [], null, { shut: false }, undefined]);
+  const now = await change({ units: UNITS, quiet: '22:00-07:00', off: ['mail', 'mail'], ride: 'apps', setup: { shut: true } }); assert.deepEqual([now.units, now.quiet, now.off, now.ride, now.setup], [UNITS, '22:00-07:00', ['mail'], 'apps', { shut: true }]); assert.deepEqual((await who(w, p)).units, UNITS, 'and every service hears it');
+  assert.deepEqual((await change({ quiet: '' })).quiet, '', 'none is a choice too'); const back = await change({ units: null, quiet: null, off: [], setup: { shut: false } }); assert.deepEqual([back.units, back.quiet, back.off, back.ride, back.setup], [null, null, [], 'apps', { shut: false }]);
+  for (const bad of [{ quiet: '22-07' }, { quiet: '25:00-07:00' }, { off: ['reminder'] }, { off: ['account'] }, { ride: 'some' }, { units: { temp: 'k' } }]) await assert.rejects(change(bad), JSON.stringify(bad));
+});
+test('what isn’t here yet says so, and changes nothing', async () => {
+  const w = world(), a = await who(w, await join(w)); for (const n of ['me.keep'] as const) { const r = await w.t.call(a, n, {}); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), n); }
+});
+test('once the older account is gone, nothing is asked of it as them, though its sign-in is still kept', async () => {
+  const w = world(), p = await join(w); assert.ok((await who(w, p)).gen1); await w.db.prepare('UPDATE accounts SET gen1_gone = 1 WHERE id = ?').bind(p.id).run();
+  const a = await who(w, p), { has } = await w.t.ok(a, 'me.get'); assert.deepEqual([a.gen1, a.gen1gone, has.gen1, has.older], [undefined, true, false, 'gone']);
+});
+test('what they chose, told us and were known by is in their copy, and goes with them. What someone told us about them stays, without the name', async () => {
+  const w = world(), maya = await join(w), tom = await join(w, 'Tom'), a = await who(w, maya), run = (sql: string, ...v: unknown[]) => w.db.prepare(sql).bind(...v).run(); await w.t.ok(a, 'me.change', { body: { units: UNITS, quiet: '22:00-07:00', off: ['mail'], ride: 'apps' } });
+  await run("INSERT INTO email_changes (account, email, code, expires, day) VALUES (?, 'maya.new@home.example', 'c0de', 9, 1)", maya.id); await run("INSERT INTO email_undos (hash, account, email, at, expires) VALUES ('h45h', ?, 'maya.old@home.example', 1, 9)", maya.id);
+  for (const [id, by, about, words] of [['r1', maya.id, null, 'It stopped'], ['r2', tom.id, maya.id, 'About Maya']] as const) await run("INSERT INTO reports (id, code, kind, by, about, words, at) VALUES (?, 'IF-P-0001', 'person', ?, ?, ?, 1)", id, by, about, words);
+  const copy = JSON.stringify(await w.t.ok(system(maya.id), 'identity.export')); for (const s of ['"temp":"f"', '22:00-07:00', '"off":["mail"]', '"ride":"apps"', 'maya.new@', 'maya.old@', 'It stopped']) assert.ok(copy.includes(s), s); for (const s of ['c0de', 'h45h', 'About Maya']) assert.ok(!copy.includes(s), s);
+  await w.t.ok(system(maya.id), 'identity.remove'); for (const t of ['email_changes', 'email_undos']) assert.equal(await w.row(`SELECT * FROM ${t}`), null, t); assert.deepEqual((await w.db.prepare('SELECT id, by, about FROM reports ORDER BY id').all()).results, [{ id: 'r1', by: null, about: null }, { id: 'r2', by: tom.id, about: null }]);
+});

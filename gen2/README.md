@@ -70,7 +70,7 @@ GitHub does all of it on every change here, or to what's used of the first gener
 
 ## Put it live
 
-There are two of everything: the live site at `2.inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`), which has its own data, keys and passkeys, and no first generation. Both are in one Cloudflare account. Nothing goes live without the owner’s word.
+There are two of everything: the live site at `2.inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`), which has its own data, keys and passkeys, and [a stand-in](docs/staging.md) for the first generation. Both are in one Cloudflare account. Nothing goes live without the owner’s word.
 
 ```sh
 npm run ready -- next         # what's still missing, in words; it only reads (or: live)

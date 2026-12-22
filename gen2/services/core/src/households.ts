@@ -100,7 +100,7 @@ export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.chan
     const known = had ? null : await db.prepare('SELECT m.name FROM members m JOIN members me ON me.space = m.space AND me.account = ?2 WHERE m.account = ?1 LIMIT 1').bind(account, c.actor.account).first<string>('name');
     if (!had && known === null) throw new Refused('cannot', 'Invite them first, so that they can say yes.');
     await together(db, [had ? db.prepare('UPDATE members SET role = ?3 WHERE space = ?1 AND account = ?2').bind(id, account, c.body.role) : db.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (space, account) DO UPDATE SET role = excluded.role').bind(id, account, known, c.body.role, now), db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(id), !had && journalled(db, [said(c, id, `Added ${known}`, 'you', c.actor.name)])[0]]);
-    if (!had) c.tell({ account, title: 'You’re in a new space', body: `${c.actor.name} added you to “${(await one(c, id)).name}”`, url: `/settings/spaces`, tag: `space-${id}` });
+    if (!had) c.tell({ account, title: 'You’re in a new space', body: `${c.actor.name} added you to “${(await one(c, id)).name}”`, url: `/settings/spaces`, tag: `space-${id}`, kind: 'space' });
     c.touch(id); c.touch(account); return { space: await one(c, id) };
   },
   async 'spaces.leave'(c) { const { id, account } = c.params, own = account === c.actor.account; await shared(c, id, own ? undefined : 'owner'); await depart(c, id, account); return { ok: true }; },

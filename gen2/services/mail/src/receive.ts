@@ -87,7 +87,7 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
     if (chips.length) { await db.prepare('UPDATE messages SET found = ?3 WHERE account = ?1 AND id = ?2').bind(account, id, JSON.stringify([...chips, ...(time ? [time] : [])])).run(); await publish(env, account, now); }
   } catch (e) { broke('found', e); }
   const worth = unread && !junk && !l.bulk && !own && l.at > now - DAY;
-  return { id, thread, fresh: true, tell: worth ? { account, title: l.from.name || l.from.address || 'New mail', body: subjectOf(l.subject).slice(0, 200), url: `/people/mail/${thread}`, tag: thread } : null };
+  return { id, thread, fresh: true, tell: worth ? { account, title: l.from.name || l.from.address || 'New mail', body: subjectOf(l.subject).slice(0, 200), url: `/people/mail/${thread}`, tag: thread, kind: 'mail' } : null };
 }
 /** What a message says, to be searched: its plain words, then any its page has that they don't. */
 function wordsOf(l: Letter): string {

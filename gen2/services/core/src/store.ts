@@ -5,8 +5,12 @@
 import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import type { Ctx } from './env.ts';
+import { fits, removeAll } from './folders.ts';
+import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
+import { wordsInside } from './inside.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
+import { swapped, taken } from './stored.ts';
 import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
@@ -112,7 +116,8 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   const count = new Map<string, number>(), place = (space: string) => { const n = (count.get(space) ?? 0) + 1; count.set(space, n); return n; };
   const left: { space: string; item: string; nth: number }[] = [], nth = writes.map(({ was, now }) => { if (was && was.space !== now.space) left.push({ space: was.space, item: was.id, nth: place(was.space) }); return place(now.space); });
   const all: D1PreparedStatement[] = [], run = (sql: string, ...v: unknown[]) => { all.push(db.prepare(sql).bind(...v)); };
-  run('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM json_each(?1) w LEFT JOIN items i ON i.id = json_extract(w.value, \'$[0]\') WHERE coalesce(i.version, 0) <> json_extract(w.value, \'$[1]\') OR i.owner <> json_extract(w.value, \'$[2]\') OR NOT EXISTS (SELECT 1 FROM members m WHERE m.space = json_extract(w.value, \'$[3]\') AND m.account = json_extract(w.value, \'$[4]\') UNION ALL SELECT 1 WHERE json_extract(w.value, \'$[3]\') IS NULL))', JSON.stringify(writes.map((w) => [w.now.id, w.was?.version ?? 0, w.was?.owner ?? null, w.now.deleted === null && isShared(w.now.space) ? w.now.space : null, w.now.owner])));
+  // (and nothing new goes to a source it moved from a moment ago)
+  run('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM json_each(?1) w LEFT JOIN items i ON i.id = json_extract(w.value, \'$[0]\') WHERE coalesce(i.version, 0) <> json_extract(w.value, \'$[1]\') OR i.owner <> json_extract(w.value, \'$[2]\') OR NOT EXISTS (SELECT 1 FROM members m WHERE m.space = json_extract(w.value, \'$[3]\') AND m.account = json_extract(w.value, \'$[4]\') UNION ALL SELECT 1 WHERE json_extract(w.value, \'$[3]\') IS NULL) OR ' + crossed('$[4]', '$[5]') + ')', JSON.stringify(writes.map((w) => [w.now.id, w.was?.version ?? 0, w.was?.owner ?? null, w.now.deleted === null && isShared(w.now.space) ? w.now.space : null, w.now.owner, w.now.deleted === null && !w.now.readonly ? w.now.source : null])));
   run('INSERT INTO spaces_seq (space, seq) SELECT json_extract(w.value, \'$[0]\'), json_extract(w.value, \'$[1]\') FROM json_each(?1) w WHERE true ON CONFLICT (space) DO UPDATE SET seq = seq + excluded.seq RETURNING space, seq', JSON.stringify([...count]));
   const rows = writes.map(({ now: r }, i) => ({ json: nest({ ...r, back: count.get(r.space)! - nth[i]! }, { links: r.links, data: r.data, because: r.because }) }));
   const cols = COLS.map((c) => c === 'seq' ? `(SELECT s.seq FROM spaces_seq s WHERE s.space = ${DUE}'$.space')) - ${DUE}'$.back')` : `${DUE}'$.${c}')`).join(', ');
@@ -126,7 +131,7 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   const words = (r: Row) => r.sealed || r.deleted !== null ? null : wordsOf(r.type, JSON.parse(r.data)), told = writes.filter(({ was, now }) => !was || was.title !== now.title || was.space !== now.space || words(was) !== words(now));
   if (told.length) {
     run('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE id IN (SELECT value FROM json_each(?1)))', JSON.stringify(told.map((w) => w.now.id)));
-    for (const part of parts(told.flatMap(({ now }) => { const w = words(now); return w === null ? [] : [{ json: JSON.stringify([now.id, clean(w)]) }]; }))) run(`INSERT INTO found (rowid, id, space, title, body) SELECT i.n, i.id, i.space, i.title, ${DUE}'$[1]') FROM json_each(?1) w JOIN items i ON i.id = ${DUE}'$[0]')`, part);
+    for (const part of parts(told.flatMap(({ now }) => { const w = words(now); return w === null ? [] : [{ json: JSON.stringify([now.id, clean(w)]) }]; }))) run(`INSERT INTO found (rowid, id, space, title, body) SELECT i.n, i.id, i.space, i.title, ${DUE}'$[1]') || ${wordsInside('i.id')} FROM json_each(?1) w JOIN items i ON i.id = ${DUE}'$[0]')`, part);
   }
   all.push(...journalled(db, writes.flatMap((w) => w.entry ? [{ ...w.entry, after: w.entry.did === 'removed' ? null : JSON.stringify(w.now) }] : [])));
   const push = writes.filter((w) => w.push && !HERE.has(w.now.source));
@@ -134,7 +139,7 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
   // may have arrived, whatever the answer was, so `tries` never goes back to none)
   for (const part of parts(push.map(({ was, now }) => ({ json: nest({ id: newId('out'), account: now.owner, connector: now.source, item: now.id, did: now.deleted !== null ? 'removed' : now.ref === null ? 'made' : 'changed', version: now.version, at: now.updated }, { before: was && was.ref !== null ? JSON.stringify(was) : null }) }))))
     run(`INSERT INTO outbox (id, account, connector, item, did, before, version, due, at) SELECT ${['id', 'account', 'connector', 'item', 'did', 'before', 'version', 'at', 'at'].map((k) => `${DUE}'$.${k}')`).join(', ')} FROM json_each(?1) w WHERE true ON CONFLICT (item, connector) DO UPDATE SET version = excluded.version, due = excluded.due, tries = min(outbox.tries, 1), error = NULL`, part);
-  all.push(...also); run('DELETE FROM guard');
+  all.push(...taken(db, writes), ...also); run('DELETE FROM guard');
   let done: D1Result[];
   try { done = await together(db, all); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: items\./.test(String((e as Error).message))) throw new Stale(); throw e; }
   const seqs = new Map((done[1]!.results as { space: string; seq: number }[]).map((r) => [r.space, r.seq]));
@@ -218,7 +223,7 @@ function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
 /** The row a new item would be, checked as it will be when it's made. */
 export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
-async function drafted(c: Ctx, input: Sent, x: Extra): Promise<Row> {
+async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>): Promise<Row> {
   if (!mayWrite(c.actor, input.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const id = input.id ?? newId(prefixOf(input.type)), space = spaceOf(c.actor, input.space ?? 'me'), given = { ...(input.data as Record<string, unknown>) };
   if (!id.startsWith(`${prefixOf(input.type)}_`)) throw new Refused('bad_request', `That id should start with ${prefixOf(input.type)}_.`, { field: 'id' });
@@ -229,7 +234,7 @@ async function drafted(c: Ctx, input: Sent, x: Extra): Promise<Row> {
   // (made and ticked before it was ever sent: it comes round again just the same)
   if (input.type === 'task') rolled(given as ItemData['task'], c);
   const r = laid(c, { ...input, links: [...(input.links ?? []), ...(x.links ?? [])].slice(0, 200), data: given } as Sent, id, space);
-  yours(c, null, r, x); r.source = x.source ?? (c.actor.gen1 && gen1For(r)) ?? 'inflite'; if (!r.source) r.source = 'inflite'; r.ref = x.ref ?? null; r.chip = x.chip ?? null;
+  const part = c.actor.gen1 ? gen1For(r) : null; yours(c, null, r, x); r.source = x.source ?? (part && !here.has(part) ? part : 'inflite'); r.ref = x.ref ?? null; r.chip = x.chip ?? null;
   return r;
 }
 /** Adds one. Sending the same `id` twice makes one, and gives the first back. */
@@ -238,14 +243,14 @@ export async function make(c: Ctx, input: SendItem, x: Extra = {}): Promise<Done
 export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promise<Done[]> {
   const named = inputs.flatMap((i) => i.id ? [i.id] : []); if (new Set(named).size !== named.length) throw new Refused('bad_request', 'Two of those have the same id.', { field: 'id' });
   for (let turn = 0; ; turn++) {
-    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], out: Done[] = [], writes: Write[] = [];
+    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [];
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
         if (x.fresh || old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
         out.push({ item: toItem(old, c.actor), row: old, journal: await lastEntry(c.env.DB, old.id) ?? newId('jrn') }); continue;
       }
-      const now = await drafted(c, input as Sent, x), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
+      const now = await drafted(c, input as Sent, x, here), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
       writes.push({ was: null, now, entry, push: now.ref === null }); out.push({ item: undefined as never, journal: entry.id, row: now });
     }
     try { await commit(c.env.DB, writes); } catch (e) { if (e instanceof Stale && turn < 3) continue; if (e instanceof Stale) throw new Refused('busy'); throw e; }
@@ -314,6 +319,8 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
+  if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); }
+  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) also.push(...await swapped(c, was, now)); if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
@@ -328,17 +335,18 @@ const forget = (db: D1Database, r: Row) => [
   // (whoever else wrote in it while it was shared has answers and plans of their own that name it)
   db.prepare('DELETE FROM plans WHERE instr(results, ?1) OR instr(steps, ?1)').bind(r.id), db.prepare('DELETE FROM once WHERE instr(reply, ?1)').bind(r.id),
 ];
-export async function remove(c: Ctx, id: string, version: number, because: Why = {}): Promise<Done> {
+/** Removes one. `all`: a folder goes with everything in it, where otherwise it has to be empty. */
+export async function remove(c: Ctx, id: string, version: number, because: Why = {}, all = false): Promise<Done & { count?: number }> {
   const was = await editable(c, id, version); if (was.readonly) throw new Refused('cannot', READONLY);
-  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id).first()) throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.');
+  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
   return erase(c, was, because);
 }
 export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string | null = null): Promise<Done> {
   const now: Row = { ...was, version: was.version + 1, updated: +c.now, deleted: +c.now, gone: null }, entry = explain(c, 'removed', was, now, sayRemoved(toItem(was, c.actor)), because, undoes); now.because = null;
   await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
-/** Puts a removed item back. If its source has already lost it, it's made there again. */
-export async function restore(c: Ctx, now: Row, was: Row, undoes: string): Promise<Done> {
+/** Puts a removed item back. If its source has already lost it, it's made there again. `undoes` is the entry it undoes, if it's from the history. */
+export async function restore(c: Ctx, now: Row, was: Row, undoes: string | null): Promise<Done> {
   const waiting = !HERE.has(was.source) && !!await c.env.DB.prepare('SELECT 1 FROM outbox WHERE item = ?1 AND connector = ?2 AND held IS NULL AND tries = 0').bind(was.id, was.source).first();
   Object.assign(now, { version: was.version + 1, updated: +c.now, deleted: null, gone: null, source: was.source, ref: waiting || HERE.has(was.source) ? was.ref : null, mark: waiting ? was.mark : null, chip: was.chip });
   const entry = explain(c, 'changed', was, now, '', { say: `Put back ${quoted(toItem(now, c.actor))}` }, undoes);

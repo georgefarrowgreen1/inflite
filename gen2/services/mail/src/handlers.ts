@@ -6,6 +6,7 @@ import { exported, removed, unboxed } from './account.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
 import { flat } from './mime.ts';
+import { noticeViews } from './notices.ts';
 import { TOO_BIG, arrive, known, nameHash, plainOf } from './receive.ts';
 import * as sending from './send.ts';
 import { filesOf, listed, messageOf, oneRow, owned, shown, thread, threadOf, unreadOf } from './store.ts';
@@ -112,6 +113,7 @@ async function claim(c: Context<'mail.claim', Env>): Promise<AnswerOf<'mail.clai
 }
 
 export const handlers: Handlers<'mail', Env> = {
+  ...noticeViews,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach, 'mail.addresses': addresses, 'mail.claim': claim,
   'mail.send': async (c) => {

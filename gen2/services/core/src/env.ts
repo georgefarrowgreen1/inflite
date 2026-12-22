@@ -4,6 +4,8 @@ export interface Env extends Gen1Env {
   DB: D1Database;
   /** what people's files are kept in */
   FILES: R2Bucket;
+  /** GB of files each person has room for */
+  ROOM_GB?: string;
 }
 /** What the store needs of a call, so that a rule or a plan can make a change just as a person does. */
 export type Ctx = { env: Env; actor: Actor } & Pick<Context<'items.make', Env>, 'now' | 'touch' | 'tell' | 'later'>;

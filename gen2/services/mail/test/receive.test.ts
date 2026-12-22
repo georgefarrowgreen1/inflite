@@ -13,7 +13,7 @@ test('mail to an address reaches whoever has it, and nobody else', async () => {
   const l = await inbox(w); assert.equal(l.threads.length, 1); assert.equal(l.unread, 1); assert.deepEqual([l.threads[0]!.from, l.threads[0]!.subject, l.threads[0]!.unread, l.threads[0]!.preview], ['Maya Lane', 'Lunch on Friday?', true, 'Hello there.']);
   assert.equal((await inbox(w, w.tom)).threads.length, 0);
   const id = l.threads[0]!.id; for (const [n, a] of [['mail.thread', {}], ['mail.change', { body: { unread: false } }]] as const) { const r = await w.t.call(w.tom, n, { params: { id }, ...a }); assert.ok(!r.ok && r.error.code === 'not_found', n); }
-  const j = w.jobs[0]!; assert.ok(j.do === 'found'); assert.deepEqual(j.tell, [{ account: 'acc_ada', title: 'Maya Lane', body: 'Lunch on Friday?', url: `/people/mail/${id}`, tag: id }]); assert.deepEqual(j.received, [id]);
+  const j = w.jobs[0]!; assert.ok(j.do === 'found'); assert.deepEqual(j.tell, [{ account: 'acc_ada', title: 'Maya Lane', body: 'Lunch on Friday?', url: `/people/mail/${id}`, tag: id, kind: 'mail' }]); assert.deepEqual(j.received, [id]);
 });
 test('an address is the same with dots, dashes, capitals or something after a plus, and one that isn’t anyone’s is turned away', async () => {
   const w = await start(); for (const to of ['tomreed@me.inflite.ai', 'Tom.Reed@ME.inflite.ai', 'tom-reed+shop@me.inflite.ai']) assert.equal(await w.deliver(eml({ To: to }), to), null);

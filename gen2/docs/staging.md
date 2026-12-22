@@ -1,6 +1,6 @@
 # Staging
 
-A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own six Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). There’s no first generation in it, so nobody’s real data is ever there, and what comes from the first generation can’t be tried there. `npm run dev -- --gen1` is for that.
+A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own six Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer.
 
 ## Make it, once
 
@@ -30,7 +30,14 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
    Never change one: what it locked can’t be opened again.
 
-4. See what’s missing, then release:
+4. Send the stand-in for the first generation. The Workers are joined to it, so none of them can be sent until it’s there:
+
+   ```sh
+   node tools/practice.mjs send --env next        # says what it would do
+   node tools/practice.mjs send --env next --go   # does it
+   ```
+
+5. See what’s missing, then release:
 
    ```sh
    npm run ready -- next
@@ -38,9 +45,9 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    npm run release -- next --go     # does it
    ```
 
-5. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
+6. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
 
-6. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
+7. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
 
 ## Use it
 
@@ -65,4 +72,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the six Workers, `web` first, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the six Workers, `web` first, then the stand-in, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

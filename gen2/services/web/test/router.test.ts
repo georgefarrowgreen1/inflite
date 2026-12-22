@@ -34,10 +34,14 @@ test('guests, and keys without the permission, are refused', async () => {
   for (const n of open.filter((x) => specOf(x).guests === false)) { const s = stage({ actor: { role: 'guest' } }); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
   for (const n of open.filter((x) => specOf(x).access !== 'public' && x !== 'live')) { const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: [], fresh: false }); assert.equal(await codeOf(await s.go(requestFor(n, { origin: null, headers: { authorization: 'Bearer if2_key12345' } }))), 'not_allowed', n); nothing(s, n); }
 });
+test('what’s for whoever runs InFlite is for nobody else', async () => {
+  const theirs = open.filter((x) => specOf(x).access === 'owner'); assert.ok(theirs.length > 4);
+  for (const n of theirs) { const s = stage(); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
+});
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
-  const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'me.export', 'me.delete', 'access.notme']);
+  const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'me.export', 'me.delete', 'access.notme', 'owner.look']);
   for (const n of open.filter((x) => !here.has(x))) {
-    const s = stage(); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
+    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
     const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' } })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
     const mine = s.asked.filter((a) => a.name === n); assert.equal(mine.length, 1, n); assert.equal(mine[0]!.service, specOf(n).service, n); if (write(n)) assert.equal(mine[0]!.call.key, 'key-12345678', n);
     if (!specOf(n).raw) { const want = specOf(n).output.parse(answerOf(n)); if (!['day.get', 'access.list'].includes(n)) assert.deepEqual(await r.json(), JSON.parse(JSON.stringify(want)), n); assert.equal(r.headers.get('cache-control'), 'no-store'); }

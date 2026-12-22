@@ -1,5 +1,5 @@
 // Accounts and sign-ins: what every handler here is made of.
-import { Refused, type Access, type Actor, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { Refused, UnitsKept, type Access, type Actor, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
 import { DAY, HOUR, MIN, type Any, type Env } from './env.ts';
@@ -8,6 +8,7 @@ export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wra
 export interface Account {
   id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
   epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; gen1_shut: number; gen1_since: number; used: number; renew: number; created: number; gone_seen: number | null; gone: number | null;
+  gen1_gone: number | null; gen1_told: number | null; leaves: number | null; leaves_told: number | null; email_own: number; setup_shut: number | null; invited_told: number | null; ride: MeOut['ride']; quiet: string | null; off: string | null; units: string | null;
 }
 export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
 export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
@@ -44,7 +45,7 @@ export async function accountOf(db: D1Database, id: string): Promise<Account> {
 /** `kind`: for a line someone signed in can add as often as they like. Only the last few of each are listed. */
 export const noted = (db: D1Database, account: string, say: string, place: string | null, at = Date.now(), kind: 'name' | 'ended' | null = null) => db.prepare('INSERT INTO events (account, at, say, place, kind) SELECT id, ?2, ?3, ?4, ?5 FROM accounts WHERE id = ?1').bind(account, at, say, place, kind);
 /** Something that opens or closes a way in: kept in the list of what's happened, and said to their devices. */
-export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access' }); c.touch(account, 'account'); }
+export function warn(c: Any, account: string, title: string, body: string) { c.tell({ account, title, body, url: '/settings/access', tag: 'access', kind: 'account' }); c.touch(account, 'account'); }
 
 /** The same, from work that has no answer to put it in, or for later: the front door asks every few minutes (`identity.due`). */
 export const notice = (db: D1Database, account: string, title: string, body: string, o: { at?: number; tag?: string; recovery?: string } = {}) => db.prepare('INSERT INTO notices (account, at, title, body, tag, recovery) SELECT id, ?2, ?3, ?4, ?5, ?6 FROM accounts WHERE id = ?1').bind(account, o.at ?? Date.now(), title, body, o.tag ?? 'access', o.recovery ?? null);
@@ -78,13 +79,16 @@ export const usedSince = async (db: D1Database, a: Account, at: number) => a.use
 /* ---- who's asking ---- */
 type Found = Account & { s_id: string; s_seen: number; s_created: number; s_proved: number };
 async function gen1Of(env: Env, a: Account): Promise<Actor['gen1']> {
-  if (!a.gen1 || !a.gen1_kept || !env.GEN1) return undefined;
+  // (deleted there: a sign-in to it that's still kept opens nothing, and would only have it connected again)
+  if (!a.gen1 || !a.gen1_kept || a.gen1_gone || !env.GEN1) return undefined;
   try { const k = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', a.id, a.gen1_kept)) as { cookie: string; bearer: string }; return { id: a.gen1, ...k }; }
   catch { console.error(JSON.stringify({ where: 'identity', what: 'a kept first-generation sign-in wouldn’t open' })); return undefined; }
 }
+/** The units they've chosen. (Any kept before one was added count as not chosen, rather than half an answer) */
+export const unitsOf = (a: Pick<Account, 'units'>) => UnitsKept.safeParse(parsed(a.units)).data ?? null;
 export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh'>): Promise<Actor> {
-  const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a);
-  return { account: a.id, name: a.name, role: a.role, ...o, zone: a.zone, ...(home ? { home } : {}), ...(gen1 ? { gen1 } : {}) };
+  const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a), units = unitsOf(a);
+  return { account: a.id, name: a.name, role: a.role, ...o, zone: a.zone, ...(home ? { home } : {}), ...(gen1 ? { gen1 } : {}), ...(units ? { units } : {}), ...(a.leaves ? { leaving: true as const } : {}), ...(a.gen1_gone ? { gen1gone: true as const } : {}) };
 }
 export async function bySession(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account; cookie?: string } | null> {
   if (!/^[\w-]{43}$/.test(token)) return null;
@@ -113,7 +117,10 @@ export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut>
   const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted`).bind(a.id, env.RP_ID).first<{ passkeys: number; recovery: number; trusted: number }>();
   return {
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
-    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted, renew: !!a.renew }, epoch: a.epoch, fresh, created: iso(a.created),
+    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew }, epoch: a.epoch, fresh, created: iso(a.created),
+    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves) } : {}), setup: { shut: !!a.setup_shut },
+    // (the first generation proved its own; one that came with an invitation was only written down)
+    emailProved: !!a.email && (!!a.email_own || !!a.gen1 && !a.gen1_made),
   };
 }
 export const wrapOut = (w: WrapRow): WrapOut => ({ id: w.id, kind: w.kind, for: w.whose, alg: w.alg, ...(w.salt === null ? {} : { salt: w.salt }), ...(w.iv === null ? {} : { iv: w.iv }), box: w.box, epoch: w.epoch, created: iso(w.created), ...(w.left ? { left: true as const } : {}) });
