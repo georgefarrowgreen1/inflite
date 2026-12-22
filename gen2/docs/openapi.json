@@ -8196,6 +8196,36 @@
     ],
     "parameters": [
      {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "note",
+        "list",
+        "file",
+        "route",
+        "event",
+        "task",
+        "person",
+        "place",
+        "activity",
+        "money",
+        "trip"
+       ]
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      }
+     },
+     {
       "name": "cursor",
       "in": "query",
       "required": false,
@@ -8303,6 +8333,9 @@
              "who": {
               "type": "string"
              },
+             "folder": {
+              "type": "string"
+             },
              "inside": {
               "default": 0,
               "type": "integer",
@@ -8332,11 +8365,52 @@
             "string",
             "null"
            ]
+          },
+          "kinds": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "kind": {
+              "type": "string",
+              "enum": [
+               "note",
+               "list",
+               "file",
+               "route",
+               "event",
+               "task",
+               "person",
+               "place",
+               "activity",
+               "money",
+               "trip"
+              ]
+             },
+             "count": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "mine": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "kind",
+             "count",
+             "mine"
+            ]
+           }
           }
          },
          "required": [
           "items",
-          "next"
+          "next",
+          "kinds"
          ]
         }
        }
@@ -12750,6 +12824,136 @@
       "session": []
      }
     ],
+    "x-guests": false
+   },
+   "delete": {
+    "operationId": "mail.erase",
+    "summary": "Remove a conversation for good, from the Bin or Spam",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/empty": {
+   "post": {
+    "operationId": "mail.empty",
+    "summary": "Remove for good what was in the Bin, or in Spam, at a time",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "box": {
+          "type": "string",
+          "enum": [
+           "bin",
+           "spam"
+          ]
+         },
+         "until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         }
+        },
+        "required": [
+         "box",
+         "until"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "more": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "count",
+          "more"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10,
     "x-guests": false
    }
   },
@@ -21658,6 +21862,11 @@
       }
      },
      "later": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "binned": {
       "type": "string",
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"

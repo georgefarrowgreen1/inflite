@@ -30,7 +30,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
    Never change one: what it locked can’t be opened again.
 
-4. Send the stand-in for the first generation. The Workers are joined to it, so none of them can be sent until it’s there:
+4. Send the stand-in for the first generation. The Workers are joined to it, so none of them can be sent until it’s there. The first line also says how to make its database, and `GEN2_KEY`, the key it shares with four of them, which they can’t be sent without either:
 
    ```sh
    node tools/practice.mjs send --env next        # says what it would do

@@ -20,6 +20,7 @@
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-core", "migrations_dir": "migrations" }],
     "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-next-files" }],
     "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }],
-    "vars": { "ROOM_GB": "1" }
+    "vars": { "ROOM_GB": "1" },
+    "secrets": { "required": ["GEN2_KEY"] }
   } }
 }

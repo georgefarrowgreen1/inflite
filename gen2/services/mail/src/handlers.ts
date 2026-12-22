@@ -1,6 +1,6 @@
 // What mail answers. Every question carries an account, and only ever reaches that account's mail.
 import { Refused, type AnswerOf } from '@inflite/contract';
-import { iso, isoOr, newId, together, type Context, type Handlers } from '@inflite/server';
+import { iso, isoOr, newId, notYet, together, type Context, type Handlers } from '@inflite/server';
 import { attachmentDisposition } from '../../../../email/src/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { publish } from './found.ts';
@@ -113,7 +113,7 @@ async function claim(c: Context<'mail.claim', Env>): Promise<AnswerOf<'mail.clai
 }
 
 export const handlers: Handlers<'mail', Env> = {
-  ...noticeViews,
+  ...noticeViews, 'mail.empty': notYet, 'mail.erase': notYet,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach, 'mail.addresses': addresses, 'mail.claim': claim,
   'mail.send': async (c) => {
