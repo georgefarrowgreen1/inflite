@@ -82,6 +82,11 @@ test('the status page has an address, is asked only by the front door, and only 
 test('sealing the older Chat’s way is only for putting back what was said', () => {
   const used = "import { sealGen1Said } from '@inflite/crypto/chat-gen1.ts';"; assert.equal(at('app/src/chat/send.ts', used).length, 1); assert.deepEqual(at('app/src/chat/back.ts', used), []); assert.deepEqual(at('packages/crypto/src/chat-gen1.ts', 'export async function sealGen1Said() {}'), []);
   assert.deepEqual(at('app/src/chat/open.ts', "import { openGen1Said } from '@inflite/crypto/chat-gen1.ts';"), []);
+  // (by the names they have in the first generation, and by whatever would bring them in without saying so)
+  const its = "'@inflite/crypto/chat-gen1.ts'"; for (const x of [`import { seal } from ${its};`, `import { open, sealGroup as lock } from ${its};`, `import { sealPhoto } from ${its};`, `import * as old from ${its};`, `export { seal } from ${its};`, `export * from ${its};`, `const { seal } = await import(${its});`]) { assert.equal(at('app/src/chat/send.ts', x).length, 1, x); assert.deepEqual(at('app/src/chat/back.ts', x), [], x); }
+  for (const x of [`import { open, openGroup, openPhoto, safety } from ${its};`, `import type * as old from ${its};`]) assert.deepEqual(at('app/src/chat/open.ts', x), [], x); assert.equal(at('services/chat/src/reports.ts', `import { sealGroup } from ${its};`).length, 1);
+  // (nor does the package pass them on under its own name)
+  for (const x of ["export { open, seal } from './chat-gen1.ts';", "export * from './chat-gen1.ts';", "import { sealGroup } from './chat-gen1.ts';"]) assert.equal(at('packages/crypto/src/index.ts', x).length, 1, x); assert.deepEqual(at('packages/crypto/src/index.ts', "export { open as openGen1, openGroup } from './chat-gen1.ts';"), []); assert.deepEqual(at('packages/crypto/test/chat-gen1.test.ts', "import { seal } from '../src/chat-gen1.ts';"), []);
 });
 
 /** Every route of Chat's named in a folder's code. */

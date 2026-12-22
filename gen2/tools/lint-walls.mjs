@@ -24,8 +24,9 @@ export const imports = {
 };
 /** What only one file of a part may use, though the part may. Chat opens nothing but a message whose own key came with a report of it. */
 const ONLY = { 'services/chat': [/^@inflite\/crypto/, 'services/chat/src/reports.ts'] };
-/** Sealing the first generation's way: only for putting back what someone said, when everyone goes back to its Chat. */
-const OLD_SEAL = /\bsealGen1\w*/, PUTS_BACK = 'app/src/chat/back.ts';
+/** Sealing the first generation's way: only for putting back what someone said, when everyone goes back to its Chat. The file it's in is judged by what's
+ *  taken from it, since its names are the first generation's own: nothing that seals, nor the whole of it, which would have those in it. */
+const OLD_SEAL = /\bsealGen1\w*/, PUTS_BACK = 'app/src/chat/back.ts', OLD_WAY = 'packages/crypto/src/chat-gen1.ts', TAKES_SEAL = /\bseal(?!Gen1)|\*/;
 /** The services each one may be bound to: ours by name, and the first generation's by the Worker's. */
 export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'chat', 'status', 'inflite-apps'], live: ['core', 'mail', 'identity', 'chat', 'inflite-apps'],
@@ -50,6 +51,7 @@ export function lintImports(sources) {
     for (const m of told.matchAll(IMPORT)) {
       // (an `import('x').Y` in a type is a type's import, and so is `import { type A, type B }`)
       const what = m[3] ?? m[6], say = (why) => found.push(`${name}:${lineOf(told, m.index + m[0].indexOf(what))}: ${why}`), after = told.slice(m.index + m[0].length), type = !!m[2] || (!!m[6] && /^\s*\.\s*(?!then\b|catch\b)[A-Z]/.test(after)) || /\{\s*type\s[^}]*\}/.test(m[0]) && !/[{,]\s*(?!type\s)[\w$]+/.test(m[0]);
+      if ((what.replace('@inflite/crypto/', 'packages/crypto/src/') === OLD_WAY || (name.startsWith('packages/crypto/src/') && join(dirname(name), what) === OLD_WAY)) && name !== PUTS_BACK && !type && (m[6] || TAKES_SEAL.test(m[0]))) say(`only ${PUTS_BACK} may seal the first generation's way: take only what opens from ${what}, by name`);
       if (TESTING.test(what) && !TESTING.test(name)) say(`${what} is for tests`);
       else if (what.startsWith('.')) { const to = join(dirname(name), what); if (!to.startsWith(part + '/') && !(SHARED[part] && to.startsWith('../' + SHARED[part]))) say(`reaches out of ${part} for ${what}: import it by its package's name`); if (part !== 'packages/ui' && !/\.\w+$/.test(what)) say(`${what} needs its ending`); }
       else if (ONLY[part]?.[0].test(what) && name !== ONLY[part][1]) say(`only ${ONLY[part][1]} may use ${what}`);
