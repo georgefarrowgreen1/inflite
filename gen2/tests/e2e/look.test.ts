@@ -29,7 +29,9 @@ const send = (id: string, subject: string, type = 'text/plain', body = 'Hello') 
 test('coming back to a list, it’s the newest that’s shown, and what’s being looked at isn’t taken away', { timeout: 90_000 }, async () => {
   await open('/mail'); await side().locator('h2').first().waitFor(); const was = await side().locator('h2').first().innerText(); await p.goto('about:blank'); await send('back-1', 'Back by six'); await open('/mail'); await shown('Back by six');
   await send('back-2', 'Nearly there'); await p.locator('#main .i-li', { hasText: 'Nearly there' }).waitFor(); await p.waitForTimeout(500); assert.equal(await side().locator('h2').first().innerText(), 'Back by six', `not ${was}, nor what came while it was there`);
-  await p.evaluate(() => hands.router.go('/library')); await side().locator('h2, textarea').first().waitFor(); await send('back-3', 'At the gate'); await p.waitForTimeout(500); await p.evaluate(() => hands.router.go('/mail')); await shown('At the gate');
+  await p.evaluate(() => hands.router.go('/library')); await side().locator('h2, textarea').first().waitFor();
+  // (until InFlite has heard of it here, the list it has is as new as it knows, and what's beside that rightly stays)
+  const heard = p.evaluate(() => new Promise<void>((ok) => { const stop = hands.data.onLive((n) => { if (n.t === 'changed' && n.kind === 'mail') { stop(); setTimeout(ok, 300); } }); })); await send('back-3', 'At the gate'); await heard; await p.evaluate(() => hands.router.go('/mail')); await shown('At the gate');
 });
 test('what’s beside a day or a space follows the clock until someone’s looking through it, and then it stays where it is', { timeout: 90_000 }, async () => {
   // (each began before the one made before it, just after midnight, so it comes first whatever the time is and whatever else is on)
