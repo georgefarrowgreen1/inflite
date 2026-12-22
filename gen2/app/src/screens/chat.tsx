@@ -2,7 +2,7 @@
 // (../chat.ts); what a message can say and how it's said are in ../parts/talk.ts.
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Thread, Waiting, say } from '@inflite/ui';
-import { ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat.ts';
+import { caughtUp, ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { AddToGroup, ChatsAway } from '../parts/chats.tsx';
 import { useNow } from '../parts/now.ts';
@@ -35,7 +35,8 @@ function Open({ params }: ScreenProps) {
   useEffect(() => { if (up && last && last.from !== 'me' && document.visibilityState === 'visible') void ask('read', id).catch(() => {}); }, [last?.id, up]);
 
   if (!up && !chat) return standing.value === 'opening' ? <Waiting lines={4} label="Opening your chat" /> : <ChatPane head={<ChatHead id={id} name="Chat" />}><ChatsAway whole /></ChatPane>;
-  if (gone || (rows.value && !row && !chat)) return <ChatPane head={<ChatHead id={id} name="Chat" />}><Empty title={isGroup ? 'You’re not in this group' : 'You can’t chat with them now'} action={<Button href="/people">Go to People</Button>}>{isGroup ? 'You left it, or it isn’t there any more.' : 'They’ve left InFlite, or one of you ended the chat. You can ask them again from People.'}</Empty></ChatPane>;
+  // (one that ends while it's open is still what was open: it's over once nobody of that name can be chatted with)
+  if (gone || (rows.value && !row && (!chat || !(isGroup ? group : friend)))) return <ChatPane head={<ChatHead id={id} name="Chat" />}><Empty title={isGroup ? 'You’re not in this group' : 'You can’t chat with them now'} action={<Button href="/people">Go to People</Button>}>{isGroup ? 'You left it, or it isn’t there any more.' : 'They’ve left InFlite, or one of you ended the chat. You can ask them again from People.'}</Empty></ChatPane>;
 
   const nameOf = (m: Msg) => m.from === 'me' ? 'You' : isGroup ? group?.members.find((x) => x.id === m.from)?.name ?? 'Someone who’s left' : name, changed = isGroup ? (group?.members ?? []).filter((x) => x.id !== me && keywarn.value.friends.includes(x.id)) : friend?.keyChanged ? [{ id, name }] : [];
   const look = typing ? `${first} is typing` : isGroup ? group ? membersSaid(group, me) : '' : friend ? aboutNow(friend, clock) : '';
@@ -79,6 +80,8 @@ function Kept({ m, from, onSee }: { m: Msg; from: string; onSee: () => void }) {
 }
 function Look({ m, from, onClose }: { m: Msg; from: string; onClose: () => void }) {
   const once = m.kind === 'viewonce', url = useMedia(m.media?.ref ?? m.id, m.media?.kind === 'file' ? typeOf(m.media.name) : undefined);
+  // (it's been seen once it's here, and its place in the chat says so)
+  useEffect(() => { if (once && url) void caughtUp(); }, [once, url]);
   return <Sheet title={`Photo from ${from === 'You' ? 'you' : from.split(' ')[0]}`} onClose={onClose} footer={!once && url && <ChatFile href={url} name={m.media?.name ?? 'photo.jpg'} />}><ChatPhoto large src={url} alt={`Photo from ${from}`} />{once && <Text size={2} tone="mut">This can be seen once. It goes when you close it.</Text>}</Sheet>;
 }
 
@@ -113,11 +116,11 @@ function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 
 /* ---- about the chat ---- */
 function Sure({ title, go: on, children, onGo, onClose, said }: { title: string; go: string; children: string; onGo: () => Promise<unknown>; onClose: () => void; said: string }) {
   const [busy, wait] = useState(false), [error, no] = useState('');
-  const yes = async () => { wait(true); try { await onGo(); onClose(); go('/people', { replace: true }); say(said); void ask('sync', {}).catch(() => {}); } catch (e) { no(failed(e).message); wait(false); } };
+  const yes = async () => { wait(true); try { await onGo(); onClose(); go('/people', { replace: true }); say(said); void caughtUp(); } catch (e) { no(failed(e).message); wait(false); } };
   return <Sheet title={title} onClose={onClose} footer={<><Button onClick={onClose}>Keep it</Button><Button kind="bad" disabled={busy} onClick={() => { void yes(); }}>{on}</Button></>}><Text>{children}</Text>{error && <Text tone="bad" live>{error}</Text>}</Sheet>;
 }
 function Rename({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
-  const [v, set] = useState(name), [error, no] = useState(''), save = async () => { if (!v.trim()) return no('Give it a name.'); try { await ask('meta', 'group-name', { id, name: v.trim() }); await ask('sync', {}); onClose(); say(`It’s called ${v.trim()} now, for everyone in it`); } catch (e) { no(failed(e).message); } };
+  const [v, set] = useState(name), [error, no] = useState(''), save = async () => { if (!v.trim()) return no('Give it a name.'); try { await ask('meta', 'group-name', { id, name: v.trim() }); await caughtUp(); onClose(); say(`It’s called ${v.trim()} now, for everyone in it`); } catch (e) { no(failed(e).message); } };
   return <Sheet title="Change its name" onClose={onClose} footer={<Button kind="go" onClick={() => { void save(); }}>Save</Button>}><Field label="What’s it called?" value={v} onInput={set} maxLength={40} error={error || undefined} onEnter={() => { void save(); }} /></Sheet>;
 }
 function People({ group, me, people, onClose }: { group: Group; me?: string; people: { id: string; name: string; gen1?: string }[]; onClose: () => void }) {

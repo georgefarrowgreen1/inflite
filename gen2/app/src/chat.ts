@@ -40,6 +40,9 @@ type Answer = { id: number; ok: boolean; v?: unknown; why?: string; said?: strin
 interface Core { ask<T>(m: string, a: unknown[]): Promise<T>; end(): void }
 let core: Core | null = null;
 export function ask<T = unknown>(method: string, ...a: unknown[]): Promise<T> { return core ? core.ask<T>(method, a) : Promise.reject(no(AWAY, 'source_down')); }
+/** Everything as it is now, after something that changed it. Its client gives back the look it's already having, if it's having one, and that
+ *  may have begun before the change: so it looks once more. */
+export async function caughtUp(): Promise<void> { await ask('sync', {}).catch(() => {}); await ask('sync', {}).catch(() => {}); }
 
 /** Its answers and its news. Everything's as it was when `ended`. */
 function run(ended: () => void): Core {
@@ -151,7 +154,7 @@ export const sendText = (id: string, text: string, replyTo?: string) => ask<{ id
 const instant = new Set<string>();
 export async function sendMedia(id: string, kind: 'chat' | 'group', blob: Blob, as: 'photo' | 'voice' | 'file'): Promise<void> {
   // (a photo or a recording goes the way the chat's set to, and can't say otherwise: so someone whose chats start by pigeon has this one set to instant first)
-  if (mine.peek()?.pigeons && !instant.has(id)) { await ask('meta', 'way', { [kind === 'group' ? 'group' : 'with']: id, way: 'instant' }); await ask('sync', { quiet: true }).catch(() => {}); instant.add(id); }
+  if (mine.peek()?.pigeons && !instant.has(id)) { await ask('meta', 'way', { [kind === 'group' ? 'group' : 'with']: id, way: 'instant' }); await caughtUp(); instant.add(id); }
   await ask('sendBlob', id, blob, as);
 }
 /** A photo as it's sent: no bigger than it needs to be, and with nothing in it about where it was taken. */

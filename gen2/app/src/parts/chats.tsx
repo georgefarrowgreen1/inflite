@@ -1,7 +1,7 @@
 // Getting to someone in Chat, from wherever they are: why there are no chats, opening them, asking someone, and groups.
 import { useEffect, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, Empty, Field, Label, Person, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { again, answer, ask, befriend, befriendAccount, block, blockedNow, bring, friends, live, mine, pictureOf, requests, standing, type Blocked } from '../chat.ts';
+import { caughtUp, again, answer, ask, befriend, befriendAccount, block, blockedNow, bring, friends, live, mine, pictureOf, requests, standing, type Blocked } from '../chat.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { go } from '../router.ts';
 import { OldMessages, useUnlock } from './locked.tsx';
@@ -22,11 +22,11 @@ export function ChatsAway({ whole }: { whole?: boolean }) {
 /* ---- people who want to chat ---- */
 export function Requests() {
   const [busy, set] = useState(''), all = requests.value, theirs = all.filter((r) => r.dir === 'in'); if (!theirs.length) return null;
-  const say1 = async (id: string, name: string, yes: boolean) => { if (busy) return; set(id); try { await answer(id, yes); await ask('sync', {}); say(yes ? `You and ${name} can chat now` : `${name} won’t be told you said no`); } catch (e) { say(failed(e).message); } set(''); };
+  const say1 = async (id: string, name: string, yes: boolean) => { if (busy) return; set(id); try { await answer(id, yes); await caughtUp(); say(yes ? `You and ${name} can chat now` : `${name} won’t be told you said no`); } catch (e) { say(failed(e).message); } set(''); };
   return <div><Label>{theirs.length === 1 ? 'Someone wants to chat' : `${theirs.length} people want to chat`}</Label><Rows>{theirs.map((r) => <Row key={r.id} wrap lead={<Avatar id={r.id} name={r.name || r.handle} />} title={r.name || r.handle} detail={`@${r.handle}`} end={<><Button disabled={busy === r.id} label={`Chat with ${r.name}`} onClick={() => { void say1(r.id, r.name, true); }}>Yes</Button><Button disabled={busy === r.id} label={`Don’t chat with ${r.name}`} onClick={() => { void say1(r.id, r.name, false); }}>No</Button></>} />)}</Rows></div>;
 }
 /** Asks someone who has an account here. True once they can be waited for. */
-export async function askThem(account: string, name: string): Promise<void> { try { const r = await befriendAccount(account); say(r === null ? `${name} isn’t in Chat yet` : askedSaid(r, name)); void ask('sync', {}).catch(() => {}); } catch (e) { say(failed(e).message); } }
+export async function askThem(account: string, name: string): Promise<void> { try { const r = await befriendAccount(account); say(r === null ? `${name} isn’t in Chat yet` : askedSaid(r, name)); void caughtUp(); } catch (e) { say(failed(e).message); } }
 
 /* ---- starting one ---- */
 export function NewChat({ onClose }: { onClose: () => void }) {
@@ -34,7 +34,7 @@ export function NewChat({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (live.value) void blockedNow().then(setGone); }, [live.value]);
   const handle = s.replaceAll(' ', '_'), found = all.filter((f) => !s || f.name.toLowerCase().includes(s) || f.handle.includes(s)), known = new Set(all.map((f) => f.id)), asked = new Set(requests.value.filter((r) => r.dir === 'out').map((r) => r.id));
   const others = (data?.people ?? []).filter((p: Listed) => p.account && !(p.gen1 && known.has(p.gen1)) && (!s || p.name.toLowerCase().includes(s)));
-  const byName = async () => { if (busy || s.length < 3) return; wait(true); no(''); try { const r = askedSaid(await befriend(handle)); if (/^(Asked|You)/.test(r)) { onClose(); say(r); void ask('sync', {}).catch(() => {}); } else no(r); } catch (e) { no(failed(e).message); } wait(false); };
+  const byName = async () => { if (busy || s.length < 3) return; wait(true); no(''); try { const r = askedSaid(await befriend(handle)); if (/^(Asked|You)/.test(r)) { onClose(); say(r); void caughtUp(); } else no(r); } catch (e) { no(failed(e).message); } wait(false); };
   if (!live.value) return <Sheet title="Start a chat" onClose={onClose}><ChatsAway whole /></Sheet>;
   return <Sheet title="Start a chat" onClose={onClose}><Field label="Who with?" type="search" value={q} onInput={(v) => { set(v); no(''); }} placeholder="A name, or @ and their name in Chat" error={error || undefined} hint={mine.value ? `You’re @${mine.value.handle} there, for people who don’t know you here.` : undefined} />
     {found.length > 0 && <Rows>{found.slice(0, 20).map((f) => <Person key={f.id} id={data?.people.find((p) => p.gen1 === f.id)?.id ?? f.id} name={f.name} src={pictureOf(f.avatar)} detail={`@${f.handle}`} href={chatHref(f.id)} />)}</Rows>}
@@ -50,12 +50,12 @@ function Friends({ value, onChange, had = [] }: { value: string[]; onChange: (id
 }
 export function NewGroup({ onClose }: { onClose: () => void }) {
   const [name, set] = useState(''), [who, pick] = useState<string[]>([]), [error, no] = useState(''), [busy, wait] = useState(false);
-  const make = async () => { if (busy) return; if (!name.trim()) return no('Give it a name.'); wait(true); try { const r = await ask<{ id?: string; group?: { id: string } }>('meta', 'groups', { name: name.trim(), members: who }); await ask('sync', {}); onClose(); const id = r.id ?? r.group?.id; if (id) go(chatHref(id, true)); } catch (e) { no(failed(e).message); wait(false); } };
+  const make = async () => { if (busy) return; if (!name.trim()) return no('Give it a name.'); wait(true); try { const r = await ask<{ id?: string; group?: { id: string } }>('meta', 'groups', { name: name.trim(), members: who }); await caughtUp(); onClose(); const id = r.id ?? r.group?.id; if (id) go(chatHref(id, true)); } catch (e) { no(failed(e).message); wait(false); } };
   if (!live.value) return <Sheet title="Start a group" onClose={onClose}><ChatsAway whole /></Sheet>;
   return <Sheet title="Start a group" onClose={onClose} footer={friends.value.length > 0 && <Button kind="go" disabled={busy || !who.length} onClick={() => { void make(); }}>Start it</Button>}><Stack><Field label="What’s it called?" value={name} onInput={(v) => { set(v); no(''); }} maxLength={40} error={error || undefined} /><Friends value={who} onChange={pick} /><Text size={2} tone="mut">Only the people in it can read what’s said. Someone added later sees what comes after.</Text></Stack></Sheet>;
 }
 export function AddToGroup({ id, had, onClose }: { id: string; had: string[]; onClose: () => void }) {
   const [who, pick] = useState<string[]>([]), [busy, wait] = useState(false);
-  const add = async () => { wait(true); try { await ask('meta', 'group-add', { id, members: who }); await ask('sync', {}); onClose(); say(who.length === 1 ? 'Added' : `Added ${who.length} people`); } catch (e) { onClose(); say(failed(e).message); } };
+  const add = async () => { wait(true); try { await ask('meta', 'group-add', { id, members: who }); await caughtUp(); onClose(); say(who.length === 1 ? 'Added' : `Added ${who.length} people`); } catch (e) { onClose(); say(failed(e).message); } };
   return <Sheet title="Add people" onClose={onClose} footer={<Button kind="go" disabled={busy || !who.length} onClick={() => { void add(); }}>Add them</Button>}><Friends value={who} onChange={pick} had={had} /></Sheet>;
 }
