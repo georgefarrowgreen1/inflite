@@ -39,6 +39,10 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
 | `moved.ts` | The words for what's moving here from the older InFlite. |
 | `browser.ts` | `deviceName()`: what this browser is called in lists. Bytes as text and back. |
+| `rooms.tsx`, `home.ts` | `useHome('fitness.get')` or `useHome('astra.home')`: which side someone's on, never changing while a ride is on, here or in the older one. `useRoom`, `<Opening />`, `<Sent to />`: a door's rooms. `homeOf`, `olderAt`, `newAt`: what each address is on the other side. |
+| `hold.ts` | `holding`: null, or a whole sentence saying why the page mustn't go ("Your ride is being recorded."). `whenFree(go)` runs once it's let go. |
+| `rides.ts`, `ride/db.ts`, `ride/bar.tsx` | A ride on this device: `openRides()` (a ride goes in before its first row), `unsaved(db, account)`, `forgetRides(db, account)`, `packed` and `unpacked` for its readings, `rideId(account, start)` and `isRideOf(id, account)`; and the line that says one's on, in every tab, only to whose it is. |
+| `map/kept.ts` | Maps kept on this device: `openMaps(account)`, `mapsFor(account)`, `forgetMaps()`. They're only ever for whoever kept them. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |
 
 Worth knowing:

@@ -68,7 +68,7 @@ test('Apple’s model is offered beside the others, and used once it’s chosen'
 });
 test('signing out says what was shared would be lost, then tells the app, and ends its pass', { timeout: 60_000 }, async () => {
   const token = await p.evaluate(() => app.token); assert.equal((await as(token, '/v2/me')).status, 200); await open('/settings'); await p.evaluate(() => { app.shares = [{ id: '0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6b', at: '', title: 'A picture', text: '' }]; app.refuse['shares.take'] = 'failed'; app.says({ t: 'state', hello: app.hello }); });
-  await button('Sign out').click(); await says('Some changes haven’t been sent'); assert.equal((await heard('out')).length, 0); await button('Sign out anyway').click(); await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal((await heard('out')).length, 1); assert.equal(await p.evaluate(() => app.token), ''); assert.equal((await as(token, '/v2/me')).status, 401); assert.deepEqual(ada.errors, []);
+  await button('Sign out').click(); await says('Some things haven’t been sent'); assert.equal((await heard('out')).length, 0); await button('Sign out anyway').click(); await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal((await heard('out')).length, 1); assert.equal(await p.evaluate(() => app.token), ''); assert.equal((await as(token, '/v2/me')).status, 401); assert.deepEqual(ada.errors, []);
 });
 test('an ordinary browser never loads it, mentions it or is asked anything', { timeout: 60_000 }, async () => {
   const scripts = new Set(sent.filter((u) => /\.js$/.test(u))), tom = await device(b, s, PHONE), got: string[] = []; tom.page.on('request', (r) => { got.push(r.url()); }); await join(tom, await s.invite({ role: 'member' }), 'Tom');

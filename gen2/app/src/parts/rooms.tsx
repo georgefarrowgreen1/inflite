@@ -4,10 +4,10 @@ import type { ComponentChildren, ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Button, Empty, Stack, Title, Waiting } from '@inflite/ui';
-import { addressOf, me, online, useRoute, type CallFailed, type Read } from '../data.ts';
+import { me, online, useRoute, type CallFailed } from '../data.ts';
 import { at, go, type ScreenProps } from '../router.ts';
 import { holding } from './hold.ts';
-import { homeOf, type Lives } from './home.ts';
+import { homeOf } from './home.ts';
 
 /** Null hasn't been made yet, as in the shell. */
 export type Room = ComponentType<ScreenProps> | null;
@@ -37,9 +37,7 @@ const last = new Map<string, { who: string; is: 'here' | 'older' }>();
 const olderRide = async () => { try { return !!(await navigator.locks.query()).held?.some((l) => l.name?.startsWith('fitness:ride:')); } catch { return false; } };
 /** `name`: the route whose answer says it. What someone's in the middle of recording isn't pulled from under them: until that's done it's where it was. */
 export function useHome(name: 'fitness.get' | 'astra.home'): Home {
-  const there = answers(name), of = useRoute(name as Asked, there ? {} : null, { fresh: 60e3 }) as unknown as Read<Lives>, who = me.value?.account ?? '', was = last.get(name), is = there ? homeOf(of) : 'older', mine = was?.who === who ? was.is : null, leaving = mine === 'older' && is === 'here', [free, allow] = useState(false), still = mine && (holding.value || leaving && !free) ? mine : is;
+  const of = useRoute<'fitness.get' | 'astra.home'>(name, {}, { fresh: 60e3 }), who = me.value?.account ?? '', was = last.get(name), is = homeOf(of), mine = was?.who === who ? was.is : null, leaving = mine === 'older' && is === 'here', [free, allow] = useState(false), still = mine && (holding.value || leaving && !free) ? mine : is;
   useEffect(() => { if (!leaving) return; let look: ReturnType<typeof setTimeout> | undefined, on = true; const see = async () => { const busy = await olderRide(); if (!on) return; if (busy) look = setTimeout(see, 2000); else allow(true); }; void see(); return () => { on = false; clearTimeout(look); allow(false); }; }, [leaving]);
   useEffect(() => { if (still) last.set(name, { who, is: still }); }, [still, who]); return { is: still, error: of.error, again: () => { void of.refresh(); } };
 }
-/** (one that's only just been written may not be answered yet: then nothing has moved) */
-type Asked = 'me.get'; const answers = (name: string) => { try { addressOf(name as Asked); return true; } catch { return false; } };
