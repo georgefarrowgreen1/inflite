@@ -2,8 +2,8 @@
 // says why, and how the two talk). Nothing of theirs is fetched until one of these is opened.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Menu, PageFrame, Stack, Title, Waiting } from '@inflite/ui';
-import { me, online, refresh } from '../../data.ts'; import { back, go, useTitle } from '../../router.ts';
-import { fromHash, toHash } from './week.ts';
+import { me, online, refresh } from '../../../data.ts'; import { back, go, useTitle } from '../../../router.ts';
+import { fromHash, toHash } from '../week.ts';
 
 type Said = { t: 'hello' | 'on' | 'shut' } | { t: 'off'; why: 'unlinked' | 'down' | 'broke' } | { t: 'head'; title: string; line: string; acts: string[] } | { t: 'at'; hash: string } | { t: 'out'; to: string };
 type Off = Extract<Said, { t: 'off' }>['why'];

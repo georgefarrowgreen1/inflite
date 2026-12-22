@@ -2,12 +2,13 @@
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { effect, signal } from '@preact/signals';
-import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
+import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { kept, me, online, problems, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
+import { holding, whenFree } from './parts/hold.ts';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
@@ -15,7 +16,7 @@ import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roo
 type Screen = ComponentType<ScreenProps>;
 const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
-  library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
+  library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), record: () => import('./screens/record.tsx'), astra: () => import('./screens/astra.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
   settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
@@ -62,6 +63,15 @@ function Notices() {
     {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
     {open && Settle && <Settle onClose={() => set(false)} />}</>;
 }
+/** A ride of theirs that's being recorded, here or in another tab. What draws it, and says whose it is, is only fetched when there is one. (What sets
+ *  this does it with the whole screen, so this is drawn again by the time that's left.) */
+const rideOpen = () => { try { return localStorage.getItem('inflite:ride'); } catch { return null; } };
+function RideOn({ who }: { who: string }) {
+  const [id, set] = useState(rideOpen), [{ Bar }, draw] = useState<{ Bar: ComponentType | null }>({ Bar: null });
+  useEffect(() => { const hear = (e: StorageEvent) => { if (e.key === 'inflite:ride' || e.key === null) set(rideOpen()); }; addEventListener('storage', hear); return () => removeEventListener('storage', hear); }, []);
+  useEffect(() => { let on = true; if (id) void Promise.all([import('./parts/ride/bar.tsx'), import('./parts/rides.ts').then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
+  return Bar && <Bar />;
+}
 let Settle: ComponentType<{ onClose: () => void }> | null = null;
 const loadSettle = async () => { try { Settle = (await import('./settle.tsx')).default; return true; } catch { say('That couldn’t be opened. Check your connection.'); return false; } };
 
@@ -89,14 +99,22 @@ function sideOf(w: Where): Shown | null | undefined {
 const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra' };
 /** An account that's on its way out has one page, in place of everything but the pages about InFlite, and the way to put back an email address. */
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => w.list.screen === 'about' || w.list.params.step === 'undo';
+/** What's on this device beside its own store of things, each only fetched when there's some of it. */
+async function lookRound(account: string) {
+  // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
+  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await import('./parts/map/kept.ts')).mapsFor(account); }).catch(() => {});
+  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await import('./parts/rides.ts');
+}
 export const Shell = () => <><Page /><AskOlder /></>;
 function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
-  const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
+  const narrow = useNarrow(), { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
   useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? import('./parts/post.ts') : null).catch(() => {}); }, [now]);
+  // (so do rides. And maps that were kept here are only for whoever kept them)
+  const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   if (!inside && !w.open) return <Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} />;
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
@@ -107,8 +125,10 @@ function Page() {
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
   const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
-  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
-    {!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
+  // (on a phone what's open covers the rest, so the ride is said over that)
+  const ride = mine && !w.whole ? <RideOn who={mine} /> : null, over = narrow && !!w.pane;
+  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
+    {!over && ride}{!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
 }
 
 /* ---- working with no connection, and new versions ---- */
@@ -118,11 +138,11 @@ export async function offline(): Promise<void> {
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) go(e.data.url); });
   sw.addEventListener('controllerchange', () => { if (had && mine) void written().then(() => location.reload()); });
   try {
-    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; mine = true; r.waiting.postMessage({ t: 'now' }); };
-    const offer = () => { if (r.waiting && sw.controller) say('There’s a new version of InFlite.', take, 'Update'); };
-    offer(); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
+    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
+    const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };
+    offer(); whenFree(offer); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { hid = Date.now(); return; } const away = Date.now() - hid; if (away > 30 * 60e3 && !document.activeElement?.matches('input, textarea, [contenteditable]')) take(); if (away > 60e3) void r.update().catch(() => {});
+      if (document.visibilityState === 'hidden') { hid = Date.now(); return; } const away = Date.now() - hid; if (away > 30 * 60e3 && !holding.peek() && !document.activeElement?.matches('input, textarea, [contenteditable]')) take(); if (away > 60e3) void r.update().catch(() => {});
     });
   } catch { /* it works without, just not offline */ }
 }

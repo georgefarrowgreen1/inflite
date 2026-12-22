@@ -11,7 +11,7 @@ import { signal } from '@preact/signals';
 import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
 
-export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'leaving' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
@@ -26,6 +26,8 @@ interface Way {
   /** always beside its own list, wherever it was opened from */ own?: boolean;
   wide?: boolean; bare?: boolean; whole?: boolean; open?: boolean;
 }
+/** One of Fitness's own: beside its list when it has one, or both columns. */
+const ofFitness = (at: string, is: string, title: string, list?: string): Way => ({ at: `/fitness${at}`, screen: 'fitness', title, params: { is }, ...(list ? { beside: `/fitness/${list}`, own: true } : { wide: true }) });
 /** `:name` is one part, `*name` is the rest. The first that fits. */
 export const ways: Way[] = [
   { at: '/', screen: 'day', title: 'Day', place: 'day' }, { at: '/day', screen: 'day', title: 'Day', place: 'day' }, { at: '/day/:date', screen: 'day', title: 'Day', place: 'day' }, { at: '/new', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } }, { at: '/new/:type', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } },
@@ -37,7 +39,15 @@ export const ways: Way[] = [
   { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
   { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
   { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/day/:day', screen: 'weather', title: 'Day', beside: '/weather', own: true, open: true }, { at: '/weather/map', screen: 'weather', title: 'Rain map', beside: '/weather', own: true, open: true, params: { map: 'yes' } }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
-  { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/*rest', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/astra', screen: 'fitness', title: 'Astra', wide: true, params: { rest: 'astra' } },
+  { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/record', screen: 'record', title: 'Record', whole: true },
+  // (`is`: which of Fitness's own screens, by the name screens/fitness.tsx has for it. An address never says where anyone is: it stays in the browser's history)
+  ...([['plan', 'Your plan'], ['activities', 'Activities'], ['workouts', 'Workouts'], ['progress', 'Progress'], ['races', 'Races'], ['gear', 'Bikes and shoes'], ['friends', 'Friends'], ['numbers', 'Your numbers'], ['sources', 'Where it comes from'], ['routes', 'Routes']] as const).map(([is, title]) => ofFitness(`/${is}`, is, title)),
+  ofFitness('/plan/new', 'make-plan', 'Make a plan'), ofFitness('/session/:id', 'session', 'Session', 'plan'), ofFitness('/workouts/new', 'write-workout', 'Write a workout', 'workouts'), ofFitness('/workouts/:id', 'workout', 'Workout', 'workouts'),
+  ofFitness('/activities/:id', 'activity', 'Activity', 'activities'), ofFitness('/activities/:id/review', 'review', 'Each effort', 'activities'), ofFitness('/progress/year/:year', 'year', 'The year', 'progress'), ofFitness('/progress/:part', 'part', 'Progress', 'progress'),
+  ofFitness('/races/:id', 'race', 'Race', 'races'), ofFitness('/gear/:id', 'one-gear', 'Bikes and shoes', 'gear'), ofFitness('/friends/:space', 'space', 'Friends'), ofFitness('/routes/new', 'route-new', 'Plan a route'), ofFitness('/routes/:id', 'route', 'Route'),
+  { at: '/fitness/*rest', screen: 'fitness', title: 'Fitness', wide: true },
+  { at: '/astra', screen: 'astra', title: 'Astra', wide: true }, ...([['ride', 'Ride'], ['garage', 'Garage']] as const).map(([is, title]): Way => ({ at: `/astra/${is}`, screen: 'astra', title, whole: true, params: { is } })),
+  ...([['events', 'Events'], ['times', 'Times'], ['phone', 'Second screen'], ['mac', 'Astra for Mac']] as const).map(([is, title]): Way => ({ at: `/astra/${is}`, screen: 'astra', title, wide: true, params: { is } })), { at: '/astra/event/:id', screen: 'astra', title: 'Event', beside: '/astra/events', own: true, params: { is: 'event' } },
   { at: '/money', screen: 'money', title: 'Money', wide: true }, { at: '/money/*rest', screen: 'money', title: 'Money', wide: true },
   { at: '/mail', screen: 'mail', title: 'Mail' }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail' }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
   { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true },
@@ -46,7 +56,7 @@ export const ways: Way[] = [
   ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: x === 'terms' ? 'Terms' : x === 'privacy' ? 'Privacy' : x === 'status' ? 'Status' : 'About', bare: true, open: true, params: { page: x } })),
 ];
 /** Addresses that are written down elsewhere, or that people guess. */
-export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/alerts': '/', '/add': '/new', '/items': '/library' };
+export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/fitness/astra': '/astra', '/alerts': '/', '/add': '/new', '/items': '/library' };
 const ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|assets|hive)(\/|$)/;
 /** Whether this app shows what's there: files and the API aren't screens. */
 export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);

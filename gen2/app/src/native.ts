@@ -20,7 +20,7 @@ export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
 export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -33,7 +33,20 @@ export interface Asks {
   'shares.take': [{}, { shares: ToSeal[] }]; 'shares.done': [{ ids: string[] }, null];
   'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; 'settings': [{}, null];
 }
-export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello };
+/** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
+export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number }
+/** One part of a workout. `watts`: from and to. */
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
+/** Recording, for an app that says it can. (On their own until ios/Fixtures/bridge.json has them: both ends are tested against that.) */
+export interface RideAsks {
+  /** `line`: a route to show, encoded. `words`: what the lock screen says, which only this page knows how to put */
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; words: Record<string, string> }, RideNow]; 'ride.look': [{}, RideNow | null]; 'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  /** readings as base64, 88 bytes each (parts/ride/db.ts), at most 1 MB at a time. `next`: what to ask `from` then; `whole`: that's all of it */
+  'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean }]; /** this device's page has all of it, so the app may let it go */ 'ride.done': [{ id: string }, null]; 'ride.sensors': [{ do: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
+}
+type Every = Asks & RideAsks;
+export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow };
 
 /* ---- asking ---- */
 const WHY = {
@@ -42,9 +55,9 @@ const WHY = {
 };
 export type BridgeCode = keyof typeof WHY;
 export class AppFailed extends Error { code: BridgeCode; constructor(code: BridgeCode) { super(code); this.name = 'AppFailed'; this.code = code; } }
-export async function ask<K extends keyof Asks>(what: K, body: Asks[K][0]): Promise<Asks[K][1]> {
+export async function ask<K extends keyof Every>(what: K, body: Every[K][0]): Promise<Every[K][1]> {
   const to = bridge(); if (!to || !inApp()) throw new AppFailed('off');
-  try { return await to.postMessage({ v: 1, do: what, ...body }) as Asks[K][1]; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
+  try { return await to.postMessage({ v: 1, do: what, ...body }) as Every[K][1]; } catch (e) { const said = (e as Error | null)?.message ?? ''; throw new AppFailed(Object.hasOwn(WHY, said) ? said as BridgeCode : 'failed'); }
 }
 export const plainly = async <T>(going: Promise<T>): Promise<T> => { try { return await going; } catch (e) { if (e instanceof AppFailed) throw new CallFailed('cannot', WHY[e.code]); throw e; } };
 const quietly = (going: Promise<unknown>) => { going.catch(() => {}); };
@@ -126,12 +139,25 @@ export async function healthOff(id: string): Promise<void> { if (id !== HEALTH |
 /** A service's own page, shown by the app where the person's usual sign-ins are. The app brings them back by itself. */
 export async function signInTo(url: string, id: string): Promise<void> { try { await ask('connect.open', { url, back: `/v2/connections/${encodeURIComponent(id)}/back` }); } catch (e) { if ((e as AppFailed).code !== 'stopped') await plainly(Promise.reject(e)); } }
 
+/* ---- a ride ---- */
+/** Whether the app records, rather than this page: false for one that's too old to, which records as a browser does. */
+export const ridesHere = () => hello.value?.can.ride === true;
+const riding = signal<RideNow | null>(null);
+/** The ride the app has going, or finished from the lock screen and not collected yet. Null when there's none, or it's somebody else's: it's kept for them, and nobody here sees it. */
+export const ride = computed(() => { const now = riding.value; return now && now.account === me.value?.account ? now : null; });
+/** What it has now. The page asks when it opens; after that the app says, once a second and at every mark. */
+export async function lookForRide(): Promise<RideNow | null> { if (!ridesHere()) return null; riding.value = await ask('ride.look', {}); return ride.peek(); }
+/** This device's page has all of it, checked, so the app lets it go. */
+export async function rideDone(id: string): Promise<void> { await ask('ride.done', { id }); if (riding.peek()?.id === id) riding.value = null; }
+const isRide = (x: unknown): x is RideNow => { const r = x as RideNow | null; return !!r && typeof r === 'object' && typeof r.id === 'string' && typeof r.account === 'string' && ['on', 'paused', 'finished'].includes(r.state) && Number.isFinite(r.ms); };
+
 /* ---- what it says ---- */
 function heard(e: Event) {
-  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null }> | null>).detail; if (!d || typeof d !== 'object') return;
+  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null; now: unknown }> | null>).detail; if (!d || typeof d !== 'object') return;
   if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
   else if (d.t === 'shares') void takeShares();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
+  else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
 }
 /** Once, by main.tsx, and only in the app. */
 let begun = false;

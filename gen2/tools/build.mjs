@@ -4,7 +4,7 @@
 //   --quick: for working on the app. Not minified, and without the first generation's largest files: Hive's engine and Chat's client.
 import { build } from 'esbuild'; import { gzipSync } from 'node:zlib'; import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { dirname, join, relative, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-import { styles } from './styles.mjs';
+import { astra } from './astra.mjs'; import { styles } from './styles.mjs';
 
 export const root = resolve(import.meta.dirname, '..'), PUBLIC = join(root, 'services/web/public');
 /** The most script a first visit may load, compressed, in bytes. */
@@ -55,12 +55,16 @@ export async function gen1Files(out, { today = resolve(root, '../today/public'),
 export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
   mkdirSync(dirname(out), { recursive: true }); const tmp = mkdtempSync(join(dirname(out), '.public-')), assets = join(tmp, 'assets'); mkdirSync(assets);
   try {
+    const made = await astra({ out: tmp, quick, say });
+    const how = { absWorkingDir: root, bundle: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', legalComments: 'none', plugins: [facts], logLevel: 'error' }, node = { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' };
+    // (a worker is a file of its own, made first so that the app knows its name)
+    const work = await build({ ...how, entryPoints: { 'fit-work': 'app/src/parts/fit/work.ts' }, define: node }), worker = Object.keys(work.metafile.outputs)[0];
     const js = await build({
-      absWorkingDir: root, entryPoints: { app: start }, bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], jsx: 'automatic', jsxImportSource: 'preact',
-      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error',
+      ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*'],
+      define: { ...node, INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(made) },
     });
     // (one import of a type written as a value would bring the whole contract and its library with it)
-    const stowed = Object.keys(js.metafile.inputs).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
+    const stowed = [js, work].flatMap((x) => Object.keys(x.metafile.inputs)).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const h = createHash('sha256').update(text).digest(), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', f = `/assets/${name}-${[...h.subarray(0, 8)].map((b) => A[b & 31]).join('')}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
@@ -71,7 +75,7 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
     writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
       .replace(/<!-- files:.*-->/, `<script src="${theme}"></script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
     writeFileSync(join(tmp, 'manifest.webmanifest'), JSON.stringify({ ...JSON.parse(read('manifest.webmanifest')), background_color: light, theme_color: light }));
-    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, ...Object.keys(outputs).map(url)].sort();
+    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, url(worker), ...Object.keys(outputs).map(url)].sort();
     const version = hash([...files.slice(1).map((f) => readFileSync(join(tmp, f))), readFileSync(join(tmp, 'index.html')), read('sw.js')].map((x) => hash(x)).join());
     writeFileSync(join(tmp, 'sw.js'), read('sw.js').replace("'__VERSION__'", JSON.stringify(version)).replace('__FILES__', JSON.stringify(files)));
 

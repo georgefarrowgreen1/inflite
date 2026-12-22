@@ -4,7 +4,7 @@ import { MOVED, isPlace, linkOf, look, ways } from '../src/router.ts';
 const says = (url: string, under?: string) => { const w = look(url, under); return [w.list.screen, w.pane?.screen ?? null, w.under]; };
 test('every address shows its own screen, with what’s in it', () => {
   assert.deepEqual(says('/'), ['day', null, '/']); assert.deepEqual(look('/day/2026-12-21').list.params, { date: '2026-12-21' }); assert.deepEqual(look('/library?kind=trip').list.query, { kind: 'trip' });
-  assert.deepEqual(look('/money/holdings/x').list.params, { rest: 'holdings/x' }); assert.equal(look('/money').wide, true); const m = look('/mail/msg_1', '/mail/box/later?at=a%40b.example'); assert.deepEqual([m.wide, m.under, m.list.params, m.pane?.params], [false, '/mail/box/later?at=a%40b.example', { box: 'later' }, { thread: 'msg_1' }], 'a message sits beside the box it was opened from'); assert.deepEqual(look('/astra').list.params, { rest: 'astra' });
+  assert.deepEqual(look('/money/holdings/x').list.params, { rest: 'holdings/x' }); assert.equal(look('/money').wide, true); const m = look('/mail/msg_1', '/mail/box/later?at=a%40b.example'); assert.deepEqual([m.wide, m.under, m.list.params, m.pane?.params], [false, '/mail/box/later?at=a%40b.example', { box: 'later' }, { thread: 'msg_1' }], 'a message sits beside the box it was opened from');
   assert.deepEqual(look('/people/mail/a%20b').pane?.params.thread, 'a b'); assert.equal(look('/item/x/').pane?.params.id, 'x');
   assert.equal(look('/nothing/here').list.screen, 'not-found'); assert.equal(look('/item/%E0%A4%A').list.screen, 'not-found', 'an address that can’t be read');
   for (const w of ways) { const got = look(w.at.replace(/[:*]\w+/g, 'x')); assert.equal((got.pane ?? got.list).screen, w.screen, w.at); }
@@ -21,6 +21,23 @@ test('a week, a month and the Bin are places of their own, and what’s opened f
   assert.deepEqual([MOVED['/library/bin'], MOVED['/trash'], MOVED['/storage']], ['/bin', '/bin', '/settings/storage']);
   for (const part of ['moved', 'storage', 'running']) assert.deepEqual([look(`/settings/${part}`, '/library').pane?.params, look(`/settings/${part}`, '/library').under], [{ section: part }, '/settings']);
 });
+test('each of Fitness’s screens has an address, by itself or beside its list', () => {
+  const is = (url: string) => { const w = look(url), s = w.pane ?? w.list; return [s.screen, s.params.is, w.pane ? w.under : null, w.wide]; }, own = (url: string, name: string, list: string | null = null) => assert.deepEqual(is(url), ['fitness', name, list && `/fitness/${list}`, true], url);
+  assert.deepEqual(look('/fitness').list.params, {}); assert.deepEqual(look('/fitness/act/s1').list.params, { rest: 'act/s1' }, 'anything else is the older one’s own');
+  for (const x of ['plan', 'activities', 'workouts', 'progress', 'races', 'gear', 'friends', 'numbers', 'sources', 'routes']) own(`/fitness/${x}`, x);
+  own('/fitness/plan/new', 'make-plan'); own('/fitness/session/itm_1', 'session', 'plan'); own('/fitness/workouts/new', 'write-workout', 'workouts'); own('/fitness/workouts/w1', 'workout', 'workouts'); own('/fitness/activities/itm_1', 'activity', 'activities'); own('/fitness/activities/itm_1/review', 'review', 'activities');
+  own('/fitness/progress/power', 'part', 'progress'); own('/fitness/progress/year/2026', 'year', 'progress'); own('/fitness/races/r1', 'race', 'races'); own('/fitness/gear/g1', 'one-gear', 'gear'); own('/fitness/friends/sp_1', 'space'); own('/fitness/routes/new', 'route-new'); own('/fitness/routes/itm_1', 'route');
+  assert.deepEqual([look('/fitness/progress/year/2026').pane?.params, look('/fitness/activities/itm_1/review').pane?.params, look('/fitness/friends/sp_1').list.params], [{ is: 'year', year: '2026' }, { is: 'review', id: 'itm_1' }, { is: 'space', space: 'sp_1' }]);
+  assert.deepEqual(says('/fitness/activities/itm_1', '/fitness/activities?sport=run'), ['fitness', 'fitness', '/fitness/activities?sport=run'], 'beside the list as it was narrowed'); assert.deepEqual(look('/fitness/activities/itm_1', '/fitness').under, '/fitness', 'or whichever of Fitness’s own it was opened from'); assert.deepEqual(says('/fitness/activities/itm_1', '/library'), ['fitness', 'fitness', '/fitness/activities'], 'never beside another place’s');
+  assert.deepEqual(look('/fitness/plan?as=month&from=2026-12-01').list.query, { as: 'month', from: '2026-12-01' });
+});
+test('recording and riding have the whole screen, and the rest of Astra is a place', () => {
+  for (const [at, screen] of [['/fitness/record?session=itm_1', 'record'], ['/astra/ride?course=x', 'astra'], ['/astra/garage', 'astra']] as const) { const w = look(at, '/library'); assert.deepEqual([w.list.screen, w.whole, w.pane, w.open], [screen, true, undefined, false], at); }
+  assert.deepEqual(says('/item/a', '/fitness/record'), ['day', 'item', '/']); assert.deepEqual([look('/astra').list.screen, look('/astra').list.params, look('/astra').whole, look('/astra').wide], ['astra', {}, false, true]);
+  for (const is of ['events', 'times', 'phone', 'mac']) { const w = look(`/astra/${is}`); assert.deepEqual([w.list.screen, w.list.params, w.whole], ['astra', { is }, false]); } const e = look('/astra/event/ev_1', '/astra/events'); assert.deepEqual([e.pane?.params, e.under], [{ is: 'event', id: 'ev_1' }, '/astra/events']);
+  assert.equal(MOVED['/fitness/astra'], '/astra'); assert.equal(look('/astra/nothing').list.screen, 'not-found');
+});
+test('Fitness’s settings open beside the rest', () => assert.deepEqual([look('/settings/fitness', '/fitness').pane?.params, look('/settings/fitness', '/fitness').under], [{ section: 'fitness' }, '/settings']));
 test('an old email address is put back from a letter, by anyone it was sent to', () => { const w = look('/undo#abc'); assert.deepEqual([w.list.screen, w.list.params, w.open, w.bare], ['welcome', { step: 'undo' }, true, true]); });
 test('a screen with nothing round it is never beside anything, or under it', () => {
   ways.unshift({ at: '/try/whole', screen: 'fitness', title: 'Try', whole: true, wide: true });
@@ -30,7 +47,7 @@ test('a screen with nothing round it is never beside anything, or under it', () 
   } finally { ways.shift(); }
 });
 test('only what a signed-out person may see is open', () => {
-  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/week', '/month', '/bin']) assert.equal(look(at).open, false, at);
+  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/fitness', '/fitness/record', '/astra', '/week', '/month', '/bin']) assert.equal(look(at).open, false, at);
   for (const at of ['/welcome', '/join', '/signin', '/recover', '/undo', '/weather', '/privacy']) assert.equal(look(at).open, true, at);
 });
 test('a plain click on a link in the app stays in the app; anything else is left to the browser', () => {
