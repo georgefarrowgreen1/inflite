@@ -26,6 +26,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
+| `packages/fit` | Training's sums: files read and written, load, zones, records and plans. The first generation's own, and it imports nothing. [How it's used](packages/fit/README.md). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
 | `services/web` | The front door, and the only one with an address: the API, the app, outside apps and assistants. |
