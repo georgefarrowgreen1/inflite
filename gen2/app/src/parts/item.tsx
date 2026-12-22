@@ -7,6 +7,7 @@ import type { Brief, Item } from '@inflite/contract';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
 import { detailOf, hrefOf, kindName, type Moment } from './kinds.ts';
+import { slotName } from './days.ts';
 import { useNow } from './now.ts';
 import { timeAt } from './words.ts';
 
@@ -23,6 +24,6 @@ export function ItemRow({ of, detail, end }: { of: Item | Brief; detail?: Compon
 export const ItemRows = ({ all }: { all: (Item | Brief)[] }) => <Rows>{all.map((x) => <ItemRow key={x.id} of={x} />)}</Rows>;
 /** One line of a day, as core gives it, with what can be done about it. `quiet` leaves the buttons out. */
 export function MomentLine({ of: m, zone, quiet }: { of: Moment; zone: string; quiet?: boolean }) {
-  const href = hrefOf(m), shared = m.space !== 'me', time = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : m.slot === 'to-do' ? 'To do' : 'All day';
+  const href = hrefOf(m), shared = m.space !== 'me', time = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : slotName(m);
   return <Line time={time} dateTime={m.slot === 'timed' ? m.at : undefined} title={m.title} detail={m.detail} source={m.from ?? (m.sealed ? 'Sealed' : undefined)} sealed={m.sealed} shared={shared} href={href} on={isOpen(href)} past={m.past} actions={!quiet && m.actions.length ? <Acts actions={m.actions} title={m.title} /> : undefined} />;
 }

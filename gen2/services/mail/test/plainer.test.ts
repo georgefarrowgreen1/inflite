@@ -1,6 +1,6 @@
 // However a message is written, it's read in no time, and one that's written the ordinary way is read just as it was.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { htmlToText } from '../../../../email/src/quote.js'; import { jsonLd, microdata } from '../../../../email/src/spot.js';
+import { jsonLd, microdata } from '../../../../email/src/spot.js';
 import { eml, world } from './fakes.ts'; import { forBookings, inWords } from '../src/plainer.ts';
 
 const MB = 1024 ** 2, fill = (s: string, n = MB) => s.repeat(Math.ceil(n / s.length)), within = (ms: number, what: string, f: () => unknown) => { const t = performance.now(); f(); const took = performance.now() - t; assert.ok(took < ms, `${what}: ${Math.round(took)} ms`); };
@@ -12,7 +12,7 @@ test('a megabyte of anything is read in no time', () => {
   for (const [what, html] of Object.entries(odd)) { within(1500, what, () => inWords(html)); within(1500, `${what}, for a booking`, () => { const s = forBookings(html); microdata(s); jsonLd(s); }); }
 });
 test('an ordinary page is read as it was', () => {
-  const page = `<!doctype html><html><head><title>Hi</title></head><body class="a"><p>Hello &amp; welcome<br/>to <b title="a > b">Reading</b> &hellip; 1 < 2</p><!-- not this --><o:p></o:p><my-own-element-with-quite-a-long-name>yes</my-own-element-with-quite-a-long-name>${booking('<meta itemprop="orderNumber name" content="A1"><span itemprop=seller>Shop</span>')}</body></html>`; assert.equal(forBookings(page), page); assert.equal(inWords(page), htmlToText(page)); assert.match(inWords(page), /Hello & welcome\nto Reading … 1 < 2/);
+  const page = `<!doctype html><html><head><title>Hi</title></head><body class="a"><p>Hello &amp; welcome<br/>to <b title="a > b">Reading</b> &hellip; 1 < 2</p><!-- not this --><o:p></o:p><my-own-element-with-quite-a-long-name>yes</my-own-element-with-quite-a-long-name>${booking('<meta itemprop="orderNumber name" content="A1"><span itemprop=seller>Shop</span>')}</body></html>`; assert.equal(forBookings(page), page); assert.equal(inWords(page), 'Hello & welcome\nto Reading … 1 < 2\nyes\nShop', 'and a cell’s words aren’t joined to what’s before it');
   assert.equal(inWords('<title>Hi</title <p>Hello'), 'Hello', 'an end that’s cut short is still one'); const many = booking(`<b itemprop="${Array.from({ length: 100 }, (_, i) => `name${i}`).join(' ')}">hi</b>`); assert.deepEqual(microdata(forBookings(many)), [], 'a part with a hundred names is no booking’s'); assert.equal(inWords(many), 'hi');
 });
 test('one that’s all one tag comes in, is listed and is shown, and nobody waits for it', async () => {

@@ -4,6 +4,7 @@ import type { FoundJob, Actor } from '@inflite/contract';
 import { hashText, newId, together } from '@inflite/server';
 import { flat } from './mime.ts';
 import { publish, spot } from './found.ts';
+import { inWords } from './plainer.ts';
 import { read, type Kept, type Letter } from './read.ts';
 import { owned, rethread, subjectOf, timeIn } from './store.ts';
 import { DAY, MB, MIN, binned, broke, bytesOf, domainOf, keyOf, lower, type Body, type Env, type State, type Who } from './env.ts';
@@ -65,7 +66,7 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
         SELECT ?1, ?5, ?6, ?7, ?8, ?9, ?2, ?10, ?11, ?12, ?3, ?13, ?14, ?15, ?16, ?4, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1 WHERE NOT (?26 AND EXISTS (SELECT 1 FROM messages WHERE ${same})) ON CONFLICT DO NOTHING`)
         .bind(account, l.messageId, l.from.address, l.subject, id, thread, a.mailbox, a.uid, state, l.reply, l.refs.join(' ') || null, l.from.name, JSON.stringify(l.to), JSON.stringify(l.cc), l.replyTo, peopleIn([l.from], l.to, l.cc), l.preview, l.at, Number(unread), shownFiles, a.raw.length, Number(l.bulk), Number(l.proof.from === 'false'), time ? JSON.stringify([time]) : null, body, Number(l.ownId)),
       ...files.map((f) => db.prepare(`INSERT INTO files (account, id, message, name, mime, size, cid, pos, key, at) SELECT ?1, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE ${isIn}`).bind(account, id, f.id, f.name, f.mime, f.bytes.length, f.cid, f.pos, keyOf.file(account, f.id), now)),
-      ...indexed(db, { account, id, thread, people: [l.from, ...l.to, ...l.cc], files: l.files.map((f) => f.name), subject: l.subject, text: `${l.text || l.preview}` }),
+      ...indexed(db, { account, id, thread, people: [l.from, ...l.to, ...l.cc], files: l.files.map((f) => f.name), subject: l.subject, text: wordsOf(l) }),
       // (something new brings its conversation back to the inbox, wherever it had been put. Something old, read in from a connected mailbox, doesn't)
       db.prepare(`INSERT INTO threads (account, id, box, at) SELECT ?1, ?3, ?4, ?5 WHERE ${isIn} ON CONFLICT (account, id) DO UPDATE SET
         later = CASE WHEN ?6 AND ?5 >= threads.at THEN NULL ELSE later END, woke = CASE WHEN ?6 AND ?5 >= threads.at THEN NULL ELSE woke END, box = CASE WHEN ?6 AND (box = 'sent' OR (box = 'archive' AND ?5 >= threads.at)) THEN 'inbox' ELSE box END`)
@@ -87,6 +88,10 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   } catch (e) { broke('found', e); }
   const worth = unread && !junk && !l.bulk && !own && l.at > now - DAY;
   return { id, thread, fresh: true, tell: worth ? { account, title: l.from.name || l.from.address || 'New mail', body: subjectOf(l.subject).slice(0, 200), url: `/people/mail/${thread}`, tag: thread } : null };
+}
+/** What a message says, to be searched: its plain words, then any its page has that they don't. */
+function wordsOf(l: Letter): string {
+  const said = new Set(l.text.split(/\s+/)), more = inWords(l.html).split(/\s+/).filter((w) => w && !said.has(w)); return [l.text, more.join(' ')].join('\n').trim() || l.preview;
 }
 const unreadable = (a: Arrival): Letter => ({
   from: { name: '', address: lower(flat(a.envelope, 320)) }, to: [], cc: [], replyTo: null, subject: UNREADABLE, messageId: `${a.id}@inflite.invalid`, ownId: false, reply: null, refs: [], at: a.now, text: 'The original is attached. Another mail app may be able to open it.', html: '', preview: 'The original is attached.',

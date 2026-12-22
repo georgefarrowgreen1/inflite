@@ -13,7 +13,8 @@ type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
 /** How long a change can be taken back. After that, what was there before is forgotten (tidy). */
 export const KEPT = 30 * 864e5;
 /** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments. */
-export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: { id: string; title: string }[] }
+export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its }
+interface Its { id: string; title: string }
 const many = (e: Kept) => e.did === 'said' && e.after !== null;
 /** Why this can't be undone, or null when it can. `row` is the item as it is now. */
 function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number): string | null {
@@ -48,14 +49,20 @@ export async function history(db: D1Database, actor: Actor, item: string, now: D
   const { results } = await db.prepare(`SELECT * FROM journal WHERE item = ?1 AND space IN (SELECT value FROM json_each(?2)) ORDER BY at DESC, rowid DESC LIMIT ?3`).bind(item, JSON.stringify(await visible(db, actor)), limit).all<Kept>();
   return shown(db, actor, results, +now);
 }
+/** With a balance put back to what a statement gave that has itself been taken back, it goes on back to what was before that one. */
+async function further(c: Ctx, from: string): Promise<void> {
+  const { results } = await c.env.DB.prepare("SELECT b.id FROM journal s JOIN journal b ON b.id = json_extract(s.after, '$.balance.id') WHERE s.space = ?1 AND s.did = 'said' AND s.undone IS NOT NULL AND s.after IS NOT NULL AND b.undone IS NULL AND b.item = (SELECT item FROM journal WHERE id = ?2) ORDER BY b.at DESC, b.rowid DESC").bind(c.actor.account, from).all<{ id: string }>();
+  for (const b of results) try { await undo(c, b.id); } catch (e) { if (!(e instanceof Refused) || e.code === 'broken') throw e; }
+}
 /** Takes back what was made together. Anything that's been changed or shared since was meant to stay. */
 async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const reason = stopped(e, undefined, (s) => s === me, +c.now); if (reason) throw new Refused('cannot', reason);
   const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND version = 1", binds: [me, type, e.at], keep: false, now: +c.now });
-  // (and what those payments settled is owed again, in the same tap: each bill by its own entry, as if it had been undone by itself)
-  const left: string[] = []; let bills = 0; for (const { id, title } of (JSON.parse(e.after!) as Together).bills ?? []) try { await undo(c, id); bills++; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); }
-  const names = left.map((t) => `“${t}”`), say = `Took back ${count(r.count, 'payment')} read from a statement${bills ? `, and put ${count(bills, 'bill')} back as ${bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
+  // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
+  const { bills: paid = [], balance } = JSON.parse(e.after!) as Together, left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
+  let bills = 0; for (const b of paid) bills += await put(b); const held = balance ? await put(balance) : 0; if (held) await further(c, balance!.id); const back = [...(held ? ['the balance'] : []), ...(bills ? [count(bills, 'bill')] : [])];
+  const names = left.map((t) => `“${t}”`), say = `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
   await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, say, 'you', c.actor.name), undoes: e.id }])]);
   c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
 }

@@ -4,7 +4,7 @@ import { Refused, type Actor, type AnswerOf, type ItemData, type ItemOf } from '
 import { gen1Json, iso, newId, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
-import { Stale, change, commit, journalled, settled, toItem, visible, type Row, type Write } from '../store.ts';
+import { Stale, change, commit, explain, journalled, settled, toItem, visible, type Row, type Write } from '../store.ts';
 import { current, paidPatch, payAction, payable } from './day.ts';
 import { clip, count, dayName, listOf, money } from './say.ts';
 import { payeeKey, readStatement, type Payment } from './statement.ts';
@@ -128,9 +128,9 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
     const missedOf = (row: Row) => paid.flatMap((x) => x.row === row ? x.missed : []), rows = [...new Set(paid.map((x) => x.row))];
     const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount, currency: r.currency })), matched: rows.length, passed: rows.flatMap((row) => missedOf(row).length ? [{ title: row.title, days: missedOf(row) }] : []), skipped: s.skipped }; if (!c.body.save) return answer; const entry = said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name);
     const writes = fresh.map(({ p, ref }): Write => ({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: p.payee || 'Payment', ref, all_day: p.date, data: JSON.stringify({ kind: p.amount < 0 ? 'payment' : 'income', amount: p.amount, currency: p.currency, account: name, ...(p.payee ? { payee: clip(p.payee, 200) } : {}), ...(p.category ? { category: clip(p.category, 60) } : {}) } satisfies ItemData['money']) }) }));
-    if (s.balance) {
+    let balance: Together['balance']; if (s.balance) {
       const ref = `${account}|balance`, was = await db.prepare("SELECT * FROM items WHERE owner = ?1 AND source = 'statement' AND ref = ?2").bind(c.actor.account, ref).first<Row>(), data = JSON.stringify({ kind: 'account', amount: s.balance.amount, currency: s.balance.currency } satisfies ItemData['money']), day = s.balance.day <= today ? s.balance.day : today;
-      if (!was) writes.push({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: name, ref, all_day: day, data }) }); else if (was.deleted === null && (was.all_day ?? '') <= day && was.data !== data) writes.push({ was, now: settled({ ...was, all_day: day, data, version: was.version + 1, updated: +c.now }) });
+      if (!was) writes.push({ was: null, now: settled({ ...blank(c), id: newId('itm'), title: name, ref, all_day: day, data }) }); else if (was.deleted === null && (was.all_day ?? '') <= day && was.data !== data) { const now = settled({ ...was, all_day: day, data, version: was.version + 1, updated: +c.now }), told = explain(c, 'changed', was, now, `Read the balance of “${clip(was.title, 80)}” from a statement`); writes.push({ was, now, entry: told }); balance = { id: told.id, title: clip(was.title, 80) }; }
     }
     const told = fresh.length ? journalled(db, [{ ...entry, after: JSON.stringify({ type: 'money' } satisfies Together) }]) : [];
     try { for (let i = 0; i < writes.length; i += LOT) { const lot = writes.slice(i, i + LOT); await commit(db, lot, i ? [] : told); c.touch(c.actor.account, 'items', lot[lot.length - 1]!.now.seq); } }
@@ -144,7 +144,7 @@ export const moneyViews: Pick<Handlers<'core', Env>, 'money.get' | 'money.import
       catch (e) { if (!(e instanceof Refused) || !['changed_elsewhere', 'not_found', 'not_allowed', 'cannot'].includes(e.code)) throw e; answer.matched--; answer.passed = answer.passed.filter((x) => x.title !== row.title || x.days.join() !== missed.join()); }
     } }
     // (so that taking the reading back takes this back too)
-    finally { if (bills.length && fresh.length) await db.prepare('UPDATE journal SET after = ?2 WHERE id = ?1').bind(entry.id, JSON.stringify({ type: 'money', bills } satisfies Together)).run(); }
+    finally { if ((bills.length || balance) && fresh.length) await db.prepare('UPDATE journal SET after = ?2 WHERE id = ?1').bind(entry.id, JSON.stringify({ type: 'money', bills, balance } satisfies Together)).run(); }
     return fresh.length ? { ...answer, journal: entry.id } : answer;
   },
 };

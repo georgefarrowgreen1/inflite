@@ -62,7 +62,7 @@ function Voice({ onHeard }: { onHeard: (words: string) => void }) {
 }
 
 /* ---- a plan that's waiting, whoever made it ---- */
-const offerOf = (p: Plan): Offer => ({ id: p.id, here: false, title: p.title, steps: (p.state === 'proposed' ? p.steps : p.steps.filter((s) => p.results.some((r) => r.step === s.id && r.ok))) as Step[], notes: [], off: [], asked: p.asked ?? '', state: p.state === 'proposed' ? 'open' : p.state === 'done' || p.state === 'part-done' ? 'done' : p.state === 'undone' ? 'undone' : 'gone', ...(p.state === 'proposed' ? {} : { plan: p }) });
+const offerOf = (p: Plan): Offer => ({ id: p.id, here: false, title: p.title, steps: (p.state === 'proposed' ? p.steps : p.steps.filter((s) => p.results.some((r) => r.step === s.id && r.ok))) as Step[], notes: [], made: Date.parse(p.created), off: [], asked: p.asked ?? '', state: p.state === 'proposed' ? 'open' : p.state === 'done' || p.state === 'part-done' ? 'done' : p.state === 'undone' ? 'undone' : 'gone', ...(p.state === 'proposed' ? {} : { plan: p }) });
 function OnePlan({ id }: { id: string }) {
   const r = useRoute('plans.list', {}, { hold: true }), p = r.data?.plans.find((x) => x.id === id), [off, leave] = useState<string[]>([]), [busy, set] = useState(false), [wrong, tell] = useState(''), [dropped, gone] = useState(false);
   if (!r.data) return r.error ? <Failed error={r.error} what="This plan" onRetry={() => { void r.refresh(); }} /> : <Waiting />; if (!p && !dropped) return r.waiting ? <Waiting /> : <Gone what="That plan" href="/ask" back="Go to Ask" />;

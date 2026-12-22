@@ -5,7 +5,7 @@ import { DAY, type C } from './env.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
-import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, sure, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
+import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
 
 const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number }
@@ -48,30 +48,7 @@ export const access = {
   /** Everything but this device goes. Keys go only just after confirming it's them, all but the passkey they confirmed with. If
    *  they haven't, nobody's way back in is touched, begun or not. */
   async 'access.notme'(c: C<'access.notme'>) {
-    const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), here = await db.prepare('SELECT * FROM sessions WHERE id = ? AND account = ?').bind(c.actor.access, a.id).first<Session>(); if (!here) throw new Refused('signed_out');
-    const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare(`SELECT w.id, w.kind, w.whose, w.created, a.name, NOT ${OPENS} AS left FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' AND a.gone IS NULL WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created`).bind(a.id).all<Lock>();
-    const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made, shut = linked && used?.rp === c.env.RP_ID;
-    const bad = sure ? own.filter((p) => p !== used) : []; if (bad.length && used!.rp !== c.env.RP_ID && !linked) throw new Refused('confirm');
-    // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays. But nobody may have that
-    //  passkey any more, so it never counts as something that opens it)
-    const lost = sure ? ways.filter((w) => w.kind !== 'passkey' || bad.some((p) => p.id === w.whose)) : [];
-    // (something has to be left that opens the account key, or what it locks is lost for good: the recovery key's copy, which by itself lets
-    //  nobody in, and whoever they've trusted longest, who's asked for nothing they may have lost. A passkey's own copy is kept then too, but never instead)
-    const last = ways.every((w) => lost.includes(w) || (w.kind === 'passkey' && !own.some((p) => p.id === w.whose))), copy = last && lost.some((w) => w.kind === 'recovery'), trusted = lost.filter((w) => w.kind === 'trusted'), still = last ? trusted.find((w) => w.name) ?? trusted[0] : undefined;
-    const off = lost.filter((w) => !last || (w.kind === 'trusted' && w !== still)), cancelled = lost.some((w) => w.kind === 'recovery' && !w.left);
-    const r = await db.batch<{ id: string }>([
-      ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
-      db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
-      ...(sure ? [db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND (who IN (?1, ?2, lower(?3)) OR who IN (SELECT known FROM names WHERE account = ?1))").bind(a.id, a.known, a.email ?? a.known)] : []),
-      ...(copy ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
-      noted(db, a.id, `Ended everything but ${here.device}`, c.place, now, 'ended'), ...(cancelled ? [noted(db, a.id, copy ? 'Your recovery key can’t let anyone in now. Keep it until you replace your account key' : 'Your recovery key was cancelled. Make a new one', null, now)] : []),
-      // (signing in there lets nobody in here from now on. The passkey they've just used is this account's own, whatever's done to it there)
-      ...(shut ? [db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE id = ? AND account = ?').bind(used!.id, a.id)] : []),
-      ...endOlder(db, a, now),
-    ]);
-    await afterEnding(c, a);
-    warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${copy ? ' Keep your written recovery key until you replace your account key: it still opens your notes.' : cancelled ? ' Make a new recovery key next.' : ''}`);
-    return { ended: [0, 1, 2].reduce((n, i) => n + r[ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still && !w.left).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(copy ? { recovery: true as const } : {}), ...(linked ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
+    for (let tries = 0; tries < 4; tries++) { const done = await onlyThis(c); if (done) return done; } throw new Refused('changed_elsewhere', 'Something was changed on another device at the same moment. Try again.');
   },
   async 'token.make'(c: C<'token.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('tok'), token = `if2_${secret()}`, expires = now + b.days * DAY, name = plain(b.name); if (!name) throw new Refused('bad_request', 'Give it a name.', { field: 'name' });
@@ -99,4 +76,33 @@ async function shutOlder(c: C<'access.older'> | C<'access.end'>, shut: boolean) 
   ])) throw new Refused('cannot', 'Add a passkey here first. Without one, the older InFlite is your only way in.');
   if (!shut) await db.batch([db.prepare('UPDATE accounts SET gen1_shut = 0, gone_seen = NULL WHERE id = ?').bind(a.id), noted(db, a.id, 'Opened the way in from the older InFlite', c.place, now)]);
   warn(c, a.id, shut ? 'The way in from the older InFlite was shut' : 'The way in from the older InFlite was opened', 'If that wasn’t you, open this and choose This wasn’t me.'); return ok;
+}
+/** Ends everything else, by what's here now. Null: something changed meanwhile, so nothing was done. */
+async function onlyThis(c: C<'access.notme'>) {
+  const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), here = await db.prepare('SELECT * FROM sessions WHERE id = ? AND account = ?').bind(c.actor.access, a.id).first<Session>(); if (!here) throw new Refused('signed_out');
+  const { results: own } = await db.prepare('SELECT * FROM passkeys WHERE account = ?').bind(a.id).all<PasskeyRow>(), { results: ways } = await db.prepare(`SELECT w.id, w.kind, w.whose, w.created, a.name, NOT ${OPENS} AS left FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' AND a.gone IS NULL WHERE w.account = ? AND w.kind <> 'device' ORDER BY w.created`).bind(a.id).all<Lock>();
+  const used = c.actor.fresh ? own.find((p) => p.id === here.passkey) : undefined, sure = !!used, linked = !!a.gen1 && !a.gen1_made, shut = linked && used?.rp === c.env.RP_ID;
+  const bad = sure ? own.filter((p) => p !== used) : []; if (bad.length && used!.rp !== c.env.RP_ID && !linked) throw new Refused('confirm');
+  // (a copy for a passkey that's gone is only here because nothing else could open the key, so it stays. But nobody may have that
+  //  passkey any more, so it never counts as something that opens it)
+  const lost = sure ? ways.filter((w) => w.kind !== 'passkey' || bad.some((p) => p.id === w.whose)) : [];
+  // (something has to be left that opens the account key, or what it locks is lost for good: the recovery key's copy, which by itself lets
+  //  nobody in, and whoever they've trusted longest, who's asked for nothing they may have lost. A passkey's own copy is kept then too, but never instead)
+  const last = ways.every((w) => lost.includes(w) || (w.kind === 'passkey' && !own.some((p) => p.id === w.whose))), copy = last && lost.some((w) => w.kind === 'recovery'), trusted = lost.filter((w) => w.kind === 'trusted'), still = last ? trusted.find((w) => w.name) ?? trusted[0] : undefined;
+  const off = lost.filter((w) => !last || (w.kind === 'trusted' && w !== still)), cancelled = lost.some((w) => w.kind === 'recovery' && !w.left);
+  // (all of that as it was read, this sign-in too: another device may be doing the same)
+  const same = (what: string, ids: string[]) => must(db, `SELECT 1 WHERE (SELECT COUNT(*) FROM ${what}) = json_array_length(?2) AND NOT EXISTS (SELECT 1 FROM ${what} AND id NOT IN (SELECT value FROM json_each(?2)))`, a.id, JSON.stringify(ids));
+  const as = [must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2 AND passkey IS ?3', here.id, a.id, here.passkey), same('passkeys WHERE account = ?1', own.map((p) => p.id)), same("wraps WHERE account = ?1 AND kind <> 'device'", ways.map((w) => w.id))], r = await surely<{ id: string }>(db, [...as,
+    ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
+    db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
+    ...(sure ? [db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND (who IN (?1, ?2, lower(?3)) OR who IN (SELECT known FROM names WHERE account = ?1))").bind(a.id, a.known, a.email ?? a.known)] : []),
+    ...(copy ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
+    noted(db, a.id, `Ended everything but ${here.device}`, c.place, now, 'ended'), ...(cancelled ? [noted(db, a.id, copy ? 'Your recovery key can’t let anyone in now. Keep it until you replace your account key' : 'Your recovery key was cancelled. Make a new one', null, now)] : []),
+    // (signing in there lets nobody in here from now on. The passkey they've just used is this account's own, whatever's done to it there)
+    ...(shut ? [db.prepare('UPDATE accounts SET gen1_shut = 1 WHERE id = ?').bind(a.id), db.prepare('UPDATE passkeys SET carried = 0 WHERE id = ? AND account = ?').bind(used!.id, a.id)] : []),
+    ...endOlder(db, a, now),
+  ]); if (!r) return null;
+  await afterEnding(c, a);
+  warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${copy ? ' Keep your written recovery key until you replace your account key: it still opens your notes.' : cancelled ? ' Make a new recovery key next.' : ''}`);
+  return { ended: [0, 1, 2].reduce((n, i) => n + r[as.length + ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still && !w.left).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(copy ? { recovery: true as const } : {}), ...(last && !copy && !still?.name && ways.some((w) => w.kind === 'passkey') ? { passkey: true as const } : {}), ...(linked ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
 }

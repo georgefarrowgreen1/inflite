@@ -30,6 +30,8 @@ export function runName(from: string, to: string, today: string): string {
   return daysFrom(from, to) === 1 ? `${start} and ${dayName(to, today).replace(/^T/, 't')}` : `${start} to ${dayName(to, today).replace(/^T/, 't')}`;
 }
 
+/** What's written where a line's time would be. One that began on an earlier day has no time of its own here, and it isn't "All day": it may be over by one in the morning. */
+export const slotName = (m: Pick<Moment, 'slot' | 'at'>) => m.slot === 'to-do' ? 'To do' : m.at ? 'Goes on' : 'All day';
 /** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. */
 export const over = (m: Pick<Moment, 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now);
 /** Where the mark for now goes among today's lines: after the last thing that's over, and before what's on. */

@@ -20,8 +20,10 @@ export const giveCookie = (token: string) => line(token, IDLE / 1000), dropCooki
 /** In a batch: this must be so when the batch runs, or none of it happens. */
 export const must = (db: D1Database, sql: string, ...v: unknown[]) => db.prepare(`INSERT INTO guard (ok) SELECT EXISTS (${sql})`).bind(...v);
 /** A batch with `must` in it. False: something it relied on had changed. */
-export async function sure(db: D1Database, all: (D1PreparedStatement | null | undefined | false)[]): Promise<boolean> {
-  try { await together(db, [...all, db.prepare('DELETE FROM guard')]); return true; } catch (e) { if (/\bstale\b/.test(String(e))) return false; throw e; }
+export const sure = async (db: D1Database, all: (D1PreparedStatement | null | undefined | false)[]): Promise<boolean> => !!await surely(db, all);
+/** The same, with what each statement answered. Null: something it relied on had changed. */
+export async function surely<T = unknown>(db: D1Database, all: (D1PreparedStatement | null | undefined | false)[]): Promise<D1Result<T>[] | null> {
+  try { return await together(db, [...all, db.prepare('DELETE FROM guard')]) as D1Result<T>[]; } catch (e) { if (/\bstale\b/.test(String(e))) return null; throw e; }
 }
 export const taken = (e: unknown, what: string) => /UNIQUE constraint failed/.test(String(e)) && String(e).includes(what);
 export const parsed = <T>(s: string | null): T | null => { if (s === null) return null; try { return JSON.parse(s) as T; } catch { return null; } };

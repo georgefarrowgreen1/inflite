@@ -179,8 +179,8 @@ export const changedSaid = (was: Item, now: Item, from: Place, to: Place, c: Clo
   if (a !== b || was.starts !== now.starts || was.ends !== now.ends) all.push(!b ? 'take off its day and time' : a ? `change when it is, from ${a} to ${b}` : `put it on ${b}`);
   for (const { key, name, v, had, was: a } of partsOf(was, now)) {
     if (key === 'done') { all.push(v ? 'mark it done' : 'mark it not done'); continue; } if (key === 'paid') { all.push(v ? 'mark it paid' : 'mark it not paid'); continue; }
-    const lines = had || key === 'split' || key === 'owed' ? inside(was, now, key, a, v, c, room) : null; if (lines && (Array.isArray(a ?? v) || !nothing(v))) { all.push(...lines, ...besides(now, key, a, v, room)); continue; } if (!had && wordless(now, key, v)) { all.push(...besides(now, key, a, v, room)); continue; }
-    const x = room.each > 0 && valueOf(now, key, v, c, room); all.push(nothing(v) ? `clear its ${name}` : x ? `${had ? 'change' : 'set'} its ${name} to ${x}` : `${had ? 'change' : 'set'} its ${name}`); all.push(...besides(now, key, a, v, room));
+    const lines = had || key === 'split' || key === 'owed' ? inside(was, now, key, a, v, c, room) : null; if (lines && (Array.isArray(a ?? v) || !nothing(v))) { all.push(...lines, ...besides(now, key, a ?? '', v, room)); continue; } if (!had && wordless(now, key, v)) { all.push(...besides(now, key, a ?? '', v, room)); continue; }
+    const x = room.each > 0 && valueOf(now, key, v, c, room); all.push(nothing(v) ? `clear its ${name}` : x ? `${had ? 'change' : 'set'} its ${name} to ${x}` : `${had ? 'change' : 'set'} its ${name}`); all.push(...besides(now, key, a ?? '', v, room));
   }
   if (!same(was.links, now.links)) all.push(now.links.length ? `change what it’s linked to, to ${count(now.links.length, 'thing')}` : 'take off everything it’s linked to');
   return all.length ? `Change ${named(was)}: ${listOf(all)}.` : `Leave ${named(was)} as it is.`;

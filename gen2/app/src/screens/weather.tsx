@@ -2,7 +2,7 @@
 // Open to someone who isn't signed in. An address says where: /weather is home, ?place= a saved one, ?lat=&lon=&label= a spot,
 // and ?item= the event or trip it's wanted for. /weather/day/2026-12-26 is one day of it, beside the rest.
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Beside, Button, Card, Choice, Detail, Empty, Facts, Fold, Glyph, Label, Level, Line, Menu, Outlook, Range, ReadChart, ReadTable, RainMap, RoundButton, Row, Rows, Select, Sheet, Stack, Text, Title, Waiting, WeatherStrip, say, type GlyphName } from '@inflite/ui';
 import { did, failed, items, me, online, refresh, state, useItem, useRoute, type Read } from '../data.ts';
@@ -13,7 +13,7 @@ import { useNow } from '../parts/now.ts';
 import { PlacePick } from '../parts/pick.tsx';
 import { LEVELS, RAINS, SPEEDS, TEMPS, airSays, airWord, asOf, chartOf, dampWord, far, glyphFor, lower, modelsSay, moonOn, near, radarSays, seenWord, soonChart, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, sureWord, tableOf, trendWord, unitsFrom, uvSays, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type ChartOf, type Day, type Fcast, type Spot, type Units, type What } from '../parts/sky.ts';
 import { Failed, Gone, Older } from '../parts/state.tsx';
-import { rainMap, seen } from '../parts/rain-map.ts';
+import { mark, rainMap, seen } from '../parts/rain-map.ts';
 import { useSpaces } from '../parts/where.tsx';
 import { LOCALE, addDays, ago, cap, dayAt, dayName, dayShort, isDay, lengthName, listOf, timeAt } from '../parts/words.ts';
 import { changeYou } from '../parts/you.tsx';
@@ -134,7 +134,9 @@ function OneDay({ params, query }: ScreenProps) {
 
 /* ---- the rain map ---- */
 function TheMap({ query }: ScreenProps) {
-  const kept = useKept(), { spot } = useSpot(query, kept.all), of = useRoute('weather.get', asking(spot, units.value)), f = of.data; useTitle(f && `Rain map around ${f.place}`);
+  const kept = useKept(), { spot } = useSpot(query, kept.all), of = useRoute('weather.get', asking(spot, units.value)), { now } = useNow(), f = of.data && asOf(of.data, now), warm = f && warmth(f.now.temp, units.value); useTitle(f && `Rain map around ${f.place}`);
+  // (as the page beside it has it: when a newer forecast comes, and when the hour turns)
+  useEffect(() => { if (f) mark(f, units.value); }, [warm]);
   if (!online.value) return <Detail title="Rain map"><Empty title="You’re offline">The map needs a connection.</Empty></Detail>; if (!f) return of.error && !of.waiting ? <Failed error={of.error} what="The map" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={3} label="Opening the map" />;
   // (what's falling now is the radar's to say, and the page this came from says so when the forecast thinks otherwise)
   return <Detail title="Rain map" lead={`Around ${f.place}.`} from="Radar from RainViewer, and Open-Meteo’s forecast after that."><RainMap key={`${f.lat},${f.lon}`} start={(card, light) => rainMap(card, f, units.value, light)} /></Detail>;

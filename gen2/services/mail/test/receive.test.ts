@@ -59,6 +59,13 @@ test('putting someone in Spam keeps them there, until they’re taken out', asyn
 });
 
 /* ---- when something's wrong ---- */
+test('a word is found by itself wherever a page breaks its lines, and so is one with an accent in it', async () => {
+  const w = await start(), found = async (q: string) => (await inbox(w, w.ada, { q })).threads.map((t) => t.subject), page = (Subject: string, body: string) => w.deliver(eml({ Subject, 'Content-Type': 'text/html; charset=utf-8', body }), 'ada@me.inflite.ai');
+  const BLOCKS = ['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'dl', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'center', 'pre', 'address', 'figure', 'figcaption', 'fieldset', 'form'], missing: string[] = [];
+  for (const [i, b] of BLOCKS.entries()) await page(b, `Before${i}x<${b}>Inside${i}x</${b}>After${i}x`); for (const [i, b] of BLOCKS.entries()) for (const x of ['before', 'inside', 'after']) if (!(await found(`${x}${i}x`)).includes(b)) missing.push(`${x} ${b}`);
+  for (const [name, body, words] of [['table', 'Yours<table><tr><td>Hosepipe<td>Garden</table>Thanks', ['yours', 'hosepipe', 'garden', 'thanks']], ['list', 'Bring<ul><li>Candles<li>Matches</ul>', ['bring', 'candles', 'matches']], ['terms', '<dl><dt>Seat<dd>Window</dl>', ['seat', 'window']], ['rule', 'Regards<hr>Office', ['regards', 'office']], ['joined', 'Hose<b>pipe</b>', ['hosepipe']], ['accents', '<p>Votre r&eacute;servation au Caf&eacute; M&uuml;ller, &OElig;uvres</p>', ['réservation', 'reservation', 'café', 'müller']]] as const) { await page(name, body); for (const x of words) if (!(await found(x)).includes(name)) missing.push(`${x} in ${name}`); }
+  assert.deepEqual(missing, []); const it = (await inbox(w, w.ada, { q: 'müller' })).threads[0]!; assert.equal(it.preview, 'Votre réservation au Café Müller, Œuvres'); await w.deliver(eml({ Subject: 'plain', body: 'Write caf&eacute; for it.' }), 'ada@me.inflite.ai'); assert.equal((await inbox(w, w.ada)).threads.find((t) => t.subject === 'plain')!.preview, 'Write caf&eacute; for it.', 'what’s typed as code stays as it was typed');
+});
 test('nothing that comes is lost: the database down has it sent again, and a run cut short is picked up', async () => {
   const w = await start(), db = w.env.DB; w.env.DB = { prepare() { throw new Error('down'); } } as unknown as D1Database; await assert.rejects(w.deliver(eml(), 'ada@me.inflite.ai')); w.env.DB = db;
   // (kept, then the database goes)

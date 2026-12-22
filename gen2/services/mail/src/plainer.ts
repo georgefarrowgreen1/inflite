@@ -3,17 +3,24 @@ import { dropBlocks, entities } from '../../../../email/src/spot.js';
 import { htmlToText } from '../../../../email/src/quote.js';
 import { MOST, tag } from './clean.ts';
 
-/** Left out with everything inside, and what ends a line. */
-const UNREAD = new Set(['script', 'style', 'head', 'title']), LINE = new Set(['p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'h4', 'blockquote']);
+/** Left out with everything inside, and what ends a line. (A page's head shows nothing else, and may have no end of its own.) */
+const UNREAD = new Set(['script', 'style', 'title']), LINE = new Set(['p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'h4', 'blockquote']);
+/** What else begins and ends one. */
+const ALSO = new Set(['h5', 'h6', 'ul', 'ol', 'dl', 'dt', 'dd', 'table', 'caption', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'center', 'pre', 'hr', 'address', 'figure', 'figcaption', 'fieldset', 'legend', 'form', 'details', 'summary']);
+/** Letters written by name: these are 192 to 255, in order, and the four English and its neighbours use besides. */
+const LETTERS = new Map([...'Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml'.split(' ').map((n, i) => [n, String.fromCharCode(192 + i)] as const), ['OElig', 'Œ'], ['oelig', 'œ'], ['Scaron', 'Š'], ['scaron', 'š']]);
+/** The same words with any letter that was written by its name written as itself. */
+export const spelt = (s: string): string => s.replace(/&([a-z]{3,6});/gi, (all, n: string) => LETTERS.get(n) ?? all);
 /** What a page says, without how it's laid out. It's gone through once, a tag at a time, and only its words and where its lines end go on to be read. */
 export function inWords(html: string): string {
-  const s = html.slice(0, MOST), after = (i: number) => { const e = s.indexOf('>', i); return e < 0 ? s.length : e + 1; }; let out = '';
+  const s = html.slice(0, MOST), after = (i: number) => { const e = s.indexOf('>', i); return e < 0 ? s.length : e + 1; }; let out = '', begun = false; const add = (words: string) => { out += spelt(words); begun ||= /\S/.test(words); };
   for (let at = 0; at < s.length;) {
-    const lt = s.indexOf('<', at); if (lt < 0) { out += s.slice(at); break; } out += s.slice(at, lt);
-    if (s.startsWith('<!--', lt)) { const re = /--!?>/g; re.lastIndex = lt + 4; at = re.exec(s) ? re.lastIndex : s.length; continue; }
-    const closing = s[lt + 1] === '/', first = s[lt + (closing ? 2 : 1)] ?? ''; if (!/[a-z]/i.test(first)) { if (first === '!' || first === '?') at = after(lt); else { out += '&lt;'; at = lt + 1; } continue; }
+    const lt = s.indexOf('<', at); if (lt < 0) { add(s.slice(at)); break; } add(s.slice(at, lt));
+    if (s.startsWith('<!--', lt)) { const none = /^-?>/.exec(s.slice(lt + 4, lt + 6)); if (none) { at = lt + 4 + none[0].length; continue; } const re = /--!?>/g; re.lastIndex = lt + 4; at = re.exec(s) ? re.lastIndex : s.length; continue; }
+    const closing = s[lt + 1] === '/', first = s[lt + (closing ? 2 : 1)] ?? ''; if (!/[a-z]/i.test(first)) { if (closing || first === '!' || first === '?') at = after(lt); else { add('&lt;'); at = lt + 1; } continue; }
     const t = tag(s, lt + (closing ? 2 : 1)); if (!t) break; at = t.at;
-    if (closing ? LINE.has(t.name) : t.name === 'br') out += closing ? '</p>' : '<br>';
+    // (a line that nothing's been written on isn't ended again by what begins the next)
+    if (closing ? LINE.has(t.name) : t.name === 'br') { out += closing ? '</p>' : '<br>'; begun = false; } else if (LINE.has(t.name) || ALSO.has(t.name)) { if (begun) out += '<br>'; begun = false; } else if (t.name === 'td' || t.name === 'th') out += ' ';
     if (!closing && UNREAD.has(t.name)) { const re = new RegExp(`</${t.name}(?=[\\s/>])`, 'ig'); re.lastIndex = at; const end = re.exec(s); at = end ? after(end.index) : s.length; }
   }
   return htmlToText(out);

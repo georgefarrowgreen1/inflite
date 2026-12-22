@@ -2,6 +2,7 @@
 import { readIncoming } from '../../../../email/src/reader.js';
 import { siteOf } from '../../../../email/src/parcels.js';
 import { flat, idOf } from './mime.ts';
+import { spelt } from './plainer.ts';
 import { isTnef, unpack } from './tnef.ts';
 import { DAY, MB, MIN, domainOf, lower, type Env, type Who } from './env.ts';
 
@@ -91,6 +92,6 @@ export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> 
   const at = m.date > o.now || (o.host === 'cloudflare' && (m.date < o.now - DEAR || m.date > o.now - 5 * MIN)) || !(m.date > 0) ? o.now : m.date;
   return {
     from, to: m.to.map(who), cc: m.cc.map(who), replyTo: ADDRESS.test(answers) ? answers : null, subject: flat(m.subject), messageId: own || `${o.id}@${domainOf(env)}`, ownId: m.ownId && !!own, reply: idOf(m.inReplyTo) || null, refs,
-    at, text, html, preview: flat(m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, fromName: flat(m.fromName, 200), proof: proof(m.authResults, from.address, o.host),
+    at, text, html, preview: flat(html ? spelt(m.snippet || text.slice(0, 1000)) : m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, fromName: flat(m.fromName, 200), proof: proof(m.authResults, from.address, o.host),
   };
 }

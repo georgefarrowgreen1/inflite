@@ -95,3 +95,7 @@ test('the longest notes an event can have are read in no time, however they’re
   for (const said of ['Ring <the door code is 4417> first', 'Pay <sort 12-34-56 account 12345678> & go', 'if a <b and c> d', 'write to Nan <nan@post.example>']) { assert.equal(f.plainOf(said), said); assert.equal(f.plainOf(`<p style="x">${said}</p>`), said); }
   assert.equal(f.plainOf('<a name="x">a</a> <a class="b" href=\'https://x.example/\' id=c>the page</a>, <a href="https://y.example/"></a><a>b</a>'), 'a the page (https://x.example/), https://y.example/ b');
 });
+test('what ran past midnight goes on: it isn’t “All day” the next morning', () => {
+  assert.equal(d.slotName(line('Choir', undefined, { slot: 'all-day', at: '2026-12-20T23:30:00Z', until: '2026-12-21T00:30:00Z', detail: 'Until 00:30' })), 'Goes on');
+  assert.equal(d.slotName(line('Holiday', undefined, { slot: 'all-day' })), 'All day'); assert.equal(d.slotName(line('Water bill')), 'To do');
+});

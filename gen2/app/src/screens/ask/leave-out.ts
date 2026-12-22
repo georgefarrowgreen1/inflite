@@ -3,7 +3,9 @@
 import type { Item } from '@inflite/contract';
 import { dataOf, drafted, nothing, patched, same, sameWhen, type Patch } from '@inflite/client/apply.ts';
 import { merge } from '@inflite/client/clash.ts';
+import { MIN, addDays, instantOn } from '../../parts/words.ts';
 import type { Step } from './records.ts';
+import type { Clock } from './when.ts';
 
 /** What a part does to the thing it's about, for the parts after it. */
 export const patchOf = (s: Step): Patch | null => { if (s.do === 'move-session') return { starts: String(s.args?.starts) }; if (s.do !== 'change' || !s.patch) return null; const { version: _, ...p } = s.patch; return p; };
@@ -35,8 +37,17 @@ export async function leaveOut(all: Step[], off: string[], item: (id: string) =>
 }
 
 /* ---- approved some time after it was made ---- */
+/** The time for a step has gone while it waited, as core has it (services/core/src/gone.ts). What repeats comes round again, what's
+ *  owed is still owed, and what was asked for on a day already gone by is as it was asked for. */
+export function gone(s: Step, made: number, c: Clock): boolean {
+  const end = (d: string) => d.length > 10 ? Date.parse(d) : Date.parse(instantOn(c.zone, addDays(d, 1), '00:00')), on = s.do === 'create' ? s.item : s.do === 'change' ? s.patch : undefined, data = (on?.data ?? {}) as { due?: string | null; repeat?: unknown; minutes?: number };
+  if (s.do !== 'move-session' && (!on || data.repeat || (s.do === 'create' && s.item!.type === 'money'))) return false; const w = (s.do === 'move-session' ? { starts: s.args?.starts } : on) as { starts?: string; ends?: string; allDay?: string; allDayUntil?: string };
+  const over = w.ends ? end(w.ends) : w.starts ? end(w.starts) + (data.minutes ?? 0) * MIN : w.allDay ? end(w.allDayUntil ?? w.allDay) : data.due && (s.do === 'create' || Object.keys(data).length === 1) ? end(data.due) : null; return over !== null && over <= c.now && over > made;
+}
 /** What paying a bill rests on: with any of it changed, what the others owe has to be worked out again. */
 const PAYING = ['due', 'paid', 'owed', 'amount', 'split', 'repeat'];
+/** What a day of a repeat rests on, besides when it began: with any of it changed, that day may not be one it falls on. */
+const FALLS = ['repeat', 'zone'];
 /** The parts of a plan made with no connection, each put together with its thing as it is by now, so that whatever was added, ticked
  *  or changed since stays. `from` are the things as the plan was written from them. A part that's come about already is left
  *  out. Null: a thing has gone, or the very part of it the plan would change has been changed, so it has to be asked for again. */
@@ -45,11 +56,13 @@ export function caughtUp(steps: Step[], from: Item[], now: (id: string) => Item 
   for (const s of steps) {
     const id = s.target, first = id ? start.get(id) : undefined; if (!id || !first) { out.push(s); continue; }
     let w = by.get(id); if (!w) { const i = now(id); if (!i || i.space !== first.space) return null; by.set(id, w = { whole: first, left: i }); }
-    if (s.do === 'remove') { if (w.whole.title !== w.left.title || !sameWhen(w.whole, w.left)) return null; out.push(s); continue; }
+    if (s.do === 'remove') { if (w.whole.title !== w.left.title || !sameWhen(w.whole, w.left) || !same(dataOf(w.whole), dataOf(w.left))) return null; out.push(s); continue; }
     const p = patchOf(s); if (!p) { out.push(s); continue; } const a = dataOf(w.whole), b = dataOf(w.left);
     if (p.data && ('paid' in p.data || 'owed' in p.data) && PAYING.some((k) => !same(a[k], b[k]))) return null;
+    const moving = !!p.data && 'except' in p.data && steps.some((x) => x.do === 'create' && (x.item?.data as { series?: string } | undefined)?.series === id); if (moving && (!sameWhen(w.whole, w.left) || FALLS.some((k) => !same(a[k], b[k])))) return null;
     const m = merge(w.whole, p, w.left); if (m.clashes.length || m.over.length || m.moved !== undefined) return null;
-    w.whole = patched(w.whole, p); if (nothing(m.patch)) continue; w.left = patched(w.left, m.patch); out.push(s.do === 'change' ? { ...s, patch: { ...m.patch, version: s.patch!.version } } : s);
+    // (a day of a repeat that's moved is put in as one of its own, and only while the day it's moved from is still there to take off)
+    w.whole = patched(w.whole, p); if (nothing(m.patch)) { if (moving) return null; continue; } w.left = patched(w.left, m.patch); out.push(s.do === 'change' ? { ...s, patch: { ...m.patch, version: s.patch!.version } } : s);
   }
   return out;
 }

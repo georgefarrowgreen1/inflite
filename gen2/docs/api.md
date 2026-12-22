@@ -200,6 +200,7 @@ Delete your account and everything in it. `me.delete`
 Add a passkey, or replace an older one. `passkey.start`
 
 - Who: signed in. At most 10 a minute
+- Sent in the body: `{ proof?: string }`
 - Answer: `{ ceremony: string, options: { [name]: anything } }`
 
 ### POST /v2/passkeys/finish
@@ -365,7 +366,7 @@ End one of them. `access.end`
 This wasn’t me: end every other sign-in, app, token and connection and, just after confirming it’s you, every other key. `access.notme`
 
 - Who: signed in. At most 5 a minute
-- Answer: `{ ended: whole number, keys?: "gone" | "kept", trusted?: string, recovery?: true, older?: "open" | "shut" }`
+- Answer: `{ ended: whole number, keys?: "gone" | "kept", trusted?: string, recovery?: true, passkey?: true, older?: "open" | "shut" }`
 
 ### PUT /v2/access/older
 

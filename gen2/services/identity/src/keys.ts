@@ -12,24 +12,32 @@ const none = () => new Refused('cannot', 'Set up your account key first.', { fie
 const GONE = 'That isn’t one of yours any more.';
 /** Ways into the account key that don't rest on a device being signed in already. */
 const WAYS = `SELECT 1 FROM wraps w WHERE account = ?1 AND ${OPENS}`;
+/** Sign-in ?2 was let in by another device and has never shown it's them itself, and the key opens only for a passkey that's off the
+ *  account. So nothing on this device can confirm, and showing that the account key's open here stands in its place, for adding a passkey that holds it. */
+const LET_IN = `SELECT 1 FROM sessions s WHERE s.id = ?2 AND s.account = ?1 AND s.proved = 0 AND EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey') AND NOT EXISTS (${WAYS} AND w.kind = 'passkey')`;
 
 export const passkeys = {
   async 'passkey.start'(c: C<'passkey.start'>) {
-    fresh(c); const a = await accountOf(c.env.DB, c.actor.account), rp = c.env.RP_ID, { results } = await c.env.DB.prepare('SELECT id FROM passkeys WHERE account = ? AND rp = ?').bind(a.id, rp).all<{ id: string }>();
+    const a = await accountOf(c.env.DB, c.actor.account), rp = c.env.RP_ID, proof = c.actor.via === 'session' && !c.actor.fresh ? c.body.proof : undefined;
+    const opened = !!proof && !!a.sign && !!await c.env.DB.prepare(LET_IN).bind(a.id, c.actor.access).first() && await checkOpened(a.sign, `passkey:${c.actor.access}`, proof); if (!opened) fresh(c);
+    const { results } = await c.env.DB.prepare('SELECT id FROM passkeys WHERE account = ? AND rp = ?').bind(a.id, rp).all<{ id: string }>();
     if (results.length >= 20) throw new Refused('cannot', 'You have 20 passkeys. Remove one first.');
-    const { id, challenge } = await begin(c, 'passkey', { rp }, { account: a.id, session: c.actor.access });
+    const { id, challenge } = await begin(c, 'passkey', { rp, opened }, { account: a.id, session: c.actor.access });
     return { ceremony: id, options: toMake({ challenge, rp, user: a.id, name: a.name, not: results.map((p) => p.id) }) };
   },
   async 'passkey.finish'(c: C<'passkey.finish'>) {
-    const b = c.body, db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), { expected } = await take(c, b.ceremony, ['passkey'], { account: a.id, session: c.actor.access }), p = await checkMade(b.credential, expected);
+    const b = c.body, db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), { expected, data: { opened } } = await take<{ rp: string; opened?: boolean }>(c, b.ceremony, ['passkey'], { account: a.id, session: c.actor.access }), p = await checkMade(b.credential, expected);
     if (b.wrap) { if (!a.epoch) throw none(); checkWrap(b.wrap, a.epoch, ['passkey']); if (b.wrap.for !== p.id) throw new Refused('bad_request', 'That locked key is for another passkey.', { field: 'wrap' }); }
+    // (added without confirming, it's there to open the key, and nothing goes to make room for it)
+    if (opened && !b.wrap) throw new Refused('cannot', 'That passkey can’t hold your account key, so it wasn’t added. Do this on a phone or computer whose passkeys can, such as one with a fingerprint or face.', { field: 'wrap' });
+    if (opened && b.replaces) throw new Refused('cannot', 'Add the passkey first, then remove the other one.', { field: 'replaces' });
     if (b.replaces === p.id) throw new Refused('bad_request', 'A passkey can’t take its own place.', { field: 'replaces' });
     const old = b.replaces ? await db.prepare('SELECT id FROM passkeys WHERE id = ? AND account = ?').bind(b.replaces, a.id).first<{ id: string }>() : null; if (b.replaces && !old) throw new Refused('not_found', 'The passkey this replaces isn’t yours any more.', { field: 'replaces' });
     // (without its own copy of the key the new one can't open what the old one could, so the old one stays)
     if (old && !b.wrap && await db.prepare("SELECT 1 FROM wraps WHERE account = ? AND kind = 'passkey' AND whose = ?").bind(a.id, old.id).first()) throw new Refused('cannot', 'The new passkey needs its own copy of your account key before it can replace that one.', { field: 'wrap' });
     try {
       if (!await sure(db, [
-        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, a.epoch), old && must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2', old.id, a.id),
+        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, a.epoch), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id), opened && must(db, LET_IN, a.id, c.actor.access), old && must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2', old.id, a.id),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, by, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(p.id, a.id, p.key, p.alg, p.count, p.rp, plain(c.agent ? device(c.agent) : '') || null, c.actor.access, now),
         ...(b.wrap ? await saveWrap(db, a.id, b.wrap, now) : []), ...(old ? drop(db, a.id, old.id) : []),
         noted(db, a.id, old ? 'Replaced a passkey' : 'Added a passkey', c.place, now),

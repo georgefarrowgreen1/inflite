@@ -7,7 +7,7 @@ import { whereOf } from './items.ts';
 import { suggest } from './plans.ts';
 import { tidy } from './leave.ts';
 import { change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
-import { cap, lengthOf, possessive } from './views/say.ts';
+import { cap, dateName, lengthOf, possessive, weekdayName } from './views/say.ts';
 import { forecast, homeOf, outdoors, type Forecast } from './views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, happens, instantOn, nextBirthday, shortOf, timeAt, zoneOr } from './views/when.ts';
 type Core = Handlers<'core', Env>; type Rule = Awaited<ReturnType<Core['rules.list']>>['rules'][number]; export type Mode = Rule['mode'];
@@ -96,7 +96,7 @@ async function birthdays(a: Around, mode: Mode): Promise<Ran> {
   const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }; if (mode !== 'suggest') return out; const today = dayAt(zone, now);
   for (const r of a.rows) {
     if (r.type !== 'person') continue; const b = nextBirthday(dataOf<'person'>(r).birthday, today); if (!b || b.date > addDays(today, 2) || b.date === today) continue;
-    if (await suggest(c, `birthdays:${r.id}:${b.date}`, `${cap(possessive(r.title))} birthday is ${b.date === addDays(today, 1) ? 'tomorrow' : 'in two days'}`.slice(0, 200), [{ id: 's1', do: 'create', say: `Remind you to wish ${r.title} a happy birthday`.slice(0, 300), item: { type: 'task', title: `Wish ${r.title} a happy birthday`.slice(0, 500), space: 'me', sealed: false, links: [r.id], data: { due: b.date } } }])) out.suggested++;
+    if (await suggest(c, `birthdays:${r.id}:${b.date}`, `${cap(possessive(r.title))} birthday is on ${weekdayName(b.date)} ${dateName(b.date, today)}`.slice(0, 200), [{ id: 's1', do: 'create', say: `Remind you to wish ${r.title} a happy birthday`.slice(0, 300), item: { type: 'task', title: `Wish ${r.title} a happy birthday`.slice(0, 500), space: 'me', sealed: false, links: [r.id], data: { due: b.date } } }])) out.suggested++;
   }
   return out;
 }

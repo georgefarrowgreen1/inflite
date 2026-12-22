@@ -128,7 +128,8 @@ is at most 600,000 characters.
 
 `sig` = b64u of the 64-byte ECDSA P-256, SHA-256 signature (`r ‖ s`, each 32 bytes, not DER) by `sign` over
 `ctx("inflite2/opened/1", text)`. For `recover.passkey`, `text` is the recovery's id, so each signature is good for one
-recovery only.
+recovery only. For `passkey.start`, it's `passkey:` and the id of the sign-in that's asking, so it's good for that sign-in only. It
+stands in place of confirming only on a device that another one let in, and only while no passkey on the account opens the AK.
 
 ## The two words
 

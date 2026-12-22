@@ -135,7 +135,7 @@ let confirming: Promise<void> | null = null;
 /** Asks for a passkey, and opens the account key with it if it's locked here. Two askers share one ask. */
 export function confirm(): Promise<void> {
   return confirming ??= (async () => {
-    const start = await call('signin.start', { body: { purpose: 'confirm' } }), p = await use(options(start.options));
+    const start = await call('signin.start', { body: { purpose: 'confirm' } }), p = await use(options(start.options)).catch(async (e: unknown) => { throw key && (await otherWays().catch(() => null))?.passkey === 'gone' ? no('That was cancelled, or took too long. If this device has no passkey of its own yet, add one first, in Settings, under Ways back in.', 'passkey') : e; });
     const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }); remember(p);
     if (!await held()) { const k = await withPasskey(p, r.wraps, r.sealed); if (k) await keep(k); else keyState.value = r.sealed.length ? 'locked' : 'none'; } await signedIn(r.me);
   })().finally(() => { confirming = null; });
@@ -159,6 +159,11 @@ export async function openWith(code: string): Promise<void> {
     const hint = await recoveryHint(code), { wraps, sealed } = await call('keys.get'), w = wraps.find((x) => x.kind === 'recovery'); if (!w || w.for !== hint) throw no('That isn’t the recovery key in use. A newer one may have been made.', 'code');
     const k = await checked(await openRecovery(w, code), w.epoch, sealed); await keep(k); void mend(k, wraps);
   })());
+}
+
+/** What else could open it, once the passkey here can't: `passkey` is one on another device, 'gone' when it's been taken off the account since. */
+export async function otherWays(): Promise<{ recovery: boolean; trusted: boolean; passkey: 'gone' | 'on' | null }> {
+  const { wraps } = await call('keys.get'), of = (kind: Wrap['kind']) => wraps.filter((w) => w.kind === kind), keys = of('passkey'); return { recovery: of('recovery').length > 0, trusted: of('trusted').length > 0, passkey: !keys.length ? null : keys.every((w) => w.left) ? 'gone' : 'on' };
 }
 
 /** Makes the account key for an account that has none. The first generation's Chat key comes with it when it can be opened:
@@ -307,10 +312,14 @@ async function openTheirs(k: Key, w: Wrap): Promise<Uint8Array> {
 export async function turnAway(ask: AskedForHelp): Promise<void> { const id = ask.requests[0]?.id; if (id) await confirmThen(() => call('recover.help', { params: { id }, body: { yes: false, account: ask.account } })); await kept.set('helping', undefined); }
 
 /* ---- more ways in ---- */
+/** Shows that the account key's open on this device, when the only passkey that could open it is off the account and so none here can confirm. */
+async function shown(): Promise<string | undefined> {
+  const k = await held(); if (!k || (await otherWays()).passkey !== 'gone') return; const here = (await call('access.list')).access.find((x) => x.here); return here && proveOpened((await openKeys(k.ak, k.sealed)).sign, `passkey:${here.id}`);
+}
 /** Another passkey, or one in place of `replaces`. Each holds its own copy of the account key. `opens`: whether this one can. */
 export async function addPasskey(replaces?: string): Promise<{ id: string; opens: boolean }> {
   return plainly((async () => {
-    const start = await confirmThen(() => call('passkey.start')), p = await make(options(start.options)), k = await held(); if (!k) remember(p); // (so that one tap is enough to set the account key up as well)
+    const proof = await shown(), start = await (proof ? call('passkey.start', { body: { proof } }).catch((e: unknown) => { if (failed(e).code !== 'confirm') throw e; }) : null) ?? await confirmThen(() => call('passkey.start', { body: {} })), p = await make(options(start.options)), k = await held(); if (!k) remember(p); // (so that one tap is enough to set the account key up as well)
     const wrap = k && p.prf ? await wrapPasskey(k.ak, k.epoch, p.id, p.prf) : undefined, { id } = await call('passkey.finish', { body: { ceremony: start.ceremony, credential: p.credential, wrap, replaces } }); return { id, opens: !!wrap };
   })());
 }

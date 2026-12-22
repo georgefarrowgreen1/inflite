@@ -5,6 +5,7 @@
 import { Refused, type Actor, type AnswerOf, type Item, type ItemOf } from '@inflite/contract';
 import { chunks, iso, marks, type Handlers } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
+import { gone, type Step } from '../gone.ts';
 import { textOf } from '../html.ts';
 import { findAll, toItem, type Row } from '../store.ts';
 import { typesFor, visible } from '../spaces.ts';
@@ -247,8 +248,8 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
 }
 async function offersFor(db: D1Database, actor: Actor, now: number, missing: Missing[]): Promise<Offer[]> {
   try {
-    const { results } = await db.prepare("SELECT id, title, steps FROM plans WHERE account = ?1 AND state = 'proposed' AND by = 'rule' AND created > ?2 ORDER BY created DESC LIMIT 40").bind(actor.account, now - 7 * DAY).all<{ id: string; title: string; steps: string }>();
-    return results.flatMap((p) => { const steps = JSON.parse(p.steps) as Offer['step'][]; return steps.length === 1 ? [{ plan: p.id, title: p.title, step: steps[0]! }] : []; });
+    const { results } = await db.prepare("SELECT id, title, steps, created FROM plans WHERE account = ?1 AND state = 'proposed' AND by = 'rule' AND created > ?2 ORDER BY created DESC LIMIT 40").bind(actor.account, now - 7 * DAY).all<{ id: string; title: string; steps: string; created: number }>();
+    return results.flatMap((p) => { const steps = JSON.parse(p.steps) as Offer['step'][]; return steps.length === 1 && !gone(steps[0] as unknown as Step, p.created, now, actor.zone) ? [{ plan: p.id, title: p.title, step: steps[0]! }] : []; });
   } catch (e) { broke('day:plans', e); missing.push({ source: 'plans', label: PART.plans, message: 'Suggestions couldn’t be read just now.' }); return []; }
 }
 /** The weather at home, when home and the days are ones a forecast covers. */

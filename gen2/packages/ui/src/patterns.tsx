@@ -30,10 +30,10 @@ export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, g
 
 /* 3. plan: what Ask proposes. Nothing happens until it's approved. */
 export interface PlanLine { id: string; when?: string; text: ComponentChildren; on: boolean }
-export function Plan({ title = 'Here’s a plan', lines, onApprove, onChange, onToggle, busy, note = 'Nothing happens until you approve.' }: { title?: string; lines: PlanLine[]; onApprove: () => void; onChange: () => void; onToggle?: (id: string, on: boolean) => void; busy?: boolean; note?: ComponentChildren }) {
+export function Plan({ title = 'Here’s a plan', lines, onApprove, onChange, onToggle, busy, held, note = 'Nothing happens until you approve.' }: { title?: string; lines: PlanLine[]; onApprove: () => void; onChange: () => void; onToggle?: (id: string, on: boolean) => void; busy?: boolean; /** it can't be approved as it is: the note says why */ held?: boolean; note?: ComponentChildren }) {
   const n = lines.filter((l) => l.on).length;
   return <div class="i-card i-plan"><b>{title}</b><ol>{lines.map((l) => <li key={l.id} data-off={l.on ? undefined : true}><span>{l.when && <><strong>{l.when}</strong> </>}{l.text}</span>{onToggle && lines.length > 1 && <Check label={`Include: ${l.when ?? ''} ${typeof l.text === 'string' ? l.text : ''}`} on={l.on} onChange={(v) => onToggle(l.id, v)} />}</li>)}</ol>
-    <div class="i-acts"><Button kind="go" onClick={onApprove} disabled={busy || !n}>{lines.length === 1 ? 'Approve' : n === lines.length ? `Approve all ${n}` : `Approve ${n}`}</Button><Button onClick={onChange} disabled={busy}>Change</Button></div><p class="i-note" aria-live="polite">{note}</p></div>;
+    <div class="i-acts"><Button kind="go" onClick={onApprove} disabled={busy || held || !n}>{lines.length === 1 ? 'Approve' : n === lines.length ? `Approve all ${n}` : `Approve ${n}`}</Button><Button onClick={onChange} disabled={busy}>Change</Button></div><p class="i-note" aria-live="polite">{note}</p></div>;
 }
 
 /* 4. receipt: what was done, and the way back */
