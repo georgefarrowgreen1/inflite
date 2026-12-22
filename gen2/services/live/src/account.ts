@@ -125,7 +125,7 @@ export class Account {
   tell(notes: LiveNote[]) {
     this.send(notes); const now = this.d.now(), of = (k: string) => notes.some((n) => n.t === 'changed' && n.kind === k);
     if (of('items')) this.sooner('out', now + 1000);
-    if (of('account')) { this.sooner('morning', now + 2000); if (this.recall('devices')) this.sooner('weather', now + 2000); }
+    if (of('account')) this.sooner('morning', now + 2000);
   }
   /** Sign-ins have ended: their streams close now, and their notifications stop. With no list it's all of them but `keep`,
    *  which has to be said: one that's marked as ended here never gets a stream again. */
@@ -137,11 +137,11 @@ export class Account {
   }
 
   /* ---- reminders, the morning, rules ---- */
-  /** A device started or stopped wanting notifications. */
+  /** A device started or stopped wanting notifications. (`weather` is let go of here and never set yet: 2.0 would ring a timer it doesn't know for ever, and it's what the first 2.1 goes back to) */
   async devices() {
     // (one that stopped by itself counts for a while: they still want to be told, and what didn't reach them is kept to show them)
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
-    if (n) { this.remember('devices', String(n)); this.sooner('alerts', now); this.sooner('morning', now); this.sooner('weather', now); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'weather']) this.timer(t, null); }
+    if (n) { this.remember('devices', String(n)); this.sooner('alerts', now); this.sooner('morning', now); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'weather']) this.timer(t, null); }
   }
   // (asked as the person: core says times as their clocks do)
   private async alerts(): Promise<number | null> {

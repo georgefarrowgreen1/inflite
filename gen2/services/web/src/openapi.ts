@@ -2,7 +2,7 @@
 import { ErrorBody, errors, routes, scopes, type RouteName, type RouteSpec } from '@inflite/contract';
 import * as shapes from '@inflite/contract';
 import { z } from 'zod';
-import { ALLOW, TOKEN } from './apps.ts';
+import { ALLOW, TOKEN } from './apps.ts'; import { OURS } from './calls.ts';
 type Json = { [k: string]: unknown };
 
 /** Everything this address serves: nothing that's for the services alone. */
@@ -10,8 +10,8 @@ export const served = (Object.entries(routes) as [RouteName, RouteSpec][]).filte
 
 const NAMED = ['Item', 'NewItem', 'ItemPatch', 'Brief', 'Because', 'Repeat', 'Poll', 'Action', 'Hour', 'Moment', 'DayView', 'Missing', 'ThreadRow', 'Member', 'Space', 'Step', 'Plan', 'Entry', 'Rule', 'Connection', 'Access', 'Me', 'Wrap', 'Sealed', 'MailRow', 'MailMessage', 'Compose'] as const;
 const names = z.registry<{ id: string }>(); for (const n of NAMED) names.add(shapes[n], { id: n });
-/** JSON Schema of a shape as it's sent, or as it's answered, with the shared ones named once in `$defs`. */
-export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json; return x; };
+/** JSON Schema of a shape as it's sent, or as it's answered, with the shared ones named once in `$defs`. What only the front door is told isn't in an answer. */
+export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json & { properties?: Json }; if (io === 'output' && x.properties) for (const k of OURS) delete x.properties[k]; return x; };
 
 export function openapi(own: string): Json {
   const all: Json = {};

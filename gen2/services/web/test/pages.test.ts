@@ -11,6 +11,7 @@ test('the page allows its own scripts and what’s written into it, by hash, and
 });
 test('files: named by their content are kept for good, others are asked about; only Hive’s engine may compile', async () => {
   const s = stage(), of = async (p: string) => (await s.go(p)).headers; assert.match((await of('/app-ABCDEFGH.js')).get('cache-control')!, /immutable/); assert.equal((await of('/sw.js')).get('cache-control'), 'no-cache');
+  const { env } = s, any = { ...env, ASSETS: { fetch: async () => new Response('x') } } as unknown as typeof env, kept = async (p: string) => (await stage({ env: any }).go(p)).headers.get('cache-control')!; assert.match(await kept('/assets/radar-ABCDEFGH/vendor/maplibre-gl-worker.mjs'), /immutable/, 'the map’s are in a folder named that way'); for (const p of ['/assets/radar/radar.js', '/assets/radar-new/radar.js', '/x/assets/radar-ABCDEFGH/radar.js']) assert.equal(await kept(p), 'no-cache', p);
   assert.match((await of('/hive/local/engine.js')).get('content-security-policy')!, /wasm-unsafe-eval/); for (const p of ['/sw.js', '/app-ABCDEFGH.js', '/hive/local/download.js', '/']) assert.doesNotMatch((await of(p)).get('content-security-policy')!, /wasm/); assert.match((await of('/hive/local/download.js')).get('content-security-policy')!, /huggingface/);
   assert.match(policyOf('/weather/vendor/maplibre-gl-worker.mjs')!, /connect-src 'self' https:\/\/tiles\.openfreemap\.org;/); assert.doesNotMatch(policyOf('/weather/radarwork.js')!, /https:/);
 });
@@ -40,7 +41,7 @@ test('while the app is being put out, it says so', async () => { const s = stage
 test('the API describes everything it serves and nothing it doesn’t', async () => {
   const r = await stage().go('/v2/openapi.json'), d = await r.json() as ReturnType<typeof openapi> & { paths: Record<string, Record<string, { operationId: string }>>; components: { schemas: Record<string, unknown> } }; assert.equal(r.headers.get('access-control-allow-origin'), '*');
   const said = Object.values(d.paths).flatMap((p) => Object.values(p).map((o) => o.operationId)); assert.deepEqual(said.sort(), served.map(([n]) => n as string).sort()); for (const n of names.filter((n) => specOf(n).access === 'internal' || !specOf(n).path.startsWith('/v2/'))) assert.ok(!said.includes(n), n);
-  const text = JSON.stringify(d); for (const [, name] of text.matchAll(/"#\/components\/schemas\/([^"]+)"/g)) assert.ok(name! in d.components.schemas, name); assert.doesNotMatch(text, /\$defs|\/internal\//);
+  const text = JSON.stringify(d); for (const [, name] of text.matchAll(/"#\/components\/schemas\/([^"]+)"/g)) assert.ok(name! in d.components.schemas, name); assert.doesNotMatch(text, /\$defs|\/internal\//); assert.doesNotMatch(text, /for the front door only/);
 });
 test('one IPv6 home counts as one', () => { const of = (ip: string) => addressOf(new Request(OWN, { headers: { 'cf-connecting-ip': ip } })); assert.equal(of('2001:db8:1:2:3::4'), of('2001:db8:1:2::9')); assert.notEqual(of('2001:db8:1:2::9'), of('2001:db8:1:3::9')); assert.equal(of('192.0.2.1'), '192.0.2.1'); });
 test('nothing is left on an answer to HEAD', async () => { const r = await stage().go('/', { method: 'HEAD' }); assert.equal(r.status, 200); assert.equal(await r.text(), ''); });

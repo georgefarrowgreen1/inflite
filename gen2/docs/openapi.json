@@ -411,39 +411,6 @@
           },
           "already": {
            "type": "boolean"
-          },
-          "enter": {
-           "type": "object",
-           "properties": {
-            "space": {
-             "anyOf": [
-              {
-               "type": "string",
-               "const": "me"
-              },
-              {
-               "type": "string",
-               "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
-              }
-             ]
-            },
-            "role": {
-             "type": "string",
-             "enum": [
-              "edit",
-              "view"
-             ]
-            },
-            "by": {
-             "type": "string",
-             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
-            }
-           },
-           "required": [
-            "space",
-            "role",
-            "by"
-           ]
           }
          },
          "required": [
@@ -520,45 +487,6 @@
             "type": "string"
            },
            "additionalProperties": {}
-          },
-          "post": {
-           "type": "object",
-           "properties": {
-            "to": {
-             "type": "string",
-             "maxLength": 320
-            },
-            "kind": {
-             "type": "string",
-             "enum": [
-              "email-code",
-              "email-changed",
-              "invited",
-              "leaving",
-              "leaving-soon",
-              "left",
-              "security",
-              "running"
-             ]
-            },
-            "values": {
-             "default": {},
-             "type": "object",
-             "propertyNames": {
-              "type": "string",
-              "maxLength": 40
-             },
-             "additionalProperties": {
-              "type": "string",
-              "maxLength": 2000
-             }
-            }
-           },
-           "required": [
-            "to",
-            "kind",
-            "values"
-           ]
           }
          },
          "required": [
@@ -736,39 +664,6 @@
          "properties": {
           "me": {
            "$ref": "#/components/schemas/Me"
-          },
-          "enter": {
-           "type": "object",
-           "properties": {
-            "space": {
-             "anyOf": [
-              {
-               "type": "string",
-               "const": "me"
-              },
-              {
-               "type": "string",
-               "pattern": "^spc_[A-Za-z0-9_-]{1,80}$"
-              }
-             ]
-            },
-            "role": {
-             "type": "string",
-             "enum": [
-              "edit",
-              "view"
-             ]
-            },
-            "by": {
-             "type": "string",
-             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
-            }
-           },
-           "required": [
-            "space",
-            "role",
-            "by"
-           ]
           }
          },
          "required": [
@@ -1817,7 +1712,7 @@
    },
    "delete": {
     "operationId": "me.delete",
-    "summary": "Delete your account and everything in it, in fourteen days or now",
+    "summary": "Delete your account and everything in it, at once",
     "tags": [
      "me"
     ],
@@ -1872,45 +1767,6 @@
             {
              "type": "null"
             }
-           ]
-          },
-          "post": {
-           "type": "object",
-           "properties": {
-            "to": {
-             "type": "string",
-             "maxLength": 320
-            },
-            "kind": {
-             "type": "string",
-             "enum": [
-              "email-code",
-              "email-changed",
-              "invited",
-              "leaving",
-              "leaving-soon",
-              "left",
-              "security",
-              "running"
-             ]
-            },
-            "values": {
-             "default": {},
-             "type": "object",
-             "propertyNames": {
-              "type": "string",
-              "maxLength": 40
-             },
-             "additionalProperties": {
-              "type": "string",
-              "maxLength": 2000
-             }
-            }
-           },
-           "required": [
-            "to",
-            "kind",
-            "values"
            ]
           }
          },
@@ -2051,45 +1907,6 @@
            "type": "string",
            "format": "date-time",
            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-          },
-          "post": {
-           "type": "object",
-           "properties": {
-            "to": {
-             "type": "string",
-             "maxLength": 320
-            },
-            "kind": {
-             "type": "string",
-             "enum": [
-              "email-code",
-              "email-changed",
-              "invited",
-              "leaving",
-              "leaving-soon",
-              "left",
-              "security",
-              "running"
-             ]
-            },
-            "values": {
-             "default": {},
-             "type": "object",
-             "propertyNames": {
-              "type": "string",
-              "maxLength": 40
-             },
-             "additionalProperties": {
-              "type": "string",
-              "maxLength": 2000
-             }
-            }
-           },
-           "required": [
-            "to",
-            "kind",
-            "values"
-           ]
           }
          },
          "required": [
@@ -2447,45 +2264,6 @@
           "emailProved": {
            "default": false,
            "type": "boolean"
-          },
-          "post": {
-           "type": "object",
-           "properties": {
-            "to": {
-             "type": "string",
-             "maxLength": 320
-            },
-            "kind": {
-             "type": "string",
-             "enum": [
-              "email-code",
-              "email-changed",
-              "invited",
-              "leaving",
-              "leaving-soon",
-              "left",
-              "security",
-              "running"
-             ]
-            },
-            "values": {
-             "default": {},
-             "type": "object",
-             "propertyNames": {
-              "type": "string",
-              "maxLength": 40
-             },
-             "additionalProperties": {
-              "type": "string",
-              "maxLength": 2000
-             }
-            }
-           },
-           "required": [
-            "to",
-            "kind",
-            "values"
-           ]
           }
          },
          "required": [

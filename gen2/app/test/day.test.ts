@@ -29,6 +29,8 @@ test('and how far that goes is known, so that it’s said once across two stretc
 test('now falls after what’s over and before what’s on, and what’s still to do is never behind it', () => {
   const all = [line('Holiday', undefined, { slot: 'all-day' }), line('Dentist', '09:30', { until: `${today}T10:00:00Z` }), line('Ride', '12:30', { until: `${today}T13:45:00Z` }), line('Pigeon', '14:20'), line('Water bill'), line('Dinner', '19:00', { until: `${today}T21:00:00Z` })], names = (n: number) => d.halves(all, n).map((x) => x.map((m) => m.title));
   assert.deepEqual(names(now), [['Holiday', 'Dentist'], ['Ride', 'Pigeon', 'Water bill', 'Dinner']]); assert.deepEqual(names(Date.parse(`${today}T08:00:00Z`)), [['Holiday'], ['Dentist', 'Ride', 'Pigeon', 'Water bill', 'Dinner']]);
+  // (a long one that's still on, with something later that's over already: it's what's on now, so it isn't folded away with what's earlier)
+  assert.deepEqual(d.halves([line('Ride', '12:30', { until: `${today}T13:45:00Z` }), line('Call', '13:00')], Date.parse(`${today}T13:30:00Z`)).map((x) => x.map((m) => m.title)), [['Call'], ['Ride']]);
   assert.deepEqual(names(Date.parse(`${today}T22:00:00Z`)), [['Holiday', 'Dentist', 'Ride', 'Pigeon', 'Dinner'], ['Water bill']]); assert.deepEqual(d.halves([all[0]!], now).map((x) => x.length), [1, 0]);
   assert.equal(d.over(line('Pigeon', '14:20'), Date.parse(`${today}T14:20:00Z`)), true, 'as time passes, not only as it was fetched');
 });

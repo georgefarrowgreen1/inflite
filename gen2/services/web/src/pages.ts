@@ -47,8 +47,8 @@ export async function file(w: World, r: Request, path: string): Promise<Response
   const a = await asset(w.env, w.own, path, r);
   if (a.status !== 200 && a.status !== 206 && a.status !== 304) { a.body?.cancel().catch(() => {}); return null; }
   const out = new Response(a.body, a), h = out.headers;
-  // (a name with its content's hash in it never changes; anything else is asked about each time)
-  h.set('cache-control', /-[A-Z2-7]{8}\.\w+$/.test(path) || path.startsWith('/assets/hive-local/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  // (a name with its content's hash in it, its own or its folder's, never changes; anything else is asked about each time)
+  h.set('cache-control', /-[A-Z2-7]{8}\.\w+$/.test(path) || path.startsWith('/assets/hive-local/') || /^\/assets\/radar-[A-Z2-7]{8}\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
   const p = policyOf(path); if (p) h.set('content-security-policy', p); return out;
 }
 export async function page(w: World, r: Request): Promise<Response> {

@@ -27,6 +27,19 @@ test('nothing of anyone’s: addresses, long keys and any address’s query take
   assert.equal(scrub('from ada@post.example: token AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at https://chat.inflite.ai/x?code=1#k'), 'from <email>: token <long> at https://chat.inflite.ai/x');
   assert.equal(scrub(null), ''); assert.equal(scrub('x'.repeat(20), 5), 'xxxxx'); assert.equal(scrub('a b '.repeat(400)).length, 500);
 });
+test('a header that signs someone in goes whole, and so does what follows a ? in any address', () => {
+  for (const [said, want] of [
+    ['401 for Authorization: Basic YWRhOnNlY3JldA==\nthen this', '401 for Authorization=<redacted>\nthen this'], ['authorization: Token abcd1234', 'authorization=<redacted>'], ['Proxy-Authorization: Digest username="ada", response="abcd"', 'Proxy-Authorization=<redacted>'],
+    ['cookie: a=x1; __Host-inflite=secretvalue', 'cookie=<redacted>'], ['Set-Cookie: a=x1; Path=/; b=secret two', 'Set-Cookie=<redacted>'], ['{"authorization":"Basic YWRh","at":"/day"}', '{authorization=<redacted>,"at":"/day"}'], ["{ cookie: 'a=1; b=2', at: 3 }", '{ cookie=<redacted>, at: 3 }'], ['{\\"authorization\\":\\"Basic YWRh\\"}', '{authorization=<redacted>'], ['{\\"password\\":\\"two words\\",\\"n\\":1}', '{password=<redacted>,\\"n\\":1}'],
+    ['GET /signin?code=ABC123&x=1 failed', 'GET /signin failed'], ['at /recover#k=ABC123', 'at /recover'], ['wss://2.inflite.ai/v2/live?t=1 closed', 'wss://2.inflite.ai/v2/live closed'], ['either/or is fine at /day/2026-12-21', 'either/or is fine at /day/2026-12-21'],
+  ] as const) assert.equal(scrub(said), want);
+});
+test('however much it’s given, it’s quick, and what was cut through isn’t kept in part', () => {
+  const from = performance.now(); for (const s of ['a'.repeat(2e5), 'a'.repeat(2e5) + '@', '/'.repeat(2e5), 'password="'.repeat(2e4), 'Unexpected token '.repeat(12e3), 'a@'.repeat(1e5)]) assert.ok(scrub(s, 1500).length <= 1500);
+  assert.ok(performance.now() - from < 1000, `${performance.now() - from} ms`); assert.equal(scrub('a'.repeat(2e5)), '<long>');
+  // (each of these is short once what's in front of it has been taken out, so its end would be seen)
+  const front = (n: number) => `${'a'.repeat(n - 1)} `; for (const [s, seen] of [[`${front(3990)}ada@post.example`, 'ada'], [`${front(3980)}password="two words more"`, 'words']] as const) assert.ok(!scrub(s).includes(seen), scrub(s));
+});
 test('what a reader of JSON echoes, and anything that says it’s a key, go too', () => {
   for (const [said, secrets] of [
     [`SyntaxError: Unexpected token 'p', "private-message-echo" is not valid JSON`, ['private-message-echo']], [`JSON Parse error: Unexpected identifier "private-message-echo"`, ['private-message-echo']],
