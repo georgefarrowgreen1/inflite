@@ -53,8 +53,9 @@ test('no chats is said as it is, with the way on, and what’s said of asking so
 });
 
 /* ---- what this device keeps of it ---- */
-import type { Said } from '@inflite/contract'; import { TABLES, memoryChats, newChatId, newTurn, type Out, type Write } from '../src/chat/store.ts';
+import type { Said } from '@inflite/contract'; import { TABLES, memoryChats, nameOf, newChatId, newTurn, type Out, type Write } from '../src/chat/store.ts';
 const said = (id: string, at: string, chat = 'cht_1'): Said => ({ id, chat, by: 'acc_tom', at: `2026-12-21T${at}:00.000Z`, form: 2, n: 0, files: [] });
+test('each account’s is a store of its own, so nobody opens, or clears away, another’s', () => { assert.notEqual(nameOf('acc_maya'), nameOf('acc_tom')); assert.equal(nameOf('acc_maya'), 'inflite2-chat-acc_maya'); });
 test('what’s kept of a chat is read a part at a time, oldest first, from either side of a place in it', async () => {
   const db = memoryChats(); await db.write([said('msg_c', '12:00'), said('msg_a', '10:00'), said('msg_b', '11:00'), said('msg_z', '11:30', 'cht_2')].map((put) => ({ in: 'said', put })));
   const ids = async (o: Parameters<typeof db.page>[1]) => (await db.page('cht_1', o)).map((s) => s.id.slice(4)).join(''); const noon = '2026-12-21T12:00:00.000Z', ten = '2026-12-21T10:00:00.000Z';

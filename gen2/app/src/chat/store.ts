@@ -1,10 +1,11 @@
 // What this device keeps of Chat: every chat and everything said in it, as it came, sealed. Words are never kept: they're opened when they're wanted and
-// only ever in memory. It's a database of its own, so that nothing else kept here is tied to its shape, and it's one account's at a time: `account` says
-// whose, and signing out deletes it, once what hasn't been sent has been counted with everything else's.
+// only ever in memory. It's a database of its own, so that nothing else kept here is tied to its shape, and each account has one (nameOf), so that nobody
+// ever opens another's. Signing out deletes it, once what hasn't been sent has been counted with everything else's. A sign-in that ends by itself loses
+// nothing: what's still to go waits there, sealed, until that person's back.
 import { newId } from '@inflite/client';
 import type { AnswerOf, ChatAsk, ChatMe, ChatPerson, ChatRow, LaterRow, MarkRow, Said } from '@inflite/contract';
 
-export const NAME = 'inflite2-chat', VERSION = 1;
+export const nameOf = (account: string) => `inflite2-chat-${account}`, VERSION = 1;
 /** Each table, what a row's found by, and what else it can be looked up by. Times are as InFlite sends them, so they sort as they are. */
 export const TABLES = {
   chats: { by: 'id' }, people: { by: 'account' }, said: { by: ['chat', 'at'], also: { id: 'id' } }, marks: { by: ['msg', 'by'] }, asks: { by: 'id' }, later: { by: 'id' }, kept: { by: 'name' },
@@ -55,9 +56,10 @@ export interface ChatDb {
 }
 /** The store on this device. */
 export interface ChatStore {
-  /** This account's, emptied first if it was someone else's. */ open(account: string): Promise<ChatDb>;
-  /** How many things haven't been sent, whether it's open or not: what signing out would lose. */ unsent(): Promise<number>;
-  /** Takes all of it away. */ empty(): Promise<void>;
+  /** This account's own. Anyone else's here is left as it is, and never read. (`meta.account` only says it's the right one.) */ open(account: string): Promise<ChatDb>;
+  /** How many of this account's things haven't been sent, whether it's open or not: what signing out would lose. */ unsent(account: string): Promise<number>;
+  /** Their sign-in ended by itself: all of it goes but what's still to be sent, which is `out`, the `files` that are still to go up, and what's `mine` in `kept`. */ ended(account: string): Promise<void>;
+  /** They've signed out on purpose: takes all of theirs away. */ empty(account: string): Promise<void>;
 }
 let last = 0, nth = 0;
 /** Several done in one moment, and any done after a clock's been put back, still sort in turn in this tab. */
