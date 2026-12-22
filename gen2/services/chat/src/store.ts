@@ -97,10 +97,11 @@ export async function peopleFor(db: D1Database, me: string, accounts: string[]):
   const { results } = await db.prepare(`SELECT p.*, p.about AND (SELECT m.about FROM people m WHERE m.account = ?1) AND ${canChat('?1', 'p.account')} AS shows FROM people p WHERE p.account IN (SELECT value FROM json_each(?2)) ORDER BY p.account`).bind(me, JSON.stringify(accounts)).all<PersonRow & { shows: number }>();
   return results.map((p) => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.shows && p.seen ? { seen: iso(Math.floor(p.seen / MIN) * MIN) } : {}), came: !isOld(p.account), ...(p.gen1 ? { gen1: p.gen1 } : {}) }));
 }
-/** Everyone whose name they need: in a chat while they were, since what's there to read may be theirs, or asked either way. */
-export const peopleAround = async (db: D1Database, me: string) => (await db.prepare(`SELECT o.account FROM members m JOIN members o ON o.chat = m.chat AND (m.left IS NULL OR o.joined <= m.left) AND (o.left IS NULL OR o.left >= m.joined) WHERE m.account = ?1 UNION SELECT "to" FROM asks WHERE "by" = ?1 UNION SELECT "by" FROM asks WHERE "to" = ?1 AND no IS NULL`).bind(me).all<{ account: string }>()).results.map((r) => r.account).filter((a) => a !== me);
+/** Everyone whose name they need: in a chat while they were, or who wrote something there that they still have, or asked either way. (Someone who's come back
+ *  into a group has only the latest time they joined, so when each was there doesn't say whose messages the other has.) */
+export const peopleAround = async (db: D1Database, me: string) => (await db.prepare(`SELECT o.account FROM members m JOIN members o ON o.chat = m.chat AND ((m.left IS NULL OR o.joined <= m.left) AND (o.left IS NULL OR o.left >= m.joined) OR EXISTS (SELECT 1 FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = m.chat AND s."by" = o.account)) WHERE m.account = ?1 UNION SELECT "to" FROM asks WHERE "by" = ?1 UNION SELECT "by" FROM asks WHERE "to" = ?1 AND no IS NULL`).bind(me).all<{ account: string }>()).results.map((r) => r.account).filter((a) => a !== me);
 /** Their chats, or these of them, as they'd see each. When the others read only shows where both let it. One they've left is as it was
- *  then: what it's called since, who's come and who's read what isn't theirs to know. */
+ *  then: what it's called since, who's come or gone and who's read what isn't theirs to know. */
 export async function chatsFor(db: D1Database, me: string, only: string[] | null = null, now = Date.now()): Promise<ChatRow[]> {
   type Seen = ChatRec & { called: string | null; unread: number; newest: number | null };
   const [mine, all, us] = await db.batch([
@@ -116,7 +117,7 @@ export async function chatsFor(db: D1Database, me: string, only: string[] | null
     const both = o.account === me || (says && !!o.receipts && o.went === null), to = people.get(o.chat) ?? people.set(o.chat, []).get(o.chat)!;
     to.push({ account: o.account, joined: iso(o.joined), ...(both && o.read ? { read: iso(o.read) } : {}), ...(both && o.got ? { got: iso(o.got) } : {}) });
   }
-  return (mine!.results as unknown as (Seen & Omit<MemberRow, 'name'>)[]).map((c) => c.left === null ? c : { ...c, name: c.called, picture: null, runs: null, fade: null }).map((c) => ({
+  return (mine!.results as unknown as (Seen & Omit<MemberRow, 'name'>)[]).map((c) => c.left === null ? c : { ...c, name: c.called, picture: null, runs: null, list: 0, fade: null }).map((c) => ({
     id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), ...(c.picture ? { picture: c.picture } : {}), ...(c.runs ? { runs: c.runs } : {}), list: c.list, people: people.get(c.id) ?? [], ...(c.fade ? { fade: c.fade } : {}), ended: c.ended !== null,
     ...(c.left === null ? {} : { left: iso(c.left) }), ...(c.was ? { was: c.was } : {}), ...(c.newest ? { last: iso(c.newest) } : {}),
     mine: { read: iso(c.read), unread: c.left === null ? c.unread : 0, again: !!c.again, pinned: c.pinned !== null, ...(c.quiet !== null && c.quiet > now ? { quiet: c.quiet >= ALWAYS_QUIET ? 'always' as const : iso(c.quiet) } : {}), ...(c.only ? { only: c.only } : {}) },

@@ -27,7 +27,7 @@ export const ChatPerson = O({ account: Id, name: S(), handle: S().optional(), ke
 export type ChatPerson = z.infer<typeof ChatPerson>;
 export const ChatMine = O({ read: Instant.describe('up to here'), unread: z.int(), again: z.boolean().describe('marked unread'), pinned: z.boolean(), quiet: z.union([Instant, z.literal('always')]).optional(), only: z.enum(['named', 'none']).optional() });
 export const ChatRow = O({
-  id: ChatId, kind: z.enum(['pair', 'group']), name: S().optional(), picture: S().optional(), runs: Id.optional(), list: z.int().describe('the number of the group’s own list now; 0 for two people'),
+  id: ChatId, kind: z.enum(['pair', 'group']), name: S().optional(), picture: S().optional(), runs: Id.optional(), list: z.int().describe('the number of the group’s own list now; 0 for two people, and once you’ve left'),
   people: z.array(O({ account: Id, joined: Instant, read: Instant.optional(), got: Instant.optional() })).describe('who’s in it now, or was when you left. `read` and `got` only where neither of you hides them'),
   fade: FadeDays.optional(), ended: z.boolean(), left: Instant.optional().describe('you’re not in it any more: what you had is yours to read, it’s shown as it was then, and nothing new comes'), was: S().optional().describe('a first-generation group’s id'), mine: ChatMine, last: Instant.optional(),
 });
