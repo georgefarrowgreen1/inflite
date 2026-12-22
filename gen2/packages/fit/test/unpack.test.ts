@@ -1,5 +1,5 @@
 // Zips and gzips from people and services: what comes out is counted, and what a file says of itself decides nothing.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { once } from 'node:events'; import { constants, crc32, createGzip, deflateRawSync, gunzipSync, gzipSync } from 'node:zlib';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { once } from 'node:events'; import { setFlagsFromString } from 'node:v8'; import { runInNewContext } from 'node:vm'; import { constants, crc32, createGzip, deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from 'node:zlib';
 import { unpack, type Limits, type Unpacked } from '../src/unpack.ts';
 
 const MB = 1024 * 1024, LIMITS: Limits = { each: 25 * MB, all: 128 * MB, files: 50 }, enc = new TextEncoder();
@@ -26,8 +26,8 @@ async function held(f: () => Promise<unknown>): Promise<number[]> { const real =
 const ride = (n: number, seed = 7) => { const out = new Uint8Array(n); let x = seed, v = 120; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; out[i] = i % 4 ? i % 251 : v = (v + (x >> 16) % 5 - 2) & 255; } return out; };
 
 test('a zip’s files, one at a time, by their own names', async () => {
-  const a = ride(300_000), b = bytes('<gpx/>'), z = zip([{ name: 'rides/2026/one.fit', data: a }, { name: 'two.gpx', data: b, method: 0 }, { name: 'rides/' }, { name: '__MACOSX/rides/._one.fit', data: b }, { name: 'rides/.DS_Store', data: b }, { name: 'win\\three.tcx', data: bytes('é') }], { note: 'from Maya' }), out = await all(z);
-  assert.deepEqual(out.map(said), [['one.fit', 300_000], ['two.gpx', 6], ['three.tcx', 2]]); assert.ok(out.every((f) => 'bytes' in f)); assert.deepEqual((out[0] as { bytes: Uint8Array }).bytes, a); assert.equal(text((out[1] as { bytes: Uint8Array }).bytes), '<gpx/>');
+  const a = ride(300_000), b = bytes('<gpx/>'), z = zip([{ name: 'rides/2026/one.fit', data: a }, { name: 'two.gpx', data: b, method: 0 }, { name: 'rides/' }, { name: '__MACOSX/rides/._one.fit', data: b }, { name: 'rides/.DS_Store', data: b }, { name: 'win\\three.tcx', data: bytes('é') }, { name: './rides/./four.fit', data: b }, { name: '../five.fit', data: b }, { name: './.hidden', data: b }], { note: 'from Maya' }), out = await all(z);
+  assert.deepEqual(out.map(said), [['one.fit', 300_000], ['two.gpx', 6], ['three.tcx', 2], ['four.fit', 6], ['five.fit', 6]]); assert.ok(out.every((f) => 'bytes' in f)); assert.deepEqual((out[0] as { bytes: Uint8Array }).bytes, a); assert.equal(text((out[1] as { bytes: Uint8Array }).bytes), '<gpx/>');
   // and the same when the zip is a slice of something longer
   const wide = new Uint8Array(z.length + 20); wide.set(z, 9); assert.deepEqual(await all(wide.subarray(9, 9 + z.length)), out);
 });
@@ -40,6 +40,8 @@ test('every way of packing gives back what went in', async () => {
 test('a gzip: its name without .gz, or the one inside it, or none', async () => {
   const g = new Uint8Array(gzipSync('hello')); assert.deepEqual((await all(g, { name: 'ride.fit.gz' })).map(said), [['ride.fit', 5]]); assert.deepEqual((await all(g)).map(said), [['', 5]]);
   const named = new Uint8Array([...g.subarray(0, 3), 8 | 4 | 16 | 2, ...g.subarray(4, 10), 2, 0, 1, 2, ...bytes('own.gpx'), 0, ...bytes('a note'), 0, 9, 9, ...g.subarray(10)]); assert.deepEqual((await all(named)).map(said), [['own.gpx', 5]]);
+  // a name as long as the file costs no more than one that isn't
+  const slashes = new Uint8Array(24 * MB).fill(47), far = new Uint8Array(Buffer.concat([g.subarray(0, 3), Buffer.from([8]), g.subarray(4, 10), slashes, bytes('own.gpx\0'), g.subarray(10)])), before = process.memoryUsage().heapUsed; assert.deepEqual((await all(far)).map(said), [['own.gpx', 5]]); assert.ok(process.memoryUsage().heapUsed - before < 60 * MB);
   // several one after another are one file, as gzip has it; and what trails after isn't its business
   assert.deepEqual((await all(new Uint8Array(Buffer.concat([gzipSync('hello '), gzipSync('there'), Buffer.alloc(12)])))).map((f) => 'bytes' in f && text(f.bytes)), ['hello there']);
 });
@@ -63,6 +65,8 @@ test('a file that gives nothing and is all work is stopped too, and one written 
   const of = (n: number) => new Uint8Array(Buffer.concat([head, ...Array.from({ length: n }, () => eight), Buffer.from([3, 0]), Buffer.alloc(8)])); assert.equal(gunzipSync(of(9)).length, 0); assert.deepEqual((await all(of(9))).map(said), [['', 0]]); assert.deepEqual((await all(of(250_000))).map(said), [['', 'damaged']]);
   // nor by putting a few in each of many, one after another
   assert.deepEqual((await all(new Uint8Array(Buffer.concat(Array.from({ length: 1000 }, () => of(9)))))).map(said), [['', 'damaged']]);
+  // and a file with something in it may have a table for each 128 bytes, no more: five of 25 MB with one for each 37 were a quarter of a minute's work
+  const little = deflateRawSync(Buffer.alloc(512), { finishFlush: constants.Z_SYNC_FLUSH }), much = Buffer.concat([...Array.from({ length: 4000 }, () => [eight, little]).flat(), Buffer.from([3, 0])]), gives = inflateRawSync(much); assert.equal(gives.length, 4000 * 512); assert.deepEqual((await all(zip([{ name: 'a.fit', data: gives, packed: much }]))).map(said), [['a.fit', 'damaged']]);
   // a recorder that sends each line on as it's written makes tables as small as anything honest does
   const g = createGzip(), out: Buffer[] = [], lines = Array.from({ length: 4000 }, (_, i) => bytes(`${1e9 + i * 7919 % 1e6},${i * 31 % 977},${i * 17 % 211}\n`)); g.on('data', (d: Buffer) => out.push(d)); for (const l of lines) { g.write(l); await new Promise<void>((done) => g.flush(() => done())); } g.end(); await once(g, 'end');
   const [f] = await all(new Uint8Array(Buffer.concat(out))); assert.ok(f && 'bytes' in f); assert.deepEqual(Buffer.from(f.bytes), Buffer.concat(lines));
@@ -109,6 +113,8 @@ test('cut short anywhere: an end, not a wait, and never a throw', async () => {
 test('damaged is said, for that one, and the others are read', async () => {
   const data = ride(5000), bad = Buffer.from(deflateRawSync(data)); bad[700]! ^= 0x55;
   const out = await all(zip([{ name: 'bent.fit', data, packed: bad }, { name: 'sum.fit', data, crc: 1 }, { name: 'gone.fit', data, at: 9e6 }, { name: 'good.fit', data }])); assert.deepEqual(out.map(said), [['bent.fit', 'damaged'], ['sum.fit', 'damaged'], ['gone.fit', 'damaged'], ['good.fit', 5000]]);
+  // a gzip has a sum of its own, and is held to it
+  const g = new Uint8Array(gzipSync(data)); g[g.length - 6]! ^= 1; assert.deepEqual((await all(g, { name: 'a.fit.gz' })).map(said), [['a.fit', 'damaged']]);
   // any byte of it changed gives an answer: right, or said to be wrong, and never something else passed off as the ride
   const z = zip([{ name: 'a.fit', data: ride(400) }]), was = ride(400); for (let i = 0; i < z.length; i++) for (const by of [1, 0x80, 0xff]) { const w = z.slice(); w[i]! ^= by; for (const f of await all(w, { name: 'w.zip' })) if ('bytes' in f && f.name === 'a.fit') assert.deepEqual(f.bytes, was, `${i}`); }
   // a file that points at bytes before its own beginning, and codes no packer makes
@@ -118,9 +124,18 @@ test('locked, packed another way, and empty: each says what to do', async () => 
   const out = await all(zip([{ name: 'locked.fit', data: bytes('x'), flags: 1 }, { name: 'odd.fit', data: bytes('x'), method: 93 }, { name: 'fine.fit', data: bytes('x') }])); assert.deepEqual(out.map(said), [['locked.fit', 'locked'], ['odd.fit', 'way'], ['fine.fit', 1]]);
   for (const f of out.slice(0, 2)) assert.match((f as { say: string }).say, /Unzip it first, then add it\.$/);
   assert.deepEqual((await all(zip([]), { name: 'none.zip' })).map(said), [['none.zip', 'empty']]); assert.deepEqual((await all(zip([{ name: 'folder/' }]), { name: 'none.zip' })).map(said), [['none.zip', 'empty']]);
+  // in the way of a zip over 4 GB, whether the whole of it says so or one file does
+  assert.deepEqual((await all(zip([{ name: 'a.fit', data: bytes('a') }], { count: 0xffff }), { name: 'z.zip' })).map(said), [['z.zip', 'way']]); assert.deepEqual((await all(zip([{ name: 'a.fit', data: bytes('a'), says: 0xffffffff }, { name: 'b.fit', data: bytes('b') }]))).map(said), [['a.fit', 'way'], ['b.fit', 1]]);
   // says it has more files than it has
   assert.deepEqual((await all(zip([{ name: 'a.fit', data: bytes('a') }], { count: 9 }), { name: 'z.zip' })).map(said), [['a.fit', 1], ['z.zip', 'damaged']]);
 });
+test('a name is only what can be seen of it, and no longer than anyone would write', async () => {
+  const [a, b] = await all(zip([{ name: 'rides/a\u202e\u200b\n\u0007b.fit', data: bytes('a') }, { name: `${'é'.repeat(300)}.fit`, data: bytes('b') }])); assert.equal(a!.name, 'ab.fit'); assert.ok(b!.name.length <= 200 && /^é+…é+\.fit$/.test(b!.name), b!.name);
+});
 test('let go of before the next is opened, and nothing is opened that isn’t asked for', async () => {
+  setFlagsFromString('--expose-gc'); const gc = runInNewContext('gc') as () => void, real = globalThis.Uint8Array, two = unpack(zip(['a', 'b'].map((n) => ({ name: `${n}.fit`, data: new Uint8Array(3 * MB) }))), LIMITS); let left: boolean | undefined;
+  const first = await (async () => new WeakRef(((await two.next()).value as { bytes: Uint8Array }).bytes))(); await new Promise((done) => setImmediate(done));
+  // (looked for just as the room for the second is asked for)
+  globalThis.Uint8Array = new Proxy(real, { construct(t, a, by) { if (a[0] === 3 * MB) { gc(); left = !!first.deref(); } return Reflect.construct(t, a, by) as object; } }); try { await two.next(); } finally { globalThis.Uint8Array = real; } assert.equal(left, false);
   const z = zip([{ name: 'a.fit', data: new Uint8Array(2 * MB) }, { name: 'b.fit', data: new Uint8Array(2 * MB) }]), asked = await held(async () => { for await (const _ of unpack(z, LIMITS)) break; }); assert.equal(asked.filter((n) => n >= 2 * MB).length, 1);
 });

@@ -32,7 +32,7 @@ test('1.0’s midnights are their day again, from this phone or one some zones a
   // midnight on a phone in each zone, or the first moment after it where the clocks skip it, read back for someone at home in London
   const midnight = (day: string, zone: string) => { for (let t = wallOf(day) - 14 * 36e5; ; t += 15 * 60e3) if (toWall(t, zone) >= wallOf(day)) return t; };
   for (const day of ['2026-01-10', '2026-03-28', '2026-03-29', '2026-03-30', '2026-07-12', '2026-10-24', '2026-10-25', '2026-10-26', '2026-12-31'])
-    for (const zone of [LONDON, 'Europe/Paris', 'Atlantic/Azores', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo']) assert.equal(oldDay(midnight(day, zone), LONDON), day, `${day} from ${zone}`);
+    for (const zone of [LONDON, 'Europe/Paris', 'Atlantic/Azores', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Noumea']) assert.equal(oldDay(midnight(day, zone), LONDON), day, `${day} from ${zone}`);
   assert.equal(oldDay(midnight('2026-09-27', 'Pacific/Auckland'), 'Pacific/Auckland'), '2026-09-27');
 });
 test('a day and its midnight are each other’s, and a zone nobody has is said', () => {

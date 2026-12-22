@@ -56,7 +56,7 @@ function inflate(from: Uint8Array, at: number, to: Uint8Array, begin: number, ma
     }
     let [words, backs] = kind === 1 ? fixed() : [] as never;
     if (kind === 2) {
-      if (++made > 1000 + out / 32) throw damaged();
+      if (++made > 1000 + out / 128) throw damaged();
       const a = take(5) + 257, b = take(5) + 1, c = take(4) + 4; if (a > 286 || b > 30) throw damaged();
       const short = new Uint8Array(19); for (let i = 0; i < c; i++) short[ORDER[i]!] = take(3); const { of } = codes(SIZES, short, 0, 19), lengths = new Uint8Array(a + b);
       for (let i = 0; i < a + b;) {
@@ -100,17 +100,17 @@ function gunzip(b: Uint8Array, most: number): { name: string; bytes: Bytes } {
   });
   return { name, bytes };
 }
-/** A name to show and to go by: without its folders, or anything that can't be seen, and no longer than anyone would write. */
-function tidy(b: Uint8Array): string { const s = new TextDecoder().decode(b).split(/[\\/]/).pop()!.replace(/[\p{Cc}\p{Cf}]/gu, ''); return s.length > 200 ? `${s.slice(0, 180)}…${s.slice(-16)}` : s; }
+/** A name to show and to go by: without its folders, or anything that can't be seen, and no longer than anyone would write. (Only its end is read: the one in a gzip can be as long as the file) */
+function tidy(b: Uint8Array): string { const s = new TextDecoder().decode(b.subarray(-1000)).split(/[\\/]/).pop()!.replace(/[\p{Cc}\p{Cf}]/gu, ''); return s.length > 200 ? `${s.slice(0, 180)}…${s.slice(-16)}` : s; }
 interface Entry { name: string; method: number; locked: boolean; sum: number; packed: number; says: number; at: number }
-/** What a zip lists, but for folders and what a Mac leaves in one. `whole`: all it said was there was. `far`: in the way of zips over 4 GB. Null when its end is missing. */
+/** What a zip lists, but for folders and what's hidden, as a Mac leaves in one (some begin every path with `./`, which hides nothing). `whole`: all it said was there was. `far`: in the way of zips over 4 GB. Null when its end is missing. */
 function listed(b: Uint8Array): { all: Entry[]; whole: boolean; far: boolean } | null {
   let e = b.length - 22; for (const first = Math.max(0, e - 0xffff); e >= first && !(u32(b, e) === 0x06054b50 && e + 22 + u16(b, e + 20) <= b.length); e--); if (e < 0 || u32(b, e) !== 0x06054b50) return null;
   const n = u16(b, e + 10), all: Entry[] = []; let p = u32(b, e + 16), far = n === 0xffff || p === 0xffffffff;
   for (let i = 0; i < n && !far; i++) {
     if (p + 46 > e || u32(b, p) !== 0x02014b50) return { all, whole: false, far }; const long = u16(b, p + 28), next = p + 46 + long + u16(b, p + 30) + u16(b, p + 32); if (next > e) return { all, whole: false, far };
     const path = b.subarray(p + 46, p + 46 + long), full = new TextDecoder().decode(path).replaceAll('\\', '/');
-    if (!full.endsWith('/') && !/(^|\/)(__MACOSX|\.)/.test(full)) all.push({ name: tidy(path), method: u16(b, p + 10), locked: !!(u16(b, p + 8) & 1), sum: u32(b, p + 16), packed: u32(b, p + 20), says: u32(b, p + 24), at: u32(b, p + 42) }); p = next;
+    if (!full.endsWith('/') && !/(^|\/)(__MACOSX(\/|$)|\.(?!\.?\/))/.test(full)) all.push({ name: tidy(path), method: u16(b, p + 10), locked: !!(u16(b, p + 8) & 1), sum: u32(b, p + 16), packed: u32(b, p + 20), says: u32(b, p + 24), at: u32(b, p + 42) }); p = next;
   }
   return { all, whole: true, far };
 }
@@ -145,7 +145,7 @@ export async function* unpack(given: Uint8Array, { each, all, files: count, name
     if (/\.zip$/i.test(e.name)) { yield zipped(e.name); continue; } if (e.locked) { yield no(e.name, 'locked'); continue; } if (e.method && e.method !== 8 || [e.packed, e.says, e.at].includes(0xffffffff)) { yield no(e.name, 'way'); continue; }
     // (between them they can't be longer than the zip: one that says so has fifty names for the same bytes, each to be unpacked again)
     if ((read += e.packed) > bytes.length) { yield no(e.name, 'damaged'); continue; }
-    const f = one(e.name, (most) => open(bytes, e, most), true); if (!f) { yield no(files(has.all.length - i), 'most'); return; } yield f;
+    let f = one(e.name, (most) => open(bytes, e, most), true); if (!f) { yield no(files(has.all.length - i), 'most'); return; } yield f; f = null; // (or it would be held here while the next is opened)
   }
   if (!has.whole) yield no(name, 'damaged'); else if (!has.all.length) yield no(name, 'empty');
 }
