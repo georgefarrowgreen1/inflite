@@ -1,5 +1,6 @@
-// What Fitness holds that has to go: an activity that's been in the Bin its thirty days, or everything of someone who has
-// left. And all of it handed over, for anyone who asks.
+// What Fitness holds that has to go: an activity that's been in the Bin its thirty days, what someone showed a space
+// they've left, what a service gave once it's disconnected, or everything of someone who has gone. And all of it handed
+// over, for anyone who asks.
 import type { Env } from '../env.ts';
 
 /** What to delete from the store, and what to do in the same batch as the rest. */
@@ -20,6 +21,21 @@ export async function letGoOf(env: Env, items: string[]): Promise<Going> {
 export async function fitnessGone(env: Env, me: string): Promise<Going> {
   const db = env.DB, { results } = await db.prepare('SELECT file AS key FROM fit_activities WHERE account = ?1 AND file IS NOT NULL UNION SELECT streams FROM fit_activities WHERE account = ?1 AND streams IS NOT NULL UNION SELECT key FROM fit_sources WHERE account = ?1 AND key IS NOT NULL').bind(me).all<{ key: string }>();
   return { keys: results.map((r) => r.key), also: MINE.map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)) };
+}
+/** True of an item that's someone's training: `who`'s, or anyone's. Its source is InFlite wherever it came from, so this and not the source says that it's theirs. */
+export const training = (who?: string) => `(${[['fit_activities', 'item'], ['fit_sources', 'item'], ['fit_sessions', 'id']].map(([t, id]) => `EXISTS (SELECT 1 FROM ${t} f WHERE f.${id} = items.id${who ? ` AND f.account = ${who}` : ''})`).join(' OR ')})`;
+/** What someone showed a space, with what was said of it, what they said there themselves, and their place on its board. */
+export const fitnessLeft = (db: D1Database, space: string, who: string): D1PreparedStatement[] => ['fit_shares', 'fit_kudos', 'fit_words', 'fit_boards'].map((t) => db.prepare(`DELETE FROM ${t} WHERE space = ?1 AND account = ?2`).bind(space, who));
+/** A service has been disconnected, and what it gave is to go. `items` are those only it knew of, to be removed with the rest of what's its own.
+ *  One known some other way stays, less what this service said of it and its recording: its figures are worked out again without them. */
+export async function serviceGone(env: Env, me: string, source: string): Promise<Going & { items: string[] }> {
+  const db = env.DB, { results } = await db.prepare(`SELECT s.item, s.key, EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2) AS other,
+    s.file = 'had' AND s.key IS NULL AND NOT EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2 AND o.file = 'had' AND o.key IS NULL) AS used, a.file, a.streams
+    FROM fit_sources s LEFT JOIN fit_activities a ON a.item = s.item WHERE s.account = ?1 AND s.source = ?2`).bind(me, source).all<{ item: string; key: string | null; other: number; used: number; file: string | null; streams: string | null }>();
+  const items = results.flatMap((r) => r.other ? [] : [r.item]), less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(env, items);
+  return { items, keys: [...new Set([...gone.keys, ...results.flatMap((r) => r.key ?? []), ...less.flatMap((r) => [r.file, r.streams].flatMap((k) => k ?? []))])], also: [...gone.also,
+    db.prepare("UPDATE fit_activities SET file = NULL, name = NULL, kind = NULL, size = 0, sha = NULL, streams = NULL, streams_size = 0, laps = NULL, line = NULL, shape = NULL, worked = 0 WHERE item IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(less.map((r) => r.item))),
+    db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_sends WHERE account = ?1 AND dest = ?2').bind(me, source)] };
 }
 type All = <T>(sql: string) => Promise<T[]>; type Out = Record<string, unknown>;
 /** A row as someone would want to read it: its JSON opened, and nothing only InFlite has a use for. */

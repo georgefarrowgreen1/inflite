@@ -6,9 +6,11 @@ import { hashText, ms, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { arrive, type Listed } from './fitness/arrive.ts';
 import { FITNESS, olderSpoke } from './fitness/home.ts';
+import { serviceGone } from './fitness/leave.ts';
 import { partsHere } from './homes.ts';
 import { journalled, type Entry } from './store.ts';
 import { said } from './journal.ts';
+import { unstore } from './leave.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
 import { Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, linksOf, settled, sorted, sweep, toItem, type Row, type Write } from './store.ts';
@@ -178,8 +180,11 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
   },
   async 'source.end'(c) {
     const { connector, keep } = c.body, db = c.env.DB, me = c.actor.account;
-    const r = await sweep(db, { where: 'owner = ?1 AND source = ?2', binds: [me, connector], keep, now: +c.now, also: [db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? `Disconnected ${nameOf(connector)}, and kept what it gave` : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
-    for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); return { removed: keep ? 0 : r.count };
+    // (once Fitness lives here a ride is InFlite's own, whoever told us of it: those only this service knew of go with the rest)
+    const rides = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS) ? await serviceGone(c.env, me, connector) : null;
+    if (rides) await unstore(c.env, rides.keys);
+    const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, also: [...rides?.also ?? [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? `Disconnected ${nameOf(connector)}, and kept what it gave` : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
+    for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) c.touch(me, 'fitness'); return { removed: keep ? 0 : r.count };
   },
 };
 /** The source won't have it, now or later. What it has is what's true, so the change is put back and says why. */

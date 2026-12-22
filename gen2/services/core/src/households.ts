@@ -1,7 +1,9 @@
 // Spaces people share: who's in one, what they may do, and what happens to its things when someone leaves or it closes.
 import { Refused, type Actor } from '@inflite/contract';
 import { iso, newId, together, type Handlers } from '@inflite/server';
+import { astraLeft, astraShut } from './astra/leave.ts';
 import type { Ctx, Env } from './env.ts';
+import { fitnessLeft, training } from './fitness/leave.ts';
 import { journalled, type By } from './store.ts';
 import { said } from './journal.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
@@ -35,17 +37,17 @@ function carry(db: D1Database, space: string, to: string, which: string, more: u
     bound(`UPDATE found SET space = ?2 WHERE rowid IN (SELECT n FROM items WHERE id IN (SELECT id FROM (${chosen}))) AND ?3 IS NOT NULL`),
     bound(`UPDATE items SET space = ?2, owner = ?2, version = version + 1, updated = ?3, because = NULL, seq = (SELECT seq FROM spaces_seq WHERE space = ?2) - ${n} + r.k FROM (${chosen}) r WHERE items.id = r.id`)];
 }
-/** Someone goes. What came from their own calendar or address book goes with them; what they made for everyone stays. */
+/** Someone goes. What came from their own calendar or address book goes with them, and so does their training, with what they'd shown of it here; what they made for everyone stays. */
 export async function depart(c: Ctx, space: string, account: string): Promise<void> {
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), who = all.find((m) => m.account === account); if (!who) throw new Refused('not_found', 'They’ve left already.');
   const rest = all.filter((m) => m.account !== account); if (!rest.length) return close(c, space);
   const heir = who.role === 'owner' && !rest.some((m) => m.role === 'owner') ? rest.find((m) => m.role === 'edit') ?? rest[0]! : null, runs = heir ?? rest.find((m) => m.role === 'owner')!;
-  await together(db, [
-    ...carry(db, space, account, "owner = ?2 AND source <> 'inflite'", [], +c.now),
+  const theirs = `owner = ?2 AND (source <> 'inflite' OR ${training('?2')})`, shown = fitnessLeft(db, space, account), ridden = astraLeft(db, space, account, runs.account), did = await together(db, [
+    ...shown, ...ridden, ...carry(db, space, account, theirs, [], +c.now),
     // (what they'd removed goes with them too, so that if its source brings it back it's to them. It keeps its place in the
     // space's history, where a device that hasn't looked since still hears that it went)
-    db.prepare("INSERT INTO moved (space, item, seq) SELECT space, id, seq FROM items WHERE space = ?1 AND owner = ?2 AND source <> 'inflite' AND deleted IS NOT NULL ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq").bind(space, account),
-    db.prepare("UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND owner = ?2 AND source <> 'inflite' AND deleted IS NOT NULL").bind(space, account),
+    db.prepare(`INSERT INTO moved (space, item, seq) SELECT space, id, seq FROM items WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq`).bind(space, account),
+    db.prepare(`UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL`).bind(space, account),
     // (whoever runs the space looks after what's left, so nothing in it belongs to someone who can't see it)
     db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),
@@ -53,7 +55,8 @@ export async function depart(c: Ctx, space: string, account: string): Promise<vo
     db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(space),
     ...journalled(db, [said(c, space, account === c.actor.account ? `${who.name} left` : `${who.name} was removed`, 'you', c.actor.name)]),
   ]);
-  c.touch(space); c.touch(account);
+  c.touch(space); c.touch(account); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
+  if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) { c.touch(space, 'astra'); c.touch(account, 'astra'); }
 }
 /** Closes it. Everything goes back to whoever added it, so nothing anyone made is lost. */
 async function close(c: Ctx, space: string): Promise<void> {
@@ -66,8 +69,8 @@ async function close(c: Ctx, space: string): Promise<void> {
     entries.push({ ...said(c, m.account, n ? `“${name}” closed, and ${count(n, 'thing')} you added came back to you` : `“${name}” closed`, 'you' as By, c.actor.name), account: m.account });
   }
   await together(db, [...work, db.prepare('DELETE FROM journal WHERE space = ?1').bind(space), 
-    // (an item removed here stays known by its ref, so its source can't bring it back, and a file until it's been cleared away)
-    db.prepare("UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR json_extract(data, '$.file') IS NOT NULL)").bind(space), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
+    // (an item removed here stays known by its ref, so its source can't bring it back, a file until it's been cleared away, and a ride for both)
+    astraShut(db, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR json_extract(data, '$.file') IS NOT NULL OR ${training()})`).bind(space), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
   for (const m of all) c.touch(m.account);
 }

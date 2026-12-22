@@ -10,7 +10,7 @@ import { drop } from './views/files.ts';
 type Core = Handlers<'core', Env>;
 
 /** Removes stored files whose items are gone for good. */
-async function unstore(env: Env, files: string[]) { for (let i = 0; i < files.length; i += 1000) await env.FILES.delete(files.slice(i, i + 1000)); }
+export async function unstore(env: Env, files: string[]) { for (let i = 0; i < files.length; i += 1000) await env.FILES.delete(files.slice(i, i + 1000)); }
 const LOT = 200;
 export async function tidy(env: Env, account: string, now: number): Promise<void> {
   const db = env.DB, old = now - KEPT;
