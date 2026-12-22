@@ -2,7 +2,7 @@
 // and where it came from. Pure.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { GlyphName } from '@inflite/ui';
-import { DAY, dayAt, dayShort, daysName, distance, height, lengthName, money, sizeName, timeAt, whenName, birthdayName, count, cap } from './words.ts';
+import { DAY, LOCALE, dayAt, dayShort, daysName, distance, height, lengthName, money, sizeName, timeAt, whenName, birthdayName, count, cap } from './words.ts';
 
 export type Moment = AnswerOf<'day.get'>['days'][number]['moments'][number];
 export type Action = Moment['actions'][number];
@@ -10,18 +10,18 @@ export type Entry = AnswerOf<'journal.list'>['entries'][number];
 export type Space = AnswerOf<'spaces.list'>['spaces'][number];
 /** An item, a Brief or a Moment: whatever a screen has to hand. */
 export type Thing = { id: string; type: Item['type']; kind?: string; title?: string; detail?: string; end?: string; item?: string; data?: unknown };
-export type Kind = 'person' | 'business' | 'event' | 'task' | 'place' | 'note' | 'list' | 'file' | 'folder' | 'route' | 'document' | 'mail' | 'chat' | 'pigeon' | 'activity' | 'bill' | 'subscription' | 'payment' | 'holding' | 'money' | 'trip';
+export type Kind = 'person' | 'business' | 'event' | 'task' | 'place' | 'note' | 'list' | 'file' | 'folder' | 'route' | 'document' | 'mail' | 'chat' | 'pigeon' | 'activity' | 'bill' | 'subscription' | 'payment' | 'holding' | 'watch' | 'isa' | 'money' | 'trip';
 
-const DOCS = new Set(['note', 'list', 'file', 'folder', 'route']), CASH: Record<string, Kind> = { bill: 'bill', subscription: 'subscription', payment: 'payment', income: 'payment', holding: 'holding', account: 'money' };
+const DOCS = new Set(['note', 'list', 'file', 'folder', 'route']), CASH: Record<string, Kind> = { bill: 'bill', subscription: 'subscription', payment: 'payment', income: 'payment', holding: 'holding', watch: 'watch', isa: 'isa', account: 'money' };
 /** `document` when a row doesn't say which sort it is, as an answer kept from before they all did. It opens at /item/…, which
  *  sends it on to its own screen (useOwnScreen in ./item.tsx). */
 export function kindOf(x: Thing): Kind {
   const own = x.kind ?? (x.data as { kind?: string } | undefined)?.kind; if (x.type === 'document') return (DOCS.has(own ?? '') ? own : 'document') as Kind;
   if (x.type === 'person') return own === 'business' ? 'business' : 'person'; if (x.type === 'money') return CASH[own ?? ''] ?? 'money'; if (x.type === 'message') return (own ?? 'mail') as Kind; return x.type;
 }
-const NAMES: Record<Kind, string> = { person: 'Person', business: 'Business', event: 'Event', task: 'To-do', place: 'Place', note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route', document: 'Document', mail: 'Mail', chat: 'Chat', pigeon: 'Pigeon', activity: 'Activity', bill: 'Bill', subscription: 'Subscription', payment: 'Payment', holding: 'Investment', money: 'Money', trip: 'Trip' };
+const NAMES: Record<Kind, string> = { person: 'Person', business: 'Business', event: 'Event', task: 'To-do', place: 'Place', note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route', document: 'Document', mail: 'Mail', chat: 'Chat', pigeon: 'Pigeon', activity: 'Activity', bill: 'Bill', subscription: 'Subscription', payment: 'Payment', holding: 'Investment', watch: 'Following', isa: 'ISA payment', money: 'Money', trip: 'Trip' };
 export const kindName = (x: Thing) => NAMES[kindOf(x)];
-const GLYPHS: Record<Kind, GlyphName> = { person: 'people', business: 'people', event: 'day', task: 'check', place: 'pin', note: 'note', list: 'list', file: 'file', folder: 'folder', route: 'route', document: 'file', mail: 'mail', chat: 'chat', pigeon: 'bird', activity: 'fitness', bill: 'money', subscription: 'repeat', payment: 'money', holding: 'money', money: 'money', trip: 'trip' };
+const GLYPHS: Record<Kind, GlyphName> = { person: 'people', business: 'people', event: 'day', task: 'check', place: 'pin', note: 'note', list: 'list', file: 'file', folder: 'folder', route: 'route', document: 'file', mail: 'mail', chat: 'chat', pigeon: 'bird', activity: 'fitness', bill: 'money', subscription: 'repeat', payment: 'money', holding: 'money', watch: 'money', isa: 'money', money: 'money', trip: 'trip' };
 export const glyphOf = (x: Thing): GlyphName => GLYPHS[kindOf(x)];
 /** The address it opens at. A line of a day for one time of a repeat says which: /item/itm_1?on=2026-12-26 */
 export function hrefOf(x: Thing): string {
@@ -61,7 +61,8 @@ export function detailOf(i: Item, zone: string, now: number): string {
     }
     case 'message': return i.data.lands ? `${Date.parse(i.data.lands) <= now ? 'Landed' : 'Lands'} ${dayShort(dayAt(zone, i.data.lands), today)} at ${timeAt(zone, i.data.lands)}` : i.data.preview ?? '';
     case 'activity': { const d = i.data; return dotted(i.starts && (now - Date.parse(i.starts) > DAY ? cap(dayShort(dayAt(zone, i.starts), today)) : whenName({ starts: i.starts }, zone, today)), d.minutes ? lengthName(d.minutes) : undefined, d.distance ? distance(d.distance) : undefined); }
-    case 'money': { const d = i.data; return dotted(!!d.amount && money(d.amount, d.currency), d.paid ? `paid ${dayShort(dayAt(zone, d.paid), today)}` : d.due && `${d.due < today ? 'was due' : 'due'} ${dayShort(d.due, today)}`); }
+    // (what one was worth when it was last written down isn't what it's worth)
+    case 'money': { const d = i.data; if (d.kind === 'watch') return 'Following'; if (d.kind === 'holding' && d.symbol) return d.units === undefined ? '' : `${d.units.toLocaleString(LOCALE, { maximumFractionDigits: 8 })} ${d.units === 1 ? 'share' : 'shares'}`; return dotted(!!d.amount && money(d.amount, d.currency), d.paid ? `paid ${dayShort(dayAt(zone, d.paid), today)}` : d.due && `${d.due < today ? 'was due' : 'due'} ${dayShort(d.due, today)}`); }
     case 'trip': { const from = i.allDay ?? (i.starts && dayAt(zone, i.starts)) ?? (i.data.parts[0] && dayAt(zone, i.data.parts[0].starts)); return from ? daysName(from, i.allDayUntil ?? (i.ends ? dayAt(zone, i.ends) : from), today) : i.data.place ?? ''; }
   }
 }

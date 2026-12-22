@@ -1,4 +1,5 @@
 // Finding anything by its words. Sealed things have none here, and nothing outside someone's own spaces is ever matched.
+import type { Item } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { brief, toItem, typesFor, visible, type Row } from '../store.ts';
@@ -7,6 +8,11 @@ import { zoneOr } from './when.ts';
 
 /** What someone typed as words to look for, each one or the start of one. Quoted, so that nothing in it can be a command. */
 export function wordsFor(q: string): string[] { return [...new Set(q.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu) ?? [])].slice(0, 12).map((w) => `"${w}"*`); }
+/** Something with a price of its own says how many, or that it's followed: never what it was worth when it was last written down, and never £0. */
+function priced(i: Item): { detail?: string; end?: undefined } {
+  if (i.type !== 'money' || !(i.data.kind === 'watch' || i.data.kind === 'holding' && i.data.symbol)) return {}; const n = i.data.units;
+  return { detail: i.data.kind === 'watch' ? 'Following' : n === undefined ? undefined : `${n.toLocaleString('en-GB', { maximumFractionDigits: 8 })} ${n === 1 ? 'share' : 'shares'}`, end: undefined };
+}
 export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
   async search(c) {
     const { q, type, limit } = c.query, types = typesFor(c.actor).filter((t) => !type || t === type), words = wordsFor(q); if (!words.length || !types.length) return { results: [] };
@@ -14,6 +20,6 @@ export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
     // (a name counts for more than a mention, and of two that match as well, the one touched last comes first)
     const look = async (match: string) => (await c.env.DB.prepare("SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3)) ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4").bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
     let rows = await look(words.join(' ')); if (!rows.length && words.length > 1) rows = await look(words.join(' OR '));
-    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(r.snip ?? '', 200); return { ...b, ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
+    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
   },
 };

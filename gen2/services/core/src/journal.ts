@@ -3,10 +3,11 @@
 import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
 import { putBack } from './bin.ts';
-import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -17,8 +18,8 @@ export const KEPT = 30 * 864e5;
 export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its }
 interface Its { id: string; title: string }
 const many = (e: Kept) => e.did === 'said' && e.after !== null;
-/** Why this can't be undone, or null when it can. `row` is the item as it is now. */
-function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number): string | null {
+/** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
+function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number, me: string): string | null {
   if (!many(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
   if (e.at < now - KEPT) return 'It was too long ago.';
   if (many(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
@@ -31,6 +32,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
+  // (a price alert is put back by whoever's it is, and only while it's as this left it)
+  if (row.type === 'money' && e.before && e.after) { const after = JSON.parse(e.after) as Row, own = (r: Row) => JSON.stringify(alertsOf(r).filter((a) => a.id === me)); if (onlyAlerts(JSON.parse(e.before) as Row, after)) { if (e.account !== me) return 'It’s someone else’s price alert.'; if (own(after) !== own(row)) return 'It’s been changed since.'; } }
   // (what a rule put here from mail is InFlite’s own doing, and can be taken out again: nothing at the source changes)
   if (row.readonly && !(e.did === 'made' && e.by === 'rule')) return 'It comes from somewhere that doesn’t take changes.';
   return null;
@@ -40,7 +43,7 @@ async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Pr
   const rows = await findAll(db, all.flatMap((e) => e.item ? [e.item] : []));
   const { results } = await db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
   return all.map((e) => {
-    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now);
+    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now, actor.account);
     return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.who, ...(e.why ? { why: e.why } : {}), say: e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
   });
 }
@@ -58,7 +61,7 @@ async function further(c: Ctx, from: string): Promise<void> {
 /** Takes back what was made together. Anything that's been changed or shared since was meant to stay. */
 async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
-  const reason = stopped(e, undefined, (s) => s === me, +c.now); if (reason) throw new Refused('cannot', reason);
+  const reason = stopped(e, undefined, (s) => s === me, +c.now, me); if (reason) throw new Refused('cannot', reason);
   const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND version = 1", binds: [me, type, e.at], keep: false, now: +c.now });
   // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
   const { bills: paid = [], balance } = JSON.parse(e.after!) as Together, left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
@@ -75,7 +78,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   if (many(e)) return takeBack(c, e);
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
-  const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now); if (reason) throw new Refused('cannot', reason);
+  const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
   // (whoever has it now keeps it: whose it is may have passed on since)
   let done;

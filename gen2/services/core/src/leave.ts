@@ -3,13 +3,16 @@ import { together, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { depart } from './households.ts';
 import { KEPT } from './journal.ts';
+import { ALERTED, sifted } from './own-alerts.ts';
 import { dataOf, emptied, toItem, visible, type Row } from './store.ts';
 import { drop } from './views/files.ts';
 type Core = Handlers<'core', Env>;
 
 /** Removes stored files whose items are gone for good. */
 async function unstore(env: Env, files: string[]) { for (let i = 0; i < files.length; i += 1000) await env.FILES.delete(files.slice(i, i + 1000)); }
-const LOT = 200;
+const LOT = 200, DAY = 864e5;
+/** How many answers about prices are kept, at most: everyone's together, as nobody's name is in them. */
+const PRICES = 20_000;
 export async function tidy(env: Env, account: string, now: number): Promise<void> {
   const db = env.DB, old = now - KEPT;
   // (once a day is plenty, however often this is asked)
@@ -21,6 +24,9 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     db.prepare('UPDATE journal SET before = NULL, after = NULL WHERE rowid IN (SELECT rowid FROM journal WHERE account = ?1 AND at < ?2 AND (before IS NOT NULL OR after IS NOT NULL) LIMIT 1000)').bind(account, old),
     db.prepare("DELETE FROM plans WHERE account = ?1 AND updated < ?2").bind(account, now - 90 * 864e5),
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
+    // (what was only looked at goes after a week, and what someone holds once nobody has wanted it for two months. Past the most that's kept, the oldest go sooner, but never one somebody holds)
+    db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE at < ?1 AND (held IS NULL OR at < ?2) ORDER BY at LIMIT 500)').bind(now - 7 * DAY, now - 60 * DAY),
+    db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE held IS NULL OR held < ?1 ORDER BY at LIMIT min(500, max(0, (SELECT count(*) FROM prices) - ?2)))').bind(now - 60 * DAY, PRICES),
   ]);
 }
 /** What came with 2.1: where things live now, the files as they were, what's kept at the top, and what's wanted from Weather. */
@@ -28,6 +34,11 @@ async function more(all: <T>(sql: string) => Promise<T[]>) {
   const [homes, versions, pins, photo, wants] = await Promise.all([all('SELECT part, at, back FROM homes WHERE account = ?1'), all("SELECT v.item, v.id, v.at, s.size, s.mime FROM versions v JOIN items i ON i.id = v.item LEFT JOIN stored s ON s.key = v.key WHERE i.owner = ?1 AND i.space = ?1 AND i.deleted IS NULL ORDER BY v.at"),
     all('SELECT item, at FROM pins WHERE account = ?1'), all('SELECT at, size FROM photos WHERE account = ?1 AND key IS NOT NULL'), all<{ data: string }>('SELECT data FROM weather_choices WHERE account = ?1')]);
   return { homes, versions, pins, photo: photo[0] ?? null, weather: { choices: wants[0] ? JSON.parse(wants[0].data) as unknown : null } };
+}
+/** What came with 2.3: what they've chosen for looking ahead, and what they wrote here that going back to the first generation set aside, by the item it was on. */
+async function savings(all: <T>(sql: string) => Promise<T[]>) {
+  const [plan, aside] = await Promise.all([all('SELECT goal, adding, reinvest, growth, evening, updated FROM money_plans WHERE account = ?1'), all<{ aside: string }>("SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND json_extract(was, '$.aside') IS NOT NULL")]);
+  return { plan: plan[0] ?? null, aside: Object.assign({}, ...aside.map((x) => JSON.parse(x.aside) as object)) as object };
 }
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
@@ -39,7 +50,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
-      ...await more(all),
+      ...await more(all), money: await savings(all),
     };
   },
   async 'core.remove'(c) {
@@ -55,7 +66,10 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
       db.prepare(`UPDATE items SET data = replace(replace(replace(data, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '') WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
-      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'photos', 'crossings', 'carried', 'stored', 'weather_choices', 'weather_told'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      // (and an alert of theirs that's still in anything, or in what a change can be put back from)
+      db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
+      ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),
+      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'photos', 'crossings', 'carried', 'stored', 'weather_choices', 'weather_told', 'money_plans'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me),
     ]);
     return { ok: true };

@@ -4,6 +4,7 @@ import { iso, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { journalled, type By } from './store.ts';
 import { said } from './journal.ts';
+import { ALERTED, sifted } from './own-alerts.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
 import { count } from './views/say.ts';
 type Core = Handlers<'core', Env>;
@@ -41,6 +42,8 @@ export async function depart(c: Ctx, space: string, account: string): Promise<vo
   const rest = all.filter((m) => m.account !== account); if (!rest.length) return close(c, space);
   const heir = who.role === 'owner' && !rest.some((m) => m.role === 'owner') ? rest.find((m) => m.role === 'edit') ?? rest[0]! : null, runs = heir ?? rest.find((m) => m.role === 'owner')!;
   await together(db, [
+    // (their price alerts go with them, and anyone else's stay behind: a thing that leaves has only theirs, and one that stays none of them)
+    db.prepare(`UPDATE items SET data = ${sifted('data', "(a.id = ?2) = (items.owner = ?2 AND items.source <> 'inflite')")} WHERE space = ?1 AND ${ALERTED}`).bind(space, account),
     ...carry(db, space, account, "owner = ?2 AND source <> 'inflite'", [], +c.now),
     // (what they'd removed goes with them too, so that if its source brings it back it's to them. It keeps its place in the
     // space's history, where a device that hasn't looked since still hears that it went)
@@ -60,6 +63,8 @@ async function close(c: Ctx, space: string): Promise<void> {
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), name = await db.prepare('SELECT name FROM spaces WHERE id = ?1').bind(space).first<string>('name') ?? '';
   const boss = all.find((m) => m.role === 'owner') ?? all[0], work: D1PreparedStatement[] = [], entries = [];
   if (boss) work.push(db.prepare('UPDATE items SET owner = ?2 WHERE space = ?1 AND deleted IS NULL AND owner NOT IN (SELECT account FROM members WHERE space = ?1)').bind(space, boss.account));
+  // (what comes back to someone has only their own price alert on it)
+  work.push(db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id = items.owner')} WHERE space = ?1 AND ${ALERTED}`).bind(space));
   const { results: counts } = await db.prepare('SELECT owner, count(*) AS n FROM items WHERE space = ?1 AND deleted IS NULL GROUP BY owner').bind(space).all<{ owner: string; n: number }>();
   for (const m of all) {
     work.push(...carry(db, space, m.account, 'owner = ?2', [], +c.now)); const n = counts.reduce((t, x) => t + (x.owner === m.account || (m === boss && !all.some((a) => a.account === x.owner)) ? x.n : 0), 0);

@@ -3,7 +3,8 @@ import type { Actor, NewItem } from '@inflite/contract';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts';
 import { dayName } from '../src/views/say.ts'; import { alike, freshOf, moneyViews } from '../src/views/money.ts'; import { owedAfter, sharesOf } from '../src/views/shares.ts'; import { addDays, dayAt, nextDay } from '../src/views/when.ts';
-import { ada, add, addAll, envWith, gen1, maya, shared, tom } from './scene.ts';
+import { ada, add, addAll, alter, envWith, gen1, maya, shared, tom } from './scene.ts';
+import { background } from '@inflite/server'; import { Item, routes, type ItemOf } from '@inflite/contract'; import { tidy } from '../src/leave.ts'; import { changedSaid, madeSaid } from '../src/told.ts';
 const core = (env: Env) => tester('core', moneyViews as unknown as Handlers<'core', Env>, env), today = dayAt('Europe/London', Date.now()), D = (n: number) => addDays(today, n), uk = (d: string) => d.split('-').reverse().join('/');
 const csv = (...rows: [string, string, string][]) => `Date,Description,Amount\n${rows.map(([d, p, a]) => `${uk(d)},"${p.replaceAll('"', '""')}",${a}`).join('\n')}\n`;
 const kept = async (env: Env) => (await env.DB.prepare("SELECT title, all_day, json_extract(data, '$.amount') AS amount FROM items WHERE deleted IS NULL AND source = 'statement' AND json_extract(data, '$.kind') <> 'account' ORDER BY all_day, title, n").all<{ title: string; all_day: string; amount: number }>()).results.map((r) => `${r.title} ${r.amount}`);
@@ -170,4 +171,56 @@ test('one statement can pay a bill that comes round as many times as it was paid
   // (a few times and it's done: the payments after that are something else)
   const env = envWith(), c = core(env), b = await add(env, ada, bill('Lessons', D(-21), { payee: 'Piano School', repeat: { every: 'week', count: 2 } })); await c.ok(ada, 'money.import', { body: { account: 'Joint', save: true, text: csv([D(-21), 'PIANO SCHOOL', '-42.10'], [D(-14), 'PIANO SCHOOL', '-42.10'], [D(-7), 'PIANO SCHOOL', '-42.10']) } });
   assert.equal(JSON.parse((await env.DB.prepare('SELECT data FROM items WHERE id = ?1').bind(b.id).first<string>('data'))!).paid.slice(0, 10), D(-14));
+});
+
+
+/* ---- buys, sales, prices and what's been chosen ---- */
+type Cash = ItemOf<'money'>;
+const all = (env: Env) => tester('core', handlers, env), T3 = [{ id: 'start', on: '2024-01-02', units: 80, price: 3.1 }, { id: 'trd_1', on: '2025-03-03', units: 40, price: 4.12 }, { id: 'trd_2', on: '2025-09-01', units: -30, price: 9.14 }];
+const share = (data: object = {}): NewItem => ({ type: 'money', title: 'Rolls-Royce', data: { kind: 'holding', amount: 90000, currency: 'GBP', symbol: 'RR.L', ...data } });
+test('renaming an investment keeps its buys and sales, and how many there are is worked out from them, whatever is sent', async () => {
+  const env = envWith(), one = await add(env, ada, share({ units: 7, each: 1, quoted: 'GBP', trades: T3, held: 'isa', order: 2 })) as Cash; assert.equal(one.data.units, 90); assert.deepEqual(one.data.trades, T3); assert.ok(Math.abs(one.data.each! - 3.44) < 1e-9);
+  const two = await alter(env, ada, one.id, { version: 1, title: 'Rolls' }) as Cash; assert.deepEqual([two.title, two.data.trades, two.data.units, two.data.held, two.data.order], ['Rolls', T3, 90, 'isa', 2]);
+  const three = await alter(env, ada, one.id, { version: 2, data: { units: 1000 } }) as Cash; assert.equal(three.data.units, 90); const four = await alter(env, ada, one.id, { version: three.version, data: { trades: T3.slice(0, 2) } }) as Cash; assert.equal(four.data.units, 120);
+});
+test('buys that come to more than can be counted are refused, and what’s there can still be changed', async () => {
+  const env = envWith(), c = all(env), one = await add(env, ada, share({ units: 5 })), far = [1, 2].map((n) => ({ id: `t${n}`, on: '2026-01-02', units: 1e308, price: 1 }));
+  const r = await c.call(ada, 'items.change', { params: { id: one.id }, body: { version: 1, data: { trades: far } } }); assert.ok(!r.ok && r.error.code === 'bad_request', JSON.stringify(r)); assert.equal((await alter(env, ada, one.id, { version: 1, title: 'Rolls' })).title, 'Rolls');
+});
+test('why this went out before anything wrote them: a shape without the new fields drops them', () => {
+  const now = Item.parse({ id: 'itm_1', type: 'money', title: 'x', space: 'me', owner: 'acc_ada', source: 'inflite', version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-01T09:00:00.000Z', data: { kind: 'holding', amount: 0, currency: 'GBP', trades: T3, unheard: 1 } }) as Cash; assert.deepEqual(now.data, { kind: 'holding', amount: 0, currency: 'GBP', trades: T3 });
+});
+test('everything with a price that’s still to be built says so, and Money answers with nothing of it', async () => {
+  const env = envWith(), c = all(env), one = await add(env, ada, share({ units: 2 })), id = { id: one.id }, sys = background(ada, 'system');
+  for (const r of [await c.call(ada, 'money.company', { query: { symbol: 'rr.l' } }), await c.call(ada, 'money.chart', { query: { symbol: '^FTSE', range: 'five' } }), await c.call(ada, 'money.worth', { query: { range: 'year' } }), await c.call(ada, 'money.income', { query: { year: '2026' } }), await c.call(ada, 'money.find', { query: { q: 'rolls' } }), await c.call(ada, 'money.news', {}),
+    await c.call(ada, 'money.plan', { body: { goal: null } }), await c.call(ada, 'money.regular', {}), await c.call(ada, 'money.past', { params: id }), await c.call(ada, 'money.past.keep', { params: id, body: { payments: [{ id: one.id, on: '2026-12-01' }] } }), await c.call(sys, 'money.watch', {}), await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
+  for (const symbol of ['', '../x', 'A B', 'x'.repeat(21), '.L']) assert.equal(routes['money.company'].query.safeParse({ symbol }).success, false, symbol); for (const r of [await c.call(ada, 'money.watch', {}), await c.call(ada, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'not_found');
+  const m = await c.ok(ada, 'money.get', {}); assert.deepEqual([m.watching, m.isa, m.plan, m.investments!.stale, m.investments!.left, m.investments!.cost, m.investments!.holdings[0]!.price], [[], null, { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, false, [], null, null]);
+});
+test('something followed isn’t counted as held, and search says neither £0 nor an old worth', async () => {
+  const env = envWith(), c = all(env); await addAll(env, ada, [{ type: 'money', title: 'Acme followed', data: { kind: 'watch', amount: 0, currency: 'GBP', symbol: 'ACME' } }, { ...share({ units: 1 }), title: 'Acme held' } as NewItem, { type: 'money', title: 'Acme fund', data: { kind: 'holding', amount: 98050, currency: 'GBP', units: 310 } }, { type: 'money', title: 'Acme ISA', data: { kind: 'isa', amount: 500000, currency: 'GBP', category: 'cash' }, allDay: '2026-05-01' }]);
+  const { results } = await c.ok(ada, 'search', { query: { q: 'acme' } }), said = Object.fromEntries(results.map((r) => [r.title, [r.kind, r.detail, r.end]])); assert.deepEqual(said, { 'Acme followed': ['watch', 'Following', undefined], 'Acme held': ['holding', '1 share', undefined], 'Acme fund': ['holding', undefined, '£980.50'], 'Acme ISA': ['isa', undefined, '£5,000'] });
+  const m = await c.ok(ada, 'money.get', {}); assert.deepEqual(m.investments!.holdings.map((h) => h.name).sort(), ['Acme fund', 'Acme held']); assert.ok(!m.kept.some((i) => i.title === 'Acme followed')); assert.equal(m.payments.length, 0);
+});
+test('a plan’s step says buys, sales and what’s new in words, and shows no id', async () => {
+  const env = envWith(), zone = { zone: 'Europe/London', year: '2026', who: (a: string) => a === 'acc_tom' ? 'Tom' : undefined }, here = { name: 'yours', shared: false };
+  const was = await add(env, ada, share({ trades: T3, quoted: 'GBP', held: 'isa', alerts: [{ id: 'acc_ada', pct: 5, above: 9 }] })) as Cash, made = madeSaid(was, here, zone);
+  for (const s of ['started with 80 at £3.10 on Tue 2 Jan (2024)', 'sold 30 at £9.14 on Mon 1 Sept (2025)', 'what it’s held in an ISA', 'price alert 5% in a day or above £9.00']) assert.ok(made.includes(s), `${s}: ${made}`); assert.ok(!made.includes('acc_') && !made.includes('trd_') && !made.includes('not shown'), made);
+  const now = await alter(env, ada, was.id, { version: 1, data: { trades: [T3[0], { ...T3[1], units: 50 }, { id: 'split', on: '2026-06-03', times: 10 }], held: 'sipp' } }) as Cash, said = changedSaid(was, now, here, here, zone);
+  for (const s of ['bought 40 at £4.12 on Mon 3 Mar (2025) to bought 50 at £4.12', 'put down each one becoming 10 on Wed 3 Jun', 'take off sold 30', 'a pension']) assert.ok(said.includes(s), `${s}: ${said}`);
+  for (const alerts of [[{ id: 'acc_ada' }], []]) { const none = madeSaid({ ...was, data: { ...was.data, alerts } } as Cash, here, zone); assert.ok(!/object|minute| before/.test(none), none); }
+  const cash = await add(env, ada, { type: 'money', title: 'Savings', data: { kind: 'account', amount: 100000, currency: 'GBP', interest: { rate: 4.1, above: { limit: 500000, rate: 1 }, paid: { on: '2026-12-31', every: 'month' } } } }); assert.ok(madeSaid(cash, here, zone).includes('interest 4.1%, 1% over £5,000, paid each month, next on Thu 31 Dec'), madeSaid(cash, here, zone));
+  const gas = await add(env, ada, { type: 'money', title: 'Gas', data: { kind: 'bill', amount: -9000, currency: 'GBP', split: ['acc_ada', 'acc_tom'], shares: [{ id: 'acc_tom', amount: 2500 }], pays: { bill: was.id, on: '2026-12-01' } } }); assert.ok(madeSaid(gas, here, zone).includes('what each pays Tom £25'), madeSaid(gas, here, zone)); assert.ok(!madeSaid(gas, here, zone).includes(was.id));
+});
+test('what someone’s chosen for looking ahead, and what was set aside for them, is given to them and goes when they do', async () => {
+  const env = envWith(), c = all(env), sys = background(ada, 'system'), aside = { itm_x: { trades: { added: T3 } } }; for (const a of ['acc_ada', 'acc_tom']) await env.DB.prepare('INSERT INTO money_plans (account, goal, adding, evening, updated) VALUES (?1, 10000, 5000, 1, 7)').bind(a).run();
+  await env.DB.prepare("INSERT INTO homes (account, part, at, back, was) VALUES ('acc_ada', 'gen1-markets', 1, 2, ?1), ('acc_ada', 'gen1-notes', 1, NULL, '{}')").bind(JSON.stringify({ aside })).run();
+  const dump = await c.ok(sys, 'core.export') as { money: unknown }; assert.deepEqual(JSON.parse(JSON.stringify(dump.money)), { plan: { goal: 10000, adding: 5000, reinvest: 1, growth: null, evening: 1, updated: 7 }, aside });
+  await c.ok(sys, 'core.remove'); assert.deepEqual((await env.DB.prepare('SELECT account FROM money_plans').all<{ account: string }>()).results.map((r) => r.account), ['acc_tom']);
+});
+test('prices nobody wants any more are let go: what was looked at after a week, what’s held after two months, and the oldest past the most there may be', async () => {
+  const env = envWith(), now = Date.parse('2026-12-21T09:00:00Z'), day = 864e5, put = (key: string, at: number, held: number | null) => env.DB.prepare('INSERT INTO prices (key, value, at, until, held) VALUES (?1, ?2, ?3, ?3, ?4)').bind(key, '{}', at, held).run(), left = async () => (await env.DB.prepare('SELECT key FROM prices ORDER BY key').all<{ key: string }>()).results.map((r) => r.key);
+  await put('looked:new', now - 6 * day, null); await put('looked:old', now - 8 * day, null); await put('held:new', now - 30 * day, now - 30 * day); await put('held:old', now - 61 * day, now - 61 * day); await tidy(env, 'acc_ada', now); assert.deepEqual(await left(), ['held:new', 'looked:new']);
+  await env.DB.prepare("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20100) INSERT INTO prices (key, value, at, until, held) SELECT 'k' || i, '{}', ?1 - i, ?1, NULL FROM n").bind(now).run(); await tidy(env, 'acc_tom', now);
+  assert.equal(await env.DB.prepare('SELECT count(*) AS n FROM prices').first<number>('n'), 20000); const names = await left(); assert.ok(names.includes('held:new'), 'one somebody holds is never the one to go'); assert.ok(!names.includes('looked:new') && !names.includes('k20100') && names.includes('k1'));
 });

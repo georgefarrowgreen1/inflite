@@ -21,6 +21,9 @@ export const key = (): SignIn => ({ how: 'key' });
  *  `links` are refs of this connector's own records, or `connector-id:ref` for another's; one that isn't here is left out. They're added to the links it has in InFlite. */
 export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } }[ItemType];
 export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean }
+/** What someone's investments and savings come to at a source, to set beside what they come to here before they move (`money.tally`).
+ *  By symbol: how many, to six places, and what one cost on average, in the currency it's sold in. `worth` is all of it in pence, by the source's own prices and rates. */
+export interface Tally { owned: number; watching: number; sold: number; trades: number; units: Record<string, number>; each: Record<string, number>; cash: { n: number; pence: number }; alerts: number; isa: { year: string; pence: number } | null; worth: number }
 export interface Change { did: 'made' | 'changed' | 'removed'; item: Item; before?: Item }
 /** What a connector may use. It has no database, no other connector's data and no way to reach the rest of InFlite. */
 export interface Api {
@@ -59,6 +62,8 @@ export interface Connector {
   /** who signed in, for the Connections page; also proves the sign-in works */
   who?(o: { api: Api }): Promise<string>;
   pull?(o: { since: string | null; api: Api }): Promise<Pull>;
+  /** what it has of someone's money, counted afresh, for one that can be moved from */
+  tally?(o: { api: Api }): Promise<Tally>;
   /** Makes a change at the source, and answers with its id there (a new one, if moving it changed that; nothing, if the source has no place for it and it stays only in InFlite). Sent twice, it happens once. Throws Refused when it can't be done (its message is for the person), TryLater when it's worth another go. */
   push?(o: { change: Change; api: Api }): Promise<{ ref: string; updated?: string } | void>;
   /** a mailbox that can send: hands over one whole message. Everyone it's for is in its headers, Bcc too, which must be taken out before it goes: `envelope` and `smtpSend` in packages/server/src/smtp.ts do both */
