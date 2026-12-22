@@ -1,13 +1,14 @@
 // What's still missing before InFlite 2 can go live:  node tools/ready.mjs [next|live]
 //   It only reads: nothing is made, changed or sent. Secrets are looked for by name, and never read or shown.
+//   --count: how many accounts and devices there are instead, to write down before a release and compare after it. They're counts of real people, so they're for whoever runs InFlite and nowhere public.
 import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path';
-import { accounts, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { jsonc, root } from './source.mjs';
+import { accounts, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
 export const KINDS = { release: 'Before a release can go out', open: 'Before people come in', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
-const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+export const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 export const migrations = (service, at = join(root, 'services', service, 'migrations')) => existsSync(at) ? readdirSync(at).filter((f) => f.endsWith('.sql')).sort() : [];
 const listed = (at) => { try { return jsonc(readFileSync(at, 'utf8')).vars.HUB_ORIGINS.split(',').map((o) => o.trim()); } catch { return null; } };
 const quiet = async (p) => { try { return await p; } catch { return null; } };
@@ -39,6 +40,9 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       if (!had) { say('unsure', `What the database ${db} has been given.`); continue; }
       const left = migrations(s).filter((f) => !had.includes(f)); say('done', left.length ? `The database ${db} is there. The next release adds ${list(left)} to it.` : `The database ${db} is there and up to date.`);
     }
+
+    // (what stands in for the first generation on staging is tools/older, sent by itself. Most of the services are bound to it, so they can't be sent before it. Its key comes first and makes an empty Worker of that name, so it's looked for by what practice.mjs sends it as)
+    if (site.env === 'next') { const r = await run({ env: '' }, '../tools/older', ['versions', 'list', '--json']), sent = r.ok ? jsonIn(r.out)?.some((v) => /stand-in/i.test(v.annotations?.['workers/message'])) : notThere(r) ? false : null; sent ? say('done', 'The stand-in for the first generation is on staging.') : sent === false ? say('release', 'The stand-in for the first generation isn’t on staging, and InFlite 2 there is joined to it.', 'node tools/practice.mjs send --env next says how to put it there.') : say('unsure', 'Whether the stand-in for the first generation is on staging.'); }
 
     for (const s of SERVICES) {
       const need = S[s].secrets?.required ?? []; if (!need.length && s !== 'live') continue;
@@ -80,6 +84,18 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
   }
   return found;
 }
+/** How many there are of what a release mustn't change, as { what, n, say? }. n is null for what couldn't be counted. */
+export async function counts(site, { run = wrangler } = {}) {
+  // (the second question is for a site from before 2.1, where nobody could ask to go and wait)
+  const ask = async (s, ...ways) => { for (const sql of ways) { const r = await run(site, s, ['d1', 'execute', site.services[s].d1_databases[0].database_name, '--remote', '--json', '--command', sql]); if (r.ok) return jsonIn(r.out)?.[0]?.results?.[0] ?? {}; if (!/no such column/i.test(r.out + r.err)) break; } return {}; };
+  const who = 'count(*) AS accounts, count(gen1) AS older, count(gone) AS gone', p = await ask('identity', `SELECT ${who}, count(leaves) AS leaves, count(CASE WHEN gone IS NOT NULL AND leaves IS NULL THEN 1 END) AS unasked FROM accounts`, `SELECT ${who}, 0 AS leaves, count(gone) AS unasked FROM accounts`), d = await ask('live', 'SELECT count(*) AS devices FROM devices');
+  return [
+    { what: 'Accounts', n: p.accounts ?? null, say: 'The same before and after' }, { what: 'Of those, from the first generation', n: p.older ?? null }, { what: 'Asked to be deleted', n: p.leaves ?? null }, { what: 'Being removed', n: p.gone ?? null },
+    { what: 'Being removed without having asked', n: p.unasked ?? null, say: p.unasked ? 'After 2.1’s first night, this has to be 0' : undefined }, { what: 'Devices that are notified', n: d.devices ?? null },
+  ];
+}
+/** The counts, in words. */
+export const table = (all) => all.map((c) => `  ${c.what.padEnd(36)}${(c.n === null ? '?' : String(c.n)).padStart(6)}${c.say ? `   ${c.say}` : ''}`).join('\n');
 /** It all in words. */
 export function words(site, found) {
   const part = (k) => { const some = found.filter((f) => f.kind === k); return some.length ? [`\n${KINDS[k]}:`, ...some.flatMap((f) => [`  - ${f.what}`, ...f.how ? [`    ${f.how}`] : []])] : []; }, stops = found.filter((f) => f.kind === 'release').length, open = found.filter((f) => f.kind === 'open').length, unsure = found.some((f) => f.kind === 'unsure');
@@ -87,6 +103,9 @@ export function words(site, found) {
   return [`InFlite 2, ${site.called}: ${site.origin}`, ...Object.keys(KINDS).flatMap(part), '', sum].join('\n');
 }
 if (import.meta.main) {
-  const named = process.argv[2] ?? 'live'; let site; try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
-  const found = await look(site); console.log(words(site, found)); process.exitCode = found.some((f) => f.kind === 'release' || f.kind === 'open') ? 1 : 0;
+  const args = process.argv.slice(2), named = args.find((a) => !a.startsWith('--')) ?? 'live'; let site; try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
+  if (args.includes('--count')) {
+    const all = await counts(site), now = await says(site); console.log(`InFlite ${now ?? '2'}, ${site.called}: ${site.origin}\n${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC\n\n${table(all)}`);
+    if (all.some((c) => c.n === null)) { console.log('\nSome couldn’t be counted (?). npm run ready says what’s wrong.'); process.exitCode = 1; }
+  } else { const found = await look(site); console.log(words(site, found)); process.exitCode = found.some((f) => f.kind === 'release' || f.kind === 'open') ? 1 : 0; }
 }

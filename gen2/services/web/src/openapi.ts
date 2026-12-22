@@ -13,6 +13,8 @@ const names = z.registry<{ id: string }>(); for (const n of NAMED) names.add(sha
 /** JSON Schema of a shape as it's sent, or as it's answered, with the shared ones named once in `$defs`. What only the front door is told isn't in an answer. */
 export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json & { properties?: Json }; if (io === 'output' && x.properties) for (const k of OURS) delete x.properties[k]; return x; };
 
+/** Which release this is: package.json's own number, as the test 'the site says which release it is' holds it to. It's how a release tells it has arrived, and what may be gone back to. */
+export const RELEASE = '2.0.0';
 export function openapi(own: string): Json {
   const all: Json = {};
   // (what a shape has by default is optional to send and always there in an answer, so the two are named apart. A name given as `id` is the library’s; a property called `id` is a shape)
@@ -34,7 +36,7 @@ export function openapi(own: string): Json {
     };
   }
   return {
-    openapi: '3.1.0', info: { title: 'InFlite', version: '2', description: 'Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version.' },
+    openapi: '3.1.0', info: { title: 'InFlite', version: RELEASE, description: 'Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version.' },
     servers: [{ url: own }], paths,
     components: {
       schemas: { ...all, ErrorBody: put(ErrorBody, 'output') },
