@@ -1,0 +1,45 @@
+// Where Chat lives: in the older InFlite, through its own client (../chat-gen1.ts), or here (./index.ts). A chat has two ends, so it's one
+// answer for everyone, and it can change, either way, while a page is open. This device remembers the last one, so that a chat opens at
+// once and with no connection. The shell follows it; whatever's drawn for one or the other reads `home`.
+import { signal, type ReadonlySignal } from '@preact/signals';
+import type { LiveNote } from '@inflite/contract';
+
+export type Home = 'gen1' | 'here';
+const where = signal<Home | null>(null), KEPT = 'chat.home', isHome = (x: unknown): x is Home => x === 'gen1' || x === 'here';
+/** Null while it's being found out, which is a moment, and when nobody's signed in. */
+export const home: ReadonlySignal<Home | null> = where;
+/** How long a device that's never been told waits for an answer before it goes on as before; how old an answer may be as the page's first
+ *  stream opens; and how long it is before it asks again when InFlite couldn't say, twice as long each time, up to the second of these. */
+export const WAIT = 4000, GOOD = 60e3, AGAIN = 20e3, SELDOM = 300e3;
+
+let told: (h: Home) => void = () => {};
+/** For Chat's own client here, which hears it with every answer. */
+export const homeIs = (h: Home): void => told(h);
+
+export interface HomeDeps {
+  /** the account signed in here */ who: ReadonlySignal<string | null>; /** asks InFlite */ ask(): Promise<Home>; heard(f: (n: LiveNote) => void): () => void;
+  /** this account's own, on this device */ kept: { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<unknown> }; pause(ms: number): Promise<unknown>; now(): number;
+}
+/** Finds it out for whoever's signed in, and goes on being told. Gives a function that stops. */
+export function follow(d: HomeDeps): () => void {
+  // (`turn` goes up with each person, so that an answer about the last one is never the next one's)
+  let turn = 0, asking = false, more = false, last = -Infinity, met = false, tries = 0, waiting = false, kept: unknown;
+  const take = (h: Home) => { if (d.who.peek() === null) return; where.value = h; if (h !== kept) { kept = h; void d.kept.set(KEPT, h).catch(() => {}); } };
+  async function look(): Promise<void> {
+    if (asking) { more = true; return; } const mine = turn; asking = true; let no = false;
+    do { more = no = false; try { const h = await d.ask(); if (mine !== turn) return; if (isHome(h)) { last = d.now(); tries = 0; take(h); } } catch { if (mine !== turn) return; no = true; } } while (more); asking = false;
+    // (it may have been told of a move, and isn't told twice)
+    if (no && !waiting) { waiting = true; void d.pause(Math.min(SELDOM, AGAIN * 2 ** tries++)).then(() => { if (mine !== turn) return; waiting = false; if (where.peek() !== 'here') void look(); }); }
+  }
+  async function begin(): Promise<void> {
+    const mine = turn, had = await d.kept.get(KEPT).catch(() => undefined); if (mine !== turn) return; if (isHome(had)) where.value = kept = had;
+    const asked = look(); if (kept) return; await Promise.race([asked, d.pause(WAIT)]); if (mine === turn && where.peek() === null) where.value = 'gen1';
+  }
+  const hush = d.heard((n) => {
+    if (d.who.peek() === null) return; const first = n.t === 'hello' && !met; if (first) met = true; if (where.peek() === 'here') return;
+    // (the stream says hello each time it opens. While it was shut nothing could be told; but the first is only the page opening, which has just asked)
+    if (n.t === 'changed' && n.kind === 'chat' || n.t === 'hello' && !(first && d.now() - last <= GOOD)) void look();
+  });
+  told = take; const off = d.who.subscribe((who) => { turn++; asking = more = met = waiting = false; tries = 0; last = -Infinity; kept = undefined; where.value = null; if (who !== null) void begin(); });
+  return () => { off(); hush(); turn++; told = () => {}; where.value = null; };
+}

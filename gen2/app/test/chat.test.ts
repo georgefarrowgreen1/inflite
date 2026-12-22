@@ -51,3 +51,25 @@ test('no chats is said as it is, with the way on, and what’s said of asking so
   const f: t.Friend = { id: 'f', handle: 'm', name: 'Maya', avatar: null, online: false, lastSeen: at('12:50'), keyChanged: false, verified: false, blocked: false }; assert.deepEqual([t.aboutNow({ ...f, online: true }, c), t.aboutNow(f, c), t.aboutNow({ ...f, lastSeen: at('09:00') }, c), t.aboutNow({ ...f, lastSeen: at('09:00', '2026-12-20') }, c), t.aboutNow({ ...f, lastSeen: at('09:00', '2026-12-01') }, c), t.aboutNow({ ...f, lastSeen: null }, c)], ['Here now', 'Last here 15 min ago', 'Last here at 09:00', 'Last here yesterday', 'Last here on 1 December', '']);
   assert.equal(t.membersSaid({ id: 'g', name: 'G', muted: false, members: [{ id: 'me', name: 'Ada Lind' }, { id: 'a', name: 'Maya Okafor' }, { id: 'b', name: 'Tom Reyes' }] }, 'me'), 'You, Maya and Tom'); assert.deepEqual(t.digitsIn('1234567890'), ['12345', '67890']); assert.equal(t.dialled('+44 (0)7700 900123'), '+447700900123'); assert.equal(t.dialled('0118 496 0000'), '01184960000');
 });
+
+/* ---- what this device keeps of it ---- */
+import type { Said } from '@inflite/contract'; import { TABLES, memoryChats, newChatId, newTurn, type Out, type Write } from '../src/chat/store.ts';
+const said = (id: string, at: string, chat = 'cht_1'): Said => ({ id, chat, by: 'acc_tom', at: `2026-12-21T${at}:00.000Z`, form: 2, n: 0, files: [] });
+test('what’s kept of a chat is read a part at a time, oldest first, from either side of a place in it', async () => {
+  const db = memoryChats(); await db.write([said('msg_c', '12:00'), said('msg_a', '10:00'), said('msg_b', '11:00'), said('msg_z', '11:30', 'cht_2')].map((put) => ({ in: 'said', put })));
+  const ids = async (o: Parameters<typeof db.page>[1]) => (await db.page('cht_1', o)).map((s) => s.id.slice(4)).join(''); const noon = '2026-12-21T12:00:00.000Z', ten = '2026-12-21T10:00:00.000Z';
+  assert.deepEqual([await ids({ most: 2 }), await ids({ before: noon, most: 1 }), await ids({ after: ten, most: 1 }), await ids({ after: noon, most: 5 }), (await db.said('msg_z'))?.chat, await db.said('msg_q')], ['bc', 'b', 'b', '', 'cht_2', undefined]);
+  assert.equal((await db.get('said', ['cht_1', ten]))?.id, 'msg_a'); await db.write([{ in: 'said', drop: ['cht_1', ten] }]); assert.equal(await ids({ most: 9 }), 'bc');
+});
+test('one mark each, nothing kept is changed from outside, and whoever’s listening hears it all at once until they stop', async () => {
+  const db = memoryChats(), heard: Write[][] = [], stop = db.heard((w) => heard.push(w)), mark = (by: string, id: string) => ({ msg: 'msg_a', chat: 'cht_1', by, id, form: 2 as const, body: id, at: '2026-12-21T10:00:00.000Z' });
+  const one = mark('acc_ada', 'mrk_1'); await db.write([{ in: 'marks', put: one }, { in: 'marks', put: mark('acc_tom', 'mrk_2') }]); one.body = 'other'; await db.write([{ in: 'marks', put: mark('acc_tom', 'mrk_3') }]);
+  const got = await db.marksOn(['msg_a', 'msg_b']); assert.deepEqual(got.map((m) => [m.by, m.body]), [['acc_ada', 'mrk_1'], ['acc_tom', 'mrk_3']]); got[0]!.body = 'other'; assert.equal((await db.marksOn(['msg_a']))[0]!.body, 'mrk_1');
+  assert.deepEqual(heard.map((w) => w.length), [2, 1]); stop(); await db.write([{ in: 'marks', clear: true }]); assert.deepEqual([heard.length, (await db.all('marks')).length], [2, 0]);
+});
+test('what’s waiting goes in the order it was done, and an id made here is one InFlite takes', async () => {
+  const db = memoryChats(), put = (now: number, id: string): Write => ({ in: 'out', put: { turn: newTurn(now), chat: 'cht_1', id, at: now, tries: 0, do: 'back' } satisfies Out });
+  await db.write([put(1_000_000, 'msg_c'), put(999, 'msg_a'), put(1000, 'msg_b')]); assert.deepEqual((await db.all('out')).map((o) => o.id), ['msg_a', 'msg_b', 'msg_c']); assert.notEqual(newTurn(5), newTurn(5));
+  const all = Array.from({ length: 200 }, () => newTurn()); assert.deepEqual(all.toSorted(), all, 'several done at once, too');
+  for (const kind of ['cht', 'msg', 'mrk', 'cfl'] as const) assert.match(newChatId(kind), new RegExp(`^${kind}_[a-z0-9]{20}$`)); assert.equal(Object.keys(TABLES).length, 10);
+});

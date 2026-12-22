@@ -87,9 +87,9 @@ npm run release -- live --go     # does it
 or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either way it does the same things, and stops at the first that fails:
 
 1. Looks for anything missing, and notes which version of each service is running.
-2. Builds all six without sending them.
-3. Gives each database its new migrations: identity, core, mail, live. A migration only ever adds, so the version that’s running keeps working.
-4. Sends the six in order: `routes`, `identity`, `core`, `mail`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release.
+2. Builds them all without sending any.
+3. Gives each database its new migrations: identity, core, mail, chat, live. A migration only ever adds, so the version that’s running keeps working.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release.
 5. Checks that the site sends the app, that it’s this build, and that someone can begin to sign in. If not, it goes back.
 
 *To go back at each step:*
