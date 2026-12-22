@@ -66,11 +66,12 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       const rules = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ')), ours = rules.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x) && x.includes(`worker:${to}`) && /Enabled: +true/.test(x)).length;
       ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
       const all = /^Catch-all rule: enabled\b.*worker:([\w-]+)/m.exec(r.out)?.[1], back = 'In Email Routing, send the catch-all to the Worker inflite-email.';
+      const q = home === ZONE ? await run(site, 'mail', ['d1', 'execute', S.mail.d1_databases[0].database_name, '--remote', '--json', '--command', "SELECT state, direct, old FROM crossings WHERE area = 'mail'"]) : null, moved = q?.ok ? jsonIn(q.out)?.[0]?.results?.find((x) => x.state === 'on') : null;
       if (home !== ZONE) { if (all === to) say('open', `Every other address at ${ZONE} is sent here, which is only for practice.`, back); }
-      else if (all === to) say('done', `Mail at ${ZONE} comes straight here.`);
+      // (it's only taken here once the mailbox has moved)
+      else if (all === to) q?.ok ? moved ? say('done', `Mail at ${ZONE} comes straight here.`) : say('open', `Mail at ${ZONE} is sent here, and nothing here takes it yet, so it’s turned away.`, back) : say('unsure', `Whether mail at ${ZONE} is taken here, where it’s sent.`);
       else if (all !== 'inflite-email') say('open', `Mail at ${ZONE} goes nowhere.`, back);
       else say('done', `Mail at ${ZONE} goes to the first InFlite, and is fetched across.`);
-      const q = home === ZONE ? await run(site, 'mail', ['d1', 'execute', S.mail.d1_databases[0].database_name, '--remote', '--json', '--command', "SELECT state, direct, old FROM crossings WHERE area = 'mail'"]) : null, moved = q?.ok ? jsonIn(q.out)?.[0]?.results?.find((x) => x.state === 'on') : null;
       if (moved) {
         // (mail isn't lost either way, but only the owner can move the rule. Until it's moved, and for 30 days after the last by the old way, what's there is still being fetched)
         if (all === 'inflite-email') say('owner', 'The catch-all has still to move.', `In Email Routing, Catch-all address: Edit, Send to a Worker, ${to}. Until then, mail comes here a minute or so later.`);
