@@ -10,7 +10,7 @@ import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
 import { wordsInside } from './inside.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
-import { known, swapped, taken } from './stored.ts';
+import { swapped, taken } from './stored.ts';
 import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
@@ -320,7 +320,7 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
   if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); }
-  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) { await known(c.env, { item: was.id }); also.push(...await swapped(c, was, now)); } if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
+  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) also.push(...await swapped(c, was, now)); if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }

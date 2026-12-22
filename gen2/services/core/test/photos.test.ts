@@ -32,8 +32,6 @@ async function stage() {
     on: (state = 'on') => db.prepare("INSERT INTO crossings (account, area, state, started) VALUES ('acc_maya', 'photo', ?1, 1) ON CONFLICT DO UPDATE SET state = ?1").bind(state).run() };
 }
 const refused = async (r: Response, code: string, words: RegExp) => { const { error } = await r.json() as { error: { code: string; message: string } }; assert.equal(error.code, code); assert.match(error.message, words); };
-/** Letting go of bytes is stored.ts's, which 2.1-07 builds: until it's in, there's nothing to look at. */
-const lets = await (async () => { const f = bucket(), env = envWith({ FILES: f as unknown as R2Bucket }); await f.put('photos/x', jpeg(), {}); await letGo(env, ['photos/x']); return !f.all.size; })(), needs = { skip: !lets && 'needs 2.1-07’s letGo' };
 
 /* ---- who sees one ---- */
 test('someone in a space with you sees it, nobody else does, and leaving ends it', async () => {
@@ -92,7 +90,7 @@ test('a PNG, 99 bytes, one that stops short, and 400 KB and one more are refused
 });
 
 /* ---- changing it, and taking it away ---- */
-test('a new one takes the place of the last, whose bytes go, and everyone who can see it hears', needs, async () => {
+test('a new one takes the place of the last, whose bytes go, and everyone who can see it hears', async () => {
   const s = await stage(), a = await s.set(maya), r = await s.put(maya, jpeg(9)), { touched } = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-after')!)) as { touched: { space: string; kind: string }[] }; assert.deepEqual(touched.map((t) => [t.space, t.kind]), [['acc_maya', 'photos'], ['spc_home', 'photos']]);
   const { v } = await r.json() as { v: string }; assert.notEqual(v, a); assert.deepEqual([...s.files.all.keys()], [(await s.row(maya))!.key]); assert.deepEqual([...s.files.all.values()], [jpeg(9)]);
   // (two at once: the last is the one, and nothing's left of the other)
@@ -103,7 +101,7 @@ test('taken away, it’s gone for everyone; there’s nothing to do twice; and i
   const s = await stage(), a = await s.set(maya); await s.core.ok(maya, 'photo.remove'); assert.deepEqual(await s.list(ada), {}); assert.equal((await s.get(maya, maya, a)).status, 404); const row = await s.row(maya); assert.deepEqual([row!.key, row!.size, row!.sha, row!.owed], [null, 0, null, 0]); assert.notEqual(row!.v, a);
   for (const who of [maya, ada]) { const again = await s.core.call(who, 'photo.remove'); assert.ok(again.ok); assert.deepEqual(again.touched, []); } assert.deepEqual(await s.row(maya), row); assert.equal(await s.row(ada), null); const b = await s.set(maya); assert.deepEqual(await s.list(ada), { acc_maya: b });
 });
-test('one that can’t be kept changes nothing', needs, async () => {
+test('one that can’t be kept changes nothing', async () => {
   const s = await stage(), v = await s.set(maya); s.files.down(true); assert.equal((await s.put(maya, jpeg(9))).status, 500); s.files.down(false); assert.deepEqual(await s.list(maya), { acc_maya: v });
   // (kept, and then not written down: it isn't left behind)
   const batch = s.db.batch.bind(s.db); let once = true; s.db.batch = (async (all: D1PreparedStatement[]) => { if (once) { once = false; throw new Error('D1 is busy'); } return batch(all); }) as typeof s.db.batch; assert.equal((await s.put(maya, jpeg(9))).status, 500); assert.equal(s.files.all.size, 1); assert.deepEqual(new Uint8Array(await (await s.get(ada, maya, v)).arrayBuffer()), jpeg());
@@ -120,7 +118,7 @@ test('it’s owed to the first generation only once photos have moved, and stops
 test('one brought from it is kept the same way, owes nothing, and gives way to one chosen here since', async () => {
   const s = await stage(), c = () => ctx(s.env, maya, 9000), b = (n: number) => join(START, JFIF, PLACE, frame(), scan(n), END), first = await keep(c(), b(1), { over: null, gen1: 500 }); assert.ok(first); assert.equal(first.owed, false);
   const row = await s.row(maya); assert.deepEqual([row!.v, row!.gen1, row!.at, row!.owed], [first.v, 500, 500, 0]); assert.equal(row!.sha, (await photoFrom(b(1))).sha, 'so both sides can be compared'); assert.ok(!says([...s.files.all.values()][0]!, 'GPS'));
-  await s.on(); const mine = await s.set(maya, jpeg(9)); for (const [over, x] of [[first.v, b(2)], [first.v, null], [null, b(2)]] as const) assert.equal(await keep(c(), x, { over, gen1: 9999 }), null); const now = await s.row(maya); assert.deepEqual([now!.v, now!.gen1, now!.owed], [mine, 500, 1]); if (lets) assert.equal(s.files.all.size, 1);
+  await s.on(); const mine = await s.set(maya, jpeg(9)); for (const [over, x] of [[first.v, b(2)], [first.v, null], [null, b(2)]] as const) assert.equal(await keep(c(), x, { over, gen1: 9999 }), null); const now = await s.row(maya); assert.deepEqual([now!.v, now!.gen1, now!.owed], [mine, 500, 1]); assert.equal(s.files.all.size, 1);
   const second = await keep(c(), b(2), { over: mine, gen1: 700 }); assert.ok(second); assert.equal((await s.row(maya))!.gen1, 700); const away = c(); assert.ok(await keep(away, null, { over: second.v, gen1: null })); const last = await s.row(maya); assert.deepEqual([last!.key, last!.gen1, last!.owed, last!.at], [null, null, 0, 9000]); assert.deepEqual(away.touched, ['acc_maya', 'spc_home']);
   assert.equal(await keep({ ...c(), actor: zed }, b(1), { over: 'v_gone', gen1: 1 }), null, 'someone who’s gone meanwhile stays gone'); assert.equal(await s.row(zed), null); await assert.rejects(keep(c(), new Uint8Array(300), { over: last!.v as string, gen1: 1 }), /isn’t a JPEG/);
 });
@@ -145,5 +143,5 @@ test('it all holds on a real D1 and R2', async () => {
   const ask = (actor: Actor, route: string, o: { params?: object; query?: object } = {}, init: RequestInit = {}) => fetch(url, { ...init, headers: { ...init.headers as Record<string, string>, 'x-inflite-call': rawCall({ route, actor, params: {}, query: {}, ...o, request: newId('req'), origin: 'https://2.inflite.ai' } as never) } }), set = async (b: Uint8Array) => { const r = await ask(maya, 'photo.put', {}, { method: 'POST', body: b as BodyInit }); assert.equal(r.status, 200, await r.clone().text()); return (await r.json() as { v: string }).v; }, one = (who: Actor, v: string, headers?: Record<string, string>) => ask(who, 'photo.get', { params: { account: maya.account }, query: { v } }, { headers });
   await env.DB.prepare("INSERT INTO crossings (account, area, state, started) VALUES ('acc_maya', 'photo', 'on', 1)").run(); const first = await set(jpeg()), v = await set(join(START, PLACE, frame(), scan(3, 300 * 1024), END)), r = await one(ada, v); assert.notEqual(first, v); assert.equal(r.status, 200); assert.equal(r.headers.get('etag'), `"${v}"`); assert.deepEqual(new Uint8Array(await r.arrayBuffer()), join(START, frame(), scan(3, 300 * 1024), END));
   assert.equal((await one(ada, v, { 'if-none-match': `"${v}"` })).status, 304); assert.equal((await one(zed, v)).status, 404); assert.deepEqual(await (await ask(ada, 'photo.list')).json(), { photos: [{ account: 'acc_maya', v }] }); assert.equal(await env.DB.prepare('SELECT owed FROM photos').first('owed'), 1);
-  assert.equal((await ask(maya, 'photo.put', {}, { method: 'POST', body: new Uint8Array(400 * 1024 + 1) })).status, 413); assert.equal((await ask(maya, 'photo.remove', {}, { method: 'DELETE' })).status, 200); assert.equal((await one(maya, v)).status, 404); if (lets) assert.deepEqual((await env.FILES.list()).objects, []);
+  assert.equal((await ask(maya, 'photo.put', {}, { method: 'POST', body: new Uint8Array(400 * 1024 + 1) })).status, 413); assert.equal((await ask(maya, 'photo.remove', {}, { method: 'DELETE' })).status, 200); assert.equal((await one(maya, v)).status, 404); assert.deepEqual((await env.FILES.list()).objects, []);
 });

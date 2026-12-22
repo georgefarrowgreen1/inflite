@@ -1,18 +1,18 @@
 // The live service: streams, timers, jobs and connections. (The only file that needs Cloudflare's own modules.)
 import { DurableObject } from 'cloudflare:workers';
 import { connect } from 'cloudflare:sockets';
-import * as given from '@inflite/connectors';
+import { connectors, older } from '@inflite/connectors';
 import { service } from '@inflite/server/service.ts';
 import { Account as Inside } from './account.ts';
 import { handlers } from './handlers.ts';
 import { work } from './jobs.ts';
 import { buried } from './running.ts';
 import { lookup } from './safe.ts';
-import type { Deps, Env, Job, Older, Op, Said } from './types.ts';
+import type { Deps, Env, Job, Op, Said } from './types.ts';
 
 const get: Deps['fetch'] = (url, init) => fetch(url, init);
 const deps: Deps = {
-  connectors: given.connectors, older: (given as { older?: Older }).older, fetch: get, lookup: lookup(get), now: () => Date.now(), random: () => Math.random(),
+  connectors, older, fetch: get, lookup: lookup(get), now: () => Date.now(), random: () => Math.random(),
   // (587 opens in the clear, and is turned secure once the server has agreed to it)
   async connect(hostname, port) {
     const later = port === 587, s = connect({ hostname, port }, { secureTransport: later ? 'starttls' : 'on', allowHalfOpen: false }), part = (x: Socket) => ({ readable: x.readable, writable: x.writable, close: () => x.close() }); await s.opened;

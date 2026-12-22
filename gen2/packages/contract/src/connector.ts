@@ -28,7 +28,7 @@ export interface Api {
   fetch(url: string, init?: RequestInit): Promise<Response>;
   /** the same, read as JSON; an answer that isn't 2xx throws an Error with its `status` */
   get<T>(url: string, init?: RequestInit): Promise<T>;
-  /** what the person typed, for a connector with fields */
+  /** what the person typed, for a connector with fields. For one that's moving here from the first generation, also what the move has settled: own, without and silenced, each as JSON (connectors/lib/gen1.ts) */
   fields: Record<string, string>;
   zone: string; now: Date;
   /** a first-generation app, asked as this person. The path starts at the site's root: '/api/account/today/…', or with a site before it, 'fitness:/api/fitness/me' (account, chat, weather, fitness or markets) */
