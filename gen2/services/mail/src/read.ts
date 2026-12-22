@@ -1,5 +1,5 @@
 // A message as it came, read into what's kept: who it's from and whether that can be believed, its words, its files.
-import { readIncoming } from '../reader/reader.js';
+import { BOUNDS, loadRust, readIncoming, readerMode, type As, type Read } from '../reader/reader.js';
 import { siteOf } from '../reader/parcels.js';
 import { flat, idOf } from './mime.ts';
 import { spelt } from './plainer.ts';
@@ -77,9 +77,19 @@ export function lean(raw: Uint8Array): Uint8Array {
   const size = parts.reduce((n, p) => n + p.length, 0); return size === raw.length ? raw : joined(parts, size);
 }
 
+/** The reader's own line, where there's something to look into: it couldn't be loaded, or refused a message, or both are being compared. Only times and counts are in it, nothing of the message. */
+const told = (line: string) => { if (/"rustFailed"|"mailReader":"shadow"/.test(line)) console.error(line); };
+/** By the quick reader, or by the slower one where that can't. Not a big one that the quick reader refuses: the other has much the same limits, and would only be longer saying so. It's kept as it came. */
+async function opened(raw: Uint8Array, as: As, mode: string): Promise<Read> {
+  const quick = raw.length > BOUNDS.bytes && readerMode(mode) !== 'js' ? await loadRust().catch(() => null) : null;
+  // (one that can't read an empty message either isn't there at all: then the message isn't to blame, and the other reads it)
+  if (quick) try { return await quick.readMessage(raw, as); } catch (e) { if (await quick.readMessage(new Uint8Array(), as).then(() => true, () => false)) throw e; }
+  return readIncoming(raw, as, mode, { log: told });
+}
+
 export interface From { id: string; envelope: string; /** 'cloudflare', or the server a connected mailbox is on */ host: string | null; now: number }
 export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> {
-  const m = await readIncoming(lean(slim(raw)), { envelopeFrom: o.envelope, id: o.id, domain: domainOf(env), now: o.now }, env.MAIL_READER ?? 'rust', { log: () => {} });
+  const m = await opened(lean(slim(raw)), { envelopeFrom: o.envelope, id: o.id, domain: domainOf(env), now: o.now }, env.MAIL_READER ?? 'rust');
   let { text, html } = m; const files: Kept[] = [];
   for (const a of m.attachments) {
     const b = bytes(a.content), inside = isTnef(a.type, a.filename) ? unpack(b) : null;

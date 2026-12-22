@@ -3,7 +3,10 @@
 InFlite Mail's reading of incoming mail (`../read.js`, which uses postal-mime) in Rust, with the
 [mail-parser](https://crates.io/crates/mail-parser) crate, compiled to WebAssembly. `../read-rs.js` wraps it with
 the same signature and the same Read. `../../src/read.ts` reads by `MAIL_READER`, through `../reader.js`: `"rust"`, this
-alone, unless that says otherwise; `"js"`, read.js alone; and `"shadow"`, both: see Shadow reading, below.
+alone, unless that says otherwise; `"js"`, read.js alone; and `"shadow"`, both: see Shadow reading, below. `"rust"`
+writes a line only when this fails: it couldn't be loaded, trapped, or refused a message, which read.js then reads. A
+message over `BOUNDS.bytes` that this refuses isn't given to read.js, which has much the same limits: it's kept as it
+came. Messages that big have no line in shadow, as there's nothing to compare.
 
 It came from the first generation's Mail (`email/rs/mail-read`), which has a copy of its own until it's switched off.
 `src/`, `vendor/`, `fuzz/`, `corpus/`, `pkg/` and `Cargo.*` are byte for byte the same, but for the invented people the

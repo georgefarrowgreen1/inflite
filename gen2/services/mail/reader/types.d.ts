@@ -6,6 +6,8 @@ declare module '*/reader/reader.js' {
   export interface Part { id: string; filename: string; type: string; size: number; contentId: string | null; disposition: string; method: string | null; content: Uint8Array | ArrayBuffer | string }
   export interface Read { subject: string; references: string; from: Person; to: Person[]; cc: Person[]; replyTo: string | null; messageId: string; ownId: boolean; inReplyTo: string; date: number; text: string; html: string; attachments: Part[]; snippet: string; unsub: string | null; unsubPost: 0 | 1; bulk: boolean; fromName: string; authResults: string[] }
   export const BOUNDS: { bytes: number; lines: number; parts: number };
+  export function readerMode(setting?: string | null): 'js' | 'rust' | 'shadow';
+  export function loadRust(): Promise<{ readMessage(raw: Uint8Array, o: As): Promise<Read> }>;
   export interface Shape { bytes: number; lines: number; parts: number; depth: number; headers: number; longestLine: number }
   export interface As { envelopeFrom?: string; id: string; domain: string; now?: number }
   export function readIncoming(raw: Uint8Array | ArrayBuffer, o: As, mode?: string, x?: { log?(line: string): void; load?(): Promise<{ readMessageShaped(raw: Uint8Array, o: As): Promise<{ read: Read; shape: Shape }> }> }): Promise<Read>;
