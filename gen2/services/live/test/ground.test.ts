@@ -16,7 +16,7 @@ test('the switch says who an area may move for, and says nobody unless it’s sp
 test('with nothing switched on, someone from the first generation is as they were: nothing moves, and nothing is asked of it', async () => {
   const w = await world(); w.actors.acc_ada = { ...w.ada, gen1: { id: 'g1', cookie: 'c' } }; await w.t.ok({ ...w.actors.acc_ada!, via: 'system' }, 'live.sync'); await w.pass(2 * DAY);
   assert.deepEqual(await rows(w, 'SELECT * FROM moves'), []); assert.equal((await w.state('gen1-notes')).state, 'on'); for (const n of ['move:diary', 'held', 'weather', 'carry']) assert.equal(clock(w).due(n), undefined, n);
-  const r = await w.t.call(w.ada, 'moves.list'); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message));
+  assert.deepEqual(await w.t.ok(w.ada, 'moves.list'), { moves: [] });
 });
 test('a timer this version knows nothing of is let go of, not rung for ever', async () => {
   const w = await world(); await w.cloud(); const t = clock(w); for (const n of ['tides', 'move:tides']) t.timer(n, w.now()); await t.plan(); await w.pass(HOUR); assert.deepEqual([t.due('tides'), t.due('move:tides')], [undefined, undefined]);
