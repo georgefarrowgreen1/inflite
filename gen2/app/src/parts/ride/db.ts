@@ -4,6 +4,7 @@
 // and the recorder all that writes the rest.
 //
 //   const db = await openRides();  db.lasting             false: this window forgets it when it's closed, so say so before a start
+//   await db.write([{ in: 'rides', start: ride }])        once, when it begins; every change after that is a `put`
 //   await db.write([{ in: 'rows', ride, n, put }])        all of it or none, and on the disk before it answers
 import type { SaveRide } from '../rides.ts';
 
@@ -24,9 +25,10 @@ export function packed(all: Reading[]): ArrayBuffer { const out = new DataView(n
 /** (one cut short, by a page that went while it was being written, is left out) */
 export function unpacked(row: ArrayBuffer): Reading[] { const from = new DataView(row); return Array.from({ length: Math.floor(row.byteLength / READING) }, (_, i) => { const r: Reading = { ms: from.getFloat64(i * READING, true) }; FIELDS.forEach((f, j) => { const v = from.getFloat64(i * READING + j * 8, true); if (j && !Number.isNaN(v)) r[f] = v; }); return r; }); }
 
-/** `n` counts from 0 in each ride. A row or a mark that's there already is never written over: it's refused, and so is all that came with it.
- *  So is one for a ride that isn't here: a page that hadn't heard they'd signed out would leave where they'd been behind, as nobody's. So a ride goes in before its first row. */
-export type RideWrite = { in: 'rides'; put: Ride } | { in: 'rows'; ride: string; n: number; put: ArrayBuffer } | { in: 'marks'; ride: string; n: number; put: Mark } | { in: 'sending'; put: Sending } | { in: 'sending'; drop: string } | { /** with its rows and marks */ in: 'rides'; drop: string };
+/** What's put in with `start` is new here, and `put` is what's become of it since. `n` counts from 0 in each ride. What's there already is never started again, nor a row
+ *  or a mark written over: it's refused, and so is all that came with it. So is anything for a ride or a file that isn't here (GONE): a page that hadn't heard they'd signed
+ *  out would bring back where they'd been, for whoever's here next. A file made from a ride says which in `ride`, and goes in before that ride is dropped. */
+export type RideWrite = { in: 'rides'; start: Ride } | { in: 'rides'; put: Ride } | { in: 'rows'; ride: string; n: number; put: ArrayBuffer } | { in: 'marks'; ride: string; n: number; put: Mark } | { in: 'sending'; start: Sending; ride?: string } | { in: 'sending'; put: Sending } | { in: 'sending'; drop: string } | { /** with its rows and marks */ in: 'rides'; drop: string };
 export interface RideDb {
   lasting: boolean;
   /** That account's only, oldest first. Nobody else ever sees them. */
@@ -36,9 +38,11 @@ export interface RideDb {
   write(all: RideWrite[]): Promise<void>;
 }
 
+/** What a refusal says when they've signed out, or the ride's been handed over, somewhere else: whoever's writing stops there. */
+export const GONE = 'that ride isn’t here';
 /** In localStorage: the open ride's id, and nothing else, so that starting the app costs nothing when there isn't one. */
 export const RIDE = 'inflite:ride';
-const NAME = 'inflite2-ride', STORES = ['rides', 'rows', 'marks', 'sending'] as const, GONE = 'that ride isn’t here', copy = <T>(v: T): T => structuredClone(v);
+const NAME = 'inflite2-ride', STORES = ['rides', 'rows', 'marks', 'sending'] as const, THERE = 'that’s there already', copy = <T>(v: T): T => structuredClone(v);
 /** This page's memory, for a window that isn't let keep anything. */
 export function memoryRides(): RideDb {
   let rides = new Map<string, Ride>(), sending = new Map<string, Sending>(), rows = new Map<string, ArrayBuffer[]>(), marks = new Map<string, Mark[]>();
@@ -48,20 +52,23 @@ export function memoryRides(): RideDb {
     write: async (all) => {
       const next = { rides: new Map(rides), sending: new Map(sending), rows: new Map(rows), marks: new Map(marks) };
       for (const x of copy(all)) {
-        if (x.in === 'rows' || x.in === 'marks') { const to = next[x.in] as Map<string, unknown[]>, had = to.get(x.ride) ?? []; if (!next.rides.has(x.ride)) throw new Error(GONE); if (x.n in had) throw new Error('that’s there already'); const now = had.slice(); now[x.n] = x.put; to.set(x.ride, now); }
-        else if ('drop' in x) { next[x.in].delete(x.drop); if (x.in === 'rides') { next.rows.delete(x.drop); next.marks.delete(x.drop); } } else (next[x.in] as Map<string, unknown>).set(x.put.id, x.put);
+        if ('ride' in x && x.ride !== undefined && !next.rides.has(x.ride)) throw new Error(GONE);
+        if (x.in === 'rows' || x.in === 'marks') { const to = next[x.in] as Map<string, unknown[]>, had = to.get(x.ride) ?? []; if (x.n in had) throw new Error(THERE); const now = had.slice(); now[x.n] = x.put; to.set(x.ride, now); }
+        else if ('drop' in x) { next[x.in].delete(x.drop); if (x.in === 'rides') { next.rows.delete(x.drop); next.marks.delete(x.drop); } }
+        else { const to = next[x.in] as Map<string, unknown>, is = 'start' in x ? x.start : x.put; if (to.has(is.id) === 'start' in x) throw new Error('start' in x ? THERE : GONE); to.set(is.id, is); }
       }
       ({ rides, sending, rows, marks } = next);
     },
   };
 }
 const asked = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), all = (ride: string, from = 0) => IDBKeyRange.bound([ride, from], [ride, Infinity]);
-function browserRides(name: string): RideDb {
+/** A browser's own. It's opened when it's first asked something, and one that won't open says so then. */
+export function browserRides(name: string): RideDb {
   let open: Promise<IDBDatabase> | null = null; const shut = () => { open = null; };
   const db = () => open ??= new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(name, 1); r.onupgradeneeded = () => { for (const s of STORES) r.result.createObjectStore(s, s === 'rides' || s === 'sending' ? { keyPath: 'id' } : undefined); };
-    r.onsuccess = () => { const d = r.result; d.onclose = shut; d.onversionchange = () => { d.close(); shut(); }; ok(d); }; r.onerror = () => { shut(); no(r.error); };
-  });
+    r.onsuccess = () => { const d = r.result; d.onclose = shut; d.onversionchange = () => { d.close(); shut(); }; ok(d); }; r.onerror = () => no(r.error);
+  }).catch((e: unknown) => { shut(); throw e; });
   // (a phone may shut it while the app's in the background: once more, on a new one)
   const using = async <T>(go: (d: IDBDatabase) => Promise<T>): Promise<T> => { try { return await go(await db()); } catch (e) { if ((e as Error).name !== 'InvalidStateError') throw e; shut(); return go(await db()); } };
   const read = <T>(s: (typeof STORES)[number], of?: IDBKeyRange) => using((d) => asked(d.transaction(s).objectStore(s).getAll(of) as IDBRequest<T[]>));
@@ -72,16 +79,26 @@ function browserRides(name: string): RideDb {
       if (!w.length) return ok(); const has = (s: string) => w.some((x) => x.in === s || s === 'rides' && 'ride' in x || 'drop' in x && x.in === 'rides' && s !== 'sending');
       // (strict: on the disk by the time it's done, rather than on its way, so that a phone that dies loses nothing it was told is kept)
       const tx = d.transaction(STORES.filter(has), 'readwrite', { durability: 'strict' }); let why: unknown; tx.oncomplete = () => ok(); tx.onabort = () => no(why ?? tx.error ?? new Error('not kept'));
-      try { for (const x of w) { if (x.in === 'rows' || x.in === 'marks') { const its = tx.objectStore('rides').getKey(x.ride); its.onsuccess = () => { if (its.result === undefined) { why = new Error(GONE); tx.abort(); } }; tx.objectStore(x.in).add(x.put, [x.ride, x.n]); } else if ('put' in x) tx.objectStore(x.in).put(x.put); else { tx.objectStore(x.in).delete(x.drop); if (x.in === 'rides') for (const s of ['rows', 'marks']) tx.objectStore(s).delete(all(x.drop)); } } } catch (e) { why = e; tx.abort(); }
+      const needs = (s: 'rides' | 'sending', id: string) => { const its = tx.objectStore(s).getKey(id); its.onsuccess = () => { if (its.result === undefined) { why = new Error(GONE); tx.abort(); } }; };
+      try { for (const x of w) {
+        if ('ride' in x && x.ride !== undefined) needs('rides', x.ride);
+        if (x.in === 'rows' || x.in === 'marks') tx.objectStore(x.in).add(x.put, [x.ride, x.n]); else if ('start' in x) tx.objectStore(x.in).add(x.start); else if ('put' in x) { needs(x.in, x.put.id); tx.objectStore(x.in).put(x.put); }
+        else { tx.objectStore(x.in).delete(x.drop); if (x.in === 'rides') for (const s of ['rows', 'marks']) tx.objectStore(s).delete(all(x.drop)); }
+      } } catch (e) { why = e; tx.abort(); }
     })),
   };
 }
-/** The one on this device, or this page's memory when there can't be one. */
-export async function openRides(name = NAME): Promise<RideDb> { try { const d = browserRides(name); await d.rides(''); return d; } catch { return memoryRides(); } }
+const own = browserRides(NAME); let used: Promise<RideDb> | null = null;
+/** The one on this device, or this page's memory when there can't be one: the same one whoever asks, so that what one part of a page keeps another can find. */
+export const openRides = (): Promise<RideDb> => used ??= own.rides('').then(() => own, () => memoryRides());
 
 /* ---- for signing out, and for starting ---- */
+const listed = async (name: string): Promise<boolean | null> => { try { return (await indexedDB.databases()).some((d) => d.name === name); } catch { return null; } };
 /** Whether there's a database of that name here, without making one by looking. Where a browser can't say, it's opened to see. */
-export const hasDb = async (name: string): Promise<boolean> => { try { return (await indexedDB.databases()).some((d) => d.name === name); } catch { return true; } };
+export const hasDb = async (name: string): Promise<boolean> => await listed(name) ?? true;
+/** Everywhere this device may have a ride: this page's memory, if that's what's been used, and the browser's own. One that's there and won't open is given all
+ *  the same, and says so when it's asked, so that nobody takes it for empty. */
+export async function ridesHere(): Promise<RideDb[]> { const mine = used && await used, there = await listed(NAME) ?? await own.rides('').then(() => true, () => false); return [...mine && mine !== own ? [mine] : [], ...there ? [own] : []]; }
 /** How many rides of that account's InFlite hasn't got: one that's on, paused or not handed over, and what's waiting to go. */
 export const unsaved = async (db: RideDb, account: string): Promise<number> => new Set([...await db.rides(account), ...await db.sending(account)].map((r) => r.id)).size;
 /** Takes everything of that account's away, and nobody else's. */

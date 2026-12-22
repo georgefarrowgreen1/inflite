@@ -1,7 +1,7 @@
 // What's yours: every change and the way back, a copy of it all, and leaving. And the keys that work on a keyboard.
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Empty, Field, KeyNames, Label, Row, Rows, Select, Stack, Text } from '@inflite/ui';
-import { call, confirmThen, me, signedOut, unsent, useRoute, waiting } from '../../data.ts';
+import { call, confirmThen, me, useRoute, waiting } from '../../data.ts';
 import { go } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import type { Entry } from '../../parts/kinds.ts';
@@ -26,12 +26,12 @@ export function Export() {
     <Button kind="go" wide disabled={!!doing.busy} onClick={() => { void get(); }}>{doing.busy ? 'Gathering it. This can take a minute' : 'Make a copy'}</Button><Trouble of={doing.error} /><Text live>{size ? `Your copy is saved with your downloads: ${sizeName(size)}.` : ''}</Text><NeedsConnection>Making a copy needs a connection.</NeedsConnection></Stack>;
 }
 
-const SURE = 'delete my account';
+const SURE = 'delete my account', leaving = async () => (await import('../../session.ts')).leaving();
 /** What Settings says about it, here because it has to be as true as what the button does. `detail` is for its row. */
 export const deleting: { lead: string; detail?: string } = { lead: 'This deletes your account and everything in it, at once and for good. Nobody can bring it back.' };
 export function Delete() {
-  const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState(0), changes = waiting.value; useEffect(() => { void unsent().then(setLeft, () => {}); }, [changes]);
-  const end = async () => { if (!sure) return; const r = await doing.run(() => confirmThen(() => call('me.delete', { body: { sure: SURE } }))); if (r.ok) { await signedOut(); go('/welcome', { replace: true }); } };
+  const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState(0), changes = waiting.value; useEffect(() => { void leaving().then((a) => a.left()).then(setLeft, () => {}); }, [changes]);
+  const end = async () => { if (!sure) return; const r = await doing.run(async () => { const here = await leaving(); await confirmThen(() => call('me.delete', { body: { sure: SURE } })); await here.empty(); }); if (r.ok) { go('/welcome', { replace: true }); } };
   return <Stack><Rows><Row wrap title="What goes" detail="Your days, notes, files, people and mail kept here, your connections, and everything that can get in." /><Row wrap title="What stays" detail="What others have put in spaces you share. A space you run passes to someone else in it, or closes if there’s nobody." />{me.value?.has.gen1 && <Row wrap title="The older InFlite" detail="If you had an account there before this one, it stays. Delete it there too if you want it gone." />}</Rows>
     <Button wide href="/settings/export">Take a copy first</Button>{left > 0 && <Text size={2} tone="mut">{`${count(left, 'thing')} on this device ${left === 1 ? 'hasn’t' : 'haven’t'} been sent, and won’t be.`}</Text>}
     <Field label={`Type “${SURE}”`} value={text} onInput={set} autoComplete="off" /><Trouble of={doing.error} /><NeedsConnection>Deleting your account needs a connection.</NeedsConnection><Button kind="bad" wide disabled={!sure || !!doing.busy} onClick={() => { void end(); }}>{doing.busy ? 'Deleting it' : 'Delete everything'}</Button></Stack>;

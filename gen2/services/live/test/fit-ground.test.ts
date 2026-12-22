@@ -24,6 +24,9 @@ test('what it changed is told to everyone it’s for, and a change to Fitness br
   assert.equal(heard(), 1); assert.equal(w.asked('fitness.tick').length, 1, 'its own change doesn’t set it off again'); await w.pass(MIN); assert.equal(w.asked('fitness.tick').length, 1);
   await w.t.ok({ ...w.ada, via: 'system' } as Actor, 'live.tell', { body: { touched: [{ space: 'acc_ada', kind: 'fitness' }, { space: 'acc_ada', kind: 'astra' }], tell: [] } }); assert.equal(heard(), 2); assert.ok(s.said.some((n) => n.t === 'changed' && n.kind === 'astra')); await w.pass(6000); assert.equal(w.asked('fitness.tick').length, 2);
 });
+test('a read from a service that has recordings brings the fetching of them forward, and any other’s doesn’t', async () => {
+  for (const record of [true, false]) { const w = await world(); w.does.pull = async () => ({ items: [event('a')], cursor: '1' }); if (record) w.deps.connectors.find((c) => c.id === 'cloud')!.record = async () => null; await w.cloud(); let soonest = Infinity; const me = inside(w), was = me.timer.bind(me); me.timer = (n, at) => { if (n === 'rides' && at !== null) soonest = Math.min(soonest, at - w.now()); was(n, at); }; await w.pass(1000); assert.equal(soonest, record ? 1000 : Infinity); }
+});
 test('there’s nothing to fetch until that’s built, and it says so', async () => assert.equal(await rides({} as never), null));
 
 /* ---- lending a connection ---- */
@@ -55,7 +58,7 @@ test('a notice that says how long it’s any use isn’t waited for longer than 
   await sendApple(env, w.deps, { ...sub, endpoint: `https://api.push.apple.com/3/device/${'a'.repeat(64)}` }, { ...n, ttl: 60 }, w.now()); assert.equal(new Headers(w.out.at(-1)!.init.headers).get('apns-expiration'), String(Math.round(w.now() / 1000) + 60));
 });
 test('Fitness and Astra are among what can move, and until they’re built they say they can’t', async () => {
-  const w = await world(); for (const a of ['fitness', 'astra'] as const) { assert.equal(movers[a]!.parts.length, 1, a); await assert.rejects(movers[a]!.go({} as never, w.ada, {} as never)); } for (const [n, a] of [['astra.riding', {}], ['astra.next', {}], ['astra.pair', { query: { as: 'phone' } }]] as const) { const r = await w.t.call(w.ada, n, a as never); assert.ok(!r.ok && r.error.code === 'cannot', n); }
+  const w = await world(); for (const [a, names] of [['fitness', ['Activities', 'Files', 'Plan and numbers', 'Planned route', 'Outings']], ['astra', ['Astra']]] as const) { assert.deepEqual(movers[a]!.parts.map((p) => p.name), names); await assert.rejects(movers[a]!.go({} as never, w.ada, {} as never)); } for (const [n, a] of [['astra.riding', {}], ['astra.next', {}], ['astra.pair', { query: { as: 'phone' } }]] as const) { const r = await w.t.call(w.ada, n, a as never); assert.ok(!r.ok && r.error.code === 'cannot', n); }
 });
 test('what a device found is in their copy, and goes with them. The counts for everyone stay', async () => {
   const w = await world(), put = (who: string) => w.env.DB.prepare('INSERT INTO left_devices (account, device, found, sent, kept, waiting, at) VALUES (?1, ?2, 3, 2, 1, 0, 1)').bind(who, 'a'.repeat(26)).run(); await put('acc_ada'); await put('acc_tom'); await w.env.DB.prepare("INSERT INTO older_seen (part, n, say, at) VALUES ('files', 2, 'x', 1)").run();
