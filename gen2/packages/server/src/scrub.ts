@@ -20,10 +20,16 @@ export function issueCode(part: string, kind: string, words: string | null | und
   return `IF-${Object.hasOwn(LETTER, part) ? LETTER[part] : 'X'}-${out}`;
 }
 /** Words that may be anyone's taken out: email addresses, long runs that could be a key, what an address says after its path, and anything given as a secret. */
-export const scrub = (s: unknown, most = 500): string => String(s ?? '').split('\n').map((line) => {
-  // (what reads JSON puts a piece of what it couldn't read in its error, and that may be somebody's)
-  if (/^\s*(?:at\s|[\w.$]+@)/.test(line) || !/(?:JSON (?:Parse|parse)|not valid JSON|in JSON at position|after JSON|(?:Unexpected token|Expected property name).*(?:JSON|position))/i.test(line)) return line;
-  const at = /(?:position|line|column)\s+\d+(?:\s+(?:column|line)\s+\d+)?/i.exec(line); return `JSON parse failed${at ? ` (${at[0]})` : ''}`;
-}).join('\n')
-  .replace(/(["']?)(password|passwd|secret|token|authorization|cookie|access_token|refresh_token|api[_-]?key)\1\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|Bearer\s+[^\s,;}]+|[^\s,;}]+)/gi, '$2=<redacted>')
-  .replace(/[^\s@]+@[^\s@]+\.[a-z]{2,}/gi, '<email>').replace(/[A-Za-z0-9_\-+/=]{32,}/g, '<long>').replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1').slice(0, most);
+export function scrub(s: unknown, most = 500): string {
+  // (cut first, so that a whole page quoted in an error takes no longer than a line. What the cut went through goes too: half an address isn't known for one)
+  const all = String(s ?? ''), room = Math.max(4000, most * 4), text = all.length > room ? all.slice(0, room).replace(/(\s)\S{1,320}$/, '$1') : all;
+  return text.split('\n').map((line) => {
+    // (what reads JSON puts a piece of what it couldn't read in its error, and that may be somebody's)
+    if (/^\s*(?:at\s|[\w.$]+@)/.test(line) || !/(?:JSON (?:Parse|parse)|not valid JSON|in JSON at position|after JSON|(?:Unexpected token|Expected property name).*(?:JSON|position))/i.test(line)) return line;
+    const at = /(?:position|line|column)\s+\d+(?:\s+(?:column|line)\s+\d+)?/i.exec(line); return `JSON parse failed${at ? ` (${at[0]})` : ''}`;
+  }).join('\n')
+    // (a header that signs someone in is a scheme and then the secret, or many cookies: all of it, to its closing quote or the end of the line)
+    .replace(/(\\?["']?)((?:proxy-)?authorization|(?:set-)?cookies?)\1\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\n]+)/gi, '$2=<redacted>')
+    .replace(/(\\?["']?)(password|passwd|secret|token|access_token|refresh_token|api[_-]?key)\1\s*[:=]\s*(?:\\"[^"]*(?:"|$)|"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|Bearer\s+[^\s,;}]+|[^\s,;}]+)/gi, '$2=<redacted>')
+    .replace(/[^\s@]{1,320}@[^\s@]{1,255}\.[a-z]{2,}/gi, '<email>').replace(/[A-Za-z0-9_\-+/=]{32,}/g, '<long>').replace(/((?:\w+:\/\/|\/)[^\s?#]*)[?#]\S*/g, '$1').slice(0, most);
+}
