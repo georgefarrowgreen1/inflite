@@ -3,4 +3,4 @@
 import { notYet } from '@inflite/server';
 import type { Mover } from '../moving.ts';
 
-export const money: Mover = { parts: [{ id: 'gen1-markets', name: 'Investments' }], go: notYet, back: notYet };
+export const money: Mover = { parts: [{ id: 'gen1-markets', name: 'Investments' }], name: 'investments', go: notYet, back: notYet };

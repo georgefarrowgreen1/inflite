@@ -245,7 +245,7 @@ export class Account {
   async quiet(id: string) {
     const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), memo = `quiet:${id}`, now = this.d.now(); if (c.kind !== 'inflite') throw new Refused('cannot', `${c.name} isn’t one of InFlite’s own.`);
     if (r?.state === 'ending') throw new Refused('busy', undefined, { retry: 60 });
-    if (going(r)) this.remember(memo, r.paused ? 'paused' : 'on');
+    if (going(r)) this.remember(memo, r.paused ? 'paused' : 'on'); else if (!r) this.remember(memo, 'none');
     await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'off', ?3) ON CONFLICT (account, id) DO UPDATE SET state = 'off', paused = 0, cursor = NULL, note = NULL, fails = 0, next = NULL").bind(this.account, id, now).run();
     this.timer(`sync:${id}`, null); await this.halt(id); this.forget(`whole:${id}`); this.forget(`begun:${id}`);
     if (going(r)) { await this.log(id, 'removed', 'Not read any more. What it gave stays here'); this.noteConnections(); }
@@ -253,6 +253,8 @@ export class Account {
   /** Reads it again, from the start. Only one that `quiet` stopped: one they'd disconnected themselves stays so. */
   async wake(id: string) {
     const c = connectorOf(this.d, id), was = this.recall(`quiet:${id}`), now = this.d.now(); if (!was) return;
+    // (one that hadn't been read yet goes back to that, and `look` starts it when it would have)
+    if (was === 'none') { await this.env.DB.prepare("DELETE FROM connections WHERE account = ?1 AND id = ?2 AND state = 'off'").bind(this.account, id).run(); return this.forget(`quiet:${id}`); }
     if (!going(await rowOf(this.env, this.account, id))) { await this.env.DB.prepare("UPDATE connections SET state = 'on', paused = ?3, cursor = NULL, made = ?4 WHERE account = ?1 AND id = ?2").bind(this.account, id, was === 'paused' ? 1 : 0, now).run(); await this.log(id, 'connected', 'Read again'); if (was === 'on' && c.pull) this.timer(`sync:${id}`, now); this.noteConnections(); }
     this.forget(`quiet:${id}`);
   }

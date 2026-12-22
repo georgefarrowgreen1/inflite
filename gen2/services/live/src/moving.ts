@@ -13,14 +13,18 @@ import { weather } from './moves/weather.ts';
 import type { Deps, Env } from './types.ts';
 
 export type Move = AnswerOf<'moves.list'>['moves'][number];
+type Needs = NonNullable<Move['parts'][number]['needs']>;
 /** A row of `moves`. `was` is JSON: what's needed to carry on, or to go back. */
 export interface MoveRow { account: string; area: string; part: string; state: 'waiting' | 'moving' | 'moved' | 'returning' | 'back' | 'stuck'; step: string; there: number | null; here: number | null; late: number; held: number; left: number; note: string | null; was: string; started: number; done: number | null }
+/** What every area keeps in `was`. The rest of it is the area's own. */
+export interface Was { /** what they chose when they pressed the button */ asked?: Asked; [own: string]: unknown }
+export const wasOf = <T extends Was = Was>(r: Pick<MoveRow, 'was'>) => JSON.parse(r.was) as T;
 /** What the machine has to work with: one account's object, from outside it. */
 export interface Hands { env: Env; d: Deps; account: string }
-/** Where a step got to, to be written down, and the seconds until the next. Null: not until something asks. */
-export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note' | 'was'>> & { again: number | null };
-/** One area's own steps. Each may be stopped anywhere, and may be done twice. (A step someone presses, moves.start's `step`, is written as the row's before `go`, which reads it there.) */
-export interface Mover { /** in the order they move */ parts: readonly { id: string; name: string }[]; go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; /** what a part waits for the person to do */ needs?(row: Pick<MoveRow, 'step'>): Move['parts'][number]['needs'] }
+/** Where a step got to, to be written down, and the seconds until the next: 0 straight away, null not until something asks. `was` is laid over what's there, and null takes a key away. */
+export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note'>> & { was?: Record<string, unknown>; needs?: Needs | null; again: number | null };
+/** One area's own steps. Each may be stopped anywhere, and may be done twice. A part that has moved goes on being asked until its step is `done`. */
+export interface Mover { /** in the order they move */ parts: readonly { id: string; name: string }[]; /** as "Your … needs a look" has it: "diary" */ name?: string; go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went> }
 export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail };
 
 /** Whom an area may move for. Null: nobody. */
