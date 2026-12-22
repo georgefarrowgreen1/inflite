@@ -21,7 +21,7 @@ test('twelve weeks and form, from what each activity says of itself, and nothing
   const env = envWith(), c = core(env), first = '2026-10-05'; await addAll(env, ada, Array.from({ length: 70 }, (_, i) => ride(`Ride ${i}`, at(addDays(first, i), '08:00'), { minutes: 60, distance: 25000, load: 50 })));
   const w = await c.ok(ada, 'fitness.week', { query: { from: '2026-12-07' } }); assert.equal(w.weeks.length, 12); assert.deepEqual([w.weeks[0]!.from, w.weeks[11]!.from], ['2026-09-21', '2026-12-07']); assert.deepEqual(w.weeks[11], { from: '2026-12-07', minutes: 420, distance: 175000, climb: 0, load: 350, count: 7 }); assert.equal(w.weeks[0]!.count, 0);
   // (the first generation's own fitness() in fitness/load.js, given the same seventy days)
-  assert.deepEqual(w.form, { fitness: 41, fatigue: 50, form: -10, on: '2026-12-13', before: 32, said: 42, of: 42 });
+  assert.deepEqual(w.form, { fitness: 41, fatigue: 50, form: -10, on: '2026-12-13', before: 32, said: 42, of: 42, guessed: 0 });
   const few = envWith(); await addAll(few, ada, Array.from({ length: 10 }, (_, i) => ride(`Walk ${i}`, at(addDays('2026-12-01', i), '08:00'), { minutes: 60, ...(i < 7 ? { load: 40 } : {}) }))); assert.equal((await core(few).ok(ada, 'fitness.week', { query: { from: '2026-12-07' } })).form, null);
 });
 test('moving a session keeps its length, and what’s done or past stays put', async () => {

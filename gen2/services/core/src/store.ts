@@ -4,7 +4,9 @@
 // space, none does.
 import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
-import type { Ctx } from './env.ts';
+import { broke, type Ctx } from './env.ts';
+import { follow } from './fitness/arrive.ts';
+import { notATwin } from './fitness/home.ts';
 import { fits, removeAll } from './folders.ts';
 import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
@@ -151,6 +153,8 @@ export function journalled(db: D1Database, entries: Entry[]): D1PreparedStatemen
 }
 
 /* ---- making, changing, removing ---- */
+/** Something that was done or planned is Fitness's too. The change stands whatever becomes of that. */
+const rode = async (c: Ctx, ...rows: Row[]) => { const ids = rows.flatMap((r) => r.type === 'activity' ? [r.id] : []); if (ids.length) await follow(c, ids).catch((e) => broke('follow', e)); };
 const blank = (id: string, type: ItemType, c: Ctx): Row => ({ id, type, title: '', space: c.actor.account, owner: c.actor.account, source: 'inflite', ref: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark: null, chip: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: null, gone: null });
 const isShared = (space: string) => space.startsWith('spc_');
 export const byOf = (a: Actor): By => a.via === 'rule' ? 'rule' : a.via === 'ask' ? 'ask' : a.via === 'connector' ? 'connector' : a.via === 'token' || a.via === 'app' ? 'token' : 'you';
@@ -254,7 +258,7 @@ export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promis
       writes.push({ was: null, now, entry, push: now.ref === null }); out.push({ item: undefined as never, journal: entry.id, row: now });
     }
     try { await commit(c.env.DB, writes); } catch (e) { if (e instanceof Stale && turn < 3) continue; if (e instanceof Stale) throw new Refused('busy'); throw e; }
-    for (const w of writes) c.touch(w.now.space, 'items', w.now.seq);
+    for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); await rode(c, ...writes.map((w) => w.now));
     return out.map((d) => ({ ...d, item: d.item ?? toItem(d.row, c.actor) }));
   }
 }
@@ -325,7 +329,7 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
   writes.unshift({ was, now, entry, push: push && !away });
-  await put(c, writes, also); return { item: toItem(now, c.actor), row: now, journal: entry.id };
+  await put(c, writes, also); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
 /** Which of someone's account keys a sealed note takes: it says so itself (packages/crypto/docs/keys.md). 0 for one that doesn't. */
 const keyOf = (r: Row) => { try { const b = atob((dataOf<'document'>(r).sealed ?? '').slice(0, 8).replaceAll('-', '+').replaceAll('_', '/')); return b.charCodeAt(0) === 1 && b.length === 6 ? new DataView(Uint8Array.from(b, (x) => x.charCodeAt(0)).buffer).getUint32(1) : 0; } catch { return 0; } };
@@ -343,14 +347,15 @@ export async function remove(c: Ctx, id: string, version: number, because: Why =
 }
 export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string | null = null): Promise<Done> {
   const now: Row = { ...was, version: was.version + 1, updated: +c.now, deleted: +c.now, gone: null }, entry = explain(c, 'removed', was, now, sayRemoved(toItem(was, c.actor)), because, undoes); now.because = null;
-  await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
+  await put(c, [{ was, now, entry, push: true }]); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
 /** Puts a removed item back. If its source has already lost it, it's made there again. `undoes` is the entry it undoes, if it's from the history. */
 export async function restore(c: Ctx, now: Row, was: Row, undoes: string | null): Promise<Done> {
+  await notATwin(c, was);
   const waiting = !HERE.has(was.source) && !!await c.env.DB.prepare('SELECT 1 FROM outbox WHERE item = ?1 AND connector = ?2 AND held IS NULL AND tries = 0').bind(was.id, was.source).first();
   Object.assign(now, { version: was.version + 1, updated: +c.now, deleted: null, gone: null, source: was.source, ref: waiting || HERE.has(was.source) ? was.ref : null, mark: waiting ? was.mark : null, chip: was.chip });
   const entry = explain(c, 'changed', was, now, '', { say: `Put back ${quoted(toItem(now, c.actor))}` }, undoes);
-  await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
+  await put(c, [{ was, now, entry, push: true }]); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
 /** Lets go of a whole source, or of everything someone had: every item that matches is kept as InFlite's own, or emptied and gone. */
 export async function sweep(db: D1Database, o: { where: string; binds: unknown[]; keep: boolean; now: number; also?: D1PreparedStatement[] }): Promise<{ count: number; seqs: Map<string, number> }> {

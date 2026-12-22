@@ -2,6 +2,7 @@
 import { Refused, type LiveNote } from '@inflite/contract';
 import { hashText, iso, reveal, spaceOf, type Context, type Handlers } from '@inflite/server';
 import { appleReady } from './apns.ts';
+import { astraHandlers } from './astra.ts';
 import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
@@ -30,7 +31,7 @@ async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
 }
 
 export const handlers = (d: Deps): Handlers<'live', Env> => ({
-  ...moveViews(d), ...morningViews(d), ...noticeViews(d), ...runningViews(d), ...bringViews(d),
+  ...moveViews(d), ...morningViews(d), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...astraHandlers(d),
   'live': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
     const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
@@ -76,6 +77,8 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
     return {
       moves: await all('SELECT area, part, state, there, here, note, started, done FROM moves WHERE account = ?1'), lost: (await all<{ name: string; at: number }>('SELECT name, at FROM lost WHERE account = ?1 ORDER BY at')).map((x) => ({ device: x.name, stopped: iso(x.at) })),
       missed: await Promise.all((await all<{ at: number; note: string }>('SELECT at, note FROM missed WHERE account = ?1 ORDER BY at')).map(async (x) => { const { title, body, url } = await openNote(c.env, c.mine, x.note); return { at: iso(x.at), title, body, url }; })),
+      // (counts only: what each device found of the first generation’s, and how that went)
+      left: (await all<{ found: number; sent: number; kept: number; waiting: number; at: number }>('SELECT found, sent, kept, waiting, at FROM left_devices WHERE account = ?1 ORDER BY at')).map((x) => ({ ...x, at: iso(x.at) })),
       failed: (await all<{ what: string; why: string; at: number }>('SELECT what, why, at FROM given_up WHERE account = ?1 ORDER BY at')).map((x) => ({ ...x, at: iso(x.at) })),
       connections: await Promise.all(connections.map(async (x) => ({ ...x, log: await readLog(c.env, c.mine, x.id) }))), webhooks: await hooks.list(c.env, c.mine),
       notifications: await Promise.all(devices.map(async (v) => ({ device: v.name, service: new URL((JSON.parse(await reveal(c.env.KEEP_KEY, 'push', c.mine, v.sub)) as Sub).endpoint).hostname, since: iso(v.made) }))),

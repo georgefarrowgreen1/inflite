@@ -3,6 +3,7 @@
 // sync schedule, Day entries, search results and Ask's tools. (connectors/index.ts gives them all to live, as
 // `connectors: Connector[]`, in the order they're shown.)
 import type { Item, ItemData, ItemType, NewItem } from './items.ts';
+import type { Detail, Night, Recording, Sport } from './fitness.ts';
 
 export type SignIn =
   | { how: 'none' }
@@ -18,9 +19,10 @@ export const key = (): SignIn => ({ how: 'key' });
 /** One record as a connector gives it: an item without the parts InFlite adds. `ref` is its id at the source, and never changes.
  *  A field left out of `data` is one the source doesn't hold: what InFlite has there is kept. One it holds, now empty, is given empty or named in `clear`.
  *  `updated` is the source's own mark or time of the last change: the same one as last time, or as a push answered with, means there's nothing new to write.
+ *  `detail` is what its list says of an activity that an item has no room for.
  *  `links` are refs of this connector's own records, or `connector-id:ref` for another's; one that isn't here is left out. They're added to the links it has in InFlite. */
-export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } }[ItemType];
-export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean }
+export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } & (T extends 'activity' ? { detail?: Detail } : unknown) }[ItemType];
+export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean; /** nights' sleep and readings, from what gives them */ nights?: Night[] }
 export interface Change { did: 'made' | 'changed' | 'removed'; item: Item; before?: Item }
 /** What a connector may use. It has no database, no other connector's data and no way to reach the rest of InFlite. */
 export interface Api {
@@ -63,6 +65,10 @@ export interface Connector {
   push?(o: { change: Change; api: Api }): Promise<{ ref: string; updated?: string } | void>;
   /** a mailbox that can send: hands over one whole message. Everyone it's for is in its headers, Bcc too, which must be taken out before it goes: `envelope` and `smtpSend` in packages/server/src/smtp.ts do both */
   send?(o: { raw: Uint8Array; api: Api }): Promise<void>;
+  /** the recording behind one of its activities, or null if it has none */
+  record?(o: { ref: string; api: Api }): Promise<{ bytes: Uint8Array; kind: Recording; name?: string } | null>;
+  /** hands over a recording made or added here. Sent twice, it's there once */
+  upload?(o: { bytes: Uint8Array; kind: 'fit' | 'gpx' | 'tcx'; id: string; title: string; sport: Sport; indoor: boolean; notes?: string; api: Api }): Promise<{ ref: string; had?: boolean }>;
   /** something the service sent, for `key` connectors and webhooks */
   receive?(o: { body: unknown; api: Api }): Promise<Pull>;
 }

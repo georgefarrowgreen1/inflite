@@ -57,7 +57,7 @@ export function leadOf(item: Item, a: Around, o: { on?: string; linked?: Brief[]
 }
 
 /* ---- its facts ---- */
-const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', strength: 'Strength', other: 'Activity' } as const;
+const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', row: 'Row', strength: 'Strength', other: 'Activity' } as const;
 const text = (name: string, t: string | false | undefined): Fact[] => t ? [{ name, text: t }] : [], words = (s: string | undefined): Fact[] => { const w = plainOf(s); return w ? [{ name: 'Notes', words: w }] : []; };
 const cityOf = (zone: string) => zone.split('/').at(-1)!.replaceAll('_', ' ');
 /** "18:30 there", for something on another clock. */

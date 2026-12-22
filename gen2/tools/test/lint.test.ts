@@ -23,6 +23,10 @@ test('a screen’s own styles in packages/ui/src/more are made of tokens', () =>
   assert.match(own("const c = '#1a2b3c';", 'packages/ui/src/more/day.tsx')[0]!, /^packages\/ui\/src\/more\/day\.tsx:1: a colour/); assert.deepEqual(own('<div class="i-x" style={{ inset: 0 }} />', 'packages/ui/src/more/day.tsx'), []);
   assert.deepEqual(sheets().slice(0, 2), ['tokens.css', 'ui.css']); assert.ok(sheets().includes('more/parts.css'), 'and are in the one stylesheet');
 });
+test('Astra’s engine may draw as it likes, and nothing else may because of it', () => {
+  const css = '.hud { color: #fff; font-size: 14px; }', page = "<button style={{ color: '#fff' }}>"; assert.deepEqual(lint({ 'packages/astra/css/astra.css': css, 'packages/astra/index.js': page }), []);
+  for (const name of ['app/src/screens/astra/ride.tsx', 'app/src/screens/astra.tsx', 'app/src/packages/astra/x.tsx']) assert.ok(lint({ [name]: page }).length, name); for (const name of ['packages/ui/src/more/astra.css', 'packages/astra2/a.css', 'packages/fit/a.css', 'app/packages/astra/a.css']) assert.ok(lint({ [name]: css }).length, name);
+});
 
 const at = (name: string, text: string) => lintImports({ [name]: text });
 test('a part can’t reach into another', () => {
@@ -31,11 +35,15 @@ test('a part can’t reach into another', () => {
     ['services/core/src/a.ts', "import x from '../../mail/src/store.ts';"], ['services/core/src/a.ts', "import { env } from 'cloudflare:workers';"], ['services/core/src/a.ts', "import { x } from '@inflite/connectors';"], ['services/core/src/a.ts', "import { readFileSync } from 'node:fs';"], ['services/core/src/a.ts', "import { x } from '@inflite/server/testing.ts';"],
     ['services/live/src/a.ts', "import x from '../../../../email/src/read.js';"], ['services/web/src/a.ts', 'const a = 1; import b from "@inflite/ui";'], ['packages/ui/src/a.tsx', "import { call } from '@inflite/client';"], ['packages/contract/src/a.ts', "export * from '@inflite/server';"], ['packages/client/src/a.ts', "import './x';"], ['services/web/src/a.ts', "import { x } from '@inflite/core';"],
     ['services/core/src/a.ts', "import { map } from '@inflite/radar/map.ts';"], ['services/core/src/a.ts', "import { x } from '@inflite/radar';"], ['services/live/src/a.ts', "import { point } from '@inflite/radar/point.ts';"], ['packages/radar/src/map.ts', "import { x } from '@inflite/server';"], ['packages/radar/src/map.ts', "import x from '../../ui/src/index.ts';"],
+    ['packages/fit/src/a.js', "import { x } from '@inflite/contract';"], ['packages/fit/src/a.ts', "import x from '../../astra/rules/finish.js';"], ['packages/astra/index.js', "import { x } from '@inflite/ui';"], ['app/src/a.ts', "const x = await import('@inflite/astra');"], ['app/src/a.ts', "import { open } from '@inflite/astra';"], ['services/core/src/a.ts', "import { open } from '@inflite/astra';"],
+    ['services/live/src/a.ts', "import { x } from '@inflite/fit';"], ['services/live/src/a.ts', "import { open } from '@inflite/astra/scene.js';"], ['services/routes/src/a.ts', "import { x } from '@inflite/fit/load.js';"], ['services/web/src/a.ts', "import { x } from '@inflite/fit/route/line.js';"], ['services/core/src/fitness/a.ts', "import { unzip } from '@inflite/fit/formats.js';"], ['services/core/src/fitness/a.ts', "import * as f from '@inflite/fit/formats.js';\nf.unzip(b);"],
   ] as const) assert.equal(at(name, text).length, 1, `${name}: ${text} → ${at(name, text)}`);
   for (const [name, text] of [
     ['app/src/a.ts', "import type { Item } from '@inflite/contract';\nimport { type Me } from '@inflite/contract';\nlet a: import('@inflite/contract').Item;"], ['app/src/a.ts', "// import x from 'zod'\nconst a = await import('./session.ts');"], ['services/core/src/index.ts', "import { env } from 'cloudflare:workers';"],
     ['services/mail/src/a.ts', "import x from '../../../../email/src/read.js';"], ['packages/server/src/testing.ts', "import { readFileSync } from 'node:fs';"], ['services/identity/src/keys/a.ts', "import x from '../store.ts';"],
     ['services/core/src/weather/a.ts', "import { point } from '@inflite/radar/point.ts';"], ['packages/radar/src/map.ts', "import { point } from './point.ts';"],
+    ['services/core/src/fitness/a.ts', "// (never unzip)\nimport { unpack } from '@inflite/fit/unpack.ts';\nimport { loadOf } from '@inflite/fit';\nimport { finish } from '@inflite/astra/rules/finish.js';\nconst said = 'could not unzip';"], ['services/live/src/world.ts', "import { finish } from '@inflite/astra/rules/finish.js';"], ['services/routes/src/a.ts', "import { line } from '@inflite/fit/route/line.js';"], ['packages/fit/src/a.js', "import { x } from './formats.js';"],
+    ['packages/astra/index.js', "import { x } from '@inflite/fit/ride.js';"], ['app/src/screens/astra/ride.tsx', "import type { Astra } from '@inflite/astra';\nimport { goals } from '@inflite/astra/rules/goals.js';\nimport { x } from '@inflite/fit/workouts.js';\nconst a = await import(ASTRA_FILES.entry);"],
   ] as const) assert.deepEqual(at(name, text), [], `${name}: ${text}`);
 });
 
@@ -64,5 +72,9 @@ test('staging may have the stand-in for the first generation, by its name, and t
   for (const n of ['web', 'identity', 'core', 'live', 'mail']) { const b = n === 'mail' ? 'GEN1MAIL' : 'GEN1', made = n === 'web' ? web({}, { services: [{ binding: 'CORE', service: 'inflite2-next-core' }, { binding: b, service: own }] }) : plain(n, {}, to(b, own)); assert.deepEqual(bindings({ [n]: made }), [], n); }
   assert.ok(bindings({ core: plain('core', to('GEN1', own)) }).some((x) => x.includes(`core may not call ${own}`))); assert.ok(bindings({ routes: plain('routes', {}, to('GEN1', own)) }).some((x) => x.includes(`routes may not call ${own}`)), 'nor one that has nothing to ask it');
   assert.ok(bindings({ core: plain('core', {}, to('CORE', own)) }).some((x) => x.includes('GEN1')), 'and only as what it stands in for');
+});
+test('staging’s routes may have a practice router, and nothing else may, the live site above all', () => {
+  const to = (binding: string, service: string) => ({ services: [{ binding, service }] }), real = to('ROUTER', 'inflite-routing'), own = to('ROUTER', 'inflite2-next-router'), src = 'env.ROUTER', check = (n: string, live: Config, next: Config) => lintBindings(Object.fromEntries(['web', 'identity', 'core', 'mail', 'live', 'routes'].map((x) => [x, { text: JSON.stringify(x === n ? plain(n, live, next) : x === 'web' ? web() : plain(x)), src: `${src} env.CORE env.GEN1 env.ORIGIN env.DB` }])));
+  assert.deepEqual(check('routes', real, own), []); assert.deepEqual(check('routes', real, {}), []); assert.ok(check('routes', own, own).some((x) => x.includes('routes may not call inflite2-next-router'))); assert.ok(check('routes', real, real).some((x) => x.includes('it\'s live'))); assert.ok(check('core', {}, own).some((x) => x.includes('core may not call'))); assert.ok(check('routes', real, to('CORE', 'inflite2-next-router')).some((x) => x.includes('may not call')));
 });
 test('a service nobody’s written down is said to be', () => assert.ok(bindings({ chat: plain('chat') }).some((x) => /services\/chat\/wrangler\.jsonc: isn’t in the list of services/.test(x))));

@@ -68,9 +68,9 @@ export function apiFor(o: Door): Api {
 }
 
 /** A call whose body or answer is bytes, to another service. */
-export async function bytes(to: ServiceBinding, actor: Actor, route: 'mail.ingest' | 'mail.out', a: { params?: Record<string, string>; query?: Record<string, unknown> }, raw?: Uint8Array): Promise<{ r: Response; touched: Touched[]; tell: Tell[] }> {
+export async function bytes(to: ServiceBinding, actor: Actor, route: 'mail.ingest' | 'mail.out' | 'fitness.ingest' | 'fitness.out', a: { params?: Record<string, string>; query?: Record<string, unknown> }, raw?: Uint8Array): Promise<{ r: Response; touched: Touched[]; tell: Tell[] }> {
   const call = rawCall({ route, actor, params: a.params ?? {}, query: a.query ?? {}, body: undefined, request: newId('req'), origin: '' } as unknown as Call);
-  const r = await to.fetch(new Request('https://mail/', { method: raw ? 'POST' : 'GET', headers: { 'x-inflite-call': call, ...raw && { 'content-type': 'message/rfc822', 'content-length': String(raw.byteLength) } }, body: raw as BodyInit | undefined }));
+  const r = await to.fetch(new Request('https://service/', { method: raw ? 'POST' : 'GET', headers: { 'x-inflite-call': call, ...raw && { 'content-type': route === 'mail.ingest' ? 'message/rfc822' : 'application/octet-stream', 'content-length': String(raw.byteLength) } }, body: raw as BodyInit | undefined }));
   if (!r.ok) { const e = (await r.json().catch(() => null) as { error?: { code?: Refused['code']; message?: string; retry?: number } } | null)?.error; throw new Refused(e?.code ?? 'broken', e?.message, { retry: e?.retry }); }
   let after: { touched?: Touched[]; tell?: Tell[] } = {}; try { after = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-after') ?? '{}')); } catch { /* nothing to pass on */ }
   return { r, touched: after.touched ?? [], tell: after.tell ?? [] };

@@ -83,7 +83,7 @@ const cases: Case[] = [
   { route: 'journal.undo', args: p('jrn'), want: w('yes', 'yes', 'cannot', 'cannot', 'not_found', 'not_found'), writes: true }, { route: 'journal.undo', as: 'of a private change', args: p('pjrn'), want: MINE, writes: true },
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
-const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space' };
+const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'fitness.get': 'where your own training lives, and it', 'astra.home': 'where your own Astra lives, and it' };
 
 const sky = (u: URL) => /open-meteo/.test(u.hostname) ? meteo('Europe/London', day, 7) : undefined;
 for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => {
@@ -105,7 +105,8 @@ for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => 
 test('nobody reaches the routes between services', async () => {
   const wrong: string[] = [], s = await scene(); const names = Object.entries(routes).filter(([, r]) => r.service === 'core' && r.access === 'internal').map(([n]) => n); assert.ok(names.length > 8);
   const args: Record<string, Args> = { 'item.apply': { body: { connector: 'google', items: [] } }, 'outbox.take': { body: { connector: 'google' } }, 'outbox.done': { body: { id: 'x', ok: true } }, 'source.end': { body: { connector: 'google', keep: false } }, 'day.alerts': { query: { from: soon, to: later } }, 'spaces.accounts': { params: { id: 'spc_home' } }, 'spaces.enter': { params: { id: 'spc_home' }, body: { account: 'acc_zed', name: 'Z', role: 'edit' } },
-    'source.move': { body: { connector: 'gen1-notes', refs: [] } }, 'source.back': { body: { connector: 'gen1-notes' } }, 'source.mark': { body: { connector: 'gen1-notes', marks: [] } }, 'source.missing': { body: { connector: 'gen1-notes', do: 'keep' } }, 'source.carry': { body: { from: 'gen1-reminders', chip: 'a', to: 'gen1-notes' } }, 'rules.move': { body: { back: false } }, 'weather.notices': { body: { told: [], rain: true } }, 'carry.run': { body: { area: 'files', to: 'copy' } } };
+    'source.move': { body: { connector: 'gen1-notes', refs: [] } }, 'source.back': { body: { connector: 'gen1-notes' } }, 'source.mark': { body: { connector: 'gen1-notes', marks: [] } }, 'source.missing': { body: { connector: 'gen1-notes', do: 'keep' } }, 'source.carry': { body: { from: 'gen1-reminders', chip: 'a', to: 'gen1-notes' } }, 'rules.move': { body: { back: false } }, 'weather.notices': { body: { told: [], rain: true } }, 'carry.run': { body: { area: 'files', to: 'copy' } }, 'core.stands': { body: { accounts: ['acc_ada'] } },
+    'fitness.wanted': { body: { connector: 'strava' } }, 'fitness.ingest': { query: { connector: 'strava', ref: '7', kind: 'fit' }, body: new Uint8Array(9) as never }, 'fitness.passed': { body: { connector: 'strava', ref: '7', did: 'fetch', ok: true } }, 'fitness.out': { params: { id: 'itm_x' } }, 'fitness.nights.apply': { body: { connector: 'garmin', nights: [] } }, 'astra.progress': { body: { event: 'ast_x', rows: [] } } };
   for (const n of names) for (const role of roles) { const r = await s.core.call(who[role], n, args[n] ?? {}); if (r.ok || r.error.code !== 'not_found') wrong.push(`${n} as ${role}: ${r.ok ? 'answered' : r.error.code}`); } assert.deepEqual(wrong, []);
 });
 test('without an account, only the weather', async () => {

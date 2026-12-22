@@ -31,7 +31,7 @@ async function before(env: Env, account: string, zone: string, from: string, tod
   const lately = of(addDays(end, 1 - LONG), LONG), said = lately.filter((r) => r.data.load !== undefined).length; if (said < 6 || said < .75 * lately.length) return { weeks, form: null };
   // (form is what the day began with, before what was done on it, as the first generation says it)
   let fit = 0, tired = 0, was = 0, form = 0; const month = addDays(end, -28); for (const d of eachDay(first, addDays(end, 1))) { const load = sum(on.get(d) ?? [], 'load'); form = fit - tired; fit += (load - fit) * (1 - Math.exp(-1 / LONG)); tired += (load - tired) * (1 - Math.exp(-1 / SHORT)); if (d === month) was = fit; }
-  return { weeks, form: { fitness: Math.round(fit), fatigue: Math.round(tired), form: Math.round(form), on: end, before: Math.round(was), said, of: lately.length } };
+  return { weeks, form: { fitness: Math.round(fit), fatigue: Math.round(tired), form: Math.round(form), on: end, before: Math.round(was), said, of: lately.length, guessed: 0 } };
 }
 
 /** The first generation's training plans, by the names it gives them. */
@@ -61,7 +61,7 @@ export const fitnessViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness
     // a session ticked off with nothing recorded for it still counts as done
     const ticked = all.filter((r) => r.data.planned && r.data.done && !done.some((d) => d.data.sport === r.data.sport && on(d) === on(r))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
     const past = await before(c.env, c.actor.account, zone, from, dayAt(zone, now));
-    return { from, plan, ...past, days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
+    return { from, plan, ...past, days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date), sessions: [] })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
   },
   async 'fitness.move'(c) {
     const r = await find(c.env.DB, c.actor, c.params.id); if (r.type !== 'activity') throw new Refused('cannot', 'That isn’t a training session.'); const d = dataOf<'activity'>(r), starts = Date.parse(c.body.starts);

@@ -1,6 +1,7 @@
 // Handing core what was read. One record it can't take mustn't hold up the rest: each is checked here first, and a
 // batch core refuses is halved until the bad one is alone, which is then left out.
-import { Day, Instant, Refused, TryLater, data, type Actor, type Found, type ItemType, type Touched } from '@inflite/contract';
+import { Day, Instant, Night, Refused, TryLater, data, type Actor, type Found, type ItemType, type Touched } from '@inflite/contract';
+import { chunks } from '@inflite/server';
 import { asking, type Env } from './types.ts';
 
 const MOST = 100, HEAVY = 1_000_000, optional = (v: unknown, s: { safeParse(x: unknown): { success: boolean } }) => v === undefined || v === null || s.safeParse(v).success;
@@ -45,4 +46,10 @@ export async function apply(env: Env, g: Give): Promise<Applied> {
   // (something left out would look as though it had gone, so then nothing is removed until a reading that's whole)
   if (g.whole?.last && !g.whole.hurt && !sum.hurt) await call([], [], true);
   return sum;
+}
+/** Nights a connector read, for Fitness: what changed. While theirs isn't here core won't take them, and nothing is wrong: they're read again when it is. */
+export async function applyNights(env: Env, g: { connector: string; actor: Actor; nights: unknown[]; alive?(): void }): Promise<Touched[]> {
+  const good = g.nights.flatMap((n) => { const r = Night.safeParse(n); return r.success ? [r.data] : []; }), out: Touched[] = [];
+  for (const nights of chunks(good, 400)) { g.alive?.(); try { out.push(...(await asking(env.CORE, g.actor, 'fitness.nights.apply', { body: { connector: g.connector, nights } })).touched); } catch (e) { if (!(e instanceof Refused) || !['cannot', 'not_found'].includes(e.code)) throw e; break; } }
+  return out;
 }

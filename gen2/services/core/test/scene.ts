@@ -8,7 +8,8 @@ import { instantOn, addDays, startOf } from '../src/views/when.ts';
 export const home = { label: 'Lewes', lat: 50.87, lon: 0.01 };
 export const ada = testActor({ account: 'acc_ada', name: 'Ada', home }), maya = testActor({ account: 'acc_maya', name: 'Maya' }), tom = testActor({ account: 'acc_tom', name: 'Tom' });
 export const at = (day: string, time: string, zone = 'Europe/London') => new Date(instantOn(zone, day, time)).toISOString();
-export const envWith = (o: Partial<Env> = {}): Env => ({ DB: testDb(new URL('../migrations', import.meta.url).pathname), FILES: null as unknown as R2Bucket, ...o });
+/** (a store has nothing in it to list, unless a test says so) */
+export const envWith = (o: Partial<Env> = {}): Env => { const FILES = (o.FILES ?? {}) as R2Bucket; FILES.list ??= (async () => ({ objects: [], truncated: false })) as never; return { DB: testDb(new URL('../migrations', import.meta.url).pathname), ...o, FILES }; };
 export function ctx(env: Env, actor: Actor, now: number | string): Ctx & { touched: string[] } { const touched: string[] = []; return { env, actor, now: new Date(now), touched, touch: (s) => { touched.push(s); }, tell: () => {}, later: (p) => { p.catch(() => {}); } }; }
 export const add = async (env: Env, actor: Actor, item: NewItem, x: Extra = {}, now: number | string = '2026-12-01T09:00:00Z') => (await make(ctx(env, actor, now), item, { source: 'inflite', ...x })).item;
 export const addAll = async (env: Env, actor: Actor, all: NewItem[], x: Extra = {}) => (await makeAll(ctx(env, actor, '2026-12-01T09:00:00Z'), all, { source: 'inflite', ...x })).map((d) => d.item);

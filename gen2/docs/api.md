@@ -470,6 +470,13 @@ Done with a report, with an answer if there is one. `report.close`
 - Sent in the body: `{ answer?: string }`
 - Answer: `{ ok: true }`
 
+### GET /v2/left
+
+Which first-generation account was this person’s, to find what it left on this device. `left.look`
+
+- Who: signed in, not a guest
+- Answer: `{ account: string | null, on: boolean }`
+
 ## The day, items, people, the library, spaces, rules and plans
 
 ### GET /v2/day
@@ -924,13 +931,37 @@ Be told of rain and warnings from here, not from the older InFlite. Or leave it 
 - Sent in the body: `{ yes: boolean }`
 - Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
 
+### POST /v2/routes/along
+
+The weather along a way, for a day. `routes.along`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ day: string, spots: { lat: number, lon: number }[] }`
+- Answer: `{ day: string, zone: string, until: string, updated: string | null, credit: string, spots: { rise?: string, set?: string, hours: Hour[] }[], warnings: ({ id: string, title: string, level: "yellow" | "amber" | "red", from: string, to?: string, issuer?: string, url?: string, areas: number[][] })[] }`
+
+### GET /v2/fitness
+
+Your training today: how you are, what’s planned, and your numbers. `fitness.get`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ home: "here" | "moving" | "older", settings: { days: whole number[], at: (string | null)[], run: boolean, swim: boolean, aim: "balanced" | "endurance" | "threshold" | "topend", mode: "build" | "hold", level: "none" | "some" | "regular" | "lots", plan: { is: "rhythm", since: string } | { is: "programme", id: "sportive" | "ftp" | "base" | "10k" | "tri", from: string } | { is: "none" }, nights: "auto" | "garmin" | "apple-health" | "you", strava: boolean, remind: string | null, examples: boolean, maps: "now" | "ask", ask: boolean }, version: whole number, numbers: { ftp?: { value: number, since: string, how: "you" | "seen" | "older" }, heart?: { value: number, since: string, how: "you" | "seen" | "older" }, max?: { value: number, since: string, how: "you" | "seen" | "older" }, rest?: { value: number, since: string, how: "you" | "seen" | "older" }, weight?: { value: number, since: string, how: "you" | "seen" | "older" }, height?: { value: number, since: string, how: "you" | "seen" | "older" }, run?: { value: number, since: string, how: "you" | "seen" | "older" }, swim?: { value: number, since: string, how: "you" | "seen" | "older" } }, zones: { power: whole number[] | null, heart: whole number[] | null, run: whole number[] | null }, form: { fitness: whole number, fatigue: whole number, form: whole number, on: string, before: whole number, said: whole number, of: whole number, guessed: whole number } | null, today: { day: string, session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number } | null, done: string[], night: { day: string, source: string, hrv?: number, low?: number, high?: number, rest?: whole number, minutes?: whole number, score?: whole number } | null, check: { sleep: whole number, legs: whole number, mood: whole number } | null, ready: { score: whole number, word: string, say: string } | null, best: { from: string, to: string, say: string } | null }, goals: ({ id: string, kind: "ftp" | "kilo" | "distance" | "time" | "count" | "climb", sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", value: number, per?: "week" | "month" | "year", by?: string, now: number, share: number, say: string, expect: string | null, reached: string | null })[], next: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number } | null, race: { id: string, name: string, day: string, days: whole number } | null, stopped: { connection: string, name: string }[], waiting: whole number, pace: { road?: number, offroad?: number }, suggest: { what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, say: string } | null, count: whole number, first: string | null, room: { used: number, limit: number } }`
+- Ask’s tool: `read_fitness`
+
+### PATCH /v2/fitness
+
+Change what the plan works from. `fitness.set`
+
+- Who: signed in
+- Sent in the body: `{ version: whole number, settings: { days?: whole number[], at?: (string | null)[], run?: boolean, swim?: boolean, aim?: "balanced" | "endurance" | "threshold" | "topend", mode?: "build" | "hold", level?: "none" | "some" | "regular" | "lots", plan?: { is: "rhythm", since: string } | { is: "programme", id: "sportive" | "ftp" | "base" | "10k" | "tri", from: string } | { is: "none" }, nights?: "auto" | "garmin" | "apple-health" | "you", strava?: boolean, remind?: string | null, examples?: boolean, maps?: "now" | "ask", ask?: boolean } }`
+- Answer: `{ home: "here" | "moving" | "older", settings: { days: whole number[], at: (string | null)[], run: boolean, swim: boolean, aim: "balanced" | "endurance" | "threshold" | "topend", mode: "build" | "hold", level: "none" | "some" | "regular" | "lots", plan: { is: "rhythm", since: string } | { is: "programme", id: "sportive" | "ftp" | "base" | "10k" | "tri", from: string } | { is: "none" }, nights: "auto" | "garmin" | "apple-health" | "you", strava: boolean, remind: string | null, examples: boolean, maps: "now" | "ask", ask: boolean }, version: whole number, numbers: { ftp?: { value: number, since: string, how: "you" | "seen" | "older" }, heart?: { value: number, since: string, how: "you" | "seen" | "older" }, max?: { value: number, since: string, how: "you" | "seen" | "older" }, rest?: { value: number, since: string, how: "you" | "seen" | "older" }, weight?: { value: number, since: string, how: "you" | "seen" | "older" }, height?: { value: number, since: string, how: "you" | "seen" | "older" }, run?: { value: number, since: string, how: "you" | "seen" | "older" }, swim?: { value: number, since: string, how: "you" | "seen" | "older" } }, zones: { power: whole number[] | null, heart: whole number[] | null, run: whole number[] | null }, form: { fitness: whole number, fatigue: whole number, form: whole number, on: string, before: whole number, said: whole number, of: whole number, guessed: whole number } | null, today: { day: string, session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number } | null, done: string[], night: { day: string, source: string, hrv?: number, low?: number, high?: number, rest?: whole number, minutes?: whole number, score?: whole number } | null, check: { sleep: whole number, legs: whole number, mood: whole number } | null, ready: { score: whole number, word: string, say: string } | null, best: { from: string, to: string, say: string } | null }, goals: ({ id: string, kind: "ftp" | "kilo" | "distance" | "time" | "count" | "climb", sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", value: number, per?: "week" | "month" | "year", by?: string, now: number, share: number, say: string, expect: string | null, reached: string | null })[], next: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number } | null, race: { id: string, name: string, day: string, days: whole number } | null, stopped: { connection: string, name: string }[], waiting: whole number, pace: { road?: number, offroad?: number }, suggest: { what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, say: string } | null, count: whole number, first: string | null, room: { used: number, limit: number } }`
+
 ### GET /v2/fitness/week
 
 The training week: planned and done. `fitness.week`
 
 - Who: signed in, or `rides:read`
 - Sent in the query: `{ from: string }`
-- Answer: `{ from: string, plan: { name: string, week?: whole number, of?: whole number } | null, days: { date: string, planned: Item[], done: Item[] }[], totals: { minutes: number, distance: number, climb: number, load: number }, weeks: { from: string, minutes: number, distance: number, climb: number, load: number, count: whole number }[], form: { fitness: whole number, fatigue: whole number, form: whole number, on: string, before: whole number, said: whole number, of: whole number } | null }`
+- Answer: `{ from: string, plan: { name: string, week?: whole number, of?: whole number } | null, days: ({ date: string, planned: Item[], done: Item[], sessions: ({ id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number })[] })[], totals: { minutes: number, distance: number, climb: number, load: number }, weeks: { from: string, minutes: number, distance: number, climb: number, load: number, count: whole number }[], form: { fitness: whole number, fatigue: whole number, form: whole number, on: string, before: whole number, said: whole number, of: whole number, guessed: whole number } | null }`
 - Ask’s tool: `read_training_week`
 
 ### POST /v2/fitness/sessions/{id}/move
@@ -941,6 +972,580 @@ Move a session to another time or day. `fitness.move`
 - Sent in the address: `{ id: string }`
 - Sent in the body: `{ starts: string }`
 - Answer: `{ item: Item, journal: string }`
+
+### GET /v2/fitness/activities
+
+Everything you’ve done. `fitness.activities`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ q?: string, sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", from?: string, to?: string, gear?: string, sort?: "day" | "distance" | "load" | "climb" | "power", cursor?: string, limit?: whole number }`
+- Answer: `{ activities: ({ id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean })[], next: string | null, count: whole number }`
+- Ask’s tool: `list_activities`
+
+### GET /v2/fitness/activities/{id}
+
+One activity, whole. `fitness.activity`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] }`
+- Ask’s tool: `read_activity`
+
+### GET /v2/fitness/activities/{id}/streams
+
+Its samples, packed (gzip): the app unpacks them itself. `fitness.streams`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ points?: whole number }`
+- Answer: bytes
+
+### GET /v2/fitness/activities/{id}/file
+
+Its recording, to keep. `fitness.file`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ as?: "original" | "fit" | "gpx" | "tcx" }`
+- Answer: bytes
+
+### POST /v2/fitness/files
+
+Add a recording, or a zip of up to 50. With an `id` it’s one ride however often it’s sent. `fitness.add`
+
+- Who: signed in, or `rides:write`. At most 300 a minute
+- Sent in the query: `{ name: string, id?: string, title?: string, sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", indoor?: "0" | "1", gear?: string, session?: string, route?: string, by?: "file" | "recorder" | "astra", course?: string, ridden?: number }`
+- Sent: bytes
+- Answer: `{ added: string[], already: string[], unread: { name: string, say: string }[], kept: { id: string, size: whole number, sha256: string } | null }`
+
+### PATCH /v2/fitness/activities/{id}
+
+Rename it, or say how it was. `fitness.change`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ version: whole number, title?: string, sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", indoor?: boolean, notes?: string, effort?: whole number | null, gear?: string | null, session?: string | null }`
+- Answer: `{ activity: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] }, journal: string }`
+
+### POST /v2/fitness/activities/{id}/join
+
+These two are the same one. `fitness.join`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ other: string }`
+- Answer: `{ activity: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] } }`
+
+### POST /v2/fitness/activities/{id}/part
+
+What came from there is another one. `fitness.part`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ source: string, ref: string }`
+- Answer: `{ activity: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] }, other: string }`
+
+### POST /v2/fitness/activities/{id}/send
+
+Send it to another service. `fitness.send`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ to: "strava" }`
+- Answer: `{ state: "waiting" | "sending" | "sent" | "had" | "failed", say: string }`
+
+### GET /v2/fitness/progress
+
+How it’s going, over up to three years. `fitness.progress`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other" | "all", from: string, to: string }`
+- Answer: `{ days: { day: string, load: number, fitness: number, fatigue: number, form: number }[], ahead: { day: string, load: number, fitness: number, fatigue: number, form: number }[], weeks: { from: string, minutes: number, distance: number, climb: number, load: number, count: whole number, power?: whole number[], heart?: whole number[] }[], curve: { at: whole number, value: number, id: string, day: string }[], before: { at: whole number, value: number, id: string, day: string }[], model: { critical: number, reserve: number, peak: number } | null, efficiency: { day: string, value: number }[], numbers: ({ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string, value: number, how: "you" | "seen" | "older" })[], says: { tone: string, title: string, body: string }[] }`
+
+### GET /v2/fitness/records
+
+Your bests. `fitness.records`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", since?: "90" | "all" | "year" }`
+- Answer: `{ bests: { kind: string, at: number, name: string, value: number, id: string, day: string, before?: number }[], longest: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean } | null, highest: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean } | null, hardest: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean } | null, years: whole number[], weeks: whole number, rider: { name: string, says: string, scores: { [name]: number } } | null }`
+
+### GET /v2/fitness/years/{year}
+
+A year of it. `fitness.year`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ year: whole number }`
+- Answer: `{ year: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null, sofar: boolean, lastYear: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null }`
+
+### GET /v2/fitness/nights
+
+How you’ve slept. `fitness.nights`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ from: string, to: string }`
+- Answer: `{ nights: { day: string, source: string, hrv?: number, low?: number, high?: number, rest?: whole number, minutes?: whole number, score?: whole number }[], usual: { hrv?: anything[], rest?: anything[] } }`
+
+### PUT /v2/fitness/nights/{day}
+
+Write in a night yourself, or take it out. `fitness.night`
+
+- Who: signed in, or `health:write`
+- Sent in the address: `{ day: string }`
+- Sent in the body: `{ hrv?: number, rest?: whole number, minutes?: whole number } | null`
+- Answer: `{ night: { day: string, source: string, hrv?: number, low?: number, high?: number, rest?: whole number, minutes?: whole number, score?: whole number } | null }`
+
+### PUT /v2/fitness/checks/{day}
+
+How you feel that day. `fitness.check`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ day: string }`
+- Sent in the body: `{ sleep: whole number, legs: whole number, mood: whole number } | null`
+- Answer: `{ ready: { score: whole number, word: string, say: string } | null, changed: string | null }`
+
+### GET /v2/fitness/numbers
+
+Your numbers, and what they were. `fitness.numbers`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ entries: ({ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string, value: number, how: "you" | "seen" | "older" })[], zones: { power: whole number[] | null, heart: whole number[] | null, run: whole number[] | null }, suggest: { what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, say: string } | null }`
+
+### PUT /v2/fitness/numbers/{what}/{day}
+
+A number, from a day on. What was done since is worked out again. `fitness.number.set`
+
+- Who: signed in
+- Sent in the address: `{ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string }`
+- Sent in the body: `{ value: number | null }`
+- Answer: `{ entries: ({ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string, value: number, how: "you" | "seen" | "older" })[], zones: { power: whole number[] | null, heart: whole number[] | null, run: whole number[] | null }, suggest: { what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", value: number, say: string } | null, redone: whole number }`
+
+### GET /v2/fitness/plan
+
+Your training plan, for up to 120 days. `plan.get`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ from: string, to: string }`
+- Answer: `{ sessions: ({ id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number })[], weeks: ({ from: string, phase: "base" | "build" | "race" | "taper" | "easier" | null })[], changed: { at: string, say: string }[] }`
+
+### POST /v2/fitness/plan/preview
+
+What the plan would be, changing nothing. `plan.preview`
+
+- Who: signed in. At most 60 a minute
+- Sent in the body: `{ settings: { days?: whole number[], at?: (string | null)[], run?: boolean, swim?: boolean, aim?: "balanced" | "endurance" | "threshold" | "topend", mode?: "build" | "hold", level?: "none" | "some" | "regular" | "lots", plan?: { is: "rhythm", since: string } | { is: "programme", id: "sportive" | "ftp" | "base" | "10k" | "tri", from: string } | { is: "none" }, nights?: "auto" | "garmin" | "apple-health" | "you", strava?: boolean, remind?: string | null, examples?: boolean, maps?: "now" | "ask", ask?: boolean } }`
+- Answer: `{ sessions: ({ id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number })[], weeks: ({ from: string, minutes: number, load: number, phase: string | null })[], say: string }`
+
+### GET /v2/fitness/sessions/{id}
+
+One session: what to do, and why. `session.get`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number }, best: { from: string, to: string, say: string } | null, instead: ({ workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, say: string })[] }`
+
+### POST /v2/fitness/sessions
+
+Put a session in. `session.add`
+
+- Who: signed in, or `rides:write`
+- Sent in the body: `{ id?: string, day: string, starts?: string, workout: string | { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] } }`
+- Answer: `{ session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number }, journal: string }`
+
+### PATCH /v2/fitness/sessions/{id}
+
+Another workout, day or time; or let the plan choose. `session.change`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ version: whole number, workout?: string | { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, day?: string, starts?: string | null, free?: true }`
+- Answer: `{ session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number }, journal: string }`
+
+### PUT /v2/fitness/sessions/{id}/went
+
+How it went. `session.went`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[], revision: whole number, activity?: string | null }`
+- Answer: `{ session: { id: string, version: whole number, day: string, starts: string | null, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }, is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, why: string, eased: { was: string, say: string } | null, held: boolean, by: "plan" | "you" | "rule", state: "planned" | "done" | "reduced" | "skipped" | "missed", activity: string | null, went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number }, next: string | null }`
+
+### GET /v2/fitness/workouts
+
+Workouts: the library, and your own. `workouts.list`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", q?: string }`
+- Answer: `{ workouts: ({ id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[], is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, mine: boolean })[] }`
+
+### GET /v2/fitness/workouts/{id}
+
+One workout. `workouts.get`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[], is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, mine: boolean } }`
+
+### PUT /v2/fitness/workouts/{id}
+
+Keep a workout of your own. `workouts.set`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] }`
+- Answer: `{ workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[], is: { minutes: whole number, load: whole number, intensity: number, hard: boolean }, mine: boolean } }`
+
+### DELETE /v2/fitness/workouts/{id}
+
+Remove one of your own. `workouts.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/fitness/workouts/read
+
+Read a workout file. Nothing’s kept until you keep it. `workouts.read`
+
+- Who: signed in
+- Sent in the query: `{ name: string }`
+- Sent: bytes
+- Answer: `{ workout: { id: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", kind: string, name: string, about: string, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string } | { repeat: whole number, steps: ({ kind: "warmup" | "work" | "steady" | "rest" | "cooldown" | "free", secs?: whole number, metres?: number, from: number, to?: number, cad?: anything[], name?: string, note?: string })[] })[] } }`
+
+### GET /v2/fitness/workouts/{id}/file
+
+A workout, or a session, as a file for a bike computer or a trainer. `workouts.file`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ as: "fit" | "zwo" | "erg" | "mrc" }`
+- Answer: bytes
+
+### PUT /v2/fitness/goals/{id}
+
+Set a goal, or change it. `goals.set`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ kind: "ftp" | "kilo" | "distance" | "time" | "count" | "climb", sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", value: number, per?: "week" | "month" | "year", by?: string }`
+- Answer: `{ goal: { id: string, kind: "ftp" | "kilo" | "distance" | "time" | "count" | "climb", sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", value: number, per?: "week" | "month" | "year", by?: string, now: number, share: number, say: string, expect: string | null, reached: string | null } }`
+
+### DELETE /v2/fitness/goals/{id}
+
+Let a goal go. `goals.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/fitness/races
+
+Your races, and how they went. `races.list`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ races: ({ id: string, revision: whole number, item: string | null, name: string, kind: "sportive" | "race" | "tt" | "run" | "tri" | "other", day: string, starts?: string, target?: whole number, route?: string, bike?: string, plan?: anything, result?: { seconds: whole number, activity?: string } })[] }`
+
+### GET /v2/fitness/races/{id}
+
+One race. `races.get`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ race: { id: string, revision: whole number, item: string | null, name: string, kind: "sportive" | "race" | "tt" | "run" | "tri" | "other", day: string, starts?: string, target?: whole number, route?: string, bike?: string, plan?: anything, result?: { seconds: whole number, activity?: string } } }`
+
+### PUT /v2/fitness/races/{id}
+
+Add a race, or change it. `races.set`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ revision: whole number, name: string, kind: "sportive" | "race" | "tt" | "run" | "tri" | "other", day: string, starts?: string, target?: whole number, route?: string, bike?: string, plan?: anything, result?: { seconds: whole number, activity?: string } }`
+- Answer: `{ race: { id: string, revision: whole number, item: string | null, name: string, kind: "sportive" | "race" | "tt" | "run" | "tri" | "other", day: string, starts?: string, target?: whole number, route?: string, bike?: string, plan?: anything, result?: { seconds: whole number, activity?: string } }, journal?: string }`
+
+### DELETE /v2/fitness/races/{id}
+
+Remove a race. `races.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ journal?: string }`
+
+### GET /v2/fitness/gear
+
+Your bikes and shoes, and how far they’ve been. `gear.list`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ gear: ({ id: string, kind: "bike" | "shoes" | "other", name: string, weight?: number, cda?: number, crr?: number, usual: ("ride" | "run" | "swim" | "walk" | "row" | "strength" | "other")[], began: number, look: { id: string, name: string, every: number, done: number }[], retired: string | null, distance: number, count: whole number, last: string | null, due: string[] })[] }`
+
+### PUT /v2/fitness/gear/{id}
+
+Add a bike or shoes, or change them. `gear.set`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ kind: "bike" | "shoes" | "other", name: string, weight?: number, cda?: number, crr?: number, usual?: ("ride" | "run" | "swim" | "walk" | "row" | "strength" | "other")[], began?: number, look?: { id: string, name: string, every: number, done?: number }[], retired?: string }`
+- Answer: `{ gear: { id: string, kind: "bike" | "shoes" | "other", name: string, weight?: number, cda?: number, crr?: number, usual: ("ride" | "run" | "swim" | "walk" | "row" | "strength" | "other")[], began: number, look: { id: string, name: string, every: number, done: number }[], retired: string | null, distance: number, count: whole number, last: string | null, due: string[] } }`
+
+### DELETE /v2/fitness/gear/{id}
+
+Remove a bike or shoes. What was done on them stays. `gear.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/fitness/activities/{id}/shares/{space}
+
+Share an activity with a space: never when it began, or where. `share.set`
+
+- Who: signed in
+- Sent in the address: `{ id: string, space: "me" | string }`
+- Sent in the body: `{ words?: string, shape?: boolean }`
+- Answer: `{ activity: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] } }`
+
+### DELETE /v2/fitness/activities/{id}/shares/{space}
+
+Stop sharing it there. `share.remove`
+
+- Who: signed in
+- Sent in the address: `{ id: string, space: "me" | string }`
+- Answer: `{ activity: { id: string, title: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", starts: string, day: string, minutes: whole number, distance?: number, climb?: number, load: whole number, how: "power" | "heart" | "pace" | "given" | "time", indoor: boolean, power?: whole number, heart?: whole number, effort?: whole number, gear?: string, shape?: string, from: string[], records: string[], recorded: boolean, version: whole number, notes?: string, device?: string, line?: string, sums: { kind?: "power" | "hr" | "pace", secs?: number, moving?: number, dist?: number, ascent?: number, ftp?: number, lthr?: number, runPace?: number, css?: number, avgPwr?: number, maxPwr?: number, kj?: number, np?: number, iF?: number, tss?: number, avgHr?: number, maxHr?: number, avgCad?: number, maxSpd?: number, avgSpd?: number, kcal?: number, drift?: number, late20?: number, xv?: number, efforts?: number, held?: number, effortPct?: number, effFtp?: number, effFam?: number, faded?: number, curve?: { [name]: number }, fast?: { [name]: number }, zones?: number[], hrZones?: number[], route?: number[], by?: { ftp?: number, heart?: number, max?: number, run?: number, swim?: number }, garmin?: number, astra?: { course: string, ridden: number | null } }, laps: { at: number, secs: number, metres?: number, avgPwr?: number, np?: number, avgHr?: number, avgCad?: number, ascent?: number, kind?: string }[], sources: { source: string, ref: string, said: string, page?: string, used: boolean }[], session: { id: string, name: string, state: "planned" | "done" | "reduced" | "skipped" | "missed", went: { completion: "completed" | "reduced" | "skipped", reason: "none" | "fatigue" | "traffic" | "time" | "equipment" | "other", effort: whole number, marks?: { from: whole number, to: whole number, step: whole number }[] } | null, revision: whole number, review: { metric: "power" | "pace" | null, alignment: "elapsed" | "distance" | "mixed" | null, plannedSeconds: number | null, recordedSeconds: number | null, reason: string | null, intervals: ({ index: whole number, name: string | null, kind: string, rep?: anything, plannedSeconds: number | null, plannedMetres: number | null, start: number | null, end: number | null, recordedSeconds: number | null, actual: number | null, measuredSeconds: number | null, target: { average: number } | null, status: "no-data" | "not-recorded" | "partial" | "untargeted" | "below-target" | "above-target" | "on-target" })[] } | null } | null, shares: ({ space: "me" | string, name: string, kudos: whole number, words: whole number })[], sent: { to: string, state: string, say: string } | null, alone: boolean, same: { id: string, title: string, day: string, minutes: whole number, power?: whole number, heart?: whole number, route: boolean }[], places: { kind: string, at: number, value: number, rank: whole number }[] } }`
+
+### GET /v2/fitness/outings
+
+What’s been shared with your spaces. `share.list`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ space?: "me" | string, cursor?: string, limit?: whole number }`
+- Answer: `{ outings: ({ id: string, space: "me" | string, by: { account: string, name: string }, name: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", day: string, minutes: whole number, distance?: number, climb?: number, indoor: boolean, shape?: string, words: string, kudos: { count: whole number, mine: boolean, names: string[] }, comments: whole number, mine: boolean, at: string })[], next: string | null }`
+
+### PUT /v2/spaces/{id}/outings/{item}/kudos
+
+Like it, or not. `share.kudos`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string, item: string }`
+- Sent in the body: `{ on: boolean }`
+- Answer: `{ kudos: { count: whole number, mine: boolean, names: string[] } }`
+
+### GET /v2/spaces/{id}/outings/{item}/words
+
+What’s been said of it. `share.words`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string, item: string }`
+- Answer: `{ words: { id: string, who: string, mine: boolean, text: string, at: string }[] }`
+
+### POST /v2/spaces/{id}/outings/{item}/words
+
+Say something. `share.say`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string, item: string }`
+- Sent in the body: `{ id?: string, text: string }`
+- Answer: `{ words: { id: string, who: string, mine: boolean, text: string, at: string }[] }`
+
+### DELETE /v2/spaces/{id}/outings/{item}/words/{word}
+
+Take a comment away: your own, or any on what’s yours. `share.unsay`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string, item: string, word: string }`
+- Answer: `{ words: { id: string, who: string, mine: boolean, text: string, at: string }[] }`
+
+### GET /v2/spaces/{id}/board
+
+This month, of those who’ve said yes to it. `share.board`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string }`
+- Sent in the query: `{ month: string }`
+- Answer: `{ on: boolean, every: boolean, rows: { account: string, name: string, distance: number, minutes: number, climb: number, count: whole number }[] }`
+
+### PUT /v2/spaces/{id}/board
+
+Be on the board or not, and share each new activity there by itself or not. `share.board.set`
+
+- Who: signed in
+- Sent in the address: `{ id: "me" | string }`
+- Sent in the body: `{ on: boolean, every?: boolean }`
+- Answer: `{ on: boolean, every: boolean }`
+
+### GET /v2/astra
+
+What’s yours in Astra, and where it lives. `astra.home`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ home: "older" | "moving" | "here", since: string | null, kept: ({ what: "garage" | "career", version: whole number })[], road: { version: whole number, size: whole number, hash: string } | null, times: ({ course: string, seconds: number, scope: "me" | "friends", made: string })[], events: ({ id: string, title: string, kind: "group" | "race" | "team" | "relay" | "tt" | "hill" | "crit" | "track" | "endurance" | "series" | "qualifier", course: string, starts: string, space: string | null, host: { account: string, name: string }, mine: boolean, entered: 1 | 2 | null, riders: whole number, series?: string, round?: whole number })[] }`
+
+### GET /v2/astra/kept/{what}
+
+Your garage, or your career. `astra.kept`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ what: "garage" | "career" }`
+- Answer: `{ version: whole number, body: anything }`
+
+### PUT /v2/astra/kept/{what}
+
+Keep your garage, or your career. `astra.keep`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ what: "garage" | "career" }`
+- Sent in the body: `{ version: whole number, body: anything }`
+- Answer: `{ version: whole number }`
+
+### GET /v2/astra/road
+
+Your own road (gzip). `astra.road`
+
+- Who: signed in, or `rides:read`
+- Answer: bytes
+
+### PUT /v2/astra/road
+
+Keep a road of your own, in place of any you had. `astra.road.keep`
+
+- Who: signed in, or `rides:write`. At most 10 a minute
+- Sent in the query: `{ version: whole number }`
+- Sent: bytes
+- Answer: `{ version: whole number }`
+
+### DELETE /v2/astra/road
+
+Take your own road away. `astra.road.drop`
+
+- Who: signed in, or `rides:write`
+- Sent in the query: `{ version: whole number }`
+- Answer: `{ version: whole number }`
+
+### GET /v2/astra/times/{course}
+
+The best on a course: you, and those you ride with. `astra.board`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ course: string }`
+- Sent in the query: `{ week?: "0" | "1" }`
+- Answer: `{ times: ({ account: string, name: string, me: boolean, seconds: number, made: string, scope: "me" | "friends" })[] }`
+
+### GET /v2/astra/times/{course}/{account}
+
+How someone’s best went, to ride against. `astra.ghost`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ course: string, account: string }`
+- Answer: `{ name: string, seconds: number, trace: anything[][] }`
+
+### PUT /v2/astra/times/{course}
+
+A whole run of a course. It’s kept only if it’s your fastest. `astra.time`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ course: string }`
+- Sent in the body: `{ seconds: number, trace: anything[][], scope?: "me" | "friends" }`
+- Answer: `{ best: boolean, seconds: number }`
+
+### PATCH /v2/astra/times/{course}
+
+Who may see your best on a course. `astra.time.share`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ course: string }`
+- Sent in the body: `{ scope: "me" | "friends" }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/astra/times/{course}
+
+Remove your best on a course. `astra.time.drop`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ course: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/astra/events
+
+Rides and races you can join. `astra.events`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ past?: "0" | "1" }`
+- Answer: `{ events: ({ id: string, title: string, kind: "group" | "race" | "team" | "relay" | "tt" | "hill" | "crit" | "track" | "endurance" | "series" | "qualifier", course: string, starts: string, space: string | null, host: { account: string, name: string }, mine: boolean, entered: 1 | 2 | null, riders: whole number, series?: string, round?: whole number })[], bases: ({ space: "me" | string, name: string, cafe: whole number | null, mine: boolean })[] }`
+
+### GET /v2/astra/events/{id}
+
+One ride or race, and how it stands. `astra.event`
+
+- Who: signed in, or `rides:read`
+- Sent in the address: `{ id: string }`
+- Answer: `{ event: { id: string, title: string, kind: "group" | "race" | "team" | "relay" | "tt" | "hill" | "crit" | "track" | "endurance" | "series" | "qualifier", course: string, starts: string, space: string | null, host: { account: string, name: string }, mine: boolean, entered: 1 | 2 | null, riders: whole number, series?: string, round?: whole number }, rows: ({ account: string, name: string, me: boolean, team: whole number, metres: whole number, finish: whole number | null, sensor: boolean | null, ruling: string | null, captain: boolean, grid?: whole number })[], plan: string | null, captain: boolean, slot?: "first" | "waiting" | "second" | "full", rounds?: ({ id: string, title: string, kind: "group" | "race" | "team" | "relay" | "tt" | "hill" | "crit" | "track" | "endurance" | "series" | "qualifier", course: string, starts: string, space: string | null, host: { account: string, name: string }, mine: boolean, entered: 1 | 2 | null, riders: whole number, series?: string, round?: whole number })[], table?: { account: string, name: string, me: boolean, team: whole number, rank: whole number, points: whole number, wins: whole number, starts: whole number, division: string, change: whole number, qualifying?: whole number }[] }`
+
+### POST /v2/astra/events
+
+Arrange a ride or a race. `astra.event.make`
+
+- Who: signed in, not a guest, or `rides:write`. At most 10 a minute
+- Sent in the body: `{ title: string, kind: "group" | "race" | "team" | "relay" | "tt" | "hill" | "crit" | "track" | "endurance" | "series", course: string, starts: string, space?: "me" | string, people?: string[] }`
+- Answer: `{ id: string }`
+
+### PUT /v2/astra/events/{id}/me
+
+Join it. `astra.event.enter`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ team: 1 | 2 }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/astra/events/{id}/me
+
+Leave it. `astra.event.leave`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/astra/events/{id}
+
+Cancel one you arranged. Those riding are told. `astra.event.cancel`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/astra/events/{id}/rulings/{account}
+
+Say that a finish doesn’t count, and why; or that it does. `astra.event.rule`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string, account: string }`
+- Sent in the body: `{ reason: "course" | "assistance" | "equipment" | null }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/astra/events/{id}/captains/{team}
+
+Choose a team’s captain. `astra.event.captain`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string, team: whole number }`
+- Sent in the body: `{ account: string | null }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/astra/events/{id}/plan
+
+Your team’s plan, if you’re its captain. `astra.event.plan`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ plan: string | null }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/astra/bases/{space}
+
+The café a space meets at. `astra.base`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ space: "me" | string }`
+- Sent in the body: `{ cafe: whole number | null }`
+- Answer: `{ ok: true }`
 
 ### GET /v2/money
 
@@ -1069,6 +1674,52 @@ Choose your InFlite address. `mail.claim`
 - Answer: `{ address: string }`
 
 ## Live notes, connections, notifications and webhooks
+
+### GET /v2/astra/riding
+
+Who’s riding now, of those you ride with. `astra.riding`
+
+- Who: signed in, or `rides:read`. At most 30 a minute
+- Answer: `{ riders: { account: string, name: string, place: string, watch: boolean }[], mine: "riding" | null }`
+
+### GET /v2/astra/world
+
+The road, with those on it (a WebSocket). `astra.world`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ event?: string }`
+- Answer: bytes
+
+### GET /v2/astra/pair
+
+Your phone and your ride, together (a WebSocket). `astra.pair`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ as: "ride" | "phone" }`
+- Answer: bytes
+
+### GET /v2/astra/next
+
+The route waiting for your next ride. `astra.next`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ next: { id: string, route: string, dir: whole number, until: string } | null }`
+
+### PUT /v2/astra/next
+
+Send a route to your next ride. `astra.next.send`
+
+- Who: signed in, or `rides:write`
+- Sent in the body: `{ route: string, dir: 1 | -1, replaces?: string }`
+- Answer: `{ next: { id: string, route: string, dir: whole number, until: string } | null }`
+
+### DELETE /v2/astra/next/{id}
+
+Take it: only one screen gets it. `astra.next.take`
+
+- Who: signed in, or `rides:write`
+- Sent in the address: `{ id: string }`
+- Answer: `{ route: string, dir: whole number }`
 
 ### GET /v2/live
 
@@ -1286,11 +1937,19 @@ Let it go. `owner.drop`
 
 ### POST /v2/routes
 
-Plan a ride. `routes.plan`
+Plan one ride. (InFlite’s own app asks routes.find instead.). `routes.plan`
 
-- Who: signed in, or `rides:read`. At most 30 a minute
+- Who: signed in, or `rides:read`. At most 10 a minute
 - Sent in the body: `{ points: { lat: number, lon: number }[], loop?: number, by?: "road" | "gravel" | "quiet" }`
 - Answer: `{ distance: number, climb: number, minutes: number, line: anything[][], heights: number[], credit: string }`
+
+### POST /v2/routes/find
+
+Find ways to ride: through places, or a loop. `routes.find`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ points: { lat: number, lon: number }[], loop?: whole number, by?: "road" | "quiet" | "gravel" | "mtb", rough?: boolean, again?: whole number }`
+- Answer: `{ ways: { name?: string, distance: whole number, climb: whole number, line: string, heights: number[], through: whole number[], off: whole number[], ground: anything[][], busy: anything[][], turns?: anything[][] }[], credit: string }`
 
 ## The front door itself
 
@@ -1332,6 +1991,14 @@ Never served by the front door: only services bound to each other can call these
 | `identity.gone` | identity | Accounts for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
+| `fitness.wanted` | core | Recordings to fetch from a service, and ones to send it |
+| `fitness.ingest` | core | A recording a connector fetched. Twice does it once |
+| `fitness.passed` | core | How fetching or sending one went |
+| `fitness.out` | core | One recording, for sending |
+| `fitness.nights.apply` | core | Nights a connector read |
+| `fitness.tick` | core | What’s due: the night’s plan, a reminder, sums to do again |
+| `astra.company` | core | Who this person rides with, and the race they’re in |
+| `astra.progress` | core | How far each has got. It only ever goes forward, so twice or late changes nothing |
 | `item.apply` | core | What a connector read: added, changed or gone |
 | `outbox.take` | core | Changes made here that a connector should make at its source |
 | `outbox.done` | core | How that went |
@@ -1349,6 +2016,7 @@ Never served by the front door: only services bound to each other can call these
 | `day.alerts` | core | Reminders due between two times |
 | `day.riding` | core | Whether they’re out on a ride now, and when at the latest that ends |
 | `weather.notices` | core | Rain on its way and new warnings, for the places they chose |
+| `core.stands` | core | Of these people, whose things live here now, part by part. Whoever isn’t in the answer is still there |
 | `core.health` | core | How core is |
 | `spaces.accounts` | core | Who’s in a space |
 | `spaces.enter` | core | An invitation accepted |
@@ -1382,7 +2050,7 @@ Never served by the front door: only services bound to each other can call these
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string } | null, moments: Moment[] }`
 - **Entry**: `{ id: string, at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who: string, why?: string, say: string, item?: string, space: "me" | string, plan?: string, undo: "can" | "done" | "cannot", reason?: string }`
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`
-- **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
+- **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
@@ -1390,7 +2058,7 @@ Never served by the front door: only services bound to each other can call these
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, actions: Action[], past: boolean }`
-- **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
+- **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule" }`
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`

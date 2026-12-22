@@ -4,7 +4,7 @@ import type { LiveNote, Touched } from '@inflite/contract';
 import { marks, chunks } from '@inflite/server';
 import { asking, broke, inside, system, type Env, type Job, type Tell } from './types.ts';
 
-const KINDS = ['items', 'mail', 'connections', 'account', 'chat', 'photos'];
+const KINDS = ['items', 'mail', 'connections', 'account', 'chat', 'photos', 'fitness', 'astra'];
 export async function enqueue(env: Env, jobs: { body: Job; delaySeconds?: number }[]) { for (const part of chunks(jobs, 50)) await env.JOBS.sendBatch(part); }
 /** What each account's streams should say. Who is in a space is asked every time: someone just removed hears nothing. */
 export async function notesFor(env: Env, touched: Touched[]): Promise<Map<string, LiveNote[]>> {

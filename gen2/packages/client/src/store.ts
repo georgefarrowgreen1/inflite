@@ -214,7 +214,8 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list' };
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list',
+    fitness: (n) => /^(fitness|session|workouts|goals|races|gear|share)\./.test(n) || n === 'plan.get', astra: (n) => n.startsWith('astra.') };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */
   function changed(kind: Kind) {

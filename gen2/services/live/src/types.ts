@@ -10,11 +10,15 @@ export type Job = FoundJob | SendJob
   | { do: 'hooks'; account: string; received?: string[] }
   | { do: 'deliver'; hook: string; id: string; body: string; tries: number }
   | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string };
+/** Objects of ours that are only ever asked by fetch: one for each name. */
+export interface Rooms { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): { fetch(r: Request): Promise<Response> } }
 export interface Env extends Gen1Env {
   DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string;
   /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   /** what may move here from the first generation, and for whom: see ./moving.ts */ MOVES?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding;
+  /** where people ride together, and where someone's phone meets their ride (./astra.ts). Not there until the release that makes them */
+  WORLD?: Rooms; PAIR?: Rooms;
   ACCOUNT: { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): AccountStub };
   JOBS: { send(job: Job, o?: { delaySeconds?: number }): Promise<unknown>; sendBatch(all: { body: Job; delaySeconds?: number }[]): Promise<unknown> };
 }

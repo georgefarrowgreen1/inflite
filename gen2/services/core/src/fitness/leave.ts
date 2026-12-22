@@ -1,0 +1,35 @@
+// What Fitness holds that has to go: an activity that's been in the Bin its thirty days, or everything of someone who has
+// left. And all of it handed over, for anyone who asks.
+import type { Env } from '../env.ts';
+
+/** What to delete from the store, and what to do in the same batch as the rest. */
+export interface Going { keys: string[]; also: D1PreparedStatement[] }
+const MINE = ['fit_kudos', 'fit_words', 'fit_shares', 'fit_boards', 'fit_sends', 'fit_bests', 'fit_sources', 'fit_activities', 'fit_sessions', 'fit_workouts', 'fit_goals', 'fit_races', 'fit_gear', 'fit_nights', 'fit_checks', 'fit_numbers', 'fit_people'];
+/** Lets go of these activities for good. Where each came from is all that's kept, with nothing of what it said, so that no service brings back a ride thrown away here. */
+export async function letGoOf(env: Env, items: string[]): Promise<Going> {
+  if (!items.length) return { keys: [], also: [] }; const db = env.DB, ids = JSON.stringify(items), of = 'IN (SELECT value FROM json_each(?1))';
+  const { results } = await db.prepare(`SELECT file AS key FROM fit_activities WHERE item ${of} AND file IS NOT NULL UNION SELECT streams FROM fit_activities WHERE item ${of} AND streams IS NOT NULL UNION SELECT key FROM fit_sources WHERE item ${of} AND key IS NOT NULL`).bind(ids).all<{ key: string }>();
+  return { keys: results.map((r) => r.key), also: [
+    db.prepare(`UPDATE fit_sources SET said = '{}', mark = NULL, file = 'passed', tries = 0, due = NULL, key = NULL, kind = NULL, size = 0, sha = NULL WHERE item ${of}`).bind(ids),
+    ...['fit_shares', 'fit_sends', 'fit_bests', 'fit_activities'].map((t) => db.prepare(`DELETE FROM ${t} WHERE item ${of}`).bind(ids)),
+    // (what each was before it was joined to another goes too. What it did for a session stays the session's: done is done)
+    db.prepare(`DELETE FROM carried WHERE area = 'fitness' AND kind = 'twin' AND item ${of}`).bind(ids), db.prepare(`UPDATE fit_sessions SET activity = NULL WHERE activity ${of}`).bind(ids),
+  ] };
+}
+/** Everything of someone's. Others' kudos and words on what they shared go with it. */
+export async function fitnessGone(env: Env, me: string): Promise<Going> {
+  const db = env.DB, { results } = await db.prepare('SELECT file AS key FROM fit_activities WHERE account = ?1 AND file IS NOT NULL UNION SELECT streams FROM fit_activities WHERE account = ?1 AND streams IS NOT NULL UNION SELECT key FROM fit_sources WHERE account = ?1 AND key IS NOT NULL').bind(me).all<{ key: string }>();
+  return { keys: results.map((r) => r.key), also: MINE.map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)) };
+}
+type All = <T>(sql: string) => Promise<T[]>; type Out = Record<string, unknown>;
+/** A row as someone would want to read it: its JSON opened, and nothing only InFlite has a use for. */
+const opened = (rows: Out[], ...json: string[]) => rows.map(({ account: _, ...r }) => ({ ...r, ...Object.fromEntries(json.map((k) => [k, typeof r[k] === 'string' ? JSON.parse(r[k] as string) as unknown : null])) }));
+export async function fitnessOut(all: All) {
+  // (what they've thrown away isn't in it, as nothing else in the Bin is)
+  const of = (sql: string, and = '') => all<Out>(`${sql} WHERE account = ?1${and}`), [people, numbers, activities, sources, nights, checks, sessions, workouts, goals, races, gear, shares, words] = await Promise.all([of('SELECT account, data FROM fit_people'), of('SELECT what, day, value, how FROM fit_numbers'),
+    of('SELECT item, start, day, sport, indoor, seconds, metres, climb, load, how, sums, laps, line, device, effort, gear, session, name, kind, size, sha, was FROM fit_activities', ' AND item IN (SELECT id FROM items WHERE deleted IS NULL)'), of('SELECT item, source, ref, said, gone, at FROM fit_sources'), of('SELECT day, source, hrv, hrv_low, hrv_high, rest, minutes, score FROM fit_nights'), of('SELECT day, sleep, legs, mood FROM fit_checks'),
+    of('SELECT id, day, sport, workout, why, eased, by, held, state, given, activity, went FROM fit_sessions'), of('SELECT id, name, sport, workout, made, updated FROM fit_workouts', ' AND gone IS NULL'), of('SELECT id, kind, sport, value, per, by, made, reached FROM fit_goals'), of('SELECT id, item, name, kind, day, data FROM fit_races', ' AND gone IS NULL'), of('SELECT id, kind, name, data, since, retired FROM fit_gear'),
+    of('SELECT item, space, words, shown, day, at FROM fit_shares'), of('SELECT item, space, text, at FROM fit_words')]);
+  const from = new Map<unknown, Out[]>(); for (const s of opened(sources, 'said')) { const l = from.get(s.item); if (l) l.push(s); else from.set(s.item, [s]); }
+  return { settings: people[0] ? JSON.parse(people[0].data as string) as unknown : null, numbers, activities: opened(activities, 'sums', 'laps', 'was').map((a) => ({ ...a, sources: from.get(a.item) ?? [] })), nights, checks, sessions: opened(sessions, 'workout', 'eased', 'given', 'went'), workouts: opened(workouts, 'workout'), goals, races: opened(races, 'data'), gear: opened(gear, 'data'), shares: opened(shares, 'shown'), words };
+}

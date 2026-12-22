@@ -1,9 +1,12 @@
 // Where connectors meet the store: what one read becomes items, and what changed here waits for one to take it back.
 // A record is known by whose it is, its connector and its ref. What a person changed here stands until it's been pushed;
 // something removed here never comes back by itself; and reading the same thing twice writes nothing.
-import { Refused, data as shapes, prefixOf, type Found, type ItemType } from '@inflite/contract';
+import { Detail, Refused, data as shapes, prefixOf, type Found, type ItemType } from '@inflite/contract';
 import { hashText, ms, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { arrive, type Listed } from './fitness/arrive.ts';
+import { FITNESS, olderSpoke } from './fitness/home.ts';
+import { partsHere } from './homes.ts';
 import { journalled, type Entry } from './store.ts';
 import { said } from './journal.ts';
 import { suggest } from './plans.ts';
@@ -14,12 +17,12 @@ import { zoneOr } from './views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from './words.ts';
 type Core = Handlers<'core', Env>;
 /** What a connection is called where a change is told. */
-const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Money', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive' };
+const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Money', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive', strava: 'Strava', garmin: 'Garmin', wahoo: 'Wahoo' };
 export const nameOf = (connector: string) => NAMES[connector] ?? connector.charAt(0).toUpperCase() + connector.slice(1);
 /** What's remembered of a record so that the same one again is known: the source's own mark, a hash of it, and when it was last pushed. */
 interface Mark { u?: string; h?: string; p?: number }
 const markOf = (r: Row): Mark => { try { return r.mark ? JSON.parse(r.mark) as Mark : {}; } catch { return {}; } };
-const RECENT = 120e3, MANY = 10;
+const RECENT = 120e3, MANY = 10, RIDES = new Set(['strava', 'garmin', 'wahoo', 'apple-health', FITNESS]);
 
 function checked(raw: Record<string, unknown>): Found {
   const f = raw as unknown as Found, shape = Object.hasOwn(shapes, String(f.type)) ? shapes[f.type] : null;
@@ -51,6 +54,16 @@ interface Waiting { id: string; item: string; before: string | null; held: numbe
 const RULED: Partial<Record<ItemType, RuleId>> = { event: 'bookings', trip: 'bookings', money: 'bills' };
 
 async function apply(c: Ctx, b: { connector: string; items: Record<string, unknown>[]; gone: string[]; whole: boolean; batch?: string; last: boolean }): Promise<{ added: number; changed: number; removed: number }> {
+  // (once Fitness lives here, what a service says was done goes in by Fitness's own door, and the older one is only a reason to look there)
+  if (RIDES.has(b.connector) && (await partsHere(c.env.DB, c.actor.account)).has(FITNESS)) {
+    const done = b.items.map(checked).filter((f): f is Listed => f.type === 'activity'), rest = b.items.filter((f) => f.type !== 'activity');
+    if (b.connector === FITNESS) { if (b.items.length || b.gone.length) await olderSpoke(c); return { added: 0, changed: 0, removed: 0 }; }
+    const r = done.length || b.gone.length ? await arrive(c, done.map((f) => ({ source: b.connector, ref: f.ref, listed: { ...f, detail: Detail.safeParse(f.detail).data } })), { gone: b.gone.map((ref) => ({ source: b.connector, ref })) }) : { added: 0, changed: 0, removed: 0 }, o = rest.length ? await stored(c, { ...b, items: rest, gone: [] }) : { added: 0, changed: 0, removed: 0 };
+    return { added: r.added + o.added, changed: r.changed + o.changed, removed: r.removed + o.removed };
+  }
+  return stored(c, b);
+}
+async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof apply> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map(checked).map((f) => [f.ref, f])).values()], who = nameOf(b.connector);
   const list = (v: unknown) => JSON.stringify(v), marks = new Map<string, string>(await Promise.all(all.map(async (f) => [f.ref, await hashText(list(sorted(f)))] as const)));
   const modes = b.connector === 'mail' ? new Map(await Promise.all((['bookings', 'bills'] as const).map(async (r) => [r, await modeOf(db, c.actor, r)] as const))) : null;

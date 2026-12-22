@@ -19,7 +19,7 @@ export function wordsOf(type: ItemType, data: unknown): string {
   else { const d = D<'trip'>(data); all.push(d.place, d.notes, ...d.parts.flatMap((p) => [p.title, p.from, p.to, p.reference, p.notes])); }
   return all.filter(Boolean).join('\n').slice(0, 100000);
 }
-const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', strength: 'Strength', other: 'Activity' } as const;
+const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', row: 'Row', strength: 'Strength', other: 'Activity' } as const;
 export const sizeOf = (n: number) => n < 1000 ? count(n, 'byte') : n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`;
 const dots = (...s: (string | false | undefined | null)[]) => s.filter(Boolean).join(' · ');
 /** "62 km, 890 m climbing" */

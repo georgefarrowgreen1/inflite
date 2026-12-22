@@ -4,8 +4,10 @@
 // and nothing here does anything.
 import type { Actor, AnswerOf, MoveId } from '@inflite/contract';
 import { notYet, type Handlers } from '@inflite/server';
+import { astra } from './moves/astra.ts';
 import { diary } from './moves/diary.ts';
 import { files } from './moves/files.ts';
+import { fitness } from './moves/fitness.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import type { Deps, Env } from './types.ts';
@@ -19,7 +21,7 @@ export interface Hands { env: Env; d: Deps; account: string }
 export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note' | 'was'>> & { again: number | null };
 /** One area's own steps. Each may be stopped anywhere, and may be done twice. */
 export interface Mover { /** in the order they move */ parts: readonly { id: string; name: string }[]; go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went> }
-export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather };
+export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, fitness, astra };
 
 /** Whom an area may move for. Null: nobody. */
 export function allows(env: Pick<Env, 'MOVES'>, area: MoveId): 'owner' | 'ask' | 'all' | null {

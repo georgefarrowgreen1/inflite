@@ -6,9 +6,9 @@ import type { Found } from './connector.ts';
 /** What the front door hands a service. Everything in it has been checked against the contract. */
 export interface Call<N extends RouteName = RouteName> { route: N; actor: Actor | null; params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N>; request: string; key?: string; origin: string; agent?: string; place?: string; raw?: ReadableStream<Uint8Array> | null; /** raw routes: the few of the request's that matter. signin.gen1: `gen1`, the first generation's own sign-in cookie */ headers?: Record<string, string> }
 /** Which spaces changed, so that the front door can tell the live stream. 'me' is spelt acc_…: an account's private space. */
-export interface Touched { space: string; seq?: number; kind?: 'items' | 'mail' | 'connections' | 'account' | 'chat' | 'photos' }
-/** Something to say to someone's devices. `kind` is what it is; when it may come is live's to say (services/live/src/notices.ts), never its sender's. `urgent`: at any hour. `until`: not worth saying after this. */
-export interface Telling { account: string; title: string; body?: string; url: string; tag?: string; kind: NoticeKind; urgent?: true; until?: string }
+export interface Touched { space: string; seq?: number; kind?: 'items' | 'mail' | 'connections' | 'account' | 'chat' | 'photos' | 'fitness' | 'astra' }
+/** Something to say to someone's devices. `kind` is what it is; when it may come is live's to say (services/live/src/notices.ts), never its sender's. `urgent`: at any hour. `until`: not worth saying after this. `ttl`: seconds a device that can’t be reached is waited for. */
+export interface Telling { account: string; title: string; body?: string; url: string; tag?: string; kind: NoticeKind; urgent?: true; until?: string; ttl?: number }
 export type Reply<T = unknown> = { ok: true; body: T; status?: number; touched?: Touched[]; cookie?: string[]; tell?: Telling[] } | { ok: false; error: { code: ErrorCode; message: string; current?: number; field?: string; retry?: number }; cookie?: string[] };
 export interface ServiceBinding { call(c: Call): Promise<Reply>; /** answers that are bytes, and the live stream */ fetch(r: Request): Promise<Response> }
 type Spec<N extends RouteName> = Routes[N];

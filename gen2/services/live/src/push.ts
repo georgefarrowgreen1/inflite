@@ -45,7 +45,7 @@ export async function lock(sub: Pick<Sub, 'p256dh' | 'auth'>, text: Uint8Array, 
   head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = pub.length; return join(head, pub, box);
 }
 /** A note as the device gets it, never over what one message may hold: a long body is cut, not refused. (Its kind has done its work here.) */
-export function pack({ kind: _k, urgent: _u, until: _t, ...n }: Note, most = 3900): Uint8Array {
+export function pack({ kind: _k, urgent: _u, until: _t, ttl: _l, ...n }: Note, most = 3900): Uint8Array {
   let body = n.body ?? '', out = enc.encode(JSON.stringify({ ...n, body }));
   while (out.length > most && body) { body = [...body].slice(0, -40).join('').trimEnd(); out = enc.encode(JSON.stringify({ ...n, body: body && `${body}…` })); }
   return out;
@@ -63,10 +63,12 @@ export async function remember(env: Env, account: string, access: string, s: Sub
     env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND hash NOT IN (SELECT hash FROM devices WHERE account = ?1 ORDER BY made DESC LIMIT 20)').bind(account),
   ]);
 }
+/** When the service may stop trying a device it can't reach: a day after it was said, or as soon as whoever said it asked. */
+export const lapses = (n: Pick<Note, 'ttl'>, at: number) => at + Math.min(n.ttl ?? 86400, 86400) * 1000;
 export type Sent = 'sent' | 'gone' | 'refused' | { again: number };
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
-  const contact = env.ORIGIN ?? 'https://2.inflite.ai', headers: Record<string, string> = { authorization: await authorization(await vapid(env), sub.endpoint, contact, d.now()), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(0, Math.round((at + 864e5 - d.now()) / 1000))), urgency: 'high' };
+  const contact = env.ORIGIN ?? 'https://2.inflite.ai', headers: Record<string, string> = { authorization: await authorization(await vapid(env), sub.endpoint, contact, d.now()), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(0, Math.round((lapses(n, at) - d.now()) / 1000))), urgency: 'high' };
   // (a newer note with the same tag takes the place of one still waiting; the service sees only a hash, different for each device)
   if (n.tag) headers.topic = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);
   let r: Response; try { r = await reach(d, sub.endpoint, { method: 'POST', headers, body: await lock(sub, pack(n)), redirect: 'manual' }, { check: (u) => { if (!pushable(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 }); } catch { return { again: 60 }; }
