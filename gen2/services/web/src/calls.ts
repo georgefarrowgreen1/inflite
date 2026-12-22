@@ -13,8 +13,11 @@ export const say = (what: string, more: Record<string, unknown>) => console.erro
 const wrong = (e: z.ZodError) => { const p = e.issues[0]?.path ?? []; return new Refused('bad_request', undefined, p.length ? { field: p.map(String).join('.').slice(0, 100) } : {}); };
 const part = (s: z.ZodType | undefined, v: unknown, none: unknown) => { if (!s) return none; const r = s.safeParse(v); if (!r.success) throw wrong(r.error); return r.data; };
 export const checkIn = (n: RouteName, i: Input): Input => { const r = specOf(n) as Partial<RouteSpec>; return { params: part(r.params, i.params, {}), query: part(r.query, i.query, {}), body: r.raw === 'in' ? undefined : part(r.body, i.body, undefined) }; };
-/** Fills in what the contract says is there by default and drops what it doesn't mention. */
+/** What a service gives the front door alone, beside its answer: a letter to send, and a space to let someone into (./across.ts). Never passed on, nor described (./openapi.ts). */
+export const OURS = ['post', 'enter'] as const;
+/** Fills in what the contract says is there by default, and drops what it doesn't mention and what's the front door's own. */
 export function checkOut(w: World, n: RouteName, body: unknown): unknown {
+  if (body && typeof body === 'object' && !Array.isArray(body)) { body = { ...body }; for (const k of OURS) delete (body as Record<string, unknown>)[k]; }
   const r = specOf(n).output.safeParse(body); if (r.success) return r.data;
   say('answer not in the contract', { request: w.request, route: n, at: r.error.issues.slice(0, 5).map((i) => `${i.path.map(String).join('.')}: ${i.code}`) });
   if (w.env.STRICT === '1') throw new Refused('broken');

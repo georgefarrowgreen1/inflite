@@ -44,8 +44,8 @@ export function freeOf(days: View[], s: Pick<Span, 'first' | 'last'>): Free {
 }
 /** "21 to 27 December", or "28 December to 3 January 2027" */
 export const weekName = (from: string, today: string) => { const to = addDays(from, 6); return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dateName(from, today)} to ${dateName(to, today)}`; };
-/** Today's lines either side of now. What's still to do is never behind us, whatever the time. */
-export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' && !m.past); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
+/** Today's lines either side of now. What's still to do, or still on, is never behind us, whatever the time. */
+export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' ? !m.past : m.slot === 'timed' && !over(m, now)); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
 /** What's on now, or else next, from the day someone's looking at: something with a time that day or the next, or else whatever
  *  comes first. A day that isn't today begins with its first. `counts`: the lines that could be it. */
 export function nextOf(days: View[], focus: string, today: string, now: number, counts: (m: Moment) => boolean): Moment | undefined {
