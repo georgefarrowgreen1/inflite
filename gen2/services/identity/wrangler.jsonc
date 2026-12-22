@@ -11,7 +11,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "inflite2-identity", "migrations_dir": "migrations" }],
   // the first generation: only its bridge, functions/_gen2.js, asked with GEN2_KEY
   "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
-  "vars": { "RP_ID": "inflite.ai", "ORIGINS": "https://2.inflite.ai" },
+  // ORIGINS: every address of ours, where a passkey may be used. Links go to the one that asked, or to the first
+  "vars": { "RP_ID": "inflite.ai", "ORIGINS": "https://2.inflite.ai,https://inflite.ai" },
   // KEEP_KEY locks first-generation sign-ins at rest: never change it. OWNER_GEN1 is the owner's first-generation account.
   "secrets": { "required": ["GEN2_KEY", "KEEP_KEY", "OWNER_GEN1"] },
   "triggers": { "crons": ["17 3 * * *"] },
@@ -22,7 +23,7 @@
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-identity", "migrations_dir": "migrations" }],
     // (what stands in for the first generation: tools/older. GEN2_KEY is the one it was given: tools/practice.mjs says how)
     "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }],
-    "vars": { "RP_ID": "2-next.inflite.ai", "ORIGINS": "https://2-next.inflite.ai" },
+    "vars": { "RP_ID": "2-next.inflite.ai", "ORIGINS": "https://2-next.inflite.ai,https://1.2-next.inflite.ai" },
     "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] },
     "triggers": { "crons": ["17 3 * * *"] }
   } }

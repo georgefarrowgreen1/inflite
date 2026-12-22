@@ -1,6 +1,6 @@
 // What can reach an account, and ending any of it.
 import { Refused, type Scope } from '@inflite/contract';
-import { hashText, iso, newId, secret } from '@inflite/server';
+import { hashText, iso, newId, notYet, secret } from '@inflite/server';
 import { DAY, type C } from './env.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
 import { VIA } from './recover.ts';
@@ -66,6 +66,7 @@ export const access = {
     await db.batch([db.prepare('INSERT INTO apps (id, hash, account, name, scopes, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, await hashText(b.grant), a.id, name, JSON.stringify([...new Set(b.scopes)]), now), noted(db, a.id, `Let ${name} in`, c.place, now)]);
     warn(c, a.id, 'An app was let in', `${name} can now reach your account. If that wasn’t you, open this and choose This wasn’t me.`); return { access: id };
   },
+  'access.used': notYet,
 };
 /** Only once there's a passkey that signs in here by itself, or they'd be shutting themselves out. */
 async function shutOlder(c: C<'access.older'> | C<'access.end'>, shut: boolean) {

@@ -166,6 +166,32 @@ Let it in, or don’t. `signin.qr.answer`
 - Sent in the body: `{ yes: boolean, number?: string, wrap?: { id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string } }`
 - Answer: `{ ok: true }`
 
+### POST /v2/signin/code
+
+Send a code to your address, when you’ve no other way in. The answer’s the same whether or not anybody has it. `signin.code`
+
+- Who: anyone. At most 5 a minute
+- Sent in the body: `{ email: string }`
+- Answer: `{ id: string, expires: string }`
+
+### POST /v2/signin/back/{id}
+
+Back in, with the code that was sent or a link you were given. `signin.back`
+
+- Who: anyone. At most 10 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ code: string, device: string, zone: string }`
+- Answer: `{ me: Me, wraps: Wrap[], sealed: Sealed[] }`
+
+### POST /v2/signin/back/{id}/stop
+
+Stop a way in that you didn’t ask for, with the link that told you of it. `signin.stop`
+
+- Who: anyone. At most 10 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ stop: string }`
+- Answer: `{ ok: true }`
+
 ### POST /v2/signout/others
 
 Sign out everywhere else. `signout.others`
@@ -231,7 +257,7 @@ The code that was sent there. `email.confirm`
 
 - Who: signed in. At most 10 a minute
 - Sent in the body: `{ code: string }`
-- Answer: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
+- Answer: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean, oldKey?: boolean, earlier?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 
 ### DELETE /v2/me/email
 
@@ -302,7 +328,7 @@ Keep something only your devices can open: the Chat key, Ask’s memory key. `ke
 Set up the account key on an account that has none. `keys.start`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes
-- Sent in the body: `{ keys: { box: string, sign: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], sealed: Sealed[] }`
+- Sent in the body: `{ again?: true, keys: { box: string, sign: string }, wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], sealed: Sealed[] }`
 - Answer: `{ ok: true }`
 
 ### POST /v2/keys/replace
@@ -310,7 +336,22 @@ Set up the account key on an account that has none. `keys.start`
 A new account key in place of one someone else may have. Every other locked copy goes. `keys.replace`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
-- Sent in the body: `{ from: whole number, keys: { box: string, sign: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
+- Sent in the body: `{ from: whole number, over?: true, keys: { box: string, sign: string }, chat: string, others: boolean, sealed: Sealed[], wraps: ({ id: string, kind: "passkey" | "device" | "recovery" | "password" | "trusted", for: string, alg: string, salt?: string, iv?: string, box: string, epoch: whole number, proof?: string, pub?: string })[], proof: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/keys/earlier
+
+The locked copies of the account key you had before you started again, while they’re kept. `keys.earlier`
+
+- Who: signed in
+- Answer: `{ earlier: { epoch: whole number, until: string, keys: { box: string, sign: string }, wraps: Wrap[], sealed: Sealed[] } | null }`
+
+### POST /v2/keys/earlier
+
+Bring your earlier account key back beside the one you have, so that what it locked opens again. `keys.join`
+
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 5 a minute
+- Sent in the body: `{ epoch: whole number, was: Sealed, proofs: { now: string, then: string } }`
 - Answer: `{ ok: true }`
 
 ### PUT /v2/keys/wraps/{id}
@@ -470,6 +511,85 @@ Done with a report, with an answer if there is one. `report.close`
 - Sent in the body: `{ answer?: string }`
 - Answer: `{ ok: true }`
 
+### GET /v2/owner/people
+
+Everyone here, and how each would get back in. `people.all`
+
+- Who: InFlite’s owner. At most 30 a minute
+- Answer: `{ people: ({ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, state: "here" | "waiting" | "leaving", made: string, used: string | null, devices: whole number, apps: whole number, back: { passkeys: whole number, recovery: boolean, trusted: whole number, email: boolean }, bytes?: whole number, leaves?: string })[], invites: ({ id: string, by: { account: string, name: string }, name: string | null, role: "owner" | "member" | "guest", made: string, expires: string })[], log: { at: string, say: string }[] }`
+
+### PUT /v2/owner/people/{id}/role
+
+Make someone a member or a guest. `people.role`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ role: "member" | "guest" }`
+- Answer: `{ ok: true }`
+
+### POST /v2/owner/people/{id}/end
+
+Sign someone out everywhere. `people.end`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ended: whole number }`
+
+### DELETE /v2/owner/people/{id}
+
+Remove someone and everything of theirs, in fourteen days. `people.remove`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ sure: true, now?: true }`
+- Answer: `{ leaves: string | null }`
+
+### POST /v2/owner/people/{id}/keep
+
+Keep someone who was going. `people.keep`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/owner/invites/{id}
+
+Take back anyone’s invitation. `people.uninvite`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/owner/letters
+
+What the contact form has brought. `letter.list`
+
+- Who: InFlite’s owner
+- Answer: `{ letters: { id: string, name: string, email: string, words: string, at: string, read: boolean }[], flooded?: string }`
+
+### POST /v2/owner/letters/{id}/read
+
+Read it. `letter.read`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/owner/letters/{id}
+
+Remove it. `letter.remove`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/owner/first/bring
+
+Bring people across from the first InFlite, ten at a time. `first.bring`
+
+- Who: InFlite’s owner. At most 5 a minute
+- Answer: `{ brought: whole number, left: whole number, stuck: whole number }`
+
 ## The day, items, people, the library, spaces, rules and plans
 
 ### GET /v2/day
@@ -607,7 +727,7 @@ Find anything that isn’t sealed. `search`
 Begin a file of any size up to 5 GB. `file.start`
 
 - Who: signed in, not a guest, or `items:write`
-- Sent in the body: `{ name: string, size: whole number, mime: string, space?: "me" | string, folder?: string, replaces?: string }`
+- Sent in the body: `{ name: string, size: whole number, mime: string, space?: "me" | string, folder?: string, replaces?: string, from?: string }`
 - Answer: `{ upload: string, part: whole number, parts: whole number }`
 
 ### PUT /v2/files/{id}/parts/{n}
@@ -957,6 +1077,14 @@ Read a bank statement (CSV, OFX or QIF). `money.import`
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
 - Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, journal?: string }`
 
+### GET /v2/left/find
+
+Where something from the first generation is now. `left.find`
+
+- Who: signed in, not a guest. At most 60 a minute
+- Sent in the query: `{ part: "notes" | "calendar" | "people" | "reminders" | "files" | "folders" | "activities", ref: string }`
+- Answer: `{ to: string | null }`
+
 ## Mail
 
 ### GET /v2/mail/threads
@@ -1258,6 +1386,23 @@ Move it back to the older InFlite. `moves.back`
 - Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat" }`
 - Answer: `{ move: { id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] } }`
 
+### POST /v2/left
+
+Send what the first generation hadn’t sent from this device. `left.send`
+
+- Who: signed in, not a guest. At most 60 a minute
+- Sent in the body: `{ things: ({ as: "record", key: string, kind: "notes" | "calendar" | "people", id: string, version: whole number | null, value: anything, deleted: boolean } | { as: "action", key: string, make: boolean, action: string | null, version: whole number | null, body: { [name]: anything } })[] }`
+- Answer: `{ done: ({ key: string, state: "sent" | "had" | "clash" | "refused" | "later", say?: string })[] }`
+
+### PUT /v2/left/{device}
+
+How it went on this device. `left.seen`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the address: `{ device: string }`
+- Sent in the body: `{ found: whole number, sent: whole number, kept: whole number, waiting: whole number }`
+- Answer: `{ ok: true }`
+
 ### POST /v2/import
 
 Bring in a calendar (.ics) or contacts (.vcf). `import.file`
@@ -1310,6 +1455,37 @@ Let an outside app in, or don’t. `app.allow`
 - Sent in the body: `{ request: string, yes: boolean, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[] }`
 - Answer: `{ url: string }`
 
+### POST /v2/owner/people/{id}/help
+
+Make a way back in for someone who has none. They’re told at once, and can stop it. `people.help`
+
+- Who: InFlite’s owner. At most 10 a minute
+- Sent in the address: `{ id: string }`
+- Answer: `{ sent: string | null, url?: string, ready: string, expires: string, told: whole number }`
+
+### POST /v2/contact
+
+Write to whoever runs this InFlite. `contact.send`
+
+- Who: anyone. At most 3 a minute
+- Sent in the body: `{ name: string, email: string, words: string, sent?: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/owner/first
+
+What still leans on the first InFlite, asked afresh. `first.look`
+
+- Who: InFlite’s owner. At most 10 a minute
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+
+### PUT /v2/owner/first
+
+Stop using the first InFlite, or use it again. `first.join`
+
+- Who: InFlite’s owner. At most 5 a minute
+- Sent in the body: `{ to: "shut" | "on" }`
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+
 ### GET /v2/owner
 
 How InFlite is running. `owner.look`
@@ -1326,7 +1502,12 @@ Never served by the front door: only services bound to each other can call these
 | `actor.resolve` | identity | Who a cookie, a token or an app’s grant belongs to. Only the front door calls it, and never serves it |
 | `actor.of` | identity | An account acting in the background, for a connector or a rule |
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
+| `access.used` | identity | An app or a token asked for something: its name, for “What can get in”, and never what was in it |
 | `identity.export` | identity | Everything identity holds about an account |
+| `identity.join` | identity | The same, once the front door has asked everyone |
+| `identity.help` | identity | Make the way in that `people.help` was asked for |
+| `identity.older` | identity | Everyone whose things may still be in the first InFlite, and what identity itself still needs it for |
+| `letter.take` | identity | What the contact form was sent |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
 | `identity.gone` | identity | Accounts for the front door to remove everywhere |
@@ -1361,6 +1542,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.remove` | mail | Delete it all |
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
 | `mail.health` | mail | How mail is |
+| `mail.stands` | mail | Whose mail is still only in the first InFlite |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
@@ -1368,13 +1550,15 @@ Never served by the front door: only services bound to each other can call these
 | `moves.run` | live | Move every area for someone who hasn’t come to do it, and quieten nothing |
 | `trouble.note` | live | Something went wrong with InFlite itself |
 | `check.note` | live | What the front door found when it looked at the site |
+| `live.older` | live | What live still needs the first InFlite for |
+| `older.keep` | live | What was still only in the first InFlite when the front door last asked, for the tools to read |
 | `live.health` | live | How live is, and what it’s been told of the rest |
 | `live.export` | live | Everything live holds about an account |
 | `live.remove` | live | Delete it all, and sign out of connected services |
 
 ## Shapes
 
-- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, off?: boolean }`
+- **Access**: `{ id: string, kind: "device" | "app" | "token" | "connection" | "key", name: string, detail?: string, scopes?: ("day:read" | "items:read" | "items:write" | "people:read" | "mail:read" | "mail:send" | "plans:write" | "rides:read" | "rides:write" | "health:write" | "weather:read" | "money:read")[], created: string, used?: string, account?: string, here: boolean, off?: boolean, site?: string, lately?: { say: string, n: whole number }[] }`
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
@@ -1386,7 +1570,7 @@ Never served by the front door: only services bound to each other can call these
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
-- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
+- **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean, oldKey?: boolean, earlier?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, actions: Action[], past: boolean }`

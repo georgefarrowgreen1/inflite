@@ -1,6 +1,6 @@
 // Keeps the parts apart: node tools/lint-walls.mjs
 // Calls go one way (web to the rest, live to core, mail and identity, some of them to the first generation, nothing to web), only the front door has an
-// address, a part is used only by name, and staging never touches anything live.
+// address, no file lays a route of the zone's (tools/switch.mjs does), a part is used only by name, and staging never touches anything live.
 import { dirname, join } from 'node:path/posix'; import { files, jsonc, lineOf, report, uncommented } from './source.mjs';
 
 const all = ['@inflite/contract', '@inflite/server', '@inflite/server/service.ts'];
@@ -14,19 +14,23 @@ export const imports = {
   // (the rain map, moved from the first generation as it was. Only what reads one point of the radar is anyone else's: core's, by name)
   'packages/radar': [],
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
-  'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
+  // (old.ts alone is run there as well: a plain table, with nothing imported, fetched only for an old address)
+  'app': ['type @inflite/contract', '@inflite/contract/old.ts', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   'services/core': [...all, '@inflite/radar/point.ts'], 'services/mail': all, 'services/routes': all,
   'services/live': [...all, '@inflite/connectors', 'cloudflare:sockets'],
+  // (it answers strangers at old addresses, and has nothing of anyone's: only the table of where each one is now)
+  'services/doors': ['@inflite/contract', '@inflite/contract/old.ts'],
 };
 /** The services each one may be bound to: ours by name, and the first generation's by the Worker's. */
 export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'inflite-apps'], live: ['core', 'mail', 'identity', 'inflite-apps'],
   identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: ['inflite-routing'],
+  doors: ['inflite-apps', 'inflite-email', 'inflite'],
 };
 /** On staging, one Worker of ours stands in for the first generation (tools/older), bound as what it stands in for. */
-const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email' };
+const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email', APPS: 'inflite-apps', EMAIL: 'inflite-email', TODAY: 'inflite' };
 /** Outside this folder, one thing: Mail reads messages with the first generation's own readers, so that both find the same things in them. */
 const SHARED = { 'services/mail': 'email/src/' };
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
@@ -52,6 +56,8 @@ export function lintImports(sources) {
 const named = (c) => [...(c.d1_databases ?? []).flatMap((x) => [x.database_name, x.database_id]), ...(c.r2_buckets ?? []).map((x) => x.bucket_name), ...(c.kv_namespaces ?? []).map((x) => x.id), ...(c.ratelimits ?? []).map((x) => x.namespace_id),
   ...(c.queues?.producers ?? []).map((x) => x.queue), ...(c.queues?.consumers ?? []).flatMap((x) => [x.queue, x.dead_letter_queue]), ...(c.services ?? []).map((x) => x.service), ...(c.durable_objects?.bindings ?? []).map((x) => x.script_name), ...(c.routes ?? []).map((x) => x.pattern ?? x), c.name].filter(Boolean);
 const bound = (c) => [...['d1_databases', 'r2_buckets', 'kv_namespaces', 'services', 'analytics_engine_datasets'].flatMap((k) => c[k] ?? []).map((x) => x.binding), ...(c.ratelimits ?? []).map((x) => x.name), ...(c.send_email ?? []).map((x) => x.name), ...(c.queues?.producers ?? []).map((x) => x.binding), ...(c.durable_objects?.bindings ?? []).map((x) => x.name), ...Object.keys(c.vars ?? {})];
+/** A setting that's a list (`ORIGINS`, `HOSTS`): each thing in it, without what an address is said to be for. */
+const each = (v) => typeof v === 'string' ? v.split(',').map((x) => x.trim().replace(/=[a-z]+$/, '')).filter(Boolean) : [];
 const PRIVATE = /KEY|SECRET|TOKEN|PASSWORD|GEN1$/;
 
 /** Each service's wrangler.jsonc, as { web: { text, src } }: `src` is all of that service's code, to see that what it's given is what it uses. */
@@ -59,7 +65,7 @@ export function lintBindings(services) {
   const found = [], live = new Set();
   const parsed = Object.fromEntries(Object.entries(services).map(([n, s]) => [n, jsonc(s.text)]));
   for (const c of Object.values(parsed)) for (const n of named(c)) live.add(n);
-  for (const c of Object.values(parsed)) for (const v of Object.values(c.vars ?? {})) live.add(v);
+  for (const c of Object.values(parsed)) for (const v of Object.values(c.vars ?? {})) for (const x of each(v)) live.add(x);
   for (const n of Object.keys(calls)) if (!parsed[n]) found.push(`services/${n}: has no wrangler.jsonc`);
   for (const [n, c] of Object.entries(parsed)) {
     const say = (why) => found.push(`services/${n}/wrangler.jsonc: ${why}`), next = c.env?.next;
@@ -83,7 +89,7 @@ export function lintBindings(services) {
       if (services[n].src !== undefined) for (const b of bound(e)) if (!new RegExp(`\\b${b}\\b`).test(services[n].src)) say(`${where} is given ${b}, which nothing uses`);
     }
     for (const x of named(next)) if (live.has(x)) say(`staging uses ${x}, which is live`);
-    for (const [k, v] of Object.entries(next.vars ?? {})) if (/ORIGIN|DOMAIN|^RP_ID$/.test(k) && live.has(v)) say(`staging's ${k} is the live one`);
+    for (const [k, v] of Object.entries(next.vars ?? {})) if (/ORIGIN|DOMAIN|^(RP_ID|ALSO|HOME|HOSTS)$/.test(k)) for (const x of each(v)) if (live.has(x)) say(`staging's ${k} is the live one${x === v ? '' : `: ${x}`}`);
     // (an environment inherits none of these from the file's top level, so one left out would be missing only there)
     const has = new Set(bound(next)), gone = new Set((c.services ?? []).filter((s) => !s.service.startsWith('inflite2-')).map((s) => s.binding));
     for (const b of bound(c)) if (!has.has(b) && !gone.has(b)) say(`staging has no ${b}`);
@@ -91,8 +97,18 @@ export function lintBindings(services) {
   return found;
 }
 
+/** An address of a Worker's own (`custom_domain`) goes with a release, and stays put. A route of the zone's takes part of an address from whoever has it, so it's laid by hand, in order, with a way back: none may be in a file, where the next release would lay it without either. */
+export function lintRoutes(sources) {
+  const found = [];
+  for (const [name, text] of Object.entries(sources)) { const c = jsonc(text);
+    for (const [where, e] of [['live', c], ...Object.entries(c.env ?? {}).map(([k, x]) => [k === 'next' ? 'staging' : k, x])]) for (const r of [...(e.routes ?? []), ...(e.route ? [e.route] : [])])
+      if (typeof r === 'string' || r.custom_domain !== true || r.zone_name || r.zone_id || /[/*]/.test(r.pattern)) found.push(`${name}: ${where} lays ${r.pattern ?? r}, a route of the zone’s. They’re in tools/doors.mjs, and only tools/switch.mjs lays one: here, only a whole address of its own may be, with custom_domain: true`);
+  }
+  return found;
+}
+
 if (import.meta.main) {
   const sources = files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`)], /\.tsx?$/), given = {};
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
-  report('Walls', [...lintImports(sources), ...lintBindings(given)]);
+  report('Walls', [...lintImports(sources), ...lintBindings(given), ...lintRoutes(files(['services', 'tools'], /^wrangler\.jsonc?$/))]);
 }

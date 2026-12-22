@@ -43,7 +43,7 @@ export async function back(site, was, { run = wrangler, say = console.log, only 
 export async function release(site, { run = wrangler, say = console.log, ready = look, check = settled, version = built, keep = () => {}, note } = {}) {
   const todo = steps(site, note), missing = (await ready(site)).filter((f) => f.kind === 'release'); if (missing.length) { say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return false; }
   const was = await running(site, run), worked = !await check(site, {}, { tries: 3 }); keep(was);
-  // (all six are built before anything's touched, so one that can't be stops it here)
+  // (all of them are built before anything's touched, so one that can't be stops it here)
   for (const [what, s, args] of todo.build) { say(what); const r = await run(site, s, args); if (!r.ok) { say(`${last(r)}\nNothing was changed.`); return false; } }
   for (const [what, s, args] of todo.add) { say(what); const r = await run(site, s, args, { show: true }); if (!r.ok) { say(`That didn’t work, so nothing was sent. What the databases were already given stays: the version that’s running works with it.`); return false; } }
   const sent = [], undo = async (why) => {

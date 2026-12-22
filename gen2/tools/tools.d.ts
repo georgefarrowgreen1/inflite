@@ -1,6 +1,6 @@
 // What tests use of the tools, which are plain JavaScript so that node runs them as they are.
 declare module '*/lint-design.mjs' { export function lint(files: Record<string, string>): string[] }
-declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
+declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[]; export function lintRoutes(files: Record<string, string>): string[] }
 declare module '*/docs.mjs' { export function docs(): Record<string, string>; export function brief(schema: unknown): string }
 declare module '*/browser.mjs' { export function launch(options?: import('playwright').LaunchOptions): Promise<import('playwright').Browser> }
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
@@ -26,4 +26,9 @@ declare module '*/release.mjs' {
   type S = import('*/cloud.mjs').Site; type R = import('*/cloud.mjs').Run; type Was = Record<string, string | null>;
   export function wrong(site: S, o?: { version?: string | null; fetch?: typeof fetch }): Promise<string | null>; export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>;
   export function release(site: S, o?: { run?: R; say?: (line: string) => void; ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; check?: (site: S, o: { version?: string | null }) => Promise<string | null>; version?: () => string | null; keep?: (was: Was) => void; note?: string }): Promise<boolean>;
+}
+declare module '*/doors.mjs' {
+  type At = 'live' | 'next' | import('*/cloud.mjs').Site; type Part = 'stay' | 'holes' | 'wide'; type Table = Record<string, Record<Part, [string, string | null][]>>; export interface Laid { pattern: string; script: string | null; part?: Part }
+  export const ZONE: string; export const HOMES: Record<'live' | 'next', string>; export const DOORS: Table; export const PRACTICE: Table; export const ORDER: string[];
+  export function tableOf(site: At): Table; export function stepsOf(site: At): string[]; export function routesOf(site: At, step: string): Required<Laid>[]; export function whose(site: At, url: string, laid: (string | Laid)[]): string | null;
 }

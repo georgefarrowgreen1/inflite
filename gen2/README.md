@@ -15,7 +15,7 @@ npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
 ```
 
-`dev` starts all six Workers as they're deployed, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
+`dev` starts the Workers as they're deployed, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
 
 ## What's where
 
@@ -34,6 +34,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/mail` | Mail for InFlite addresses. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
+| `services/doors` | The first generation's old addresses, once each is opened here. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
 Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
@@ -61,7 +62,7 @@ npm run lint                # the design system and the walls
 npm run docs -- --check     # docs/ says what the contract does (without --check, writes it)
 npm test                    # each part by itself
 npm run build               # the app; fails over 60 KB of script on a first visit
-npm run test:e2e            # all six Workers and a real browser
+npm run test:e2e            # the Workers and a real browser
 ```
 
 The end-to-end tests with both generations need one running: `GEN1_STATE=/tmp/gen1 node tools/gen1.mjs`, then `GEN1_STATE=/tmp/gen1 npm run test:e2e`. Without it they're skipped, and say so. `tests/e2e/spine.test.ts` is the whole product in ten steps, from an invitation to a deleted account; read it first. `tests/e2e/stack.ts` starts the Workers, and `tests/e2e/people.ts` gives a person a browser with a passkey.
@@ -78,7 +79,7 @@ npm run release -- next       # what a release would do
 npm run release -- next --go  # does it
 ```
 
-A release builds all six first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live` and `web`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds every service first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

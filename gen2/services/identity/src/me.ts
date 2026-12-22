@@ -1,7 +1,8 @@
 // You: what screens know about you, changing it, taking it with you and leaving. And who's asking, for the front door.
 import { Refused } from '@inflite/contract';
 import { iso, notYet } from '@inflite/server';
-import { DAY, type C } from './env.ts';
+import { asideOf } from './earlier.ts';
+import { DAY, type C, type Env } from './env.ts';
 import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
@@ -14,15 +15,15 @@ const NAMES = 20;
 /** How long an earlier one is kept, from the day it's changed: so the last to be kept also says since when they've had the one they have. */
 const KEPT = 30 * DAY;
 /** Everything held here about an account, but what would let someone in as them. */
-async function heldFor(db: D1Database, id: string) {
-  const a = await accountOf(db, id), all = async (sql: string) => (await db.prepare(sql).bind(id).all()).results as Rows, when = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? iso(v) : k === 'scopes' ? parsed(v as string) : v])));
+async function heldFor(env: Env, id: string) {
+  const db = env.DB, a = await accountOf(db, id), all = async (sql: string) => (await db.prepare(sql).bind(id).all()).results as Rows, when = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? iso(v) : k === 'scopes' ? parsed(v as string) : v])));
   return {
     account: { id: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed(a.home), theme: a.theme, morning: a.morning, pinned: parsed(a.pinned), units: unitsOf(a), quiet: a.quiet, off: parsed(a.off) ?? [], ride: a.ride, leaves: a.leaves ? iso(a.leaves) : null, created: iso(a.created), publicKeys: a.box && a.sign ? { box: a.box, sign: a.sign } : null },
     names: when(await all('SELECT name, until FROM names WHERE account = ? ORDER BY until')), passkeys: when(await all('SELECT id, label, created, used FROM passkeys WHERE account = ? ORDER BY created')), devices: when(await all('SELECT id, device, place, created, seen FROM sessions WHERE account = ? ORDER BY created')),
     tokens: when(await all('SELECT id, name, scopes, created, expires, used FROM tokens WHERE account = ? ORDER BY created')), apps: when(await all('SELECT id, name, scopes, created, used FROM apps WHERE account = ? ORDER BY created')),
     invitations: when(await all('SELECT id, name, email, role, space, created, expires, used FROM invites WHERE by = ? ORDER BY created')), history: when(await all('SELECT at, say, place FROM events WHERE account = ? ORDER BY at')),
     reports: when(await all('SELECT code, kind, words, page, version, device, detail, state, answer, at FROM reports WHERE by = ? ORDER BY at')), addresses: when(await all('SELECT email, at, expires FROM email_undos WHERE account = ? ORDER BY at')), wanted: when(await all('SELECT email, expires FROM email_changes WHERE account = ? AND email IS NOT NULL')),
-    locked: await lockedOf(db, id),
+    locked: await lockedOf(db, id), ...await asideOf(env, id),
   };
 }
 /** The end of an account here. What it had in other services has gone already. */
@@ -58,8 +59,8 @@ export const me = {
     if (names.length) c.touch(a.id, 'account'); return meOf(c.env, await accountOf(db, a.id), c.actor.fresh);
   },
   'me.keep': notYet,
-  'me.export': async (c: C<'me.export'>) => Response.json(await heldFor(c.env.DB, c.actor.account)),
-  'identity.export': async (c: C<'identity.export'>): Promise<unknown> => heldFor(c.env.DB, c.actor.account),
+  'me.export': async (c: C<'me.export'>) => Response.json(await heldFor(c.env, c.actor.account)),
+  'identity.export': async (c: C<'identity.export'>): Promise<unknown> => heldFor(c.env, c.actor.account),
   async 'me.delete'(c: C<'me.delete'>) { const r = await remove(c); c.cookie(dropCookie); return r; },
   'identity.remove': (c: C<'identity.remove'>) => remove(c),
   /** Those with a recovery in them only count while it's still going on. */

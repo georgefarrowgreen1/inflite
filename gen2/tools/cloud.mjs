@@ -2,8 +2,8 @@
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { jsonc, root } from './source.mjs';
 
-/** In the order they go out: each is bound only to the ones before it. */
-export const SERVICES = ['routes', 'identity', 'core', 'mail', 'live', 'web'];
+/** In the order they go out: each is bound only to the ones before it. (doors is bound to none of them, and nobody's sent to it until tools/switch.mjs lays an address) */
+export const SERVICES = ['routes', 'identity', 'core', 'mail', 'live', 'web', 'doors'];
 /** The live site, or staging: each service's own settings there. */
 export function siteOf(name, read = (service) => readFileSync(join(root, 'services', service, 'wrangler.jsonc'), 'utf8')) {
   if (name !== 'live' && name !== 'next') throw new Error('Say which: live, or next for staging.');

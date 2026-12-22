@@ -12,6 +12,10 @@ export interface Env extends Gen1Env {
   OAUTH_KV?: KVNamespace;
   /** the address people type, https://2.inflite.ai: what a request's Origin is held to */
   ORIGIN?: string;
+  /** more addresses it answers at, comma separated. Each is held to itself: see ./old.ts */
+  ALSO?: string;
+  /** '1' once an address that isn't `ORIGIN` only sends people on */
+  SEND_ON?: string;
   /** every request, by address: at least 600 a minute */
   RATE?: Limiter;
   /** a route's own limit, across isolates: the number is the most in a minute each allows */
