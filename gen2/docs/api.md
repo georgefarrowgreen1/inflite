@@ -1044,7 +1044,7 @@ Say which payments were for which days of a bill. `money.past.keep`
 Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
-- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, sort?: "people" | "updates", show?: "unread" | "flagged" | "files", cursor?: string, limit?: whole number }`
+- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
 - Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 
@@ -1114,7 +1114,7 @@ What was found in it isn’t right: take it out, and stop looking for that from 
 Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
-- Sent in the body: `Compose`
+- Sent in the body: `{ id?: string, from?: string, to: string[], cc?: string[], bcc?: string[], subject: string, text: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
 - Answer: `{ id: string, leaves: string }`
 
 ### POST /v2/mail/messages/{id}/unsend
@@ -1131,7 +1131,7 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
 - Answer: `{ id: string, saved: string }`
 
 ### DELETE /v2/mail/drafts/{id}

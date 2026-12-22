@@ -14,6 +14,8 @@ export interface RouteSpec<P extends z.ZodType = z.ZodType, Q extends z.ZodType 
   raw?: 'in' | 'out';
   /** offered to Ask and over MCP as a tool, under this name */
   tool?: string;
+  /** what may be sent and isn't built yet: it's refused, and neither described nor offered to an assistant. Each goes from here in the change that builds it */
+  soon?: readonly string[];
   /** false: a guest may not */
   guests?: false;
   /** most calls in a minute from one account (or one address, when signed out) */

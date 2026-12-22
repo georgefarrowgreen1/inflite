@@ -34,7 +34,7 @@ interface Reach { at: At | null; done: boolean }
 /** Where each of the two had got to: `time.id~time:id`, with an x before one that has no more. (A dash is the same, from before it said where.) */
 const cursor = {
   write: (a: Reach, b: Reach) => [a, b].map((r, i) => `${r.done ? 'x' : ''}${r.at ? r.at.join(i ? ':' : '.') : ''}`).join('~'),
-  read(c: string | undefined): { a: Reach; b: Reach } { const m = /^(-|x?)(?:(\d{1,16})\.([\w-]{1,100}))?~(?:(-)$|(x?)(?:(-?\d{1,16}):([\w-]{1,128}))?$)/.exec(c ?? '~'); if (!m) throw new Refused('bad_request'); return { a: { at: m[2] ? [Number(m[2]), m[3]!] : null, done: !!m[1] }, b: { at: m[6] ? [Number(m[6]), m[7]!] : null, done: !!(m[4] || m[5]) } }; },
+  read(c: string | undefined): { a: Reach; b: Reach } { const m = /^(-|x?)(?:(\d{1,16})\.([\w-]{1,100}))?~(?:(-)$|(x?)(?:(-?\d{1,16}):([\w-]{1,128}))?$)/.exec(c || '~'); if (!m) throw new Refused('bad_request'); return { a: { at: m[2] ? [Number(m[2]), m[3]!] : null, done: !!m[1] }, b: { at: m[6] ? [Number(m[6]), m[7]!] : null, done: !!(m[4] || m[5]) } }; },
   /** One made while there were two lists, and used now there's one: all as far as the further of them has been shown, so it goes on from there. `up`: soonest first, and many can be for the same minute, so that whole minute comes again rather than any of it being missed. */
   one({ a, b }: { a: Reach; b: Reach }, up: boolean): { a: Reach; b: Reach } {
     const over = { at: null, done: true }; if (!b.at && (b.done || !up)) return { a: { at: a.at, done: false }, b: over };
@@ -47,14 +47,14 @@ async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>
   const ask = { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a.at, also: first, mailbox: box?.mailbox, address: box?.address, sort: q.sort, show: q.show };
   const [here, there, unread, split] = await Promise.all([
     at.a.done || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, ask),
-    !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
+    !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null, sort: q.sort, show: q.show }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
   ]);
   // (a draft being moved here is only ever shown once)
   const drafts = there && q.box === 'drafts' ? new Set((await env.DB.prepare("SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))").bind(c.mine, JSON.stringify(there.rows.map((r) => r.row.id))).all<{ id: string }>()).results.map((r) => r.id)) : null;
   const up = q.box === 'later' ? -1 : 1, all = [...here.rows.map((r) => ({ ...r, g: false })), ...(there?.rows ?? []).map((r) => ({ ...r, g: true }))].sort((x, y) => up * (y.sort - x.sort) || Number(x.g) - Number(y.g)).slice(0, q.limit);
   const got = (g: boolean) => all.filter((r) => r.g === g), a = got(false).at(-1), b = got(true).at(-1), moreA = here.more || got(false).length < here.rows.length, moreB = !!there && (there.more || got(true).length < there.rows.length);
   const next = moreA || moreB ? cursor.write({ at: a ? [a.sort, a.row.id] : at.a.at, done: !moreA }, { at: b ? [b.sort, b.row.id.slice(3)] : at.b.at, done: !moreB }) : null;
-  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing, ...(split ? { split } : {}) };
+  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
 }
 
 /* ---- one conversation ---- */
@@ -79,7 +79,7 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
     ops.push(db.prepare('UPDATE threads SET box = ?3, binned = ?4, later = NULL WHERE account = ?1 AND id = ?2').bind(c.mine, id, box, box === 'bin' ? now : null));
     // (its senders are remembered for next time, and forgotten when it's taken back out)
     const who = "SELECT DISTINCT from_address FROM messages WHERE account = ?1 AND thread = ?2 AND state = 'received' AND from_address <> ''";
-    if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
+    if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) AND from_address NOT IN (SELECT address FROM home_addresses WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
     else if (t.box === 'spam' && box !== 'bin') ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id));
   }
   if (b.later !== undefined) ops.push(db.prepare("UPDATE threads SET later = ?3, box = CASE WHEN ?3 IS NOT NULL AND box IN ('archive', 'sent') THEN 'inbox' ELSE box END WHERE account = ?1 AND id = ?2 AND box NOT IN ('spam', 'bin')").bind(c.mine, id, later));

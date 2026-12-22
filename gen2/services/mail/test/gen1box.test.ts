@@ -6,7 +6,7 @@ import gen1Mail from '../../../../email/src/index.js';
 import { testDb } from '@inflite/server/testing.ts';
 import { Bucket, eml, world, type Sent } from './fakes.ts';
 import { DAY, MIN } from '../src/env.ts';
-import { tick } from '../src/timer.ts';
+import { tick } from '../src/timer.ts'; import { list as there } from '../src/gen1box.ts';
 
 const enc = new TextEncoder(), COOKIE = 'c'.repeat(40);
 /** Gen 1's Mail with its account and sender stood in for. `mood.on` says who the cookie is just now. */
@@ -27,6 +27,10 @@ test('both mailboxes are one list, in order, paged without missing one', async (
   const l = await s.list(); assert.deepEqual(l.threads.map((t) => t.subject), ['N5', 'N4', 'N3', 'N2', 'N1', 'N0', 'Oldest']); assert.equal(l.unread, 7); assert.deepEqual(l.missing, []); const seen: string[] = []; let cursor: string | null = null; do { const p: typeof l = await s.list({ limit: 2, ...(cursor ? { cursor } : {}) }); seen.push(...p.threads.map((t) => t.subject)); cursor = p.next; } while (cursor); assert.deepEqual(seen, ['N5', 'N4', 'N3', 'N2', 'N1', 'N0', 'Oldest']);
   assert.deepEqual((await s.list({ q: 'oldest' })).threads.map((t) => t.subject), ['Oldest']); assert.equal((await s.list({ person: 'maya@lane.example' })).threads.length, 7);
   assert.equal((await s.w.t.ok(s.w.tom, 'mail.list', { query: {} })).threads.length, 0); const [g] = l.threads.filter((t) => t.id.startsWith('g1_')); for (const who of [s.w.tom, { ...s.ada, role: 'member' as const }]) assert.ok(!(await s.w.t.call(who, 'mail.thread', { params: { id: g!.id } })).ok, 'nobody but the owner');
+});
+test('there, too, updates are apart from people, and only some can be shown', async () => {
+  const s = await start({ claim: false }); await s.there(eml({ Subject: 'From Maya' })); await s.there(eml({ Subject: 'Newsletter', 'Message-ID': '<n1@news.example>', From: 'News <news@news.example>', 'List-Unsubscribe': '<https://news.example/stop>', 'List-Id': '<n.news.example>', Precedence: 'bulk' })); const said = async (o: Partial<Parameters<typeof there>[2]>) => (await there(s.w.env, s.ada, { box: 'inbox', limit: 50, after: null, ...o })).rows.map((r) => r.row.subject);
+  assert.deepEqual([await said({ sort: 'people' }), await said({ sort: 'updates' }), (await said({})).length], [['From Maya'], ['Newsletter'], 2]); const { id } = (await s.list()).threads.find((t) => t.subject === 'From Maya')!; await s.w.t.ok(s.ada, 'mail.change', { params: { id }, body: { unread: false } }); assert.deepEqual([await said({ show: 'unread' }), await said({ show: 'unread', sort: 'people' }), await said({ show: 'files' })], [['Newsletter'], [], []]);
 });
 test('Gen 1 down or signed out: what’s here still shows, and it says what’s missing', async () => { const s = await start(); await s.there(eml({ Subject: 'There' })); await s.here(eml({ Subject: 'Here' })); s.mood.on = 'reauth'; let l = await s.list(); assert.deepEqual(l.threads.map((t) => t.subject), ['Here']); assert.match(l.missing[0]!.message, /Sign in/); s.mood.on = 'down'; l = await s.list(); assert.deepEqual([l.threads.length, l.missing.length], [1, 1]); assert.match(l.missing[0]!.message, /isn’t answering/); assert.equal((await s.w.t.ok(s.ada, 'mail.addresses')).addresses.length, 1); });
 test('one from there opens safely, with its files and the pictures in it', async () => {

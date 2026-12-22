@@ -1,7 +1,7 @@
 // What a mailbox of someone's own stands on, before the rest of it is built: every address in one list, a flag that's
 // kept, what's still to come said plainly, everything new going when they do, and one list of mail on both sides of a move.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { DatabaseSync } from 'node:sqlite'; import { join } from 'node:path';
-import type { Actor, BodyOf } from '@inflite/contract';
+import { routes, type Actor, type BodyOf, type RouteSpec } from '@inflite/contract';
 import { ownOf } from '../src/addresses.ts'; import { DAY, MIN, type Env } from '../src/env.ts'; import { crossedOf, usesGen1 } from '../src/old/index.ts'; import { tick } from '../src/timer.ts'; import { eml, world, type World } from './fakes.ts';
 const src = join(import.meta.dirname, '../src'), code = async (p: Promise<{ ok: boolean; error?: { code: string } }>) => { const r = await p; return r.ok ? 'ok' : r.error!.code; };
 const start = async (o: Partial<Env> = {}) => { const w = world(o); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); return w; };
@@ -25,11 +25,17 @@ test('a mailbox connected now is kept in step from the start; one from before on
   await box(w, 'old', { address: 'b@post.example', state: 'on', marks: true }); assert.deepEqual(await mirror(), ['off', 'on']); await run(w, "UPDATE mailboxes SET mirror = 0 WHERE id = 'new'"); await box(w, 'new', { address: '', state: 'signed-out' }); await box(w, 'new', { address: 'a@post.example', state: 'on', marks: true }); assert.deepEqual(await mirror(), ['off', 'off'], 'what they’ve chosen stands');
 });
 
+test('their own address on their domain is theirs when mail comes from it, and never unwanted because someone forged it', async () => {
+  const w = await homely(), a = { ...w.ada, via: 'connector' as const }, own = { From: 'Ada <hello@marsh.example>', To: 'ada@me.inflite.ai' }; assert.equal((await w.ingest(a, eml(own), 'con_1', '1')).after.tell?.length, 0, 'a note to yourself isn’t news'); assert.ok((await w.ingest(a, eml(), 'con_1', '2')).after.tell?.length);
+  await w.deliver(eml({ ...own, Subject: 'Forged' }), 'ada@me.inflite.ai'); const { id } = (await w.t.ok(w.ada, 'mail.list', { query: {} })).threads.find((t) => t.subject === 'Forged')!; await w.t.ok(w.ada, 'mail.change', { params: { id }, body: { box: 'spam' } }); assert.deepEqual(await rows(w, 'SELECT address FROM unwanted'), []);
+  await w.t.ok(w.ada, 'mail.change', { params: { id: (await first(w, w.ada, { person: 'maya@lane.example' })).id }, body: { box: 'spam' } }); assert.deepEqual((await rows(w, 'SELECT address FROM unwanted')).map((r) => r.address), ['maya@lane.example'], 'anyone else’s is');
+});
+
 /* ---- a conversation ---- */
 const first = async (w: World, a = w.ada, query: object = {}) => (await w.t.ok(a, 'mail.list', { query })).threads[0]!;
 test('a flag is kept with its conversation, says what it was, and stays through anything else', async () => {
   const w = await start(); await w.deliver(eml(), 'ada@me.inflite.ai'); const { id } = await first(w), set = (body: BodyOf<'mail.change'>) => w.t.ok(w.ada, 'mail.change', { params: { id }, body }), at = async () => (await rows(w, 'SELECT flag FROM threads'))[0]!.flag;
-  assert.deepEqual((await set({ flag: true })).before, { unread: true, box: 'inbox', later: null, flag: false, chase: null }); const was = await at(); assert.equal(typeof was, 'number'); assert.equal((await set({ flag: true })).before.flag, true); assert.equal(await at(), was, 'flagged twice, it’s when it was first'); await set({ box: 'archive', unread: false }); assert.equal(await at(), was); await set({ flag: false }); assert.equal(await at(), null);
+  assert.deepEqual((await set({ flag: true })).before, { unread: true, box: 'inbox', later: null, flag: false, chase: null }); const was = await at(); assert.equal(typeof was, 'number'); assert.equal((await set({ flag: true })).before.flag, true); assert.equal(await at(), was, 'flagged twice, it’s when it was first'); await set({ box: 'archive', unread: false }); assert.equal(await at(), was); assert.deepEqual([(await w.t.ok(w.ada, 'mail.list', { query: { box: 'archive' } })).threads[0]!.flag, (await w.t.ok(w.ada, 'mail.thread', { params: { id } })).thread.flag, (await set({ flag: true })).thread.flag], [true, true, true], 'and wherever it’s shown, it says so'); assert.equal((await set({ flag: false })).thread.flag, undefined); assert.equal(await at(), null);
   assert.equal(await code(w.t.call(w.tom, 'mail.change', { params: { id }, body: { flag: true } })), 'not_found');
 });
 test('waiting for an answer isn’t built yet, and says so without doing the rest', async () => {
@@ -44,6 +50,18 @@ test('what isn’t built says it can’t yet, in words, and what’s between ser
   const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } }, 'mail.marks': { params: { id: 'x' } }, 'mail.marked': { params: { id: 'x' }, body: { done: [] } }, 'mail.seen': { params: { id: 'x' }, body: { changes: [] } }, 'mail.stopping': { params: { id: 'x' } }, 'mail.stopped': { params: { id: 'x' }, body: { ok: true } } } as const;
   for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.marks', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.marks', a as never)), 'cannot', n); }
   assert.notEqual(await code(w.t.call(w.ada, 'mail.crossing')), 'ok'); assert.equal(await code(w.t.call({ ...w.ada, role: 'owner' }, 'mail.crossing')), 'cannot');
+});
+test('what’s to come in something that works already is refused, not dropped, and nothing’s done', async () => {
+  const w = await start(), day = new Date(Date.now() + DAY).toISOString(), sent: Record<string, unknown> = { sort: 'updates', show: 'files', chase: day, sign: false }, letter = { to: ['maya@lane.example'], subject: 'Hello', text: 'Hi' }; await w.deliver(eml(), 'ada@me.inflite.ai');
+  const base: Record<string, object> = { 'mail.list': { query: {} }, 'mail.send': { body: letter }, 'mail.draft': { params: { id: 'msg_draft1' }, body: letter } }, soon = (Object.entries(routes) as [string, RouteSpec][]).filter(([n, r]) => n.startsWith('mail.') && r.soon); assert.ok(soon.every(([n]) => base[n]));
+  for (const [n, r] of soon) for (const k of r.soon!) { const at = { ...base[n] } as Record<string, object>, part = r.method === 'GET' ? 'query' : 'body', x = await w.t.call(w.ada, n as 'mail.list', { ...at, [part]: { ...at[part], [k]: sent[k] } } as never); assert.ok(!x.ok && x.error.code === 'cannot' && x.error.field === k, `${n} ${k} ${JSON.stringify(x)}`); }
+  assert.deepEqual(await rows(w, "SELECT id FROM messages WHERE state <> 'received'"), []);
+});
+/** Each is a piece of its own, with tests of its own: these are the places that have to go on calling it. */
+const CALLS = { 'timer.ts': ['chased', 'carriedOn', 'stragglers', 'unsaid', 'unanswered', 'cleared', 'reread'], 'handlers.ts': ['chasing', 'wishes', 'wished', 'splitOf', 'aboutOf', 'ownOf', 'usesGen1'] };
+test('the clock and the routes still call every piece that’s being built', async () => {
+  for (const [f, names] of Object.entries(CALLS)) { const s = readFileSync(join(src, f), 'utf8').replace(/^import .*$/gm, '').replace(/\/\/.*/g, ''); for (const n of names) assert.match(s, new RegExp(`\\b${n}\\(`), `${n} in ${f}`); }
+  const ten = /\.\.\.\(Math\.floor\(now \/ 6e4\) % 10[\s\S]*?: \[\]\)/.exec(readFileSync(join(src, 'timer.ts'), 'utf8'))![0]; for (const n of CALLS['timer.ts']) assert.equal(ten.includes(`${n}(`), !['chased', 'carriedOn', 'stragglers'].includes(n), `${n}: each minute, or each ten`);
 });
 test('the clock does all it did, with nothing new to do', async () => { const w = await homely(), was = console.error, said: unknown[] = []; console.error = (x) => { said.push(x); }; try { for (let i = 0; i < 12; i++) await tick(w.env, Date.now() + i * MIN); } finally { console.error = was; } assert.deepEqual([said, w.jobs], [[], []]); });
 
@@ -85,7 +103,7 @@ test('a list being read as it moves goes on where it was: nothing’s missed and
 });
 test('of those put off, which go the other way, none is missed, though many are for the same minute', async () => {
   const T = Date.now() + DAY, m = await mixed(Array.from({ length: 8 }, (_, i) => ({ t: i < 6 ? T : T + DAY, g: i % 2 === 1 })), 'later'), got = await m.page(`${T}.thr_t02~`, 'later'); for (const i of [1, 3, 5, 4, 6, 7]) assert.ok(got.includes(i), `${i}`);
-  const plain = world(); assert.equal(await code(plain.t.call(plain.ada, 'mail.list', { query: { cursor: 'nonsense' } })), 'bad_request');
+  const plain = world(); assert.equal(await code(plain.t.call(plain.ada, 'mail.list', { query: { cursor: 'nonsense' } })), 'bad_request'); assert.equal(await code(plain.t.call(plain.ada, 'mail.list', { query: { cursor: '' } })), 'ok', 'an empty one is the start');
 });
 test('only ./old knows how the first generation keeps its mail, and only its way back ever writes there', () => {
   const all = [...readdirSync(src).map((f) => f), ...readdirSync(join(src, 'old')).map((f) => `old/${f}`)].filter((f) => f.endsWith('.ts')), bare = (f: string) => readFileSync(join(src, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');

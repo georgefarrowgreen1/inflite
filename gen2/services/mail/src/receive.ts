@@ -6,7 +6,8 @@ import { flat } from './mime.ts';
 import { publish, spot } from './found.ts';
 import { inWords } from './plainer.ts';
 import { read, type Kept, type Letter } from './read.ts';
-import { owned, rethread, subjectOf, timeIn } from './store.ts';
+import { ownOf } from './addresses.ts';
+import { rethread, subjectOf, timeIn } from './store.ts';
 import { DAY, MB, MIN, binned, broke, bytesOf, domainOf, keyOf, lower, type Body, type Env, type State, type Who } from './env.ts';
 
 export type Tell = NonNullable<FoundJob['tell']>[number];
@@ -48,7 +49,7 @@ export interface In { id: string; thread: string; fresh: boolean; tell: Tell | n
 export async function arrive(env: Env, a: Arrival): Promise<In> {
   const { account, id, now } = a, db = env.DB; let l: Letter;
   try { if (a.unread) throw new Error('unread'); l = await read(env, a.raw, a); } catch (e) { broke('read', e); l = unreadable(a); }
-  const mine = new Set((await owned(env, account)).map((o) => o.address)), own = mine.has(l.from.address), toMe = [...l.to, ...l.cc].some((p) => mine.has(p.address));
+  const mine = new Set((await ownOf(env, account)).map((o) => o.address)), own = mine.has(l.from.address), toMe = [...l.to, ...l.cc].some((p) => mine.has(p.address));
   // (a connected mailbox gives its Sent folder too. Only where it was says so, never who it says it's from)
   const state: State = a.sent && !toMe ? 'sent' : 'received';
   const unwanted = state === 'received' && !own && !!(await db.prepare('SELECT 1 FROM unwanted WHERE account = ?1 AND address = ?2').bind(account, l.from.address).first()), junk = state === 'received' && (l.proof.junk || unwanted);
