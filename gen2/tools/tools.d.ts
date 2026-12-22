@@ -3,7 +3,7 @@ declare module '*/lint-design.mjs' { export function lint(files: Record<string, 
 declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
 declare module '*/docs.mjs' { export function docs(): Record<string, string>; export function brief(schema: unknown): string }
 declare module '*/browser.mjs' { export function launch(options?: import('playwright').LaunchOptions): Promise<import('playwright').Browser> }
-declare module '*/build.mjs' { export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
+declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
 declare module '*/styles.mjs' { export function sheets(): string[]; export function styles(): { contents: string; resolveDir: string; loader: 'css' } }
 declare module '*/source.mjs' { export function jsonc(text: string): unknown }
 declare module '*/ios-look.mjs' { export function swift(css: string): string; export function launch(css: string): string; export function looks(css: string): Record<string, string> }

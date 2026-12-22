@@ -32,11 +32,19 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `doing.tsx` | `useDoing()` gives `{ busy, error, run }`: one thing at a time, with what went wrong said in place by `<Trouble of={error} />`, and the cursor given back. `useLatest(save)` for a switch or a choice: shown at once, the latest kept, put back if it couldn't be. |
 | `not-kept.tsx` | `<LiveOnly>`: `Ready`, for what's never written to the device (what can get in, tokens, webhooks). |
 | `getting-in.ts`, `ways-back.tsx`, `connect.tsx`, `ender.tsx`, `you.tsx`, `page.tsx` | Joining, connecting and what can get in, for welcome and settings. `<Connect of onDone />` signs in to any service, whichever way it does it. `<Page>` is a step on a screen of its own. |
+| `faces.ts` | `faceOf(account)`: the address of someone's photo, for `src` beside their name, or undefined for their initial. The shell keeps the list. |
+| `kept-files.ts` | `srcOf(item)`: where a file is shown from. `bytesOf(item, signal)`: the file itself, to send on. Each from this device when it's kept here. |
+| `reaching.tsx`, `setup.tsx` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. |
+| `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
+| `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
+| `moved.ts` | The words for what's moving here from the older InFlite. |
+| `browser.ts` | `deviceName()`: what this browser is called in lists. Bytes as text and back. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |
 
 Worth knowing:
 
 - A search result or a linked thing says its `kind` (a note, a list, a file), so `hrefOf` opens it where it belongs. An address like `/item/…` that someone kept still works: that screen calls `useOwnScreen(item)` first, and draws nothing while it's true.
 - One time of a repeat opens at `/item/…?on=2026-12-26`. Give `query.on` to `AddSheet`.
+- A screen, a part of Settings or a sheet whose file gives `null` hasn't been made yet: its address says there's nothing there, and nothing leads to it. A part that's drawn inside someone else's screen draws nothing until then. So each can go live before it's finished, and whoever makes it opens only its own file.
 - A control that only your screen needs is `packages/ui/src/more/<task>.tsx` and `.css`, with one line in `more/index.ts`. The build, the gallery and the lint find the styles. Begin its classes with `.i-<task>-`.
 - `tests/e2e/scene.ts` is the household your tests and photographs use. In a test, `look(page, name, folder)` from `tools/shots.mjs` photographs the page as it is at all three widths, and returns what's wrong with it.

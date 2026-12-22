@@ -318,7 +318,8 @@ export function queue(d: QueueDeps) {
   function make(x: NewItem): Change { const id = x.id ?? newId(x.type), at = d.now(); d.held(id); return put1({ id, did: 'make', at, from: drafted({ ...x, id }, d.account(), iso(at)) }); }
   /** `from`: the item as the person was looking at it, when what's here now has moved on from that. Two people's words are then never written over. */
   const change = (id: string, patch: Patch, from?: Item): Change => put1({ id, did: 'change', at: d.now(), from: from ?? base(id), patch });
-  const remove = (id: string): Change => put1({ id, did: 'remove', at: d.now(), from: base(id) });
+  /** `all`: a folder, and everything in it. (Until InFlite can be asked for that, only the folder goes, and what was in it stays.) */
+  const remove = (id: string, _o: { all?: boolean } = {}): Change => put1({ id, did: 'remove', at: d.now(), from: base(id) });
   /** By its journal entry: a change made by a rule, another person or another device. */
   async function undoEntry(journal: string): Promise<Done> {
     try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (id) { const was = d.held(id).peek() ?? undefined; await edit(async (all, write) => { write({ in: 'items', key: id, put: r.item ?? undefined }, ...r.item ? await back(id, all) : []); }); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); void flush(); } return { id, item: r.item, ...(r.left?.length ? { left: r.left } : {}) }; }

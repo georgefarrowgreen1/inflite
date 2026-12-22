@@ -93,8 +93,8 @@ export const places: { id: Place; label: string; href: string }[] = [{ id: 'day'
 export interface SideLink { label: string; href: string; on?: boolean }
 /** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. When it isn't `paneOpen` it's only
  *  something worth seeing beside the list, on a wide screen: `onUsePane` hears the first time someone does anything with it, and
- *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. */
-export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; paneTitle?: string }) {
+ *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. `whole` gives the screen all of it: no places, dock or anything beside it. */
+export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, whole, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; whole?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
   // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
@@ -110,6 +110,7 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
     if (!pane || paneOpen) return; const key = (e: KeyboardEvent) => { if (e.key === 'Tab') tabbed.current = e.timeStamp; }, gone = (e: Event) => { const by = e.timeStamp - tabbed.current; setTimeout(() => { const on = document.activeElement; if (on instanceof HTMLIFrameElement && side.current?.contains(on) && by > 300) used.current?.(); }); };
     addEventListener('keydown', key, true); addEventListener('blur', gone); return () => { removeEventListener('keydown', key, true); removeEventListener('blur', gone); };
   }, [!!pane, paneOpen]);
+  if (whole) return <div class="i-whole"><main id="main" tabIndex={-1}>{children}</main><Toasts /></div>;
   // (a space is in Library, but where it has a line of its own only that one is marked)
   const nearer = [...pinned, ...spaces].some((l) => l.on), group = (name: string, all: SideLink[]) => all.length > 0 && <><small>{name}</small>{all.map((l) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.label}</a>)}</>;
   return <div class="i-frame" data-wide={wide || undefined} data-solo={!wide && !pane || undefined}>

@@ -27,6 +27,8 @@ export function Export() {
 }
 
 const SURE = 'delete my account';
+/** What Settings says about it, here because it has to be as true as what the button does. `detail` is for its row. */
+export const deleting: { lead: string; detail?: string } = { lead: 'This deletes your account and everything in it, at once and for good. Nobody can bring it back.' };
 export function Delete() {
   const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState(0), changes = waiting.value; useEffect(() => { void unsent().then(setLeft, () => {}); }, [changes]);
   const end = async () => { if (!sure) return; const r = await doing.run(() => confirmThen(() => call('me.delete', { body: { sure: SURE } }))); if (r.ok) { await signedOut(); go('/welcome', { replace: true }); } };

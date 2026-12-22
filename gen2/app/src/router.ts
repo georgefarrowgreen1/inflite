@@ -11,27 +11,28 @@ import { signal } from '@preact/signals';
 import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
 
-export type ScreenName = 'welcome' | 'day' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
 export interface Where {
   path: string; list: Shown; pane?: Shown; /** the address of what's in the middle: `path` itself, or the list a pane was opened from */ under: string;
-  place?: Place; /** a deep app: both columns */ wide: boolean; /** no places beside it: joining, and letting something in */ bare: boolean; /** can be seen without signing in */ open: boolean;
+  place?: Place; /** a deep app: both columns */ wide: boolean; /** no places beside it: joining, and letting something in */ bare: boolean; /** the screen has all of it: no places, dock or title round it, for what's used while riding */ whole: boolean; /** can be seen without signing in */ open: boolean;
 }
 
 interface Way {
   at: string; screen: ScreenName; title: string; params?: Record<string, string>; place?: Place;
   /** an open item: the list it belongs beside when it's the first thing opened */ beside?: string;
   /** always beside its own list, wherever it was opened from */ own?: boolean;
-  wide?: boolean; bare?: boolean; open?: boolean;
+  wide?: boolean; bare?: boolean; whole?: boolean; open?: boolean;
 }
 /** `:name` is one part, `*name` is the rest. The first that fits. */
 export const ways: Way[] = [
   { at: '/', screen: 'day', title: 'Day', place: 'day' }, { at: '/day', screen: 'day', title: 'Day', place: 'day' }, { at: '/day/:date', screen: 'day', title: 'Day', place: 'day' }, { at: '/new', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } }, { at: '/new/:type', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } },
+  ...(['week', 'month'] as const).flatMap((x): Way[] => ['', '/:date'].map((on) => ({ at: `/${x}${on}`, screen: x, title: x === 'week' ? 'Week' : 'Month', place: 'day', wide: true }))),
   { at: '/item/:id', screen: 'item', title: 'Item', beside: '/' },
   { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/chat/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'chat' } }, { at: '/people/group/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'group' } }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' }, { at: '/people/:id', screen: 'person', title: 'Person', beside: '/people' },
-  { at: '/library', screen: 'library', title: 'Library', place: 'library' }, { at: '/library/folder/:folder', screen: 'library', title: 'Library', place: 'library' }, { at: '/search', screen: 'library', title: 'Search', place: 'library', params: { search: 'yes' } },
+  { at: '/library', screen: 'library', title: 'Library', place: 'library' }, { at: '/library/folder/:folder', screen: 'library', title: 'Library', place: 'library' }, { at: '/search', screen: 'library', title: 'Search', place: 'library', params: { search: 'yes' } }, { at: '/bin', screen: 'bin', title: 'Bin', place: 'library' },
   { at: '/note/:id', screen: 'note', title: 'Note', beside: '/library' }, { at: '/list/:id', screen: 'note', title: 'List', beside: '/library' }, { at: '/file/:id', screen: 'item', title: 'File', beside: '/library' }, { at: '/trip/:id', screen: 'trip', title: 'Trip', beside: '/library' },
   { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
   { at: '/ask', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/plan/:plan', screen: 'ask', title: 'Ask', place: 'ask' }, { at: '/ask/:id', screen: 'ask', title: 'Ask', place: 'ask' },
@@ -41,11 +42,11 @@ export const ways: Way[] = [
   { at: '/mail', screen: 'mail', title: 'Mail' }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail' }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
   { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true },
   { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
-  { at: '/welcome', screen: 'welcome', title: 'Welcome', bare: true, open: true }, { at: '/join', screen: 'welcome', title: 'Join', bare: true, open: true, params: { step: 'join' } }, { at: '/signin', screen: 'welcome', title: 'Sign in', bare: true, open: true, params: { step: 'signin' } }, { at: '/recover', screen: 'welcome', title: 'Get back in', bare: true, open: true, params: { step: 'recover' } },
+  { at: '/welcome', screen: 'welcome', title: 'Welcome', bare: true, open: true }, { at: '/join', screen: 'welcome', title: 'Join', bare: true, open: true, params: { step: 'join' } }, { at: '/signin', screen: 'welcome', title: 'Sign in', bare: true, open: true, params: { step: 'signin' } }, { at: '/recover', screen: 'welcome', title: 'Get back in', bare: true, open: true, params: { step: 'recover' } }, { at: '/undo', screen: 'welcome', title: 'Undo', bare: true, open: true, params: { step: 'undo' } },
   ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: x === 'terms' ? 'Terms' : x === 'privacy' ? 'Privacy' : x === 'status' ? 'Status' : 'About', bare: true, open: true, params: { page: x } })),
 ];
 /** Addresses that are written down elsewhere, or that people guess. */
-export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/alerts': '/', '/add': '/new', '/items': '/library' };
+export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/alerts': '/', '/add': '/new', '/items': '/library' };
 const ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|assets|hive)(\/|$)/;
 /** Whether this app shows what's there: files and the API aren't screens. */
 export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);
@@ -64,9 +65,9 @@ function find(url: string): { way: Way; shown: Shown } {
 }
 /** What an address shows. `under`: the list that was in the middle when it was opened. */
 export function look(url: string, under?: string): Where {
-  const { way, shown } = find(url), here = { path: url, open: !!way.open, bare: !!way.bare }; if (!way.beside) return { ...here, list: shown, under: url, place: way.place, wide: !!way.wide };
+  const { way, shown } = find(url), here = { path: url, open: !!way.open, bare: !!way.bare, whole: !!way.whole }; if (!way.beside) return { ...here, list: shown, under: url, place: way.place, wide: !!way.wide };
   const was = under ? find(under).way : null, own = find(way.beside).way.screen;
-  const stays = was && !was.beside && !was.bare && was.at && (way.own ? was.screen === own : was.screen !== 'settings'), base = stays ? under! : way.beside, list = find(base);
+  const stays = was && !was.beside && !was.bare && !was.whole && was.at && (way.own ? was.screen === own : was.screen !== 'settings'), base = stays ? under! : way.beside, list = find(base);
   return { ...here, list: list.shown, pane: shown, under: base, place: list.way.place, wide: !!list.way.wide };
 }
 

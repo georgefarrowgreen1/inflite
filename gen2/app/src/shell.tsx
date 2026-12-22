@@ -2,36 +2,52 @@
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { effect, signal } from '@preact/signals';
-import { Banner, Button, Empty, Frame, Stack, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
+import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
 import { kept, me, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { older } from './older.ts';
+import type { OlderSheet } from './parts/older.tsx';
+import type { ReportSheet } from './parts/report.tsx';
+import { useFaces } from './parts/faces.ts';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
+/** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
 type Screen = ComponentType<ScreenProps>;
-const screens: Record<ScreenName, () => Promise<{ default: Screen }>> = {
-  welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
-  library: () => import('./screens/library.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
-  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
+const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
+  welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
+  library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
+  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
-const here = new Map<ScreenName, Screen>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
+const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 async function fetchScreen(name: ScreenName) {
   if (here.has(name)) return;
   try { here.set(name, (await screens[name]()).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
 }
-/** The four places and an item, once the first screen is up, so that opening them is instant. */
-export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note', 'chat'] as ScreenName[]) await fetchScreen(n); })(); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
+/** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
+export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note', 'chat'] as ScreenName[]) await fetchScreen(n); await (await import('./notices.ts')).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
 
-class Safe extends Component<{ children?: ComponentChildren; of: string }, { broken: boolean }> {
-  override state = { broken: false };
-  static override getDerivedStateFromError() { return { broken: true }; }
-  override componentDidUpdate(was: { of: string }) { if (was.of !== this.props.of && this.state.broken) this.setState({ broken: false }); }
-  override render() { return this.state.broken ? <Empty title="This screen stopped working" action={<Button onClick={() => this.setState({ broken: false })}>Open it again</Button>}>Nothing you’ve saved is lost.</Empty> : this.props.children; }
+/** What's there in place of a screen, under its name. An open item's column has none of its own. */
+const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
+/** The way out of a screen with nothing round it, when it isn't there to give one. */
+const WayOut = () => at.value.whole ? <Button kind="plain" href="/">Go to your day</Button> : null;
+/** What broke, for a report: the kind of fault and its first line. */
+const saidBy = (e: unknown) => { const { name = 'Error', message = '' } = (e ?? {}) as Partial<Error>; return `${name}: ${message.split('\n')[0]!}`.slice(0, 300); };
+class Safe extends Component<{ children?: ComponentChildren; of: string; title?: string; /** what's said instead, when it's the report itself that broke */ or?: ComponentChildren }, { broke: string | null }> {
+  override state = { broke: null as string | null };
+  static override getDerivedStateFromError(e: unknown) { return { broke: saidBy(e) }; }
+  override componentDidUpdate(was: { of: string }) { if (was.of !== this.props.of && this.state.broke !== null) this.setState({ broke: null }); }
+  override render() { return this.state.broke !== null ? this.props.or ?? <Broken title={this.props.title} what={this.state.broke} onAgain={() => this.setState({ broke: null })} /> : this.props.children; }
+}
+function Broken({ title, what, onAgain }: { title?: string; what: string; onAgain: () => void }) {
+  const [Report, got] = useState<ReportSheet | null>(null), [open, set] = useState(false); useEffect(() => { void import('./parts/report.tsx').then((m) => got(() => m.default), () => {}); }, []);
+  return <Instead title={title}><Empty title="This screen stopped working" action={<Line><Button onClick={onAgain}>Open it again</Button>{Report && <Button kind="plain" onClick={() => set(true)}>Report it</Button>}<WayOut /></Line>}>Nothing you’ve saved is lost.</Empty>{Report && open && <Safe of="report" or={<Text live>The report couldn’t be opened.</Text>}><Report of={{ kind: 'problem', broke: what }} onClose={() => set(false)} /></Safe>}</Instead>;
 }
 function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const Inner = here.get(of.screen), lost = missing.value.has(of.screen); useEffect(() => { void fetchScreen(of.screen); }, [of.screen]);
-  if (Inner) return <Safe of={`${of.screen} ${JSON.stringify(of.params)}`}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
-  if (lost) return <Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Button onClick={() => { void fetchScreen(of.screen); }}>Try again</Button>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty>;
-  return pane ? <Waiting /> : <Stack><Title title={of.title} /><Waiting lines={4} /></Stack>;
+  if (Inner) return <Safe of={`${of.screen} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
+  if (Inner === null) return <Show of={{ ...of, screen: 'not-found' }} pane={pane} />;
+  if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={() => { void fetchScreen(of.screen); }}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
+  return pane ? <Waiting /> : <Instead title={of.title}><Waiting lines={4} /></Instead>;
 }
 
 /* ---- what's worth saying anywhere ---- */
@@ -49,6 +65,15 @@ function Notices() {
 let Settle: ComponentType<{ onClose: () => void }> | null = null;
 const loadSettle = async () => { try { Settle = (await import('./settle.tsx')).default; return true; } catch { say('That couldn’t be opened. Check your connection.'); return false; } };
 
+/* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
+let Older: OlderSheet | null = null;
+/** Over whatever page it was asked from, and still there if that page changes underneath. */
+function AskOlder() {
+  const ask = older.value, [, draw] = useState(0);
+  useEffect(() => { if (ask && !Older) void import('./parts/older.tsx').then((m) => { Older = m.default; if (Older) draw((n) => n + 1); else ask.no(); }, () => ask.no()); }, [ask]);
+  return ask && Older ? <Older onDone={ask.done} onClose={ask.no} /> : null;
+}
+
 /* ---- beside a list with nothing open ---- */
 whenWide((on) => { roomy.value = on; });
 // (nobody's left what the last person here was shown)
@@ -57,19 +82,24 @@ effect(() => { if (state.value === 'out') beside.value = { of: '' }; });
 const LISTS = new Set<ScreenName>(['day', 'people', 'library', 'space', 'ask', 'mail', 'settings']);
 /** What to show there: undefined while it isn't known, null for nothing, when the list has the middle to itself. */
 function sideOf(w: Where): Shown | null | undefined {
-  if (!roomy.value || w.pane || w.wide) return null; const b = beside.value, href = b.of === w.under ? b.href : undefined;
+  if (!roomy.value || w.pane || w.wide || w.whole) return null; const b = beside.value, href = b.of === w.under ? b.href : undefined;
   if (href) { const to = look(href, w.under); return to.pane ?? to.list; } return href === null || !LISTS.has(w.list.screen) || w.list.params.search ? null : undefined;
 }
 
 const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra' };
-export function Shell() {
+/** An account that's on its way out has one page, in place of everything but the pages about InFlite, and the way to put back an email address. */
+const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => w.list.screen === 'about' || w.list.params.step === 'undo';
+export const Shell = () => <><Page /><AskOlder /></>;
+function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
+  arrived.value; const leaving = inside && !!(who as { leaves?: string }).leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
   useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? import('./parts/post.ts') : null).catch(() => {}); }, [now]);
-  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} pane={sideOf(w) !== null && <></>}><Title title={w.list.title} /><Waiting lines={4} /></Frame>;
+  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   if (!inside && !w.open) return <Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} />;
+  if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
@@ -77,8 +107,8 @@ export function Shell() {
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
   const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
-  return <Frame place={w.place} wide={w.wide} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
-    <Notices /><Show key={w.list.screen} of={w.list} /></Frame>;
+  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
+    {!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
 }
 
 /* ---- working with no connection, and new versions ---- */

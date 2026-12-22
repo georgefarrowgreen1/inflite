@@ -16,7 +16,10 @@ ul, ol { list-style: none; }
 .i-side { display: none; }
 /* (each holds what's placed inside it, so that nothing in a list that scrolls makes the page itself longer) */
 .i-list { position: relative; padding: calc(env(safe-area-inset-top) + var(--s3)) max(var(--s4), env(safe-area-inset-left)) calc(104px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
-.i-list > main, .i-pane { outline: none; }
+.i-list > main, .i-whole > main, .i-pane { outline: none; }
+.i-whole { min-height: 100dvh; }
+/* (what stands in for its screen has the margins a list would) */
+.i-whole > main > .i-stack { padding: calc(env(safe-area-inset-top) + var(--s3)) max(var(--s4), env(safe-area-inset-right)) var(--s7) max(var(--s4), env(safe-area-inset-left)); }
 .i-pane { position: fixed; inset: 0; z-index: 20; background: var(--surface); overflow-y: auto; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top) + var(--s3)) var(--s4) calc(var(--s7) + env(safe-area-inset-bottom)); }
 .i-pane:not([data-open]) { display: none; }
 @media (min-width: 700px) {
@@ -185,6 +188,9 @@ ul, ol { list-style: none; }
 .i-plan li[data-off] > span { text-decoration: line-through; }
 .i-note { font-size: var(--t2); color: var(--mut); margin-top: var(--s2); }
 .i-toast { position: fixed; z-index: 40; inset-inline: var(--s3); bottom: calc(96px + env(safe-area-inset-bottom)); max-width: 460px; margin: 0 auto; background: var(--ink); color: var(--ground); border-radius: var(--r-card); padding: var(--s2) var(--s2) var(--s2) var(--s4); display: flex; align-items: center; gap: var(--s3); min-height: 56px; box-shadow: var(--lift); }
+/* (a screen with nothing round it has no margins for a title's bar to reach across, and wants nothing laid over it) */
+.i-whole .i-slim > div { display: none; }
+.i-whole > .i-live > .i-toast { inset-inline: var(--s3); }
 .i-toast > span { flex: 1; font-size: var(--t2); }
 .i-toast .i-btn { background: color-mix(in srgb, var(--ground) 18%, transparent); color: inherit; }
 /* (over the column it's about, and never across two) */
@@ -291,6 +297,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 
 /* states */
 .i-empty { padding: var(--s6) var(--s4); text-align: center; color: var(--mut); display: grid; gap: var(--s2); justify-items: center; }
+.i-empty > .i-line { justify-content: center; }
 .i-empty b { color: var(--ink); font-size: var(--t4); }
 .i-banner { background: var(--sunk); border-radius: var(--r-card); padding: var(--s3) 14px; font-size: var(--t2); display: flex; gap: var(--s3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
 /* (with much larger words, what it offers goes underneath) */

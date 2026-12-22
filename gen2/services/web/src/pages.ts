@@ -5,7 +5,7 @@ import { fitnessFrame, mailFrame, pagePolicy, policyOf } from './headers.ts';
 import { resourceInfo, resourcesOf } from './apps.ts';
 
 /** The first part of every address the app has. Anything else gets the same page, which says it isn't here, and a 404. */
-export const PLACES = new Set(['', ...'day people library ask weather fitness money mail astra status settings welcome join signin qr recover apps about privacy terms chat chats markets item items trip trips space spaces note notes list lists file files search add new alerts changes connections'.split(' ')]);
+export const PLACES = new Set(['', ...'day week month people library ask weather fitness money mail astra status settings welcome join signin qr recover undo apps about privacy terms chat chats markets item items trip trips space spaces note notes list lists file files bin trash storage search add new alerts changes connections'.split(' ')]);
 const text = (s: string, type = 'text/plain; charset=utf-8', cache = 'public, max-age=3600') => new Response(s, { headers: { 'content-type': type, 'cache-control': cache } });
 const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'cross-origin-resource-policy': 'cross-origin' } });
 const go = (to: string, status = 302) => new Response(null, { status, headers: { location: to } });
