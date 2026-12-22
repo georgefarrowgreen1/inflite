@@ -6,7 +6,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { caller } from '@inflite/client';
 import { say } from '@inflite/ui';
 import { call, failed, kept, me, newId, online, refresh, writing } from '../data.ts';
-import { go } from '../router.ts';
+import { at, go } from '../router.ts';
 import { backTo, bodyOf, doneSaid, plain, type Changes, type Draft, type Piece, type Row } from './mail.ts';
 
 export type Job = { key: string; at: number } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string });
@@ -92,8 +92,8 @@ export async function hold(d: Draft): Promise<void> {
   const here = await locked('inflite:posting', async () => { if (!post.peek().some((j) => j.do === 'send' && j.draft.id === d.id)) return false; await edit((all) => all.filter((j) => !(j.do === 'send' && j.draft.id === d.id))); await keepDraft(d); return true; });
   if (!here) return takeBack(d.id); go(`/mail/${d.id}`); void flush();
 }
-/** Takes back one that hasn't left yet, or that couldn't be sent, and opens it. */
-export async function takeBack(id: string): Promise<void> { try { await call('mail.unsend', { params: { id } }); await again(); go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
+/** Takes back one that hasn't left yet, or that couldn't be sent, and opens it, unless they've gone somewhere else meanwhile. */
+export async function takeBack(id: string): Promise<void> { const from = at.peek().path; try { await call('mail.unsend', { params: { id } }); await again(); if (at.peek().path === from) go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
 
 /* ---- files ---- */
 /** A `fetch` that says how much has gone up, which the browser's own can't. */
