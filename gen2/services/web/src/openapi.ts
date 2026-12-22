@@ -14,7 +14,7 @@ const names = z.registry<{ id: string }>(); for (const n of NAMED) names.add(sha
 export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json & { properties?: Json }; if (io === 'output' && x.properties) for (const k of OURS) delete x.properties[k]; return x; };
 
 /** Which release this is: package.json's own number, as the test 'the site says which release it is' holds it to. It's how a release tells it has arrived, and what may be gone back to. */
-export const RELEASE = '2.0.0';
+export const RELEASE = '2.1.1';
 export function openapi(own: string): Json {
   const all: Json = {};
   // (what a shape has by default is optional to send and always there in an answer, so the two are named apart. A name given as `id` is the library’s; a property called `id` is a shape)
