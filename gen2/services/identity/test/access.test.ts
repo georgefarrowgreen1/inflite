@@ -248,7 +248,7 @@ test('an account made there for Chat: whoever runs InFlite hears that it’s gon
 });
 test('someone the last version had marked is let back in by the first sweep, whether or not the first generation’s there', async () => {
   for (const there of [true, false]) {
-    const w = world(), [x] = await cameAll(w, 'Maya', 'Tom', 'Ada'), now = Date.now(); if (there) w.gen1.all.delete(x!.g.id); else w.env.GEN1 = undefined; await w.db.prepare('UPDATE accounts SET gone = 1, gone_seen = 1 WHERE id = ?').bind(x!.id).run(); assert.equal((await signIn(w, x!.on)).ok, false);
+    const w = world(), [x] = await cameAll(w, 'Maya', 'Tom', 'Ada'), now = Date.now(); if (there) w.gen1.all.delete(x!.g.id); else w.env.GEN1 = undefined; await w.db.prepare('UPDATE accounts SET gone = 1, gone_seen = 1 WHERE id = ?').bind(x!.id).run(); assert.equal((await signIn(w, x!.on)).ok, false); assert.deepEqual((await w.t.ok(system('acc_inflite'), 'identity.gone')).accounts, [], 'nor are they removed if the front door asks first');
     const r = await sweep(w.env, now); assert.deepEqual([r.back, r.marked], [1, 0]); assert.deepEqual([(await markOf(w, x!.id)).gone, (await markOf(w, x!.id)).gone_seen], [null, now], 'and looked at afresh from now'); assert.ok(await resolved(w, x!)); assert.ok((await signIn(w, x!.on)).ok); assert.deepEqual((await w.t.ok(system('acc_inflite'), 'identity.gone')).accounts, []); assert.equal((await sweep(w.env, now + DAY)).marked, there ? 1 : 0); assert.equal((await markOf(w, x!.id)).gone, null);
   }
 });
