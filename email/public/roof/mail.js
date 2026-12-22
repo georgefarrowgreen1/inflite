@@ -44,8 +44,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.34.1";
-export const NEWS = "In InFlite, Mail has one Inbox for every address, with People and Updates under it, and Later, Done, Sent and Trash as tabs beside it. Drafts sit under Sent, and previews no longer show a sender’s stylesheet.";
+export const BUILD = "2.34.2";
+export const NEWS = "Mail reads an email’s booking details within a set limit, and lays out very long unbroken text at once, so one odd message can’t hold up the rest.";
 export const SECTIONS = [["inbox", "Inbox"], ["later", "Later"], ["done", "Done"], ["sent", "Sent"], ["trash", "Trash"]];
 
 const PLACE_IDS = SECTIONS.map((s) => s[0]);
