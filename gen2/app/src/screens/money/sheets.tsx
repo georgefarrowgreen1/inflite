@@ -5,7 +5,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { call, did, failed, items, me, online, refresh } from '../../data.ts';
 import { AddSheet } from '../../parts/add.tsx'; import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { useNames } from '../../parts/names.ts'; import { useSettled } from '../../parts/pick.tsx'; import { NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, MoveSheet, useSpaces, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
 import { count, dayAt, dayShort, daysName, dateName, money, repeatName, cap } from '../../parts/words.ts';
-import { AccountForm } from './accounts.tsx'; import { AmountOnDay, FormFrame, currencies, useForm } from './form.tsx'; import { formOf, textOf, type Form } from './forms.ts'; import { Past } from './past.tsx'; import { sharesOf } from './shares.ts'; import { SplitSheet } from './split.tsx';
+import { AccountForm } from './accounts.tsx'; import { AmountOnDay, FormFrame, currencies, useForm } from './form.tsx'; import { bought, formOf, textOf, type Form } from './forms.ts'; import { Past } from './past.tsx'; import { sharesOf } from './shares.ts'; import { SplitSheet } from './split.tsx';
 import { ageSaid, costOf, gainSaid, passedSaid, signed, unitsSaid, type Cash, type Holding } from './sums.ts';
 
 export type Open = { is: 'item'; id: string } | { is: 'add'; form: Form | 'bill' | 'subscription' } | { is: 'held'; key: string } | { is: 'between'; who: string; currency: string } | { is: 'statement' };
@@ -42,12 +42,12 @@ export const HeldSheet = ({ of, onClose }: { of: Holding; onClose: () => void })
 /* ---- writing one down ---- */
 export function FormSheet({ form, item, live, onClose }: { form: Form; item?: Cash; live?: boolean; onClose: () => void }) { return form === 'account' ? <AccountForm item={item} onClose={onClose} /> : <OtherForm form={form} item={item} live={live} onClose={onClose} />; }
 function OtherForm({ form, item, live, onClose }: { form: 'payment' | 'holding'; item?: Cash; live?: boolean; onClose: () => void }) {
-  const f = useForm({ form, item, live, onClose }), { d, set, wrong } = f;
+  const f = useForm({ form, item, live, onClose }), { d, set, wrong } = f, counted = bought(item);
   return <FormFrame of={f}>
     {form === 'payment' && <Choice label="Which way it went" value={d.other ? 'in' : 'out'} onChange={(v) => set({ other: v === 'in' })} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} />}
     {!live && <Field label={form === 'payment' ? d.other ? 'Who it was from' : 'Who it was to' : 'Name'} value={d.name} onInput={(v) => set({ name: v })} error={wrong.name} maxLength={200} autoFocus={!item} />}
-    {live && <Text>{`${d.name} is valued by its price, so only how many you have and what they cost are yours to change.`}</Text>}
-    {form === 'holding' && <><Field label="How many units" value={d.units} onInput={(v) => set({ units: v })} inputMode="decimal" error={wrong.units} /><Field label="What all of them cost" value={d.cost} onInput={(v) => set({ cost: v })} inputMode="decimal" error={wrong.cost} /></>}
+    {live && <Text>{`${d.name} is valued by its price, so only ${counted ? 'what they cost is' : 'how many you have and what they cost are'} yours to change here.`}</Text>}
+    {form === 'holding' && <>{counted ? <Facts items={[['How many', `${unitsSaid(item!.data.units ?? 0)}, worked out from what you’ve bought and sold`]]} /> : <Field label="How many units" value={d.units} onInput={(v) => set({ units: v })} inputMode="decimal" error={wrong.units} />}<Field label="What all of them cost" value={d.cost} onInput={(v) => set({ cost: v })} inputMode="decimal" error={wrong.cost} /></>}
     {!live && <AmountOnDay of={f} amount={form === 'payment' ? 'Amount' : 'What it’s worth now'} day={form === 'payment' ? 'When' : 'What day that was'} hint={form === 'holding' ? 'InFlite shows how old this is, and doesn’t guess what it’s worth since.' : undefined} />}
     {form === 'holding' && !live && <Field label="Symbol" value={d.symbol} onInput={(v) => set({ symbol: v })} maxLength={20} hint="If it’s traded and you know it. With one, it can get a price of its own." />}
     {!live && <Field label="Account" value={d.account} onInput={(v) => set({ account: v })} maxLength={100} placeholder={form === 'payment' ? 'Current account' : 'ISA'} />}</FormFrame>;

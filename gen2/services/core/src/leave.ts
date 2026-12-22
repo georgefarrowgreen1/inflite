@@ -25,7 +25,7 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     db.prepare("DELETE FROM plans WHERE account = ?1 AND updated < ?2").bind(account, now - 90 * 864e5),
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
     // (what was only looked at goes after a week, and what someone holds once nobody has wanted it for two months. Past the most that's kept, the oldest go sooner, but never one somebody holds)
-    db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE at < ?1 AND (held IS NULL OR at < ?2) ORDER BY at LIMIT 500)').bind(now - 7 * DAY, now - 60 * DAY),
+    db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE at < ?1 AND (held IS NULL OR held < ?2) ORDER BY at LIMIT 500)').bind(now - 7 * DAY, now - 60 * DAY),
     db.prepare('DELETE FROM prices WHERE key IN (SELECT key FROM prices WHERE held IS NULL OR held < ?1 ORDER BY at LIMIT min(500, max(0, (SELECT count(*) FROM prices) - ?2)))').bind(now - 60 * DAY, PRICES),
   ]);
 }

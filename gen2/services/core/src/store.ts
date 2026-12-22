@@ -296,6 +296,8 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
     const d = { ...dataOf(r) as Record<string, unknown> }; for (const [k, v] of Object.entries(p.data)) if (v === null) delete d[k]; else d[k] = v;
     if (r.type === 'event' && p.data.poll) d.poll = votesOnly(p.data.poll as Poll, dataOf<'event'>(r).poll);
     if (r.type === 'document' && p.data.sealed) { if (p.data.body == null) delete d.body; if (p.data.checks == null) delete d.checks; }
+    // (the last buy or sale taken off leaves none, unless they say how many there are: that number was only ever what the list came to)
+    if (r.type === 'money' && p.data.trades !== undefined && !(d.trades as unknown[] | undefined)?.length && dataOf<'money'>(r).trades?.length) { if (p.data.units === undefined) d.units = 0; if (p.data.each === undefined) delete d.each; }
     n.data = JSON.stringify(d);
   }
   // (when to set off moves with it)
@@ -310,7 +312,7 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
   const now = settled(next);
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
-  await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: await lastEntry(c.env.DB, id) ?? newId('jrn') };
+  await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
   return write(c, was, now, because, again ? `Finished “${was.title}”, which comes round again` : undefined);
 }
 /** Something goes only where its owner is, so that it's never in a place they can't see: to anywhere else, a copy goes instead. */

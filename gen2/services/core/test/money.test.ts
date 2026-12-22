@@ -183,6 +183,18 @@ test('renaming an investment keeps its buys and sales, and how many there are is
   const two = await alter(env, ada, one.id, { version: 1, title: 'Rolls' }) as Cash; assert.deepEqual([two.title, two.data.trades, two.data.units, two.data.held, two.data.order], ['Rolls', T3, 90, 'isa', 2]);
   const three = await alter(env, ada, one.id, { version: 2, data: { units: 1000 } }) as Cash; assert.equal(three.data.units, 90); const four = await alter(env, ada, one.id, { version: three.version, data: { trades: T3.slice(0, 2) } }) as Cash; assert.equal(four.data.units, 120);
 });
+test('the last buy or sale taken off leaves none, unless they say how many there are', async () => {
+  for (const trades of [T3, [{ id: 'trd_1', on: '2026-03-03', units: 40, price: 4 }]]) for (const none of [[], null]) {
+    const env = envWith(), one = await add(env, ada, share({ trades, quoted: 'GBP' })), gone = await alter(env, ada, one.id, { version: 1, data: { trades: none } }) as Cash; assert.deepEqual([gone.data.trades, gone.data.units, gone.data.each], [undefined, 0, undefined]);
+    assert.equal(((await alter(env, ada, one.id, { version: 2, data: { trades: none, account: 'ISA' } })) as Cash).data.units, 0);
+  }
+  const env = envWith(), one = await add(env, ada, share({ trades: T3 })), said = await alter(env, ada, one.id, { version: 1, data: { trades: null, units: 25 } }) as Cash; assert.deepEqual([said.data.units, said.data.each], [25, undefined], 'what each cost was the list’s too');
+  const typed = await add(env, ada, share({ units: 12, each: 3 })); assert.deepEqual([(await alter(env, ada, typed.id, { version: 1, title: 'Rolls', data: { trades: [] } }) as Cash).data].map((d) => [d.units, d.each]), [[12, 3]], 'one that never had any keeps what was typed');
+});
+test('a change that comes to nothing gives nothing to undo, so Undo never takes back something else', async () => {
+  const env = envWith(), c = all(env), one = await add(env, ada, share({ trades: T3 })), r = await c.ok(ada, 'items.change', { params: { id: one.id }, body: { version: 1, data: { units: 250 } } }); assert.equal(r.item.version, 1);
+  const u = await c.call(ada, 'journal.undo', { params: { id: r.journal } }); assert.ok(!u.ok && u.error.code === 'not_found', JSON.stringify(u)); assert.equal((await c.ok(ada, 'items.get', { params: { id: one.id } })).item.title, 'Rolls-Royce'); assert.equal((await c.ok(ada, 'journal.list')).entries.length, 1);
+});
 test('buys that come to more than can be counted are refused, and what’s there can still be changed', async () => {
   const env = envWith(), c = all(env), one = await add(env, ada, share({ units: 5 })), far = [1, 2].map((n) => ({ id: `t${n}`, on: '2026-01-02', units: 1e308, price: 1 }));
   const r = await c.call(ada, 'items.change', { params: { id: one.id }, body: { version: 1, data: { trades: far } } }); assert.ok(!r.ok && r.error.code === 'bad_request', JSON.stringify(r)); assert.equal((await alter(env, ada, one.id, { version: 1, title: 'Rolls' })).title, 'Rolls');
@@ -220,7 +232,7 @@ test('what someone’s chosen for looking ahead, and what was set aside for them
 });
 test('prices nobody wants any more are let go: what was looked at after a week, what’s held after two months, and the oldest past the most there may be', async () => {
   const env = envWith(), now = Date.parse('2026-12-21T09:00:00Z'), day = 864e5, put = (key: string, at: number, held: number | null) => env.DB.prepare('INSERT INTO prices (key, value, at, until, held) VALUES (?1, ?2, ?3, ?3, ?4)').bind(key, '{}', at, held).run(), left = async () => (await env.DB.prepare('SELECT key FROM prices ORDER BY key').all<{ key: string }>()).results.map((r) => r.key);
-  await put('looked:new', now - 6 * day, null); await put('looked:old', now - 8 * day, null); await put('held:new', now - 30 * day, now - 30 * day); await put('held:old', now - 61 * day, now - 61 * day); await tidy(env, 'acc_ada', now); assert.deepEqual(await left(), ['held:new', 'looked:new']);
+  await put('looked:new', now - 6 * day, null); await put('looked:old', now - 8 * day, null); await put('held:new', now - 30 * day, now - 30 * day); await put('held:old', now - 61 * day, now - 61 * day); await put('held:stuck', now - 61 * day, now - day); await tidy(env, 'acc_ada', now); assert.deepEqual(await left(), ['held:new', 'held:stuck', 'looked:new'], 'one that can’t be got any more is kept for whoever still holds it');
   await env.DB.prepare("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20100) INSERT INTO prices (key, value, at, until, held) SELECT 'k' || i, '{}', ?1 - i, ?1, NULL FROM n").bind(now).run(); await tidy(env, 'acc_tom', now);
   assert.equal(await env.DB.prepare('SELECT count(*) AS n FROM prices').first<number>('n'), 20000); const names = await left(); assert.ok(names.includes('held:new'), 'one somebody holds is never the one to go'); assert.ok(!names.includes('looked:new') && !names.includes('k20100') && names.includes('k1'));
 });

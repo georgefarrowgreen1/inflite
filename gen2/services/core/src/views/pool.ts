@@ -1,7 +1,7 @@
 // Someone's buys and sales of one thing: what they come to, and how two lists of them, kept here and in the older InFlite,
 // are put together without counting any of them twice. Pure: nothing here reads or writes. From 1.0's functions/_markets.js
-// (pooled, oversold, brokenSale); the app says the same sums before they're saved, and both are tested with
-// tools/test/cases/money.json.
+// (pooled, oversold, brokenSale). The app will need the same sums before they're saved, when it can write
+// them: its copy is to be tested with tools/test/cases/money.json too.
 import type { ItemData } from '@inflite/contract';
 import { count, dateName } from './say.ts';
 

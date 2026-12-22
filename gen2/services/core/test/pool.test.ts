@@ -1,5 +1,5 @@
-// What buys and sales come to, and how two lists of them kept in two places are put together. The first cases are shared
-// with the app, which says the same sums before they're saved.
+// What buys and sales come to, and how two lists of them kept in two places are put together. The first cases are
+// in a file of their own, for the app's copy of the same sums once it has one.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { ItemData } from '@inflite/contract'; import shared from '../../../tools/test/cases/money.json' with { type: 'json' };
 import { aside, asThere, gathered, joined, pooled, rejoined, short, tidied, unitsOn, type Five, type Trade } from '../src/views/pool.ts';
 

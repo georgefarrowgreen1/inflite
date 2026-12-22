@@ -40,6 +40,10 @@ test('a changed alert is told without its figure or whose it is, and isn’t why
   const s = await stage(), { history } = await s.core.ok(ada, 'items.get', { params: { id: s.id } }); assert.equal(history[0]!.say, 'Changed a price alert'); assert.equal((await s.get(ada, s.id)).because, undefined);
   await s.set(ada, s.id, { units: 130 }); const b = (await s.get(tom, s.id)).because!; assert.equal(b.by, 'member'); await s.set(tom, s.id, { alerts: [{ id: T, pct: 9 }] }); assert.deepEqual((await s.get(tom, s.id)).because, b, 'still what Ada did, and it can still be undone');
 });
+test('in a big space each may set one, and the thing can still be changed', async () => {
+  const env = envWith(), core = tester('core', handlers, env), all = Array.from({ length: 25 }, (_, i): Actor => ({ ...tom, account: `acc_n${i}`, name: `N${i}` })); await shared(env, 'spc_club', 'Club', [[ada, 'owner'], ...all.map((a): [Actor, 'edit'] => [a, 'edit'])]); const { id } = await add(env, ada, holding([nine], { space: 'spc_club' }));
+  let version = 1; for (const a of all) version = (await core.ok(a, 'items.change', { params: { id }, body: { version, data: { alerts: [{ id: a.account, pct: 5 }] } } })).item.version; const r = await core.ok(ada, 'items.change', { params: { id }, body: { version, title: 'Rolls' } }); assert.equal(r.item.title, 'Rolls'); assert.deepEqual((r.item as Cash).data.alerts, [nine]);
+});
 test('undoing puts back what’s theirs to put back, and everyone else’s stays as it is now', async () => {
   const s = await stage(), renamed = await s.set(ada, s.id, {}, 'Rolls'); await s.set(tom, s.id, { alerts: [{ id: T, pct: 9 }] }); await s.core.ok(ada, 'journal.undo', { params: { id: renamed.journal } });
   assert.equal((await s.get(ada, s.id)).title, 'Rolls-Royce'); assert.deepEqual(await s.kept(s.id), [nine, { id: T, pct: 9 }]);
