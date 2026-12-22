@@ -67,11 +67,13 @@ function reason(r: Row, i: Item): { strong?: string; weak?: string } {
   if (b.by === 'rule' || b.by === 'connector') return { strong: lines([b.title !== r.chip && b.title, b.text]) };
   return b.text && b.by !== 'ask' ? { strong: b.text } : { weak: b.title };
 }
-const SOURCES: Record<string, string> = { mail: 'From Mail', 'gen1-calendar': 'Calendar', 'gen1-reminders': 'Reminders', 'gen1-fitness': 'Fitness', 'gen1-day': 'InFlite', icloud: 'iCloud' };
+const SOURCES: Record<string, string> = { mail: 'From Mail', 'gen1-calendar': 'Calendar', 'gen1-reminders': 'Reminders', 'gen1-fitness': 'Fitness', 'gen1-day': 'InFlite', 'calendar-link': 'Calendar', icloud: 'iCloud' };
+/** What it's from, in words. (One there can be several of has a `~` and which it is after its name) */
+const sourceName = (source: string) => { const from = source.split('~')[0]!; return SOURCES[from] ?? cap(from.replace(/^gen1-/, '').replaceAll('-', ' ')); };
 export function chip(r: Row, i: Item, look: Pick<Look, 'spaces'>): string | undefined {
   if (i.because?.by === 'ask') return 'Ask'; if (r.chip) return clip(r.chip, 80);
   const space = i.space === 'me' ? '' : look.spaces.get(r.space)?.name; if (space) return i.type === 'event' ? `${space} calendar` : space;
-  if (r.source !== 'inflite') return SOURCES[r.source] ?? cap(r.source.replace(/^gen1-/, '').replaceAll('-', ' '));
+  if (r.source !== 'inflite') return sourceName(r.source);
   return i.type === 'activity' ? 'Fitness' : i.type === 'money' && i.data.from ? 'From Mail' : undefined;
 }
 const canChange = (r: Row, look: Look) => !r.readonly && look.spaces.get(r.space)?.edit === true;
@@ -243,7 +245,7 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
     const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units);
     days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1 } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
   }
-  for (const source of bad) missing.push({ source, label: SOURCES[source] ?? cap(source.replaceAll('-', ' ')), message: 'Something from here couldn’t be read, so it isn’t shown.' });
+  for (const source of bad) missing.push({ source, label: sourceName(source), message: 'Something from here couldn’t be read, so it isn’t shown.' });
   return { days, missing, look };
 }
 async function offersFor(db: D1Database, actor: Actor, now: number, missing: Missing[]): Promise<Offer[]> {
