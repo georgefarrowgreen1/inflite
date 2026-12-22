@@ -1,10 +1,11 @@
 // Mail's reader, and what finds bookings, parcels and bills, came here from the first generation's Mail. While that's still
-// beside this, everything's read by both and has to come out the same: a mend made to one is made to the other, or is named
-// in DIFFERS with why. This goes when email/ does; readers.test.ts stays.
+// beside this, everything's read by both and has to come out the same: a mend made to one is made to the other, or what it
+// changed is named in DIFFERS with why. This goes when email/ does; readers.test.ts stays.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { uncommented } from '../../../tools/source.mjs';
 import { corpus } from '../reader/mail-read/tools/compare.mjs';
 import { samples, zone } from './samples.ts';
@@ -16,8 +17,22 @@ const NAMES = ['reader', 'read', 'read-rs', 'without-css', 'tags', 'quote', 'tim
 const all = async (dir: string) => Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await import(join(dir, `${n}.js`)) as Module]))) as Record<(typeof NAMES)[number], Module>;
 const ours = await all(here), theirs = skip ? ours : await all(there);
 
-/** Answers that aren't the same, by what was asked and of what, and why. None are. */
-const DIFFERS: Record<string, string> = {};
+/** What's been made better here and not there, and why: 'parcels.js RETURNS' for a function or a list, 'mail-read/src/read.rs' for
+ *  a file of the reader in Rust. `asks` is for one that's answered otherwise now, and says to which questions, by how they're
+ *  asked below: /^parcels: /, say. Nothing else may differ, and one that no longer does is taken out. None do. */
+type Differs = Record<string, { why: string; asks?: RegExp }>; const DIFFERS: Differs = {};
+/** What's differed so far, of what's named. */
+const met = new Set<string>();
+/** Of these, by name, the ones that aren't the same there and aren't named as different. */
+function changed(file: string, a: Map<string, string>, b: (name: string, text: string) => boolean, differs = DIFFERS, seen = met): string[] {
+  return [...a].filter(([name, text]) => !b(name, text)).filter(([name]) => { const key = `${file}${name}`; if (!differs[key]) return true; seen.add(key); return false; }).map(([name, text]) => `${name}: ${text}`);
+}
+/** Whether two answers may both stand: they're the same, or it's a question that something named is known to answer otherwise. */
+function stands(what: string, a: unknown, b: unknown, differs = DIFFERS, seen = met): boolean {
+  if (isDeepStrictEqual(a, b)) return true; const by = Object.keys(differs).filter((k) => differs[k]!.asks?.test(what)); for (const k of by) seen.add(`${k} asks`); return by.length > 0;
+}
+/** What's named and needn't be: it's the same again, or is asked nothing that shows it. */
+const stale = (differs = DIFFERS, seen = met) => Object.entries(differs).flatMap(([k, d]) => [k, ...(d.asks ? [`${k} asks`] : [])]).filter((k) => !seen.has(k));
 /** What only the first generation has: what kept things in its own database, and gave them to its own pages. */
 const LEFT: Partial<Record<(typeof NAMES)[number], string>> = {
   quote: 'quoteFrom', 'attachment-export': 'exportAttachment', parcels: 'keepParcels parcelsCard threadParcels', bills: 'keepBills billsCard threadBills',
@@ -29,7 +44,7 @@ const NEW: typeof LEFT = { read: 'cleanMessageId', parcels: 'returnBy' };
 /** Asks both the same thing, and holds them to one answer, or to failing in the same way. */
 async function both(what: string, f: (m: typeof ours) => unknown): Promise<unknown> {
   const say = async (m: typeof ours) => { try { return { it: await f(m) }; } catch (e) { if (/is not a function/.test(String(e))) throw e; return { failed: String(e) }; } }, [a, b] = [await say(ours), await say(theirs)];
-  if (DIFFERS[what]) assert.notDeepEqual(a, b, `${what}: the same again, so it needn’t be named`); else assert.deepEqual(a, b, what);
+  if (!stands(what, a, b)) assert.deepEqual(a, b, what);
   return a.it;
 }
 interface Page { html: string; text: string; subject: string; sender: string; files?: unknown[]; fromName?: string; at?: number }
@@ -55,17 +70,21 @@ async function worded(what: string, s: string): Promise<void> {
 test('there’s the same to ask of each, less what kept things in its own database', { skip }, () => {
   const words = (s = '') => s.split(' ').filter(Boolean); for (const n of NAMES) assert.deepEqual(Object.keys(ours[n]).filter((k) => !words(NEW[n]).includes(k)).sort(), Object.keys(theirs[n]).filter((k) => !words(LEFT[n]).includes(k)).sort(), `${n}.js`);
   // (and the couriers, shops, companies and limits they go by)
-  const spelt = (m: Module) => JSON.stringify(Object.entries(m).filter(([, v]) => typeof v !== 'function').sort(([a], [b]) => a < b ? -1 : 1), (_, v: unknown) => typeof v === 'function' || v instanceof RegExp ? String(v) : v instanceof Set ? [...v] : v); assert.match(spelt(ours.parcels), /royalmail.*zara/); for (const n of NAMES) assert.equal(spelt(ours[n]), spelt(theirs[n]), `what ${n}.js knows`);
+  const spelt = (m: Module) => new Map(Object.entries(m).filter(([, v]) => typeof v !== 'function').map(([k, x]) => [k, JSON.stringify(x, (_, v: unknown) => typeof v === 'function' || v instanceof RegExp ? String(v) : v instanceof Set ? [...v] : v)])); assert.match([...spelt(ours.parcels).values()].join(), /royalmail.*zara/s);
+  for (const n of NAMES) { const b = spelt(theirs[n]); assert.deepEqual(changed(`${n}.js `, spelt(ours[n]), (k, v) => b.get(k) === v), [], `what ${n}.js knows`); }
 });
+/** Each function and list of a file by itself, with no comments, by its name (or by what it says, if it has none): what's imported, what's exported and where the Rust half is are each folder's own. */
+const partsOf = (text: string) => new Map(uncommented(text).split(/\n(?=[^\s)\]}])/).map((x) => x.replace(/^export /, '').replaceAll('../rs/mail-read/', './mail-read/').replace(/\s+/g, ' ').trim()).filter((x) => x && !x.startsWith('import ')).map((x) => [/^(?:async )?(?:function\*?|const|let|class) (\w+)/.exec(x)?.[1] ?? x, x]));
 test('every function and list here is written as it is there, so a mend to either shows even where no message below would', { skip }, () => {
-  // (each by itself, with no comments: what's imported, what's exported and where the Rust half is are this folder's own. cleanMessageId is from db.js)
-  const parts = (file: string) => uncommented(readFileSync(file, 'utf8')).split(/\n(?=[^\s)\]}])/).map((x) => x.replace(/^export /, '').replaceAll('../rs/mail-read/', './mail-read/').replace(/\s+/g, ' ').trim()).filter((x) => x && !x.startsWith('import '));
-  for (const n of NAMES) { const a = parts(join(here, `${n}.js`)), b = new Set([...parts(join(there, `${n}.js`)), ...(n === 'read' ? parts(join(there, 'db.js')) : [])]); assert.ok(a.length); assert.deepEqual(a.filter((x) => !b.has(x)), [], `${n}.js`); }
+  // (cleanMessageId is from db.js)
+  const parts = (file: string) => partsOf(readFileSync(file, 'utf8'));
+  for (const n of NAMES) { const a = parts(join(here, `${n}.js`)), b = new Set([...parts(join(there, `${n}.js`)).values(), ...(n === 'read' ? parts(join(there, 'db.js')).values() : [])]); assert.ok(a.size); assert.deepEqual(changed(`${n}.js `, a, (_, x) => b.has(x)), [], `${n}.js`); }
 });
 test('the reader in Rust is byte for byte the same, with everything it’s made from and tried on', { skip }, () => {
   // (only what says where things are is different: its README and the tools run beside it. And who the samples made for it are to, who's invented here, and as long)
   const list = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(dir, join(f.parentPath, f.name))).filter((f) => /^(src|vendor|fuzz|corpus|pkg)\/|^Cargo\./.test(f)).sort(), a = join(here, 'mail-read'), b = join(there, '../rs/mail-read');
-  assert.deepEqual(list(a), list(b)); assert.ok(list(a).length > 450); for (const f of list(a)) assert.equal(readFileSync(join(a, f), 'latin1'), readFileSync(join(b, f), 'latin1').replace(/^To: \w{6}@inflite\.ai(?=\r?$)/m, 'To: maya@post.example').replace(/^To: \w@inflite\.ai(?=\r?$)/m, 'To: m@me.example'), f);
+  const same = (f: string) => existsSync(join(a, f)) && existsSync(join(b, f)) && readFileSync(join(a, f), 'latin1') === readFileSync(join(b, f), 'latin1').replace(/^To: \w{6}@inflite\.ai(?=\r?$)/m, 'To: maya@post.example').replace(/^To: \w@inflite\.ai(?=\r?$)/m, 'To: m@me.example');
+  assert.ok(list(a).length > 450); assert.deepEqual(changed('mail-read/', new Map([...list(a), ...list(b)].map((f) => [f, 'not the same'])), same), []);
 });
 test('every awkward message is read the same by both, whichever way it’s read, and holds the same', { skip }, async () => {
   const crashes = join(here, 'mail-read/fuzz/crashes'), messages = [...corpus(), ...readdirSync(crashes).map((name) => ({ name, raw: new Uint8Array(readFileSync(join(crashes, name))) }))]; assert.ok(messages.length >= 395);
@@ -102,3 +121,12 @@ test('repeats, trips, histories and proof come out the same', { skip }, async ()
   for (const value of ['mx.cloudflare.net; dmarc=pass header.from=lane.example', 'mx.cloudflare.net; dmarc=fail header.from=lane.example', 'mx.cloudflare.net; dmarc=pass header.from=other.example', 'mx.cloudflare.net; spf=pass', '']) await both(`proof: ${value}`, (m) => [m.spot.dmarcPass!([{ key: 'authentication-results', value }], 'maya@post.lane.example'), m.spot.dmarcPass!([], 'maya@lane.example')]);
   for (const a of ['no-reply@evri.com', 'a@b.co.uk', 'x@gmail.com', 'y@gmail.com', '', 'odd', 'a@evri.com.parcel.example']) for (const b of ['b@c.b.co.uk', 'x@gmail.com', 'track@evri.com']) await both(`${a} and ${b}`, (m) => [m.parcels.sameSender!(a, b), m.parcels.siteOf!(a), m.parcels.domainOf!(a), (m.parcels.courierOf!(a) as { key: string } | null)?.key, m.parcels.returnsOf!(a), m.parcels.trackOf!('evri', 'H01AA2B3C4D5', '', a)]);
 });
+test('a difference is let through only where it’s named, and its name goes when it does', () => {
+  const file = (shops: string, days: number) => partsOf(`import { x } from './x.js';\nexport const SHOPS = [\n  '${shops}',\n];\n// why\nexport function due(at) {\n  return at + ${days};\n}\nfoo();`), was = file('zara', 14), now = file('zara, next', 30), there = (k: string, v: string) => was.get(k) === v, seen = new Set<string>();
+  assert.deepEqual([...was.keys()], ['SHOPS', 'due', 'foo();']); const named: Differs = { 'parcels.js SHOPS': { why: 'One more shop.', asks: /^parcels: / } };
+  assert.deepEqual(changed('parcels.js ', now, there, {}, seen).length, 2); assert.deepEqual(changed('parcels.js ', now, there, named, seen), ['due: function due(at) { return at + 30; }']); assert.deepEqual(changed('bills.js ', now, there, named, seen).length, 2, 'the same name in another file');
+  assert.deepEqual(stale(named, seen), ['parcels.js SHOPS asks'], 'nothing asked has shown it yet'); assert.ok(!stands('bills: a', 1, 2, named, seen)); assert.ok(stands('parcels: a', 1, 1, named, seen)); assert.deepEqual(stale(named, seen).length, 1); assert.ok(stands('parcels: a', 1, 2, named, seen)); assert.deepEqual(stale(named, seen), []);
+  assert.deepEqual(stale(named, new Set()), ['parcels.js SHOPS', 'parcels.js SHOPS asks']); assert.ok(!stands('parcels: a', 1, 2, { 'parcels.js SHOPS': { why: 'It only reads better.' } }, seen));
+});
+// (last, once everything's been asked)
+test('what’s named as different still is', { skip }, () => assert.deepEqual(stale(), []));
