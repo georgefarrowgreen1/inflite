@@ -3,7 +3,7 @@ import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
-import { follow, home } from './chat/home.ts';
+import { follow, held, home } from './chat/home.ts';
 import { call, kept, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
@@ -21,15 +21,15 @@ const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
   settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
 follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
-/** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is. Null while that's being found out. */
-const drawnBy = (name: ScreenName): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' ? 'chat' : 'chat-gen1') : name;
+/** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
+const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 async function fetchScreen(name: ScreenName) {
   if (here.has(name)) return;
   try { here.set(name, (await screens[name]()).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
 }
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
-const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat') : null; if (by) void fetchScreen(by); });
+const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
 export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) await fetchScreen(n); quiet.value = true; await (await import('./notices.ts')).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
 

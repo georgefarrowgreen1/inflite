@@ -19,8 +19,8 @@
 //   ask(method, …)    anything else the client can do (its header lists them). Throws CallFailed, ready to show
 //   again()           has another go, after `away` or `none`
 import { useEffect, useState } from 'preact/hooks';
-import { effect, signal, type Signal } from '@preact/signals';
-import { home } from './chat/home.ts';
+import { computed, effect, signal, type Signal } from '@preact/signals';
+import { held, home } from './chat/home.ts';
 import { CallFailed, call, kept, me, online, refresh } from './data.ts';
 import type { Air, ChatView, Friend, Group, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow } from './parts/talk.ts';
 
@@ -38,7 +38,7 @@ const WHY: Record<string, () => CallFailed> = {
   offline: () => no('That needs a connection. Try again when you have one.', 'offline'), trust: () => no('Their key has changed, so nothing’s sent until you’ve checked it’s them.'), failed: () => no('That didn’t go through. Try again.', 'source_down'),
 };
 type Answer = { id: number; ok: boolean; v?: unknown; why?: string; said?: string; t?: undefined } | { t: 'patch'; topic: string; data: unknown };
-interface Core { ask<T>(m: string, a: unknown[]): Promise<T>; end(): void }
+interface Core { ask<T>(m: string, a: unknown[]): Promise<T>; /** something hasn't been answered yet */ busy(): boolean; end(): void }
 let core: Core | null = null;
 export function ask<T = unknown>(method: string, ...a: unknown[]): Promise<T> { return core ? core.ask<T>(method, a) : Promise.reject(no(AWAY, 'source_down')); }
 /** Everything as it is now, after something that changed it. Its client gives back the look it's already having, if it's having one, and that
@@ -54,7 +54,7 @@ function run(ended: () => void): Core {
     if (m.ok) x.ok(m.v); else x.no(m.said ? no(m.said) : (WHY[m.why ?? ''] ?? (() => no('That can’t be done in this chat.')))());
   };
   w.onerror = (e) => { e.preventDefault(); if (!over) { end(); ended(); } };
-  return { end, ask: (m, a) => over ? Promise.reject(no(AWAY, 'source_down')) : new Promise((ok, bad) => { const id = ++n; left.set(id, { ok: ok as (v: unknown) => void, no: bad }); w.postMessage({ id, m, a }); }) };
+  return { end, busy: () => left.size > 0, ask: (m, a) => over ? Promise.reject(no(AWAY, 'source_down')) : new Promise((ok, bad) => { const id = ++n; left.set(id, { ok: ok as (v: unknown) => void, no: bad }); w.postMessage({ id, m, a }); }) };
 }
 /** Lines are only sent for the rows on show, so those seen are kept while the row's still at the same message. */
 const lines = new Map<string, { at: number; line: string }>();
@@ -122,8 +122,15 @@ export const again = () => start(true);
 export async function bring(password: string): Promise<void> { await (await import('./session.ts')).bringChat(password); await start(true); }
 
 let ending: ReturnType<typeof setTimeout> | undefined; const end = () => { stop(); forget(); standing.value = 'opening'; };
-// (once chats have moved here it stops, so that only one of the two is ever at work. Its screen goes first, and keeps what was being written)
-effect(() => { const who = me.value, where = home.value; clearTimeout(ending); if (who && where === 'gen1') void start(); else if (who && where && core) ending = setTimeout(end, 1000); else end(); });
+// (whose it is, and whether they're connected there. Nothing else that changes about them is a reason to start again, which would stop what's being sent)
+const theirs = computed(() => { const who = me.value; return who && `${who.account} ${who.has.gen1}`; });
+// (once chats have moved here it stops, so that only one of the two is ever at work. Its screen goes first, and keeps what was being written; then what it was
+//  asked is let finish, since something still being sent is kept nowhere else. If chats go back before that, it's still the one)
+let going = false; const over = () => { ending = setTimeout(() => { if (core?.busy()) over(); else end(); }, 1000); };
+effect(() => {
+  const who = theirs.value, where = home.value, still = going && !!core && live.peek(); clearTimeout(ending); going = !!who && where === 'here' && !!core;
+  if (who && where === 'gen1') { if (!still) void start(); } else if (!going) end(); else if (!held.value) over();
+});
 document.addEventListener('visibilitychange', () => { if (core && live.peek()) void core.ask('start', [{ visible: seen(), locked: false, screen: true }]).catch(() => {}); else if (seen() && (standing.peek() === 'away' || standing.peek() === 'none')) void start(); });
 addEventListener('online', () => { if (core) void core.ask('sync', [{}]).catch(() => {}); else if (standing.peek() === 'offline' || standing.peek() === 'away') void start(); });
 

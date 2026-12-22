@@ -23,6 +23,7 @@ const pretend: Plugin = { name: 'pretend', setup(b) { b.onLoad({ filter: /app[\\
 /** The older InFlite's client, as much of it as this needs. It tells the page's server what it's asked to keep. */
 const CORE = `const say = (topic, data) => postMessage({ t: 'patch', topic, data }), tom = { id: 'f1', handle: 'tom', name: 'Tom Reyes', avatar: null, online: true, lastSeen: null, keyChanged: false, verified: false, blocked: false };
   onmessage = ({ data: { id, m, a } }) => { let v = { ok: true };
+    if (m === 'sendText' || m === 'sendBlob') return void setTimeout(async () => { const no = a[1] === 'No'; await fetch('/kept?' + encodeURIComponent(no ? 'refused' : 'sent ' + (a[2] === 'voice' ? 'a recording' : a[1]))); postMessage(no ? { id, ok: false, said: 'Not just now.' } : { id, ok: true, v: { id: 'm9' } }); }, 2500);
     if (m === 'hello') v = { protocol: 1 }; else if (m === 'start') { say('me', { id: 'g1', name: 'Maya Lind', handle: 'maya', avatar: null, pigeons: false }); say('friends', [tom]); say('groups', []); say('rows', [{ id: 'f1', kind: 'friend', name: 'Tom Reyes', avatar: null, unread: 0, flying: 0, pinned: false, at: 1e12, keyChanged: false, line: 'Did you find the lamp oil?' }]); say('state', { state: 'ready' }); }
     else if (m === 'open') { v = { id: a[0], kind: 'friend', msgs: [{ id: 'm1', from: 'f1', at: 1e12, kind: 'text', text: 'Did you find the lamp oil?', reactions: {}, read: false, delivered: true, recalled: false }], older: false }; say('chat:' + a[0], v); } else if (m === 'draft') void fetch('/kept?' + encodeURIComponent(a[1]));
     postMessage({ id, ok: true, v }); };`;
@@ -59,7 +60,7 @@ async function at(path: string, o: { made?: string[]; home?: Says['home']; who?:
   await c.routeWebSocket('**/*', (w) => { ws = w; }); await c.addInitScript((m) => { (globalThis as { made?: string[] }).made = m; }, o.made ?? []);
   const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => errors.push(e.message)); const ready = () => p.waitForFunction(() => !!globalThis.door && door.who() !== undefined);
   if (says.who) { await p.goto(`${HOME}/settings`); await ready(); await p.evaluate(() => door.seed()); says.urls.length = says.asked = 0; } await p.goto(HOME + path); await ready();
-  return Object.assign(p, { says, errors, tell: () => ws!.send(JSON.stringify({ t: 'changed', kind: 'chat' })), again: async () => { await p.reload(); await ready(); } });
+  return Object.assign(p, { says, errors, tell: (kind = 'chat') => ws!.send(JSON.stringify({ t: 'changed', kind })), again: async () => { await p.reload(); await ready(); } });
 }
 const pane = (p: Page) => p.locator('#pane'), workers = async (p: Page, n: number) => { for (let i = 0; i < 60 && p.workers().length !== n; i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(p.workers().length, n, 'the older client’s'); };
 
@@ -73,6 +74,20 @@ test('an open chat changes over where it is, and back, and only one of the two i
   assert.deepEqual(await p.evaluate(async () => [await door.known('acc_tom'), await door.known('acc_ada')]), [true, false], 'whose key it is, Chat here says');
   // (gone back from: the client here hears it first)
   await p.evaluate(() => door.go('/people/chat/f1')); await pane(p).getByText('f1 open').waitFor(); await p.evaluate(() => door.homeIs('gen1')); await pane(p).getByText('Did you find the lamp oil?').waitFor(); await workers(p, 1); await p.waitForFunction(() => door.rows?.join() === 'Tom Reyes'); assert.deepEqual(p.errors, []);
+});
+test('what’s being sent as chats move still goes, and what’s refused is back in the box', { timeout: 60_000 }, async () => {
+  const p = await at('/people/chat/f1', { made: ['chat'] }), box = pane(p).getByLabel('Message Tom'), sent = (t: string) => assert.ok(p.says.kept.includes(t), `${t}: ${p.says.kept.join()}`); await box.fill('Yes, two bottles'); await box.press('Enter'); await pane(p).getByText('Sending').waitFor();
+  // (something else about them has changed, chats move, go back and move again: it's one client all along)
+  p.says.who = { ...MAYA, name: 'Maya L' }; p.says.home = 'here'; p.tell('account'); await p.waitForFunction(() => door.who() === 'Maya L'); p.tell(); await p.waitForFunction(() => door.home === 'here'); assert.equal(await pane(p).getByText('f1 open').count(), 0, 'it’s still what’s open'); await p.evaluate(() => { door.homeIs('gen1'); }); await p.evaluate(() => { door.homeIs('here'); });
+  await pane(p).getByText('f1 open').waitFor(); sent('sent Yes, two bottles'); await workers(p, 0);
+  // (they've gone somewhere else by the time it moves, so there's no screen to wait for)
+  await p.evaluate(() => { door.homeIs('gen1'); }); await box.fill('And the lamp'); await box.press('Enter'); await pane(p).getByText('Sending').waitFor(); await p.evaluate(() => { door.go('/library'); door.homeIs('here'); }); await workers(p, 0); sent('sent And the lamp');
+  await p.evaluate(() => { door.homeIs('gen1'); door.go('/people/chat/f1'); }); await box.fill('No'); await box.press('Enter'); await pane(p).getByText('Sending').waitFor(); await p.evaluate(() => { door.homeIs('here'); }); await pane(p).getByText('f1 open').waitFor(); await workers(p, 0); assert.deepEqual(p.says.kept.slice(-2), ['refused', 'No'], 'what was written is kept, to be brought across'); assert.deepEqual(p.errors, []);
+});
+test('a recording that’s being made as chats move is finished, and sent', { timeout: 60_000 }, async () => {
+  const p = await at('/people/chat/f1', { made: ['chat'] }); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), to = c.createMediaStreamDestination(); o.connect(to); o.start(); await c.resume(); return to.stream; }; });
+  await pane(p).getByRole('button', { name: 'Send something else' }).click(); await pane(p).getByRole('button', { name: 'Record' }).click(); await pane(p).getByText('Recording, 0:01').waitFor(); p.says.home = 'here'; p.tell(); await p.waitForFunction(() => door.home === 'here'); await pane(p).getByText('Recording, 0:04').waitFor(); await pane(p).getByRole('button', { name: 'Send it' }).click(); await pane(p).getByText('Sending your recording').waitFor();
+  await pane(p).getByText('f1 open').waitFor(); assert.ok(p.says.kept.includes('sent a recording')); await workers(p, 0); assert.deepEqual(p.errors, []);
 });
 test('what this device was last told is what opens, with no connection, and the older client isn’t started', { timeout: 60_000 }, async () => {
   const p = await at('/people/chat/cht_1', { made: ['chat'], home: 'here' }); await pane(p).getByText('cht_1 open').waitFor(); p.says.down = true; await p.again(); await pane(p).getByText('cht_1 open').waitFor(); await p.waitForFunction(() => door.rows?.length === 3); assert.deepEqual([p.workers().length, await p.evaluate(() => door.home)], [0, 'here']);

@@ -1,8 +1,9 @@
 // One conversation as it was before chats moved here, for as long as they haven't. The words are opened and sealed on this device by
 // the first generation's own client (../chat-gen1.ts); what a message can say and how it's said are in ../parts/talk.ts.
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Thread, Waiting, say } from '@inflite/ui';
 import { caughtUp, ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat-gen1.ts';
+import { hold } from '../chat/home.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { AddToGroup, ChatsAway } from '../parts/chats.tsx';
 import { useNow } from '../parts/now.ts';
@@ -106,6 +107,8 @@ function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 
     } catch (e) { say(failed(e).message); } finally { wait(''); }
   };
   const rec = useRecorder((b) => { void put(b, 'voice'); });
+  // (chats may move while this is open: it stays until what's in hand has gone, or is back in the box)
+  const inHand = rec.on || !!busy || going.length > 0; useLayoutEffect(() => hold(inHand), [inHand]); useLayoutEffect(() => () => hold(false), []);
   return <>{going.map((g) => <ChatMsg key={g.key} mine from="You" foot="Sending">{g.text}</ChatMsg>)}{busy && <Text size={2} tone="mut" live>{busy}</Text>}
     {reply && <ChatReply who={`Answering ${reply.who === 'You' ? 'yourself' : reply.who}`} text={reply.text} onClose={onReply} />}{rec.error && <Text size={2} tone="bad" live>{rec.error}</Text>}
     {more && !rec.on && <Line><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'photo'); }}>Photo, seen once</FileButton><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'keep'); }}>Photo to keep</FileButton><FileButton glyph="file" onPick={(f) => { void put(f[0], 'file'); }}>File</FileButton>{canRecord() && <Button glyph="mic" onClick={() => { show(false); void rec.start(); }}>Record</Button>}</Line>}

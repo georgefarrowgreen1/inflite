@@ -1,7 +1,7 @@
 // Where Chat lives: in the older InFlite, through its own client (../chat-gen1.ts), or here (./index.ts). A chat has two ends, so it's one
 // answer for everyone, and it can change, either way, while a page is open. This device remembers the last one, so that a chat opens at
 // once and with no connection. The shell follows it; whatever's drawn for one or the other reads `home`.
-import { signal, type ReadonlySignal } from '@preact/signals';
+import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { LiveNote } from '@inflite/contract';
 
 export type Home = 'gen1' | 'here';
@@ -15,6 +15,13 @@ export const WAIT = 4000, GOOD = 60e3, AGAIN = 20e3, SELDOM = 300e3;
 let told: (h: Home) => void = () => {};
 /** For Chat's own client here, which hears it with every answer. */
 export const homeIs = (h: Home): void => told(h);
+
+/** The older one's screen has something in hand: it's being recorded, made ready or sent. Until that's done it stays, though chats have moved, so that
+ *  nobody loses what they were saying; for HOLD at most, which is longer than a recording can be. The shell follows this as it does `home`. */
+export const HOLD = 150e3, held: ReadonlySignal<boolean> = signal(false);
+export const hold = (on: boolean): void => { (held as { value: boolean }).value = on; };
+let limit: ReturnType<typeof setTimeout> | undefined;
+effect(() => { clearTimeout(limit); if (held.value && where.value === 'here') limit = setTimeout(hold, HOLD, false); });
 
 export interface HomeDeps {
   /** the account signed in here */ who: ReadonlySignal<string | null>; /** asks InFlite */ ask(): Promise<Home>; heard(f: (n: LiveNote) => void): () => void;

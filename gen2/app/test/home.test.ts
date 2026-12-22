@@ -1,6 +1,6 @@
 // Which Chat is this person's: the older InFlite's or the one here. It's the same for everyone, and it can change while a page is open.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { signal } from '@preact/signals'; import type { LiveNote } from '@inflite/contract';
-import { WAIT, follow, home, homeIs, type Home } from '../src/chat/home.ts';
+import { HOLD, WAIT, follow, held, hold, home, homeIs, type Home } from '../src/chat/home.ts';
 
 const turn = () => new Promise((r) => setTimeout(r)), chat: LiveNote = { t: 'changed', kind: 'chat' }, hello: LiveNote = { t: 'hello', at: '2026-12-21T09:00:00.000Z' };
 /** A device, and what InFlite would say. `says`: null is nothing yet, 'no' is that it can't be reached. */
@@ -53,4 +53,10 @@ test('someone else on this device is asked about afresh, and an answer about the
     await turn(); w.who.value = 'tom'; assert.equal(home.value, null); await turn(); assert.equal(w.asked, 2); w.says = 'here'; w.waits[0]!(); await turn(); assert.equal(home.value, null); assert.deepEqual(w.kept, {}); w.waits[1]!(); await turn(); assert.equal(home.value, 'here'); assert.deepEqual(w.kept, { 'tom chat.home': 'here' });
     w.who.value = null; assert.equal(home.value, null); await turn(); assert.equal(w.asked, 2, 'nobody’s asked about when nobody’s signed in');
   } finally { w.end(); }
+});
+test('the older one’s screen is kept while it has something in hand, but once chats have moved not for ever', async (t) => {
+  const w = device(); try {
+    await turn(); t.mock.timers.enable({ apis: ['setTimeout'] }); hold(true); t.mock.timers.tick(HOLD * 2); assert.equal(held.value, true, 'they live there: there’s nothing to wait for'); homeIs('here'); t.mock.timers.tick(HOLD - 1); assert.equal(held.value, true); t.mock.timers.tick(1); assert.equal(held.value, false);
+    homeIs('gen1'); hold(true); homeIs('here'); hold(false); hold(true); t.mock.timers.tick(HOLD - 1); assert.equal(held.value, true, 'each time’s its own'); assert.ok(HOLD > 120e3, 'longer than a recording can be');
+  } finally { hold(false); t.mock.timers.reset(); w.end(); }
 });
