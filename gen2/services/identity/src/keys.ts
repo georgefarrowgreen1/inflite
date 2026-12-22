@@ -1,8 +1,9 @@
 // Passkeys, and the locked copies of the account key. Nothing here can open one.
 import { Refused } from '@inflite/contract';
+import { notYet, type Handlers } from '@inflite/server';
 import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
-import type { C } from './env.ts';
+import type { C, Env } from './env.ts';
 import { handleOf, oldKeys } from './gen1.ts';
 import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
@@ -70,7 +71,10 @@ export const drop = (db: D1Database, account: string, id: string, wrap = true) =
 
 const pair = (a: Account) => a.box && a.sign ? { box: a.box, sign: a.sign } : null;
 const WHO = { passkey: 'A passkey can open your account key', device: 'A device can open your account key', recovery: 'A new recovery key was made', trusted: 'You chose someone to help you back in' } as const;
+/** Someone's Chat key, for the front door to give to Chat. */
+const forChat: Pick<Handlers<'identity', Env>, 'keys.chat'> = { 'keys.chat': notYet };
 export const keys = {
+  ...forChat,
   async 'keys.get'(c: C<'keys.get'>) {
     const a = await accountOf(c.env.DB, c.actor.account), { wraps, sealed } = await lockedOf(c.env.DB, a.id);
     const old = c.actor.fresh && c.actor.via === 'session' && (c.query.old || !sealed.some((s) => s.name === 'chat')) ? await oldKeys(c.env, a).catch((e: unknown) => {

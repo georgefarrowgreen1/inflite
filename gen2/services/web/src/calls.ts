@@ -13,8 +13,8 @@ export const say = (what: string, more: Record<string, unknown>) => console.erro
 const wrong = (e: z.ZodError) => { const p = e.issues[0]?.path ?? []; return new Refused('bad_request', undefined, p.length ? { field: p.map(String).join('.').slice(0, 100) } : {}); };
 const part = (s: z.ZodType | undefined, v: unknown, none: unknown) => { if (!s) return none; const r = s.safeParse(v); if (!r.success) throw wrong(r.error); return r.data; };
 export const checkIn = (n: RouteName, i: Input): Input => { const r = specOf(n) as Partial<RouteSpec>; return { params: part(r.params, i.params, {}), query: part(r.query, i.query, {}), body: r.raw === 'in' ? undefined : part(r.body, i.body, undefined) }; };
-/** What a service gives the front door alone, beside its answer: a letter to send, and a space to let someone into (./across.ts). Never passed on, nor described (./openapi.ts). */
-export const OURS = ['post', 'enter'] as const;
+/** What a service gives the front door alone, beside its answer: a letter to send, a space to let someone into, and whom to make them friends with (./across.ts). Never passed on, nor described (./openapi.ts). */
+export const OURS = ['post', 'enter', 'pal'] as const;
 /** Fills in what the contract says is there by default, and drops what it doesn't mention and what's the front door's own. */
 export function checkOut(w: World, n: RouteName, body: unknown): unknown {
   if (body && typeof body === 'object' && !Array.isArray(body)) { body = { ...body }; for (const k of OURS) delete (body as Record<string, unknown>)[k]; }
@@ -25,7 +25,7 @@ export function checkOut(w: World, n: RouteName, body: unknown): unknown {
 }
 
 /* ---- asking a service ---- */
-const NAMES = { identity: 'IDENTITY', core: 'CORE', mail: 'MAIL', live: 'LIVE', routes: 'ROUTES' } as const;
+const NAMES = { identity: 'IDENTITY', core: 'CORE', mail: 'MAIL', live: 'LIVE', routes: 'ROUTES', chat: 'CHAT', status: 'STATUS' } as const;
 export function serviceOf(env: Env, s: Service): ServiceBinding { const b = s === 'web' ? undefined : env[NAMES[s]]; if (!b) throw new Refused('busy', 'This part of InFlite isn’t ready here yet.'); return b; }
 const timeOf = (s: Service) => s === 'routes' ? 88e3 : 30e3;
 export async function within<T>(p: Promise<T>, ms: number): Promise<T> {

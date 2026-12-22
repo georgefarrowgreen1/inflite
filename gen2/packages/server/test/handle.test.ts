@@ -35,3 +35,16 @@ test('what broke is logged without a word of what was being read', async () => {
 });
 test('what broke never reaches the answer', async () => { const t = tester('core', stub({ 'plans.dismiss': async () => { throw new Error('SELECT secret'); } }), { DB: await db() }), old = console.error; console.error = () => {}; const r = await t.call(testActor(), 'plans.dismiss', { params: { id: 'pln_1' } }); console.error = old; assert.ok(!r.ok); assert.doesNotMatch(JSON.stringify(r), /secret/); });
 test('kept values open only for whose they are and what they’re for', async () => { const k = 'k'.repeat(40), v = await keep(k, 'strava', 'acc_1', 'tok'); assert.equal(await reveal(k, 'strava', 'acc_1', v), 'tok'); await assert.rejects(reveal(k, 'strava', 'acc_2', v)); await assert.rejects(reveal(k, 'garmin', 'acc_1', v)); await assert.rejects(keep('short', 'a', 'b', 'c')); assert.ok(same('abc', 'abc') && !same('abc', 'abd') && !same('abc', '') && !same('', 'a')); });
+test('what changed is told once for each space and kind, and someone typing is never joined to it, or to someone else', async () => {
+  const stubbed = (go: (touch: (space: string, kind?: 'items' | 'chat', seq?: number, soon?: { chat: string; who: string; typing: boolean }) => void) => void) => tester('core', stub({ 'plans.dismiss': async (c: { touch: Parameters<typeof go>[0] }) => { go(c.touch); return { ok: true }; } }), { DB: testDb() });
+  const told = async (go: Parameters<typeof stubbed>[0]) => { const r = await stubbed(go).call(testActor(), 'plans.dismiss', { params: { id: 'pln_1' } }); assert.ok(r.ok); return JSON.parse(JSON.stringify(r.touched)); };
+  const on = { chat: 'cht_1', who: 'acc_maya', typing: true }, off = { ...on, typing: false };
+  assert.deepEqual(await told((touch) => { touch('acc_a', 'chat', 3); touch('acc_a', 'chat', 5); touch('acc_a', 'chat'); touch('acc_a'); }), [{ space: 'acc_a', kind: 'chat', seq: 5 }, { space: 'acc_a', kind: 'items' }]);
+  assert.deepEqual(await told((touch) => { touch('acc_a', 'chat', 3); touch('acc_a', 'chat', undefined, on); touch('acc_a', 'chat', undefined, { ...on }); touch('acc_a', 'chat', undefined, { ...on, who: 'acc_tom' }); touch('acc_a', 'chat', undefined, off); touch('acc_a', 'chat', 4); }),
+    [{ space: 'acc_a', kind: 'chat', seq: 4 }, { space: 'acc_a', kind: 'chat', soon: on }, { space: 'acc_a', kind: 'chat', soon: { ...on, who: 'acc_tom' } }, { space: 'acc_a', kind: 'chat', soon: off }]);
+});
+test('a link to chat isn’t kept with the answers to be given again, because whoever has it may use it', async () => {
+  let n = 0; const d = await db(), t = tester('chat', { 'chat.link': async () => { n++; return { url: 'https://2.inflite.ai/people/ask#a-code-that-is-shown-once', until: '2026-12-29T09:00:00Z' }; } } as unknown as Handlers<'chat', { DB: D1Database }>, { DB: d }), a = testActor();
+  assert.equal((await t.call(a, 'chat.link', { key: 'k1' })).ok, true); const again = await t.call(a, 'chat.link', { key: 'k1' }); assert.equal(!again.ok && again.error.code, 'already_done'); assert.equal(n, 1);
+  assert.doesNotMatch(JSON.stringify((await d.prepare('SELECT * FROM once').all()).results), /shown-once/);
+});

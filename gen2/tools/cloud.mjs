@@ -2,8 +2,8 @@
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { jsonc, root } from './source.mjs';
 
-/** In the order they go out: each is bound only to the ones before it. */
-export const SERVICES = ['routes', 'identity', 'core', 'mail', 'live', 'web'];
+/** In the order they go out: each is bound only to the ones before it. (The status page isn't one of them: it's sent by itself, so that what says something's broken doesn't change at the moment it breaks.) */
+export const SERVICES = ['routes', 'identity', 'core', 'mail', 'chat', 'live', 'web'];
 /** The live site, or staging: each service's own settings there. */
 export function siteOf(name, read = (service) => readFileSync(join(root, 'services', service, 'wrangler.jsonc'), 'utf8')) {
   if (name !== 'live' && name !== 'next') throw new Error('Say which: live, or next for staging.');

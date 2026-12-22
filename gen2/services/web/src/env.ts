@@ -6,6 +6,9 @@ export interface Limiter { limit(o: { key: string }): Promise<{ success: boolean
 export interface Files { fetch(r: Request): Promise<Response> }
 export interface Env extends Gen1Env {
   IDENTITY: ServiceBinding; CORE: ServiceBinding; MAIL: ServiceBinding; LIVE: ServiceBinding; ROUTES: ServiceBinding;
+  CHAT?: ServiceBinding;
+  /** the status page's own Worker, by its `Inside`: only to be given the owner's public keys. None until it's been sent, which is by itself */
+  STATUS?: ServiceBinding;
   /** the built app, asked for only through here: `run_worker_first` */
   ASSETS: Files;
   /** outside apps' sign-ins (the OAuth library's own store) */

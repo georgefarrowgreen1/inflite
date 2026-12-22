@@ -12,6 +12,7 @@ const sys = (w: World, who = w.ada) => ({ ...who, via: 'system' as const });
 test('the switch says who an area may move for, and says nobody unless it’s spelt right', () => {
   const on = { MOVES: 'diary:owner, files:ask,weather:all,money:everyone,photo' }; assert.deepEqual((['diary', 'files', 'weather', 'money', 'photo', 'mail'] as const).map((a) => allows(on, a)), ['owner', 'ask', 'all', null, null, null]);
   for (const MOVES of [undefined, '']) assert.equal(allows({ MOVES }, 'diary'), null); assert.equal(mayMove(on, 'diary', { role: 'member' }), false); assert.equal(mayMove(on, 'diary', { role: 'owner' }), true); assert.equal(mayMove(on, 'files', { role: 'member' }), true); assert.equal(mayMove(on, 'mail', { role: 'owner' }), false);
+  const all = { MOVES: 'files:all,chat:all' }; assert.deepEqual([mayMove(all, 'files', { role: 'guest' }), mayMove(all, 'chat', { role: 'guest' }), mayMove({ MOVES: 'chat:owner' }, 'chat', { role: 'guest' })], [false, true, false], 'a guest has chats to move, and nothing else');
 });
 test('with nothing switched on, someone from the first generation is as they were: nothing moves, and nothing is asked of it', async () => {
   const w = await world(); w.actors.acc_ada = { ...w.ada, gen1: { id: 'g1', cookie: 'c' } }; await w.t.ok({ ...w.actors.acc_ada!, via: 'system' }, 'live.sync'); await w.pass(2 * DAY);
