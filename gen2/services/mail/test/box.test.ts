@@ -69,7 +69,7 @@ test('a file opens only for its owner, in part when asked, and never as a page',
 test('an address is one each, kept for good, and never given to someone else after', async () => {
   const w = await start(); assert.equal(await code(w.t.call(w.ada, 'mail.claim', { body: { name: 'ada2' } })), 'cannot'); assert.deepEqual(await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }), { address: 'ada@me.inflite.ai' }, 'asked twice, it’s still theirs');
   const eve = { ...w.ada, account: 'acc_eve', name: 'Eve' }, both = await Promise.all([w.t.call(eve, 'mail.claim', { body: { name: 'eve' } }), w.t.call({ ...eve, account: 'acc_eva' }, 'mail.claim', { body: { name: 'e.v.e' } })]); assert.equal(both.filter((r) => r.ok).length, 1);
-  assert.deepEqual((await w.t.ok(w.ada, 'mail.addresses')).addresses, [{ address: 'ada@me.inflite.ai', main: true, kind: 'inflite', state: 'on' }]);
+  assert.deepEqual((await w.t.ok(w.ada, 'mail.addresses')).addresses, [{ address: 'ada@me.inflite.ai', main: true, kind: 'inflite', state: 'on', home: false, name: '', signature: '', sort: null, notify: 'people', mirror: 'cannot', count: 0 }]);
   await w.t.ok({ ...w.ada, via: 'system' }, 'mail.remove', { body: {} }); assert.equal(await code(w.t.call(eve, 'mail.claim', { body: { name: 'ada' } })), 'cannot'); assert.equal(await get(w), 'This address doesn’t exist.');
 });
 test('mail from a connected mailbox: once each, read where it was read, and its Sent as sent', async () => {

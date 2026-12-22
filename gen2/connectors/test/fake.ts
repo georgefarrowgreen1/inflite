@@ -1,21 +1,21 @@
 // What a connector is given, with the outside world in its place: a function that answers, and a note of what was asked.
 import assert from 'node:assert/strict';
-import { Refused, SignedOut, TryLater, data, type Api, type Connector, type Found, type Item, type ItemOf, type ItemType, type Pull } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, data, type Api, type Connector, type Found, type Item, type ItemOf, type ItemType, type Mark, type Pull } from '@inflite/contract';
 
 export interface Asked { method: string; url: string; path: string; headers: Headers; body: string; json: () => any }
 export type Answer = Response | object | string | number;
 export type World = (a: Asked) => Answer | Promise<Answer>;
 const reply = (v: Answer) => v instanceof Response ? v : typeof v === 'number' ? new Response(v === 204 ? null : '{}', { status: v }) : typeof v === 'string' ? new Response(v) : Response.json(v);
-export interface Fake extends Api { asked: Asked[]; said: string[]; mailed: { raw: string; uid: string; seen: boolean; sent?: boolean }[] }
-export function fake(o: { web?: World; gen1?: World; fields?: Record<string, string>; now?: string; zone?: string; connect?: Api['connect'] } = {}): Fake {
-  const asked: Asked[] = [], said: string[] = [], mailed: Fake['mailed'] = [];
+export interface Fake extends Api { asked: Asked[]; said: string[]; mailed: { raw: string; uid: string; seen: boolean; sent?: boolean }[]; /** what it said had been read or put away there */ told: Mark[] }
+export function fake(o: { mirror?: boolean; web?: World; gen1?: World; fields?: Record<string, string>; now?: string; zone?: string; connect?: Api['connect'] } = {}): Fake {
+  const asked: Asked[] = [], said: string[] = [], mailed: Fake['mailed'] = [], told: Mark[] = [];
   const go = async (world: World | undefined, url: string, init: RequestInit = {}) => {
     const u = url.startsWith('http') ? new URL(url) : null, body = init.body instanceof Uint8Array ? new TextDecoder('latin1').decode(init.body) : String(init.body ?? ''), a: Asked = { method: init.method ?? 'GET', url, path: u ? u.pathname + u.search : url, headers: new Headers(init.headers), body, json: () => JSON.parse(body) };
     asked.push(a); if (!world) throw new Error(`nobody answers ${a.method} ${url}`); const r = reply(await world(a));
     if (r.status === 429 || r.status === 503) throw new TryLater(60); return r;
   };
   return {
-    asked, said, mailed, fields: o.fields ?? {}, zone: o.zone ?? 'Europe/London', now: new Date(o.now ?? '2026-12-21T09:00:00Z'),
+    asked, said, mailed, told, mirror: !!o.mirror, async seen(changes) { told.push(...changes); }, fields: o.fields ?? {}, zone: o.zone ?? 'Europe/London', now: new Date(o.now ?? '2026-12-21T09:00:00Z'),
     fetch: (url, init) => go(o.web, url, init), async get<T>(url: string) { return await (await go(o.web, url)).json() as T; }, gen1: (path, init) => go(o.gen1, path, init),
     connect: o.connect ?? (async () => { throw new TryLater(300); }), async mail(raw, at) { mailed.push({ raw: new TextDecoder('latin1').decode(raw), ...at }); }, log: (s) => { said.push(s); },
   };

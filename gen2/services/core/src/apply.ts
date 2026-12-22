@@ -9,6 +9,7 @@ import { said } from './journal.ts';
 import { keepAlerts, onlyOwn } from './own-alerts.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
+import { sourceViews } from './source.ts';
 import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Row, type Write } from './store.ts';
 import { count } from './views/say.ts';
 import { zoneOr } from './views/when.ts';
@@ -126,7 +127,8 @@ async function notHere(c: Ctx, b: { connector: string; batch?: string; last: boo
 }
 
 const HOLD = 5 * 60e3;
-export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 'source.end'> = {
+export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 'source.end' | 'source.hand'> = {
+  ...sourceViews,
   async 'item.apply'(c) { return apply(c, c.body); },
   async 'outbox.take'(c) {
     const db = c.env.DB, me = c.actor.account, { connector, limit } = c.body, now = +c.now, due = 'SELECT id FROM outbox WHERE account = ?1 AND connector = ?2 AND due <= ?3 AND (held IS NULL OR held < ?4) ORDER BY at, id LIMIT ?5';

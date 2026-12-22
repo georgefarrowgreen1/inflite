@@ -21,8 +21,14 @@ export const BOXES: Record<Box, { name: string; none: string; next: string }> = 
   bin: { name: 'Bin', none: 'Your bin is empty', next: 'What you bin stays here for 30 days.' },
 };
 export const boxOf = (s: string | undefined): Box => s && Object.hasOwn(BOXES, s) ? s as Box : 'inbox';
+/** What a list can be of: a box, or the inbox's updates, which have an address of their own. (The inbox itself is people's mail, once there are any updates.) */
+export type Listing = Box | 'updates';
+export const LISTINGS: Record<Listing, { name: string; none: string; next: string }> = { ...BOXES, updates: { name: 'Updates', none: 'No updates', next: 'Newsletters, receipts and the like will be here, away from people.' } };
+export const listingOf = (s: string | undefined): Listing => s === 'updates' ? s : boxOf(s);
+/** The box a list is of, which is what decides what can be done there, and what to ask mail for. `parted`: whether updates are kept apart. */
+export const inBox = (l: Listing): Box => l === 'updates' ? 'inbox' : l, askOf = (l: Listing, parted = true): { box: Box; sort?: 'people' | 'updates' } => ({ box: inBox(l), ...(l === 'updates' ? { sort: 'updates' as const } : l === 'inbox' && parted ? { sort: 'people' as const } : {}) });
 /** Where a box is, for one address when there are several. */
-export const boxHref = (box: Box, mailbox?: string) => `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
+export const boxHref = (box: Listing, mailbox?: string) => `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
 /** What each box lets you do with what's in it. */
 export type Doing = 'archive' | 'inbox' | 'later' | 'bin' | 'spam' | 'unread' | 'read';
 export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doing[] {
@@ -30,8 +36,11 @@ export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doi
   if (box === 'spam' || box === 'bin') return ['inbox', ...(box === 'spam' ? ['bin' as const] : [])];
   return [...(box === 'archive' ? ['inbox' as const] : box === 'later' ? ['inbox' as const, 'archive' as const] : ['archive' as const]), 'later', 'bin', seen, ...(box === 'sent' ? [] : ['spam' as const])];
 }
+/** The same, with what's in its menu besides. A flag goes on whatever can be found again, and only your own last word can be waited on. */
+export type Act = Doing | 'flag' | 'unflag' | 'chase';
+export function acts(row: Pick<Row, 'unread' | 'later' | 'id' | 'flag'>, box: Box, mine = false): Act[] { const all = doings(row, box); return box === 'drafts' || box === 'spam' || box === 'bin' ? all : [...all, row.flag ? 'unflag' : 'flag', ...(mine ? ['chase' as const] : [])]; }
 /** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting) */
-export const changesOf = (what: Doing, box: Box, at: string | null = null): Changes => what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
+export const changesOf = (what: Act, box: Box, at: string | null = null): Changes => what === 'flag' || what === 'unflag' ? { flag: what === 'flag' } : what === 'chase' ? { chase: at } : what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
 
 /* ---- later ---- */
 export interface Later { id: string; label: string; at: string; say: string }
@@ -84,7 +93,7 @@ export const manyIn = (m: Letter, own: string[]) => { const a = answerTo(m, own,
 
 /* ---- what's being written ---- */
 export interface Piece { id: string; name: string; mime: string; size: number }
-export interface Draft { id: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; html: string; text: string; reply?: string; quote?: 'none' | 'reply' | 'forward'; files: Piece[] }
+export interface Draft { id: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; html: string; text: string; reply?: string; quote?: 'none' | 'reply' | 'forward'; files: Piece[]; /** when to say that nobody has answered it */ chase?: string; /** false: without the signature */ sign?: false }
 export const MOST = 18 * 1024 * 1024;
 export const blank = (id: string, over: Partial<Draft> = {}): Draft => ({ id, from: '', to: [], cc: [], bcc: [], subject: '', html: '', text: '', files: [], ...over });
 /** An answer to a message, or the message passed on: its files go with it then. */
@@ -94,7 +103,7 @@ export function answer(id: string, m: Letter, how: 'reply' | 'all' | 'forward', 
   return blank(id, { from, ...answerTo(m, own, how === 'all'), subject: reSubject(subject), reply: m.id, quote: 'reply' });
 }
 /** One that was kept, taken back, or begun on another device. */
-export const reopened = (m: Letter): Draft => ({ id: m.id, from: m.from.address, to: m.to, cc: m.cc, bcc: m.bcc ?? [], subject: m.subject ?? '', html: m.html ?? '', text: m.text, ...(m.reply ? { reply: m.reply, quote: m.quote ?? 'reply' } : {}), files: m.files });
+export const reopened = (m: Letter): Draft => ({ id: m.id, from: m.from.address, to: m.to, cc: m.cc, bcc: m.bcc ?? [], subject: m.subject ?? '', html: m.html ?? '', text: m.text, ...(m.reply ? { reply: m.reply, quote: m.quote ?? 'reply' } : {}), files: m.files, ...(m.chase ? { chase: m.chase } : {}), ...(m.sign === false ? { sign: false as const } : {}) });
 /** Something to write to, from an address: `mailto:` and a person's Email both come here. */
 export const asked = (id: string, q: Record<string, string>): Draft => blank(id, { to: once(people(q.to ?? '')), cc: once(people(q.cc ?? '')), bcc: once(people(q.bcc ?? '')), subject: plain(q.subject ?? '').slice(0, 500), text: (q.body ?? '').slice(0, 20_000), html: (q.body ?? '').slice(0, 20_000).split('\n').map((l) => `<p>${escaped(l) || '<br>'}</p>`).join('') });
 export const escaped = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -105,7 +114,7 @@ export const untouched = (d: Draft) => !d.text.trim() && !d.files.length && !for
 /** What's sent, or kept. A draft can have half an address in it; that's left on this device. */
 export function bodyOf(d: Draft): BodyOf<'mail.send'> {
   const list = (all: Who[]) => once(all).map((w) => w.address).filter(isAddress);
-  return { id: d.id, ...(d.from ? { from: d.from } : {}), to: list(d.to), cc: list(d.cc), bcc: list(d.bcc), subject: d.subject.slice(0, 500), text: d.text.slice(0, 400_000), ...(formatted(d.html) ? { html: d.html.slice(0, 800_000) } : {}), ...(d.reply ? { reply: d.reply, quote: d.quote ?? 'reply' } : {}), files: d.files.map((f) => f.id) };
+  return { id: d.id, ...(d.from ? { from: d.from } : {}), to: list(d.to), cc: list(d.cc), bcc: list(d.bcc), subject: d.subject.slice(0, 500), text: d.text.slice(0, 400_000), ...(formatted(d.html) ? { html: d.html.slice(0, 800_000) } : {}), ...(d.reply ? { reply: d.reply, quote: d.quote ?? 'reply' } : {}), files: d.files.map((f) => f.id), ...(d.chase ? { chase: d.chase } : {}), ...(d.sign === false ? { sign: false } : {}) };
 }
 export interface Wrong { to?: string; files?: string; words?: string }
 /** Why it can't be sent as it is, where it can be put right. Empty when it can. */
@@ -136,13 +145,18 @@ export const doubt = (row: Pick<Row, 'labels'>, m: Pick<Letter, 'from'>) => row.
 
 /* ---- a list, while changes are on their way ---- */
 export interface Moving { thread: string; body: Changes }
-/** The list as it'll be once what's been asked for is done. */
-export function settled(rows: Row[], box: Box, moving: Moving[], now: number): Row[] {
-  if (!moving.length) return rows; const by = new Map<string, Changes>(); for (const m of moving) by.set(m.thread, { ...by.get(m.thread), ...m.body });
+/** Many marked as read at once, or some of them unread again. `until`: when they looked, so that what's come since is left alone. */
+export type Reading = BodyOf<'mail.read'>;
+const readBy = (x: Reading, r: Row, box: Box, at?: string) => x.threads ? x.threads.includes(r.id) : box === 'inbox' && (!x.mailbox || x.mailbox === at) && Date.parse(r.at) <= Date.parse(x.until) && (!x.sort || !!r.news === (x.sort === 'updates'));
+/** The list as it'll be once what's been asked for is done, in the order it was asked. `at`: whose list, when it's one address's. */
+export function settled(rows: Row[], box: Box, moving: (Moving | { body: Reading })[], now: number, at?: string): Row[] {
+  if (!moving.length) return rows; const by = new Map<string, Changes>(), all = moving.some((m) => !('thread' in m));
+  if (!all) for (const m of moving as Moving[]) by.set(m.thread, { ...by.get(m.thread), ...m.body });
+  else for (const r of rows) { let b: Changes | undefined; for (const m of moving) if ('thread' in m ? m.thread === r.id : readBy(m.body, r, box, at)) b = { ...b, ...('thread' in m ? m.body : { unread: !!m.body.unread }) }; if (b) by.set(r.id, b); }
   return rows.flatMap((r) => {
     const b = by.get(r.id); if (!b) return [r]; const later = b.later === undefined ? r.later : b.later ?? undefined, waits = !!later && Date.parse(later) > now;
     if (b.box && b.box !== box && !(box === 'later' && b.box === 'inbox' && waits)) return []; if (box === 'inbox' && waits) return []; if (box === 'later' && !waits) return [];
-    const { later: _, ...rest } = r; return [{ ...rest, unread: b.unread ?? r.unread, ...(later ? { later } : {}) }];
+    const { later: _, waits: __, ...rest } = r, asks = b.chase === undefined ? r.waits : b.chase ?? undefined; return [{ ...rest, unread: b.unread ?? r.unread, ...(b.flag === undefined ? {} : { flag: b.flag }), ...(later ? { later } : {}), ...(asks ? { waits: asks } : {}) }];
   });
 }
 /** What to show once some have gone: the one after, or the one before when there's none. */
@@ -150,14 +164,16 @@ export function nextAfter(ids: string[], gone: string[], at: string): string | n
   const i = ids.indexOf(at); if (i < 0) return null; const left = (all: string[]) => all.find((x) => !gone.includes(x) && x !== at) ?? null; return left(ids.slice(i + 1)) ?? left(ids.slice(0, i).reverse());
 }
 /** What puts a conversation back as it was. A time that's gone by since is let go. */
-export const backTo = (was: AnswerOf<'mail.change'>['before'], did: Changes, now: number): Changes => ({ ...(did.unread === undefined ? {} : { unread: was.unread }), ...(did.box || did.later !== undefined ? { box: was.box as Changes['box'], later: was.later && Date.parse(was.later) > now ? was.later : null } : {}) });
-export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? (it ? `${it}binned` : 'Binned') : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
+export const backTo = (was: AnswerOf<'mail.change'>['before'], did: Changes, now: number): Changes => ({ ...(did.unread === undefined ? {} : { unread: was.unread }), ...(did.box || did.later !== undefined ? { box: was.box as Changes['box'], later: was.later && Date.parse(was.later) > now ? was.later : null } : {}), ...(did.flag === undefined ? {} : { flag: !!was.flag }), ...(did.chase === undefined ? {} : { chase: was.chase && Date.parse(was.chase) > now ? was.chase : null }) });
+export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? (it ? `${it}binned` : 'Binned') : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.flag !== undefined ? (d.flag ? (it ? `${it}flagged` : 'Flagged') : it ? `${it}no longer flagged` : 'Flag taken off') : d.chase !== undefined ? (d.chase ? `You’ll be told ${when} if nobody answers` : 'You won’t be told') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
 
 /* ---- the keyboard ---- */
-export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help';
+export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help' | 'flag' | 'readall';
 export const KEYS: [string, Key, string][] = [['j', 'next', 'Next message'], ['k', 'before', 'Message before'], ['e', 'archive', 'Archive'], ['l', 'later', 'Later'], ['#', 'bin', 'Bin'], ['!', 'spam', 'Spam'], ['u', 'unread', 'Read or unread'], ['r', 'reply', 'Reply'], ['a', 'all', 'Reply to everyone'], ['f', 'forward', 'Forward'], ['c', 'new', 'New message'], ['x', 'choose', 'Choose several'], ['/', 'search', 'Search'], ['?', 'help', 'These keys']];
+/** The two for flags and for a whole list. They're apart from the rest until the list does them, so that the sheet of keys never offers one that does nothing. */
+export const KEYS_TOO: typeof KEYS = [['s', 'flag', 'Flag, or take it off'], ['i', 'readall', 'Mark all as read']];
 /** What a key asks for, when nothing else wants it. */
-export const keyOf = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): Key | null => e.ctrlKey || e.metaKey || e.altKey || e.isComposing ? null : e.key === 'Delete' ? 'bin' : KEYS.find(([k]) => k === (e.key.length === 1 ? e.key.toLowerCase() : e.key))?.[1] ?? null;
+export const keyOf = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): Key | null => e.ctrlKey || e.metaKey || e.altKey || e.isComposing ? null : e.key === 'Delete' ? 'bin' : [...KEYS, ...KEYS_TOO].find(([k]) => k === (e.key.length === 1 ? e.key.toLowerCase() : e.key))?.[1] ?? null;
 
 /* ---- the first address ---- */
 /** Something short to begin with, from a name. */

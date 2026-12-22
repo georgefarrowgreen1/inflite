@@ -14198,6 +14198,31 @@
       }
      },
      {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "updates"
+       ]
+      }
+     },
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "unread",
+        "flagged",
+        "files"
+       ]
+      }
+     },
+     {
       "name": "cursor",
       "in": "query",
       "required": false,
@@ -14249,6 +14274,33 @@
            "items": {
             "$ref": "#/components/schemas/Missing"
            }
+          },
+          "split": {
+           "type": "object",
+           "properties": {
+            "people": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "updates": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "from": {
+             "maxItems": 3,
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           },
+           "required": [
+            "people",
+            "updates",
+            "from"
+           ]
           }
          },
          "required": [
@@ -14344,6 +14396,126 @@
             "string",
             "null"
            ]
+          },
+          "about": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "address": {
+               "type": "string"
+              },
+              "name": {
+               "type": "string"
+              },
+              "sort": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "enum": [
+                  "people",
+                  "updates"
+                 ]
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "pictures": {
+               "type": "boolean"
+              },
+              "sure": {
+               "type": "boolean"
+              },
+              "stop": {
+               "anyOf": [
+                {
+                 "type": "object",
+                 "properties": {
+                  "way": {
+                   "type": "string",
+                   "enum": [
+                    "press",
+                    "mail",
+                    "page"
+                   ]
+                  },
+                  "to": {
+                   "type": "string",
+                   "maxLength": 320
+                  },
+                  "subject": {
+                   "type": "string",
+                   "maxLength": 120
+                  },
+                  "href": {
+                   "type": "string",
+                   "maxLength": 2000
+                  },
+                  "message": {
+                   "type": "string",
+                   "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                  },
+                  "state": {
+                   "type": "string",
+                   "enum": [
+                    "can",
+                    "asked",
+                    "done",
+                    "failed"
+                   ]
+                  },
+                  "said": {
+                   "type": "string",
+                   "maxLength": 300
+                  }
+                 },
+                 "required": [
+                  "way",
+                  "to",
+                  "message",
+                  "state"
+                 ]
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "opened": {
+               "type": "object",
+               "properties": {
+                "of": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "read": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                }
+               },
+               "required": [
+                "of",
+                "read"
+               ]
+              }
+             },
+             "required": [
+              "address",
+              "name",
+              "sort",
+              "pictures",
+              "sure",
+              "stop"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
           }
          },
          "required": [
@@ -14376,7 +14548,7 @@
    },
    "patch": {
     "operationId": "mail.change",
-    "summary": "Read, file, put off or bin",
+    "summary": "Read, file, flag, put off or bin",
     "tags": [
      "mail"
     ],
@@ -14425,6 +14597,21 @@
             "type": "null"
            }
           ]
+         },
+         "flag": {
+          "type": "boolean"
+         },
+         "chase": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         }
        }
@@ -14452,6 +14639,21 @@
              "type": "string"
             },
             "later": {
+             "anyOf": [
+              {
+               "type": "string",
+               "format": "date-time",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "flag": {
+             "type": "boolean"
+            },
+            "chase": {
              "anyOf": [
               {
                "type": "string",
@@ -14543,6 +14745,101 @@
     "x-guests": false
    }
   },
+  "/v2/mail/read": {
+   "post": {
+    "operationId": "mail.read",
+    "summary": "Mark all of them as read, or some as unread again",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "unread": {
+          "default": false,
+          "type": "boolean"
+         },
+         "until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "sort": {
+          "type": "string",
+          "enum": [
+           "people",
+           "updates"
+          ]
+         },
+         "mailbox": {
+          "type": "string",
+          "maxLength": 320
+         },
+         "threads": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 200
+          }
+         }
+        },
+        "required": [
+         "until"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "threads": {
+           "maxItems": 1000,
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "more": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "threads",
+          "more"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   }
+  },
   "/v2/mail/empty": {
    "post": {
     "operationId": "mail.empty",
@@ -14618,6 +14915,212 @@
      }
     ],
     "x-limit": 10,
+    "x-guests": false
+   }
+  },
+  "/v2/mail/threads/{id}/unsubscribe": {
+   "post": {
+    "operationId": "mail.unsubscribe",
+    "summary": "Ask a sender to stop, in the way their message gives",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "message": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "archive": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "message"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "stop": {
+           "type": "object",
+           "properties": {
+            "way": {
+             "type": "string",
+             "enum": [
+              "press",
+              "mail",
+              "page"
+             ]
+            },
+            "to": {
+             "type": "string",
+             "maxLength": 320
+            },
+            "subject": {
+             "type": "string",
+             "maxLength": 120
+            },
+            "href": {
+             "type": "string",
+             "maxLength": 2000
+            },
+            "message": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "state": {
+             "type": "string",
+             "enum": [
+              "can",
+              "asked",
+              "done",
+              "failed"
+             ]
+            },
+            "said": {
+             "type": "string",
+             "maxLength": 300
+            }
+           },
+           "required": [
+            "way",
+            "to",
+            "message",
+            "state"
+           ]
+          },
+          "threads": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         },
+         "required": [
+          "stop",
+          "threads"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 20,
+    "x-guests": false
+   }
+  },
+  "/v2/mail/threads/{id}/wrong": {
+   "post": {
+    "operationId": "mail.wrong",
+    "summary": "What was found in it isn’t right: take it out, and stop looking for that from them",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+         },
+         "undo": {
+          "type": "boolean",
+          "const": true
+         }
+        },
+        "required": [
+         "ref"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "thread": {
+           "$ref": "#/components/schemas/MailRow"
+          }
+         },
+         "required": [
+          "thread"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
     "x-guests": false
    }
   },
@@ -14840,6 +15343,14 @@
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
+         },
+         "chase": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "sign": {
+          "type": "boolean"
          }
         }
        }
@@ -14931,6 +15442,57 @@
     "security": [
      {
       "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/messages/{id}/original": {
+   "get": {
+    "operationId": "mail.original",
+    "summary": "A message exactly as it came, to keep",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "mail:read"
+      ]
      }
     ],
     "x-guests": false
@@ -15080,7 +15642,7 @@
   "/v2/mail/addresses": {
    "get": {
     "operationId": "mail.addresses",
-    "summary": "Your addresses",
+    "summary": "Your addresses, and how each is treated",
     "tags": [
      "mail"
     ],
@@ -15117,23 +15679,119 @@
                "on",
                "signed-out"
               ]
+             },
+             "home": {
+              "default": false,
+              "type": "boolean"
+             },
+             "name": {
+              "default": "",
+              "type": "string"
+             },
+             "signature": {
+              "default": "",
+              "type": "string"
+             },
+             "sort": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "people",
+                 "updates"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "notify": {
+              "default": "people",
+              "type": "string",
+              "enum": [
+               "people",
+               "all",
+               "none"
+              ]
+             },
+             "mirror": {
+              "default": "cannot",
+              "type": "string",
+              "enum": [
+               "on",
+               "off",
+               "cannot"
+              ]
+             },
+             "count": {
+              "default": 0,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
              }
             },
             "required": [
              "address",
              "main",
              "kind",
-             "state"
+             "state",
+             "home",
+             "name",
+             "signature",
+             "sort",
+             "notify",
+             "mirror",
+             "count"
             ]
            }
           },
           "domain": {
            "type": "string"
+          },
+          "home": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "domain": {
+               "type": "string"
+              },
+              "others": {
+               "type": "string",
+               "enum": [
+                "keep",
+                "away"
+               ]
+              }
+             },
+             "required": [
+              "domain",
+              "others"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signature": {
+           "default": "",
+           "type": "string"
+          },
+          "asked": {
+           "default": false,
+           "type": "boolean"
           }
          },
          "required": [
           "addresses",
-          "domain"
+          "domain",
+          "home",
+          "signature",
+          "asked"
          ]
         }
        }
@@ -15209,6 +15867,1059 @@
      }
     ],
     "x-limit": 10,
+    "x-guests": false
+   },
+   "patch": {
+    "operationId": "mail.address.set",
+    "summary": "How one of your addresses is treated",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "address": {
+          "type": "string",
+          "maxLength": 320
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "signature": {
+          "type": "string",
+          "maxLength": 5000
+         },
+         "sort": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "people",
+             "updates"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "notify": {
+          "type": "string",
+          "enum": [
+           "people",
+           "all",
+           "none"
+          ]
+         },
+         "main": {
+          "type": "boolean",
+          "const": true
+         },
+         "mirror": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "address"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "addresses": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "address": {
+              "type": "string"
+             },
+             "main": {
+              "type": "boolean"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "inflite",
+               "connected"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "on",
+               "signed-out"
+              ]
+             },
+             "home": {
+              "default": false,
+              "type": "boolean"
+             },
+             "name": {
+              "default": "",
+              "type": "string"
+             },
+             "signature": {
+              "default": "",
+              "type": "string"
+             },
+             "sort": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "people",
+                 "updates"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "notify": {
+              "default": "people",
+              "type": "string",
+              "enum": [
+               "people",
+               "all",
+               "none"
+              ]
+             },
+             "mirror": {
+              "default": "cannot",
+              "type": "string",
+              "enum": [
+               "on",
+               "off",
+               "cannot"
+              ]
+             },
+             "count": {
+              "default": 0,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "address",
+             "main",
+             "kind",
+             "state",
+             "home",
+             "name",
+             "signature",
+             "sort",
+             "notify",
+             "mirror",
+             "count"
+            ]
+           }
+          },
+          "domain": {
+           "type": "string"
+          },
+          "home": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "domain": {
+               "type": "string"
+              },
+              "others": {
+               "type": "string",
+               "enum": [
+                "keep",
+                "away"
+               ]
+              }
+             },
+             "required": [
+              "domain",
+              "others"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signature": {
+           "default": "",
+           "type": "string"
+          },
+          "asked": {
+           "default": false,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "addresses",
+          "domain",
+          "home",
+          "signature",
+          "asked"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/addresses/home": {
+   "post": {
+    "operationId": "mail.address.make",
+    "summary": "Another address at a domain that’s all yours",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "address": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "address"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/addresses/home/remove": {
+   "post": {
+    "operationId": "mail.address.remove",
+    "summary": "Stop using one of them. Its mail stays",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "address": {
+          "type": "string",
+          "maxLength": 320
+         }
+        },
+        "required": [
+         "address"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "addresses": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "address": {
+              "type": "string"
+             },
+             "main": {
+              "type": "boolean"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "inflite",
+               "connected"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "on",
+               "signed-out"
+              ]
+             },
+             "home": {
+              "default": false,
+              "type": "boolean"
+             },
+             "name": {
+              "default": "",
+              "type": "string"
+             },
+             "signature": {
+              "default": "",
+              "type": "string"
+             },
+             "sort": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "people",
+                 "updates"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "notify": {
+              "default": "people",
+              "type": "string",
+              "enum": [
+               "people",
+               "all",
+               "none"
+              ]
+             },
+             "mirror": {
+              "default": "cannot",
+              "type": "string",
+              "enum": [
+               "on",
+               "off",
+               "cannot"
+              ]
+             },
+             "count": {
+              "default": 0,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "address",
+             "main",
+             "kind",
+             "state",
+             "home",
+             "name",
+             "signature",
+             "sort",
+             "notify",
+             "mirror",
+             "count"
+            ]
+           }
+          },
+          "domain": {
+           "type": "string"
+          },
+          "home": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "domain": {
+               "type": "string"
+              },
+              "others": {
+               "type": "string",
+               "enum": [
+                "keep",
+                "away"
+               ]
+              }
+             },
+             "required": [
+              "domain",
+              "others"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signature": {
+           "default": "",
+           "type": "string"
+          },
+          "asked": {
+           "default": false,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "addresses",
+          "domain",
+          "home",
+          "signature",
+          "asked"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/settings": {
+   "patch": {
+    "operationId": "mail.settings",
+    "summary": "What’s the same for every address",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "signature": {
+          "type": "string",
+          "maxLength": 5000
+         },
+         "others": {
+          "type": "string",
+          "enum": [
+           "keep",
+           "away"
+          ]
+         },
+         "asked": {
+          "type": "boolean",
+          "const": true
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "addresses": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "address": {
+              "type": "string"
+             },
+             "main": {
+              "type": "boolean"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "inflite",
+               "connected"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "on",
+               "signed-out"
+              ]
+             },
+             "home": {
+              "default": false,
+              "type": "boolean"
+             },
+             "name": {
+              "default": "",
+              "type": "string"
+             },
+             "signature": {
+              "default": "",
+              "type": "string"
+             },
+             "sort": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "people",
+                 "updates"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "notify": {
+              "default": "people",
+              "type": "string",
+              "enum": [
+               "people",
+               "all",
+               "none"
+              ]
+             },
+             "mirror": {
+              "default": "cannot",
+              "type": "string",
+              "enum": [
+               "on",
+               "off",
+               "cannot"
+              ]
+             },
+             "count": {
+              "default": 0,
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "address",
+             "main",
+             "kind",
+             "state",
+             "home",
+             "name",
+             "signature",
+             "sort",
+             "notify",
+             "mirror",
+             "count"
+            ]
+           }
+          },
+          "domain": {
+           "type": "string"
+          },
+          "home": {
+           "default": null,
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "domain": {
+               "type": "string"
+              },
+              "others": {
+               "type": "string",
+               "enum": [
+                "keep",
+                "away"
+               ]
+              }
+             },
+             "required": [
+              "domain",
+              "others"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "signature": {
+           "default": "",
+           "type": "string"
+          },
+          "asked": {
+           "default": false,
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "addresses",
+          "domain",
+          "home",
+          "signature",
+          "asked"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/senders": {
+   "put": {
+    "operationId": "mail.sender",
+    "summary": "Where a sender’s mail goes, and whether their pictures show",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "address": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 320
+         },
+         "sort": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "people",
+             "updates"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "pictures": {
+          "type": "boolean"
+         },
+         "unwanted": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "address"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "before": {
+           "type": "object",
+           "properties": {
+            "sort": {
+             "anyOf": [
+              {
+               "type": "string",
+               "enum": [
+                "people",
+                "updates"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "pictures": {
+             "type": "boolean"
+            },
+            "unwanted": {
+             "type": "boolean"
+            }
+           },
+           "required": [
+            "sort",
+            "pictures",
+            "unwanted"
+           ]
+          }
+         },
+         "required": [
+          "before"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   },
+   "get": {
+    "operationId": "mail.known",
+    "summary": "Who you write to, those written to lately first",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "decided",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "people": {
+           "maxItems": 500,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "sort": {
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "people",
+                 "updates"
+                ]
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "pictures": {
+              "type": "boolean"
+             },
+             "unwanted": {
+              "type": "boolean"
+             },
+             "address": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "sort",
+             "pictures",
+             "unwanted",
+             "address",
+             "name"
+            ]
+           }
+          }
+         },
+         "required": [
+          "people"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/crossing": {
+   "get": {
+    "operationId": "mail.crossing",
+    "summary": "How bringing your older mail across is going",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "state": {
+           "type": "string",
+           "enum": [
+            "none",
+            "copying",
+            "copied",
+            "switching",
+            "on",
+            "going back",
+            "back"
+           ]
+          },
+          "counts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "what": {
+              "type": "string"
+             },
+             "there": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "here": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "what",
+             "there",
+             "here"
+            ]
+           }
+          },
+          "same": {
+           "type": "boolean"
+          },
+          "stuck": {
+           "maxItems": 50,
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "what": {
+              "type": "string"
+             },
+             "why": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "what",
+             "why"
+            ]
+           }
+          },
+          "waiting": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "switched": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "direct": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "old": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "loud": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "told": {
+           "type": "boolean"
+          },
+          "left": {
+           "maxItems": 50,
+           "type": "array",
+           "items": {
+            "type": "string",
+            "maxLength": 300
+           }
+          },
+          "problem": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "state",
+          "counts",
+          "same",
+          "stuck",
+          "waiting",
+          "switched",
+          "direct",
+          "old",
+          "loud",
+          "told",
+          "left",
+          "problem"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
     "x-guests": false
    }
   },
@@ -24120,6 +25831,17 @@
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
      },
+     "flag": {
+      "type": "boolean"
+     },
+     "news": {
+      "type": "boolean"
+     },
+     "waits": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
      "files": {
       "default": 0,
       "type": "integer",
@@ -24332,6 +26054,23 @@
        "reply",
        "forward"
       ]
+     },
+     "chase": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "sign": {
+      "type": "boolean"
+     },
+     "came": {
+      "type": "string"
+     },
+     "proved": {
+      "type": "boolean"
+     },
+     "original": {
+      "type": "boolean"
      }
     },
     "required": [
@@ -24419,6 +26158,14 @@
        "type": "string",
        "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
       }
+     },
+     "chase": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "sign": {
+      "type": "boolean"
      }
     },
     "required": [

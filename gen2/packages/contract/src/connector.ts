@@ -25,6 +25,8 @@ export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; 
  *  By symbol: how many, to six places, and what one cost on average, in the currency it's sold in. `worth` is all of it in pence, by the source's own prices and rates. */
 export interface Tally { owned: number; watching: number; sold: number; trades: number; units: Record<string, number>; each: Record<string, number>; cash: { n: number; pence: number }; alerts: number; isa: { year: string; pence: number } | null; worth: number }
 export interface Change { did: 'made' | 'changed' | 'removed'; item: Item; before?: Item }
+/** Something in a mailbox that should be, or has become, read or not, in the inbox or out of it. */
+export interface Mark { uid: string; seen?: boolean; box?: 'inbox' | 'archive' }
 /** What a connector may use. It has no database, no other connector's data and no way to reach the rest of InFlite. */
 export interface Api {
   /** fetch with this connection's sign-in added and refreshed (an `oauth` one; with `fields`, add your own header); throws SignedOut when the person must sign in again, and TryLater for a 429 or a 503, or when the service can't be reached */
@@ -40,6 +42,10 @@ export interface Api {
   connect(host: string, port: number): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void>; secure?(): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void> }> }>;
   /** hands a whole message to the mail service */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; /** it was in the mailbox's Sent folder */ sent?: boolean }): Promise<void>;
+  /** whether this person wants reading and archiving kept in step with here. Asked for a mailbox's own sync; false anywhere else */
+  mirror: boolean;
+  /** what's been read, or put away, at the source since */
+  seen(changes: Mark[]): Promise<void>;
   log(say: string): void;
 }
 export class SignedOut extends Error { constructor(m = 'signed out') { super(m); this.name = 'SignedOut'; } }
@@ -68,6 +74,8 @@ export interface Connector {
   push?(o: { change: Change; api: Api }): Promise<{ ref: string; updated?: string } | void>;
   /** a mailbox that can send: hands over one whole message. Everyone it's for is in its headers, Bcc too, which must be taken out before it goes: `envelope` and `smtpSend` in packages/server/src/smtp.ts do both */
   send?(o: { raw: Uint8Array; api: Api }): Promise<void>;
+  /** Makes these so at the source, in any order, more than once without harm. It never deletes. `now`: its new id, if moving it changed that. One left out of `done` is tried again */
+  mark?(o: { changes: Mark[]; api: Api }): Promise<{ done: { uid: string; now?: string }[] }>;
   /** something the service sent, for `key` connectors and webhooks */
   receive?(o: { body: unknown; api: Api }): Promise<Pull>;
 }

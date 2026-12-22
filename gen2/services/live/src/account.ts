@@ -1,13 +1,14 @@
 // One of these for each account: its open streams, its connections, and one clock for whatever is due next. All that
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
-import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type MoveId, type Touched } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Touched } from '@inflite/contract';
 import { hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, type Applied } from './apply.ts';
 import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
 import { connectorOf, counted, going, live, logged, rowOf, rowsOf, waiting, type Did, type Row } from './connections.ts';
 import { goingOn } from './going-on.ts';
+import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { bringChoices, release } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
@@ -17,7 +18,7 @@ import { enqueue, tellAll } from './tell.ts';
 import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'nudge', 'held', 'move', 'answer', 'goBack', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'answer', 'goBack', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -232,12 +233,28 @@ export class Account {
     const same = !going(had) || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
     if (!same) await this.clearAway(c, false);
-    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined) } });
+    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
+    if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
       ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
       .bind(this.account, c.id, kept.fields || kept.tokens ? await this.lockUp(c.id, kept) : null, keyHash, who, now, going(had) && same ? 1 : 0).run();
-    this.tokens.delete(c.id); this.forget(`begun:${c.id}`); await this.log(c.id, 'connected', 'Connected');
+    this.tokens.delete(c.id); this.forget(`begun:${c.id}`); this.forget(`quiet:${c.id}`); await this.log(c.id, 'connected', 'Connected');
     if (c.pull || c.push) this.timer(`sync:${c.id}`, now); this.noteConnections();
+  }
+  /** Stops one of the first generation's apps being read, now that something here gives the same things. What it gave stays exactly as it is: nothing is ended, and `look` won't start it again. */
+  async quiet(id: string) {
+    const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), memo = `quiet:${id}`, now = this.d.now(); if (c.kind !== 'inflite') throw new Refused('cannot', `${c.name} isn’t one of InFlite’s own.`);
+    if (r?.state === 'ending') throw new Refused('busy', undefined, { retry: 60 });
+    if (going(r)) this.remember(memo, r.paused ? 'paused' : 'on');
+    await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'off', ?3) ON CONFLICT (account, id) DO UPDATE SET state = 'off', paused = 0, cursor = NULL, note = NULL, fails = 0, next = NULL").bind(this.account, id, now).run();
+    this.timer(`sync:${id}`, null); await this.halt(id); this.forget(`whole:${id}`); this.forget(`begun:${id}`);
+    if (going(r)) { await this.log(id, 'removed', 'Not read any more. What it gave stays here'); this.noteConnections(); }
+  }
+  /** Reads it again, from the start. Only one that `quiet` stopped: one they'd disconnected themselves stays so. */
+  async wake(id: string) {
+    const c = connectorOf(this.d, id), was = this.recall(`quiet:${id}`), now = this.d.now(); if (!was) return;
+    if (!going(await rowOf(this.env, this.account, id))) { await this.env.DB.prepare("UPDATE connections SET state = 'on', paused = ?3, cursor = NULL, made = ?4 WHERE account = ?1 AND id = ?2").bind(this.account, id, was === 'paused' ? 1 : 0, now).run(); await this.log(id, 'connected', 'Read again'); if (was === 'on' && c.pull) this.timer(`sync:${id}`, now); this.noteConnections(); }
+    this.forget(`quiet:${id}`);
   }
   async set(id: string, o: { paused?: boolean; sync?: boolean }) {
     const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), now = this.d.now(); if (!going(r)) throw new Refused('cannot', `${c.name} isn’t connected.`);
@@ -269,7 +286,7 @@ export class Account {
     await this.log(id, 'removed', r.keep ? 'Disconnected. What it gave stays here' : 'Disconnected, and what it gave removed');
   }
   private async clearAway(c: Pick<Connector, 'id' | 'kind'>, keepData: boolean) {
-    this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
+    this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.forget(`marks:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
     const { touched } = await asking(this.env.CORE, system(this.account), 'source.end', { body: { connector: c.id, keep: keepData } });
     if (c.kind === 'mail' && this.env.MAIL) { if (keepData) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }); else touched.push(...(await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } })).touched); }
     await this.spread(touched);
@@ -312,10 +329,21 @@ export class Account {
     })().finally(() => this.renewing.delete(c.id));
     this.renewing.set(c.id, p); return p;
   }
-  private door(c: Connector, actor: Actor, k: Kept, signal: AbortSignal, h: Haul, token?: (bad?: string) => Promise<string>): Api {
+  private door(c: Connector, actor: Actor, k: Kept, signal: AbortSignal, h: Haul, token?: (bad?: string) => Promise<string>, mirror = false): Api {
     let said = 0;
     return apiFor({ env: this.env, deps: this.d, connector: c, actor, fields: k.fields ?? {}, signal, token: c.signIn.how === 'oauth' ? token ?? ((bad) => this.token(c, bad)) : undefined,
-      say: (line) => { if (said++ < 5 && !signal.aborted) this.log(c.id, 'read', line).catch((e) => broke('log', e)); }, mail: (raw, at) => this.mailIn(c, actor, h, raw, at), reads: (host) => { h.host = host; } });
+      say: (line) => { if (said++ < 5 && !signal.aborted) this.log(c.id, 'read', line).catch((e) => broke('log', e)); }, mail: (raw, at) => this.mailIn(c, actor, h, raw, at), reads: (host) => { h.host = host; }, mirror, seen: (changes) => this.seenThere(c, actor, h, changes) });
+  }
+  /** Whether what's read here is to be read there too. Mail knows, and one connected before there was such a thing is said to be able to, once. */
+  private async mirrors(c: Connector, row: Row): Promise<boolean> {
+    const mail = this.env.MAIL, k = `marks:${c.id}`; if (!mail || c.kind !== 'mail' || !c.mark) return false;
+    try {
+      if (!this.recall(k)) { await asking(mail, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'on', marks: true } }); this.remember(k, '1'); }
+      return (await asking(mail, system(this.account), 'mail.marks', { params: { id: c.id }, query: { limit: 1 } })).body.mirror;
+    } catch (e) { if (e instanceof Refused && e.code === 'cannot') return false; throw e instanceof Refused ? new TryLater(e.extra.retry ?? 120, 'mail isn’t answering') : e; }
+  }
+  private async seenThere(c: Connector, actor: Actor, h: Haul, changes: Mark[]) {
+    for (let i = 0; i < changes.length; i += 500) try { h.touched.push(...(await asking(this.env.MAIL!, actor, 'mail.seen', { params: { id: c.id }, body: { changes: changes.slice(i, i + 500) } })).touched); } catch (e) { throw e instanceof Refused && e.code !== 'bad_request' ? new TryLater(e.extra.retry ?? 120, 'mail isn’t answering') : e; }
   }
   private async mailIn(c: Connector, actor: Actor, h: Haul, raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }) {
     const mail = this.env.MAIL; if (!mail || c.kind !== 'mail') throw new Refused('cannot', `${c.name} isn’t a mailbox.`);
@@ -355,7 +383,7 @@ export class Account {
     if (c.kind === 'inflite' && !actor.gen1) { this.timer(name, this.d.now() + DAY); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
-      const api = this.door(c, actor, await this.open(row), signal, h);
+      const api = this.door(c, actor, await this.open(row), signal, h, undefined, full && await this.mirrors(c, row));
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }
       if (c.pull) more = await this.pullIn(c, row, actor, api, h, sum, stopped);
@@ -447,6 +475,15 @@ export class Account {
       if (e instanceof Stopped) throw new Refused('cannot', `${c.name} is paused.`); if (e instanceof Refused || e instanceof TryLater || e instanceof SignedOut) throw e;
       broke('receive', e, { connector: id }); throw new Refused('bad_request', 'InFlite couldn’t read that.');
     } finally { this.runs.delete(r); done(); await this.flush(h); }
+  }
+  /** Does in a connected mailbox what's been done here since. Paused, signed out or gone, it waits: mail asks again. */
+  async mailMark(mailbox: string, last: boolean) {
+    const c = this.d.connectors.find((x) => x.id === mailbox), row = await rowOf(this.env, this.account, mailbox); if (!this.env.MAIL || !c?.mark || !live(row)) return;
+    const actor = await actorOf(this.env, this.account, 'connector'); if (!actor) return;
+    const stop = new AbortController(); let done!: () => void; const r: Run = { id: mailbox, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
+    try { await tellMailbox(this.env, this.account, c, this.door(c, actor, await this.open(row), stop.signal, haul(), undefined, true), last); } catch (e) {
+      if (e instanceof Stopped || stop.signal.aborted) return; if (e instanceof SignedOut) return this.failed(c, row, e, true); throw e;
+    } finally { this.runs.delete(r); done(); }
   }
   /** Sends one message through a connected mailbox. Throws TryLater, or tells mail how it went. */
   async mailOut(mailbox: string, message: string, last: boolean) {

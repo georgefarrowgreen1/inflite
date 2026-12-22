@@ -8,24 +8,28 @@
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // No address of its own: only the services bound to it can reach it.
   "workers_dev": false, "preview_urls": false,
-  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-mail", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-mail" }],
+  // OLD_DB and OLD_MAIL are the first generation's Mail as it's kept, for moving it here: only src/old reads them. OLD_DB comes
+  // after our own, has no migrations of ours, and needs its database_id before a release (tools/ready.mjs stops one without):
+  // with only a name, a new and empty database could be made, and both sides would agree that there was nothing to bring.
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-mail", "migrations_dir": "migrations" }, { "binding": "OLD_DB", "database_name": "inflite-email-db" }],
+  "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-mail" }, { "binding": "OLD_MAIL", "bucket_name": "inflite-email-mail" }],
   "send_email": [{ "name": "EMAIL" }],
   "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-jobs" }] },
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
-  "vars": { "MAIL_DOMAIN": "me.inflite.ai", "ORIGIN": "https://2.inflite.ai" },
+  // (HOME_DOMAIN: the one domain that’s all one person’s)
+  "vars": { "MAIL_DOMAIN": "me.inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 
   "env": { "next": {
     "name": "inflite2-next-mail", "workers_dev": false, "preview_urls": false,
-    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-mail", "migrations_dir": "migrations" }],
-    "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-next-mail" }],
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-mail", "migrations_dir": "migrations" }, { "binding": "OLD_DB", "database_name": "inflite2-next-old-mail" }],
+    "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-next-mail" }, { "binding": "OLD_MAIL", "bucket_name": "inflite2-next-old-mail" }],
     "send_email": [{ "name": "EMAIL" }],
     "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-next-jobs" }] },
     "services": [{ "binding": "GEN1MAIL", "service": "inflite2-next-gen1" }],
-    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
+    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai", "HOME_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

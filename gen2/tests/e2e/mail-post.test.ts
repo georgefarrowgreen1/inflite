@@ -1,0 +1,58 @@
+// Marking a whole list as read, and deciding about a sender: both wait on the device like any change to mail, go once, and
+// can be put back. In a real browser; InFlite is played here.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild'; import { resolve } from 'node:path';
+import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
+import type { person } from '../../packages/client/test/core.ts';
+
+type Of = { data: typeof import('../../app/src/data.ts'); post: typeof import('../../app/src/parts/post.ts'); person: typeof person };
+const AT = 'http://localhost:9/', SOURCE = `import { render, h } from 'preact'; import { Toasts } from '@inflite/ui'; import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import { person } from './packages/client/test/core.ts'; render(h(Toasts, {}), document.body); globalThis.it = { data, post, person };`;
+let b: Browser, js = '';
+before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'ts' }, bundle: true, format: 'esm', write: false, target: 'es2024', jsx: 'automatic', jsxImportSource: 'preact', logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 60_000 });
+after(async () => { await b?.close(); });
+
+interface Asked { path: string; body: Record<string, unknown>; key: string }
+/** Someone signed in, whose InFlite answers `says` to what's asked of mail, or can't be reached when that gives null. */
+async function open(says: (a: Asked) => object | null | Promise<object>) {
+  const c = await b.newContext(), asked: Asked[] = []; await c.route(`${AT}**`, async (r) => {
+    const q = r.request(), { pathname } = new URL(q.url()); if (!pathname.startsWith('/v2/')) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><body><script type="module">${js.replaceAll('</script', '<\\/script')}</script>` });
+    if (!pathname.startsWith('/v2/mail')) return r.fulfill({ json: { ok: true } }); const a = { path: `${q.method()} ${pathname}`, body: JSON.parse(q.postData() ?? '{}') as Record<string, unknown>, key: q.headers()['idempotency-key'] ?? '' }, x = await says(a);
+    if (!x) return r.abort('connectionrefused'); asked.push(a); return r.fulfill({ status: 'error' in x ? 400 : 200, json: x });
+  });
+  const p = await c.newPage(); await p.goto(AT); await p.waitForFunction(() => !!globalThis.it); await p.evaluate(() => (globalThis.it as unknown as Of).data.signedIn((globalThis.it as unknown as Of).person())); return { c, p, asked };
+}
+const left = (p: Page) => p.evaluate(async () => (await (globalThis.it as unknown as Of).data.kept.get<{ do: string }[]>('mail.post') ?? []).map((j) => j.do)), none = async (p: Page) => { while ((await left(p)).length) await p.waitForTimeout(20); };
+const been = async (asked: Asked[], n: number) => { while (asked.length < n) await new Promise((r) => setTimeout(r, 20)); };
+const all = (p: Page, n: number) => p.evaluate((n) => (globalThis.it as unknown as Of).post.readAll({ until: '2026-12-21T10:00:00.000Z', sort: 'people' }, n), n), until = '2026-12-21T10:00:00.000Z';
+
+test('a list of any length is marked as read in as many asks as it takes, and put back as it was', { timeout: 30_000 }, async () => {
+  const ids = Array.from({ length: 1002 }, (_, i) => `t${i}`), { c, p, asked } = await open(({ body }) => body.unread ? { threads: body.threads, more: false } : asked.filter((a) => !a.body.unread).length ? { threads: ids.slice(1000), more: false } : { threads: ids.slice(0, 1000), more: true });
+  await all(p, 34); await p.getByText('Marked 34 as read').waitFor(); await been(asked, 2); await none(p); assert.deepEqual(asked.map((a) => a.body), [{ until, sort: 'people', unread: false }, { until, sort: 'people', unread: false }]); assert.notEqual(asked[0]!.key, asked[1]!.key, 'each ask is one of its own');
+  await p.getByRole('button', { name: 'Undo' }).click(); await been(asked, 4); await none(p);
+  assert.deepEqual(asked.slice(2).map((a) => [a.body.unread, (a.body.threads as string[]).length]), [[true, 1000], [true, 2]]); await c.close();
+});
+test('with no connection it waits, whole, and goes once there’s one with the keys it had', { timeout: 30_000 }, async () => {
+  let cut = true, first = ''; const { c, p, asked } = await open((a) => { first ||= a.key; return a.key === first ? { threads: ['a'], more: true } : cut ? null : { threads: ['b'], more: false }; });
+  await all(p, 0); await p.getByText('All marked as read').waitFor(); await been(asked, 1); assert.deepEqual(await left(p), ['read'], 'cut off half way, it’s all still there');
+  cut = false; await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); }); await none(p); const keys = asked.map((a) => a.key), last = keys.pop(); assert.ok(keys.every((k) => k === first)); assert.equal(last, `${first}.1`); await c.close();
+});
+test('taken back half way, what had been done is put back and the rest is never asked', { timeout: 30_000 }, async () => {
+  let cut = true; const { c, p, asked } = await open(({ body }) => body.unread ? { threads: body.threads, more: false } : asked.length ? cut ? null : { threads: ['b'], more: false } : { threads: ['a'], more: true });
+  await all(p, 2); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click();
+  cut = false; await p.waitForTimeout(100); await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); }); await none(p); assert.deepEqual(asked.map((a) => [a.body.unread, a.body.threads]), [[false, undefined], [true, ['a']]]); await c.close();
+});
+test('taken back while it’s going, and then stopped half way by InFlite, what had been done is put back', { timeout: 30_000 }, async () => {
+  let stop = () => {}, reached = () => {}; const stopped = new Promise<void>((f) => { stop = f; }), half = new Promise<void>((f) => { reached = f; });
+  const { c, p, asked } = await open(({ body }) => body.unread ? { threads: body.threads, more: false } : asked.length ? (reached(), stopped.then(() => ({ error: { code: 'cannot', message: 'Not just now.' } }))) : { threads: ['a'], more: true });
+  await all(p, 2); await half; await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(100); stop(); await been(asked, 3); await none(p); assert.deepEqual(asked.at(-1)!.body.threads, ['a']); await c.close();
+});
+test('taken back before it goes, it never does', { timeout: 30_000 }, async () => {
+  const { c, p, asked } = await open(() => null); await all(p, 2); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click(); await none(p); assert.equal(asked.length, 0); await c.close();
+});
+test('a decision about a sender puts back only what it changed', { timeout: 30_000 }, async () => {
+  const { c, p, asked } = await open(() => ({ before: { sort: 'people', pictures: true, unwanted: false } })); await p.evaluate(() => (globalThis.it as unknown as Of).post.decide({ address: 'maya@lane.example', sort: 'updates' }, 'Mail from Maya goes to Updates')); await p.getByText('Mail from Maya goes to Updates').waitFor(); await been(asked, 1); await none(p);
+  await p.getByRole('button', { name: 'Undo' }).click(); await been(asked, 2); await none(p); assert.deepEqual(asked.map((a) => [a.path, a.body]), [['PUT /v2/mail/senders', { address: 'maya@lane.example', sort: 'updates' }], ['PUT /v2/mail/senders', { address: 'maya@lane.example', sort: 'people' }]]); await c.close();
+});
+test('what InFlite can’t do yet is said once and let go, and what’s behind it goes', { timeout: 30_000 }, async () => {
+  const { c, p, asked } = await open((a) => a.path.endsWith('/read') ? { error: { code: 'cannot', message: 'InFlite can’t do that yet.' } } : { before: { sort: null, pictures: false, unwanted: false } }); await all(p, 1); await p.evaluate(() => (globalThis.it as unknown as Of).post.decide({ address: 'maya@lane.example', pictures: true }, 'Shown'));
+  await p.getByText('InFlite can’t do that yet.').waitFor(); await none(p); assert.deepEqual(asked.map((a) => a.path), ['POST /v2/mail/read', 'PUT /v2/mail/senders']); await c.close();
+});

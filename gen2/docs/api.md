@@ -1044,8 +1044,8 @@ Say which payments were for which days of a bill. `money.past.keep`
 Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
-- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[] }`
+- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, sort?: "people" | "updates", show?: "unread" | "flagged" | "files", cursor?: string, limit?: whole number }`
+- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 
 ### GET /v2/mail/threads/{id}
@@ -1055,17 +1055,25 @@ One conversation, oldest message first. `mail.thread`
 - Who: signed in, not a guest, or `mail:read`
 - Sent in the address: `{ id: string }`
 - Sent in the query: `{ images?: "0" | "1", older?: string }`
-- Answer: `{ thread: MailRow, messages: MailMessage[], older: string | null }`
+- Answer: `{ thread: MailRow, messages: MailMessage[], older: string | null, about?: { address: string, name: string, sort: "people" | "updates" | null, pictures: boolean, sure: boolean, stop: { way: "press" | "mail" | "page", to: string, subject?: string, href?: string, message: string, state: "can" | "asked" | "done" | "failed", said?: string } | null, opened?: { of: whole number, read: whole number } } | null }`
 - Ask’s tool: `read_mail`
 
 ### PATCH /v2/mail/threads/{id}
 
-Read, file, put off or bin. `mail.change`
+Read, file, flag, put off or bin. `mail.change`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin", later?: string | null }`
-- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null } }`
+- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin", later?: string | null, flag?: boolean, chase?: string | null }`
+- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null, flag?: boolean, chase?: string | null } }`
+
+### POST /v2/mail/read
+
+Mark all of them as read, or some as unread again. `mail.read`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the body: `{ unread?: boolean, until: string, sort?: "people" | "updates", mailbox?: string, threads?: string[] }`
+- Answer: `{ threads: string[], more: boolean }`
 
 ### POST /v2/mail/empty
 
@@ -1082,6 +1090,24 @@ Remove a conversation for good, from the Bin or Spam. `mail.erase`
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
+
+### POST /v2/mail/threads/{id}/unsubscribe
+
+Ask a sender to stop, in the way their message gives. `mail.unsubscribe`
+
+- Who: signed in, not a guest. At most 20 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ message: string, archive?: boolean }`
+- Answer: `{ stop: { way: "press" | "mail" | "page", to: string, subject?: string, href?: string, message: string, state: "can" | "asked" | "done" | "failed", said?: string }, threads: string[] }`
+
+### POST /v2/mail/threads/{id}/wrong
+
+What was found in it isn’t right: take it out, and stop looking for that from them. `mail.wrong`
+
+- Who: signed in, not a guest
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ ref: string, undo?: true }`
+- Answer: `{ thread: MailRow }`
 
 ### POST /v2/mail/send
 
@@ -1105,7 +1131,7 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean }`
 - Answer: `{ id: string, saved: string }`
 
 ### DELETE /v2/mail/drafts/{id}
@@ -1115,6 +1141,14 @@ Bin a draft. `mail.draft.remove`
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
+
+### GET /v2/mail/messages/{id}/original
+
+A message exactly as it came, to keep. `mail.original`
+
+- Who: signed in, not a guest, or `mail:read`
+- Sent in the address: `{ id: string }`
+- Answer: bytes
 
 ### GET /v2/mail/files/{id}
 
@@ -1135,10 +1169,10 @@ Put a file with a message you’re writing: its id goes in `files`. `mail.attach
 
 ### GET /v2/mail/addresses
 
-Your addresses. `mail.addresses`
+Your addresses, and how each is treated. `mail.addresses`
 
 - Who: signed in, not a guest
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out" })[], domain: string }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
 
 ### POST /v2/mail/addresses
 
@@ -1147,6 +1181,61 @@ Choose your InFlite address. `mail.claim`
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ name: string }`
 - Answer: `{ address: string }`
+
+### PATCH /v2/mail/addresses
+
+How one of your addresses is treated. `mail.address.set`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string, name?: string, signature?: string, sort?: "people" | "updates" | null, notify?: "people" | "all" | "none", main?: true, mirror?: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### POST /v2/mail/addresses/home
+
+Another address at a domain that’s all yours. `mail.address.make`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ name: string }`
+- Answer: `{ address: string }`
+
+### POST /v2/mail/addresses/home/remove
+
+Stop using one of them. Its mail stays. `mail.address.remove`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### PATCH /v2/mail/settings
+
+What’s the same for every address. `mail.settings`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ signature?: string, others?: "keep" | "away", asked?: true }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### PUT /v2/mail/senders
+
+Where a sender’s mail goes, and whether their pictures show. `mail.sender`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string, sort?: "people" | "updates" | null, pictures?: boolean, unwanted?: boolean }`
+- Answer: `{ before: { sort: "people" | "updates" | null, pictures: boolean, unwanted: boolean } }`
+
+### GET /v2/mail/senders
+
+Who you write to, those written to lately first. `mail.known`
+
+- Who: signed in, not a guest
+- Sent in the query: `{ decided?: "0" | "1" }`
+- Answer: `{ people: ({ sort: "people" | "updates" | null, pictures: boolean, unwanted: boolean, address: string, name: string })[] }`
+
+### GET /v2/mail/crossing
+
+How bringing your older mail across is going. `mail.crossing`
+
+- Who: InFlite’s owner, not a guest
+- Answer: `{ state: "none" | "copying" | "copied" | "switching" | "on" | "going back" | "back", counts: { what: string, there: whole number, here: whole number }[], same: boolean, stuck: { what: string, why: string }[], waiting: whole number, switched: string | null, direct: string | null, old: string | null, loud: whole number, told: boolean, left: string[], problem: string | null }`
 
 ## Live notes, connections, notifications and webhooks
 
@@ -1418,6 +1507,7 @@ Never served by the front door: only services bound to each other can call these
 | `outbox.take` | core | Changes made here that a connector should make at its source |
 | `outbox.done` | core | How that went |
 | `source.end` | core | A connection ended: delete what it gave |
+| `source.hand` | core | One source gives now what another gave: the same things, by the same names |
 | `source.move` | core | A part of someone’s life lives here from now on, if both sides agree on every record of it |
 | `source.back` | core | It lives where it came from again. Some at a time: asked until none are left |
 | `source.homes` | core | Which parts live here |
@@ -1444,6 +1534,13 @@ Never served by the front door: only services bound to each other can call these
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
 | `mail.health` | mail | How mail is |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
+| `mail.cross` | mail | Bring someone’s mail across from the first InFlite, a step at a time |
+| `mail.crossed` | mail | What bringing Day into line with it needs |
+| `mail.marks` | mail | What a connected mailbox has still to be told |
+| `mail.marked` | mail | What it’s been told |
+| `mail.seen` | mail | What was read or put away in a connected mailbox |
+| `mail.stopping` | mail | Where to ask a sender to stop; not_found once that’s settled |
+| `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
 | `live.end` | live | Close streams whose sign-in has ended |
@@ -1466,8 +1563,8 @@ Never served by the front door: only services bound to each other can call these
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`
 - **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
-- **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
-- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
+- **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward", chase?: string, sign?: boolean, came?: string, proved?: boolean, original?: boolean }`
+- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
 - **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`

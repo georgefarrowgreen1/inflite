@@ -36,7 +36,7 @@ test('an answer joins its conversation; a stranger who knows its id doesn’t', 
 });
 test('something new brings a conversation back from Archive and from Later, but not from the bin', async () => {
   const w = await start(), send = (n: number) => w.deliver(eml({ 'Message-ID': `<w${n}@lane.example>`, ...(n ? { References: '<w0@lane.example>' } : {}), Subject: 'Weekend' }), 'ada@me.inflite.ai'); await send(0); const { thread: { id } } = await first(w), set = (body: object) => w.t.ok(w.ada, 'mail.change', { params: { id }, body });
-  assert.deepEqual((await set({ box: 'archive' })).before, { unread: true, box: 'inbox', later: null }); assert.equal((await inbox(w)).threads.length, 0); await send(1); assert.equal((await inbox(w)).threads[0]!.id, id);
+  assert.deepEqual((await set({ box: 'archive' })).before, { unread: true, box: 'inbox', later: null, flag: false, chase: null }); assert.equal((await inbox(w)).threads.length, 0); await send(1); assert.equal((await inbox(w)).threads[0]!.id, id);
   await set({ later: new Date(Date.now() + DAY).toISOString() }); assert.equal((await inbox(w)).threads.length, 0); assert.equal((await inbox(w, w.ada, { box: 'later' })).threads.length, 1); await send(2); assert.equal((await inbox(w)).threads[0]!.id, id);
   await set({ box: 'bin' }); await send(3); const l = await inbox(w); assert.equal(l.threads.length, 1); assert.notEqual(l.threads[0]!.id, id); assert.equal((await inbox(w, w.ada, { box: 'bin' })).threads[0]!.id, id);
 });

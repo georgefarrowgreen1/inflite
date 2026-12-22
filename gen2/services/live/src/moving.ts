@@ -6,6 +6,8 @@ import type { Actor, AnswerOf, MoveId } from '@inflite/contract';
 import { notYet, type Handlers } from '@inflite/server';
 import { diary } from './moves/diary.ts';
 import { files } from './moves/files.ts';
+import { mail } from './moves/mail.ts';
+import { money } from './moves/money.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import type { Deps, Env } from './types.ts';
@@ -17,9 +19,9 @@ export interface MoveRow { account: string; area: string; part: string; state: '
 export interface Hands { env: Env; d: Deps; account: string }
 /** Where a step got to, to be written down, and the seconds until the next. Null: not until something asks. */
 export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note' | 'was'>> & { again: number | null };
-/** One area's own steps. Each may be stopped anywhere, and may be done twice. */
-export interface Mover { /** in the order they move */ parts: readonly { id: string; name: string }[]; go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went> }
-export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather };
+/** One area's own steps. Each may be stopped anywhere, and may be done twice. (A step someone presses, moves.start's `step`, is written as the row's before `go`, which reads it there.) */
+export interface Mover { /** in the order they move */ parts: readonly { id: string; name: string }[]; go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; /** what a part waits for the person to do */ needs?(row: Pick<MoveRow, 'step'>): Move['parts'][number]['needs'] }
+export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail };
 
 /** Whom an area may move for. Null: nobody. */
 export function allows(env: Pick<Env, 'MOVES'>, area: MoveId): 'owner' | 'ask' | 'all' | null {
