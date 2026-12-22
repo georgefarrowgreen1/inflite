@@ -37,6 +37,8 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `reaching.tsx`, `setup.tsx` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. |
 | `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
+| `known.ts`, `known.tsx`, `moved-on.tsx` | What the shell says when InFlite itself isn’t answering, and when it has gone to another address. Each is fetched only then. |
+| `come-back.tsx`, `rebuilt.tsx` | For the way in: a code or a link that lets someone back in, and what it says on a device the first generation left things on (`left/find.ts`). |
 | `moved.ts` | The words for what's moving here from the older InFlite. |
 | `browser.ts` | `deviceName()`: what this browser is called in lists. Bytes as text and back. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |

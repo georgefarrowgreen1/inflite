@@ -3,9 +3,9 @@ import { render } from 'preact';
 import { me, open } from './data.ts';
 import { inApp } from './parts/in-app.ts';
 import { start } from './router.ts';
-import { Shell, offline } from './shell.tsx';
+import { Shell, early, idle, offline } from './shell.tsx';
 
-start();
+await start();
 /** How it looks is kept with the account; the last answer is kept here as well, so that the next visit starts in it. */
 me.subscribe((who) => {
   if (!who) return; const root = document.documentElement; if (who.theme === 'auto') delete root.dataset.theme; else root.dataset.theme = who.theme;
@@ -13,4 +13,6 @@ me.subscribe((who) => {
 });
 render(<Shell />, document.querySelector('#app')!);
 void open(); void offline();
+// (the first generation kept things on people's devices, at the address this now shares with it)
+if (!early) idle(() => { void import('./left/find.ts').then((m) => m.begin(), () => {}); });
 if (inApp()) void import('./native.ts').then((n) => n.begin(), () => {});
