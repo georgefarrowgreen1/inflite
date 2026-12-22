@@ -95,7 +95,19 @@ The first time, queues, databases and secrets come before the first release: a W
 | `GOOGLE_ID`, `GOOGLE_SECRET` | live | Google Calendar, Contacts, Gmail and Drive. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://2.inflite.ai/v2/connections/<id>/back`. |
 | `APNS_KEY_ID`, `APNS_KEY` | live | Notifications in the iPhone app. |
 
-Staging needs only `KEEP_KEY`, in the same three. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.
+Staging needs `KEEP_KEY`, in the same three, and a `GEN2_KEY` of its own, shared with what stands in for the first generation there (below), not with the real one. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.
+
+## Practise moving across
+
+Staging has no first generation, so there's a stand-in for one: `tools/older`, a Worker of staging's own with invented people in it, Maya, Tom and Ada. Someone who joins staging with one of those names is them. Each area is a file there, found by itself, and the services' tests use the same ones. [`index.mjs`](tools/older/index.mjs) says how one is written.
+
+```sh
+node tools/practice.mjs send --env next          # how it's put there: before staging itself is released (--go does it)
+node tools/practice.mjs diary --env next         # fills its diary, and says what's in it
+node tools/practice.mjs diary late --env next    # someone changes a few things there afterwards
+node tools/practice.mjs diary stop --env next    # it stops answering halfway
+node tools/practice.mjs diary back --env next    # it answers again, and what's there now is beside what there was
+```
 
 ## Habits
 

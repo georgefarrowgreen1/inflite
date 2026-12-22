@@ -1,0 +1,20 @@
+// The stand-in for InFlite 1.0, which staging's services are bound to as GEN1 and GEN1MAIL. It's staging's alone, so this file has no live site and no
+// environments: nothing here can be sent under a live name. `node tools/practice.mjs send --env next` says how it's put there.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-next-gen1",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  // (a cookie from the real 1.0 can reach it, from somebody's own browser. It isn't kept, and no request is written down)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  "build": { "command": "node gather.mjs" },
+  "durable_objects": { "bindings": [{ "name": "OLDER", "class_name": "Older" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Older"] }],
+  // what the practice command asks of it, and its answers
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-gen1" }],
+  // the same one staging's own services hold, and no other's
+  "secrets": { "required": ["GEN2_KEY"] },
+  "triggers": { "crons": ["* * * * *"] }
+}
