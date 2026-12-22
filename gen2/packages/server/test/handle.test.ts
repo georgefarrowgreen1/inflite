@@ -2,6 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { testActor, testDb, tester } from '../src/testing.ts'; import { ONCE_TABLE, faultOf, keep, reveal, same, type Handlers } from '../src/index.ts'; import { Refused } from '@inflite/contract';
 const db = async () => { const d = testDb(); await d.exec(ONCE_TABLE); return d; };
 const stub = (more: object) => more as unknown as Handlers<'core', { DB: D1Database }>;
+test('the clock is at UTC, as a Worker’s is, wherever the tests are run', () => { assert.equal(process.env.TZ, 'UTC'); assert.equal(new Date(Date.UTC(2026, 6, 12)).getHours(), 0); });
 test('a write sent twice with one key happens once and answers the same', async () => {
   let n = 0; const t = tester('core', stub({ 'plans.dismiss': async () => { n++; return { ok: true }; } }), { DB: await db() }), a = testActor(), go = { params: { id: 'pln_1' }, key: 'k1' };
   assert.deepEqual((await t.call(a, 'plans.dismiss', go)).ok, true); assert.equal((await t.call(a, 'plans.dismiss', go)).ok, true); assert.equal(n, 1);
