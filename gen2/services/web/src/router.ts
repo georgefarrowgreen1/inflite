@@ -121,7 +121,10 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
 }
 
 export async function front(r: Request, env: Env, ctx: ExecutionContext, o: (own: string) => OAuth | null): Promise<Response> {
-  const own = env.ORIGIN ?? new URL(r.url).origin, w = world(env, ctx, own, o(own), r);
+  const own = env.ORIGIN ?? new URL(r.url).origin, at = new URL(r.url);
+  // (asked for without a lock: sent to the same place with one, and nothing's done until then)
+  if (at.protocol === 'http:' && own === `https://${at.host}`) { r.body?.cancel().catch(() => {}); return new Response(null, { status: 308, headers: { location: own + at.pathname + at.search } }); }
+  const w = world(env, ctx, own, o(own), r);
   // (nothing's said there of how to treat the rest of that site, so it's finished as no address of ours)
   const theirs = new URL(r.url).hostname === PASSKEY_HOST;
   let res: Response; try { res = theirs ? passkeyHost(env, r) : await answer(w, r, ctx); } catch (e) { res = refusal(e, w.request); }

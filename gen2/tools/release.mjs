@@ -53,7 +53,7 @@ export async function release(site, { run = wrangler, say = console.log, ready =
   };
   // (one that fails may still have changed something, so it's put back too)
   for (const [what, s, args] of todo.send) { say(what); sent.push(s); const r = await run(site, s, args, { show: true }); if (!r.ok) return undo(`${s} couldn’t be sent.`); }
-  say('Checking that the site answers'); const w = await check(site, { version: version() }); if (w) return undo(w);
+  say(worked ? 'Checking that the site answers' : 'Checking that the site answers. The first time, its address and certificate can take ten minutes'); const w = await check(site, { version: version() }, worked ? {} : { tries: 120 }); if (w) return undo(w);
   say(`InFlite 2 is out on ${site.called}: ${site.origin}`); return true;
 }
 if (import.meta.main) {

@@ -37,12 +37,15 @@ before(async () => {
 after(() => mf.dispose());
 const me = { cookie: '__Host-inflite=good', origin: OWN, 'content-type': 'application/json' };
 type Sent = NonNullable<Parameters<Miniflare['dispatchFetch']>[1]>;
-const go = (path: string, o: Sent = {}) => mf.dispatchFetch(path.startsWith('https:') ? path : OWN + path, { redirect: 'manual', ...o }), told = async () => (await (await mf.getWorker('fake')).fetch('https://fake/')).json() as Promise<unknown[]>;
+const go = (path: string, o: Sent = {}) => mf.dispatchFetch(/^https?:/.test(path) ? path : OWN + path, { redirect: 'manual', ...o }), told = async () => (await (await mf.getWorker('fake')).fetch('https://fake/')).json() as Promise<unknown[]>;
 const until = async (f: () => Promise<boolean>) => { for (let i = 0; i < 40; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 50)); } return false; };
 
 test('a call goes to its service and back, and what changed is told after', async () => {
   const r = await go('/v2/spaces', { headers: me }); assert.equal(r.status, 200, await r.clone().text()); assert.deepEqual(await r.json(), { spaces: [] }); assert.equal((await go('/v2/spaces')).status, 401);
   const d = await go('/v2/plans/pln_1/dismiss', { method: 'POST', headers: me, body: '{}' }); assert.equal(d.status, 200, await d.clone().text()); assert.match(d.headers.get('set-cookie')!, /^__Host-inflite=next/); assert.ok(await until(async () => JSON.stringify(await told()).includes('"acc_maya","seq":3')));
+});
+test('asked for without a lock, it only says where the locked one is', async () => {
+  for (const [method, path] of [['GET', '/day?x=1'], ['POST', '/v2/signin/start'], ['GET', '//elsewhere.example/x']] as const) { const r = await go(OWN.replace('https:', 'http:') + path, { method, redirect: 'manual', headers: me, ...(method === 'POST' ? { body: '{}' } : {}) }); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), OWN + path); assert.equal(r.headers.get('set-cookie'), null); }
 });
 test('at the address passkeys belong to, only the file for iPhones is ours', async () => {
   const at = 'https://inflite.ai/.well-known/apple-app-site-association', r = await go(at); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { webcredentials: { apps: ['TEAM.example'] } }); assert.equal((await go('https://inflite.ai/')).status, 404); assert.equal((await go('https://inflite.ai/v2/spaces', { headers: me })).status, 404); assert.ok('applinks' in (await (await go('/.well-known/apple-app-site-association')).json() as object));

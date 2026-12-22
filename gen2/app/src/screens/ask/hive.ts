@@ -33,5 +33,8 @@ export function helpersOf(router: Modules['router'] | null, capabilities: Module
 }
 export const helpers = async (): Promise<Helpers> => helpersOf(...await Promise.all([hive('router'), hive('capabilities')]));
 interface Ear { available?(o: { langs: string[]; processLocally: boolean }): Promise<string> }
-/** Whether this browser can turn speech into words on the device. One that would send the sound away doesn't count. */
-export async function canHear(): Promise<boolean> { const g = globalThis as { SpeechRecognition?: Ear; webkitSpeechRecognition?: Ear }, ear = g.SpeechRecognition ?? g.webkitSpeechRecognition; try { return await ear?.available?.({ langs: ['en-GB'], processLocally: true }) === 'available' && !!await hive('private'); } catch { return false; } }
+/** Whether this browser can turn speech into words on the device. One that would send the sound away doesn't count. Only Chrome and Edge
+ *  are asked: others made from the same parts can have the question and nothing to answer it, and then asking ends the whole page. */
+export async function canHear(): Promise<boolean> {
+  const by = (navigator as { userAgentData?: { brands: { brand: string }[] } }).userAgentData?.brands ?? []; if (!by.some((b) => b.brand === 'Google Chrome' || b.brand === 'Microsoft Edge')) return false;
+  const g = globalThis as { SpeechRecognition?: Ear; webkitSpeechRecognition?: Ear }, ear = g.SpeechRecognition ?? g.webkitSpeechRecognition; try { return await ear?.available?.({ langs: ['en-GB'], processLocally: true }) === 'available' && !!await hive('private'); } catch { return false; } }

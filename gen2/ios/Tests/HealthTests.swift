@@ -33,7 +33,7 @@ final class HealthTests: XCTestCase {
     let parts = [part(at(21, 8), at(21, 11, 40)), part(at(21, 12, 10), at(21, 15))]
     XCTAssertEqual(HealthDays.nights(parts, calendar: calendar), ["2026-12-22": 6.5 * 3600])
     // (two sleeps, far apart)
-    XCTAssertEqual(HealthDays.nights([part(at(20, 23), at(21, 6)), part(at(21, 14), at(21, 15))], calendar: calendar), ["2026-12-21": 7 * 3600, "2026-12-22": 3600])
+    XCTAssertEqual(HealthDays.nights([part(at(20, 23), at(21, 6)), part(at(21, 14), at(21, 15))], calendar: calendar), ["2026-12-21": 7.0 * 3600, "2026-12-22": 3600.0])
   }
 
   func testADayIsWrittenAsTheConnectionReadsIt() throws {
@@ -97,6 +97,6 @@ final class HealthTests: XCTestCase {
   func testTheNightTheClocksChangeIsAsLongAsItWas() {
     // (29 March 2026: 23:00 to 07:00 is seven hours)
     let start = calendar.date(from: DateComponents(year: 2026, month: 3, day: 28, hour: 23))!, end = calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 7))!
-    XCTAssertEqual(HealthDays.nights([part(start, end)], calendar: calendar), ["2026-03-29": 7 * 3600])
+    XCTAssertEqual(HealthDays.nights([part(start, end)], calendar: calendar), ["2026-03-29": 7.0 * 3600])
   }
 }
