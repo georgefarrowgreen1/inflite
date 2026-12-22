@@ -35,10 +35,10 @@ test('with no connection it waits, whole, and goes once there’s one with the k
   await all(p, 0); await p.getByText('All marked as read').waitFor(); await been(asked, 1); assert.deepEqual(await left(p), ['read'], 'cut off half way, it’s all still there');
   cut = false; await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); }); await none(p); const keys = asked.map((a) => a.key), last = keys.pop(); assert.ok(keys.every((k) => k === first)); assert.equal(last, `${first}.1`); await c.close();
 });
-test('taken back half way, what had been done is put back and the rest is never asked', { timeout: 30_000 }, async () => {
-  let cut = true; const { c, p, asked } = await open(({ body }) => body.unread ? { threads: body.threads, more: false } : asked.length ? cut ? null : { threads: ['b'], more: false } : { threads: ['a'], more: true });
+test('taken back half way, where it was cut off is found out, all that was done is put back, and the rest is never asked', { timeout: 30_000 }, async () => {
+  let cut = true; const { c, p, asked } = await open(({ body }) => body.unread ? { threads: body.threads, more: false } : asked.length ? cut ? null : { threads: ['b'], more: true } : { threads: ['a'], more: true });
   await all(p, 2); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click();
-  cut = false; await p.waitForTimeout(100); await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); }); await none(p); assert.deepEqual(asked.map((a) => [a.body.unread, a.body.threads]), [[false, undefined], [true, ['a']]]); await c.close();
+  cut = false; await p.waitForTimeout(100); await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); }); await none(p); assert.deepEqual(asked.map((a) => [a.body.unread, a.body.threads]), [[false, undefined], [false, undefined], [true, ['a', 'b']]]); await c.close();
 });
 test('taken back while it’s going, and then stopped half way by InFlite, what had been done is put back', { timeout: 30_000 }, async () => {
   let stop = () => {}, reached = () => {}; const stopped = new Promise<void>((f) => { stop = f; }), half = new Promise<void>((f) => { reached = f; });
@@ -46,7 +46,18 @@ test('taken back while it’s going, and then stopped half way by InFlite, what 
   await all(p, 2); await half; await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(100); stop(); await been(asked, 3); await none(p); assert.deepEqual(asked.at(-1)!.body.threads, ['a']); await c.close();
 });
 test('taken back before it goes, it never does', { timeout: 30_000 }, async () => {
-  const { c, p, asked } = await open(() => null); await all(p, 2); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click(); await none(p); assert.equal(asked.length, 0); await c.close();
+  const { c, p, asked } = await open(() => ({ threads: ['a'], more: false })); await p.evaluate(() => dispatchEvent(new Event('offline'))); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await all(p, 2); await p.getByRole('button', { name: 'Undo' }).click(); await none(p);
+  await p.evaluate(() => { dispatchEvent(new Event('online')); return (globalThis.it as unknown as Of).post.flush(); }); assert.equal(asked.length, 0); await c.close();
+});
+/** What's asked of each, and InFlite's answer to it. */
+const KINDS = { change: { ask: { box: 'archive' }, back: { box: 'inbox', later: null }, answer: { before: { unread: true, box: 'inbox', later: null } } }, read: { ask: { until, sort: 'people', unread: false }, back: { until, unread: true, threads: ['a'] }, answer: { threads: ['a'], more: false } }, sender: { ask: { address: 'maya@lane.example', unwanted: true }, back: { address: 'maya@lane.example', unwanted: false }, answer: { before: { sort: null, pictures: false, unwanted: false } } } } as const;
+for (const kind of ['change', 'read', 'sender'] as const) for (const reload of [false, true]) test(`done by InFlite with its answer lost, a ${kind} that’s taken back is put back${reload ? ', though the page was closed meanwhile' : ''}`, { timeout: 30_000 }, async () => {
+  // (the first ask arrives and its answer never does; from then on the same key is given the same answer)
+  const did: Asked[] = []; let cut = true; const { c, p, asked } = await open((a) => { if (!did.some((x) => x.key === a.key)) did.push(a); return cut ? null : KINDS[kind].answer; });
+  await p.evaluate((kind) => { const { post } = globalThis.it as unknown as Of; if (kind === 'change') post.change(['t1'], { box: 'archive' }); else if (kind === 'read') post.readAll({ until: '2026-12-21T10:00:00.000Z', sort: 'people' }, 1); else post.decide({ address: 'maya@lane.example', unwanted: true }, 'Mail from Maya goes to Spam'); }, kind);
+  await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForFunction(() => { const { post } = globalThis.it as unknown as Of; return post.post.value.length === 1 && !post.under.value.length; }); assert.equal(did.length, 1);
+  cut = false; if (reload) { await p.waitForTimeout(100); await p.reload(); await p.waitForFunction(() => !!globalThis.it); await p.evaluate(() => (globalThis.it as unknown as Of).data.signedIn((globalThis.it as unknown as Of).person())); } await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); });
+  await been(asked, 2); await none(p); assert.deepEqual(did.map((a) => a.body), [KINDS[kind].ask, KINDS[kind].back]); assert.equal(asked[0]!.key, did[0]!.key, 'asked again as the same one'); await c.close();
 });
 test('a decision about a sender puts back only what it changed', { timeout: 30_000 }, async () => {
   const { c, p, asked } = await open(() => ({ before: { sort: 'people', pictures: true, unwanted: false } })); await p.evaluate(() => (globalThis.it as unknown as Of).post.decide({ address: 'maya@lane.example', sort: 'updates' }, 'Mail from Maya goes to Updates')); await p.getByText('Mail from Maya goes to Updates').waitFor(); await been(asked, 1); await none(p);

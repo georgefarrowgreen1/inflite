@@ -1,7 +1,7 @@
 // Mail's own changes: archiving, putting off, drafts and sending. Each shows at once and is kept on this device until
 // InFlite has it, so that it can be done with no connection and isn't lost when the page goes. A change to an item has
 // its own queue (packages/client); mail isn't an item, so what it does waits here.
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { caller } from '@inflite/client';
 import { say } from '@inflite/ui';
@@ -9,7 +9,7 @@ import { call, failed, kept, me, newId, online, refresh, writing } from '../data
 import { at, go } from '../router.ts';
 import { backTo, bodyOf, doneSaid, plain, type Changes, type Draft, type Piece, type Reading, type Row } from './mail.ts';
 
-export type Job = { key: string; at: number } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string } | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision });
+export type Job = { key: string; at: number; /** it's been asked for: InFlite may have done it, whether or not an answer came */ sent?: true; /** they've taken it back since: it's found out what was done, and that's put back */ back?: true } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string } | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision });
 /** What's been decided about a sender: where their mail goes, whether their pictures show, or that it's all spam. */
 export type Decision = BodyOf<'mail.sender'>;
 /** What each job says of how it was, for putting it back. */
@@ -17,6 +17,8 @@ type Before = AnswerOf<'mail.change'>['before'] | AnswerOf<'mail.sender'>['befor
 const NAME = 'mail.post';
 /** What's still to go, oldest first. */
 export const post = signal<Job[]>([]);
+/** The same, as a screen shows it: what's been taken back isn't happening. */
+export const under = computed(() => post.value.filter((j) => !j.back));
 const settling = new Map<string, (b: Before | null) => void>(), again = () => refresh((_, service) => service === 'mail');
 /** Those watching a message go, by its key: its id once it's gone, or null while it waits for a connection. */
 const watching = new Map<string, { id: string; ok(id: string | null): void; no(e: unknown): void }>();
@@ -24,7 +26,6 @@ const locked = <T>(name: string, go: () => Promise<T>): Promise<T> => navigator.
 const unwatched = (j: Job): Job => { if (j.do !== 'send' || !j.now || watching.has(j.key)) return j; const { now: _, ...rest } = j; return rest; };
 /** (another tab may have some of its own to send) */
 const edit = (change: (all: Job[]) => Job[]) => writing(locked('inflite:post', async () => { const mine = who, had = await kept.get<Job[]>(NAME).catch(() => undefined) ?? post.peek(); if (mine !== who) return; const all = change(had).map(unwatched); post.value = all; await kept.set(NAME, all).catch(() => {}); }));
-const drop = (key: string) => edit((all) => all.filter((j) => j.key !== key));
 const isOf = (j: Job, id: string) => (j.do === 'draft' || j.do === 'send') && j.draft.id === id;
 
 let more = false, going: Promise<void> | null = null, flying = '', begun = Promise.resolve();
@@ -40,6 +41,7 @@ export function flush(): Promise<void> {
 async function run(j: Job): Promise<boolean> {
   flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
+    if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
     else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
@@ -47,16 +49,29 @@ async function run(j: Job): Promise<boolean> {
     // (sent, or gone, by another try or another device: that's what was wanted)
     if (f.code === 'already_done' && j.do === 'send') { if (watcher) watcher.ok(j.draft.id); }
     else if (!(f.code === 'already_done' && j.do !== 'change') && !(f.code === 'not_found' && j.do === 'bin')) {
-      if (j.do !== 'send') say(f.message);
+      if (j.do !== 'send') { if (!isBack(j.key)) say(f.message); }
       // (it's a draft again in the same moment as it stops being sent, and whoever's writing it is told there, once)
       else { await edit((all) => [...all.filter((x) => !isOf(x, j.draft.id)), { key: newId('key'), at: Date.now(), do: 'draft', draft: j.draft }]); more = true; if (watcher) watcher.no(e); else say(`${titled(j.draft)} wasn’t sent. ${f.message}`, () => go(`/mail/${j.draft.id}`), 'Open it'); }
     }
   }
-  if (mine !== who) { flying = ''; return false; } await again(); await drop(j.key); settling.get(j.key)?.(before); settling.delete(j.key); flying = ''; return true;
+  if (mine !== who) { flying = ''; return false; } if (!isBack(j.key)) await again(); settling.get(j.key)?.(before); settling.delete(j.key);
+  // (taken back meanwhile, what puts it back takes its place in the same moment, so that neither is ever lost by itself)
+  await edit((all) => all.flatMap((x) => { if (x.key !== j.key) return [x]; const back = x.back && before ? backOf(x, before) : []; if (back.length) more = true; else if (x.back) void again(); return back; })); flying = ''; return true;
+}
+const isBack = (key: string) => !!post.peek().find((x) => x.key === key)?.back;
+/** Kinds that can be taken back once InFlite has done them. */
+const backed = (j: Job) => j.do === 'change' || j.do === 'read' || j.do === 'sender';
+/** What puts one back, from what it says of how things were. */
+function backOf(j: Job, was: Before): Job[] {
+  const now = () => ({ key: newId('key'), at: Date.now() });
+  if (j.do === 'change') return [{ ...now(), do: 'change', thread: j.thread, body: backTo(was as AnswerOf<'mail.change'>['before'], j.body, Date.now()) }];
+  if (j.do === 'read') { const ids = was as string[]; return Array.from({ length: Math.ceil(ids.length / 1000) }, (_, i): Job => ({ ...now(), do: 'read', body: { until: j.body.until, unread: true, threads: ids.slice(i * 1000, i * 1000 + 1000) } })); }
+  if (j.do === 'sender') { const b = was as AnswerOf<'mail.sender'>['before'], { address, sort, pictures, unwanted } = j.body; return [{ ...now(), do: 'sender', body: { address, ...(sort === undefined ? {} : { sort: b.sort }), ...(pictures === undefined ? {} : { pictures: b.pictures }), ...(unwanted === undefined ? {} : { unwanted: b.unwanted }) } }]; }
+  return [];
 }
 /** All of it, however many asks that takes. Each has a key of its own, so a try that's cut short does nothing twice, and how far it's got is kept, to go on from or to put back. */
 async function readThem({ key, body, had = [], asks = 0 }: Job & { do: 'read' }): Promise<string[]> {
-  for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); }
+  for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); if (isBack(key)) return had; }
 }
 /** What a job had done by the time it stopped. */
 const partOf = (j: Job | undefined): string[] | null => j?.do === 'read' && j.had?.length ? j.had : null;
@@ -65,25 +80,19 @@ async function add(jobs: Job[]): Promise<void> { await edit((all) => [...all, ..
 
 /** Does this to some conversations, says so, and gives the way back. `when` is how a time is said. */
 export function change(threads: string[], body: Changes, o: { quiet?: boolean; when?: string } = {}): void {
-  const now = threads.map((thread): Job => ({ key: newId('key'), at: Date.now(), do: 'change', thread, body }));
-  doing(now, o.quiet ? null : doneSaid(body, threads.length, o.when), (j, was) => j.do === 'change' ? [{ key: newId('key'), at: Date.now(), do: 'change', thread: j.thread, body: backTo(was as AnswerOf<'mail.change'>['before'], body, Date.now()) }] : []);
+  doing(threads.map((thread): Job => ({ key: newId('key'), at: Date.now(), do: 'change', thread, body })), o.quiet ? null : doneSaid(body, threads.length, o.when));
 }
 /** Marks a whole list as read. `n`: how many of those shown aren't, to say so. What's come since `until` stays unread. */
-export function readAll(body: Omit<Reading, 'unread'>, n: number): void {
-  doing([{ key: newId('key'), at: Date.now(), do: 'read', body: { ...body, unread: false } }], n ? `Marked ${n} as read` : 'All marked as read', (_, was) => { const ids = was as string[]; return Array.from({ length: Math.ceil(ids.length / 1000) }, (_, i): Job => ({ key: newId('key'), at: Date.now(), do: 'read', body: { until: body.until, unread: true, threads: ids.slice(i * 1000, i * 1000 + 1000) } })); });
-}
+export function readAll(body: Omit<Reading, 'unread'>, n: number): void { doing([{ key: newId('key'), at: Date.now(), do: 'read', body: { ...body, unread: false } }], n ? `Marked ${n} as read` : 'All marked as read'); }
 /** Decides something about a sender, for all their mail. `said`: "Mail from Zara goes to Updates". */
-export function decide(body: Decision, said: string): void {
-  doing([{ key: newId('key'), at: Date.now(), do: 'sender', body }], said, (_, was) => { const b = was as AnswerOf<'mail.sender'>['before']; return [{ key: newId('key'), at: Date.now(), do: 'sender', body: { address: body.address, ...(body.sort === undefined ? {} : { sort: b.sort }), ...(body.pictures === undefined ? {} : { pictures: b.pictures }), ...(body.unwanted === undefined ? {} : { unwanted: b.unwanted }) } }]; });
+export function decide(body: Decision, said: string): void { doing([{ key: newId('key'), at: Date.now(), do: 'sender', body }], said); }
+function doing(jobs: Job[], said: string | null): void {
+  const was = new Map<string, Before | null>(); if (said) for (const j of jobs) settling.set(j.key, (b) => was.set(j.key, b)); void add(jobs); if (said) say(said, () => { void undo(jobs, was); });
 }
-function doing(jobs: Job[], said: string | null, back: (j: Job, was: Before) => Job[]): void {
-  const was = jobs.map((j) => new Promise<Before | null>((f) => settling.set(j.key, f))); void add(jobs); if (said) say(said, () => { void undo(jobs, was, back); });
-}
-async function undo(jobs: Job[], was: Promise<Before | null>[], how: (j: Job, was: Before) => Job[]): Promise<void> {
-  // (one that hasn't gone yet needn't: only what it had done, if it was cut off part way, is put back)
-  const mine = new Set(jobs.map((j) => j.key)), never = new Map<string, Job>(); await edit((all) => all.filter((j) => { const early = mine.has(j.key) && j.key !== flying; if (early) never.set(j.key, j); return !early; }));
-  const left = jobs.flatMap((j, i) => never.has(j.key) ? [] : [{ j, was: was[i]! }]), back = await Promise.all(left.map((x) => x.was)); for (const k of never.keys()) settling.delete(k);
-  await add([...[...never.values()].flatMap((j) => { const had = partOf(j); return had ? how(j, had) : []; }), ...left.flatMap((x, i) => back[i] ? how(x.j, back[i]!) : [])]);
+async function undo(jobs: Job[], was: Map<string, Before | null>): Promise<void> {
+  // (one that was never asked for needn't be. One that was may have been done, though no answer came: it's asked again with the key it had, and then put back)
+  await edit((all) => { const left = new Map(all.map((j) => [j.key, j])), mine = new Set(jobs.map((j) => j.key)); return [...all.flatMap((j) => !mine.has(j.key) ? [j] : j.sent || partOf(j) || j.key === flying ? [{ ...j, back: true as const }] : []), ...jobs.flatMap((j) => { const b = was.get(j.key); return b && !left.has(j.key) ? backOf(j, b) : []; })]; });
+  for (const j of jobs) if (!post.peek().some((x) => x.key === j.key)) settling.delete(j.key); void flush();
 }
 
 /* ---- drafts ---- */
