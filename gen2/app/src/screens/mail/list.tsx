@@ -60,7 +60,7 @@ export function Letters({ box, at, find }: { box: Box; at?: string; find?: strin
   });
 
   if (own.data && !addresses.length) return <Claim domain={domain} />;
-  const boxes: MenuItem[] = [...(Object.keys(BOXES) as Box[]).map((b): MenuItem => ({ label: BOXES[b].name, href: boxHref(b, at), on: b === box })), ...(addresses.length > 1 ? [{ label: 'Every address', glyph: 'mail' as const, href: boxHref(box), on: !at }, ...addresses.map((a): MenuItem => ({ label: a.address, glyph: 'mail', href: boxHref(box, a.address), on: a.address === at }))] : [])];
+  const boxes: MenuItem[] = [...(Object.keys(BOXES) as Box[]).map((b): MenuItem => ({ label: BOXES[b].name, href: boxHref(b, at), on: b === box })), ...(addresses.length > 1 ? [{ label: 'Every address', glyph: 'mail' as const, href: boxHref(box), on: !at, aside: true as const }, ...addresses.map((a): MenuItem => ({ label: a.address, glyph: 'mail', href: boxHref(box, a.address), on: a.address === at, aside: true }))] : [])];
   const unread = first.data?.unread ?? 0, detail = [box === 'inbox' && unread && !at ? `${unread.toLocaleString('en-GB')} unread` : '', at ?? (addresses.length === 1 ? addresses[0]!.address : '')].filter(Boolean).join(' · '), waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []), mayChoose = rows.length > 0;
   return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<><RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} /><Me /></>} />
     {!online.value ? null : <MissingSources all={first.data?.missing} />}
