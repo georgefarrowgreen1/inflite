@@ -1,10 +1,11 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import type { Change, Found, ItemOf } from '@inflite/contract';
+import link, { linkId } from '../calendar-link.ts';
 import { series, windowAt, readTimeId, timeId } from '../lib/events.ts';
 import { durationOf, readIcs, writeIcs, zoneBlock } from '../lib/ics.ts';
 import { expand, fits, ruleOf } from '../lib/repeat.ts';
 import { dayOf, iso } from '../lib/time.ts';
-import { held, item, sound } from './fake.ts';
+import { fake, held, item, sound } from './fake.ts';
 
 const now = new Date('2026-12-21T09:00:00Z'), w = windowAt(now), cal = (...l: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...l, 'END:VCALENDAR'].join('\r\n'), ev = (...l: string[]) => ['BEGIN:VEVENT', ...l, 'END:VEVENT'].join('\r\n');
 const items = (text: string, zone = 'Europe/London') => series(readIcs(text, zone).events, w).items.map((f) => sound(f) as Extract<Found, { type: 'event' }>);
@@ -134,4 +135,12 @@ test('a file as big as InFlite takes is read in seconds, and what’s in it isn�
 test('a zone no one has a name for keeps its own changes, year after year', () => {
   const z = ['BEGIN:VTIMEZONE', 'TZID:Ours', 'BEGIN:STANDARD', 'DTSTART:20001029T020000', 'TZOFFSETFROM:+0545', 'TZOFFSETTO:+0445', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'BEGIN:DAYLIGHT', 'DTSTART:20000326T010000', 'TZOFFSETFROM:+0445', 'TZOFFSETTO:+0545', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT', 'END:VTIMEZONE'];
   const { events } = readIcs(cal(ev('UID:1', 'DTSTART;TZID=Ours:20260701T120000'), ev('UID:2', 'DTSTART;TZID=Ours:20261224T120000'), ev('UID:3', 'DTSTART;TZID=Ours:20270101T000000'), ...z), 'UTC'); assert.deepEqual(events.map((e) => new Date(e.starts!).toISOString().slice(0, 16)), ['2026-07-01T06:15', '2026-12-24T07:15', '2026-12-31T19:15']);
+});
+
+/* ---- more than one link at once ---- */
+test('two calendar links are two connections, and the same one twice is one, however it’s written', async () => {
+  const id = await linkId('https://club.example/fixtures.ics'); assert.match(id, /^calendar-link~[0-9a-f]{8}$/); for (const same of ['webcal://club.example/fixtures.ics', ' WEBCALS://Club.Example/fixtures.ics ', 'club.example/fixtures.ics']) assert.equal(await linkId(same), id, same); for (const other of ['https://club.example/Fixtures.ics', 'https://club.example/fixtures.ics?team=2']) assert.notEqual(await linkId(other), id, other); assert.equal(link.many, true); await assert.rejects(linkId('https://not an address/3f9c'), (e) => !JSON.stringify(Object.values(e as object)).includes('3f9c') && /isn’t a web address/.test((e as Error).message));
+});
+test('a calendar’s link is never in what’s said when it can’t be read', async () => {
+  const url = 'https://calendar.example/private-3f9c/basic.ics'; for (const w of [401, 404, 500, '<html>', 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT'] as const) { const api = fake({ web: () => w, fields: { url } }); await assert.rejects(link.pull!({ since: null, api }), (e) => { assert.doesNotMatch(`${(e as Error).message} ${(e as Error).stack?.split('\n')[0]}`, /3f9c|calendar\.example/); return true; }); assert.doesNotMatch(api.said.join(), /3f9c/); }
 });
