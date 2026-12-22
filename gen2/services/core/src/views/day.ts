@@ -111,12 +111,12 @@ function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w:
   const d = i.data, done = !d.planned || !!d.done, why = reason(r, i), ends = once.starts === undefined ? undefined : once.ends ?? (d.minutes ? once.starts + d.minutes * MIN : undefined), { span, ...where } = place({ ...once, ends }, day, w, look), b = base(r, i, look, day, !r.repeats && !span);
   if (done) { const detail = lines([[d.distance ? km(d.distance) : '', d.climb ? `${Math.round(d.climb).toLocaleString('en-GB')} m climbing` : '', d.minutes ? lengthOf(d.minutes) : ''].filter(Boolean).join(', ')]); return { ...b, ...where, past: where.past || d.done === true, title: i.title, ...(detail ? { detail } : {}) }; }
   const long = d.minutes ? lengthOf(d.minutes) : '', told = /\d\s?(min|h|hours?)\b/i.test(i.title), hours = d.indoor || !OUTSIDE.has(d.sport) || where.past ? [] : look.hours;
-  const wx = why.strong ? null : once.starts !== undefined ? outdoors(hours, once.starts, ends ?? once.starts + HOUR) : dryPart(hours, day, look);
+  const wx = why.strong ? null : once.starts !== undefined ? outdoors(hours, once.starts, ends ?? once.starts + HOUR, look.actor.units) : dryPart(hours, day, look);
   const detail = lines([span, why.strong, wx?.say, !why.strong && !wx && (d.effort && !i.title.toLowerCase().includes(d.effort.toLowerCase()) ? d.effort : why.weak)]);
   return { ...b, ...where, title: long && !told ? `${i.title}, ${long}` : i.title, ...(detail ? { detail } : {}), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
 }
 /** For a session with no time yet: how much of the day is dry. */
-function dryPart(hours: Hours, day: string, look: Look) { const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); return from < to ? outdoors(hours, from, from + HOUR) : null; }
+function dryPart(hours: Hours, day: string, look: Look) { const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); return from < to ? outdoors(hours, from, from + HOUR, look.actor.units) : null; }
 const dueSay = (due: string, day: string) => due === day ? 'Due today' : due < day ? `Was due ${/^\d/.test(dayName(due, day)) ? 'on ' : ''}${dayName(due, day)}` : `Due ${dayName(due, day)}`;
 /** The occurrence someone still has to do or pay: for a repeat, the first not yet covered by the last time it was. */
 export function current(due: string, repeat: Repeat | undefined, settled: string | undefined, how: Short): string | null {
@@ -240,7 +240,7 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
     for (const r of rows.trips) add(r, (i) => i.type === 'trip' ? tripLines(r, i, day, d, look) : null);
     for (const r of rows.people) add(r, (i) => i.type === 'person' ? birthdayLine(r, i, day, look) : null);
     for (const r of rows.polls) add(r, (i) => i.type === 'event' && i.data.poll ? pollLines(r, i, day, d, look) : null);
-    const strip1 = wx && strip(wx.forecast, d.from, d.to, now);
+    const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units);
     days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1 } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
   }
   for (const source of bad) missing.push({ source, label: SOURCES[source] ?? cap(source.replaceAll('-', ' ')), message: 'Something from here couldn’t be read, so it isn’t shown.' });
@@ -255,7 +255,7 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
 /** The weather at home, when home and the days are ones a forecast covers. */
 async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[]): Promise<{ label: string; forecast: Forecast } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { return { label: home.label, forecast: atNow(await forecast(env, home, now), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  try { return { label: home.label, forecast: atNow(await forecast(env, home, now, 'held'), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {
