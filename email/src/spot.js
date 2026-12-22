@@ -16,6 +16,7 @@
 // (bills.js), each behind its own switch ("Parcels and returns", "Bills and subscriptions"), read only from mail whose
 // DMARC passed for its sender; this file reads each email for every switch that's on, and answers the card and the strip.
 import { ensureSchema } from "./db.js";
+import { tagEnds } from "./tags.js";
 import { parseRule, expand, lastOf, repeatWords, dayKey } from "./repeat.js";
 import { parcelsOf, keepParcels, parcelsCard, threadParcels, domainOf, sameSender } from "./parcels.js";
 import { billsOf, keepBills, billsCard, threadBills } from "./bills.js";
@@ -225,7 +226,7 @@ export function jsonLd(html) {
   const out = [], src = String(html || "").slice(0, MAX_HTML), low = src.toLowerCase();
   let from = 0;
   for (const m of low.matchAll(/<script\b([^<>]*)>/g)) {
-    if (m.index < from || !/\btype\s*=\s*(["']?)\s*application\/ld\+json\s*\1/.test(m[1])) continue;
+    if (m.index < from || !/^application\/ld\+json(?![\w+.-])/.test((attrsOf(m[1]).type || "").trim())) continue;
     const c = closing(low, "script", m.index + m[0].length);
     if (!c) break;
     from = c[1];
@@ -251,20 +252,32 @@ function tree(html) {
   const root = { tag: "", attrs: {}, kids: [] }, stack = [root];
   let n = 0;
   const src = dropBlocks(dropComments(String(html).slice(0, MAX_HTML)));
-  for (const m of src.matchAll(/<(\/?)([a-zA-Z][\w:-]*)((?:[^<>"']|"[^"]*"|'[^']*')*)>|([^<]+)/g)) {
-    if (++n > 40000) break;
+  const end = tagEnds(src), opens = /<(\/?)([a-zA-Z][\w:-]*)/y;
+  for (let at = 0; at < src.length; ) {
     const top = stack[stack.length - 1];
-    if (m[4] !== undefined) { top.kids.push(m[4]); continue; }
-    const tag = m[2].toLowerCase();
+    if (src[at] !== "<") {
+      const to = src.indexOf("<", at), stop = to < 0 ? src.length : to;
+      if (++n > 40000) break;
+      top.kids.push(src.slice(at, stop));
+      at = stop;
+      continue;
+    }
+    opens.lastIndex = at;
+    const m = opens.exec(src), from = opens.lastIndex, to = m ? end(from) : -1;
+    // (a "<" that starts no tag is left out, and what's after it is words)
+    if (to < 0) { at++; continue; }
+    if (++n > 40000) break;
+    at = to + 1;
+    const tag = m[2].toLowerCase(), raw = src.slice(from, to);
     if (m[1]) {
       const i = stack.findLastIndex((e) => e.tag === tag);
       if (i > 0) stack.length = i;
       continue;
     }
-    const el = { tag, attrs: attrsOf(m[3]), kids: [] };
+    const el = { tag, attrs: attrsOf(raw), kids: [] };
     top.kids.push(el);
     if (tag === "br") top.kids.push(" ");
-    if (!VOID.has(tag) && !/\/\s*$/.test(m[3])) {
+    if (!VOID.has(tag) && !raw.trimEnd().endsWith("/")) {
       // The metadata walkers follow this tree recursively. Ignore excessively nested markup.
       if (stack.length >= 256) break;
       stack.push(el);
@@ -272,7 +285,13 @@ function tree(html) {
   }
   return root;
 }
-const textOf = (n) => (typeof n === "string" ? entities(n) : ["td", "th", "p", "div", "li", "tr"].includes(n.tag) ? ` ${n.kids.map(textOf).join("")} ` : n.kids.map(textOf).join(""));
+// (the words in an element, its first 20,000 characters: a detail's are one line)
+function textOf(n, room = { left: 20000 }) {
+  if (room.left <= 0) return "";
+  if (typeof n === "string") { n = n.slice(0, room.left); room.left -= n.length; return entities(n); }
+  const s = n.kids.map((k) => textOf(k, room)).join("");
+  return ["td", "th", "p", "div", "li", "tr"].includes(n.tag) ? ` ${s} ` : s;
+}
 function propValue(el) {
   const a = el.attrs;
   if (el.tag === "meta") return a.content ?? "";
@@ -296,7 +315,12 @@ export function microdata(html) {
         const scope = "itemscope" in k.attrs;
         if (k.attrs.itemprop) {
           const v = scope ? (depth < 10 ? item(k, depth + 1) : null) : propValue(k);
-          if (v != null) for (const name of k.attrs.itemprop.trim().split(/\s+/)) o[name] = name in o ? [].concat(o[name], v) : v;
+          if (v != null) for (const name of k.attrs.itemprop.trim().split(/\s+/, 20)) {
+            // (20 names at most for one detail)
+            if (!(name in o)) o[name] = v;
+            else if (Array.isArray(o[name])) o[name].push(v);
+            else o[name] = [o[name], v];
+          }
         }
         if (!scope) props(k);
       }
@@ -485,7 +509,8 @@ const WINDOWS = {
 };
 export function zoneOfTzid(tzid) {
   const z = String(tzid || "").replace(/^"|"$/g, "").replace(/^\/+/, "").trim();
-  if (!z) return null;
+  // (no zone's name is longer)
+  if (!z || z.length > 200) return null;
   if (WINDOWS[z]) return WINDOWS[z];
   // (as some calendars write it: /mozilla.org/20070129_1/Europe/London)
   const tail = /([A-Za-z]+\/[A-Za-z_+-]+(?:\/[A-Za-z_+-]+)?)$/.exec(z)?.[1];
@@ -565,7 +590,8 @@ export function icsBookings(text, { method: partMethod = "", zone, sender = "" }
     let rule = null;
     if (t0 && !rid) {
       const r = ev.RRULE ? parseRule(ev.RRULE.value) : null;
-      const dates = (k) => (ev[`${k}*`] || []).flatMap((p) => p.value.split(",").map((x) => ({ value: x.trim(), params: p.params })));
+      // (200 of each are kept, so no more are read)
+      const dates = (k) => (ev[`${k}*`] || []).flatMap((p) => p.value.split(",", 200).map((x) => ({ value: x.trim(), params: p.params }))).slice(0, 200);
       const rd = dates("RDATE").map((p) => icsTime(p, zone)).filter(Boolean).map((t) => (t.dateOnly ? zonedMs(t.wall.y, t.wall.mo, t.wall.d, t0.wall?.hh || 0, t0.wall?.mi || 0, 0, z) : t.ms));
       const ex = dates("EXDATE").map((p) => { const t = icsTime(p, zone); return !t ? null : t.dateOnly ? `${t.wall.y}${pad(t.wall.mo)}${pad(t.wall.d)}` : t.ms; }).filter((x) => x != null);
       if (r || rd.length) {

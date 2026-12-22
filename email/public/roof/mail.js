@@ -44,8 +44,8 @@ import { icon } from "./icons.js";
 import { createOutbox } from "./outbox.js";
 
 export const CONTRACT = 1;
-export const BUILD = "2.34.2";
-export const NEWS = "Mail reads an email’s booking details within a set limit, and lays out very long unbroken text at once, so one odd message can’t hold up the rest.";
+export const BUILD = "2.34.3";
+export const NEWS = "Mail reads every email once from start to end, however it’s written, so one odd message can’t slow down opening, answering or sorting the rest.";
 export const SECTIONS = [["inbox", "Inbox"], ["later", "Later"], ["done", "Done"], ["sent", "Sent"], ["trash", "Trash"]];
 
 const PLACE_IDS = SECTIONS.map((s) => s[0]);
