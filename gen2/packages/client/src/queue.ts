@@ -17,6 +17,7 @@ export interface Op {
   /** it takes back the one of that name. If anyone has changed the item since, it's refused rather than done over their words */ undoes?: string;
   /** make: the item itself. change, remove: the item as this device was looking at it */
   from?: Item;
+  /** remove: a folder and everything in it. `with` is what this device knew was there, folders before what's in them, so that it all goes from every screen at once */ all?: boolean; with?: string[];
   patch?: Patch; /** how many of the person's changes are in this one */ merged: number;
   /** undo: the change it takes back, by its journal entry or its place here, and what that leaves if it's known */
   journal?: string; of?: string; to?: Item | null;
@@ -26,7 +27,7 @@ export interface Op {
   state: 'waiting' | 'asks' | 'refused'; why?: 'gone' | 'space' | 'both'; clashes?: Clash[]; theirs?: Item; message?: string; code?: string;
 }
 interface Aside { from: Item; patch: Patch }
-export interface Done { id: string; item: Item | null; /** an undo of several things: those that stay as they are, as they've been changed since */ left?: string[]; /** the way back, when core gave one */ journal?: string }
+export interface Done { id: string; item: Item | null; /** an undo of several things: those that stay as they are, as they've been changed since */ left?: string[]; /** the way back, when core gave one */ journal?: string; /** what went with a folder */ with?: string[] }
 /** What a change gives back straight away. `saved` settles once core has it, however long that is. */
 export interface Change { id: string; saved: Promise<Done>; /** settles once it's written on this device: closing now loses nothing */ kept: Promise<void>; undo(): Promise<void> }
 /** Something only the person can settle. */
@@ -47,6 +48,7 @@ export interface QueueDeps {
   reachable(): boolean; later(go: () => void, ms: number): void;
   /** this item as core last had it */
   held(id: string): Signal<Item | null | undefined>;
+  /** brings this device's items up to date: more has changed there than the answer said */ pull?(): void;
   /** the item as an answer on this device had it, for one that has no copy of its own here */
   seen(id: string): Item | null;
   /** core has it now: answers on the screen are put right in the same moment */
@@ -57,6 +59,13 @@ export interface QueueDeps {
   /** loads what isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
 }
 const iso = (t: number) => new Date(t).toISOString();
+const isFolder = (i?: Item | null) => i?.type === 'document' && i.data.kind === 'folder', folderOf = (i: Item) => i.type === 'document' ? i.data.folder : undefined;
+/** What's in a folder, however far down, each folder before what's in it. (One that's somehow inside itself is met once.) Only what's in the folder's own space, as core has it:
+    a sealed note, or someone else's thing, stays where it was when a folder is shared, and goes on naming it. */
+function within(top: string, space: string | undefined, all: Item[]): Item[] {
+  const by = new Map<string, Item[]>(); for (const i of all) { const f = folderOf(i); if (f && i.id !== top && i.space === space) by.set(f, [...by.get(f) ?? [], i]); }
+  const out: Item[] = [], seen = new Set([top]); for (let at = [top]; at.length;) at = at.flatMap((f) => (by.get(f) ?? []).filter((i) => !seen.has(i.id) && !!seen.add(i.id))).map((i) => { out.push(i); return i.id; }); return out;
+}
 /** Enough to tell one request from another, without keeping it twice. */
 export function hashOf(s: string) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return `${s.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`; }
 const nameOf = (i?: Item | null) => i?.sealed ? 'A sealed note' : i?.title ? `“${[...i.title].slice(0, 60).join('')}”` : 'Something without a title';
@@ -86,7 +95,11 @@ export function queue(d: QueueDeps) {
       if (o.state === 'refused' || !o.id) continue;
       const had = all.get(o.id), from = had ? had.item : d.held(o.id).value ?? o.from, was = had?.was ?? from ?? undefined, made = had?.made ?? false;
       if (o.did === 'make') all.set(o.id, { item: o.from!, made: true });
-      else if (o.did === 'remove') all.set(o.id, { item: null, made, was });
+      else if (o.did === 'remove') {
+        // (one that's known by now to have been moved out of it stays)
+        const gone = new Set([o.id]), kids = (o.with ?? []).flatMap((id) => { const c = all.get(id), i = c ? c.item : d.held(id).value; if (!i || !gone.has(folderOf(i) ?? '')) return []; gone.add(id); return [[id, { item: null, made: c?.made ?? false, was: c?.was ?? i, along: true }] as const]; });
+        for (const [id, c] of kids) all.set(id, c); all.set(o.id, { item: null, made, was, at: o.at, inside: kids.length, mine: o.from?.owner === o.by });
+      }
       else if (o.did === 'undo') { if (o.to !== undefined) all.set(o.id, { item: o.to, made, was }); }
       else if (from) all.set(o.id, { item: patched(from, o.patch!, iso(o.at)), made, was });
     }
@@ -96,7 +109,7 @@ export function queue(d: QueueDeps) {
 
   const load = async () => (await d.db.all<Op>('queue')).flatMap(([, o]) => o.by === d.account() ? [o] : []);
   const put = (o: Op): Write => ({ in: 'queue', key: o.n, put: o }), gone = (o: Op): Write => ({ in: 'queue', key: o.n });
-  async function show() { const mine = life, all = await load(); if (mine === life) { for (const o of all) if (o.id) d.held(o.id); kept.value = all; } }
+  async function show() { const mine = life, all = await load(); if (mine === life) { for (const o of all) { if (o.id) d.held(o.id); o.with?.forEach(d.held); } kept.value = all; } }
   /** Changes the queue, alone, and shows how it is after. */
   const edit = <T>(go: (all: Op[], write: (...w: Write[]) => void) => T | Promise<T>): Promise<T> => {
     const mine = life;
@@ -129,7 +142,8 @@ export function queue(d: QueueDeps) {
     const before = all.filter((x) => x.id === o.id && x.n < o.n).at(-1), open = before && !before.loose && !before.sent && before.state === 'waiting' && !before.undoes && (!here.undoes || here.undoes === before.n) ? before : undefined;
     let at: Op | null = { ...here, loose: undefined };
     if (open?.did === 'make' && here.did === 'change') at = { ...open, from: patched(open.from!, here.patch!, open.from!.updated), merged: open.merged + 1 };
-    else if (open?.did === 'make' && here.did === 'remove') { write(gone(open)); at = null; finished(open.n, undefined, open.merged, new CallFailed('already_done', 'It was removed before it was saved.')); }
+    // (a folder with things in it is made there first all the same: what's in it may be there already, and goes with it)
+    else if (open?.did === 'make' && here.did === 'remove' && !here.all) { write(gone(open)); at = null; finished(open.n, undefined, open.merged, new CallFailed('already_done', 'It was removed before it was saved.')); }
     else if (open?.did === 'change' && here.did === 'change') {
       const patch = together(open.patch!, here.patch!); at = { ...open, patch, merged: open.merged + 1, at: here.at };
       if (same(patched(open.from!, patch, ''), { ...open.from!, updated: '' })) { write(gone(open)); at = null; finished(open.n, { id: o.id, item: open.from! }, open.merged + 1); }
@@ -196,6 +210,8 @@ export function queue(d: QueueDeps) {
       try { await one(o); fails = 0; }
       catch (e) {
         if (mine !== life) return; if (e instanceof DOMException) throw e; const f = failed(e); if (f.code === 'signed_out') return d.signedOut();
+        // (while an account's on its way out nothing's taken. It all waits, and goes if they keep it)
+        if (f.field === 'leaving') return;
         // (one that keeps breaking there doesn't hold up the rest for ever)
         if (LATER.has(f.code) && !(f.code === 'broken' && o.tries >= 4)) { if (f.code === 'broken') await mark(o, (x) => { x.tries++; }); tryLater((f.retry ?? 0) * 1000); return; }
         // (nobody who's out of a space is told that they may look at it)
@@ -233,7 +249,7 @@ export function queue(d: QueueDeps) {
       else if (o.did === 'undo') { const id = o.journal ?? (o.of && (await known(o.of))?.done?.journal); if (!id) return finish(o, d.held(o.id).value ?? null); ask = { name: 'journal.undo', a: { params: { id } } }; }
       else if (!now) { if (o.did === 'remove' || await leaving(o)) return finish(o, null); const lost = await shutOut(o.from!.space), x = await mark(o, (y) => { y.state = 'asks'; y.why = lost ? 'space' : 'gone'; }); if (x) d.tell({ t: 'queue' }); return; }
       else if (o.undoes && now.version !== o.from!.version && !(o.did === 'change' && nothing((await clever()).merge(o.from!, o.patch!, now).patch))) throw new CallFailed('cannot', SINCE);
-      else if (o.did === 'remove') ask = { name: 'items.remove', a: { params: { id: o.id }, query: { version: now.version } } };
+      else if (o.did === 'remove') ask = { name: 'items.remove', a: { params: { id: o.id }, query: { version: now.version, ...o.all ? { all: '1' } : {} } } };
       else {
         // (nobody else has changed it: it goes as it is, unless it comes to nothing)
         const m: Merged = now.version === o.from!.version ? { patch: same(patched(o.from!, o.patch!, ''), { ...o.from!, updated: '' }) ? {} : o.patch!, clashes: [], over: [] } : (await clever()).merge(o.from!, o.patch!, now); clashes = m.clashes; told = m.over;
@@ -278,14 +294,19 @@ export function queue(d: QueueDeps) {
         } else if (item && x.from && !x.sent) x.from = (x.did === 'change' || x.undoes) && (made || o.did === 'change') ? rebased(x.from, o.patch ?? {}, o.from!, item) : x.from;
         w.push(put(x));
       }
+      const kids = o.all && !item ? within(o.id, o.from?.space, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
       const aside = o.did === 'remove' ? now.aside : undefined; if (aside) { const old = (await d.db.all<{ at?: number }>('meta')).filter(([k, v]) => k.startsWith(ASIDE) && (v.at ?? 0) < d.now() - PUT_BACK); w.push(...old.map(([key]): Write => ({ in: 'meta', key })), { in: 'meta', key: ASIDE + o.id, put: { ...aside, at: d.now() } }); }
       if (o.did === 'undo' && item) w.push(...await back(item.id, all));
-      if (o.id) w.push({ in: 'items', key: o.id, put: item ?? undefined }); if (mine !== life) return 0;
+      if (o.id) w.push({ in: 'items', key: o.id, put: item ?? undefined }, ...kids.map((i): Write => ({ in: 'items', key: i.id }))); if (mine !== life) return 0;
       await d.db.write(w); const left = await load(); if (mine !== life) return 0;
-      batch(() => { if (o.id) { const was = d.held(o.id).peek() ?? o.from; d.held(o.id).value = item; d.settled(new Map([[o.id, { item, made, was }]])); } kept.value = left; });
+      batch(() => {
+        if (o.id) { const was = d.held(o.id).peek() ?? o.from; d.held(o.id).value = item; for (const i of kids) d.held(i.id).value = null; d.settled(new Map([[o.id, { item, made, was, ...o.did === 'remove' ? { at: o.at, inside: kids.length, mine: o.from?.owner === o.by } : {} }], ...kids.map((i): [string, Now] => [i.id, { item: null, made: false, was: i, along: true }])])); } kept.value = left;
+      });
       return now.merged;
     });
     if (!merged) return; finished(o.n, done, merged); d.tell({ t: 'done', n: o.n, done, merged });
+    // (what went with a folder has come back with it)
+    if (o.did === 'undo' && isFolder(item)) d.pull?.();
   }
 
   /* ---- what only the person can settle ---- */
@@ -319,16 +340,27 @@ export function queue(d: QueueDeps) {
   function make(x: NewItem): Change { const id = x.id ?? newId(x.type), at = d.now(); d.held(id); return put1({ id, did: 'make', at, from: drafted({ ...x, id }, d.account(), iso(at)) }); }
   /** `from`: the item as the person was looking at it, when what's here now has moved on from that. Two people's words are then never written over. */
   const change = (id: string, patch: Patch, from?: Item): Change => put1({ id, did: 'change', at: d.now(), from: from ?? base(id), patch });
-  /** `all`: a folder, and everything in it. (Not sent yet, 2.1-32: until then a folder with anything in it is refused, as it is without `all`.) */
-  const remove = (id: string, _o: { all?: boolean } = {}): Change => put1({ id, did: 'remove', at: d.now(), from: base(id) });
+  /** `all`: a folder, and everything in it. Without it, one with anything in it is refused there. */
+  function remove(id: string, { all }: { all?: boolean } = {}): Change {
+    const from = base(id), a = add({ id, did: 'remove', at: d.now(), from, ...all && isFolder(from) ? { all } : {} }), mine = life; a.landed.then(() => flush(), () => {});
+    // (written down first, as anything is. What's in it is looked for then: what's here, with what's been changed or made here)
+    if (a.o.all) void d.db.all<Item>('items').then(async (had) => {
+      if (mine !== life) return; const c = changes.peek(), kids = within(id, from.space, [...had.flatMap(([k, i]) => c.has(k) ? [] : [i]), ...[...c.values()].flatMap((x) => x.item ?? [])]); if (!kids.length) return;
+      const know = (o: Op): Op => o.n === a.o.n ? { ...o, with: kids.map((i) => i.id) } : o; batch(() => { for (const i of kids) { const s = d.held(i.id); if (s.peek() === undefined && !c.get(i.id)?.made) s.value = i; } fresh.value = fresh.value.map(know); kept.value = kept.value.map(know); });
+      await a.kept; await edit((ops, write) => { for (const o of ops) if (o.n === a.o.n) write(put(know(o))); });
+    }).catch(() => {});
+    return given(a);
+  }
+  /** Takes back a removal made here that core hasn't had yet, or whose answer hasn't come. False: there's none, so it's core's to put back. */
+  async function unremove(id: string): Promise<boolean> { const o = (await load()).filter((x) => x.id === id && x.did === 'remove' && x.state === 'waiting').at(-1); if (!o) return false; await takeBack(o.n, o); void flush(); return true; }
   /** By its journal entry: a change made by a rule, another person or another device. */
   async function undoEntry(journal: string): Promise<Done> {
-    try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (id) { const was = d.held(id).peek() ?? undefined; await edit(async (all, write) => { write({ in: 'items', key: id, put: r.item ?? undefined }, ...r.item ? await back(id, all) : []); }); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); void flush(); } return { id, item: r.item, ...(r.left?.length ? { left: r.left } : {}) }; }
+    try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (id) { const was = d.held(id).peek() ?? undefined; await edit(async (all, write) => { write({ in: 'items', key: id, put: r.item ?? undefined }, ...r.item ? await back(id, all) : []); }); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); if (isFolder(r.item)) d.pull?.(); void flush(); } return { id, item: r.item, ...(r.left?.length ? { left: r.left } : {}) }; }
     catch (e) { const f = failed(e); if (f.code !== 'offline') throw f; await add({ id: '', did: 'undo', at: d.now(), journal }).landed; void flush(); return { id: '', item: null }; }
   }
 
   return {
-    ops, changes, waiting, ready: () => { (d.part ? d.part.later(() => import('./clash.ts')) : clever()).catch(() => {}); }, unwritten, writing, problems, show, flush, make, change, remove, undoEntry,
+    ops, changes, waiting, ready: () => { (d.part ? d.part.later(() => import('./clash.ts')) : clever()).catch(() => {}); }, unwritten, writing, problems, show, flush, make, change, remove, unremove, undoEntry,
     /** another tab sent it, or heard */
     heard(m: { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } }) { finished(m.n, m.done, m.merged, m.error && new CallFailed(m.error.code as CallFailed['code'], m.error.message)); },
     /** forgets what's in memory; what's kept is the store's to delete */

@@ -13,10 +13,11 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { AnswerOf, ChatMe, SendBody } from '@inflite/contract';
 import { LockError, mineOf, type Mine as Pair } from '@inflite/crypto';
-import { call, CallFailed, check as signedInStill, load, lock, me, online, onFlush, onLive, onMissed, seen, state, writing } from '../data.ts';
+import { call, CallFailed, check as signedInStill, kept, load, lock, me, online, onFlush, onLive, onMissed, seen, state, writing } from '../data.ts';
 import { faceOf } from '../parts/faces.ts';
 import { home, homeIs } from './home.ts';
 import { chatHere, type Here } from './here.ts';
+import { clears, tellWorker, type Clears } from './notice.ts';
 import { chatsHere } from './store.ts';
 import type { Friend, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow } from '../parts/talk.ts';
 import type { Mine as Having } from './store.ts';
@@ -103,27 +104,36 @@ type Session = typeof import('../session.ts');
 async function pairs(session: Session, anew: boolean): Promise<Pair[]> {
   const { chat, box, was } = await session.account(anew), all = await Promise.all([chat, box, ...was].map(mineOf)); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
 }
-let turn = 0, tries = 0, later_: ReturnType<typeof setTimeout> | undefined, waits: (() => void)[] = [];
+let turn = 0, tries = 0, later_: ReturnType<typeof setTimeout> | undefined, waits: (() => void)[] = [], /** what takes a chat's notices away */ told: Clears | null = null;
 function stop() { turn++; clearTimeout(later_); for (const f of waits.splice(0)) f(); const h = at.peek(); at.value = null; h?.stop(); }
 /** Another go by itself, for what may only be a moment's trouble. */
 function settle(s: Standing) { stood.value = s; if (s === 'away' || s === 'offline') later_ = setTimeout(() => { void start(); }, Math.min(300e3, TRIES * 2 ** tries++)); }
+const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData, /** the older Chat, as this person, through InFlite's own door */ older = (path: string, init: RequestInit = {}) => fetch(`/api/pigeon/${path}`, { ...init, headers: { accept: 'application/json', ...init.headers } });
 async function start(): Promise<void> {
-  stop(); const mine = turn, account = me.peek()?.account; stood.value = 'opening'; if (!account || home.peek() !== 'here') return; const still = () => mine === turn;
+  stop(); const mine = turn, account = me.peek()?.account; stood.value = 'opening'; const where = home.peek(); if (!account || !where) return; const still = () => mine === turn;
   try {
+    // (while they're in the older one there's nothing to do here, unless they've been here on this device: then what was said here is put back there)
+    if (where === 'gen1' && !await kept.get('chat.been')) return; if (where === 'here') void kept.set('chat.been', true); if (!still()) return;
     const session = await load.quietly(() => import('../session.ts')), key = await session.lookForKey(); if (!still()) return;
     // (it goes on by itself when the key's opened, and stops if that's taken away: another device has put a new one in its place)
     let was = key; waits.push(session.keyState.subscribe((k) => { if (!still() || k === was || !k) return; was = k; queueMicrotask(() => { if (still()) void start(); }); }));
     if (key !== 'open') return settle(key === 'none' ? 'unset' : 'locked');
-    let keys = pairs(session, false); await keys; const db = await chatsHere.open(account); if (!still()) return;
+    let keys = pairs(session, false); await keys; const renew = async () => { const next = await pairs(session, true); keys = Promise.resolve(next); }; const db = await chatsHere.open(account); if (!still()) return;
+    const n = clears(db, seen); waits.push(() => { n.stop(); if (told === n) told = null; }); await n.ready; if (!still()) return; told = n;
     const h = chatHere({
-      db, account, call, lock, me: () => keys, async renew() { const next = await pairs(session, true); keys = Promise.resolve(next); }, homeIs, live: onLive, missed: onMissed, online, seen, face: faceOf, ended: () => { void signedInStill().catch(() => {}); },
-      sparing: () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData,
+      db, account, call, lock, me: () => keys, renew, homeIs, live: onLive, missed: onMissed, online, seen, face: faceOf, ended: () => { void signedInStill().catch(() => {}); },
+      sparing, ...(where === 'gen1' ? { reads: true } : {}),
     });
-    await h.start; if (!still()) return h.stop(); tries = 0; waits.push(onFlush(() => h.flush())); at.value = h;
+    await h.start; if (!still()) return h.stop(); tries = 0; const both = { here: h, account, call, lock, me: () => keys, ask: older, online };
+    if (where === 'gen1') { waits.push(() => h.stop()); const b = await load.quietly(() => import('./back.ts')); if (still()) waits.push(b.begin({ ...both, still: () => still() && home.peek() === 'gen1' })); return; }
+    void load.quietly(() => import('./bring.ts')).then((b) => { if (still()) waits.push(b.begin({ ...both, renew, sparing, old: b.oldHere(), was: async () => (await kept.get<{ id: string }>('chat'))?.id, moved: async () => (await call('moves.list')).moves.some((m) => m.id === 'chat' && m.state === 'moved') })); }, () => {});
+    waits.push(onFlush(() => h.flush())); at.value = h;
   } catch { if (still()) settle(online.peek() ? 'away' : 'offline'); }
 }
 // (only who it is and where chats live: nothing else that changes about them is a reason to begin again)
-const whose = computed(() => home.value === 'here' ? me.value?.account ?? null : null); effect(() => { void whose.value; queueMicrotask(() => { void start(); }); });
+const whose = computed(() => home.value && me.value ? `${home.value} ${me.value.account}` : null); effect(() => { void whose.value; queueMicrotask(() => { void start(); }); });
+// (nobody's in here any more, or somebody else is: what's been said to whoever was isn't left where it can be read. Their sign-in may have been over before this was loaded)
+let whoWas: string | null = null; effect(() => { const now = me.value?.account ?? null; if (whoWas && now !== whoWas || state.value === 'out') tellWorker({ t: 'out' }); whoWas = now; });
 addEventListener('online', () => { if (!at.peek() && (stood.peek() === 'offline' || stood.peek() === 'away')) void start(); });
 const WHY: Partial<Record<Standing, string>> = { locked: 'Your account key isn’t open on this device yet. Confirm it’s you to open it.', unset: 'You need an account key before you can chat. Set one up in Settings.', away: 'Chats can’t be reached just now. Try again in a minute.' };
 /** The one at work, waited for while it's being opened. */
@@ -180,7 +190,7 @@ export const drop = (id: string): Promise<void> => keeps((h) => h.send.drop(id))
 /** Read as far as this line. */
 export const read = (chat: string, upto: number): Promise<void> => keeps((h) => h.send.read(chat, day(upto)));
 /** On opening it, every 45 seconds while it's looked at, and on leaving. */
-export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); };
+export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); told?.here(chat, open, typing !== undefined); };
 /** What's being written, as it's written. The words are on their other devices too; files stay on this one. */
 export const draft = (chat: string, what: Draft): Promise<void> => keeps((h) => h.kept.write(chat, what));
 export const setChat = (chat: string, { quiet, ...to }: Omit<Having, 'quiet'> & { /** until then */ quiet?: number | 'always' | null }): Promise<void> => keeps((h) => h.send.mine(chat, { ...to, ...(quiet === undefined ? {} : { quiet: typeof quiet === 'number' ? day(quiet) : quiet }) }));

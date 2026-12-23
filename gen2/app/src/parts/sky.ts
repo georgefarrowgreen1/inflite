@@ -1,30 +1,21 @@
-// The words and readings of the weather: units, what a figure means, the next few hours, how sure a day is, and what a chart
-// is read from. Every number that comes in is metric (°C, km/h, mm, metres). Pure.
+// The words and readings of the weather: its units, what a figure means, the next few hours, how sure a day is, and what a chart
+// is read from. Every number that comes in is metric (°C, km/h, mm, metres, hPa). Pure, but that it knows where a place that was found really is.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { GlyphName, ReadPoint } from '@inflite/ui';
-import { DAY, HOUR, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, lengthName, listOf, timeAt } from './words.ts';
+import { DAY, HOUR, LOCALE, METRIC, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, inHeight, inSpeed, inTemp, lengthName, listOf, speed, timeAt, type Units } from './words.ts';
+export { METRIC, distance as far, inSpeed, inTemp, speed, units, unitsFrom, degrees as warmth, type Units } from './words.ts';
 
 export type Fcast = AnswerOf<'weather.get'>; export type Hour = Fcast['hours'][number]; export type Day = Fcast['days'][number]; type Sure = NonNullable<Day['sure']>;
 const trim = (n: number, to = 1) => n.toFixed(to).replace(/\.0+$/, '');
 
-/* ---- units ---- */
-export interface Units { temp: 'c' | 'f'; speed: 'kmh' | 'mph' | 'ms' | 'kn'; rain: 'mm' | 'in' }
-export const METRIC: Units = { temp: 'c', speed: 'kmh', rain: 'mm' };
-export const TEMPS = [{ value: 'c', label: '°C' }, { value: 'f', label: '°F' }] as const, RAINS = [{ value: 'mm', label: 'Millimetres' }, { value: 'in', label: 'Inches' }] as const;
-export const SPEEDS = [{ value: 'kmh', label: 'Kilometres an hour' }, { value: 'mph', label: 'Miles an hour' }, { value: 'ms', label: 'Metres a second' }, { value: 'kn', label: 'Knots' }] as const;
-/** What this device kept, or metric for anything it can't make sense of. */
-export function unitsFrom(kept: string | null): Units {
-  let x: Partial<Units> | null = null; try { x = JSON.parse(kept ?? 'null') as Partial<Units> | null; } catch { /* metric, then */ }
-  const pick = <T extends string>(all: readonly { value: T }[], v: unknown, or: T) => all.find((o) => o.value === v)?.value ?? or; return { temp: pick(TEMPS, x?.temp, 'c'), speed: pick(SPEEDS, x?.speed, 'kmh'), rain: pick(RAINS, x?.rain, 'mm') };
-}
-const FAST: Record<Units['speed'], [number, string]> = { kmh: [1, 'km/h'], mph: [.621371, 'mph'], ms: [1 / 3.6, 'm/s'], kn: [.539957, 'knots'] };
-export const inTemp = (c: number, u: Units) => u.temp === 'f' ? c * 1.8 + 32 : c, inSpeed = (kmh: number, u: Units) => kmh * FAST[u.speed][0], inRain = (mm: number, u: Units) => u.rain === 'in' ? mm / 25.4 : mm;
-export const warmth = (c: number, u: Units) => degrees(inTemp(c, u));
-export const speed = (kmh: number, u: Units) => `${Math.round(inSpeed(kmh, u))} ${FAST[u.speed][1]}`;
+/* ---- units, beside those every screen has (./words.ts) ---- */
+const inRain = (mm: number, u: Units) => u.rain === 'in' ? mm / 25.4 : mm, warmth = degrees;
 /** "1.4 mm", "0.06 in". A trace is never written as none. */
 export const wet = (mm: number, u: Units) => u.rain === 'in' ? mm > 0 && mm < .254 ? 'under 0.01 in' : `${trim(mm / 25.4, 2)} in` : mm > 0 && mm < .1 ? 'under 0.1 mm' : `${mm < 10 ? trim(mm) : Math.round(mm)} mm`;
-/** How far can be seen, or how far off the sea is, in what goes with the wind's units. */
-export const far = (metres: number, u: Units) => { const n = metres / (u.speed === 'mph' ? 1609.344 : 1000); return `${n < 10 ? trim(n) : Math.round(n)} ${u.speed === 'mph' ? Number(trim(n)) === 1 ? 'mile' : 'miles' : 'km'}`; };
+/** "1,013 hPa", "29.91 inHg", "760 mmHg" */
+export const pressure = (hpa: number, u: Units) => u.pressure === 'inhg' ? `${(hpa * .02953).toFixed(2)} inHg` : u.pressure === 'mmhg' ? `${Math.round(hpa * .750062)} mmHg` : `${Math.round(hpa).toLocaleString(LOCALE)} hPa`;
+/** How high the sea is: "1.2 m", or "3.9 ft" with miles. */
+export const waves = (metres: number, u: Units) => `${trim(inHeight(metres, u))} ${u.distance === 'mi' ? 'ft' : 'm'}`;
 
 /* ---- what a figure means ---- */
 const GLYPHS: Record<Hour['sky'], GlyphName> = { sun: 'sun', moon: 'moon', cloud: 'cloud', part: 'part', rain: 'rain', snow: 'snow', storm: 'storm', fog: 'fog' };
@@ -105,7 +96,7 @@ export function chartOf(what: What, hours: Hour[], u: Units, today: string, zone
   const value = (h: Hour) => what === 'temp' ? inTemp(h.temp, u) : what === 'rain' ? inRain(h.mm, u) : inSpeed(h.wind, u), gusts = what === 'wind' && hours.every((h) => h.gust !== undefined);
   const points = hours.map((h, i): ReadPoint => ({ at: long ? `${cap(dayShort(dayOf(h), today))}, ${h.time}` : h.time, value: value(h), said: said(h), ...(gusts ? { second: inSpeed(h.gust!, u) } : {}), ...(Number(h.time.slice(0, 2)) % (long ? 12 : 6) === 0 && h.time.endsWith(':00') ? { tick: h.time } : {}), ...(i && dayOf(h) !== dayOf(hours[i - 1]!) ? { start: cap(dayShort(dayOf(h), today)) } : {}) }));
   const total = hours.reduce((n, h) => n + h.mm, 0), warm = top((h) => h.temp), most = top((h) => h.mm), wind = top((h) => h.wind), gust = top((h) => h.gust ?? 0);
-  if (what === 'temp') return { kind: 'line', label: 'Temperature by the hour', points, summary: hours.length ? `Highest ${warmth(warm.temp, u)}${when(warm)}. Lowest ${warmth(low.temp, u)}${when(low)}.` : '', format: (n) => degrees(n), zero: false, least: u.temp === 'f' ? 12 : 6 };
+  if (what === 'temp') return { kind: 'line', label: 'Temperature by the hour', points, summary: hours.length ? `Highest ${warmth(warm.temp, u)}${when(warm)}. Lowest ${warmth(low.temp, u)}${when(low)}.` : '', format: (n) => degrees(n, METRIC), zero: false, least: u.temp === 'f' ? 12 : 6 };
   if (what === 'rain') return { kind: 'bar', label: 'Rain by the hour', points, summary: total > 0 ? `${cap(wet(total, u))} in all, most of it ${on(most)}at about ${most.time}.` : 'Dry throughout.', format: (n) => trim(n, u.rain === 'in' ? 2 : 1), zero: true, least: u.rain === 'in' ? .08 : 2 };
   return { kind: 'line', label: 'Wind by the hour', points, summary: hours.length ? `Strongest ${speed(wind.wind, u)}${when(wind)}.${gust.gust ? ` Gusts of up to ${speed(gust.gust, u)}${when(gust)}.` : ''}` : '', format: (n) => String(Math.round(n)), zero: true, least: inSpeed(20, u), ...(gusts ? { names: ['Wind', 'Gusts'] as [string, string] } : {}) };
 }
@@ -122,8 +113,16 @@ export interface Spot { place?: string; lat?: number; lon?: number; label?: stri
 export function spotFrom(q: Record<string, string>): Spot | null {
   if (q.place) return { place: q.place }; const lat = Number(q.lat), lon = Number(q.lon); return q.lat && q.lon && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, ...(q.label ? { label: q.label.slice(0, 100) } : {}) } : null;
 }
+/* Where someone is can be read in an address: a history or a log keeps one. So what's in one, and what's asked with, is to about a kilometre, and a forecast is for five. Where a place really is stays in this page's memory, for when it's saved or made home. */
+const two = (n: number) => Math.round(n * 100) / 100 + 0, real = new Map<string, { lat: number; lon: number }>(), squareOf = (s: { lat: number; lon: number }) => `${two(s.lat)},${two(s.lon)}`;
+/** The same spot, as it's written in an address or asked with. */
+export const toKm = <T extends { lat: number; lon: number }>(s: T): T => ({ ...s, lat: two(s.lat), lon: two(s.lon) });
+/** Remembers where something was found, and gives it as an address has it. */
+export function found<T extends { lat: number; lon: number }>(s: T): T { real.set(squareOf(s), { lat: s.lat, lon: s.lon }); return toKm(s); }
+/** Where it really is, if it was found here; or what's given, which is as near as is known. */
+export const really = ({ lat, lon }: { lat: number; lon: number }): { lat: number; lon: number } => real.get(squareOf({ lat, lon })) ?? { lat, lon };
 /** The address of somewhere's weather, or of one day of it, or of its rain map. */
-export function spotHref(s: Spot, day?: string): string { const q = new URLSearchParams(Object.entries(s).flatMap(([k, v]) => v === undefined ? [] : [[k, String(v)]])); return `/weather${day === 'map' ? '/map' : day ? `/day/${day}` : ''}${q.size ? `?${q}` : ''}`; }
+export function spotHref(s: Spot, day?: string): string { const { lat, lon } = s, q = new URLSearchParams(Object.entries(lat === undefined || lon === undefined ? s : toKm({ ...s, lat, lon })).flatMap(([k, v]) => v === undefined ? [] : [[k, String(v)]])); return `/weather${day === 'map' ? '/map' : day ? `/day/${day}` : ''}${q.size ? `?${q}` : ''}`; }
 /** Two spots near enough to be one place: about two kilometres. */
 export const near = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.abs(a.lat - b.lat) < .02 && Math.abs(a.lon - b.lon) < .03;
 /** What an event or a trip can be found by: a saved place named in it, or words to look up. Null when it says nothing. */

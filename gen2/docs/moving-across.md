@@ -35,7 +35,7 @@ To practise all of it on staging, with invented people: `node tools/practice.mjs
 
 | What | Now | What must be done |
 | --- | --- | --- |
-| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Nothing brings the private files | A connector that copies them, with their folders, and checks each copy |
+| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Private files are copied with their folders, earlier versions, dates and favourites, and each copy is checked against the one there, but only for those `MOVES` names, which is nobody yet | Turning `files` on in `MOVES` |
 | Hive’s conversations and memory, for those who turned its sync on | Locked with keys only their devices have. InFlite 2 can’t open them | The old page opens them and hands them over (below), or people are told plainly that they stay behind |
 | The layout of the old desktop and its dock | InFlite 2 has no such thing | Nothing. Say so |
 | Notifications | Allowed for one address at a time | InFlite 2 asks again. The old address must stop sending first, or people get two |
@@ -72,8 +72,7 @@ In the first generation, one address at a time, each change small. None of it is
 In InFlite 2:
 
 1. The other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses.
-2. A connector for private files.
-3. A line in Settings that says what came across, and what’s still on the older one.
+2. A line in Settings that says what came across, and what’s still on the older one.
 
 ## What else uses the old addresses
 

@@ -1,7 +1,7 @@
 // What Fitness works out for itself: the week, what's to come, moving a session, form in words, and lines on a map.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { badStart, besideOf, betterTime, daysFor, daysOf, firstSlot, formSaid, fromHash, missed, mondayOf, outThen, paceOf, reasonOf, saidOf, signed, stateSaid, sumsOf, takenIn, toFive, toHash, trainers, weekName, weeksOf, type Session, type Week } from '../src/screens/fitness/week.ts';
-import { decode, drawn, encode, evenly, keepable, kmFrom, lineSaid, type Line } from '../src/screens/fitness/route.ts';
+import { decode, drawn, encode, evenly, keepable, lineSaid, longest, metresFrom, type Line } from '../src/screens/fitness/route.ts';
 import { lengthName } from '../src/parts/words.ts';
 
 const ZONE = 'Europe/London', TODAY = '2026-12-16', NOW = Date.parse('2026-12-16T12:00:00Z'); let n = 0;
@@ -61,5 +61,5 @@ test('a line is kept in a few characters, comes back, and is drawn to scale', ()
   const long: Line = Array.from({ length: 90_000 }, (_, i) => [51 + Math.sin(i) / 9, i / 1e4]), s = keepable(long); assert.ok(s.length <= 190_000); assert.deepEqual(decode(s).at(-1), long.at(-1)!.map((x) => Math.round(x * 1e5) / 1e5));
 });
 test('heights are even along the way, and a distance is only a distance', () => {
-  assert.deepEqual(evenly([[0, 0], [0, 1], [0, 4]], [0, 10, 40], 5), [0, 10, 20, 30, 40]); assert.equal(evenly([[0, 0], [0, 1]], [1, 2], 500).length, 500); assert.deepEqual([' 48 km', '30.5', '0', '301', 'ten', '4e2'].map(kmFrom), [48_000, 30_500, null, null, null, null]);
+  assert.deepEqual(evenly([[0, 0], [0, 1], [0, 4]], [0, 10, 40], 5), [0, 10, 20, 30, 40]); assert.equal(evenly([[0, 0], [0, 1]], [1, 2], 500).length, 500); assert.deepEqual([' 48 km', '30.5', '0', '301', 'ten', '4e2', '0.5', '20 miles'].map(metresFrom), [48_000, 30_500, null, null, null, null, null, 32_187]); assert.equal(longest(), 300);
 });

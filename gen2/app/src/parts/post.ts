@@ -33,14 +33,14 @@ export function flush(): Promise<void> {
     going = null; if (more && online.peek()) return flush(); for (const [key, w] of watching) w.ok(post.peek().some((x) => x.key === key) ? null : w.id);
   });
 }
-/** False: there's no connection, or nobody's signed in, and the rest wait too. */
+/** False: there's no connection, or nobody's signed in, or their account's on its way out, and the rest wait too. */
 async function run(j: Job): Promise<boolean> {
   flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
     else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
-    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; }
+    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (sent, or gone, by another try or another device: that's what was wanted)
     if (f.code === 'already_done' && j.do === 'send') { if (watcher) watcher.ok(j.draft.id); }
     else if (!(f.code === 'already_done' && j.do !== 'change') && !(f.code === 'not_found' && j.do === 'bin')) {
@@ -109,5 +109,6 @@ export async function attach(file: File, told: (done: number) => void, signal: A
 /* ---- keeping at it ---- */
 /** What was waiting when the page was last open goes as soon as it can. */
 function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine === who) post.value = (all ?? []).map(unwatched); }, () => {}); void flush(); }
-let who = me.peek()?.account; me.subscribe((m) => { if (m?.account !== who) { who = m?.account; post.value = []; if (m) begin(); } }); if (who) begin();
+let who = me.peek()?.account, leaves = me.peek()?.leaves;
+me.subscribe((m) => { const stays = !!leaves && !m?.leaves; leaves = m?.leaves; if (m?.account !== who) { who = m?.account; post.value = []; if (m) begin(); } else if (stays) void flush(); }); if (who) begin();
 online.subscribe((yes) => { if (yes) void flush(); });

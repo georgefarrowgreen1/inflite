@@ -8,7 +8,7 @@ import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
 
 /** `onDone`: it's connected, and as which one, where there can be several of it. A service that's signed in to at its own address leaves here, and comes back to /settings/connections. */
-export function Connect({ of: c, again, onDone, main = true }: { of: Connection; /** it's been connected before: "Sign in again" */ again?: boolean; onDone: (id?: string) => void; /** whether its button is this screen's lime one */ main?: boolean }) {
+export function Connect({ of: c, again, called, onDone, main = true }: { of: Connection; /** which one it's for, where there can be several: "School terms" */ called?: string; /** it's been connected before: "Sign in again" */ again?: boolean; onDone: (id?: string) => void; /** whether its button is this screen's lime one */ main?: boolean }) {
   const [given, set] = useState<Record<string, string>>({}), [short, tell] = useState<string[]>([]), [key, show] = useState(''), doing = useDoing(), bad = doing.error, fields = c.fields ?? [], phone = usePhone(), here = c.id === 'apple-health' && !again && phone;
   const start = async () => {
     const missing = fields.filter((f) => !f.optional && !given[f.id]?.trim()).map((f) => f.id); tell(missing); if (missing.length) return;
@@ -24,7 +24,7 @@ export function Connect({ of: c, again, onDone, main = true }: { of: Connection;
   return <Stack>{here && <here.HealthHere of={c} onDone={onDone} />}{here && <Label>Or with a Shortcut</Label>}{c.signIn === 'oauth' && <Text tone="mut">{`You’ll go to ${c.name} to agree to it, then come back here.`}</Text>}{c.signIn === 'key' && <Text tone="mut">{`${c.name} sends things to InFlite itself, with a key that only works for that.${again ? ' A new key stops the old one working.' : ''}`}</Text>}
     {fields.map((f, i) => <Field key={f.id} label={f.optional ? `${f.label}, if it’s needed` : f.label} type={f.type} hint={f.hint} value={given[f.id] ?? ''} onInput={(v) => { set((x) => ({ ...x, [f.id]: v })); tell((x) => x.filter((y) => y !== f.id)); }} error={short.includes(f.id) ? 'This is needed.' : bad?.field === f.id ? bad.message : undefined} autoComplete="off" onEnter={i === fields.length - 1 ? () => { void start(); } : undefined} />)}
     <Trouble of={bad} but={fields.map((f) => f.id)} /><NeedsConnection>You need to be online to connect something.</NeedsConnection>
-    <Button kind={main && !here ? 'go' : undefined} wide disabled={!!doing.busy} onClick={() => { void start(); }}>{doing.busy ? 'Connecting' : c.signIn === 'key' ? again ? 'Make a new key' : 'Make a key' : again ? 'Sign in again' : `Connect ${c.name}`}</Button></Stack>;
+    <Button kind={main && !here ? 'go' : undefined} wide disabled={!!doing.busy} onClick={() => { void start(); }}>{doing.busy ? 'Connecting' : c.signIn === 'key' ? again ? 'Make a new key' : 'Make a key' : again ? 'Sign in again' : `Connect ${called ?? c.name}`}</Button></Stack>;
 }
 /** The key a service sends with: shown once, with where it goes. */
 function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {

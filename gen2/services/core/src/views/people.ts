@@ -6,7 +6,7 @@ import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type Ite
 import { gen1Json, hashText, iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { brief, change, make, mayRead, toItem, typesFor, visible, type Row } from '../store.ts';
-import { cap, dayName, km } from './say.ts';
+import { cap, dayName, distanceOf } from './say.ts';
 import { around, sharedRow, shelved, tripDays } from './library.ts';
 import { MIN, addDays, dayAt, daysFrom, happens, nextBirthday, shortOf, timeAt, windowOf, zoneOr } from './when.ts';
 
@@ -137,10 +137,10 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
       db.prepare('SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3))) ORDER BY i.updated DESC LIMIT 100').bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);
     const both = (common?.results ?? []).map((x) => x.space).filter((x) => spaces.includes(x)), theirs = both.length ? (await db.prepare("SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('document', 'trip') AND type IN (SELECT value FROM json_each(?2)) ORDER BY updated DESC LIMIT 20").bind(JSON.stringify(both), JSON.stringify(typesFor(c.actor))).all<Row>()).results : [];
     const planned = new Set(plans.map((p) => p.r.id)), kept = [...new Map([...theirs, ...tied.results.filter((r) => r.type === 'document' || r.type === 'trip' || r.type === 'task')].filter((r) => !planned.has(r.id)).map((r) => [r.id, r])).values()].slice(0, 30), a = await around(db, c.actor, kept, now);
-    const row = (r: Row) => brief(toItem(r, c.actor), zoneOr(c.actor.zone));
+    const row = (r: Row) => brief(toItem(r, c.actor), zoneOr(c.actor.zone), c.actor.units);
     return {
       person, plans: plans.slice(0, 20).map((p): Brief => { const b = row(p.r); return { ...b, end: cap(`${dayName(p.day, today)}${p.time ? `, ${p.time}` : ''}`) }; }), shared: kept.map((r) => r.type === 'task' ? row(r) : shelved(r, c.actor, a)),
-      activity: tied.results.filter((r) => !planned.has(r.id) && (r.type === 'activity' || r.type === 'message' || r.type === 'event') && (r.starts ?? r.updated) <= now).sort((x, y) => (y.starts ?? y.updated) - (x.starts ?? x.updated)).slice(0, 20).map((r) => { const b = row(r), d = r.type === 'activity' ? (JSON.parse(r.data) as ItemData['activity']).distance : undefined; return d ? { ...b, detail: km(d) } : b; }),
+      activity: tied.results.filter((r) => !planned.has(r.id) && (r.type === 'activity' || r.type === 'message' || r.type === 'event') && (r.starts ?? r.updated) <= now).sort((x, y) => (y.starts ?? y.updated) - (x.starts ?? x.updated)).slice(0, 20).map((r) => { const b = row(r), d = r.type === 'activity' ? (JSON.parse(r.data) as ItemData['activity']).distance : undefined; return d ? { ...b, detail: distanceOf(d, c.actor.units) } : b; }),
       birthday: nextBirthday(s.data.birthday, today), elsewhere: s.elsewhere, ...(s.like ? { like: { id: s.like.id, name: s.like.name, goesBy: (s.goesBy ?? s.like.goesBy)!, shares: s.goesBy ? s.shares : s.like.shares } } : {}), ...(s.friend ? { gen1: s.friend.id } : {}),
     };
   },

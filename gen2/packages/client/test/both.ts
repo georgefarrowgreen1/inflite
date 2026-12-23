@@ -12,8 +12,8 @@ export function world(env = envWith()) {
       const r = await core.call(who, name as never, a as never) as { ok: true; body: unknown } | { ok: false; error: { code: never; message: string } };
       if (net.lose && !/get|pull|list/.test(name)) { net.lose--; throw new CallFailed('offline'); }
       if (!r.ok) throw new CallFailed(r.error.code, r.error.message, r.error as never); return JSON.parse(JSON.stringify(r.body)) as unknown;
-    }) as unknown as Call, t = browser({ call }, db).tab({ reachable: () => net.up, ...more });
-    await t.signedIn(person(who.account, who.name)); await t.pull(); return Object.assign(t, { net });
+    }) as unknown as Call, b = browser({ call }, db), tab = () => b.tab({ reachable: () => net.up, ...more }), t = tab();
+    await t.signedIn(person(who.account, who.name)); await t.pull(); return Object.assign(t, { net, /** another tab of the same browser */ tab });
   }
   const list = async (who: Actor, space: string) => (await core.ok(who, 'items.list' as RouteName as 'items.list', { query: { space } } as never)).items as Item[];
   return { env, device, list, get: async (who: Actor, id: string) => (await core.ok(who, 'items.get', { params: { id } })).item as Item & { data: Record<string, any> } };

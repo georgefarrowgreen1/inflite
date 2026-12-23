@@ -22,8 +22,8 @@ export async function healthy(env: Env, now: number): Promise<Health> {
   ]), (async () => env.FILES.head('health'))().then(() => true, (e) => { broke('health', e); return false; })]);
   const n = (r: typeof made, k = 'n') => Number(r!.results[0]?.[k] ?? 0), size = Number(made!.meta.size_after);
   if (!store) wrong('Keeping files', 'Where files are kept isn’t answering.');
-  if (n(cleared)) wrong('Clearing deleted files', 'Some should have been cleared days ago.');
-  if (size > HALF) wrong('Room for items', 'Its database is over half full.');
+  if (n(cleared)) wrong('Clearing deleted files', 'Some deleted files should have been cleared days ago.');
+  if (size > HALF) wrong('Room for items', 'The database for items is over half full.');
   return { ok: !jobs.length, jobs, numbers: [
     { label: 'Things added so far', n: n(made) }, { label: 'Files', n: n(files) }, { label: 'Size of the files, in MB', n: Math.round(n(files, 'size') / MB) }, { label: 'Files part way up', n: n(up) },
     { label: 'Changes on their way to where they came from', n: n(out) }, { label: 'Changes that have waited over a day to go there', n: n(out, 'old') }, { label: 'Things that couldn’t be copied from the older InFlite', n: n(stuck) },
