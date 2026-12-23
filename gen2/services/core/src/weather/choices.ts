@@ -7,7 +7,7 @@ import { visible } from '../spaces.ts';
 import { listOf } from '../views/say.ts';
 import { apart, type Spot } from './forecast.ts';
 import { oldNotify, olderOf, type OldNotify, type Older } from './older.ts';
-import { homeOf } from './places.ts';
+import { homeOf, keyAt } from './places.ts';
 import { USUAL } from './times.ts';
 
 type Chosen = AnswerOf<'weather.choices'>; export type Choices = Chosen['choices'];
@@ -45,9 +45,9 @@ async function answer(env: Env, actor: Actor, now: number, older: Older | Promis
 
 /* ---- being told from here ---- */
 const once = <T>(all: T[]) => [...new Set(all)], onAt = (n: OldNotify) => n.places.filter((p) => p.rain || p.warn), DOWN = 'The older InFlite didn’t answer, so nothing has changed.';
-/** Which of ours each of theirs is: the one that's called the same, or else home, or else the nearest. (It keeps where they are to a kilometre, so of two close together the nearest can be the wrong one) */
+/** Which of ours each of theirs is. */
 function matched(there: OldNotify, places: Place[]) {
-  const pairs = onAt(there).map((p) => { const near = places.filter((x) => apart(x, p) <= NEAR); return { p, ours: near.find((x) => x.label.trim().toLowerCase() === p.name.trim().toLowerCase()) ?? near.find((x) => x.key === 'home') ?? near.sort((a, b) => apart(a, p) - apart(b, p))[0] }; });
+  const pairs = onAt(there).map((p) => ({ p, ours: keyAt(places, p) }));
   const keys = (of: 'rain' | 'warn') => pairs.flatMap((x) => x.ours && x.p[of] ? [x.ours.key] : []);
   return { rain: keys('rain'), warn: keys('warn'), rest: pairs.filter((x) => !x.ours).map((x) => x.p) };
 }
