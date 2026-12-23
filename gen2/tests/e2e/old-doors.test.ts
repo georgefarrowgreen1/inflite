@@ -2,7 +2,7 @@
 // screen of the real InFlite, and past it to the first InFlite when that's what's wanted. Its stand-in has both ends of that (tools/older), at staging's names.
 // (Every state of the page there, at every width, is in doors-device.test.ts.)
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
-import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { areas } from '../../tools/older/gather.mjs'; import { older, type Older } from '../../tools/older/index.mjs'; import { addresses, until, type Addresses } from './addresses.ts'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
+import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { areas } from '../../tools/older/gather.mjs'; import { older, type Older } from '../../tools/older/index.mjs'; import { addresses, until, type Addresses } from './addresses.ts'; import { device, join, mailed, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
 const KEY = 'the-key-that-the-two-of-them-have-here', APPS = { weather: 'Weather', mail: 'Mail', chat: 'Chat', fitness: 'Fitness' } as const, at = (app: keyof typeof APPS, path = '/') => `https://1-${app}.2-next.inflite.ai${path}`; let g: Older, s: Stack, a: Addresses, wayIn: string, d: Device;
 before(async () => {
   g = older(await areas(), { key: KEY }); wayIn = /#(\w+)$/.exec((await g.order({ area: 'pages', do: 'fill' })).words!)![1]!; s = await stack({ as: 'next', entry: 'tests/e2e/hands.ts', gen1: { key: KEY, fetch: (r) => g.fetch(r) } }); a = await addresses(s, 'next', (r) => g.fetch(r)); for (const step of ['home', ...Object.keys(APPS)]) a.lay(step);
@@ -33,7 +33,10 @@ test('with nothing left there, each goes straight to the screen that was asked f
   // nobody's asked to sign in on the way, and nothing's kept at the address it came by
   await isIn(p); const c = d.context; for (const [host] of [[at('chat', '/api/x')], [at('mail', '/api/x')]] as const) { const q = await c.newPage(); await q.goto(host); assert.deepEqual(await q.evaluate(async () => [(await indexedDB.databases()).length, localStorage.length]), [0, 0]); await q.close(); }
 });
-test('a link to a conversation that’s gone shows them the list, and says so', { timeout: 60_000 }, async () => { const p = d.page; await p.goto(`${a.home}/mail`); await button(p, 'Get this address').click(); await p.getByRole('heading', { name: 'Choose your address' }).waitFor({ state: 'detached' }); await open(p, at('mail', '/#thread=5f1c0a9e')); await comes(p, /^\/mail/); await p.getByText('That conversation isn’t here any more.').waitFor(); });
+test('a link to a conversation that’s gone shows them the list, and says so', { timeout: 60_000 }, async () => { const p = d.page; 
+  // (Mail's given by the owner, and then an address is chosen)
+  await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/mail`); await p.getByRole('textbox', { name: 'Your address' }).fill('wren'); await button(p, 'Choose this address').click(); await button(p, 'Yes, it’s mine').click(); await p.getByRole('heading', { name: 'Inbox' }).waitFor();
+  await open(p, at('mail', '/#thread=5f1c0a9e')); await comes(p, /^\/mail/); await p.getByText('That conversation isn’t here any more.').waitFor(); });
 test('something it hadn’t sent: they’re told, it opens and is quiet, and once it’s gone they go on', { timeout: 180_000 }, async () => {
   for (const [app, hash] of [['chat', '#open=5f1c0a'], ['fitness', '#plan'], ['mail', '#later']] as const) await another(async (p) => {
     await leave(p, app); await open(p, at(app, `/${hash}`)); await p.getByRole('heading', { name: 'Before you go on' }).waitFor(); const on = new URL((await link(p, 'Go to InFlite now').getAttribute('href'))!); assert.equal(on.origin, a.home); assert.equal(on.hash, hash);

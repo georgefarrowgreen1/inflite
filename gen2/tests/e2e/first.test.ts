@@ -119,9 +119,10 @@ async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = [], asking = new Set<Request>(), ask = (r: Request) => { asking.add(r); }, had = (r: Request) => { asking.delete(r); }; q.on('request', ask).on('requestfinished', had).on('requestfailed', had);
   // (until nothing's been on its way for a moment. One that never comes holds nothing up)
   const answered = async () => { for (let quiet = 0, end = Date.now() + 5000; quiet < 4 && Date.now() < end; await new Promise((r) => setTimeout(r, 25))) quiet = asking.size ? 0 : quiet + 1; };
+  // (a ride and the garage have the whole screen once they're open, with a heading of their own)
   for (const at of await screens(q)) {
     if (q === p && at.endsWith('/first')) await room('GET /v2/owner/first', 4);
-    await q.evaluate((x) => hands.router.go(x), at); await answered(); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
+    await q.evaluate((x) => hands.router.go(x), at); await answered(); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1, #rr-title') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
     const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out|stopped working)[^.\n]*/g) ?? []) bad.push(`${at}: ${x.trim()}`);
   } q.off('request', ask).off('requestfinished', had).off('requestfailed', had); return bad.filter((x) => !EXPECTED.test(x));
 }

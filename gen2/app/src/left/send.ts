@@ -117,7 +117,7 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
     for (const [i, p] of mail.files.entries()) {
       const over = i >= 20 || size + p.size > ROOM; if (files[i] === undefined) {
         let got: NonNullable<Outcome['files']>[number] = null;
-        if (p.bytes) { const f = new File([p.bytes], p.name, { type: p.type }); try { if (over) throw Object.assign(new Error(), { code: 'too_big' }); got = { id: await ways.attach(f) }; } catch (e) { if (!FINAL.has(codeOf(e))) throw e; if (f.size) try { got = { to: await ways.file(f, { from: await idFor('att', who, w.id, String(i)) }) }; } catch (e2) { if (!FINAL.has(codeOf(e2))) throw e2; } } }
+        if (p.bytes) { const f = new File([p.bytes], p.name, { type: p.type }); try { if (over) throw Object.assign(new Error(), { code: 'too_big' }); got = { id: await ways.attach(f) }; } catch (e) { /* (someone who hasn't been given Mail: it stays here whole, files and all, to be tried again once they have) */ if (codeOf(e) === 'not_allowed' || !FINAL.has(codeOf(e))) throw e; if (f.size) try { got = { to: await ways.file(f, { from: await idFor('att', who, w.id, String(i)) }) }; } catch (e2) { if (!FINAL.has(codeOf(e2))) throw e2; } } }
         files[i] = got; await note(w, { is: 'waiting', files: [...files] });
       }
       const f = files[i]; if (f && 'id' in f) size += p.size;

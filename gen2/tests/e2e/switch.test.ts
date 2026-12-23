@@ -3,7 +3,7 @@
 // names. (Its real self is in switch-gen1.test.ts, what the page at the first address says is stayed.test.ts's, and each check of the command its own test's.)
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Page } from 'playwright'; import type { NewItem } from '@inflite/contract'; import { siteOf } from '../../tools/cloud.mjs'; import { routesOf } from '../../tools/doors.mjs'; import { areas } from '../../tools/older/gather.mjs'; import { json, older, signedOut, type Area, type Older } from '../../tools/older/index.mjs'; import { give, giveBack, type How } from '../../tools/switch.mjs';
-import { addresses, theirPage, until, type Addresses } from './addresses.ts'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
+import { addresses, theirPage, until, type Addresses } from './addresses.ts'; import { device, join, mailed, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
 
 /** What of the first InFlite's diary takes what's sent to it: each save once, by the name it was given. (The whole of it is a part of the stand-in's from 2.1 on) */
 const saves = new Map<string, { who: string; title: string; times: number }>();
@@ -90,7 +90,9 @@ const DIARY = (n: number) => ['Books to read', 'Choir, taken away', 'Kitchen', '
 const arrives = async (was: string[], own: string[], diary: string[]) => { let is: string[][] = []; await until('it’s all there', async () => { is = [await since(was), sent()]; return JSON.stringify(is) === JSON.stringify([own, diary]); }, 20_000).catch(() => {}); assert.deepEqual(is, [own, diary]); };
 test('given with things waiting there, and given back with something waiting here: each arrives, once, whichever has the address', { timeout: 420_000 }, async () => {
   saves.clear(); said.length = 0; const was = await there(), { c, p } = await toms(); assert.ok(await give(site, 'home', { ...a.cloudflare, ...how }), said.join('\n')); await becomes(p);
-  await p.getByRole('heading', { name: 'InFlite has been rebuilt' }).waitFor(); await press(p, 'Carry on from the older InFlite'); await isIn(p); await until('all of it has gone', all(1)); await arrives(was, OWN(1), DIARY(1));
+  await p.getByRole('heading', { name: 'InFlite has been rebuilt' }).waitFor(); await press(p, 'Carry on from the older InFlite'); await isIn(p); await until('all of it has gone', all(1));
+  // (but for his message, as nobody's given him Mail yet: it stays whole, says so, and goes once they have)
+  await arrives(was, OWN(1).filter((x) => !x.startsWith('Draft: ')), DIARY(1)); await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/settings/moved`); await reads(p, 'One message couldn’t be saved: You don’t have Mail here.'); await press(p, 'Try again'); await arrives(was, OWN(1), DIARY(1));
   // (its own sign-in is still where it was, past this InFlite's worker)
   const other = await c.newPage(); await other.goto(`${a.home}/auth/`); await other.getByRole('heading', { name: 'The older sign-in, for practice' }).waitFor(); await other.close();
   // given back while something made here hasn't been sent: that address goes on taking it, and then the first InFlite opens there, with nothing gone and nobody signed out
