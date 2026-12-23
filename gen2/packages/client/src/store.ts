@@ -224,7 +224,12 @@ export function store(d: StoreDeps) {
   }
   function heard(n: LiveNote) { for (const f of hearers) f(n); if (n.t === 'changed') changed(n.kind); else if (n.t === 'signed-out') void check(); }
   /** Back after being away, asleep or offline: anything may have changed. */
-  async function catchUp() { if (!account()) return; await Promise.all([q.flush(), pull()]); await refresh(() => true); }
+  async function catchUp() {
+    if (!account()) return;
+    // (an account that's on its way out has no stream to say that it's been kept somewhere else, or that the day has moved)
+    if (me.peek()?.leaves) void check();
+    await Promise.all([q.flush(), pull()]); await refresh(() => true);
+  }
   d.tabs.hear((m) => {
     if (m.t === 'queue') void q.show(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
     else if (m.t === 'me') { if (!account()) { const mine = life; d.db.get('meta', 'account').then((a) => { if (mine !== life || account() || a !== m.me.account) return; me.value = m.me; void q.show(); }, () => {}); } else if (m.me.account === account()) me.value = m.me; else { forget(); d.out(); } }

@@ -196,6 +196,8 @@ export function queue(d: QueueDeps) {
       try { await one(o); fails = 0; }
       catch (e) {
         if (mine !== life) return; if (e instanceof DOMException) throw e; const f = failed(e); if (f.code === 'signed_out') return d.signedOut();
+        // (while an account's on its way out nothing's taken. It all waits, and goes if they keep it)
+        if (f.field === 'leaving') return;
         // (one that keeps breaking there doesn't hold up the rest for ever)
         if (LATER.has(f.code) && !(f.code === 'broken' && o.tries >= 4)) { if (f.code === 'broken') await mark(o, (x) => { x.tries++; }); tryLater((f.retry ?? 0) * 1000); return; }
         // (nobody who's out of a space is told that they may look at it)
