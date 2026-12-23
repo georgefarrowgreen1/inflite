@@ -2,7 +2,7 @@
 // `query.at` is a message to go to, and `query.say` puts words in the box without ever sending them.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Banner, Button, ChatHead, ChatPane, DayMark, Empty, JumpDown, Line as Side, Menu, NewLine, RoundButton, Sheet, Source, TalkGroup, TalkThread, TalkTyping, Text, Waiting, say, type MenuItem, type TalkHold } from '@inflite/ui';
+import { Avatar, Banner, Button, ChatHead, ChatPane, DayMark, Empty, Glyph, JumpDown, Line as Side, Menu, NewLine, RoundButton, Sheet, TalkGroup, TalkThread, TalkTyping, Text, Waiting, say, type MenuItem, type TalkHold } from '@inflite/ui';
 import { chats, forward, here, hide, mine, read, readBy, takeBack, useTalk, type Chat, type Line, type Report as Told } from '../../chat/index.ts';
 import { failed, seen, useRoute } from '../../data.ts';
 import { AddToGroup, ChatsAway } from '../../parts/chats.tsx';
@@ -77,7 +77,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     ...(about ? [{ label: 'Details', glyph: 'list' as const, href: about }] : []), ...(person ? [{ label: `${called}’s page`, glyph: 'people' as const, href: `/people/${encodeURIComponent(person.id)}` }] : []),
     ...(group ? [{ label: 'Who’s here', glyph: 'people' as const, onPick: () => set({ is: 'everyone' }) }, ...(chat.over ? [] : [{ label: 'Add people', glyph: 'plus' as const, onPick: () => set({ is: 'add' }) }])] : them ? [{ label: 'Check it’s them', glyph: 'key' as const, onPick: () => set({ is: 'safety', account: them.account }) }] : []),
     { label: 'Pick several', glyph: 'check', onPick: () => { change(undefined); pick([]); } }, ...(!group && them ? [{ label: 'Report', glyph: 'alert' as const, onPick: () => set({ is: 'report', account: them.account }) }, { label: `Block ${called}`, glyph: 'lock' as const, onPick: () => set({ is: 'block', account: them.account }) }] : [])];
-  const head = <ChatHead id={group ? id : them ? idOf(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Source sealed>Sealed</Source>{look && <span>{look}</span>}</>}
+  const head = <ChatHead id={group ? id : them ? idOf(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Glyph name="lock" /><span>{`Sealed${look && `. ${look}`}`}</span></>}
     end={<><RoundButton glyph="search" kind="plain" label="Search this chat" onClick={() => search(!searching)} /><Menu label="More for this chat" items={items} /></>} />;
 
   /* ---- the thread ---- */
