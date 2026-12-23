@@ -6,10 +6,11 @@ import { home } from '../chat/home.ts';
 import { call, items, load, me, online, state, upload } from '../data.ts';
 import { attach } from '../parts/post.ts';
 import { aside, sweep } from './aside.ts';
+import { back, leaving, look } from './letters.ts';
 import { found, still, type Left } from './names.ts';
 import { countOf, goal, workOf, type Work } from './read.ts';
 import { only, run, settle, standsIn, type Ways } from './send.ts';
-import { how, notes, seen, type How } from './state.ts';
+import { how, notes, seen, sentThere, type How } from './state.ts';
 
 /** This device's name for itself, to say how it went here. */
 async function device(): Promise<string> { let d = await notes.get<string>('device'); if (!d) { d = [...crypto.getRandomValues(new Uint8Array(26))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join(''); await notes.set('device', d); } return d; }
@@ -28,6 +29,10 @@ export const ways: Ways = {
     if (now.goal === null && !now.adding) await call('money.plan', { body: { goal: Math.round(g.goal * 100), adding: Math.round(g.add * 100), reinvest: g.reinvest } }); return true;
   },
 };
+/** How messages from the older Mail stand here, and which of them went from there. */
+const askLeft = ({ ids, keys }: { ids: string[]; keys: string[] }) => call('mail.left', { query: { ids: ids.join(','), keys: keys.filter((k) => /^[\w-]{8,64}$/.test(k)).join(',') } });
+/** For what sends mail (parts/post.ts): just before a message goes, and once one's been taken back. */
+export const sending = async (id: string) => { const who = me.peek()?.account; return who ? leaving(id, who, notes, askLeft) : null; }, unsent = async (id: string) => { const who = me.peek()?.account; if (who) await back(id, who, notes); };
 const PAUSE = [1, 5, 30]; let tries = 0, timer: ReturnType<typeof setTimeout> | undefined, going: Promise<void> | null = null, more = false, all = false;
 const theirs = (who: string) => only(ways, () => !held && me.peek()?.account === who), locked = <T>(go: () => Promise<T>): Promise<T> => navigator.locks ? navigator.locks.request('left', go) as Promise<T> : go();
 /** Goes as far as it can now. */
@@ -37,6 +42,8 @@ export function go(): Promise<void> {
       more = false; const left = found.peek(), who = me.peek()?.account; if (!left || !who || me.peek()?.role === 'guest') return; const tell = (h: How) => { if (me.peek()?.account === who) how.value = h; };
       const r = await locked(() => run({ ways: theirs(who), notes, left, who, now: Date.now, tell, all })).catch(() => 'later' as const), h = how.peek(); if (me.peek()?.account !== who) continue;
       if (h?.account) { const ids = await notes.get<string[]>('accounts') ?? []; if (!ids.includes(h.account)) await notes.set('accounts', [...ids, h.account]); seen.value = await notes.get(`looked ${h.account}`) === h.needs.join('\n'); }
+      // (a draft that's been sent since, from here or there, needs nobody)
+      if (h?.account && await locked(() => look(h.account!, notes, askLeft)).catch(() => false)) more = true; if (me.peek()?.account !== who) continue;
       if (r === 'later') timer = setTimeout(() => { void go(); }, PAUSE[Math.min(tries++, 2)]! * 60e3); else tries = 0;
     }
   })().finally(() => { going = null; });
@@ -70,7 +77,7 @@ let begun = false;
 export async function begin(left: Left | null): Promise<void> {
   if (begun) return; begun = true; if (location.hash === '#notify=1') { await notes.set('notify', true); history.replaceState(history.state, '', location.pathname + location.search); }
   let who: string | null | undefined; effect(() => {
-    const now = state.value === 'opening' ? undefined : state.value === 'in' ? me.value?.account ?? null : null; if (now === who || now === undefined) return; who = now; gone.abort(); gone = new AbortController(); clearTimeout(timer); tries = 0; all = false; seen.value = true; how.value = null; still.value = 0;
+    const now = state.value === 'opening' ? undefined : state.value === 'in' ? me.value?.account ?? null : null; if (now === who || now === undefined) return; who = now; gone.abort(); gone = new AbortController(); clearTimeout(timer); tries = 0; all = false; seen.value = true; how.value = null; sentThere.value = {}; still.value = 0;
     if (now) { void go(); void told().catch(() => {}); } else if (left) void countOf(left, standsIn(notes)).then((n) => { if (who === null) still.value = n; }, () => {});
   });
   online.subscribe((yes) => { if (yes && how.peek()?.waiting) void go(); }); if (!left) return;

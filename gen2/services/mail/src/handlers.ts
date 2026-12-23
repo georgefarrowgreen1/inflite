@@ -146,6 +146,11 @@ export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
   'mail.draft': async (c) => { await staying(c.env.DB, c.mine, [c.params.id]); const r = await sending.draft(c.env, c.actor, c.params.id, c.body, +c.now); c.touch(c.mine, 'mail'); return r; },
   'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
 
+  'mail.left': async (c) => {
+    const { env, mine } = c, [ids, keys] = [c.query.ids, c.query.keys].map((x) => x ? x.split(',') : []) as [string[], string[]];
+    const [{ results }, there] = await Promise.all([env.DB.prepare('SELECT id, state FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))').bind(mine, JSON.stringify(ids)).all<{ id: string; state: string }>(), keys.length && gen1.hasGen1(env, c.actor) ? gen1.went(env, c.actor, keys) : null]);
+    return { here: results.map((m) => ({ id: m.id, state: m.state === 'sending' ? 'going' as const : m.state === 'draft' || m.state === 'failed' ? 'draft' as const : 'sent' as const })), there };
+  },
   'mail.ingest': async (c) => {
     // (it waits where it is, for if Mail's turned on again: it's never counted as read)
     if (!await hasMail(c.env, c.mine)) { await c.raw?.cancel().catch(() => {}); throw OFF(); }

@@ -55,8 +55,8 @@ const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'in
 const PRACTICE = 'inflite2-next-router';
 /** Names a part must never use. The first generation's readers were made for one file of the person's own, in their browser: they've no limit on what comes out of a zip, or on how long a badly made file keeps them. A Worker is everyone's. */
 const NEVER = { 'services/core': [/\b(?:unzip|readAny|readFit|activityFrom(?:Fit|Gpx|Tcx)|workoutFrom(?:Fit|Zwo|Course))\b/, 'use unpack and then work from @inflite/fit, which stop in time, and never unzip, readAny or a reader of 1.0’s'] };
-/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, two ask it for its mailbox and its Trash, and one asks it for its page from its own door. No other test here reaches into it. */
-const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts', 'services/mail/test/bin.test.ts', 'services/doors/test/doors.test.ts']);
+/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, two ask it for its mailbox and its Trash, one asks it for its page from its own door, and one opens its queue on a device after ours has. No other test here reaches into it. */
+const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts', 'services/mail/test/bin.test.ts', 'services/doors/test/doors.test.ts', 'app/test/left-letters.test.ts']);
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
 const IMPORT = /(?:^|[;\n])\s*(import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"\n]+)['"]|(\bimport)(\s*)\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 
