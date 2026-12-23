@@ -72,7 +72,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 Staging has no first generation, so this is against the stand-in and its invented people. Astra waits for Fitness, so move Maya’s Fitness first. `MOVES` in `services/live/wrangler.jsonc`, under `next`, has to name `astra:all` or `astra:ask`.
 
 ```sh
-node tools/practice.mjs astra --env next          # a garage, a road and four times for Maya; nothing to speak of for Tom; a garage nobody can read for Ada
+node tools/practice.mjs astra --env next          # a garage, a road and four times for Maya; one time for Tom; a garage nobody can read for Ada
 node tools/practice.mjs astra page --env next     # prints what a device keeps for itself: paste it in a page, as Maya, before moving
 ```
 

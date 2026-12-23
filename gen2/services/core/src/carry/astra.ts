@@ -49,8 +49,11 @@ const lay = (c: C, ref: string, r: Row) => c.env.DB.prepare(`INSERT INTO carried
   ON CONFLICT (account, area, ref, part) DO UPDATE SET there = excluded.there, key = excluded.key, size = excluded.size, sha = excluded.sha, raw = excluded.raw, state = excluded.state, error = excluded.error, tries = excluded.tries, at = excluded.at`).bind(c.actor.account, ref, r.kind, r.there ?? 0, r.key ?? null, r.size ?? 0, r.sha ?? null, r.raw ?? '{}', r.state, r.error ?? null, r.tries ?? 0, +c.now);
 const drop = (c: C, ref: string) => c.env.DB.prepare("DELETE FROM carried WHERE account = ?1 AND area = 'astra' AND ref = ?2").bind(c.actor.account, ref);
 const rowsOf = async (c: C) => new Map((await c.env.DB.prepare("SELECT * FROM carried WHERE account = ?1 AND area = 'astra' ORDER BY ref").bind(c.actor.account).all<Carried>()).results.map((r) => [r.ref, r]));
-/** Couldn't be read. It keeps count, and nothing had before is thrown away: it's only not gone by. */
-const unread = (c: C, ref: string, kind: string, was: Carried | undefined, counts: boolean) => lay(c, ref, { ...was ?? {}, kind, state: c.body.without ? 'left' : 'stuck', error: 'couldn’t be read there', tries: (was?.tries ?? 0) + (counts ? 1 : 0) }).run();
+/** Couldn't be read. It keeps count, and nothing had before is thrown away: it's only not gone by. (Once it's here, what came already is as it was, and is looked at again another day) */
+async function unread(c: C, ref: string, kind: string, was: Carried | undefined, counts: boolean): Promise<void> {
+  if (was?.state === 'here' && (await crossingOf(c.env.DB, c.actor.account, AREA))?.state === 'on') return;
+  await lay(c, ref, { ...was ?? {}, kind, state: c.body.without ? 'left' : 'stuck', error: 'couldn’t be read there', tries: (was?.tries ?? 0) + (counts ? 1 : 0) }).run();
+}
 
 async function garage(c: C, was: Carried | undefined, counts: boolean): Promise<void> {
   try {
@@ -100,7 +103,7 @@ async function times(c: C, x: Crossing, rows: Map<string, Carried>): Promise<num
   const first = COURSES.filter((k) => !asked.has(k)), again = !first.length, todo = again ? [...rows.values()].filter((r) => r.kind === 'time' && r.state === 'stuck').map((r) => r.ref.slice(5)) : first;
   while (todo.length && asks < ASKS && pace.n < LATELY && Date.now() - from < LONG) {
     const two = todo.splice(0, 2), did = await Promise.all(two.map((k) => time(c, k, rows.get(`time:${k}`), mine, again, asking)));
-    for (const k of two) asked.add(k); if (did.includes(false)) { for (const k of COURSES) asked.add(k); todo.length = 0; await db.prepare("DELETE FROM carried WHERE account = ?1 AND area = 'astra' AND kind = 'time'").bind(me).run(); } await note();
+    for (const k of two) asked.add(k); if (did.includes(false)) { for (const k of COURSES) asked.add(k); todo.length = 0; /* (what had come before they left stays, and so does what they've taken away) */ if (x.state !== 'on') await db.prepare("DELETE FROM carried WHERE account = ?1 AND area = 'astra' AND kind = 'time'").bind(me).run(); } await note();
   }
   return COURSES.every((k) => asked.has(k)) ? null : pace.n < LATELY ? 0 : Math.max(1, Math.ceil((pace.last + MINUTE - at()) / 1000));
 }
@@ -137,7 +140,9 @@ async function put(c: C, x: Crossing, rows: Map<string, Carried>, first: boolean
   let faster = 0, away = 0; const mine = [...rows.values()].filter((t) => t.kind === 'time' && said(t.ref));
   for (const t of mine) {
     const course = t.ref.slice(5), had = ours.times.get(course), { listed, ghost } = JSON.parse(t.raw) as { listed: Listed; ghost: { trace: [number, number][] } }, seconds = t.there / 10;
-    if (had === undefined && t.here !== null && t.here <= t.there) { away++; continue; } if (had !== undefined && had < seconds) { faster++; continue; }
+    if (had === undefined && t.here !== null && t.here <= t.there) { away++; continue; }
+    // (it's written down as dealt with, so that if they take theirs away the slower one doesn't come in its place)
+    if (had !== undefined && had < seconds) { faster++; run("UPDATE carried SET state = 'here', here = min(coalesce(here, there), there) WHERE account = ?1 AND area = 'astra' AND ref = ?2", me, t.ref); continue; }
     // (nobody rides here among people they don't know, so one that anyone could see is theirs alone until they say)
     run("INSERT INTO astra_times (account, course, seconds, trace, scope, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account, course) DO UPDATE SET seconds = excluded.seconds, trace = excluded.trace, made = excluded.made WHERE excluded.seconds < astra_times.seconds", me, course, seconds, JSON.stringify(ghost.trace), listed.scope === 'friends' ? 'friends' : 'me', Math.round(listed.made));
     run("UPDATE carried SET state = 'here', here = ?3 WHERE account = ?1 AND area = 'astra' AND ref = ?2", me, t.ref, t.there);
@@ -185,7 +190,8 @@ async function back(c: C): Promise<Answer> {
   if (x.state === 'on' && c.env.GEN1 && c.actor.gen1) {
     await sendOn(c); const owed = await db.prepare("SELECT 1 FROM crossings x JOIN astra_kept k ON k.account = x.account AND k.what = 'garage' WHERE x.account = ?1 AND x.area = 'astra' AND k.version <> coalesce(json_extract(x.kept, '$.garage.version'), 0)").bind(me).first();
     // (it stays owed, and goes when they come again, if the older InFlite won't have it for a few minutes on end)
-    if (owed && x.tries < TRIES) { await crossed(db, me, AREA, { tries: x.tries + 1 }).run(); return answer(x, new Map(), later(x.tries + 1, 15, HOUR)); }
+    // (looks that failed before this are counted in the same place, and say why: those aren't tries at this)
+    const tries = x.error ? 0 : x.tries; if (owed && tries < TRIES) { await crossed(db, me, AREA, { tries: tries + 1, error: null }).run(); return answer(x, new Map(), later(tries + 1, 15, HOUR)); }
   }
   const beside = await db.prepare("SELECT key FROM carried WHERE account = ?1 AND area = 'astra' AND ref = 'road'").bind(me).first<{ key: string | null }>();
   await db.batch([db.prepare("UPDATE crossings SET state = 'back', switched = NULL, tries = 0, error = NULL, counted = NULL, kept = json_patch(kept, '{\"so\":null}') WHERE account = ?1 AND area = 'astra'").bind(me), db.prepare("UPDATE carried SET key = NULL WHERE account = ?1 AND area = 'astra' AND ref = 'road'").bind(me)]);
