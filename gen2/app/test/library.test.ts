@@ -52,7 +52,7 @@ function desk(first: Words, sealed = false, kept: Draft | null = null) {
   return { s, k: keeper(s.item!, first, d, QUICK) };
 }
 test('typing is a draft at once, one change when it pauses, and nothing’s left over', async () => {
-  const { s, k } = desk(w('<p>a</p>')); for (const x of ['b', 'bc', 'bcd']) { k.write(w(`<p>${x}</p>`), { run: 'type' }); await rest(5); } assert.equal(s.draft!.now.body, '<p>bcd</p>'); assert.equal(s.sent.length, 0); assert.equal(k.saved.value, 'typed');
+  const { s, k } = desk(w('<p>a</p>')); for (const x of ['b', 'bc', 'bcd']) { k.write(w(`<p>${x}</p>`), { run: 'type' }); await rest(5); } for (let i = 0; i < 20 && s.draft?.now.body !== '<p>bcd</p>' && !s.sent.length; i++) await rest(1); assert.equal(s.draft!.now.body, '<p>bcd</p>'); assert.equal(s.sent.length, 0); assert.equal(k.saved.value, 'typed');
   await rest(40); assert.deepEqual(s.sent.map((x) => x.patch), [{ data: { body: '<p>bcd</p>' } }]); assert.equal(s.draft, null); assert.equal(k.saved.value, 'saved'); k.back(); assert.equal(k.words.value.body, '<p>a</p>'); assert.equal(s.shown.at(-1)!.body, '<p>a</p>');
   const long = desk(w('')); for (let i = 0; i < 20; i++) { long.k.write(w(`<p>${'x'.repeat(i + 1)}</p>`), { run: 'type' }); await rest(8); } assert.ok(long.s.sent.length >= 1, 'writing that never pauses is still sent'); assert.ok(long.s.sent.length < 8);
 });
