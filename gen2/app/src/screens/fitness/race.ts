@@ -202,5 +202,3 @@ export function turnedOn(splits: readonly { endM: number; delta: number | null }
 }
 /** The best of the others on the same course that have a time. */
 export const bestBefore = (r: Race, all: readonly Race[]): Race | null => !r.route ? null : all.filter((x) => x.id !== r.id && x.route === r.route && x.result && x.day < r.day).sort((a, b) => a.result!.seconds - b.result!.seconds)[0] ?? null;
-/** Where what was done is looked for: on its day, and no other. */
-export const aroundIt = (day: string) => ({ from: day, to: addDays(day, 1) });

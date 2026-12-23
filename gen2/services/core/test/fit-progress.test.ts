@@ -33,6 +33,10 @@ test('what it says: fitter, and then too much', async () => {
   const s = await stage(); await number(s, 'ftp', -80, 200); await s.list('garmin', Array.from({ length: 70 }, (_, i) => ridden(-i - 1, 25000, 3600, { power: 140 }))); const [first] = (await progress(s)).says; assert.equal(first!.title, 'You’re getting fitter'); assert.match(first!.body, /^Up \d+ in four weeks, at a pace you can keep\.$/);
   await s.list('garmin', Array.from({ length: 6 }, (_, i) => says(`big${i}`, at(-i - 1, 13), { secs: 4 * 3600, data: { power: 180, distance: 120000 } }))); const p = await progress(s); assert.equal(p.says[0]!.tone, 'bad'); assert.ok(p.says.length <= 4); assert.ok(!p.says.some((x) => /at a pace you can keep/.test(x.body)));
 });
+test('nothing’s said of eight weeks ago until their rides go back nearly that far', async () => {
+  const better = async (over: number) => { const s = await stage(); await number(s, 'ftp', -80, 280); for (const i of [0, 1, 2, 3, 4, 5]) await s.send(ada, asFit({ start: at(Math.round((i / 5 - 1) * over)), watts: 180 + i * 4, beats: 140 })); const p = await progress(s, { sport: 'ride' }); assert.equal(p.efficiency.length, 6); return p.says.filter((x) => /eight weeks ago/.test(x.body)).map((x) => x.title); };
+  assert.deepEqual(await better(30), []); assert.deepEqual(await better(48), []); assert.deepEqual(await better(60), ['You’re riding more efficiently']);
+});
 test('a key has progress without what only Strava knows of', async () => {
   const s = await stage(); await s.list('strava', [ridden(-2, 50000)]); await s.list('garmin', [ridden(-4, 20000)]); const sum = async (who: Actor) => (await progress(s, {}, who)).weeks.reduce((n, w) => n + w.distance, 0); assert.equal(await sum(ada), 70000); assert.equal(await sum(key('rides:read')), 20000); await assert.rejects(progress(s, {}, key('items:read')), /not_allowed/);
 });

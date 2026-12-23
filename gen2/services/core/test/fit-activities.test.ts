@@ -7,6 +7,10 @@ const live = background(ada, 'connector'), ID = rideId(T0); type S = Awaited<Ret
 const bytes = async (s: S, n: 'fitness.streams' | 'fitness.file' | 'fitness.out', id: string, query: object = {}, who: Actor = ada) => { const r = await s.core.raw(who, n, { params: { id }, query }); return { r, b: new Uint8Array(await r.arrayBuffer()) }; };
 
 /* ---- a device's own ---- */
+test('one recorded here isn’t said to be recorded with InFlite’s own name, and a real device still is', async () => {
+  const s = await stage(); await s.send(ada, asFit({ start: T0, watts: 200 }), { id: ID, by: 'recorder' }); assert.deepEqual(await s.rows('SELECT device FROM fit_activities'), [{ device: 'Fitness' }], 'as its file has it'); const a = await s.one(ID); assert.deepEqual([a.from, a.device], [['Recorded here'], undefined]);
+  await s.run("UPDATE fit_activities SET device = 'Garmin Edge 840'"); assert.equal((await s.one(ID)).device, 'Garmin Edge 840');
+});
 test('sent five times by its own id it’s one ride, and what’s kept is said the same each time', async () => {
   const s = await stage(), f = asFit({ start: T0, watts: 200 }), want = { id: ID, size: f.length, sha256: await sha(f) }; for (let i = 0; i < 5; i++) { const r = await s.send(ada, f, { id: ID, by: 'recorder', title: 'After work' }); assert.deepEqual(r.kept, want); assert.deepEqual(i ? r.already : r.added, [ID]); }
   assert.equal((await s.alive()).length, 1); assert.deepEqual((await s.rows<{ ref: string }>('SELECT ref FROM fit_sources')).map((r) => r.ref), [`i${T0}`]); const a = await s.one(ID); assert.equal(a.title, 'After work'); assert.deepEqual(a.from, ['Recorded here']); assert.equal((await s.rows('SELECT id FROM journal')).length, 1); assert.deepEqual(await s.loose(), { unnamed: [], missing: [], rows: 0 });

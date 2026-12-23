@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Button, Card, Detail, Empty, Label, Row, Rows, Scale, Stack, Text, Waiting, say } from '@inflite/ui';
 import type { FitActivity } from '@inflite/contract';
 import { call, online, useRoute } from '../../data.ts'; import { useTitle, type ScreenProps } from '../../router.ts';
-import { putBack } from '../../parts/acts.tsx'; import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection } from '../../parts/state.tsx'; import { addDays, dayName } from '../../parts/words.ts';
+import { putBack } from '../../parts/acts.tsx'; import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection } from '../../parts/state.tsx'; import { addDays, dayName } from '../../parts/words.ts';
 import { Missing, felt, removedHere, withOwn } from './activity.tsx'; import { again, ownOf, useOne, useSettings } from './asked.ts'; import { cameSaid, effortsOf, hrefTo, moveOf } from './done.ts'; import { Measured, useThrough } from './through.tsx';
 
 export default function Review({ params }: ScreenProps) {
@@ -24,6 +24,6 @@ function Feel({ of: a }: { of: FitActivity }) {
   const { today } = useNow(), feel = useLatest(async (n: number) => { await felt(a, n); await again(); }), effort = feel.shown ?? (a.effort || a.session?.went?.effort || null), fresh = a.day >= addDays(today, -1), plan = useRoute('plan.get', fresh && effort ? { query: { from: a.day, to: addDays(a.day, 14) } } : null), days = useSettings().data?.settings.days, doing = useDoing(), [left, leave] = useState(false);
   const move = effort && plan.data && days && !left ? moveOf(a, effort, plan.data, days, today) : null;
   const go = async () => { if (!move) return; const r = await doing.run(() => call('session.change', { params: { id: move.session.id }, body: { version: move.session.version, day: move.to } })); if (r.ok) { say(`${move.session.workout.name} is on ${dayName(move.to, today)} now`, () => { void putBack(r.got.journal).then(again); }); void again(); void plan.refresh(); } };
-  return <Stack gap={3}>{online.value ? <Scale label="How did it feel?" value={effort} onChange={feel.put} ends={['Very easy', 'Everything']} /> : <NeedsConnection>Saying how it felt needs a connection.</NeedsConnection>}<Trouble of={feel.error ?? doing.error} />
+  return <Stack gap={3}>{online.value ? <Scale label="How did it feel?" value={effort} onChange={feel.put} ends={FELT_ENDS} /> : <NeedsConnection>Saying how it felt needs a connection.</NeedsConnection>}<Trouble of={feel.error ?? doing.error} />
     {move && <Card title={move.said} actions={<><Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { void go(); }}>Move it</Button><Button onClick={() => leave(true)}>Leave it</Button></>}>That was hard, and it’s planned for {dayName(move.session.day, today).toLowerCase() === 'tomorrow' ? 'tomorrow' : dayName(move.session.day, today)}. A day or two easier first will do more good.</Card>}</Stack>;
 }

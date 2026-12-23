@@ -228,21 +228,9 @@ export function afterTwoHours(a: Pick<FitActivity, 'sums' | 'day' | 'title'> | n
 }
 
 /* ---- a goal ---- */
-export type Aim = 'ftp' | 'kilo';
-/** "270 W by 1 June" */
-export const goalSaid = (g: Pick<Goal, 'kind' | 'value' | 'by'>, today: string) => `${g.kind === 'kilo' ? `${g.value} W/kg` : `${whole(g.value)} W`}${g.by ? ` by ${dateName(g.by, today)}` : ''}`;
 /** `seen`: what their training says of them now, which may be there before the number they've written down is. */
 export function goalOf(g: Goal, today: string, seen: { ftp?: number; weight?: number } = {}): string {
   if (g.reached) return `You got there on ${dateName(g.reached, today)}.`; if (g.by && g.by < today) return 'That day has gone. Choose another, or let it go.'; if (!g.now) return g.say; const { ftp = 0, weight = 0 } = seen, has = g.kind === 'ftp' ? ftp : weight && Math.round(ftp / weight * 100) / 100;
   if (has >= g.value) return `${g.say} Your rides say ${whole(ftp)} W already: use that, and you’re there.`; if (!g.expect) return `${g.say} There’s no saying when just yet.`;
   return `At this rate, ${monthPart(g.expect, today)}${!g.by ? '' : g.expect <= g.by ? ': in good time' : ': later than you’d like'}.`;
-}
-/** As far off as InFlite takes a goal's day: ten years. */
-const tooFar = (by: string, today: string) => by > addDays(today, 3653);
-/** What sets one again that was let go. A day that can't be set any more isn't, so it comes back without. */
-export const backAgain = (g: Pick<Goal, 'kind' | 'value' | 'by'>, today: string) => ({ kind: g.kind, value: g.value, ...(g.by && g.by >= today && !tooFar(g.by, today) ? { by: g.by } : {}) });
-/** What's wrong with it, before it's asked for: InFlite's own words, so that they're the same with no connection. */
-export function goalWrong(kind: Aim, value: string, by: string, today: string): { field: 'value' | 'by'; say: string } | null {
-  const n = Number(value.trim().replace(',', '.')); if (!value.trim() || !Number.isFinite(n)) return { field: 'value', say: kind === 'ftp' ? 'Say how many watts.' : 'Say how many watts a kilo.' }; if (kind === 'ftp' && (n < 50 || n > 600)) return { field: 'value', say: 'FTP is usually between 50 and 600 W.' }; if (kind === 'kilo' && (n < .5 || n > 10)) return { field: 'value', say: 'Watts a kilo are usually between 0.5 and 10.' };
-  return !by ? null : !isDay(by) ? { field: 'by', say: 'Choose a day, or leave it empty.' } : by < today ? { field: 'by', say: 'That day has gone. Choose one that’s still to come.' } : tooFar(by, today) ? { field: 'by', say: 'That’s more than ten years away. Choose a sooner day.' } : null;
 }

@@ -1,7 +1,7 @@
 // An activity shown to a space, on purpose and one at a time: never when it began, where, a heart rate, power or a file.
 // What others get is made when it's shared (packages/fit/src/shown.ts) and kept beside it, so nothing asked for here ever reads the activity
 // itself for them. Every question goes through visible(), and one in the Bin, or known only from Strava, is as good as gone.
-import { Refused, type Actor } from '@inflite/contract';
+import { Refused, type Actor, type FitActivity } from '@inflite/contract';
 import { shownOf, type Shown } from '@inflite/fit/shown.ts';
 import { cursorOf, iso, newId, readCursor, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
@@ -20,6 +20,8 @@ const SEEN = `fit_shares s JOIN items i ON i.id = s.item JOIN members m ON m.spa
 interface Share { item: string; space: string; account: string; name: string; words: string; shown: string; at: number; comments: number }
 interface Done { item: string; space: string; title: string; sport: Shown['sport']; day: string; seconds: number; metres: number | null; climb: number | null; indoor: number; line: string | null; version: number; updated: number }
 const DONE = 'i.title, i.version, a.item, a.sport, a.day, a.seconds, a.metres, a.climb, a.indoor, a.line, a.updated';
+/** Whether its outline was asked for: `shape` is in what's kept whenever it was, null if there was none then, so one drawn since is shown and one never asked for isn't. */
+const wanted = (kept: string) => 'shape' in (JSON.parse(kept) as Shown);
 const shown = (d: Done, shape: boolean) => shownOf({ title: d.title, sport: d.sport, day: d.day, minutes: d.seconds / 60, distance: d.metres, climb: d.climb, indoor: !!d.indoor, line: d.line }, shape);
 
 /** Everyone this person has blocked in Chat or been blocked by: the two see nothing of each other here. */
@@ -36,7 +38,7 @@ async function kudosOf(db: D1Database, me: string, hid: string, of: { item: stri
 }
 async function wordsOf(db: D1Database, me: string, hid: string, s: Share) {
   const { results } = await db.prepare(`SELECT w.id, w.account, m.name, w.text, w.at FROM fit_words w JOIN members m ON m.space = w.space AND m.account = w.account WHERE w.item = ?1 AND w.space = ?2 AND w.account NOT ${IN(3)} ORDER BY w.at, w.id`).bind(s.item, s.space, hid).all<{ id: string; account: string; name: string; text: string; at: number }>();
-  return { words: results.map((w) => ({ id: w.id, who: w.name, mine: w.account === me, text: w.text, at: iso(w.at) })) };
+  return { words: results.map((w) => ({ id: w.id, account: w.account, who: w.name, mine: w.account === me, text: w.text, at: iso(w.at) })) };
 }
 /** What someone typed, less what can't be kept or shown. */
 const plain = (s: string) => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]|\p{Cs}/gu, '').trim();
@@ -53,15 +55,14 @@ const put = (db: D1Database, d: Done, me: string, words: string, s: Shown, now: 
 const stopped = (me: string, item: string, space: string) => `unshared:${me}:${item}:${space}`;
 
 /** Where an activity is shared, for the page of whoever's it is. */
-export async function sharesOf(db: D1Database, me: string, item: string): Promise<{ space: string; name: string; kudos: number; words: number }[]> {
+export async function sharesOf(db: D1Database, me: string, item: string): Promise<FitActivity['shares']> {
   const n = (t: string) => `(SELECT count(*) FROM ${t} x WHERE x.item = s.item AND x.space = s.space AND x.account NOT ${IN(3)})`;
-  return (await db.prepare(`SELECT s.space, p.name, ${n('fit_kudos')} AS kudos, ${n('fit_words')} AS words FROM fit_shares s JOIN spaces p ON p.id = s.space WHERE s.item = ?1 AND s.account = ?2 ORDER BY s.at, s.space`).bind(item, me, await apart(db, me)).all<{ space: string; name: string; kudos: number; words: number }>()).results;
+  return (await db.prepare(`SELECT s.space, p.name, ${n('fit_kudos')} AS kudos, ${n('fit_words')} AS words, s.words AS said, s.shown FROM fit_shares s JOIN spaces p ON p.id = s.space WHERE s.item = ?1 AND s.account = ?2 ORDER BY s.at, s.space`).bind(item, me, await apart(db, me)).all<Omit<FitActivity['shares'][number], 'drawn'> & { shown: string }>()).results.map(({ shown, ...s }) => ({ ...s, drawn: wanted(shown) }));
 }
 /** Brings what spaces see of these into step with what each is now, and tells everyone there, who may have to drop one that's gone to the Bin or show one that's back. */
 export async function reshown(c: Ctx, ids: string[]): Promise<void> {
   if (!ids.length) return; const db = c.env.DB, { results } = await db.prepare(`SELECT ${DONE}, s.space, s.shown FROM fit_shares s JOIN fit_activities a ON a.item = s.item JOIN items i ON i.id = s.item WHERE s.item ${IN(1)}`).bind(JSON.stringify(ids)).all<Done & { shown: string }>();
-  // (`shape` is in what's kept whenever it was asked for, null if there was none then, so one drawn since is shown and one never asked for isn't)
-  const less = results.flatMap((d) => { const s = JSON.stringify(shown(d, 'shape' in (JSON.parse(d.shown) as Shown))); return s === d.shown ? [] : [db.prepare('UPDATE fit_shares SET shown = ?3, day = ?4 WHERE item = ?1 AND space = ?2 AND EXISTS (SELECT 1 FROM items WHERE id = ?1 AND version = ?5) AND EXISTS (SELECT 1 FROM fit_activities WHERE item = ?1 AND updated = ?6)').bind(d.item, d.space, s, d.day, d.version, d.updated)]; });
+  const less = results.flatMap((d) => { const s = JSON.stringify(shown(d, wanted(d.shown))); return s === d.shown ? [] : [db.prepare('UPDATE fit_shares SET shown = ?3, day = ?4 WHERE item = ?1 AND space = ?2 AND EXISTS (SELECT 1 FROM items WHERE id = ?1 AND version = ?5) AND EXISTS (SELECT 1 FROM fit_activities WHERE item = ?1 AND updated = ?6)').bind(d.item, d.space, s, d.day, d.version, d.updated)]; });
   if (less.length) await together(db, less); for (const space of new Set(results.map((d) => d.space))) c.touch(space, 'fitness');
 }
 /** Two records turn out to be one ride: what was shared of `from`, and all that was said of it, is `to`'s now. For the batch that joins them, before `from` goes; reshown() then brings what's seen into step. */
@@ -82,9 +83,10 @@ export const shareViews: Mine = {
   async 'share.set'(c) {
     const db = c.env.DB, me = c.mine, { id, space } = c.params; if (space === 'me' || space === me) throw new Refused('cannot', 'Your own space is only ever yours. Choose one you share.');
     for (let turn = 0; turn < 4; turn++) {
-      await visible(db, c.actor, space); const d = await db.prepare(`SELECT ${DONE}, ?3 AS space, ${alone('i.id')} AS alone FROM items i LEFT JOIN fit_activities a ON a.item = i.id WHERE i.id = ?1 AND i.type = 'activity' AND i.deleted IS NULL AND coalesce(a.account, i.owner) = ?2`).bind(id, me, space).first<Done & { alone: number }>();
+      await visible(db, c.actor, space); const d = await db.prepare(`SELECT ${DONE}, ?3 AS space, ${alone('i.id')} AS alone, s.words, s.shown FROM items i LEFT JOIN fit_activities a ON a.item = i.id LEFT JOIN fit_shares s ON s.item = i.id AND s.space = ?3 WHERE i.id = ?1 AND i.type = 'activity' AND i.deleted IS NULL AND coalesce(a.account, i.owner) = ?2`).bind(id, me, space).first<Done & { alone: number; words: string | null; shown: string | null }>();
       if (!d) throw new Refused('not_found', GONE); if (!d.item) throw new Refused('cannot', 'This can be shared once it’s done.'); if (d.alone) throw new Refused('cannot', STRAVA);
-      if (await put(db, d, me, plain(c.body.words), shown(d, c.body.shape), c.now.getTime(), 'UPDATE SET words = excluded.words, shown = excluded.shown, day = excluded.day').first()) { c.touch(space, 'fitness'); return whole(c); }
+      // (shared again to bring it up to date, whatever isn't said this time stays as it was)
+      if (await put(db, d, me, c.body.words === undefined ? d.words ?? '' : plain(c.body.words), shown(d, c.body.shape ?? (!!d.shown && wanted(d.shown))), c.now.getTime(), 'UPDATE SET words = excluded.words, shown = excluded.shown, day = excluded.day').first()) { c.touch(space, 'fitness'); return whole(c); }
     }
     throw new Refused('busy');
   },

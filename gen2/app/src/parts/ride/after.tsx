@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Card, Choice, Field, Figure, Figures, Label, RidePage, RoundButton, Row, Rows, Scale, Select, Sheet, Stack, Text } from '@inflite/ui';
 import { back } from '../../router.ts';
-import { useDoing } from '../doing.tsx'; import { useNow } from '../now.ts'; import { cap, dayAt, dayName, height, timeAt } from '../words.ts';
+import { useDoing } from '../doing.tsx'; import { FELT_ENDS } from '../fit/workout.ts'; import { useNow } from '../now.ts'; import { cap, dayAt, dayName, height, timeAt } from '../words.ts';
 import type { Review, Said } from './finish.ts';
 import { recorder } from './here.ts';
 import type { Machine } from './machine.ts';
@@ -26,7 +26,7 @@ export function After({ of: review, onSave, onGone }: { of: Review; onSave: (sai
   const save = () => { void doing.run(async () => { keep(); gone.current = true; try { await onSave(latest.current); } catch (e) { gone.current = false; throw e; } }, 'save'); }, busy = !!doing.busy || !!away.busy;
   return <RidePage title={`Your ${one}`} detail={`${dayName(day, dayAt(zone, now))}, ${timeAt(zone, ride.started)}`} back={<RoundButton glyph="close" label="Leave it here for now" onClick={back} />}
     foot={<><Refused of={doing.error} /><Button kind="plain" disabled={busy} onClick={() => ask(true)}>Throw it away</Button><Button kind="go" disabled={busy} onClick={save}>{doing.busy === 'save' ? 'Saving' : 'Save'}</Button></>}
-    side={<><Field label="Name" value={name} onInput={did(setName)} maxLength={200} /><Scale label={FELT} value={effort} onChange={did((n: number) => setEffort(n))} ends={['Very easy', 'Everything you had']} />
+    side={<><Field label="Name" value={name} onInput={did(setName)} maxLength={200} /><Scale label={FELT} value={effort} onChange={did((n: number) => setEffort(n))} ends={FELT_ENDS} />
       {planned && <div><Label>{`Does this match ${planned.workout.name}?`}</Label><Choice label={`Does this match ${planned.workout.name}?`} value={match ? 'yes' : 'no'} onChange={did((x: 'yes' | 'no') => setMatch(x === 'yes'))} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} /></div>}
       {gear.length > 0 && <Select label={ride.sport === 'ride' ? 'Bike' : 'Shoes'} value={bike} onChange={did(setOn)} options={[...gear.map((g) => ({ value: g.id, label: g.name })), { value: NO, label: 'None of these' }]} />}<Field label="Notes" value={notes} onInput={did(setNotes)} rows={3} maxLength={4000} /></>}>
     {recorder.held.value > 0 && <CannotKeep one={one} said={said} onSent={onGone} />}{short && <Banner>That was very short. Keep it?</Banner>}

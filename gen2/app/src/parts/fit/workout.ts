@@ -34,8 +34,10 @@ export function farSaid(l: Length): string { const { metres: per, one, many } = 
 const paced = (secs: number, share: number, far = 1) => clock(secs / Math.max(.1, share) * far);
 /** What a share of threshold comes to: "238 W", "4:45 a km", or "95%" with no number to go by. */
 export const hardSaid = (sport: Workout['sport'], share: number, n: Used): string => sport === 'ride' && n.ftp ? `${Math.round(share * n.ftp)} W` : sport === 'run' && n.run ? `${paced(n.run, share, longWay().metres / 1000)} a ${longWay().one}` : sport === 'swim' && n.swim ? `${paced(n.swim, share)} for 100 m` : `${Math.round(share * 100)}%`;
+/** What 1 and 10 are, wherever it's asked how hard something felt: all of it goes into the one record. */
+export const FELT_ENDS: [string, string] = ['Very easy', 'Everything you had'];
 /** "1 h 8 min, load 72" */
-export const sizeOf = (is: Kept['is'], sport?: Workout['sport']) => [is.minutes > 0 && minutesSaid(is.minutes), is.load > 0 && sport !== 'strength' && `load ${is.load}`].filter(Boolean).join(', ');
+export const sizeOf = (is: Pick<Kept['is'], 'minutes' | 'load'> & Partial<Kept['is']>, sport?: string) => [is.minutes > 0 && minutesSaid(is.minutes), is.load > 0 && sport !== 'strength' && `load ${is.load}`].filter(Boolean).join(', ');
 
 /* ---- step by step ---- */
 const CUES = { warmup: 'Spin up gradually. Nothing hard yet.', cooldown: 'Ease right off and spin the legs out.', rest: 'Spin easy and let your breathing settle.' } as const, ZONE_CUES = ['Very easy: barely pressing on the pedals.', 'You could talk in full sentences.', 'Comfortably hard: steady pressure, breathing deep.', 'Hard but steady: a few words at a time.', 'As hard as you can hold for the whole effort.', 'Very hard and short: everything but a sprint.', 'All out, from a rolling start.'];

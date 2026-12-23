@@ -15,7 +15,8 @@ export default function WriteWorkout({ query }: ScreenProps) { const which = whi
 /** What it begins as: what they'd written before, or the one it's made from. */
 function Begin({ which, id, how }: { which: string; id: string | null; how: 'change' | 'copy' }) {
   const [had, set] = useState<WorkoutDraft | null | undefined>(undefined), of = useRoute('workouts.get', id ? { params: { id } } : null), all = useRoute('workouts.list', {}), w = of.data?.workout ?? all.data?.workouts.find((x) => x.id === id);
-  useEffect(() => { void kept.get(which).then((x) => set(keptWorkout(x, Date.now())), () => set(null)); }, [which]);
+  // (one that's too old to go on with goes, or signing out would warn of losing it)
+  useEffect(() => { void kept.get(which).then((x) => { const d = keptWorkout(x, Date.now()); set(d); if (x && !d) void kept.set(which, undefined); }, () => set(null)); }, [which]);
   if (had === undefined) return <Waiting lines={5} label="Opening it" />; if (had) return <Write which={which} first={had} again={!which.endsWith('file')} />; if (!id) return <Write which={which} first={blank(Date.now())} />;
   if (w) return how === 'change' && !w.mine ? <Gone what="That workout" href="/fitness/workouts" back="See the workouts" /> : <Write which={which} first={draftFrom(w, how, Date.now())} />;
   return of.error && !of.waiting ? of.error.code === 'not_found' ? <Gone what="That workout" href="/fitness/workouts" back="See the workouts" /> : <Failed error={of.error} what="This workout" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={5} label="Opening it" />;
