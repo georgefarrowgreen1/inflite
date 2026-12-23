@@ -1,7 +1,7 @@
 // What goes round a map: where it will be, the panel beside it, and asking for one. The map itself is ../map/.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Button } from '../base.tsx';
+import { Button, Line, Text } from '../base.tsx';
 import { useNarrow } from '../patterns.tsx';
 
 type Height = 'least' | 'half' | 'all';
@@ -29,11 +29,18 @@ export function MapPanel({ label, map, children, height, onHeight }: { label: st
 }
 
 type Size = 'row' | 'card' | 'fill';
+/** Gives the keys to what's come in place of what was pressed, unless they've gone somewhere else since. */
+export const takeFocus = (el: HTMLElement | null | undefined) => { if (el && document.activeElement === document.body) el.focus({ preventScroll: true }); };
 /** Where a map will be, while what draws it isn't here. `onNear`: it's come near enough to the screen to be worth fetching. */
-export function MapPlace({ size, onNear, opening }: { size: Size; onNear?: () => void; /** it's on its way */ opening?: boolean }) {
-  const at = useRef<HTMLDivElement>(null), now = useRef(onNear); now.current = onNear;
+export function MapPlace({ size, onNear, opening, take }: { size: Size; onNear?: () => void; /** it's on its way */ opening?: boolean; /** what it's a map of, when it was asked for by a button that's gone: it has the keys until there's a map */ take?: string }) {
+  const at = useRef<HTMLDivElement>(null), now = useRef(onNear); now.current = onNear; useLayoutEffect(() => { if (take) takeFocus(at.current); }, []);
   useEffect(() => { if (!onNear || !at.current) return; const o = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) { o.disconnect(); now.current?.(); } }, { rootMargin: '300px' }); o.observe(at.current); return () => o.disconnect(); }, [!onNear]);
-  return <div class="i-map" data-size={size} data-is="coming" ref={at}>{opening && size !== 'row' && <span role="status" aria-label="Opening the map" class="i-sr" />}</div>;
+  return <div class="i-map" data-size={size} data-is="coming" ref={at} {...take ? { role: 'group', 'aria-label': take, tabIndex: -1 } : {}}>{opening && size !== 'row' && <span role="status" aria-label="Opening the map" class="i-sr" />}</div>;
 }
 /** For someone who'd rather be asked before a map's fetched: what's shown without one, and the way to it. */
 export const MapAsk = ({ children, onShow }: { children?: ComponentChildren; onShow: () => void }) => <div class="i-map-ask">{children}<Button glyph="pin" onClick={onShow}>Show the map</Button></div>;
+/** There should have been a map, and there isn't: what's shown without one, why, and another go at it. Without `onAgain`, nothing would help. `take`: the keys were on what it's in place of. */
+export function MapLost({ children, onAgain, take }: { children?: ComponentChildren; onAgain?: () => void; take?: boolean }) {
+  const at = useRef<HTMLDivElement>(null); useLayoutEffect(() => { if (take) takeFocus(at.current?.querySelector<HTMLElement>('.i-map-lost button')); }, []);
+  return <div class="i-map-ask" ref={at}>{children}<div class="i-map-lost"><Line><Text size={2} tone="mut">{onAgain ? 'The map couldn’t be opened.' : 'This device can’t draw maps.'}</Text>{onAgain && <Button kind="plain" onClick={onAgain}>Try again</Button>}</Line></div></div>;
+}

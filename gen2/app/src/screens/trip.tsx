@@ -1,6 +1,6 @@
 // A trip: its days, with what's booked and what's planned on each, and everything that goes with it, to look at together.
 import { useMemo, useState } from 'preact/hooks';
-import { Button, DayNote, Detail, Field, Fold, Glyph, Grid, Label, Line, Moment, RouteLine, Row, Rows, Select, Sheet, Stack, Switch, Text, Waiting, Written, say, type GlyphName } from '@inflite/ui';
+import { Button, DayNote, Detail, Field, Fold, Glyph, Grid, Grow, Label, Line, Moment, RouteLine, Row, Rows, Select, Sheet, Stack, Switch, Text, Waiting, Written, say, type GlyphName } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { did, failed, items, newId, useItem, useRoute, type Change } from '../data.ts';
 import { AddSheet, type AddKind, type Draft } from '../parts/add.tsx';
@@ -77,10 +77,10 @@ function PartSheet({ trip, part, day, onClose }: { trip: Trip; part: Part | null
 /* ---- where it all is ---- */
 /** Its places and its routes, on one map. Nothing with a spot of its own, and there's none. */
 function Where({ trip, linked }: { trip: Trip; linked: Item[] }) {
-  const [open, set] = useState(false), points = linked.flatMap((x) => x.type === 'place' && !x.sealed ? [{ id: x.id, at: [x.data.lat, x.data.lon] as [number, number], kind: 'place' as const, label: x.title }] : []);
+  const [open, set] = useState(false), [picked, pick] = useState(''), on = linked.find((x) => x.id === picked), points = linked.flatMap((x) => x.type === 'place' && !x.sealed ? [{ id: x.id, at: [x.data.lat, x.data.lon] as [number, number], kind: 'place' as const, label: x.title, picked: x.id === picked }] : []);
   const kept = linked.flatMap((x) => x.type === 'document' && !x.sealed && x.data.kind === 'route' && x.data.line ? [x] : []), key = kept.map((x) => x.id + x.data.line).join(), lines = useMemo(() => kept.flatMap((x) => { const line = decode(x.data.line!); return line.length > 1 ? [{ id: x.id, line }] : []; }), [key]);
   if (!points.length && !lines.length) return null; const one = kept.find((x) => x.id === lines[0]?.id), box = one && drawn(lines[0]!.line), said = [points.length && count(points.length, 'place'), lines.length && count(lines.length, 'route')].filter(Boolean).join(' and ');
-  return <div><Label>On the map</Label><MapView label={`${trip.title}: ${said}`} lines={lines} points={points} view={{ is: 'fit' }} use={open ? 'open' : 'still'} onOpen={() => set(true)} size="card" onPoint={(id) => { const x = linked.find((l) => l.id === id); if (x) go(hrefOf(x)); }}
+  return <div><Label>On the map</Label><MapView label={`${trip.title}: ${said}`} lines={lines} points={points} view={{ is: 'fit' }} use={open ? 'open' : 'still'} onOpen={() => set(true)} size="card" onPoint={(id) => pick(id === picked ? '' : id)} onAway={() => pick('')} foot={open && on && <Line><Grow><Text strong live>{on.title}</Text></Grow><Button kind="plain" href={hrefOf(on)}>Open it</Button></Line>}
     instead={box ? <RouteLine {...box} label={lineSaid(lines[0]!.line, one.data.distance ?? 0, one.data.climb ?? 0)} /> : <Text tone="mut">{`${points.length > 4 ? count(points.length, 'place') : listOf(points.map((x) => x.label))}.`}</Text>} /></div>;
 }
 
