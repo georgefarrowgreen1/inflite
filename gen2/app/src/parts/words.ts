@@ -81,6 +81,8 @@ export function money(minor: number, currency: string, o: { sign?: boolean } = {
   const v = Math.abs(minor) / unitsOf(currency), way = !o.sign || !minor ? '' : minor < 0 ? '−' : '+';
   try { const digits = Math.log10(unitsOf(currency)); return way + new Intl.NumberFormat(LOCALE, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(v) ? 0 : digits, maximumFractionDigits: digits }).format(v); } catch { return `${way}${v.toFixed(2)} ${currency.slice(0, 3)}`; }
 }
+/** The same, with less than a pound in pence, as people say it: "29p", "£3.40". */
+export const coins = (minor: number, currency: string): string => currency === 'GBP' && minor && Math.abs(minor) < 100 ? `${Math.abs(minor)}p` : money(minor, currency);
 /** "3 KB", "1.2 MB" */
 export function sizeName(bytes: number): string { const u = ['bytes', 'KB', 'MB', 'GB']; let n = bytes, i = 0; while (n >= 1000 && i < 3) { n /= 1000; i++; } return !i ? count(n, 'byte') : `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)} ${u[i]}`; }
 /** "12°", "−3°" */

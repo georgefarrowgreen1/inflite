@@ -58,8 +58,8 @@ test('a tax year counts what was paid in it, inside and outside, and never what�
   assert.deepEqual(taxYear(2026), core.taxYear(2026));
 });
 test('the allowance is said beside what was paid, and what’s over it is no more than a fact', () => {
-  assert.deepEqual(allowanceSaid(18000, 50000, '2026–27'), { said: '£180 of the £500 dividend allowance for 2026–27', more: '' }); assert.equal(allowanceSaid(62000, 50000, '2026–27').more, 'That’s £120 over it. There may be tax to pay on what’s over.'); assert.equal(allowanceSaid(50000, 50000, '2026–27').more, 'That’s all of it.');
-  assert.deepEqual(allowanceSaid(18000, null, '2027–28'), { said: '£180 outside an ISA or a pension', more: 'The dividend allowance for 2027–28 isn’t known here yet.' }); assert.equal(allowanceSaid(18000, 0, '2030–31').more, 'There was no dividend allowance in 2030–31.');
+  assert.deepEqual(allowanceSaid(18000, 50000, '2026–27'), { of: 'of the £500 dividend allowance for 2026–27', more: '' }); assert.equal(allowanceSaid(62000, 50000, '2026–27').more, 'That’s £120 over it. There may be tax to pay on what’s over.'); assert.equal(allowanceSaid(50000, 50000, '2026–27').more, 'That’s all of it.');
+  assert.deepEqual(allowanceSaid(18000, null, '2027–28'), { of: 'outside an ISA or a pension in 2027–28', more: 'The dividend allowance for 2027–28 isn’t known here yet.' }); assert.equal(allowanceSaid(18000, 0, '2030–31').more, 'There was no dividend allowance in 2030–31.');
   // (there wasn't one at all before April 2016, which isn't the same as not knowing it)
   assert.equal(allowanceSaid(18000, null, '2015–16').more, 'There was no dividend allowance before April 2016.');
 });
@@ -82,13 +82,13 @@ test('looking ahead starts from what’s theirs, as it’s priced, and what that
   assert.deepEqual(startOf(m([holding('itm_rr', 1000000), { ...holding('itm_g', 900000), name: 'Green energy fund' }]), { payers, left: ['Green energy fund'] }, ME), { worth: 1000000, yield: 4, year: 40000 });
   assert.deepEqual([growing({ growth: null }, 3.1), growing({ growth: -2 }, 3.1), growing({ growth: null }, null), growing({ growth: 0 }, 3.1)], [3.1, -2, 0, 0]);
 });
-test('when a goal’s reached is said as arithmetic', () => { assert.equal(reachSaid(10000, 11), 'On these sums, £100 a month comes in about 11 years.'); assert.equal(reachSaid(10000, 1), 'On these sums, £100 a month comes in about a year.'); assert.equal(reachSaid(10000, 0), 'What you hold pays £100 a month already.'); assert.equal(reachSaid(10000, null), 'These sums don’t reach it.'); });
+test('when a goal’s reached is said as arithmetic', () => { assert.deepEqual(reachSaid(10000, 11), ['About 11 years', 'until £100 a month, on these sums']); assert.equal(reachSaid(10000, 1)[0], 'About a year'); assert.deepEqual(reachSaid(10000, 0), ['Already there', 'what you hold pays £100 a month']); assert.deepEqual(reachSaid(10000, null), ['Not reached', '£100 a month, on these sums']); });
 
 test('ISA payments are counted a tax year at a time, by whose they are, as core counts them', () => {
   const isa = (day: string, amount: number, category?: string, more: object = {}) => cash('Paid into your ISA', amount, { kind: 'isa', category }, { allDay: day, ...more }), kept = [isa('2026-04-06', 1000000, 'cash'), isa('2026-12-01', 350000, 'shares'), isa('2026-05-01', 10000), isa('2026-04-05', 200000, 'cash'), isa('2023-05-01', 5000, 'cash'), isa('2026-06-01', 99900, 'cash', { owner: 'acc_tom' }), cash('Savings', 5, {})];
   const [now, last, old] = isaYears(kept, ME, T); assert.deepEqual([now!.name, now!.paid, now!.cash, now!.shares, now!.unsaid, now!.all.map((i) => i.allDay)], ['2026–27', 1360000, 1000000, 350000, 10000, ['2026-12-01', '2026-05-01', '2026-04-06']]); assert.deepEqual([last!.name, last!.paid, old!.name, isaYears(kept, ME, T).length], ['2025–26', 200000, '2023–24', 3]);
   const is = isaOf(kept, ME, T)!; assert.deepEqual([is.name, is.from, is.to, is.paid, is.cash, is.shares], [now!.name, now!.from, now!.to, now!.paid, now!.cash, now!.shares]); assert.deepEqual(isaYears([], ME, T).map((y) => [y.name, y.paid, y.all.length]), [['2026–27', 0, 0]]);
-  assert.equal(isaLeft(1360000, 2000000, '2027-04-05', T), '£6,400 left until 5 April.'); assert.equal(isaLeft(2000000, 2000000, '2027-04-05', T), 'That’s all of this tax year’s allowance. The next starts on 6 April.'); assert.equal(isaLeft(2100000, 2000000, '2027-04-05', T), 'That’s £1,000 more than the allowance. Check with your providers what to do.'); assert.equal(isaLeft(1360000, null, '2027-04-05', T), 'This year’s allowance isn’t known here yet.');
+  assert.deepEqual(isaLeft(1360000, 2000000, '2027-04-05', T), { figure: '£6,400', of: 'left to pay in until 5 April' }); assert.deepEqual(isaLeft(2000000, 2000000, '2027-04-05', T), { figure: 'All of it', of: 'this tax year’s allowance is used', more: 'The next starts on 6 April.' }); assert.deepEqual(isaLeft(2100000, 2000000, '2027-04-05', T), { figure: '£1,000', of: 'more than the allowance', more: 'Check with your providers what to do.' }); assert.deepEqual(isaLeft(1360000, null, '2027-04-05', T), { figure: '£13,600', of: 'paid in so far', more: 'This year’s allowance isn’t known here yet.' });
   assert.deepEqual([isaKind(kept[0]!), isaKind(kept[1]!), isaKind(kept[2]!)], ['Cash ISA', 'Stocks and shares ISA', 'Paid into your ISA']);
 });
 

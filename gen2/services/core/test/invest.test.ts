@@ -15,7 +15,7 @@ const add = (env: Env, who: Actor, item: NewItem, x?: object) => addAt(env, who,
 interface Sells { /** when that was its price, if it isn't now */ time?: number; price?: number | null; before?: number | null; currency?: string; name?: string; kind?: Kind; divs?: History['divs']; splits?: History['splits']; stale?: boolean }
 interface Made { prices: () => Prices; asked: string[] }
 /** Prices, made up. A symbol that isn't here isn't answering; null is no such thing. */
-function made(all: Record<string, Sells | null>, o: { per?: Record<string, number>; ratesStale?: boolean; spent?: boolean; /** kinds of question that don't come back in time */ late?: string[] } = {}): Made {
+function made(all: Record<string, Sells | null>, o: { /** what's kept of the month */ lately?: Record<string, number[]>; per?: Record<string, number>; ratesStale?: boolean; spent?: boolean; /** kinds of question that don't come back in time */ late?: string[] } = {}): Made {
   const asked: string[] = [], quote = (symbol: string, s: Sells): Quote => ({ symbol, name: s.name ?? symbol, kind: s.kind ?? 'share', currency: s.currency ?? 'GBP', where: 'London', zone: 'Europe/London', price: s.price === undefined ? 1 : s.price, before: s.before ?? null, time: s.time ?? NOW, day: { low: 1, high: 2 }, year: null, hours: { from: NOW - 36e5, to: NOW + 36e5 } });
   const kept = <T>(value: T, s?: Sells | null): Kept<T> => ({ value, at: NOW, stale: !!s?.stale }), chart = (symbol: string, s: Sells, range: Range): Chart => ({ ...quote(symbol, s), range, points: Array.from({ length: 40 }, (_, i) => ({ at: NOW - (39 - i) * 864e5, price: i === 39 ? s.price ?? 1 : s.before ?? s.price ?? 1 })) });
   const one = <T>(what: string, symbol: string, make: (s: Sells) => T): Kept<T | null> => { asked.push(`${what} ${symbol}`); if (!(symbol in all)) throw new Refused('source_down'); const s = all[symbol]; return s ? kept(make(s), s) : kept(null); };
@@ -24,6 +24,7 @@ function made(all: Record<string, Sells | null>, o: { per?: Record<string, numbe
     credit: 'Prices made up.', news: false, find: async () => kept([]), stories: async () => kept([]),
     chart: async (symbol, range, why) => { if (o.spent && why !== 'held') throw new Refused('slow_down', 'As many as a day has.'); return one(`${why} ${range}`, symbol, (s) => chart(symbol, s, range)); }, history: async (symbol) => one('history', symbol, history),
     quotes: async (symbols) => many('quote', symbols, quote), charts: async (symbols, range) => many(range, symbols, (s, x) => chart(s, x, range)), histories: async (symbols) => many('history', symbols, (_, s) => history(s)),
+    lately: async (symbols) => new Map(symbols.flatMap((s) => o.lately?.[s] ? [[s, o.lately[s]!] as const] : [])),
     rates: async () => ({ value: { on: '2026-12-22', per: o.per ?? { USD: .8, EUR: .85 } }, at: NOW, stale: !!o.ratesStale }),
   };
   return { prices: () => prices, asked };
@@ -39,6 +40,9 @@ test('Money says what investments are worth now, what changed today, what they c
   assert.deepEqual([v.value, v.change, v.cost, v.currency, v.rates, v.left, v.stale, v.credit], [141680, 1360, 72000, 'GBP', '2026-12-22', [], false, 'Prices made up. Exchange rates from the European Central Bank.']);
   assert.deepEqual(v.holdings.map((h) => [h.id, h.symbol, h.units, h.value, h.change, h.price, h.quoted, h.session, h.stale, h.back]), [[rr!.id, 'RR.L', 120, 109680, 1.56, 9.14, 'GBP', 'open', false, 1600], [apple!.id, 'AAPL', 2, 32000, -.99, 200, 'USD', 'open', false, null]], '80 × 0.05 and 120 × 0.10; nobody’s said when the other was bought');
   assert.deepEqual(a.watching.map((h) => [h.id, h.name, h.value, h.change, h.price, h.units]), [[tesco!.id, 'Tesco', null, 2.56, 4, 0]]); assert.deepEqual(a.kept.map((i) => i.title), ['Apple', 'Rolls-Royce', 'Tesco'], 'and what’s followed is there to be changed'); assert.ok(!m.asked.includes('history AAPL') && !m.asked.includes('history TSCO.L'), 'dividends are only asked for where they can be counted'); assert.equal(v.priced?.slice(0, 16), new Date(NOW).toISOString().slice(0, 16));
+});
+test('each that’s owned has its month beside it when that’s to hand, and says nothing of it when it isn’t', async () => {
+  const env = envWith(); await addAll(env, ada, [RR, share('Apple', { symbol: 'AAPL', units: 2, quoted: 'USD' })]); const v = (await core(env, made({ 'RR.L': { price: 9.14 }, AAPL: { price: 200, currency: 'USD' } }, { lately: { 'RR.L': [8.7, 9, 9.14] } })).ok(ada, 'money.get')).investments!; assert.deepEqual(v.holdings.map((h) => h.line), [[8.7, 9, 9.14], undefined]);
 });
 test('what has no price is named and left out; when nothing answers there are names, how many, and no total; bills are there all the same', async () => {
   const env = envWith(), all = [RR, share('Acme', { symbol: 'ACME', units: 3, each: 1, quoted: 'GBP' })]; await addAll(env, ada, [...all, { type: 'money', title: 'Gas', data: { kind: 'bill', amount: -4210, currency: 'GBP', due: D(3) } }]);

@@ -46,7 +46,7 @@ function Has({ all }: { all: All }) {
 function Another({ domain, had }: { domain: string; had: string[] }) {
   const [name, setName] = useState(''), [wrong, setWrong] = useState(''), doing = useDoing(), error = wrong || doing.error?.message, as = homeName(name, domain);
   const add = async () => { const bad = homeWrong(as, domain, had); setWrong(bad); if (bad) return; const r = await doing.run(() => call('mail.address.make', { body: { name: as } })); if (!r.ok) return; setName(''); say(`${r.got.address} is yours`); void again(); };
-  return <Stack gap={2}><Label>{`Another address at ${domain}`}</Label><Field label="Name" value={name} onInput={(v) => { setName(v); setWrong(''); doing.clear(); }} error={error} hint={as && !error ? `It’ll be ${as}@${domain}` : `What goes before @${domain}`} autoComplete="off" maxLength={320} onEnter={() => { void add(); }} /><Line><Button disabled={!!doing.busy || !online.value} onClick={() => { void add(); }}>{doing.busy ? 'Adding' : 'Add'}</Button></Line></Stack>;
+  return <Stack gap={2}><Label>{`Another address at ${domain}`}</Label><Field label="New address" value={name} onInput={(v) => { setName(v); setWrong(''); doing.clear(); }} error={error} hint={as && !error ? `It’ll be ${as}@${domain}` : `What goes before @${domain}`} autoComplete="off" maxLength={320} onEnter={() => { void add(); }} /><Line><Button disabled={!!doing.busy || !online.value} onClick={() => { void add(); }}>{doing.busy ? 'Adding' : 'Add'}</Button></Line></Stack>;
 }
 
 /* ---- one address ---- */
@@ -60,7 +60,7 @@ function AddressSheet({ of: a, all, onClose }: { of: Mine; all: All; onClose: ()
   return <Sheet title={name} onClose={onClose}><NeedsConnection>Changing these needs a connection.</NeedsConnection>
     {away ? <><Text>The first InFlite still looks after this one, with its name and signature. You can change them here once your mail has moved.</Text>{firstRow && <Rows>{firstRow}</Rows>}</> : <>
       {a.state === 'signed-out' && <Banner tone="bad" action={<Button href="/settings/connections">Sign in</Button>}>{`${service} needs you to sign in again. Until then nothing new comes from it, and nothing can be sent.`}</Banner>}
-      <Typed what={`The name for ${name}`} label="Name" hint="What people see." had={a.name} maxLength={200} autoComplete="off" save={(v) => set({ name: v })} />
+      <Typed what={`The name for ${name}`} label="Name people see" had={a.name} maxLength={200} autoComplete="off" save={(v) => set({ name: v })} />
       <Typed what={`The signature for ${name}`} label="Signature" hint="Used instead of the one for every address." rows={4} had={a.signature} maxLength={5000} save={(v) => set({ signature: v })} />
       <Stack gap={2}><Label>Mail here goes to</Label><Choice label="Mail here goes to" value={sort.shown ?? a.sort ?? 'any'} options={[{ value: 'any', label: 'As it comes' }, { value: 'people', label: 'People' }, { value: 'updates', label: 'Updates' }]} onChange={sort.put} /><Trouble of={sort.error} /></Stack>
       <Stack gap={2}><Label>Tell me about</Label><Choice label="Tell me about" value={notify.shown ?? a.notify} options={[{ value: 'people', label: 'People' }, { value: 'all', label: 'Everything' }, { value: 'none', label: 'Nothing' }]} onChange={notify.put} /><Trouble of={notify.error} /></Stack>

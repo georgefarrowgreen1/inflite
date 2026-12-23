@@ -139,6 +139,10 @@ test('a slow source: what’s kept is given in time, and the answer’s there fo
   const q = await w.as(ada, NOON + 5 * MIN).quotes(['HVL.L', 'TIDE.L'], 'held', 60); assert.deepEqual([q.get('HVL.L')!.value.price, q.get('HVL.L')!.stale, q.has('TIDE.L')], [8.94, true, false]);
   go(); await w.settled(); const n = w.m.asked.length, next = await w.as(ada, NOON + 5 * MIN).quotes(['HVL.L', 'TIDE.L']); assert.deepEqual([next.get('HVL.L')!.value.price, next.get('TIDE.L')!.value.price, w.m.asked.length], [9, 1.398, n]);
 }));
+test('what each has done over the month comes from what’s kept, few enough to draw small, and is never asked for', () => world(async (w) => {
+  await many(w.env, ada, ['HVL.L', 'TIDE.L']); const p = w.as(ada); assert.equal((await p.lately(['HVL.L', 'TIDE.L'])).size, 0); assert.equal(w.m.asked.length, 0); const kept = await p.chart('HVL.L', 'month'), n = w.m.asked.length, line = (await p.lately(['HVL.L', 'TIDE.L'])).get('HVL.L')!;
+  assert.ok(line.length > 1 && line.length <= 24); assert.deepEqual(line, kept.value!.points.slice(-24).map((x) => x.price)); assert.equal((await w.as(ada, NOON + 5 * DAY).lately(['HVL.L'])).size, 0, 'days old, it says nothing of lately'); assert.equal(w.m.asked.length, n);
+}));
 test('tidying drops what was only looked at, and never what someone holds', () => world(async (w) => {
   await add(w.env, ada, holding('HVL.L')); await w.as(ada).quotes(['HVL.L']); await w.as(ada).chart('HVL.L', 'week'); await w.as(ada).chart('TIDE.L', 'day', 'looking'); const keys = async () => (await w.env.DB.prepare('SELECT key FROM prices ORDER BY key').all<{ key: string }>()).results.map((r) => r.key); assert.deepEqual(await keys(), ['chart:HVL.L:day', 'chart:HVL.L:week', 'chart:TIDE.L:day']);
   w.m.goes(503); await w.as(ada, NOON + 40 * DAY).quotes(['HVL.L']); await assert.rejects(w.as(ada, NOON + 40 * DAY).chart('HVL.L', 'week')); await w.settled(); await tidy(w.env, 'acc_ada', NOON + 70 * DAY); assert.deepEqual(await keys(), ['chart:HVL.L:day', 'chart:HVL.L:week'], 'it was wanted a month ago, though nothing could be said of it');

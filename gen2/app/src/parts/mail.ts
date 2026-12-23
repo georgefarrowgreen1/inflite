@@ -2,7 +2,7 @@
 // while a change is on its way. Pure: nothing here asks InFlite, the page or the clock.
 import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { removedSaid } from './removed.ts';
-import { addDays, dayAt, dayShort, instantOn, sizeName, timeAt, weekday } from './words.ts';
+import { addDays, dayAt, dayShort, daysFrom, instantOn, sizeName, timeAt, weekday, weekdayName } from './words.ts';
 
 export type Row = AnswerOf<'mail.list'>['threads'][number];
 export type Letter = AnswerOf<'mail.thread'>['messages'][number];
@@ -60,13 +60,15 @@ export function laters(now: number, zone: string): Later[] {
   // (after midnight, "tomorrow" is the morning that's coming)
   if (clock < '05:00') all.push(['morning', 'This morning', today, '08:00']); else all.push(['tomorrow', 'Tomorrow morning', addDays(today, 1), '08:00']);
   if (d < 5) all.push(['weekend', 'This weekend', addDays(today, 6 - d), '09:00']); if (d !== 7) all.push(['week', 'Next week', addDays(today, 8 - d), '08:00']);
-  return all.map(([id, label, day, time]) => ({ id, label, at: instantOn(zone, day, time), say: laterSaid(instantOn(zone, day, time), now, zone) })).filter((x) => Date.parse(x.at) > now + 60e3).sort((a, b) => a.at < b.at ? -1 : 1);
+  return all.map(([id, label, day, time]) => ({ id, label, at: instantOn(zone, day, time), say: whenIs(instantOn(zone, day, time), now, zone) })).filter((x) => Date.parse(x.at) > now + 60e3).sort((a, b) => a.at < b.at ? -1 : 1);
 }
 /** When to say that nobody's answered: a morning, since that's when something's done about it. */
-export const chases = (now: number, zone: string): Later[] => ([['day', 'Tomorrow', 1], ['days', 'In 3 days', 3], ['week', 'In a week', 7]] as const).map(([id, label, n]) => { const at = instantOn(zone, addDays(dayAt(zone, now), n), MORNING); return { id, label, at, say: laterSaid(at, now, zone) }; });
+export const chases = (now: number, zone: string): Later[] => ([['day', 'Tomorrow', 1], ['days', 'In 3 days', 3], ['week', 'In a week', 7]] as const).map(([id, label, n]) => { const at = instantOn(zone, addDays(dayAt(zone, now), n), MORNING); return { id, label, at, say: whenIs(at, now, zone) }; });
 const MORNING = '08:00';
 /** "on Friday", "tomorrow", "on 4 January at 18:00": when they'll be told, in a sentence. A morning goes without saying. */
 export const toldSaid = (at: string, now: number, zone: string) => { const day = dayShort(dayAt(zone, at), dayAt(zone, now)), time = timeAt(zone, at); return `${/^to/.test(day) ? '' : 'on '}${day}${time === MORNING ? '' : ` at ${time}`}`; };
+/** Under a name like "Tomorrow morning", the day it is: "Thursday at 08:00", "30 December at 08:00", or for today only "At 18:00". */
+const whenIs = (at: string, now: number, zone: string) => { const day = dayAt(zone, at), today = dayAt(zone, now), n = daysFrom(today, day), time = timeAt(zone, at); return n < 1 ? `At ${time}` : `${n < 7 ? weekdayName(day) : dayShort(day, today)} at ${time}`; };
 /** "tomorrow at 08:00" */
 export const laterSaid = (at: string, now: number, zone: string) => `${dayShort(dayAt(zone, at), dayAt(zone, now))} at ${timeAt(zone, at)}`;
 

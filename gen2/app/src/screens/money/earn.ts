@@ -2,15 +2,15 @@
 // get to. Pure, in whole pence. The first four parts are core's sums again (services/core/src/views/{income,savings}.ts), for before
 // anything's saved and with no connection: both are tested with tools/test/cases/income.json.
 import type { AnswerOf, ItemData } from '@inflite/contract';
-import { LOCALE, addDays, cap, dateName, daysFrom, listOf, money, monthName } from '../../parts/words.ts';
+import { addDays, cap, coins, dateName, daysFrom, listOf, LOCALE, money, monthName } from '../../parts/words.ts';
 import { isCash, totals, type Answer, type Cash, type Sum } from './sums.ts';
 
 export type Dividends = AnswerOf<'money.income'>; export type Payout = Dividends['got'][number]; export type Payer = Dividends['payers'][number]; export type Plan = Answer['plan'];
 type Saving = Pick<ItemData['money'], 'amount' | 'interest'>; export type Interest = NonNullable<ItemData['money']['interest']>;
 /** In pounds, as every dividend is said here. */
-export const pounds = (pence: number) => money(pence, 'GBP');
+export const pounds = (pence: number) => coins(pence, 'GBP');
 /** An estimate, which is never said to the penny once it's £10. */
-export const roughly = (minor: number, currency = 'GBP') => money(Math.abs(minor) >= 1000 ? Math.round(minor / 100) * 100 : minor, currency);
+export const roughly = (minor: number, currency = 'GBP') => coins(Math.abs(minor) >= 1000 ? Math.round(minor / 100) * 100 : minor, currency);
 const sum = (all: readonly { amount: number }[]) => all.reduce((n, x) => n + x.amount, 0);
 
 /* ---- the tax year ---- */
@@ -96,10 +96,10 @@ export function taxed(r: Pick<Dividends, 'got' | 'coming'>, start: number) {
   return { name, from, to, got, inside: sum(got.filter(sheltered)), outside: sum(out), due: sum(due), unsaid: [...new Set([...out, ...due].filter((p) => !p.held).map((p) => p.title))].sort() };
 }
 /** What outside dividends come to against the allowance, and what that means. Facts only: whether there's tax on it turns on everything else they earn. */
-export function allowanceSaid(outside: number, allowance: number | null, name: string): { said: string; more: string } {
-  if (allowance === null) return { said: `${pounds(outside)} outside an ISA or a pension`, more: name < '2016' ? 'There was no dividend allowance before April 2016.' : `The dividend allowance for ${name} isn’t known here yet.` };
-  if (!allowance) return { said: `${pounds(outside)} outside an ISA or a pension`, more: `There was no dividend allowance in ${name}.` };
-  const over = outside - allowance; return { said: `${pounds(outside)} of the ${pounds(allowance)} dividend allowance for ${name}`, more: over > 0 ? `That’s ${pounds(over)} over it. There may be tax to pay on what’s over.` : over === 0 ? 'That’s all of it.' : '' };
+export function allowanceSaid(outside: number, allowance: number | null, name: string): { /** what the sum outside is of */ of: string; more: string } {
+  if (allowance === null) return { of: `outside an ISA or a pension in ${name}`, more: name < '2016' ? 'There was no dividend allowance before April 2016.' : `The dividend allowance for ${name} isn’t known here yet.` };
+  if (!allowance) return { of: `outside an ISA or a pension in ${name}`, more: `There was no dividend allowance in ${name}.` };
+  const over = outside - allowance; return { of: `of the ${pounds(allowance)} dividend allowance for ${name}`, more: over > 0 ? `That’s ${pounds(over)} over it. There may be tax to pay on what’s over.` : over === 0 ? 'That’s all of it.' : '' };
 }
 /** What of theirs has paid something nobody can count, as nothing says when they bought it. (What's shared with them is for whoever's it is to say.) */
 export const undatedOf = (m: Pick<Answer, 'kept'>, r: Pick<Dividends, 'undated'>, me: string): Cash[] => m.kept.filter(isCash).filter((i) => i.data.kind === 'holding' && i.owner === me && !i.data.trades?.length && !i.data.since && r.undated.includes(i.title));
@@ -132,7 +132,7 @@ export function startOf(m: Pick<Answer, 'investments' | 'kept'>, r: Pick<Dividen
 export const growing = (p: Pick<Plan, 'growth'>, theirs: number | null) => p.growth ?? theirs ?? 0;
 export const percent = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString(LOCALE, { maximumFractionDigits: 1 })}%`;
 /** "On these sums, £100 a month comes in about 11 years." `goal` is a month's. */
-export const reachSaid = (goal: number, reach: number | null) => reach === null ? 'These sums don’t reach it.' : !reach ? `What you hold pays ${pounds(goal)} a month already.` : `On these sums, ${pounds(goal)} a month comes in about ${reach === 1 ? 'a year' : `${reach} years`}.`;
+export const reachSaid = (goal: number, reach: number | null): [figure: string, of: string] => reach === null ? ['Not reached', `${pounds(goal)} a month, on these sums`] : !reach ? ['Already there', `what you hold pays ${pounds(goal)} a month`] : [`About ${reach === 1 ? 'a year' : `${reach} years`}`, `until ${pounds(goal)} a month, on these sums`];
 
 /* ---- ISAs ---- */
 export interface IsaYear { start: number; name: string; from: string; to: string; paid: number; cash: number; shares: number; unsaid: number; all: Cash[] }
@@ -142,8 +142,9 @@ export function isaYears(kept: readonly Cash[], me: string, today: string): IsaY
   return [...new Set([now, ...mine.map(of).filter((y) => y < now).sort((a, b) => b - a)])].map((start) => { const all = mine.filter((i) => of(i) === start).sort((a, b) => a.allDay! < b.allDay! ? 1 : a.allDay! > b.allDay! ? -1 : a.created < b.created ? 1 : -1), paid = (is: (c?: string) => boolean) => all.reduce((n, i) => n + (is(i.data.category) ? Math.max(0, i.data.amount) : 0), 0), cash = paid((c) => c === 'cash'), shares = paid((c) => c === 'shares'), whole = paid(() => true); return { ...taxYear(start), paid: whole, cash, shares, unsaid: whole - cash - shares, all }; });
 }
 /** "£6,400 left until 5 April." */
-export function isaLeft(paid: number, allowance: number | null, to: string, today: string): string {
-  if (allowance === null) return 'This year’s allowance isn’t known here yet.'; const left = allowance - paid; return left > 0 ? `${pounds(left)} left until ${dateName(to, today)}.` : left === 0 ? `That’s all of this tax year’s allowance. The next starts on ${dateName(addDays(to, 1), today)}.` : `That’s ${pounds(-left)} more than the allowance. Check with your providers what to do.`;
+export function isaLeft(paid: number, allowance: number | null, to: string, today: string): { figure: string; of: string; more?: string } {
+  if (allowance === null) return { figure: pounds(paid), of: 'paid in so far', more: 'This year’s allowance isn’t known here yet.' }; const left = allowance - paid;
+  return left > 0 ? { figure: pounds(left), of: `left to pay in until ${dateName(to, today)}` } : left === 0 ? { figure: 'All of it', of: 'this tax year’s allowance is used', more: `The next starts on ${dateName(addDays(to, 1), today)}.` } : { figure: pounds(-left), of: 'more than the allowance', more: 'Check with your providers what to do.' };
 }
 export const ISA = { cash: 'Cash ISA', shares: 'Stocks and shares ISA' } as const;
 export const isaKind = (i: Cash) => i.data.category === 'cash' || i.data.category === 'shares' ? ISA[i.data.category] : i.title;

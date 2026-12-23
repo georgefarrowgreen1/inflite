@@ -124,9 +124,10 @@
 .i-chart-meter li { display: inline-flex; align-items: center; gap: 6px; } .i-chart-meter li i { flex: none; width: 12px; height: 12px; border-radius: 4px; }
 
 /* a change: the arrow and the word say it, and the colour only agrees */
-.i-chart-move { display: inline-flex; align-items: center; gap: 3px; font-size: var(--t2); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mut); }
+.i-chart-move { display: inline-flex; align-items: flex-start; gap: 3px; font-size: var(--t2); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mut); }
 .i-chart-move[data-of="up"] { color: var(--good); } .i-chart-move[data-of="down"] { color: var(--bad); }
-.i-chart-move .i-glyph { flex: none; width: 1.15em; height: 1.15em; }
+/* (beside its first line, however many there are) */
+.i-chart-move .i-glyph { flex: none; width: 1.15em; height: 1.15em; margin-block: calc((1lh - 1.15em) / 2); }
 
 @media (forced-colors: active) {
   .i-chart-plot :is([data-part="line"], [data-part="dot"], [data-part="ahead"], [data-part="grid"], [data-part="zero"], [data-part="day"]), .i-chart-spark path { stroke: CanvasText; } .i-chart-plot [data-part="second"] { stroke: LinkText; } .i-chart-plot :is([data-part="area"], [data-part="ground"]) { fill: none; }

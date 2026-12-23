@@ -45,7 +45,7 @@ export const LetterLines = ({ subject, preview, children }: Kids & { subject: Co
 /** Its sender, with a dot while it's unread. */
 export const LetterFrom = ({ children, unread }: Kids & { unread?: boolean }) => <span class="i-mail-from" data-unread={unread || undefined}>{unread && <span class="i-sr">Unread: </span>}{children}</span>;
 /** A small mark that says what something is, with the glyph for it. */
-export const Mark = ({ glyph, label, children, warn }: Kids & { glyph: GlyphName; label?: string; warn?: boolean }) => <span class="i-mail-mark" data-warn={warn || undefined}><Source><Glyph name={glyph} label={label} />{children}</Source></span>;
+export const Mark = ({ glyph, label, children, warn }: Kids & { glyph: GlyphName; label?: string; warn?: boolean }) => <span class="i-mail-mark" data-warn={warn || undefined} title={typeof children === 'string' ? children : undefined}><Source><Glyph name={glyph} label={label} /><span>{children}</span></Source></span>;
 /** The end of a row: when, over its menu. (Where the row has `later`, and it comes with the pointer, that has the menu in it and this only says when) */
 export const RowEnd = ({ time, dateTime, children }: Kids & { time: string; dateTime: string }) => <span class="i-mail-end"><time dateTime={dateTime}>{time}</time>{children && <span>{children}</span>}</span>;
 /** What letting go there does. */

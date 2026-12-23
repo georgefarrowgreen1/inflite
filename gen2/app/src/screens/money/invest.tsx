@@ -1,10 +1,10 @@
 // Investments: what they come to, how that's moved, each of them, what they're made of, what's followed and what's been sold. What's open is beside it.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
-import { Beside, Button, Card, Choice, Empty, Figure, Figures, Fold, Label, Line, Menu, Mix, Move, Ordered, ReadChart, RoundButton, Row, Rows, Stack, Stepped, Text, Valued, Waiting, say, type MenuItem } from '@inflite/ui';
+import { Beside, Button, Card, Choice, Empty, Figure, Figures, Fold, Label, Line, Menu, Mix, Move, Ordered, ReadChart, RoundButton, Row, Rows, Sheet, Stack, Stepped, Text, Valued, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, failed, items, kept, me, online, refresh, useRoute, type Read } from '../../data.ts'; import { at, go } from '../../router.ts';
 import { isOpen } from '../../parts/item.tsx'; import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx'; import { cap, count, dateName, money } from '../../parts/words.ts';
-import { kinds, pathOf, useKinds } from './add.tsx'; import { AGAINST, ORDERS, accountOf, againstLine, inOrder, knowing, leftSaid, manySaid, mixOf, percent, placed, pricedSaid, sinceSaid, standing, todaySaid, undrawn, worthLine, type Order, type Span } from './held.ts'; import { pooled, priceSaid } from './trades.ts';
+import { kinds, pathOf, useKinds } from './add.tsx'; import { AGAINST, ORDERS, accountOf, againstLine, drawnOf, inOrder, knowing, leftSaid, lineLeaves, manySaid, mixOf, percent, placed, pricedSaid, sinceSaid, standing, todaySaid, undrawn, worthLine, type Order, type Span } from './held.ts'; import { pooled, priceSaid } from './trades.ts';
 import type { Open } from './sheets.tsx'; import { heldTotals, holdingsOf, soldOf, sumsSaid, under, watchingOf, type Answer, type Cash, type Holding } from './sums.ts';
 
 /** Asks again every so often, for as long as someone can see it. */
@@ -22,7 +22,7 @@ function useWorth(m: Answer) {
 
 /* ---- one line ---- */
 /** What's at the end of one that's owned: what it's worth, and how it has moved. */
-function endOf(h: Holding) { return h.value === null ? <Valued quiet value={h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now'} /> : <Valued value={money(h.value, h.currency)}>{h.day !== null && (!!h.day || !h.stale) && <Move by={h.day} said={h.day ? percent(h.day) : undefined} />}</Valued>; }
+function endOf(h: Holding) { return h.value === null ? <Valued quiet value={h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now'} /> : <Valued value={money(h.value, h.currency)} line={h.line}>{h.day !== null && (!!h.day || !h.stale) && <Move by={h.day} said={h.day ? percent(h.day) : undefined} />}</Valued>; }
 function useDetail(): (h: Holding) => string { const { spaces } = useSpaces(), away = !online.value; return (h) => under(manySaid(h.units, h.symbol), accountOf(h.item?.data), h.item && sourceOf(h.item, spaces), h.fresh && h.symbol && away && 'Its price comes when you’re online'); }
 const Held = ({ h, detail }: { h: Holding; detail: string }) => { const href = pathOf(h); return <Row wrap={h.fresh} title={h.name} detail={detail} href={href} on={isOpen(href)} end={endOf(h)} />; };
 
@@ -60,8 +60,7 @@ export function Everything({ m, of, open }: { m: Answer; of: Read<Answer>; open:
   return <Stack gap={4}>{!all.length ? more : <Beside side={more}><Stack gap={4}>
     <Stack gap={2}><Figures><Figure main value={w.total}>{w.priced ?? (w.none ? `${count(all.length, 'investment')}, and no price yet for ${all.length === 1 ? 'it' : 'any of them'}` : 'As you wrote it down')}</Figure></Figures>
       {w.move && <Move by={w.move.by} said={w.move.said} />}{w.since && <Text>{w.since}</Text>}{!w.none && leftSaid(left) && <Text size={2} tone="mut">{leftSaid(left)!}</Text>}</Stack>
-    {mains.length > 0 && <Worth all={all} open={open} />}
-    <Holdings all={all} />
+    {mains.length > 0 ? <Worth all={all} open={open}><Holdings all={all} /></Worth> : <Holdings all={all} />}
   </Stack></Beside>}
     <Text size={2} tone="mut">{[inv?.credit, inv?.rates && `Exchange rates are from ${dateName(inv.rates, today)}.`, all.some((h) => h.session === 'delayed') && 'Some prices are minutes behind.', 'InFlite shows prices. It doesn’t give advice, and never buys or sells.'].filter(Boolean).join(' ')}</Text>
   </Stack>;
@@ -71,20 +70,23 @@ const Going = ({ children }: { children: ComponentChildren }) => <Stepped onAt={
 
 /* ---- the line ---- */
 const SPANS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }, { value: 'five', label: '5 years' }] as const;
-function Worth({ all, open }: { all: Holding[]; open: (o: Open) => void }) {
+/** The line, with each of them straight after it, and then what the line leaves out and why. */
+function Worth({ all, open, children }: { all: Holding[]; open: (o: Open) => void; children: ComponentChildren }) {
   const { today } = useNow(), can = useCan(), [over, set] = useState<Span>('month'), [beside, put] = useState<keyof typeof AGAINST | null>(null), read = useRoute('money.worth', { query: { range: over, ...(beside ? { with: beside } : {}) } }, { hold: true, fresh: 60e3 }), d = read.data; useAgain(read, d?.stale ? 30e3 : 0);
   // (what they come to is in whichever currency the total is: only pounds, so far)
   const against = beside && d?.against, line = !d ? null : against ? againstLine(d.points, against, over, today) : worthLine(d.points, 'GBP', over, today), cost = !!line && 'cost' in line && line.cost, drawn = !!line && line.points.length > 1;
   // (what the older InFlite keeps is changed there until it has moved)
-  const undated = all.filter((h) => h.item && h.symbol && h.item.source !== 'gen1-markets' && !h.item.data.trades?.length && !h.item.data.since && can(h.item) && d?.left.some((x) => x.name === h.name)).slice(0, 3);
-  return <Stack gap={3}><Choice label="How far back" value={over} onChange={set} options={[...SPANS]} />
+  const undated = all.filter((h) => h.item && h.symbol && h.item.source !== 'gen1-markets' && !h.item.data.trades?.length && !h.item.data.since && can(h.item) && d?.left.some((x) => x.name === h.name)), others = (d?.left ?? []).filter((x) => !undated.some((h) => h.name === x.name)), of = drawnOf(all, d?.left ?? []), [asking, ask] = useState(false), when = (h: Holding) => { ask(false); open({ is: 'own', id: h.item!.id }); };
+  return <><Stack gap={3}><Choice label="How far back" value={over} onChange={set} options={[...SPANS]} />{!!line && line.points.length > 1 && d!.left.length > 0 && <Text size={2} tone="mut">{lineLeaves(d!.left)}</Text>}
     {!line ? read.error && !read.waiting ? <Text size={2} tone="mut">{read.error.code === 'offline' ? 'What it’s been worth comes when you’re online.' : read.error.message}</Text> : <Waiting lines={3} label="Working out what it’s been worth" /> : line.points.length < 2 ? <Text size={2} tone="mut">There’s nothing to draw yet: it starts from the day you bought something, or say you did.</Text>
-      : <Card><ReadChart key={`${over} ${against ? beside : ''}`} label={against ? `Yours beside ${against.name}` : 'What it’s worth'} points={line.points} first={line.points.length - 1} summary={line.summary} names={against ? ['Yours', against.name] : cost ? ['What it’s worth', 'What you put in'] : undefined} format={against ? (n) => `${n < 0 ? '−' : ''}${+Math.abs(n).toFixed(1)}%` : (n) => money(Math.round(n), 'GBP')} table={{ head: ['Day', against ? 'Since the first day' : 'Worth'] }} /></Card>}
+      : <Card><ReadChart key={`${over} ${against ? beside : ''}`} label={against ? `Yours beside ${against.name}` : of} points={line.points} first={line.points.length - 1} summary={line.summary} names={against ? ['Yours', against.name] : cost ? [of, 'What you put in'] : undefined} format={against ? (n) => `${n < 0 ? '−' : ''}${+Math.abs(n).toFixed(1)}%` : (n) => money(Math.round(n), 'GBP')} table={{ head: ['Day', against ? 'Since the first day' : 'Worth'] }} /><Text size={2} tone="mut">{`Past days, not a promise of later ones.${against ? ' Dividends count in both, and money you put in or took out in neither.' : ''}`}</Text></Card>}
     {(drawn || beside) && <Line><Button pressed={!!beside} onClick={() => put(beside ? null : 'ISF.L')}>Against the market</Button></Line>}
     {beside && <Choice label="Which market" value={beside} onChange={put} options={(Object.keys(AGAINST) as (keyof typeof AGAINST)[]).map((value) => ({ value, label: AGAINST[value] }))} />}
-    {beside && d && !read.stale && !d.against && <Text size={2} tone="mut" live>{d.stale ? 'That one’s still on its way.' : 'There isn’t enough here yet to set beside it.'}</Text>}
-    {undrawn(d?.left ?? []).map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}{undated.length > 0 && <Line gap={2}>{undated.map((h) => <Button key={h.key} onClick={() => open({ is: 'own', id: h.item!.id })}>{`Say when you bought ${h.name}`}</Button>)}</Line>}
-    {drawn && <Text size={2} tone="mut">{`Past days, not a promise of later ones.${against ? ' Dividends count in both, and money you put in or took out in neither.' : ''}`}</Text>}</Stack>;
+    {beside && d && !read.stale && !d.against && <Text size={2} tone="mut" live>{d.stale ? 'That one’s still on its way.' : 'There isn’t enough here yet to set beside it.'}</Text>}</Stack>
+    {children}
+    {d && d.left.length > 0 && <Stack gap={2}>{undated.length > 0 && <Rows><Row wrap title={undated.length === 1 ? `Say when you bought ${undated[0]!.name}` : `Say when you bought ${undated.length} of these`} detail={`The line above can’t have ${undated.length === 1 ? 'it' : 'them'} in until you do.`} onOpen={() => { if (undated.length === 1) when(undated[0]!); else ask(true); }} /></Rows>}
+      {undrawn(others).map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</Stack>}
+    {asking && <Sheet title="When you bought them" onClose={() => ask(false)}><Rows>{undated.map((h) => <Row key={h.key} wrap title={h.name} detail={manySaid(h.units, h.symbol)} onOpen={() => when(h)} />)}</Rows></Sheet>}</>;
 }
 
 /* ---- each of them ---- */
