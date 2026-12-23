@@ -27,6 +27,10 @@ export const alertViews: Pick<Handlers<'core', Env>, 'day.alerts'> = {
       }
     }
     for (const r of tasks) { const i = toItem(r, c.actor); if (i.type !== 'task') continue; const at = i.data.alert ?? i.data.due!; add(`${i.id}:due`, Date.parse(at), i.title, i.data.alert && i.data.due && i.data.due !== i.data.alert ? `Due ${i.data.due.length > 10 ? `${dayName(dayAt(zone, Date.parse(i.data.due)), dayAt(zone, Date.parse(at)))} at ${timeAt(zone, Date.parse(i.data.due))}` : dayName(i.data.due, dayAt(zone, Date.parse(at)))}` : 'Due now', i.id); }
-    all.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0); return { alerts: all.filter((a) => Date.parse(a.at) <= to), next: all.find((a) => Date.parse(a.at) > to)?.at ?? null };
+    all.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+    // (one whose time passed while it was in the Bin isn't rung as it comes back, but for the last minute: taken out by mistake and put straight back, it's still worth saying)
+    const its = (a: Alert) => a.url.slice(6), due = all.filter((a) => Date.parse(a.at) <= to), { results: away } = due.length ? await db.prepare("SELECT item, json_extract(before, '$.deleted') AS gone, at AS back FROM journal WHERE item IN (SELECT value FROM json_each(?1)) AND at > ?2 AND json_extract(before, '$.deleted') IS NOT NULL")
+      .bind(JSON.stringify([...new Set(due.map(its))]), from).all<{ item: string; gone: number; back: number }>() : { results: [] }, missed = (a: Alert) => { const at = Date.parse(a.at); return away.some((w) => w.item === its(a) && w.gone <= at && at < w.back - MIN); };
+    return { alerts: due.filter((a) => !missed(a)), next: all.find((a) => Date.parse(a.at) > to)?.at ?? null };
   },
 };

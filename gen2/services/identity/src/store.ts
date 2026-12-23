@@ -1,9 +1,11 @@
 // Accounts and sign-ins: what every handler here is made of.
-import { Refused, UnitsKept, type Access, type Actor, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { Refused, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
 import { DAY, HOUR, MIN, type Any, type Env } from './env.ts';
 export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wrap>; export type SealedOut = z.infer<typeof Sealed>; export type Way = z.infer<typeof Access>;
+/** An email for the front door to send once the answer has gone. */
+export type Post = NonNullable<AnswerOf<'me.delete'>['post']>;
 
 export interface Account {
   id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
@@ -38,6 +40,15 @@ export function knownAs(s: string): string {
 }
 const PLAINLY: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
 export const whereabouts = (device: string, place: string | null) => place ? `${device}, near ${place}` : device;
+
+/** An address that's been shown to be theirs: here, or by the first generation. One that was only written on an invitation could be anybody's. */
+export const provedOf = (a: Account) => a.email && (a.email_own || a.gen1 && !a.gen1_made) ? a.email : null;
+/** The same, of account `a`, in SQL: lower case, or null. */
+export const PROVED = (a: string) => `CASE WHEN ${a}.email_own = 1 OR (${a}.gen1 IS NOT NULL AND ${a}.gen1_made = 0) THEN lower(${a}.email) END`;
+/** What someone who's asked to go is told each time, under the day. */
+export const GOING = 'You asked for it to be deleted. If you’ve changed your mind, open InFlite and keep it.';
+/** The day it is then, where they are: '5 January'. */
+export const dayIn = (zone: string, at: number) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'long' }).format(at);
 
 export async function accountOf(db: D1Database, id: string): Promise<Account> {
   const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(id).first<Account>(); if (!a) throw new Refused('not_found', 'That account isn’t here any more.'); return a;
@@ -119,8 +130,7 @@ export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut>
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
     has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew }, epoch: a.epoch, fresh, created: iso(a.created),
     units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves) } : {}), setup: { shut: !!a.setup_shut },
-    // (the first generation proved its own; one that came with an invitation was only written down)
-    emailProved: !!a.email && (!!a.email_own || !!a.gen1 && !a.gen1_made),
+    emailProved: !!provedOf(a),
   };
 }
 export const wrapOut = (w: WrapRow): WrapOut => ({ id: w.id, kind: w.kind, for: w.whose, alg: w.alg, ...(w.salt === null ? {} : { salt: w.salt }), ...(w.iv === null ? {} : { iv: w.iv }), box: w.box, epoch: w.epoch, created: iso(w.created), ...(w.left ? { left: true as const } : {}) });

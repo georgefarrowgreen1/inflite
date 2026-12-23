@@ -22,7 +22,9 @@ export function kindOf(x: Thing): Kind {
 const NAMES: Record<Kind, string> = { person: 'Person', business: 'Business', event: 'Event', task: 'To-do', place: 'Place', note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route', document: 'Document', mail: 'Mail', chat: 'Chat', pigeon: 'Pigeon', activity: 'Activity', bill: 'Bill', subscription: 'Subscription', payment: 'Payment', holding: 'Investment', watch: 'Following', isa: 'ISA payment', money: 'Money', trip: 'Trip' };
 export const kindName = (x: Thing) => NAMES[kindOf(x)];
 const GLYPHS: Record<Kind, GlyphName> = { person: 'people', business: 'people', event: 'day', task: 'check', place: 'pin', note: 'note', list: 'list', file: 'file', folder: 'folder', route: 'route', document: 'file', mail: 'mail', chat: 'chat', pigeon: 'bird', activity: 'fitness', bill: 'money', subscription: 'repeat', payment: 'money', holding: 'money', watch: 'money', isa: 'money', money: 'money', trip: 'trip' };
-export const glyphOf = (x: Thing): GlyphName => GLYPHS[kindOf(x)];
+/** A picture says so: by its type where that's known, and by its name in a list, which hasn't got it. */
+const pictured = (x: Thing) => { const mime = (x.data as { mime?: string } | undefined)?.mime; return mime ? mime.startsWith('image/') : /\.(jpe?g|png|gif|webp|avif|heic|heif|svg)$/i.test(x.title ?? ''); };
+export const glyphOf = (x: Thing): GlyphName => { const kind = kindOf(x); return kind === 'file' && pictured(x) ? 'image' : GLYPHS[kind]; };
 /** The address it opens at. A line of a day for one time of a repeat says which: /item/itm_1?on=2026-12-26 */
 export function hrefOf(x: Thing): string {
   const id = encodeURIComponent(x.item ?? x.id), kind = kindOf(x), on = x.item ? /@(\d{4}-\d\d-\d\d)$/.exec(x.id)?.[1] : undefined, thread = (x.data as { thread?: string } | undefined)?.thread;

@@ -7,8 +7,8 @@ const look = (o = {}) => wrong({ ...siteOf('next'), origin: s.url }, o), rows = 
 
 test('a site that works has nothing wrong with it, and is left as it was', { timeout: 60_000 }, async () => {
   const had = new Map(await rows()); assert.equal(await look({ release: NUMBER }), null); assert.match((await look({ release: '1.0.0' }))!, /and not 1\.0\.0/);
-  // (beginning to sign in keeps its question for a few minutes, as it does for anyone)
-  assert.deepEqual((await rows()).filter(([t, n]) => n !== had.get(t)).map(([t]) => t).filter((t) => !/^identity\.(ceremonies|challenges)$/.test(t)), []);
+  // (beginning to sign in keeps its question for a few minutes, as it does for anyone, and so does what the weather services were asked today)
+  assert.deepEqual((await rows()).filter(([t, n]) => n !== had.get(t)).map(([t]) => t).filter((t) => !/^(identity\.(ceremonies|challenges)|core\.cache)$/.test(t)), []);
 });
 test('one part broken behind the front door is found, and named', { timeout: 60_000 }, async () => {
   await (await s.db('core')).prepare('ALTER TABLE cache RENAME TO away').run(); assert.match((await look())!, /core answered 500/); await (await s.db('core')).prepare('ALTER TABLE away RENAME TO cache').run(); assert.equal(await look(), null);

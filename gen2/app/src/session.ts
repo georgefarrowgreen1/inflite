@@ -22,7 +22,7 @@
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Note, type Sealed, type Wrap } from '@inflite/crypto';
-import { CallFailed, call, confirmThen, failed, flush, items, kept, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { CallFailed, call, confirmThen, failed, flush, items, kept, load, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
@@ -177,7 +177,7 @@ async function oldChat(old: AnswerOf<'keys.get'>['old'], p: Proof | null, passwo
   const mine = p?.prf && old?.passkeys.find((x) => x.id === p.id)?.vault;
   if (mine) try { return await gen1.openVault({ vault: mine, prf: p.prf! }); } catch (e) { if (!(e instanceof LockError)) throw e; }
   if (!password || !old?.vault || !old.salt) return null;
-  try { return await gen1.openVault({ vault: old.vault, salt: old.salt, password }); } catch (e) { throw e instanceof LockError && e.code === 'wrong_key' ? no('That isn’t the password. It’s the one you had for InFlite before.', 'password') : e; }
+  await load(() => gen1.ready(old.salt)); try { return await gen1.openVault({ vault: old.vault, salt: old.salt, password }); } catch (e) { throw e instanceof LockError && e.code === 'wrong_key' ? no('That isn’t the password. It’s the one you had for InFlite before.', 'password') : e; }
 }
 /** Old conversations, brought across later with the first generation's password. */
 export async function bringChat(password: string): Promise<void> {
@@ -332,8 +332,8 @@ export async function keyOf(account: string): Promise<{ name: string; box: strin
 }
 /** Here, Chat says whether it's the key it trusts for them. The older Chat's client never gives out a key, but it does give the number two people compare, which is made from both. */
 async function chatKnows(account: string, { name, chat: handle, keys: { box } }: AnswerOf<'keys.of'>): Promise<boolean> {
-  if (home.peek() === 'here') return (await import('./chat/index.ts')).isTheirs(account, box); if (!handle) return false;
-  const chat = await import('./chat.ts'); for (let i = 0; i < 20 && !chat.live.peek() && chat.standing.peek() === 'opening'; i++) await pause(150); const f = chat.friends.peek().find((x) => x.handle === handle && x.name === name), mine = chat.mine.peek(); if (!f || !mine || f.keyChanged) return false;
+  if (home.peek() === 'here') return (await load.quietly(() => import('./chat/index.ts'))).isTheirs(account, box); if (!handle) return false;
+  const chat = await load.quietly(() => import('./chat.ts')); for (let i = 0; i < 20 && !chat.live.peek() && chat.standing.peek() === 'opening'; i++) await pause(150); const f = chat.friends.peek().find((x) => x.handle === handle && x.name === name), mine = chat.mine.peek(); if (!f || !mine || f.keyChanged) return false;
   const { digits, keyChanged } = await chat.ask<{ digits: string; keyChanged: boolean }>('safety', f.id), k = await opened(), { chatJwk } = await openKeys(k.ak, k.sealed), both = [{ id: mine.id, k: chatJwk }, { id: f.id, k: gen1.toJwk(box) }].sort((a, b) => a.id < b.id ? -1 : 1);
   const h = new Uint8Array(await crypto.subtle.digest('SHA-512', new TextEncoder().encode(both.map((x) => `${x.k.x}.${x.k.y}`).join('|')))); return !keyChanged && digits === Array.from({ length: 12 }, (_, i) => String([0, 1, 2, 3, 4].reduce((v, j) => (v * 256 + h[i * 5 + j]!) % 100000, 0)).padStart(5, '0')).join('');
 }
@@ -414,7 +414,7 @@ export async function openSealed(item: Item): Promise<Note> { const s = item.typ
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
 export async function signOut(anyway = false): Promise<number> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
-  const app = inApp() ? await import('./native.ts') : null; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(() => app.hello.peek()?.waiting ?? 0)]) : 0;
-  if (await unsent() || shared) { await Promise.race([Promise.all([flush(), import('./parts/post.ts').then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
+  const app = inApp() ? await load(() => import('./native.ts')) : null; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(() => app.hello.peek()?.waiting ?? 0)]) : 0;
+  if (await unsent() || shared) { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
   await stopNotifying().catch(() => {}); await call('signout'); last = null; await app?.ask('out', {}).catch(() => {}); await signedOut(); return 0;
 }

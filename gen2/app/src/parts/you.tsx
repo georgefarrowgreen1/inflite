@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Field, Line, Row, Rows, Stack, Switch, Text } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
-import { call, me, signedIn } from '../data.ts';
+import { call, load, me, signedIn } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Notifying } from '../session.ts';
 import { inApp, usePhone } from './in-app.ts';
@@ -11,10 +11,10 @@ import { NeedsConnection } from './state.tsx';
 /** Saves a change to the account, and shows it everywhere at once. */
 export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await signedIn(await call('me.change', { body })); }
 
-const session = () => import('../session.ts');
+const session = () => load(() => import('../session.ts'));
 /** How notifications stand on this device; null until that's known. */
 export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<void> } {
-  const [state, set] = useState<Notifying | null>(null), look = async () => set(await (await session()).notifying()); useEffect(() => { void look(); if (!inApp()) return; const again = () => { void look(); }; addEventListener('inflite:native', again); return () => removeEventListener('inflite:native', again); }, []);
+  const [state, set] = useState<Notifying | null>(null), look = async () => set(await (await load.quietly(() => import('../session.ts'))).notifying()); useEffect(() => { const again = () => { look().catch(() => {}); }; again(); if (!inApp()) return; addEventListener('inflite:native', again); return () => removeEventListener('inflite:native', again); }, []);
   return { state, async turn(on) { const s = await session(); if (on) set(await s.notify()); else { await s.stopNotifying(); await look(); } } };
 }
 const NOTIFYING: Record<Notifying, string> = {
@@ -35,7 +35,7 @@ export function Morning({ notifying }: { notifying: ReturnType<typeof useNotifyi
     if (to && !on && notifying.state === 'off') await notifying.turn(true).catch(() => {}); await changeYou({ morning: to });
   }, to ? 'on' : 'off');
   return <Stack gap={3}><Rows><Row wrap title="Morning summary" detail="Your day in a few lines: the weather, what’s on, and what’s waiting for you." end={<Switch label="Morning summary" on={doing.busy ? doing.busy === 'on' : !!on} onChange={(v) => { void save(v ? time || '07:15' : null); }} />} /></Rows>
-    {on && <Field label="Send it at" type="time" value={time} onInput={set} error={doing.error?.field === 'morning' ? doing.error.message : undefined} onEnter={() => { if (time && time !== on) void save(time); }} />}
+    {on && <Field label="Send it at" type="time" data-kept={time === on || undefined} value={time} onInput={set} error={doing.error?.field === 'morning' ? doing.error.message : undefined} onEnter={() => { if (time && time !== on) void save(time); }} />}
     {on && time && time !== on && <Line><Button disabled={!!doing.busy} onClick={() => { void save(time); }}>{`Change it to ${time}`}</Button></Line>}
     {on && notifying.state && notifying.state !== 'on' && <Text size={2} tone="mut">It comes as a notification, so it needs notifications on at least one of your devices.</Text>}
     <Trouble of={doing.error} but={on ? ['morning'] : []} /><NeedsConnection /></Stack>;

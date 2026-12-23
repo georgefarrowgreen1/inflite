@@ -3,13 +3,13 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
 import { proposedTime } from '../reader/time-change.js';
 import { clean } from './clean.ts';
-import { DAY, MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 import { inWords } from './plainer.ts';
 
 export type MailRow = AnswerOf<'mail.list'>['threads'][number];
 export type MailMessage = AnswerOf<'mail.thread'>['messages'][number];
 export type Box = 'inbox' | 'later' | 'sent' | 'drafts' | 'archive' | 'spam' | 'bin';
-export interface Thread { account: string; id: string; box: 'inbox' | 'archive' | 'spam' | 'bin' | 'sent'; at: number; woke: number | null; later: number | null; binned: number | null; last: string | null; lead: string | null; sent: string | null; count: number; unread: number; files: number }
+export interface Thread { account: string; id: string; box: 'inbox' | 'archive' | 'spam' | 'bin' | 'sent'; at: number; woke: number | null; later: number | null; binned: number | null; was: Exclude<Thread['box'], 'bin'> | null; last: string | null; lead: string | null; sent: string | null; count: number; unread: number; files: number }
 
 /** A thread's row, made again from its messages; one with none left has gone. */
 export function rethread(db: D1Database, account: string, id: string): D1PreparedStatement[] {
@@ -21,7 +21,11 @@ export function rethread(db: D1Database, account: string, id: string): D1Prepare
     db.prepare('DELETE FROM threads WHERE account = ?1 AND id = ?2 AND count = 0').bind(account, id),
   ];
 }
-export const threadOf = (db: D1Database, account: string, id: string) => db.prepare('SELECT * FROM threads WHERE account = ?1 AND id = ?2').bind(account, id).first<Thread>();
+/** What's been removed for good has gone, though what's stored of it may be a moment longer going: `binned` is 0, and nothing here finds it. */
+export const gone = (t = 'threads') => `(${t}.box = 'bin' AND ${t}.binned IS 0)`;
+export const threadOf = (db: D1Database, account: string, id: string) => db.prepare(`SELECT * FROM threads WHERE account = ?1 AND id = ?2 AND NOT ${gone()}`).bind(account, id).first<Thread>();
+/** Where a conversation is, as the boxes are named: one put off isn't in the inbox until its time. */
+export const placeOf = <B extends Thread['box']>(box: B, later: number | null, now = Date.now()): B | 'later' => box === 'inbox' && later !== null && later > now ? 'later' : box;
 export const messageOf = (db: D1Database, account: string, id: string) => db.prepare('SELECT * FROM messages WHERE account = ?1 AND id = ?2').bind(account, id).first<Row>();
 export async function filesOf(db: D1Database, account: string, messages: string[]): Promise<Map<string, FileRow[]>> {
   const by = new Map<string, FileRow[]>(messages.map((m) => [m, []]));
@@ -38,8 +42,8 @@ export async function owned(env: Env, account: string): Promise<Own[]> {
 }
 
 /* ---- lists ---- */
-interface Listed { id: string; box: Thread['box']; at: number; later: number | null; count: number; unread: number; files: number; flag: number | null; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; bulk: number; doubt: number; mailbox: string; preview: string; found: string | null }
-const LISTED = `SELECT t.id, t.box, t.at, t.later, t.count, t.unread, t.files, t.flag, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, h.bulk, h.doubt, h.mailbox, l.preview,
+interface Listed { id: string; box: Thread['box']; at: number; later: number | null; binned: number | null; was: Thread['was']; count: number; unread: number; files: number; flag: number | null; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; bulk: number; doubt: number; mailbox: string; preview: string; found: string | null }
+const LISTED = `SELECT t.id, t.box, t.at, t.later, t.binned, t.was, t.count, t.unread, t.files, t.flag, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, h.bulk, h.doubt, h.mailbox, l.preview,
   (SELECT json_group_array(json_object('id', f.id, 'found', json(f.found))) FROM (SELECT id, found FROM messages WHERE account = t.account AND thread = t.id AND found IS NOT NULL ORDER BY at DESC LIMIT 5) f) AS found`;
 const HEAD = 'JOIN messages h ON h.account = t.account AND h.id = coalesce(t.lead, t.last) JOIN messages l ON l.account = t.account AND l.id = t.last';
 const bare = (s: string) => { let t = s; for (let i = 0; i < 6; i++) { const n = t.replace(/^\s*(?:re|fwd?|aw|sv|antw)\s*(?:\[\d+\])?\s*:\s*/i, ''); if (n === t) break; t = n; } return t.trim(); };
@@ -50,10 +54,10 @@ function chips(json: string | null, last: string): Chip[] {
   return out.slice(0, 3);
 }
 function rowOf(t: Listed, many: Map<string, string> | null): MailRow {
-  const mine = t.state !== 'received', to = parsed<Who[]>(t.to_json, []), from = mailboxOf(many, t.mailbox);
+  const mine = t.state !== 'received', to = parsed<Who[]>(t.to_json, []), from = mailboxOf(many, t.mailbox), bin = t.box === 'bin', place = bin && t.was ? placeOf(t.was, t.later) : null;
   return {
     id: t.id, subject: subjectOf(t.subject), from: mine ? names(t.to_json) : t.from_name || t.from_address || 'Unknown sender', address: mine ? to[0]?.address ?? '' : t.from_address, preview: t.preview, at: iso(t.at), unread: t.unread > 0, count: t.count,
-    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(t.bulk && !mine ? ['Updates'] : []), ...(from ? [from] : [])], ...(t.later ? { later: iso(t.later) } : {}), ...(t.flag === null ? {} : { flag: true }), files: t.files, found: chips(t.found, t.last),
+    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(t.bulk && !mine ? ['Updates'] : []), ...(from ? [from] : [])], ...(t.later && (!bin || place === 'later') ? { later: iso(t.later) } : {}), ...(bin && t.binned ? { binned: iso(t.binned) } : {}), ...(place ? { was: place } : {}), ...(t.flag === null ? {} : { flag: true }), files: t.files, found: chips(t.found, t.last),
   };
 }
 const mailboxOf = (many: Map<string, string> | null, id: string) => many?.get(id);
@@ -85,7 +89,7 @@ export async function listed(env: Env, account: string, own: Own[], o: Ask): Pro
   else if (o.box === 'inbox') where.push(`t.box = 'inbox' AND (t.later IS NULL OR t.later <= ${use(now)})`);
   else if (o.box === 'later') { where.push(`t.later > ${use(now)} AND t.box NOT IN ('spam', 'bin')`); time = 't.later'; up = true; }
   else if (o.box === 'sent') { from = `FROM messages s JOIN threads t ON t.account = s.account AND t.id = s.thread AND t.sent = s.id JOIN messages h ON h.account = s.account AND h.id = s.id JOIN messages l ON l.account = s.account AND l.id = s.id`; where.push("s.account = ?1 AND s.state IN ('sending', 'sent', 'failed') AND t.box NOT IN ('spam', 'bin')"); time = 's.at'; state = ', s.at AS sort'; }
-  else where.push(`t.box = ${use(o.box)}`);
+  else { where.push(`t.box = ${use(o.box)}`); if (o.box === 'bin') { where.push(`NOT ${gone('t')}`); time = 'coalesce(t.binned, t.at)'; } }
   if (o.after) { const a = use(o.after[0]), b = use(o.after[1]); where.push(`(${time} ${up ? '>' : '<'} ${a} OR (${time} = ${a} AND ${id} ${up ? '>' : '<'} ${b}))`); }
   const { results } = await env.DB.prepare(`${LISTED}${state || `, ${time} AS sort`} ${from} WHERE ${where.join(' AND ')} ORDER BY ${time} ${up ? 'ASC' : 'DESC'}, ${id} ${up ? 'ASC' : 'DESC'} LIMIT ${use(o.limit + 1)}`).bind(...v).all<Listed & { sort: number }>();
   return { more: results.length > o.limit, rows: results.slice(0, o.limit).map((r) => ({ sort: r.sort, row: { ...rowOf(r, many), ...(o.box === 'sent' ? { at: iso(r.sort) } : {}) } })) };
@@ -100,7 +104,7 @@ async function drafts(env: Env, account: string, o: Ask): Promise<Page> {
 const draftRow = (m: Row): MailRow => ({ id: m.id, subject: subjectOf(m.subject), from: names(m.to_json), address: parsed<Who[]>(m.to_json, [])[0]?.address ?? '', preview: m.preview, at: iso(m.at), unread: false, count: 1, labels: ['Draft'], files: m.files, found: [] });
 export const unreadOf = async (env: Env, account: string) => (await env.DB.prepare("SELECT count(*) AS n FROM threads WHERE account = ?1 AND box = 'inbox' AND unread > 0 AND (later IS NULL OR later <= ?2)").bind(account, Date.now()).first<{ n: number }>())?.n ?? 0;
 export async function oneRow(env: Env, account: string, id: string, own: Own[], also: boolean): Promise<MailRow> {
-  const r = await env.DB.prepare(`${LISTED} FROM threads t ${HEAD} WHERE t.account = ?1 AND t.id = ?2`).bind(account, id).first<Listed>(); if (!r) throw new Refused('not_found');
+  const r = await env.DB.prepare(`${LISTED} FROM threads t ${HEAD} WHERE t.account = ?1 AND t.id = ?2 AND NOT ${gone('t')}`).bind(account, id).first<Listed>(); if (!r) throw new Refused('not_found');
   return rowOf(r, several(own, also));
 }
 
@@ -137,4 +141,3 @@ export async function thread(env: Env, account: string, id: string, own: Own[], 
 
 /** A time proposed in the newest message, which only counts while nobody has answered it. */
 export const timeIn = (m: { id: string; preview: string }): Chip | null => { const t = proposedTime({ id: m.id, folder: 'inbox', snippet: m.preview }); return t ? { kind: 'time', say: `Suggests ${t.time}` } : null; };
-export const BIN = 30 * DAY;

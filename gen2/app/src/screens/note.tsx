@@ -1,7 +1,7 @@
 // A note or a list, open: written where it's read, kept as it's typed, and shut to everyone else when it's sealed.
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, Empty, Label, Line, Menu, NameField, NotePage, Prose, RoundButton, Rows, Stack, Text, Ticks, TicksRead, Tools, Waiting, WriteArea, say, type Marks, type MenuItem, type TickFocus, type Tool, type Writer } from '@inflite/ui';
-import { did, items, kept, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
+import { did, items, kept, load, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
 import { FolderSheet } from '../parts/folders.tsx';
 import { ItemRow } from '../parts/item.tsx';
 import { keeper, type KeepDeps } from '../parts/keeping.ts';
@@ -11,6 +11,7 @@ import { useUnlock } from '../parts/locked.tsx';
 import { MOST, added, altsIn, escaped, fileAt, fromText, insideIn, linesFrom, linkTo, movedCaret, movedTo, pictureTag, picturesIn, retold, ticked, tidy, without, withoutInside, wordsOf, type Caret, type Doc, type Tick, type Words } from '../parts/note.ts';
 import { FilePick } from '../parts/pick.tsx';
 import { fileFrom, inside, isPicture, shown } from '../parts/pictures.ts';
+import { removedSaid } from '../parts/removed.ts';
 import { openWords, sealWords } from '../parts/sealed.ts';
 import { Gone } from '../parts/state.tsx';
 import { putUp } from '../parts/uploads.ts';
@@ -37,8 +38,8 @@ function Read({ item }: { item: Doc }) {
 /** Opened here, on this device, with the account key. Its words never leave this screen unsealed. */
 function Shut({ item }: { item: Doc }) {
   const [words, set] = useState<Words | null>(null), [state, setState] = useState<'opening' | 'locked' | 'broken'>('opening'), [error, setError] = useState(''), what = item.data.kind === 'list' ? 'list' : 'note'; useTitle(what === 'list' ? 'Sealed list' : 'Sealed note');
-  const open = async () => { try { set(await openWords(item)); } catch (e) { setError(e instanceof Error ? e.message : ''); setState('broken'); } };
-  useEffect(() => { let on = true; void (async () => { const s = await import('../session.ts'), k = await s.lookForKey().catch(() => 'locked' as const); if (!on) return; if (k === 'open') await open(); else setState('locked'); })(); return () => { on = false; }; }, []);
+  const open = async () => { try { if (await (await load(() => import('../session.ts'))).lookForKey().catch(() => 'locked' as const) !== 'open') return setState('locked'); set(await openWords(item)); } catch (e) { setError(e instanceof Error ? e.message : ''); setState('broken'); } };
+  useEffect(() => { void open(); }, []);
   const again = () => { setState('opening'); void open(); }, lock = useUnlock(again);
   if (words) return <Write item={item} begun={words} />; if (state === 'opening') return <Waiting lines={4} label={`Opening the ${what}`} />;
   if (state === 'broken') return <Stack><Empty title={`This ${what} couldn’t be opened`} action={<Button onClick={again}>Try again</Button>}>{error || 'It was sealed with a key this device doesn’t have.'}</Empty><Foot item={item} body="" /></Stack>;
@@ -101,7 +102,7 @@ function Write({ item, begun }: { item: Doc; begun: Words }) {
     marks?.picture !== null && marks?.picture !== undefined ? { label: 'Say what’s in the picture', glyph: 'edit', onPick: () => ask({ t: 'picture', n: marks.picture!, alt: altsIn(body())[marks.picture!] ?? '' }) } : { label: 'Picture', glyph: 'image', files: { accept: 'image/*', onPick: (f) => { void pictures(f); } } }];
   const [ticks, setTicks] = useState(list || begun.checks.length > 0), ticking = ticks || w.checks.length > 0, writing = !list || under || !!w.body, mine = item.space === 'me';
   // (what's just been typed goes in first, so that putting it back brings that too)
-  const remove = async () => { await keep.save(); const c = items.remove(id); did(sealed ? `The sealed ${what} is removed` : `“${w.title || 'Untitled'}” is removed`, c); closePane(); };
+  const remove = async () => { await keep.save(); const c = items.remove(id); did(removedSaid(sealed ? `The sealed ${what}` : `“${w.title || 'Untitled'}”`), c); closePane(); };
   const menu: MenuItem[] = [...(sealed ? [] : [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => ask({ t: 'space' }) }]), ...(sealed ? [{ label: 'Unseal it', glyph: 'key' as const, onPick: () => ask({ t: 'unseal' }) }] : mine ? [{ label: 'Seal it', glyph: 'lock' as const, onPick: () => ask({ t: 'seal' }) }] : []), { label: 'Put it in a folder', glyph: 'folder', onPick: () => ask({ t: 'folder' }) }, { label: 'Attach a file', glyph: 'attach', onPick: () => ask({ t: 'file' }) }, ...(list && !writing ? [{ label: 'Write under it', glyph: 'note' as const, onPick: () => { setUnder(true); requestAnimationFrame(() => requestAnimationFrame(() => writer.current?.focus())); } }] : []), { label: 'Remove', glyph: 'bin', onPick: remove }];
   const saved = keep.saved.value, says = problem ? 'Waiting for you to decide' : saved === 'saved' ? 'Saved' : saved === 'stuck' ? 'Not saved' : online.value ? 'Saving' : saved === 'here' ? 'Saved on this device' : 'Saving on this device';
   // (moving a note takes the pictures in it along, or whoever it's shared with sees gaps)

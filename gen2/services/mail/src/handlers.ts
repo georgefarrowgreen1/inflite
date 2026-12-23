@@ -4,6 +4,7 @@ import { iso, isoOr, newId, together, type Context, type Handlers } from '@infli
 import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { addressViews, ownOf } from './addresses.ts';
+import { changeThere, countOf, empty, erase, looked, said, wasIn } from './bin.ts';
 import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
@@ -18,7 +19,7 @@ import { TOO_BIG, arrive, known } from './receive.ts';
 import * as sending from './send.ts';
 import { aboutOf, senderViews } from './senders.ts';
 import { stopViews } from './stop.ts';
-import { filesOf, listed, messageOf, oneRow, shown, thread, threadOf, unreadOf, type Thread } from './store.ts';
+import { filesOf, gone, listed, messageOf, oneRow, placeOf, shown, thread, threadOf, unreadOf, type Thread } from './store.ts';
 import { wrongViews } from './wrong.ts';
 import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type Kept, type Row } from './env.ts';
 
@@ -26,7 +27,7 @@ import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type 
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
 type Missing = AnswerOf<'mail.list'>['missing'][number];
 /** Gen 1's Mail not answering, for whatever reason, never keeps what's here from being shown. */
-const gone = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your first InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
+const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your first InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
 
 /* ---- the list: this mailbox and, for the owner, Gen 1's beside it ---- */
 type At = [number, string];
@@ -44,18 +45,21 @@ const cursor = {
 async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>> {
   const { env, actor, query: q } = c, [first, own] = await Promise.all([usesGen1(env, actor), ownOf(env, c.mine)]), had = cursor.read(q.cursor), at = first ? had : cursor.one(had, q.box === 'later'), missing: Missing[] = own.filter((o) => o.state === 'signed-out').map((o) => ({ source: o.mailbox, label: o.address, message: 'Sign in to it again to see new mail.' }));
   // (one address at a time: it's one of the mailboxes here, or one of Gen 1's)
-  const one = lower(q.mailbox), box = one ? own.find((o) => o.address === one) : undefined, theirs = first && !box;
+  const one = lower(q.mailbox), box = one ? own.find((o) => o.address === one) : undefined, theirs = first && !box, counted = !q.cursor && !one && (q.box === 'bin' || q.box === 'spam') ? q.box : null;
   const ask = { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a.at, also: first, mailbox: box?.mailbox, address: box?.address, sort: q.sort, show: q.show };
-  const [here, there, unread, split] = await Promise.all([
+  const [here, there, unread, n, split] = await Promise.all([
     at.a.done || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, ask),
-    !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null, sort: q.sort, show: q.show }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
+    !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null, sort: q.sort, show: q.show }).catch((e) => { missing.unshift(silent(e)); return null; }), unreadOf(env, c.mine), counted && countOf(env, c.mine, counted), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
   ]);
   // (a draft being moved here is only ever shown once)
   const drafts = there && q.box === 'drafts' ? new Set((await env.DB.prepare("SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))").bind(c.mine, JSON.stringify(there.rows.map((r) => r.row.id))).all<{ id: string }>()).results.map((r) => r.id)) : null;
   const up = q.box === 'later' ? -1 : 1, all = [...here.rows.map((r) => ({ ...r, g: false })), ...(there?.rows ?? []).map((r) => ({ ...r, g: true }))].sort((x, y) => up * (y.sort - x.sort) || Number(x.g) - Number(y.g)).slice(0, q.limit);
   const got = (g: boolean) => all.filter((r) => r.g === g), a = got(false).at(-1), b = got(true).at(-1), moreA = here.more || got(false).length < here.rows.length, moreB = !!there && (there.more || got(true).length < there.rows.length);
   const next = moreA || moreB ? cursor.write({ at: a ? [a.sort, a.row.id] : at.a.at, done: !moreA }, { at: b ? [b.sort, b.row.id.slice(3)] : at.b.at, done: !moreB }) : null;
-  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
+  let threads = all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row);
+  // (Gen 1 lists its Trash by the messages' own times. By when each went in, as far as that's known, is the order here)
+  if (q.box === 'bin' && there) { const when = (t: typeof threads[number]) => Date.parse(t.binned ?? t.at), theirs = new Map((await said(env, c.mine, threads.filter((t) => gen1.isGen1(t.id)))).map((t) => [t.id, t])); threads = threads.map((t) => theirs.get(t.id) ?? t).sort((x, y) => when(y) - when(x)); if (counted && !q.q && !q.person) c.later(looked(env, actor, +c.now).catch((e) => broke('gen1:bin', e))); }
+  return { threads, next, unread: unread + (there?.unread ?? 0), ...(n === null ? {} : { count: n + (counted === 'bin' ? there?.bin ?? 0 : 0) }), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
 }
 
 /* ---- one conversation ---- */
@@ -63,7 +67,7 @@ async function open(c: Context<'mail.thread', Env>): Promise<AnswerOf<'mail.thre
   const { env, actor, params: { id }, query: q } = c, o = { images: !!q.images, older: q.older }, also = await usesGen1(env, actor);
   // (a draft begun in Gen 1's Mail and kept here since still goes by its old name, and so does everything that's moved here)
   if (!gen1.isGen1(id) || await threadOf(env.DB, c.mine, id) || await messageOf(env.DB, c.mine, id)) { const [t, about] = await Promise.all([thread(env, c.mine, id, await ownOf(env, c.mine), { ...o, also }), aboutOf(env, c.mine, id)]); return { ...t, about }; }
-  if (!also) throw new Refused('not_found'); const { ids, ...t } = await gen1.thread(env, actor, id, o); if (!ids.length || q.older) return t;
+  if (!also) throw new Refused('not_found'); const { ids, trashed, ...t } = await gen1.thread(env, actor, id, o); if (trashed) [t.thread] = await said(env, c.mine, [t.thread]) as [typeof t.thread]; if (!ids.length || q.older) return t;
   // (what's just been written in answer waits here until it's gone, and is part of the conversation all the same)
   const { results } = await env.DB.prepare("SELECT * FROM messages WHERE account = ?1 AND mailbox = 'gen1' AND state IN ('sending', 'failed') AND reply IN (SELECT value FROM json_each(?2)) ORDER BY at LIMIT 20").bind(c.mine, JSON.stringify(ids)).all<Row>(), files = await filesOf(env.DB, c.mine, results.map((m) => m.id));
   return { ...t, messages: [...t.messages, ...await Promise.all(results.map((m) => shown(env, m, files.get(m.id)!, o.images)))] };
@@ -72,16 +76,17 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
   const { env, actor, params: { id }, body: b } = c, db = env.DB, now = +c.now, later = b.later ? Date.parse(b.later) : null; if (later !== null && later <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'later' });
   const chase = b.chase ? Date.parse(b.chase) : null; if (chase !== null && chase <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'chase' });
   const t = await threadOf(db, c.mine, id) as (Thread & Kept) | null;
-  if (!t) { if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await gen1.change(env, actor, id, b); c.touch(c.mine, 'mail'); return r; }
+  if (!t) { if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r; }
   const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
   // (one of your own that's been answered by nobody was never in the inbox, and goes back to where it was)
-  const box = b.box === 'archive' && !t.lead ? 'sent' : b.box;
+  const back = b.box === 'back', box = back ? t.box === 'bin' ? wasIn(t) : undefined : b.box === 'archive' && !t.lead ? 'sent' : b.box as Exclude<typeof b.box, 'back'>;
   if (box && box !== t.box) {
-    ops.push(db.prepare('UPDATE threads SET box = ?3, binned = ?4, later = NULL WHERE account = ?1 AND id = ?2').bind(c.mine, id, box, box === 'bin' ? now : null));
+    // (when it had been put off to stays with it in the Bin, for if it's put back before then)
+    ops.push(db.prepare(`UPDATE threads SET box = ?3, binned = ?4, was = ?5, later = CASE WHEN ?6 AND later > ?7 THEN later END WHERE account = ?1 AND id = ?2 AND NOT ${gone()}`).bind(c.mine, id, box, box === 'bin' || box === 'spam' ? now : null, box === 'bin' ? t.box : null, Number(back || box === 'bin'), now));
     // (its senders are remembered for next time, and forgotten when it's taken back out)
     const who = "SELECT DISTINCT from_address FROM messages WHERE account = ?1 AND thread = ?2 AND state = 'received' AND from_address <> ''";
     if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) AND from_address NOT IN (SELECT address FROM home_addresses WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
-    else if (t.box === 'spam' && box !== 'bin') ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id));
+    else if (box !== 'bin' && (t.box === 'spam' || t.was === 'spam')) ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id));
   }
   if (b.later !== undefined) ops.push(db.prepare("UPDATE threads SET later = ?3, box = CASE WHEN ?3 IS NOT NULL AND box IN ('archive', 'sent') THEN 'inbox' ELSE box END WHERE account = ?1 AND id = ?2 AND box NOT IN ('spam', 'bin')").bind(c.mine, id, later));
   if (b.unread === false) ops.push(db.prepare('UPDATE messages SET unread = 0 WHERE account = ?1 AND thread = ?2 AND unread = 1').bind(c.mine, id), db.prepare('UPDATE threads SET unread = 0 WHERE account = ?1 AND id = ?2').bind(c.mine, id));
@@ -91,7 +96,7 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
   // (a mailbox elsewhere knows of the inbox and what's out of it: not of Later, Spam or the Bin)
   const wish = { ...(b.unread === undefined ? {} : { unread: b.unread }), ...(b.box === 'inbox' || b.box === 'archive' ? { box: b.box } : {}) }, tells = Object.keys(wish).length > 0; if (tells) ops.push(...wishes(db, c.mine, [id], wish, now));
   if (ops.length) { await together(db, ops); if (tells) c.later(wished(env, c.mine).catch((e) => broke('marks', e))); c.touch(c.mine, 'mail'); if (box === 'spam' && box !== t.box) c.later(publish(env, c.mine, now).catch((e) => broke('found', e))); }
-  return { thread: await oneRow(env, c.mine, id, await ownOf(env, c.mine), await usesGen1(env, actor)), before };
+  const [thread, is] = await Promise.all([oneRow(env, c.mine, id, await ownOf(env, c.mine), await usesGen1(env, actor)), threadOf(db, c.mine, id)]); return { thread, before, ...(is ? { box: placeOf(is.box, is.later, now) } : {}) };
 }
 
 /* ---- files ---- */
@@ -120,7 +125,7 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 }
 
 export const handlers: Handlers<'mail', Env> = {
-  ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews,
+  ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {

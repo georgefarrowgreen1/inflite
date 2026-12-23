@@ -2,7 +2,7 @@
 import type { ComponentChildren, TargetedClipboardEvent, TargetedDragEvent, TargetedKeyboardEvent } from 'preact';
 import { signal } from '@preact/signals';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Button, Check, Orb, RoundButton, Source, Tile } from './base.tsx';
+import { Avatar, Button, Check, Orb, RoundButton, Source, Tile, typedIn } from './base.tsx';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 
 type Kids = { children?: ComponentChildren };
@@ -24,12 +24,12 @@ export const Now = ({ children }: Kids) => <div class="i-now">{children}</div>;
 
 /* 2. person, and the row every list is made of */
 export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean; /** only this person's devices can open it: a lock says so */ sealed?: boolean;
-  /** buttons that come with the pointer or the focus, and only on a wide screen with a mouse. So each must be in the row's own menu too */ later?: ComponentChildren }
+  /** buttons that come with the pointer or the focus, and only on a wide screen with a mouse. So each must be in the row's own menu too, and `end` a RowEnd, which gives way to them */ later?: ComponentChildren; unread?: number }
 const Shut = () => <Glyph name="lock" label="Sealed" />;
-export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap, sealed, later }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{(sealed || later || (end !== undefined && end !== null && end !== false)) && <div class="i-li-end">{later && <div class="i-later">{later}</div>}{sealed && <Shut />}{end}</div>}</div>;
+export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap, sealed, later, unread }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{(sealed || later || unread || (end !== undefined && end !== null && end !== false)) && <div class="i-li-end">{later && <div class="i-later">{later}</div>}{sealed && <Shut />}{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</div>}</div>;
 export const Rows = ({ children }: Kids) => <div class="i-ls">{children}</div>;
 export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group, you, sealed }: { sealed?: boolean; group?: boolean; /** yourself: the colour you are everywhere */ you?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
-  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} sealed={sealed} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
+  <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} sealed={sealed} end={end} unread={unread} />;
 
 /** A thing in a list: Person's twin, for whatever isn't one. */
 export const Thing = ({ glyph, src, ...row }: Omit<RowProps, 'lead'> & { glyph: GlyphName; /** its own picture, small */ src?: string }) => <Row {...row} lead={<Tile glyph={glyph} src={src} />} />;
@@ -106,10 +106,10 @@ export interface SideLink { label: string; href: string; on?: boolean }
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, whole, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; whole?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
-  // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
+  // (Escape closes it from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened)
   const close = useRef(onClosePane); close.current = onClosePane;
   useEffect(() => {
-    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input, textarea, select, [contenteditable]')) close.current?.(); };
+    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]')) close.current?.(); };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [!!pane, paneOpen]);
   // (a finger may only be scrolling it, so for one it's the tap that counts. A letter with a look of its own is a page of its own:
@@ -172,15 +172,15 @@ export const Thread = ({ children, label }: Kids & { label: string }) => <div cl
 export const DayMark = ({ children }: Kids) => <span class="i-day-mark">{children}</span>;
 export const Message = ({ mine, who, children, foot }: Kids & { mine?: boolean; who?: string; foot?: ComponentChildren }) => <div class="i-msg" data-me={mine || undefined}><span class="i-sr">{mine ? 'You' : who}: </span>{children}{foot && <small>{foot}</small>}</div>;
 /** One box that takes words: Ask, a chat, a reply. Enter sends; Shift+Enter makes a line. */
-export interface SayProps { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean; /** something else on the screen is the next step: that has the lime */ quiet?: boolean;
+export interface SayProps { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean; /** something else on the screen is the next step: that has the lime */ quiet?: boolean; /** what's typed is written down as it's typed */ kept?: boolean;
   /** there's something to send besides words, such as a photo */ ready?: boolean; /** in place of Send: a button that also sends later, say */ sendEnd?: ComponentChildren;
   /** hears a key first. What gives back true has dealt with it, and what Enter does here isn't done: on a phone it makes a line */ onKeyDown?: (e: TargetedKeyboardEvent<HTMLTextAreaElement>) => unknown;
   onPaste?: (e: TargetedClipboardEvent<HTMLTextAreaElement>) => void; /** files let go of over it. The browser is kept from opening them itself */ onDrop?: (e: TargetedDragEvent<HTMLFormElement>) => void }
-export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock, quiet, ready, sendEnd, onKeyDown, onPaste, onDrop }: SayProps) {
+export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock, quiet, kept, ready, sendEnd, onKeyDown, onPaste, onDrop }: SayProps) {
   const [over, set] = useState(false), can = !busy && (ready || !!value.trim()), files = (e: TargetedDragEvent<HTMLFormElement>) => !!onDrop && !!e.dataTransfer?.types.includes('Files');
   return <form class={dock ? 'i-say i-say-dock' : 'i-say'} data-over={over || undefined} onSubmit={(e) => { e.preventDefault(); if (can) onSend(); }}
     onDragOver={(e) => { if (files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; set(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) set(false); }} onDrop={(e) => { if (files(e)) { e.preventDefault(); set(false); onDrop!(e); } }}>{start}
-    <textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onPaste={onPaste} onKeyDown={(e) => { if (onKeyDown?.(e) === true || e.defaultPrevented) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}{sendEnd ?? <RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={!can} />}</form>;
+    <textarea rows={1} aria-label={label} placeholder={placeholder} value={value} data-kept={kept || undefined} onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onPaste={onPaste} onKeyDown={(e) => { if (onKeyDown?.(e) === true || e.defaultPrevented) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}{sendEnd ?? <RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={!can} />}</form>;
 }
 /** Joining and signing in. `actions` sit at the foot. */
 export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1 tabIndex={-1}>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;

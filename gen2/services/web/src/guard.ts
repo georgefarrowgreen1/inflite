@@ -29,6 +29,9 @@ export function ownSocket(r: Request, own: string) {
   if (r.headers.get('origin') !== own) throw new Refused('not_allowed', STRANGE);
 }
 
+/** What's left to someone whose account is going, beside what anyone may do: to see when, change their mind, take a copy, or have it gone now. */
+const LEAVING = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']);
+export function staying(a: Actor | null): void { if (a?.leaving) throw new Refused('not_allowed', 'Your account is going to be deleted. Keep it to go on using InFlite.', { field: 'leaving' }); }
 /** Whether this person, session or key may call this at all. The service checks again. */
 export function gate(n: RouteName, a: Actor | null): void {
   const r = specOf(n);
@@ -36,6 +39,7 @@ export function gate(n: RouteName, a: Actor | null): void {
   if (a && (a.via === 'token' || a.via === 'app') && (r.access !== 'public' || r.scope) && (!r.scope || !may(a, r.scope))) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   if (r.access === 'public') return;
   if (!a) throw new Refused('signed_out');
+  if (!LEAVING.has(n)) staying(a);
   if (r.access === 'owner' && a.role !== 'owner') throw new Refused('not_allowed');
   if (r.guests === false && a.role === 'guest') throw new Refused('not_allowed', 'Guests can’t do this.');
   if (r.access === 'fresh' && !a.fresh) throw new Refused('confirm');

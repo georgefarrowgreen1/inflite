@@ -20,13 +20,13 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import * as gen1 from './chat-gen1.ts';
 import { home } from './chat/home.ts';
-import { CallFailed } from './data.ts';
+import { CallFailed, load } from './data.ts';
 import type { Group, KeyWarn, Outgoing, SearchHit } from './parts/talk.ts';
 export type { Blocked } from './chat-gen1.ts';
 
 type Here = typeof import('./chat/index.ts');
 const here = signal<Here | null>(null), lost = signal(false);
-async function fetchIt(): Promise<void> { lost.value = false; try { here.value = await import('./chat/index.ts'); } catch { lost.value = true; } }
+async function fetchIt(): Promise<void> { lost.value = false; try { here.value = await load.quietly(() => import('./chat/index.ts')); } catch { lost.value = true; } }
 effect(() => { if (home.value === 'here' && !here.peek()) void fetchIt(); });
 addEventListener('online', () => { if (lost.peek() && home.peek() === 'here') void fetchIt(); });
 
@@ -45,7 +45,7 @@ export const ask = <T = unknown>(method: string, ...a: unknown[]): Promise<T> =>
 export const caughtUp = () => side<void>(gen1.caughtUp, (c) => c.caughtUp());
 export const again = () => side<void>(gen1.again, (c) => c.again());
 /** Older conversations, opened with the password they were locked with. */
-export const bring = (password: string) => side<void>(() => gen1.bring(password), async (c) => { await (await import('./session.ts')).bringChat(password); await c.again(); });
+export const bring = (password: string) => side<void>(() => gen1.bring(password), async (c) => { await (await load(() => import('./session.ts'))).bringChat(password); await c.again(); });
 export const searchChats = (q: string): Promise<SearchHit[]> => side<SearchHit[]>(() => gen1.searchChats(q), async (c) => c.live.peek() && q.trim().length > 1 ? c.search(q.trim().slice(0, 100)) : []).catch(() => []);
 /** A friend's or a member's picture, from the `avatar` a row or a friend has. Here, that's its address already. */
 export const pictureOf = (avatar: string | null | undefined): string | undefined => avatar?.startsWith('/') ? avatar : gen1.pictureOf(avatar);

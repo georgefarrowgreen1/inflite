@@ -4,9 +4,10 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact
 import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Thread, Waiting, say } from '@inflite/ui';
 import { caughtUp, ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat-gen1.ts';
 import { hold } from '../chat/home.ts';
-import { failed, online, useRoute } from '../data.ts';
+import { failed, online, useRoute, writing } from '../data.ts';
 import { AddToGroup, ChatsAway } from '../parts/chats.tsx';
 import { useNow } from '../parts/now.ts';
+import { useInHand } from '../parts/in-hand.ts';
 import { canRecord, useRecorder } from '../parts/record.ts';
 import { REACTIONS, aboutNow, byDay, canTakeBack, chatHref, digitsIn, footOf, markOf, membersSaid, quoteOf, saidIn, type Friend, type Group, type Msg } from '../parts/talk.ts';
 import { ago, count, sizeName } from '../parts/words.ts';
@@ -89,10 +90,14 @@ function Look({ m, from, onClose }: { m: Msg; from: string; onClose: () => void 
 /* ---- writing ---- */
 interface Going { key: number; text: string }
 function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 'chat' | 'group'; name: string; draft: string; reply: { id: string; who: string; text: string } | null; onReply: () => void }) {
-  const [text, write] = useState(draft), [more, show] = useState(false), [going, setGoing] = useState<Going[]>([]), [busy, wait] = useState(''), now = useRef({ text: draft, kept: draft, n: 0 }); now.current.text = text;
-  const keep = () => { const x = now.current; if (x.text !== x.kept) { x.kept = x.text; void ask('draft', id, x.text.slice(0, 4000)).catch(() => {}); } };
+  const [text, write] = useState(draft), [more, show] = useState(false), [going, setGoing] = useState<Going[]>([]), [busy, wait] = useState(''), [unkept, miss] = useState(false), now = useRef({ text: draft, kept: draft as string | null, n: 0 }); now.current.text = text;
+  // (counted as being written, so that the page doesn't go in the middle of it; but not for ever, if what keeps it has stopped answering. What couldn't be kept is only here)
+  const keep = () => {
+    const x = now.current, t = x.text; if (t === x.kept) return; x.kept = t; const lost = () => { if (x.kept === t) x.kept = null; miss(true); };
+    void writing(Promise.race([ask<{ ok: boolean }>('draft', id, t.slice(0, 4000)).then((r) => r.ok), new Promise<boolean>((ok) => { setTimeout(ok, 3000, false); })])).then((ok) => { if (ok) miss(false); else lost(); }, lost);
+  };
   useEffect(() => { if (text === now.current.kept) return; const t = setTimeout(keep, 400); return () => clearTimeout(t); }, [text]);
-  useEffect(() => { const hide = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', hide); return () => { document.removeEventListener('visibilitychange', hide); keep(); }; }, []);
+  useEffect(() => { const hide = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', hide); addEventListener('beforeunload', keep); return () => { document.removeEventListener('visibilitychange', hide); removeEventListener('beforeunload', keep); keep(); }; }, []);
   const send = async () => {
     const t = text.trim(), key = ++now.current.n; if (!t) return; if (t.length > 4000) return say(`That’s ${count(t.length - 4000, 'letter')} too long. Send it in two.`);
     write(''); onReply(); setGoing((g) => [...g, { key, text: t }]); now.current.kept = '';
@@ -106,14 +111,14 @@ function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 
       const small = as === 'photo' || as === 'keep' ? await shrunk(file) : file; await sendMedia(id, kind, as === 'keep' ? new File([small], 'photo.jpg', { type: small.type }) : small, as === 'keep' ? 'file' : as);
     } catch (e) { say(failed(e).message); } finally { wait(''); }
   };
-  const rec = useRecorder((b) => { void put(b, 'voice'); });
+  const rec = useRecorder((b) => { void put(b, 'voice'); }); useInHand(rec.on || !!busy || going.length > 0);
   // (chats may move while this is open: it stays until what's in hand has gone, or is back in the box)
   const inHand = rec.on || !!busy || going.length > 0; useLayoutEffect(() => hold(inHand), [inHand]); useLayoutEffect(() => () => hold(false), []);
   return <>{going.map((g) => <ChatMsg key={g.key} mine from="You" foot="Sending">{g.text}</ChatMsg>)}{busy && <Text size={2} tone="mut" live>{busy}</Text>}
     {reply && <ChatReply who={`Answering ${reply.who === 'You' ? 'yourself' : reply.who}`} text={reply.text} onClose={onReply} />}{rec.error && <Text size={2} tone="bad" live>{rec.error}</Text>}
     {more && !rec.on && <Line><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'photo'); }}>Photo, seen once</FileButton><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'keep'); }}>Photo to keep</FileButton><FileButton glyph="file" onPick={(f) => { void put(f[0], 'file'); }}>File</FileButton>{canRecord() && <Button glyph="mic" onClick={() => { show(false); void rec.start(); }}>Record</Button>}</Line>}
     {rec.on ? <Line spread><Text live={false}>{`Recording, ${Math.floor(rec.secs / 60)}:${String(rec.secs % 60).padStart(2, '0')}`}</Text><Line><Button onClick={() => rec.stop(false)}>Throw it away</Button><Button kind="go" onClick={() => rec.stop(true)}>Send it</Button></Line></Line>
-      : <Say label={`Message ${name}`} placeholder={online.value ? `Message ${name}` : 'It’ll go when you’re back online'} value={text} onInput={write} onSend={() => { void send(); }} start={<RoundButton glyph={more ? 'close' : 'plus'} kind="plain" label={more ? 'Put these away' : 'Send something else'} expanded={more} onClick={() => show(!more)} />} />}</>;
+      : <Say label={`Message ${name}`} kept={!unkept && text.length <= 4000} placeholder={online.value ? `Message ${name}` : 'It’ll go when you’re back online'} value={text} onInput={write} onSend={() => { void send(); }} start={<RoundButton glyph={more ? 'close' : 'plus'} kind="plain" label={more ? 'Put these away' : 'Send something else'} expanded={more} onClick={() => show(!more)} />} />}</>;
 }
 
 /* ---- about the chat ---- */

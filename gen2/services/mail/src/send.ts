@@ -10,7 +10,7 @@ import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
 import { flat, idOf, letterId, write } from './mime.ts';
 import { indexed, peopleIn } from './receive.ts';
-import { filesOf, messageOf, owned, rethread, type Own } from './store.ts';
+import { filesOf, messageOf, owned, rethread, threadOf, type Own } from './store.ts';
 import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who } from './env.ts';
 import { inWords } from './plainer.ts';
 
@@ -32,7 +32,8 @@ async function answered(env: Env, a: Actor, id: string, forward = false): Promis
     return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : inWords(m.html ?? ''), forward }, of: m.id };
   }
   const m = await messageOf(env.DB, a.account, id); if (!m || m.state === 'draft') return null;
-  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : inWords(b.html), forward }, of: null };
+  // (its conversation being removed for good as this is written would take the answer too, so that starts one of its own)
+  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: await threadOf(env.DB, a.account, m.thread) ? m.thread : null, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : inWords(b.html), forward }, of: null };
 }
 /** The first and the latest few: a long conversation's whole list would be too big a header. */
 function refsOf(refs: string | null | undefined, own: string | null) { const all = [...new Set([...(refs ?? '').split(/\s+/), own ?? ''].map(idOf).filter(Boolean))]; return all.length > 20 ? [all[0]!, ...all.slice(-19)] : all; }

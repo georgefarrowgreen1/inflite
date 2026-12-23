@@ -21,6 +21,8 @@ export function firstOf(outputs, entry) { const seen = new Set(), visit = (f) =>
 /** The ground colour, light and dark, from the design tokens. */
 export function ground() { const m = /--ground:\s*light-dark\((#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/i.exec(readFileSync(join(root, 'packages/ui/src/tokens.css'), 'utf8')); if (!m) throw new Error('packages/ui/src/tokens.css has no --ground: light-dark(…).'); return { light: m[1], dark: m[2] }; }
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]);
+/** The end of a file's name, from what's in it: eight letters, which is what services/web keeps for good. */
+const eight = (x) => [...createHash('sha256').update(x).digest().subarray(0, 8)].map((b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[b & 31]).join('');
 const kb = (n) => `${(n / 1000).toFixed(1)} KB`, hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 
 /* ---- from the first generation ---- */
@@ -50,18 +52,26 @@ export function hiveFiles(out) { for (const d of ['roof', 'local']) cpSync(join(
 /** …and its engine, which runs on the device from this address. */
 export async function hiveEngine(out) { (await import('../packages/hive/build.mjs')).buildLocalRuntime(out); }
 
+/** The rain map, copied as it is: its files find each other by address, so they're never bundled, and share one folder named after all of them. Its address. */
+export function radarFiles(out, { from = join(root, 'packages/radar/src') } = {}) {
+  const all = walk(from).filter((f) => !f.endsWith('.ts')).map((f) => relative(from, f).replaceAll('\\', '/')).sort(), at = `/assets/radar-${eight(all.map((f) => `${f} ${hash(readFileSync(join(from, f)))}`).join('\n'))}/`;
+  for (const f of all) { mkdirSync(dirname(join(out, at, f)), { recursive: true }); cpSync(join(from, f), join(out, at, f)); } return at;
+}
+
 /** `entry`: another way in, for tests that need to reach what the app is made of. */
 export async function run({ out = PUBLIC, quick = false, alone = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
   mkdirSync(dirname(out), { recursive: true }); const tmp = mkdtempSync(join(dirname(out), '.public-')), assets = join(tmp, 'assets'); mkdirSync(assets);
   try {
+    // (not in `files`, below: the service worker would fetch all of a map on the first visit, and it's no use with no connection)
+    const map = radarFiles(tmp);
     const js = await build({
       absWorkingDir: root, entryPoints: { app: start }, bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], jsx: 'automatic', jsxImportSource: 'preact',
-      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error',
+      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'], logLevel: 'error',
     });
     // (one import of a type written as a value would bring the whole contract and its library with it)
     const stowed = Object.keys(js.metafile.inputs).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
-    const named = (name, ext, text) => { const h = createHash('sha256').update(text).digest(), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', f = `/assets/${name}-${[...h.subarray(0, 8)].map((b) => A[b & 31]).join('')}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
+    const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
     const theme = named('theme', 'js', (await build({ stdin: { contents: read('theme.js') }, minify: true, write: false })).outputFiles[0].text);
     for (const f of readdirSync(src)) if (!LEAVE.includes(f)) cpSync(join(src, f), join(tmp, f), { recursive: true });

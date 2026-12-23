@@ -1,6 +1,7 @@
 // What Mail works out for itself: when "later" is, who an answer goes to, what's an address, and what a list looks like
 // while a change is on its way. Pure: nothing here asks InFlite, the page or the clock.
 import type { AnswerOf, BodyOf } from '@inflite/contract';
+import { removedSaid } from './removed.ts';
 import { addDays, dayAt, dayShort, instantOn, sizeName, timeAt, weekday } from './words.ts';
 
 export type Row = AnswerOf<'mail.list'>['threads'][number];
@@ -39,8 +40,8 @@ export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doi
 /** The same, with what's in its menu besides. A flag goes on whatever can be found again, and only your own last word can be waited on. */
 export type Act = Doing | 'flag' | 'unflag' | 'chase';
 export function acts(row: Pick<Row, 'unread' | 'later' | 'id' | 'flag'>, box: Box, mine = false): Act[] { const all = doings(row, box); return box === 'drafts' || box === 'spam' || box === 'bin' ? all : [...all, row.flag ? 'unflag' : 'flag', ...(mine ? ['chase' as const] : [])]; }
-/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting) */
-export const changesOf = (what: Act, box: Box, at: string | null = null): Changes => what === 'flag' || what === 'unflag' ? { flag: what === 'flag' } : what === 'chase' ? { chase: at } : what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
+/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting. One in the Bin goes back to where it was) */
+export const changesOf = (what: Act, box: Box, at: string | null = null): Changes => what === 'flag' || what === 'unflag' ? { flag: what === 'flag' } : what === 'chase' ? { chase: at } : what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : what === 'inbox' && box === 'bin' ? { box: 'back' } : { box: what };
 
 /* ---- later ---- */
 export interface Later { id: string; label: string; at: string; say: string }
@@ -165,7 +166,7 @@ export function nextAfter(ids: string[], gone: string[], at: string): string | n
 }
 /** What puts a conversation back as it was. A time that's gone by since is let go. */
 export const backTo = (was: AnswerOf<'mail.change'>['before'], did: Changes, now: number): Changes => ({ ...(did.unread === undefined ? {} : { unread: was.unread }), ...(did.box || did.later !== undefined ? { box: was.box as Changes['box'], later: was.later && Date.parse(was.later) > now ? was.later : null } : {}), ...(did.flag === undefined ? {} : { flag: !!was.flag }), ...(did.chase === undefined ? {} : { chase: was.chase && Date.parse(was.chase) > now ? was.chase : null }) });
-export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? (it ? `${it}binned` : 'Binned') : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.flag !== undefined ? (d.flag ? (it ? `${it}flagged` : 'Flagged') : it ? `${it}no longer flagged` : 'Flag taken off') : d.chase !== undefined ? (d.chase ? `You’ll be told ${when} if nobody answers` : 'You won’t be told') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
+export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? removedSaid(it ? `${it}messages` : 'The message', n) : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'back' ? (it ? `${it}put back` : 'Put back') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.flag !== undefined ? (d.flag ? (it ? `${it}flagged` : 'Flagged') : it ? `${it}no longer flagged` : 'Flag taken off') : d.chase !== undefined ? (d.chase ? `You’ll be told ${when} if nobody answers` : 'You won’t be told') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
 
 /* ---- the keyboard ---- */
 export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help' | 'flag' | 'readall';

@@ -1,5 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Refused, type RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts'; import { z } from 'zod';
+import { policyOf, workerPolicy } from '../src/headers.ts';
 import { OWN, answerOf, codeOf, names, requestFor, specOf, stage } from './fake.ts';
 const closed = (n: RouteName) => specOf(n).access === 'internal' || !specOf(n).path.startsWith('/v2/'), open = names.filter((n) => !closed(n));
 const outside = (n: RouteName) => specOf(n).access === 'public' && specOf(n).raw === 'in', write = (n: RouteName) => specOf(n).method !== 'GET';
@@ -38,8 +39,17 @@ test('what’s for whoever runs InFlite is for nobody else', async () => {
   const theirs = open.filter((x) => specOf(x).access === 'owner'); assert.ok(theirs.length > 4);
   for (const n of theirs) { const s = stage(); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
 });
+test('someone who’s leaving can keep it, take a copy or go, and nothing else', async () => {
+  const may = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']); for (const n of may) assert.ok(open.includes(n) && specOf(n).access !== 'public', n);
+  for (const n of open.filter((x) => specOf(x).access !== 'public')) {
+    const s = stage({ actor: { leaving: true, role: specOf(n).access === 'owner' ? 'owner' : 'member' } }), r = await s.go(requestFor(n, { headers: { ...s.as('good'), ...(n === 'live' ? { upgrade: 'websocket', origin: OWN } : {}) } })); if (may.has(n)) { assert.ok(r.ok, `${n}: ${r.status}`); continue; }
+    assert.equal(await codeOf(r), 'not_allowed', n); assert.equal((await r.json() as { error: { field?: string } }).error.field, 'leaving', n); nothing(s, n);
+  }
+  for (const n of ['signin.start', 'signin.finish', 'weather.get'] as const) { const s = stage({ actor: { leaving: true } }); assert.ok((await s.go(requestFor(n, { headers: s.as('good') }))).ok, `${n} is anyone’s, and they confirm it’s them with it`); }
+  const s = stage({ actor: { leaving: true } }), older = await s.go('/api/fitness/me', { headers: s.as('good') }); assert.equal(older.status, 403); assert.equal((await older.json() as { field?: string }).field, 'leaving'); assert.equal(s.gen1.length, 0, 'nor by way of the older screens');
+});
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
-  const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'me.export', 'me.delete', 'access.notme', 'owner.look', 'health']);
+  const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'owner.look', 'health']);
   // (what has to have one thing or another, which its schema can't say)
   const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
@@ -91,7 +101,7 @@ test('refusals keep their one shape; a service that dies is busy, not a stack', 
 test('what a service gives the front door alone, a letter to send, a space to let someone into or a friend to make, never reaches who asked', async () => {
   // (found by what the contract says of them, so that a new one is held to it too)
   const ours = open.flatMap((n) => Object.entries((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: Record<string, { description?: string }> }).properties ?? {}).filter(([, p]) => p.description === 'for the front door only').map(([k]) => [n, k] as const));
-  assert.deepEqual([...new Set(ours.map(([n]) => n))].sort(), ['email.change', 'email.confirm', 'invite.accept', 'join.finish', 'join.start', 'me.delete']);
+  assert.deepEqual([...new Set(ours.map(([n]) => n))].sort(), ['email.change', 'email.confirm', 'invite.accept', 'join.finish', 'join.start', 'me.delete']); for (const n of open) for (const k of ['signedOut']) assert.ok(!(k in ((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: object }).properties ?? {})), `${n}: ${k} is the front door’s own word`);
   const given: Record<string, unknown> = { post: { to: 'maya@home.example', kind: 'email-code', values: { code: '123456' } }, enter: { space: 'spc_home', role: 'edit', by: 'acc_tom' }, pal: 'acc_tom' };
   for (const [n, k] of ours) { const s = stage(); s.answers[n] = () => ({ ...answerOf(n) as object, [k]: given[k] }); s.answers['actor.of'] = () => ({ actor: null }); const r = await s.go(requestFor(n, { headers: s.as('good') })), t = await r.text(); assert.equal(r.status, 200, `${n}: ${t}`); assert.ok(!(k in (JSON.parse(t) as object)), `${n}: ${k}`); assert.doesNotMatch(t, /123456|maya@home|acc_tom/, n); }
 });
@@ -116,9 +126,45 @@ test('Gen 1’s cookie is read once, for carrying on, and nowhere else', async (
   const r = await s.go(requestFor('signin.gen1', { headers: head })); assert.equal(r.status, 200, await r.clone().text()); assert.deepEqual(s.asked[0]!.call.headers, { gen1 }); assert.equal(await codeOf(await s.go(requestFor('signin.gen1'))), 'signed_out');
   s.asked.length = 0; await s.go(requestFor('signin.start', { headers: head })); assert.doesNotMatch(JSON.stringify(s.asked), new RegExp(gen1));
 });
+test('whoever’s cookie it is, looking signs nobody in and sets nothing, and not knowing is an answer', async () => {
+  const gen1 = 'g'.repeat(43), at = '2026-12-20T10:00:00Z', none = { name: null, known: false, same: false, at: null }, ask = async (s: ReturnType<typeof stage>, headers: Record<string, string>) => { const r = await s.go(requestFor('signin.gen1.look', { headers })); assert.equal(r.status, 200); assert.deepEqual(r.headers.getSetCookie(), []); return r.json(); };
+  const s = stage(), theirs = { cookie: `__Secure-account=${gen1}` }; s.answers['signin.gen1.look'] = () => ({ ok: true, body: { name: 'Tom', known: true, same: false, at }, cookie: ['__Host-inflite=new; Path=/; Secure; HttpOnly'] }); assert.deepEqual(await ask(s, theirs), { name: 'Tom', known: true, same: false, at }); assert.deepEqual(s.asked.map((a) => [a.name, a.call.headers, a.call.actor]), [['signin.gen1.look', { gen1 }, null]]);
+  await ask(s, { cookie: `__Host-inflite=good; __Secure-account=${gen1}` }); assert.equal(s.asked.at(-1)!.call.actor!.account, 'acc_test1', 'signed in, it’s asked whether that’s the same one'); s.asked.length = 0;
+  for (const cookie of ['', '__Secure-account=short', `__Secure-account=${gen1}; __Secure-account=${gen1}`]) assert.deepEqual(await ask(s, cookie ? { cookie } : {}), none); assert.deepEqual(s.names(), [], 'with none, nobody’s asked');
+  const old = console.error; console.error = () => {}; try { for (const no of [() => ({ ok: false, error: { code: 'busy', message: 'No.' } }), () => { throw new Error('down'); }, () => ({ name: 4 })]) { s.answers['signin.gen1.look'] = no; assert.deepEqual(await ask(s, theirs), none); } } finally { console.error = old; }
+});
+test('whatever changes something is waited for, signing in with Gen 1’s cookie too, so that a connection that drops leaves nothing half done', async () => {
+  for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete'].includes(x))) {
+    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); s.answers[n] = () => new Promise((y) => { done = () => y(answerOf(n)); begun(); });
+    const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` } })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
+    const waited = s.settle().then(() => { over = true; }); await new Promise((r) => setImmediate(r)); assert.equal(over, false, n); done(); await waited; assert.ok((await sent).ok, n);
+  }
+});
 test('cookies: only this site’s own go out, on refusals too', async () => {
   const s = stage(); s.answers['signin.start'] = () => ({ ok: true, body: { ceremony: 'c', options: {} }, cookie: ['__Host-inflite=new; Path=/; Secure; HttpOnly', 'account=x; Domain=inflite.ai', '__Host-x=1; Domain=inflite.ai'] });
   assert.deepEqual((await s.go(requestFor('signin.start'))).headers.getSetCookie(), ['__Host-inflite=new; Path=/; Secure; HttpOnly']);
   s.answers['actor.resolve'] = () => ({ ok: true, body: { actor: null, cookie: ['__Host-inflite=; Max-Age=0; Path=/; Secure'] } }); const r = await s.go('/v2/spaces', { headers: s.as('old') }); assert.equal(r.status, 401); assert.equal(r.headers.getSetCookie().length, 1);
+});
+test('what’s wrong with InFlite is noted for whoever runs it, once a minute for each kind, and holds nothing of anyone’s', async () => {
+  const old = console.error; console.error = () => {}; try {
+    const s = stage(), notes = async () => { await s.settle(); return s.asked.filter((a) => a.name === 'trouble.note').map((a) => a.call.body as unknown as { code: string; service: string; what: string }); }, ask = (n: RouteName) => s.go(requestFor(n, { headers: s.as('good') }));
+    s.answers['spaces.list'] = () => { throw new Error('Maya’s own words'); }; for (let i = 0; i < 3; i++) await ask('spaces.list'); assert.deepEqual((await notes()).map((x) => [x.code, x.service]), [['core.failing', 'core']]);
+    s.answers['me.change'] = () => ({ ok: false, error: { code: 'broken', message: 'Something went wrong here.' } }); await ask('me.change'); s.answers['rules.list'] = () => ({ rules: 'nonsense' }); await ask('rules.list'); s.answers['file.get'] = () => new Response('{}', { status: 500 }); await ask('file.get'); s.env.ASSETS.fetch = async () => { throw new Error('gone'); }; await s.go('/');
+    const all = await notes(); assert.deepEqual(all.map((x) => x.code), ['core.failing', 'identity.broken', 'core.contract', 'core.broken', 'web.broken']); assert.doesNotMatch(JSON.stringify(all), /Maya|acc_|spaces\.list/); for (const x of all) { assert.match(x.what, /^[A-Z].*\.$/); specOf('trouble.note').body!.parse(x); }
+    for (const code of ['not_found', 'busy', 'source_down', 'cannot']) { s.answers['plans.dismiss'] = () => ({ ok: false, error: { code, message: 'No.' } }); await ask('plans.dismiss'); } assert.equal((await notes()).length, 5, 'being refused is no trouble');
+    const t = stage(); t.answers['file.part'] = () => { throw new Error('they went away'); }; assert.equal((await t.go(requestFor('file.part', { headers: { ...t.as('good'), 'content-length': '3' }, body: 'abc' }))).status, 503); await t.settle(); assert.deepEqual(t.names(), ['file.part'], 'nor is somebody who stopped sending');
+    const m = stage(); m.people['if2_token123'] = testActor({ via: 'token', fresh: false }); m.answers['day.get'] = () => ({ missing: 5 }); const said = await (await m.go('/mcp', { method: 'POST', headers: { authorization: 'Bearer if2_token123', 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_day","arguments":{"from":"2026-12-23"}}}' })).json() as { result: { isError?: boolean } }; assert.equal(said.result.isError, true); await m.settle(); assert.deepEqual(m.asked.filter((x) => x.name === 'trouble.note').map((x) => (x.call.body as unknown as { code: string }).code), ['web.broken'], 'and an assistant finds what breaks here as anyone does');
+  } finally { console.error = old; }
+});
+test('noting a trouble never makes one, and never keeps anyone waiting', async () => {
+  const old = console.error; console.error = () => {}; try {
+    const s = stage(); s.answers['spaces.list'] = () => { throw new Error('down'); }; s.answers['trouble.note'] = () => { throw new Error('so is live'); }; assert.equal((await s.go(requestFor('spaces.list', { headers: s.as('good') }))).status, 503); await s.settle(); assert.deepEqual(s.names(), ['spaces.list', 'trouble.note']);
+    const t = stage(); let done = () => {}; t.answers['spaces.list'] = () => { throw new Error('down'); }; t.answers['trouble.note'] = () => new Promise((y) => { done = () => y({ ok: true }); }); assert.equal((await t.go(requestFor('spaces.list', { headers: t.as('good') }))).status, 503); done(); await t.settle();
+    const u = stage(); u.answers['plans.dismiss'] = () => ({ ok: true, body: { ok: true }, touched: [{ space: 'acc_test1' }] }); u.answers['live.tell'] = () => { throw new Error('down'); }; assert.equal((await u.go(requestFor('plans.dismiss', { headers: u.as('good') }))).status, 200); await u.settle(); assert.deepEqual(u.asked.filter((a) => a.name === 'trouble.note').map((a) => (a.call.body as unknown as { code: string }).code), ['live.untold']);
+  } finally { console.error = old; }
+});
+test('a file can be shown from the device it’s on, and the rain map from its own folder', async () => {
+  const p = (await stage().go('/')).headers.get('content-security-policy')!, part = (n: string) => p.split('; ').find((x) => x.startsWith(`${n} `))!; assert.equal(part('frame-src'), 'frame-src \'self\' blob:'); assert.match(part('img-src'), / https:\/\/tile\.openstreetmap\.org$/); assert.doesNotMatch(part('script-src'), /blob:/);
+  for (const at of ['/weather', '/assets/radar-ABCDEFGH']) assert.equal(policyOf(`${at}/vendor/maplibre-gl-worker.mjs`), workerPolicy.map, at); for (const at of ['/assets/radar-ABCDEFGH/src/radarwork.js', '/assets/radar-ABCDEFGH/maplibre-gl-worker.mjs', '/assets/radar-abc/vendor/maplibre-gl-worker.mjs', '/x/assets/radar-ABCDEFGH/vendor/maplibre-gl-worker.mjs']) assert.equal(policyOf(at), workerPolicy.module, at);
 });
 test('Refused is told apart by its code even from another copy of the contract', () => { assert.equal(new Refused('busy').name, 'Refused'); });

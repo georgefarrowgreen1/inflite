@@ -1,7 +1,75 @@
-// How much room someone's files take, and how much they have.
-import { notYet, type Handlers } from '@inflite/server';
+// How much room someone's files take, and how much they have. Everything kept counts, once, against someone who has it:
+// what's in the Bin and what files were before too, but never a copy, which is the same bytes. A file on its way up has
+// its room kept from the start, so that two can't both have the last of it. (A copy of someone else's has to fit all the same: `borrow`)
+import { Refused } from '@inflite/contract';
+import { type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
+import { brief, toItem, visible, type Row } from './store.ts';
+import { known } from './stored.ts';
+import { sizeOf } from './words.ts';
 
-/** Bytes for each person. The setting is in GB, and 1 without it. */
-export const roomIn = (env: Env) => { const n = Number(env.ROOM_GB ?? 1); return Math.round((Number.isFinite(n) && n > 0 ? n : 1) * 1024 ** 3); };
-export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = { 'files.room': notYet };
+/** Bytes for each person. The setting is in GB, counted in thousands as sizes are shown, and 1 without it. */
+export const roomIn = (env: Env) => { const n = Number(env.ROOM_GB ?? 1); return Math.round((Number.isFinite(n) && n > 0 ? n : 1) * 1e9); };
+/** How long after its last part a file still has its room kept. After that it asks again as it carries on: one that was given up on doesn't keep anything else out. */
+export const QUIET = 10 * 60e3;
+// (each is SQL, and so are `who` and `now`. A file that takes another's place will be that one's owner's, so it counts there)
+const KEPT = (who: string) => `coalesce((SELECT sum(s.size) FROM stored s WHERE s.account = ${who} AND s.gone IS NULL), 0)`;
+const COMING = (who: string, now: string) => `coalesce((SELECT sum(u.size) FROM uploads u WHERE u.at > ${now} - ${QUIET} AND coalesce((SELECT r.owner FROM items r WHERE r.id = u.replaces AND r.deleted IS NULL), u.account) = ${who} AND NOT EXISTS (SELECT 1 FROM stored s WHERE s.key = u.key)), 0)`;
+const fits = (who: string, size: string, now: string, limit: string) => `${KEPT(who)} + ${COMING(who, now)} + ${size} <= ${limit}`;
+
+const LIVE = 'AND i.deleted IS NULL', FILE = "json_extract(i.data, '$.file')", MINE = `i.type = 'document' AND +i.owner = ?1`;
+/** Whether something of theirs names a stored file: as it is, or as it was. `+` keeps the query to the index on what's named (stored.ts). */
+const has = (more: string) => `EXISTS (SELECT 1 FROM items i WHERE ${MINE} AND ${FILE} = +s.key ${more})`, had = (more: string) => `EXISTS (SELECT 1 FROM versions v JOIN items i ON i.id = v.item WHERE v.key = s.key AND ${MINE} ${more})`;
+/** What someone's files take, and how much of it is earlier versions or in the Bin. Each file is one thing: in use if anything has it so, then
+ *  an earlier version, and only then in the Bin, so that what's said to be in the Bin is what emptying it gives back. */
+const SUMS = `SELECT coalesce(sum(size), 0) AS kept, coalesce(sum(CASE what WHEN 'was' THEN size END), 0) AS versions, coalesce(sum(CASE what WHEN 'bin' THEN size END), 0) AS bin
+  FROM (SELECT s.size, CASE WHEN ${has(LIVE)} THEN 'now' WHEN ${had(LIVE)} THEN 'was' WHEN ${has('')} OR ${had('')} THEN 'bin' END AS what FROM stored s WHERE s.account = ?1 AND s.gone IS NULL)`;
+interface Sums { kept: number; versions: number; bin: number }
+
+export interface Upload { id: string; account: string; space: string; folder: string | null; name: string; mime: string; size: number; key: string; upload: string; parts: number; at: number; replaces: string | null }
+const COLS = ['id', 'account', 'space', 'folder', 'name', 'mime', 'size', 'key', 'upload', 'parts', 'at', 'replaces'] as const;
+const said = (n: number) => sizeOf(n).replace(/\.0 (?=GB)/, ' ');
+/** Refuses what there isn't room for. `owner`: who it will count against. It's asked again as the upload is written down (`begin`). */
+export async function room(env: Env, owner: string, me: string, size: number, now: number): Promise<void> {
+  const limit = roomIn(env), r = (await env.DB.prepare(`SELECT ${KEPT('?1')} AS kept, ${COMING('?1', '?2')} AS coming`).bind(owner, now).first<{ kept: number; coming: number }>())!; if (r.kept + r.coming + size <= limit) return;
+  if (owner !== me) throw new Refused('too_big', 'There isn’t room for that where the file is kept. Add it as a new one instead.');
+  const left = limit - r.kept;
+  if (size > limit) throw new Refused('too_big', `That’s ${said(size)}, and there’s ${said(limit)} in all for your files.`);
+  if (size <= left) throw new Refused('too_big', `That’s ${said(size)}, and files on their way up now are taking the room. Wait for them to finish, or stop one and try again in ten minutes.`);
+  // (what needn't be missed first, if it's enough by itself. What's removed waits in the Bin, so anything else takes emptying it too)
+  const { bin, versions: was } = (await env.DB.prepare(SUMS).bind(me).first<Sums>())!, need = r.kept + r.coming + size - limit;
+  const how = bin && bin >= need ? `Empty the Bin to get ${said(bin)} back.` : was && was >= need ? `Clear earlier versions of your files, in Settings, to get ${said(was)} back.` : bin && was && bin + was >= need ? `Empty the Bin and clear earlier versions of your files, in Settings, to get ${said(bin + was)} back.`
+    : `Remove something large, then empty the Bin${bin ? `, which has ${said(bin)} in it already` : ''}.`;
+  throw new Refused('too_big', left < 1 ? `That’s ${said(size)}, and you have no room left. ${how}` : said(size) === said(left) ? `That’s just more than the ${said(left)} you have left. ${how}` : `That’s ${said(size)}, and you have ${said(left)} left. ${how}`);
+}
+/** Writes an upload down, only if there's still room for it. */
+export const begin = async (env: Env, u: Upload, owner: string): Promise<boolean> => !!await env.DB.prepare(`INSERT INTO uploads (${COLS.join(', ')}) SELECT ${COLS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${fits('?13', '?7', '?11', '?14')} RETURNING id`).bind(...COLS.map((k) => u[k]), owner, roomIn(env)).first();
+/** Keeps an upload's room for it as it goes on, and asks for it again if it had been quiet too long. */
+export async function goOn(env: Env, u: Upload, now: number): Promise<void> {
+  if (u.at > now - QUIET / 2) return; const db = env.DB, owner = await db.prepare('SELECT owner FROM items WHERE id = ?1 AND deleted IS NULL').bind(u.replaces).first<string>('owner') ?? u.account;
+  if (await db.prepare(`UPDATE uploads SET at = ?2 WHERE id = ?1 AND (at > ?2 - ${QUIET} OR ${fits('?3', 'size', '?2', '?4')}) RETURNING id`).bind(u.id, now, owner, roomIn(env)).first()) return;
+  await room(env, owner, u.account, u.size, now); throw new Refused('busy');
+}
+
+/** Refuses copies of other people's files past what this person has room for. A copy costs nothing while the first is there,
+ *  but counts against whoever has it once that goes; so all they've borrowed must fit as though it were theirs already. */
+export async function borrow(env: Env, me: string, keys: string[], now: number): Promise<void> {
+  const db = env.DB, { others, more } = (await db.prepare(`WITH mine (item, key) AS (SELECT i.id, ${FILE} FROM items i WHERE i.owner = ?1 AND i.type = 'document'), had (key) AS (SELECT key FROM mine WHERE key IS NOT NULL UNION SELECT v.key FROM mine m JOIN versions v ON v.item = m.item)
+    SELECT coalesce(sum(s.size), 0) AS others, coalesce(sum(CASE WHEN s.key NOT IN (SELECT key FROM had) THEN s.size END), 0) AS more FROM stored s WHERE s.key IN (SELECT key FROM had UNION SELECT value FROM json_each(?2)) AND s.account <> ?1 AND s.gone IS NULL`).bind(me, JSON.stringify(keys)).first<{ others: number; more: number }>())!; if (!more) return;
+  const limit = roomIn(env), r = (await db.prepare(`SELECT ${KEPT('?1')} + ${COMING('?1', '?2')} AS used`).bind(me, now).first<{ used: number }>())!, left = limit - r.used - (others - more); if (more <= left) return;
+  throw new Refused('too_big', `There isn’t room for that copy. It’s ${said(more)}, which would count as yours if the first were removed, and you have ${left < 1 ? 'no room' : said(left)} left${others > more ? ', with the copies you have already' : ''}. Remove something large, then empty the Bin.`);
+}
+
+export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
+  async 'files.room'(c) {
+    const db = c.env.DB, me = c.actor.account; await known(c.env, { account: me });
+    const [sums, coming, files, largest] = await db.batch<Record<string, unknown>>([
+      db.prepare(SUMS).bind(me),
+      db.prepare(`SELECT ${COMING('?1', '?2')} AS n`).bind(me, +c.now),
+      db.prepare(`SELECT count(*) AS n FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL`).bind(me),
+      db.prepare(`SELECT * FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL AND i.space IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(i.data, '$.size') DESC, i.updated DESC, i.id LIMIT 10`).bind(me, JSON.stringify(await visible(db, c.actor))),
+    ]);
+    const sum = sums!.results[0] as unknown as Sums;
+    return { used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
+  },
+};

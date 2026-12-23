@@ -3,6 +3,7 @@
 import type { Item, ItemOf } from '@inflite/contract';
 import { HOUR, addDays, ago, birthdayName, cap, count, dateName, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, lengthName, listOf, money, timeAt, weekdayName } from '../../parts/words.ts';
 import { slotName } from '../../parts/days.ts';
+import { lineOf } from '../../parts/find.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
 import type { Ask } from './read.ts';
 import type { Clock, When } from './when.ts';
@@ -184,7 +185,7 @@ async function until(r: Records, a: Ask): Promise<Answer> {
   if (!day) return nothing(r, a.q ?? ''); const n = daysFrom(c.today, day); return say(n === 0 ? `${name} is today.` : n < 0 ? `${name} was ${count(-n, 'day')} ago.` : `${count(n, 'day')} until ${name}${n > 13 ? `, which is ${count(Math.floor(n / 7), 'week')}${n % 7 ? ` and ${count(n % 7, 'day')}` : ''}` : ''}.`, used);
 }
 /** When there's nothing by that name, what there is that's near it. */
-async function nothing(r: Records, q: string, when = ''): Promise<Answer> { const words = q.trim(), got = r.offline || !words ? [] : await r.search(words.slice(0, 200)).catch(() => []), near = got.filter((b) => fits(q, `${b.title} ${b.detail ?? ''} ${b.snippet ?? ''}`) > 0); return near.length ? say(`Nothing’s called ${titled(q)}${when}, but this mentions it.`, near.slice(0, 5).map((b) => ({ id: b.id, title: b.title, detail: b.snippet ?? b.detail, href: hrefOf(b) }))) : say(`Nothing about ${titled(q)} was found${when}${r.offline ? ' on this device' : ''}.`); }
+async function nothing(r: Records, q: string, when = ''): Promise<Answer> { const words = q.trim(), got = r.offline || !words ? [] : await r.search(words.slice(0, 200)).catch(() => []), near = got.filter((b) => fits(q, `${b.title} ${b.detail ?? ''} ${b.snippet ?? ''}`) > 0); return near.length ? say(`Nothing’s called ${titled(q)}${when}, but this mentions it.`, near.slice(0, 5).map((b) => ({ id: b.id, title: b.title, detail: b.snippet ?? lineOf(b), href: hrefOf(b) }))) : say(`Nothing about ${titled(q)} was found${when}${r.offline ? ' on this device' : ''}.`); }
 
 /** Answers one question. Throws only what a read throws. */
 export async function answer(a: Ask, r: Records, t: Told): Promise<Answer> {
@@ -196,5 +197,5 @@ export async function answer(a: Ask, r: Records, t: Told): Promise<Answer> {
 /** Looks for words in everything, and says how it did. */
 export async function find(q: string, r: Records): Promise<Answer> {
   const c = r.clock, words = q.trim(); if (!words) return say('What would you like to find?'); if (r.offline) { const all = best(q, (await r.things()).filter((i) => i.title), (i) => i.title); return all.length ? say(`${count(all.length, 'thing')} on this device match${all.length === 1 ? 'es' : ''} ${titled(q)}.`, all.slice(0, few).map((i) => usedOf(i, c))) : say(`Nothing on this device matches ${titled(q)}. Ask can look through everything when you’re online.`); }
-  const got = await r.search(words.slice(0, 200)); return got.length ? say(`${count(got.length, 'thing')} match${got.length === 1 ? 'es' : ''} ${titled(q)}.`, got.slice(0, few).map((b) => ({ id: b.id, title: b.title || 'Untitled', detail: b.snippet ?? b.detail, href: hrefOf(b) })), got.length > few ? { next: { label: 'See them all', href: `/search?q=${encodeURIComponent(words)}` } } : {}) : say(`Nothing matches ${titled(q)}.`);
+  const got = await r.search(words.slice(0, 200)); return got.length ? say(`${count(got.length, 'thing')} match${got.length === 1 ? 'es' : ''} ${titled(q)}.`, got.slice(0, few).map((b) => ({ id: b.id, title: b.title || 'Untitled', detail: b.snippet ?? lineOf(b), href: hrefOf(b) })), got.length > few ? { next: { label: 'See them all', href: `/search?q=${encodeURIComponent(words)}` } } : {}) : say(`Nothing matches ${titled(q)}.`);
 }

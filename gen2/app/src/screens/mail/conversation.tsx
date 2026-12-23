@@ -14,7 +14,7 @@ import { ago, count, dayAt, dayName, listOf, sizeName, timeAt } from '../../part
 import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
 import { OnlyShown, at, closePane, go, useTitle } from '../../router.ts';
-import { DOES, LaterSheet, inList, useFromMail, useKeys, useOwn } from './shared.tsx';
+import { DOES, doesIn, LaterSheet, inList, useFromMail, useKeys, useOwn } from './shared.tsx';
 import { Write } from './write.tsx';
 
 /** Which box it was opened from decides what can be done with it. */
@@ -67,8 +67,8 @@ function Reading({ id, thread: row, messages: latest, older, own, images, onImag
     lines.push(<OneMessage key={m.id} m={m} who={whose.of(m.from.address)} own={own} open={open.has(m.id)} only={messages.length === 1} plainly={words.has(m.id) || !m.html} tools={m.state === 'sending' ? [] : tools} now={now} zone={zone} images={images} onImages={onImages} onToggle={() => toggle(m.id)} />);
   }
   return <Detail title={plain(row.subject) || 'No subject'} from={`${row.labels.find((l) => l.includes('@')) ? `In ${plain(row.labels.find((l) => l.includes('@'))!)}. ` : 'From your mail. '}Private to you.`}>
-    <ToolBar label="This conversation">{first.map((w) => <RoundButton key={w} glyph={DOES[w].glyph} label={w === 'inbox' && box === 'spam' ? 'Not spam' : DOES[w].label} kind="plain" onClick={() => does(w)} />)}
-      <Menu label="More" items={[...may.filter((w) => !first.includes(w)).map((w): MenuItem => ({ label: DOES[w].label, glyph: DOES[w].glyph, onPick: () => does(w) })), { label: 'Print', glyph: 'print', onPick: () => { setTimeout(() => print(), 50); } }]} /></ToolBar>
+    <ToolBar label="This conversation">{first.map((w) => <RoundButton key={w} glyph={DOES[w].glyph} label={doesIn(w, box)} kind="plain" onClick={() => does(w)} />)}
+      <Menu label="More" items={[...may.filter((w) => !first.includes(w)).map((w): MenuItem => ({ label: doesIn(w, box), glyph: DOES[w].glyph, onPick: () => does(w) })), { label: 'Print', glyph: 'print', onPick: () => { setTimeout(() => print(), 50); } }]} /></ToolBar>
     {warn && <Banner tone="bad">{warn}</Banner>}
     <FoundHere row={thread} />
     {back && <Line><Button kind="plain" disabled={busy || !online.value} onClick={() => { void earlier(); }}>{busy ? 'Loading' : 'Show older messages'}</Button></Line>}

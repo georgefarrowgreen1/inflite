@@ -42,7 +42,7 @@ const LIFE: Record<string, (s: Stage) => Promise<void>> = {
   },
   'what an item was before goes with it, and so do the words inside it and its place at the top': async (s) => {
     const id = await s.old('itm_one'); await s.replace(id, 'files/two'); const held = await s.old('itm_held'); await s.replace(held, 'files/three');
-    for (const i of [id, held]) { await s.db.prepare("INSERT INTO inside (item, key, words) VALUES (?1, 'k', 'heliotrope')").bind(i).run(); await s.db.prepare("INSERT INTO pins (account, item, at) VALUES ('acc_ada', ?1, 1)").bind(i).run(); } await s.remove(id); await s.remove(held, T + 20 * DAY); await s.tidy(31);
+    for (const i of [id, held]) { await s.db.prepare("INSERT OR REPLACE INTO inside (item, key, words) VALUES (?1, 'k', 'heliotrope')").bind(i).run(); await s.db.prepare("INSERT INTO pins (account, item, at) VALUES ('acc_ada', ?1, 1)").bind(i).run(); } await s.remove(id); await s.remove(held, T + 20 * DAY); await s.tidy(31);
     assert.deepEqual(await s.kept(), ['itm_held', 'three']); for (const t of ['versions', 'inside', 'pins']) assert.deepEqual((await s.all<{ item: string }>(`SELECT item FROM ${t}`)).map((r) => r.item), [held], t);
   },
   'one more than are kept: the oldest goes, unless something else has it': async (s) => {
