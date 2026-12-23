@@ -22,7 +22,7 @@ async function mend(): Promise<void> {
   // (longer each time the page has been opened again, so that all of them together outlast that minute)
   for (const n = times(); n < MOST && ++tries < 5;) {
     await new Promise((ok) => { setTimeout(ok, (tries + 3 * n) * 1e3); });
-    if ((await Promise.all([...document.querySelectorAll<HTMLScriptElement & HTMLLinkElement>('[href^="/assets"],script[src]')].map((e) => there(e.src || e.href)))).includes(false)) continue;
+    if ((await Promise.all([...document.querySelectorAll<HTMLScriptElement & HTMLLinkElement>('[href^="/assets"],[src^="/assets"]')].map((e) => there(e.src || e.href)))).includes(false)) continue;
     if (script || !style) break;
     // (if it fails again it comes back here, with the tries that are left)
     busy = false; const l = style.cloneNode() as HTMLLinkElement; l.onload = () => { if (!busy) veil.remove(); }; style.replaceWith(l); return;
@@ -34,4 +34,6 @@ async function mend(): Promise<void> {
   const b = veil.lastChild as HTMLElement; b.style.font = 'inherit'; b.onclick = () => { location.reload(); delete sessionStorage[KEY]; };
 }
 export {};
-addEventListener('error', (e) => { const t = e.target as HTMLLinkElement; if (t.tagName === 'SCRIPT') script = true; else if (t.rel === 'stylesheet') style = t; else return; void mend(); }, true);
+// (only these two by name: with InFlite open, the rain map puts in a stylesheet of its own, and what someone's added to their browser may put in a script.
+// Neither is InFlite not opening, and there may be something in hand)
+addEventListener('error', (e) => { const t = e.target as HTMLLinkElement; if (t.matches?.('[src^="/assets/app-"]')) script = true; else if (t.matches?.('[href^="/assets/ui-"]')) style = t; else return; void mend(); }, true);

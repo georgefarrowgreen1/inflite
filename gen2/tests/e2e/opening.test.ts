@@ -45,7 +45,7 @@ test('only the page’s own first files count: with InFlite open, nothing else t
   anew(); const { c, p } = await fresh(); await p.goto('/'); await welcome(p); await mark(p);
   // (as the rain map puts its own stylesheet in, and as what someone's added to their browser puts in a script)
   for (const [tag, at] of [['link', '/assets/radar-ABCDEFGH/radar.css'], ['script', '/theirs.js']] as const) {
-    await p.evaluate(([tag, at]) => new Promise<void>((ok) => { const e = document.createElement(tag) as HTMLLinkElement & HTMLScriptElement; e.onerror = () => { e.remove(); ok(); }; if (tag === 'link') { e.rel = 'stylesheet'; e.href = at; } else e.src = at; document.head.append(e); }), [tag, at] as const);
+    await p.evaluate(([tag, at]) => new Promise<void>((ok) => { const e = document.createElement(tag) as HTMLLinkElement & HTMLScriptElement; e.onerror = () => { e.remove(); ok(); }; if (tag === 'link') { e.rel = 'stylesheet'; e.href = at; } else e.src = at; document.head.appendChild(e); }), [tag, at] as const);
     await p.waitForTimeout(2500); assert.equal(await p.getByText(CALM).count(), 0, at); assert.ok(await same(p), at);
   }
   assert.equal(pages(), 1); await c.close();
