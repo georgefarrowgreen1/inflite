@@ -110,6 +110,8 @@ export const peopleAround = async (db: D1Database, me: string) => (await db.prep
  *  the block, or of them. One brought from the older Chat has nothing written down, and goes by what had been said.) `n`: which it is in blocks.reads. */
 const upTo = (col: '"read"' | 'got', n: 0 | 1) => `min(o.${col}, coalesce((SELECT min(coalesce(json_extract(b.reads, '$."' || o.chat || '"[' || (CASE b."by" WHEN ?1 THEN ${n + 2} ELSE ${n} END) || ']'), (SELECT max(s."at") FROM said s WHERE s.chat = o.chat AND s."at" <= b."at"), o.joined))
   FROM blocks b WHERE (b."by" = ?1 AND b.who = o.account) OR (b."by" = o.account AND b.who = ?1)), o.${col})) AS ${col}`;
+/** And when they had. (Across a block with nothing written down, it isn't said.) */
+const THEN = `CASE WHEN ${noBlock('?1', 'o.account')} THEN o.read_on ELSE (SELECT json_extract(b.reads, '$."' || o.chat || '"[' || (CASE b."by" WHEN ?1 THEN 5 ELSE 4 END) || ']') FROM blocks b WHERE (b."by" = ?1 AND b.who = o.account) OR (b."by" = o.account AND b.who = ?1) ORDER BY b."at" LIMIT 1) END AS read_on`;
 /** Their chats, or these of them, as they'd see each. When the others read only shows where both let it. One they've left is as it was
  *  then: what it's called since, who's come or gone and who's read what isn't theirs to know. */
 export async function chatsFor(db: D1Database, me: string, only: string[] | null = null, now = Date.now()): Promise<ChatRow[]> {
@@ -119,13 +121,13 @@ export async function chatsFor(db: D1Database, me: string, only: string[] | null
         (SELECT count(*) FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = c.id AND s."at" > m."read" AND s."by" <> ?1 AND s.back IS NULL AND s.note IS NULL) AS unread,
         (SELECT s."at" FROM said s WHERE s.chat = c.id AND ${sees('?1')} ORDER BY s."at" DESC LIMIT 1) AS newest
       FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND ${list(2, 'c.id')} ORDER BY coalesce(m.left, c.last) DESC, c.id`).bind(me, ids(only)),
-    db.prepare(`SELECT o.chat, o.account, o.joined, ${upTo('"read"', 0)}, ${upTo('got', 1)}, p.receipts, m.left AS went FROM members m JOIN members o ON o.chat = m.chat AND CASE WHEN m.left IS NULL THEN o.left IS NULL ELSE o.joined <= m.left AND (o.left IS NULL OR o.left >= m.left) END LEFT JOIN people p ON p.account = o.account WHERE m.account = ?1 AND ${list(2, 'm.chat')} ORDER BY o.joined, o.account`).bind(me, ids(only)),
+    db.prepare(`SELECT o.chat, o.account, o.joined, ${upTo('"read"', 0)}, ${upTo('got', 1)}, ${THEN}, p.receipts, m.left AS went FROM members m JOIN members o ON o.chat = m.chat AND CASE WHEN m.left IS NULL THEN o.left IS NULL ELSE o.joined <= m.left AND (o.left IS NULL OR o.left >= m.left) END LEFT JOIN people p ON p.account = o.account WHERE m.account = ?1 AND ${list(2, 'm.chat')} ORDER BY o.joined, o.account`).bind(me, ids(only)),
     db.prepare('SELECT receipts FROM people WHERE account = ?1').bind(me),
   ]);
   const says = !!(us!.results[0] as { receipts: number } | undefined)?.receipts, people = new Map<string, ChatRow['people']>();
-  for (const o of all!.results as { chat: string; account: string; joined: number; read: number; got: number; receipts: number | null; went: number | null }[]) {
+  for (const o of all!.results as { chat: string; account: string; joined: number; read: number; got: number; read_on: number | null; receipts: number | null; went: number | null }[]) {
     const both = o.account === me || (says && !!o.receipts && o.went === null), to = people.get(o.chat) ?? people.set(o.chat, []).get(o.chat)!;
-    to.push({ account: o.account, joined: iso(o.joined), ...(both && o.read ? { read: iso(o.read) } : {}), ...(both && o.got ? { got: iso(o.got) } : {}) });
+    to.push({ account: o.account, joined: iso(o.joined), ...(both && o.read ? { read: iso(o.read), /* (what was read in the older Chat since has nothing to say when) */ ...(o.read_on && o.read_on >= o.read ? { readOn: iso(o.read_on) } : {}) } : {}), ...(both && o.got ? { got: iso(o.got) } : {}) });
   }
   return (mine!.results as unknown as (Seen & Omit<MemberRow, 'name'>)[]).map((c) => c.left === null ? c : { ...c, name: c.called, picture: null, runs: null, list: 0, fade: null }).map((c) => ({
     id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), ...(c.picture ? { picture: c.picture } : {}), ...(c.runs ? { runs: c.runs } : {}), list: c.list, people: people.get(c.id) ?? [], ...(c.fade ? { fade: c.fade } : {}), ended: c.ended !== null,

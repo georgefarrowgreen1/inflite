@@ -1,10 +1,11 @@
 // An item wherever it's listed: as a row, or as a line of a day. Each opens in its own place, says where it came from and
 // whether it's sealed or shared, and is marked while it's the open one.
-import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
-import { Moment as Line, Person, Rows, Thing } from '@inflite/ui';
+import type { ComponentChildren, ComponentType } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { Moment as Line, Person, Rows, Thing, say, type MenuItem } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { useRoute } from '../data.ts';
+import { home } from '../chat/home.ts';
+import { failed, load, useRoute } from '../data.ts';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
 import { detailOf, glyphOf, hrefOf, kindName, kindOf, type Moment } from './kinds.ts';
@@ -31,4 +32,14 @@ export const ItemRows = ({ all }: { all: (Item | Brief)[] }) => <Rows>{all.map((
 export function MomentLine({ of: m, zone, quiet }: { of: Moment; zone: string; quiet?: boolean }) {
   const href = hrefOf(m), shared = m.space !== 'me', time = m.slot === 'timed' && m.at ? timeAt(zone, m.at) : slotName(m);
   return <Line time={time} dateTime={m.slot === 'timed' ? m.at : undefined} title={m.title} detail={m.detail} source={m.from ?? (m.sealed ? 'Sealed' : undefined)} sealed={m.sealed} shared={shared} href={href} on={isOpen(href)} past={m.past} actions={!quiet && m.actions.length ? <Acts actions={m.actions} title={m.title} /> : undefined} />;
+}
+
+const SENDS = new Set(['event', 'task', 'place', 'trip', 'note', 'list', 'file']);
+/** Whether there's something of it to send: a copy of what it says, or for anything in a space, the thing itself. (What's sealed is for one person, and mail is somebody else's words.) */
+const sends = (i: Item) => !i.sealed && i.type !== 'message' && (i.space !== 'me' || SENDS.has(i.type === 'document' ? i.data.kind : i.type));
+/** "Send in a chat", for the menu of whatever's open, and the sheet it opens. Nothing at all while chats are in the older InFlite. `on`: the day it was opened at. `first`: waited for, so that what's sent is what was just written. */
+export function useSendChat(item: Item | null | undefined, { on, first }: { on?: string; first?: () => Promise<unknown> } = {}): { entry: MenuItem[]; sheet: ComponentChildren } {
+  const [Sheet, set] = useState<{ is: ComponentType<{ item: Item; on?: string; onClose: () => void }> } | null>(null); if (!item || home.value !== 'here' || !sends(item)) return { entry: [], sheet: null };
+  const open = async () => { try { await first?.(); const { SendChat } = await load(() => import('./send-chat.tsx')); set({ is: SendChat }); } catch (e) { say(failed(e).message); } };
+  return { entry: [{ label: item.type === 'document' && item.data.kind === 'file' ? 'Send it in a chat' : 'Send in a chat', glyph: 'chat', onPick: () => { void open(); } }], sheet: Sheet && <Sheet.is item={item} on={on} onClose={() => set(null)} /> };
 }

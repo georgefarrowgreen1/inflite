@@ -24,7 +24,7 @@ export interface Groups {
   /** Whom to seal something to in a chat now, or why not. */ toward(chat: string): Promise<Toward | Trouble>;
   /** Whether whoever wrote this was in the group then. */ was(chat: string, at: string, by: InIt): Promise<boolean>;
   /** Something said in a group says which list it was sealed for. One that isn't the list here is looked into. */ says(s: Said, list: ListSaid | undefined): Promise<void>;
-  /** This device's list, for making the next one. Null: it isn't right, so nothing's to be made from it. */ list(chat: string): Promise<GroupList | null>; /** once whatever's come in has been seen to */ settled(): Promise<void>;
+  /** This device's list, for making the next one. Null: it isn't right, so nothing's to be made from it. */ list(chat: string): Promise<GroupList | null>; /** The same, when all that's wrong is one person whom nobody added: the list without them, so that they can be taken out. */ without(chat: string, account: string): Promise<GroupList | null>; /** once whatever's come in has been seen to */ settled(): Promise<void>;
 }
 interface Span { after: string; all: InIt[] }
 const AGAIN = 20e3, RIGHT: Who = { state: 'right', unknown: [] }, LOOKING: Who = { state: 'looking', unknown: [] }, first = (name: string) => name.trim().split(/\s+/)[0] || 'They';
@@ -175,6 +175,10 @@ export function groups(d: GroupsDeps): Groups {
       // (they're opened several at once, and again each time they're shown: one from before the last that was right says nothing any more)
       if ((like.get(s.chat) ?? '') >= s.at || o && (o.at > s.at || o.at === s.at && o.list?.h === list?.h)) return;
       if (await sameList(s.chat, l, list)) { if (s.at > (like.get(s.chat) ?? '')) like.set(s.chat, s.at); const now = odd.get(s.chat); if (now && now.at <= s.at) { odd.delete(s.chat); dirty.add(s.chat); soon(); } return; } const last = (await notes(s.chat)).at(-1); if (last && s.at < last.at || (like.get(s.chat) ?? '') >= s.at || (odd.get(s.chat)?.at ?? '') > s.at) return; odd.set(s.chat, { at: s.at, list }); dirty.add(s.chat); soon();
+    },
+    async without(chat, who) {
+      await settled(); const c = chats.get(chat), l = lists.get(chat), w = self.who(chat), m = await mine(); if (!c || !l || c.left || l.n !== c.list || w.state !== 'wrong' || w.unknown.join() !== who || c.people.length !== l.all.length + 1) return null;
+      return l.all.every((p) => c.people.some((x) => x.account === p.account) && (p.account === at ? p.key === m[0]!.key : !isNew(p.account) && trust.opens(keys.peek(), p.account, null)[0] === p.key)) ? l : null;
     },
     async list(chat) { await settled(); const c = chats.get(chat), l = lists.get(chat); return c && l && !c.left && l.n === c.list && self.who(chat).state === 'right' ? l : null; },
   };

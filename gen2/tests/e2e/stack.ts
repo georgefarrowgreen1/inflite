@@ -108,7 +108,7 @@ async function started(o: Options): Promise<Stack> {
   const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app || own) try { if (!o.app) await run({ out: app, quick: true, entry: o.entry, say: () => {} }); if (own) await buildStatus(join(kept, 'status')); } catch (e) { tidy(); throw e; }
   // (made up here and never anywhere else; the same each time, so that what's kept can still be opened)
   const secrets = { KEEP_KEY: 'a-local-key-that-locks-nothing-but-local-things', GEN2_KEY: gen1?.keys.gen2 ?? 'nothing-is-asked-with-this-one-here', HUB_KEY: gen1?.keys.hub ?? 'nor-with-this-one' };
-  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1', ...(own && { STATUS_ORIGIN: status }) }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, status: { WATCHES: url, OWN: status, ORIGINS: status, RP_ID: 'localhost', OWNER_EMAIL: 'maya@okafor.example' } };
+  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1', ...(own && { STATUS_ORIGIN: status }) }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1', /* (closed on the web until 2.3) */ CHOOSE_ADDRESS: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, status: { WATCHES: url, OWN: status, ORIGINS: status, RP_ID: 'localhost', OWNER_EMAIL: 'maya@okafor.example' } };
   const nowhere = (r: Asked) => typeof o.outside === 'function' ? o.outside(new URL(r.url), r) : new Said('There’s no internet here.', { status: 503 });
   // (the status page asks InFlite as anyone would, at its address. While that's away, it's Cloudflare that answers)
   let away = false; const asAnyone = async (r: Asked): Promise<Said> => {

@@ -1,6 +1,6 @@
 // How InFlite is running, in words: what needs whoever runs it, said once each, how each part is, and what people have reported.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { BY_JOB, briefly, checksOf, copied, fromPeople, inTurn, jobsOf, latelyOf, needsOf, partsOf, reportSaid, runningSaid, verdictOf, type Look } from '../src/parts/running.ts';
+import { BY_JOB, briefly, checksOf, copied, fromChats, fromPeople, inTurn, jobsOf, latelyOf, needsOf, partsOf, reportSaid, runningSaid, verdictOf, type Look } from '../src/parts/running.ts';
 
 const zone = 'Europe/London', now = Date.parse('2026-12-22T14:02:00Z'), t = { now, zone }, ago = (min: number) => new Date(now - min * 60e3).toISOString(), SILENT = 'It isn’t answering.';
 const SERVICES = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'], PEOPLE = 'The part that keeps people’s things isn’t answering.';
@@ -23,7 +23,7 @@ test('a part that’s down is one thing, however many ways it was noticed', () =
   const l = { parts: down('core'), troubles: [trouble('core.failing', { what: PEOPLE }), trouble('check.failed', { service: 'web', what: `The part that keeps people’s things: ${SILENT}`, times: 1 })] };
   assert.deepEqual(said(l), [['Day and Library aren’t answering', 'Days, notes and files can’t be opened. 14 times since 09:12.']]); assert.deepEqual(latelyOf(look(l), t), [], 'nor is it said again further down');
   assert.deepEqual(said({ parts: down('mail') }), [['Mail isn’t answering', 'Mail can’t be read or sent.']]); assert.deepEqual(said({ parts: down('live', 'It can’t say how it is.') }), [['Notifications and connections can’t say how they are', 'They may still be working.']]);
-  assert.deepEqual(said({ parts: down('web', 'Nobody can sign in: it answered 503.') }), [['Nobody can sign in: it answered 503', 'The app']]); assert.deepEqual(said({ parts: down('chat') }), [['Chat isn’t answering', 'Messages can’t be read or sent.']]); assert.deepEqual(said({ parts: down('post').concat({ service: 'post', ok: false, ms: 9, say: SILENT }) }), [['Post isn’t answering', 'What it does will have to wait.']], 'one this page has never heard of');
+  assert.deepEqual(said({ parts: down('web', 'Nobody can sign in: it answered 503.') }), [['Nobody can sign in: it answered 503', 'The app']]); assert.deepEqual(said({ parts: down('later').concat({ service: 'later', ok: false, ms: 9, say: SILENT }) }), [['Later isn’t answering', 'What it does will have to wait.']], 'one this page has never heard of'); assert.deepEqual(said({ parts: [{ service: 'chat', ok: false, ms: 9, say: SILENT }] }), [['Chats aren’t answering', 'Messages can’t be sent, or new ones read.']]);
 });
 test('once it’s answering again it says so, until an hour has gone by', () => {
   assert.deepEqual(said({ troubles: [trouble('core.failing', { what: PEOPLE, times: 3 })] }), [['The part that keeps people’s things isn’t answering', '3 times since 09:12. It’s answering now.']]);
@@ -59,7 +59,7 @@ test('whatever the server calls trouble is something on the page', () => {
 });
 test('how each part is: a word, how long when it’s slow, and never that something’s down when it’s only full', () => {
   const l = look({ parts: [{ service: 'web', ok: true, ms: 60 }, { service: 'mail', ok: true, ms: 2140 }, { service: 'core', ok: false, ms: 10_000, say: SILENT }, { service: 'live', ok: false, ms: 5, say: 'It can’t say how it is.' }, { service: 'chat', ok: true, ms: 5 }] });
-  assert.deepEqual(partsOf(l), [{ name: 'The app', state: 'fine' }, { name: 'Mail', state: 'slow', word: '2.1 s' }, { name: 'Day and Library', state: 'down' }, { name: 'Notifications and connections', state: 'unknown' }, { name: 'Chat', state: 'fine' }]);
+  assert.deepEqual(partsOf(l), [{ name: 'The app', state: 'fine' }, { name: 'Mail', state: 'slow', word: '2.1 s' }, { name: 'Day and Library', state: 'down' }, { name: 'Notifications and connections', state: 'unknown' }, { name: 'Chats', state: 'fine' }]);
   assert.deepEqual(partsOf(look({ parts: down('web', 'Nobody can sign in: it answered 503.') }))[0], { name: 'The app', state: 'down', detail: 'Nobody can sign in: it answered 503.' });
 });
 test('jobs and checks say when, and what was wrong', () => {
@@ -89,6 +89,11 @@ test('reports from everywhere are one list, newest first', () => {
   const chat = { id: 'rpt_9', kind: 'About Ada', words: 'Threats', by: { account: 'acc_tom', name: 'Tom Reed' }, at: '2026-12-21T12:00:00Z', done: false, facts: [], said: [{ who: 'Ada', words: 'Meet me', at: '2026-12-21T11:00:00Z', checked: true }] } as const;
   const all = inTurn([{ name: 'a', all: [fromPeople(REPORT), fromPeople({ ...REPORT, id: 'rep_2', at: ago(1) })] }, { name: 'b', all: [chat] }, { name: 'c', all: undefined }]); assert.deepEqual(all.map(({ of, from }) => [of.id, from.name]), [['rep_2', 'a'], ['rpt_9', 'b'], ['rep_1', 'a']]);
   assert.equal(copied(chat), 'Threats', 'nor what anyone said');
+});
+test('one from a chat says who, why and what was ticked, and names nobody else', () => {
+  const said = (msg: string, by: string, checked = true) => ({ msg, by, at: ago(90), t: `words of ${msg}`, checked }), row = { id: 'rpt_1', by: { account: 'acc_tom', name: 'Tom Reed' }, about: { account: 'acc_ada', name: 'Ada Voss' }, why: 'threats' as const, note: 'It’s gone on all week', said: [said('msg_1', 'acc_ada'), said('msg_2', 'acc_tom', false), said('msg_3', 'acc_sam')], at: ago(60) }, r = fromChats(row);
+  assert.deepEqual([r.kind, r.words, r.done, r.facts], ['About Ada Voss', 'It’s gone on all week', false, [['Why', 'Threats']]]); assert.deepEqual(r.said!.map((m) => [m.who, m.words, m.checked]), [['Ada Voss', 'words of msg_1', true], ['Tom Reed', 'words of msg_2', false], ['Someone else there', 'words of msg_3', true]]); assert.equal(reportSaid(r, t), 'Tom Reed, about Ada Voss, at 13:02');
+  assert.equal(fromChats({ ...row, note: undefined, why: 'pretending' }).words, 'Pretending to be someone.', 'with no note, why is what it says'); assert.equal(fromChats({ ...row, done: ago(1) }).done, true); assert.equal(fromChats({ ...row, about: { account: 'acc_ada', name: 'Someone who’s left' } }).kind, 'About someone who’s left'); assert.doesNotMatch(copied(r), /Tom|Ada|acc_|words of/);
 });
 test('a long report is only begun in the list', () => {
   assert.equal(briefly(' The map\n is blank '), 'The map is blank'); assert.equal(briefly('one two, three', 10), 'one two…'); assert.equal(briefly('a'.repeat(30), 10), `${'a'.repeat(9)}…`); assert.ok(briefly('word '.repeat(400)).length <= 121);

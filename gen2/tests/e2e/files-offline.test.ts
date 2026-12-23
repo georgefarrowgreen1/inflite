@@ -61,8 +61,10 @@ test('killed part way up: it carries on from the parts that are there, as the sa
 });
 test('two tabs: it goes up once and both show it; when the one that’s sending closes, the other goes on', { timeout: 90_000 }, async () => {
   const q = await maya.tab(); await up(q); let hold = true, sent = 0; const starts: string[] = [], see = (r: Request) => { if (r.method() === 'POST' && new URL(r.url()).pathname === '/v2/files') starts.push(r.url()); if (r.url().endsWith('/parts/1')) sent++; }; maya.context.on('request', see); await maya.context.route(/\/parts\/1$/, (r) => hold ? undefined : r.fallback());
+  // (it's the tab that added it that sends it: the other hears of it at once, and asks for its turn only when that one has it)
+  await p.evaluate(() => { const l = navigator.locks, ask = l.request.bind(l) as (...a: unknown[]) => Promise<unknown>, w = globalThis as never as { turn(): void }, wait = new Promise<void>((ok) => { w.turn = ok; }); Object.defineProperty(l, 'request', { configurable: true, value: async (...a: unknown[]) => { await wait; return ask(...a); } }); });
   try {
-    await q.evaluate(() => { void files.up.putUp([new File(['two tabs'], 'Tabs.txt', { type: 'text/plain' })]); }); await p.waitForFunction(() => files.up.uploads.value.some((u) => u.name === 'Tabs.txt')); await until(async () => sent, (n) => n === 1);
+    await q.evaluate(() => { void files.up.putUp([new File(['two tabs'], 'Tabs.txt', { type: 'text/plain' })]); }); await p.waitForFunction(() => files.up.uploads.value.some((u) => u.name === 'Tabs.txt')); await until(async () => sent, (n) => n === 1); await p.evaluate(() => { (globalThis as never as { turn(): void }).turn(); delete (navigator.locks as { request?: unknown }).request; });
     // (let through from now on, before the other can begin: what the first sent stays held)
     hold = false; await kill(q); await until(() => times(p, 'Tabs.txt'), (n) => n === 1); await p.waitForTimeout(500); assert.deepEqual([starts.length, await times(p, 'Tabs.txt')], [1, 1]);
   } finally { await maya.context.unroute(/\/parts\/1$/); maya.context.off('request', see); }

@@ -1,10 +1,12 @@
 // Keeps the app itself on this device, so it opens at once and with no connection, and shows notifications. It never
 // keeps anything of anyone's: what a person has is in the page's own store, and goes when they sign out.
-// tools/build.mjs fills in the version and the list of files.
-const VERSION = '__VERSION__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
+// tools/build.mjs fills in the version, the list of files, and where what reads a chat's notice is (app/src/sw-chat.ts).
+const VERSION = '__VERSION__', CHAT = '__CHAT__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
 const wanted = new Set(FILES), ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|hive)(\/|$)/;
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
+  // (a browser only lets a worker have, later on, what it had by the end of this. It's run when there's a notice for it)
+  importScripts(CHAT);
   const cache = await caches.open(NAME);
   await Promise.all(FILES.map(async (f) => {
     // (a file whose name has its content in it hasn't changed since the last version kept it)
@@ -17,7 +19,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   // (the one before stays: another tab may still be running it, and want a screen it hasn't opened yet)
   const old = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== NAME); await Promise.all(old.slice(0, -1).map((k) => caches.delete(k))); await self.clients.claim();
 })()));
-self.addEventListener('message', (e) => { if (e.data?.t === 'now') self.skipWaiting(); else if (e.data?.t === 'astra' && Array.isArray(e.data.files)) e.waitUntil(keepAstra(e.data.files).catch(() => { /* the next time it's opened */ })); });
+self.addEventListener('message', (e) => { const m = e.data; if (m?.t === 'now') self.skipWaiting(); else if (m?.t === 'astra' && Array.isArray(m.files)) e.waitUntil(keepAstra(m.files).catch(() => { /* the next time it's opened */ })); else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(seen()); });
 
 /** The same page can come with newer rules about what it may do. A different page waits for its own version. */
 async function fresher(cache, had) { try { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); if (r.status === 200 && await r.clone().text() === await had.text()) await cache.put('/', r); } catch { /* no connection */ } }
@@ -52,11 +54,36 @@ self.addEventListener('fetch', (e) => {
 
 /** Only ever somewhere in InFlite, whatever a notification says. */
 const inside = (url) => { try { const u = new URL(url ?? '/', location.origin); return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/'; } catch { return '/'; } };
+
+/* ---- notices about chats ---- */
+/** Which chat an address is of. */
+const chatAt = (url) => { try { return decodeURIComponent(/^\/people\/(?:chat|group)\/([^/?#]+)/.exec(url ?? '')?.[1] ?? '') || null; } catch { return null; } };
+/** How many times chats have been read since this began, and which of those was each one's. `turns`: the last notice under each tag, while it's on its way. */
+let reads = 0; const readIn = new Map(), turns = new Map();
+/** These chats have been read, here or on another device: what was said of them goes, but for a message that didn't go, which still hasn't. With none named, whoever was here has signed
+ *  out, and so does everything there is about chats. (The page says which: app/src/chat/notice.ts) */
+async function seen(chats) {
+  reads++; for (const c of chats ?? ['']) readIn.set(c, reads);
+  for (const n of await self.registration.getNotifications()) { const c = chatAt(n.data?.url), tag = n.tag ?? ''; if (!tag.startsWith('later ') && (chats ? chats.includes(c) : c || tag.startsWith('ask '))) n.close(); }
+}
+/** One that's about a chat, as this device is to show it: with its words, or not even a name. They're shown in the order they came, however long each one's words took. */
+async function ofChat(m, show) {
+  const began = reads, tag = String(m.tag ?? ''), before = turns.get(tag), chat = chatAt(inside(m.url));
+  const mine = (async () => {
+    let is; try { if (!self.chatNotice) importScripts(CHAT); is = await self.chatNotice(m); } catch { is = { ...m, title: 'InFlite', body: 'There’s something new in your chats' }; }
+    await before?.catch(() => {}); await show(is);
+    // (read while it was being opened)
+    if (Math.max(readIn.get(chat) ?? 0, readIn.get('') ?? 0) > began) for (const n of await self.registration.getNotifications()) if ((n.tag ?? '') === tag && chatAt(n.data?.url) === chat) n.close();
+  })();
+  turns.set(tag, mine); try { await mine; } finally { if (turns.get(tag) === mine) turns.delete(tag); }
+}
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
+  const show = (n) => self.registration.showNotification(String(n.title || 'InFlite'), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url) } });
   e.waitUntil((async () => {
-    await self.registration.showNotification(String(m.title || 'InFlite'), { body: m.body ? String(m.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url) } });
+    // (that a message didn't go is this person's own news, with nobody's name in it: it's shown as it is)
+    const tag = String(m.tag ?? ''); await (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url)) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
   })());

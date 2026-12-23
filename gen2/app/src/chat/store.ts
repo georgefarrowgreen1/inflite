@@ -37,8 +37,9 @@ export type Kept = AnswerOf<'chat.sync'>['kept'][number] & { mine?: true; /** wh
  *  known of it without its bytes. */
 export interface FileHere { id: string; chat: string; data: ArrayBuffer; size: number; /** when it was last opened, in ms */ used: number; out?: true; /** when it was made ready, for one that's to go up */ made?: number }
 export const MOST_FILES = 300 * 1024 * 1024;
-/** `seq`: how far this device has followed. `back:<chat>`: how far back it has gone in one, or true once it has all of it. `bring`: what's come from the older Chat's own store here (bring.ts). */
-export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { k: `back:${string}`; v: string | true } | { k: 'bring'; v: unknown };
+/** `seq`: how far this device has followed. `back:<chat>`: how far back it has gone in one, or true once it has all of it. `bring`: what's come from the older Chat's own store here (bring.ts). `back`: what's
+ *  been put back there since (back.ts). */
+export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { /** one to be seen once that's been asked for and hasn't been drawn yet, by its file, and when (once.ts) */ k: `once:${string}`; v: number } | { k: `back:${string}`; v: string | true } | { k: 'bring' | 'back'; v: unknown };
 export interface Rows { chats: ChatRow; people: ChatPerson; said: Said; marks: MarkRow; asks: ChatAsk; later: LaterRow; kept: Kept; out: Out; files: FileHere; meta: Meta }
 export type KeyOf<T extends Table> = T extends 'said' ? [chat: string, at: string] : T extends 'marks' ? [msg: string, by: string] : string;
 export type Write = { [T in Table]: { in: T; put: Rows[T] } | { in: T; drop: KeyOf<T> } }[Table] | { in: Table; clear: true };
@@ -67,8 +68,9 @@ export interface ChatStore {
 let last = 0, nth = 0;
 /** Several done in one moment, and any done after a clock's been put back, still sort in turn in this tab. */
 export const newTurn = (now = last = Math.max(last, Date.now())): string => `${String(now).padStart(15, '0')}-${(nth++).toString(36).padStart(6, '0')}-${newId('key').slice(0, 8)}`;
-/** An id made here, so that there's one before there's a connection, and sending it again is the same thing said. */
-export const newChatId = (of: 'cht' | 'msg' | 'mrk' | 'cfl'): string => `${of}_${newId('key')}`;
+/** An id made here, so that there's one before there's a connection, and sending it again is the same thing said. It's one the older Chat could have made, so that what goes back there (back.ts), and
+ *  comes here again, is known for the same thing. */
+export const newChatId = (of: 'cht' | 'msg' | 'mrk' | 'cfl'): string => `${of}_${crypto.randomUUID()}`;
 
 /** What's still to go up is never the oldest. */
 const right = (x: Write): Write => x.in === 'files' && 'put' in x && x.put.out && x.put.used !== Infinity ? { in: 'files', put: { ...x.put, used: Infinity } } : x;

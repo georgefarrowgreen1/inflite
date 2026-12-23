@@ -6,7 +6,7 @@ import { did, failed, items, newId, useItem, useRoute, type Change } from '../da
 import { AddSheet, type AddKind, type Draft } from '../parts/add.tsx';
 import { runName, type View } from '../parts/days.ts';
 import { footOf, leadOf, plainOf } from '../parts/facts.ts';
-import { ItemRow, MomentLine } from '../parts/item.tsx';
+import { ItemRow, MomentLine, useSendChat } from '../parts/item.tsx';
 import { hrefOf, kindOf } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
 import { MapView } from '../parts/map/map.tsx';
@@ -32,7 +32,7 @@ export default function OneTrip({ params }: ScreenProps) {
 }
 type Open = '' | 'add' | 'change' | 'share' | 'link' | 'remove' | { part: Part | null } | { kind: AddKind; over?: Partial<Draft> };
 function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof History>[0]['entries'] }) {
-  const { zone, now, today } = useNow(), { spaces } = useSpaces(), fixed = useWhyNot(trip), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now }, days = tripDays(trip, zone);
+  const { zone, now, today } = useNow(), { spaces } = useSpaces(), fixed = useWhyNot(trip), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), chat = useSendChat(trip), a = { zone, now }, days = tripDays(trip, zone);
   const with_ = useRoute('items.list', { query: { link: trip.id, limit: 100 } }), linked = (with_.data?.items ?? []).filter((x) => x.id !== trip.data.packing), goes = new Set([...linked.map((x) => x.id), ...trip.links]), plans = useRoute('day.get', days.length ? { query: { from: days[0]!, to: addDays(days.at(-1)!, 1) } } : null);
   const has = (...kinds: string[]) => linked.filter((x) => kinds.includes(kindOf(x))), costs = has('bill', 'payment', 'subscription', 'money'), polls = linked.filter((x) => x.type === 'event' && x.data.poll && !x.data.poll.settled), placed = has('place'), over: Partial<Draft> = { space: trip.space, ...(days[0] ? { day: days[0] < today && days.at(-1)! >= today ? today : days[0] } : {}) };
   const add = (id: string) => { shut(); try { items.change(trip.id, { links: [...trip.links, id] }); } catch (e) { say(failed(e).message); } };
@@ -40,7 +40,7 @@ function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof Histo
   const notes = plainOf(trip.data.notes);
   return <Detail title={trip.title} lead={[leadOf(trip, a), trip.data.place && !trip.title.includes(trip.data.place) && trip.data.place].filter(Boolean).join(', ') || undefined} from={footOf(trip, spaces, me.value?.account ?? '')}
     main={!fixed && <><Button kind="go" glyph="plus" onClick={() => set('add')}>Add to the trip</Button><Button onClick={() => set('change')}>Change</Button></>}
-    more={fixed ? [] : [...(writable(spaces).length > 0 ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('share') }] : []), { label: 'Remove', glyph: 'bin', onPick: () => { did(removedSaid(`“${trip.title}”`), items.remove(trip.id)); closePane(); } }]}>
+    more={fixed ? chat.entry : [...(writable(spaces).length > 0 ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('share') }] : []), ...chat.entry, { label: 'Remove', glyph: 'bin', onPick: () => { did(removedSaid(`“${trip.title}”`), items.remove(trip.id)); closePane(); } }]}>
     <LookOnly item={trip} /><Because item={trip} />{notes && <Written>{notes}</Written>}
     {plans.data && <MissingSources all={plans.data.missing} />}
     {days.length ? <Days trip={trip} days={days} views={plans.data?.days} goes={goes} place={placed.find((p) => p.type === 'place')?.id} onPart={fixed ? undefined : (part) => set({ part })} /> : <Text tone="mut">{fixed ? 'It has no dates yet.' : 'It has no dates yet. Add what’s booked, or choose Change to say when it is.'}</Text>}
@@ -49,7 +49,7 @@ function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof Histo
     {costs.length > 0 && <div><Label end={<Text as="span" num>{costOf(costs)}</Text>}>Costs</Label><Rows>{costs.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
     {open === 'add' && <AddTo shared={trip.space !== 'me'} onPick={set} onClose={shut} />}{open === 'link' && <LinkSheet item={trip} onClose={shut} />}{open === 'change' && <AddSheet item={trip} onClose={shut} onDone={shut} />}{open === 'share' && <Share trip={trip} linked={with_.data?.items ?? []} onClose={shut} />}
-    {typeof open === 'object' && 'kind' in open && <AddSheet kind={open.kind} over={{ ...over, ...open.over }} onClose={shut} onDone={add} />}{typeof open === 'object' && 'part' in open && <PartSheet trip={trip} part={open.part} day={over.day ?? today} onClose={shut} />}</Detail>;
+    {typeof open === 'object' && 'kind' in open && <AddSheet kind={open.kind} over={{ ...over, ...open.over }} onClose={shut} onDone={add} />}{typeof open === 'object' && 'part' in open && <PartSheet trip={trip} part={open.part} day={over.day ?? today} onClose={shut} />}{chat.sheet}</Detail>;
 }
 
 /* ---- its days ---- */
