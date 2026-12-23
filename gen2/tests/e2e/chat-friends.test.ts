@@ -38,5 +38,5 @@ test('blocked: core has it with the answer, either way round, and the photo’s 
   await maya.ok('chat.unblock', at, { method: 'DELETE' }); assert.deepEqual([await tied(maya, tom), await tied(tom, maya)], [[1, 0], [1, 0]]); assert.deepEqual([await sees(tom, maya), await listed(tom, maya)], [200, true]);
 });
 test('someone who deletes their account is nobody’s friend, in Chat or in core', async () => {
-  await tom.ok('me.delete', '/v2/me', { method: 'DELETE', body: { sure: 'delete my account' } }); assert.deepEqual((await rows('core', 'SELECT 1 FROM ties WHERE account = ?1 OR (other = ?1 AND friends = 1)', tom.account)), []); assert.deepEqual(await rows('chat', 'SELECT 1 FROM people WHERE account = ?1', tom.account), []);
+  await tom.ok('me.delete', '/v2/me', { method: 'DELETE', body: { sure: 'delete my account', now: true } }); assert.deepEqual((await rows('core', 'SELECT 1 FROM ties WHERE account = ?1 OR (other = ?1 AND friends = 1)', tom.account)), []); assert.deepEqual(await rows('chat', 'SELECT 1 FROM people WHERE account = ?1', tom.account), []);
 });
