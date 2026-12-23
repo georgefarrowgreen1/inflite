@@ -67,10 +67,10 @@ export const copied = (lines: Line[], c: Clock): string => { const said = lines.
 /** A message that's only a link: the site's own name, the rest of it, and where in InFlite it goes when it's one of ours. Null for anything else, and for one that has a name before its site, which is somebody pretending. */
 export function bareLink(t: string, home: string): { href: string; site: string; rest: string; path?: string } | null {
   const s = t.trim(); if (!/^https?:\/\/\S+$/i.test(s)) return null; let u: URL; try { u = new URL(s); } catch { return null; } if (u.username || u.password) return null;
-  const rest = `${u.port ? `:${u.port}` : ''}${u.pathname === '/' && !u.search && !u.hash ? '' : `${u.pathname}${u.search}${u.hash}`}`; return { href: u.href, site: u.hostname.replace(/^www\./, ''), rest: rest.length > 80 ? `${rest.slice(0, 79)}…` : rest, ...(u.origin === home ? { path: `${u.pathname}${u.search}${u.hash}` } : {}) };
+  const rest = `${u.port ? `:${u.port}` : ''}${u.pathname === '/' && !u.search && !u.hash ? '' : `${u.pathname}${u.search}${u.hash}`}`; return { href: u.href, site: u.hostname.replace(/^www\./, ''), rest: rest.length > 80 ? `${rest.slice(0, 79)}…` : rest, ...(u.origin === home && !u.pathname.startsWith('//') ? { path: `${u.pathname}${u.search}${u.hash}` } : {}) };
 }
 /** The item an address in InFlite opens. */
-export const itemIn = (path: string | undefined): string | null => /^\/(?:item|note|list|file|trip)\/(itm_[\w-]+)\/?(?:[?#]|$)/.exec(path ?? '')?.[1] ?? null;
+export const itemIn = (path: string | undefined): string | null => /^\/(?:item|note|list|file|trip|people|library\/folder)\/(itm_[\w-]+)\/?(?:[?#]|$)/.exec(path ?? '')?.[1] ?? null;
 
 /* ---- names in what's being written ---- */
 export type Named = NonNullable<Body['at']>[number];

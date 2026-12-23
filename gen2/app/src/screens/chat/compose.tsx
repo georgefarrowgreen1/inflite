@@ -26,28 +26,37 @@ type Kind = Card['is'];
 /** The box itself, for whatever puts the cursor in it. */
 export const boxHere = () => document.querySelector<HTMLTextAreaElement>('#pane textarea');
 const sigOf = (d: Draft) => JSON.stringify([d.t, d.re ?? '', (d.files ?? []).map((f) => [f.id, f.alt, f.once]), d.at?.length ? d.at : 0]), EMPTY = sigOf({ t: '' });
+/** Words, with the names in them. */
+interface Words { t: string; at: Named[] }
+/** One after the other, on a line of its own, each with its names. */
+const both = (a: Words, b: Words): Words => !a.t.trim() ? b : !b.t.trim() ? a : { t: `${a.t}\n${b.t}`, at: [...a.at, ...b.at.map((n) => ({ ...n, from: n.from + a.t.length + 1, to: n.to + a.t.length + 1 }))] };
+/** What's true of a box at this moment, for what's heard outside of drawing it. `kept` is what this device has of it. `loaded`: it's known what was being written. `aside`: put by while something else is changed. */
+interface Box extends Words { files: Put[]; re?: string; kept: string | null; loaded: boolean; aside: Words | null; caret: number | null; sending: number; draw(t: string): void; strip(all: Put[]): void; reply(to: string | undefined): void }
+/** Those with something that's still being made ready to go. Whoever comes back to one meanwhile goes on with that box: what's kept is still what's on its way. */
+const going = new Map<string, Box>();
 const TOO_BIG = (n: number) => `That’s ${sizeName(n)}, and a chat takes up to 25 MB. Put it in your Library, and share it in a space you’re both in.`;
 
 export function Compose({ chat, draft, waiting, answering, changing, fill, onFilled, instead, onAnswering, onDone, onEditLast, onChangeLater }: ComposeProps) {
-  const id = chat.id, re = answering?.id, group = chat.kind === 'group', narrow = useNarrow(), start = useRef(draft).current;
-  const [t, write] = useState(start.t), [files, putFiles] = useState<Put[]>(start.files ?? []), [more, show] = useState(false), [emoji, pickEmoji] = useState(false), [asked, name] = useState<{ from: number; q: string } | null>(null), [nth, setNth] = useState(0), [rec, record] = useState(false), [card, make] = useState<Exclude<Kind, 'item'> | null>(null), [library, look] = useState(false), [when, choose] = useState(false), [busy, wait] = useState(0), [unkept, miss] = useState(false), [enters, setEnters] = useState(true);
-  // (what's true at this moment, for what's heard outside of drawing it. `kept` is what this device has of it. `loaded`: it's known what was being written)
-  const x = useRef({ t: start.t, files: start.files ?? [] as Put[], at: start.at ?? [] as Named[], re: start.re ?? re, kept: sigOf(start) as string | null, loaded: !chat.draft || sigOf(start) !== EMPTY, aside: null as { t: string; at: Named[] } | null, caret: null as number | null, sending: 0, gone: false }).current;
-  const set = (v: string, at = moved(x.at, x.t, v)) => { x.t = v; x.at = at; write(v); }, setFiles = (all: Put[]) => { x.files = all; putFiles(all); }, answer = (to: string | undefined) => { x.re = to; onAnswering(to); }; x.re = re;
-  const now = (): Draft => ({ t: x.aside?.t ?? x.t, ...(x.re ? { re: x.re } : {}), ...(x.files.length ? { files: x.files } : {}), ...((x.aside?.at ?? x.at).length ? { at: x.aside?.at ?? x.at } : {}) });
+  const id = chat.id, re = answering?.id, group = chat.kind === 'group', narrow = useNarrow(), had = useRef(draft).current, start = useRef<Draft>(chat.draft ? draft : { t: '' }).current, there = useRef(going.get(id));
+  const [t, write] = useState(there.current?.t ?? start.t), [files, putFiles] = useState<Put[]>(there.current?.files ?? start.files ?? []), [more, show] = useState(false), [emoji, pickEmoji] = useState(false), [asked, name] = useState<{ from: number; q: string } | null>(null), [nth, setNth] = useState(0), [rec, record] = useState(false), [card, make] = useState<Exclude<Kind, 'item'> | null>(null), [library, look] = useState(false), [when, choose] = useState(false), [busy, wait] = useState(0), [unkept, miss] = useState(false), [enters, setEnters] = useState(true);
+  // (one that's been sent may still be said to be what's being written, for a moment, unless there's known to be nothing)
+  const x = useRef<Box>(there.current ?? { t: start.t, files: start.files ?? [], at: start.at ?? [], re: start.re ?? re, kept: sigOf(start), loaded: !chat.draft || sigOf(start) !== EMPTY, aside: null, caret: null, sending: 0, draw: write, strip: putFiles, reply: onAnswering }).current; x.draw = write; x.strip = putFiles; x.reply = onAnswering;
+  const set = (v: string, at = moved(x.at, x.t, v)) => { x.t = v; x.at = at; x.draw(v); }, setFiles = (all: Put[]) => { x.files = all; x.strip(all); }, answer = (to: string | undefined) => { x.re = to; x.reply(to); }, mine = (): Words => x.aside ?? { t: x.t, at: x.at }, put = (w: Words) => { if (x.aside) x.aside = w; else set(w.t, w.at); };
+  if (!there.current) x.re = re; useLayoutEffect(() => { if (there.current) { there.current = undefined; onAnswering(x.re); } }, []);
+  const now = (): Draft => { const { t, at } = mine(); return { t, ...(x.re ? { re: x.re } : {}), ...(x.files.length ? { files: x.files } : {}), ...(at.length ? { at } : {}) }; };
 
   /* ---- kept as it's written ---- */
-  const save = () => { const d = now(), sig = sigOf(d); /* (what's being sent is still wanted there: its files are let go of with it) */ if (!x.loaded || x.sending || sig === x.kept) return; x.kept = sig; void keep(id, d).then(() => miss(false), (e) => { if (x.kept === sig) x.kept = null; miss(true); if (!x.gone && (d.files || failed(e).code === 'too_big')) tell(failed(e).message); }); };
+  const save = () => { const d = now(), sig = sigOf(d); /* (what's being sent is still wanted there: its files are let go of with it) */ if (!x.loaded || x.sending || sig === x.kept) return; x.kept = sig; void keep(id, d).then(() => miss(false), (e) => { if (x.kept === sig) x.kept = null; miss(true); if (d.files || failed(e).code === 'too_big') tell(failed(e).message); }); };
   useEffect(() => { const w = setTimeout(save, 400); return () => clearTimeout(w); }, [t, files, re, changing?.id]);
-  useEffect(() => { const hide = () => { if (document.visibilityState === 'hidden') save(); }; document.addEventListener('visibilitychange', hide); addEventListener('beforeunload', save); return () => { document.removeEventListener('visibilitychange', hide); removeEventListener('beforeunload', save); x.gone = true; save(); }; }, []);
+  useEffect(() => { const hide = () => { if (document.visibilityState === 'hidden') save(); }; document.addEventListener('visibilitychange', hide); addEventListener('beforeunload', save); return () => { document.removeEventListener('visibilitychange', hide); removeEventListener('beforeunload', save); save(); }; }, []);
   // (it's read a moment after the chat is, and again when it's been written on another device. What's being written here is never lost to it)
   useLayoutEffect(() => {
-    if (draft === start && !x.loaded) return; const sig = sigOf(draft), theirs = () => { set(draft.t, draft.at ?? []); setFiles(draft.files ?? []); answer(draft.re); x.kept = sig; };
-    if (!x.loaded) { x.loaded = true; const had = x.t; theirs(); if (had) set(draft.t ? `${draft.t}\n${had}` : had, draft.at ?? []); } else if (draft !== start && !x.aside && sig !== x.kept && sigOf(now()) === x.kept) theirs();
+    if (draft === had || x.sending && x.loaded) return; const sig = sigOf(draft), theirs = () => { set(draft.t, draft.at ?? []); setFiles(draft.files ?? []); answer(draft.re); x.kept = sig; };
+    if (!x.loaded) { x.loaded = true; const { t, at, files } = x; theirs(); if (files.length) setFiles([...x.files, ...files]); if (t) { const w = both(x, { t, at }); set(w.t, w.at); } } else if (!x.aside && sig !== x.kept && sigOf(now()) === x.kept) theirs();
   }, [draft]);
   // (or there's nothing to read, though there was)
   useEffect(() => { if (x.loaded) return; const w = setTimeout(() => { x.loaded = true; save(); fillIn(); }, 1500); return () => clearTimeout(w); }, []);
-  const fillIn = () => { if (!fill || !x.loaded) return; set(x.t.trim() && x.t.trim() !== fill.trim() ? `${x.t}\n${fill}` : fill); onFilled(); }; useLayoutEffect(fillIn, [fill, draft]);
+  const fillIn = () => { if (!fill || !x.loaded) return; const w = mine(); if (w.t.trim() !== fill.trim()) put(both(w, { t: fill, at: [] })); onFilled(); }; useLayoutEffect(fillIn, [fill, draft]);
   useEffect(() => { const coarse = matchMedia('(pointer: coarse)').matches; setEnters(!coarse); void kept.get<boolean>('chat.enter').then((v) => { if (typeof v === 'boolean') setEnters(v); }, () => {}); }, []);
   useInHand(busy > 0);
 
@@ -62,10 +71,12 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- sending ---- */
   const over = t.length - LETTERS, some = !!t.trim() || !changing && files.length > 0, can = some && over <= 0;
+  /** (nothing's kept while something's on its way: until it's there, its files are only wanted here) */
+  const hold = () => { x.sending++; going.set(id, x); wait((n) => n + 1); }, letUp = () => { if (!--x.sending) going.delete(id); wait((n) => n - 1); x.kept = null; save(); };
   /** Does it with what's in the box, which is empty at once. What couldn't be sent is put back, before whatever's been written since. */
   const off = async (go: (d: Draft) => Promise<unknown>) => {
-    const d = now(); set('', []); setFiles([]); answer(undefined); show(false); name(null); here(id, true, false); x.sending++; wait((n) => n + 1); let lost = false;
-    try { await go(d); } catch (e) { lost = true; tell(failed(e).message); const since = x.t; set(since.trim() ? `${d.t}\n${since}` : d.t, d.at ?? []); setFiles([...d.files ?? [], ...x.files].slice(0, FILES)); if (!x.re) answer(d.re); } finally { x.sending--; wait((n) => n - 1); x.kept = null; if (!x.gone || lost) save(); }
+    const d = now(); set('', []); setFiles([]); answer(undefined); show(false); name(null); here(id, true, false); hold();
+    try { await go(d); } catch (e) { tell(failed(e).message); put(both({ t: d.t, at: d.at ?? [] }, mine())); setFiles([...d.files ?? [], ...x.files]); if (!x.re) answer(d.re); } letUp();
   };
   const send = async () => {
     if (!some) return; if (over > 0) return tell(`That’s ${count(over, 'letter')} too long. Send it in two.`); if (!changing) return off((d) => say(id, d));
@@ -76,16 +87,16 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
     choose(false); if (over > 0) return tell(`That’s ${count(over, 'letter')} too long. Send it in two.`); const done = () => tell(`It’ll go ${/^\d\d:/.test(atSaid(due, nowHere())) ? 'at ' : ''}${atSaid(due, nowHere())}`); if (!changing) return off((d) => later(id, d, due).then(done));
     try { await changeLater(changing.id, { what: { t: x.t, ...(x.at.length ? { at: x.at } : {}) }, due }); done(); onDone(); } catch (e) { tell(failed(e).message); }
   };
-  /** Something that goes as soon as it's made. What's in the box stays there, but not what it answers. */
-  const straight = async (d: Omit<Draft, 't'>) => { const to = x.re; answer(undefined); x.sending++; wait((n) => n + 1); try { await say(id, { t: '', ...(to ? { re: to } : {}), ...d }); } catch (e) { tell(failed(e).message); } x.sending--; wait((n) => n - 1); x.kept = null; save(); };
+  /** Something that goes as soon as it's made. What's in the box stays there, but not what it answers. A recording that couldn't be sent goes in the strip: it can't be made again. */
+  const straight = async (d: Omit<Draft, 't'>) => { const to = x.re; answer(undefined); hold(); try { await say(id, { t: '', ...(to ? { re: to } : {}), ...d }); } catch (e) { tell(failed(e).message); setFiles([...x.files, ...d.files ?? []]); if (!x.re) answer(to); } letUp(); };
 
   /* ---- what goes with it ---- */
   const add = async (all: File[], as?: 'once' | 'file') => {
-    show(false); const room = FILES - x.files.length; if (all.length > room) tell(room ? `Up to ${FILES} files can go in one message, so the first ${room === 1 ? 'one is' : `${room} are`} here.` : `Up to ${FILES} files can go in one message. Send these first.`);
-    for (const file of all.slice(0, Math.max(0, room))) {
-      const kind = as === 'file' ? 'file' : kindIn(file); if (!file.size) { tell(`“${file.name}” is empty.`); continue; } if (kind !== 'photo' && file.size > BIGGEST) { tell(TOO_BIG(file.size)); continue; }
-      if (kind === 'photo') try { (await createImageBitmap(file)).close(); } catch { tell('That picture can’t be opened here. Send it as a file, or save it as a JPEG.', () => { void add([file], 'file'); }, 'Send it as a file'); continue; }
-      setFiles([...x.files, { id: crypto.randomUUID(), file, kind, name: file.name, ...(as === 'once' && kind === 'photo' ? { once: true } : {}) }].slice(0, FILES));
+    show(false); const room = Math.max(0, FILES - x.files.length); if (all.length > room) tell(room ? `Up to ${FILES} files can go in one message, so the first ${room === 1 ? 'one is' : `${room} are`} here.` : `Up to ${FILES} files can go in one message. Send these first.`);
+    for (const file of all.slice(0, room)) {
+      const kind = as === 'file' ? 'file' : kindIn(file); /* (it would be theirs to keep) */ if (as === 'once' && kind !== 'photo') { tell('Only a photo can be seen once.'); continue; } if (!file.size) { tell(`“${file.name}” is empty.`); continue; } if (kind !== 'photo' && file.size > BIGGEST) { tell(TOO_BIG(file.size)); continue; }
+      if (kind === 'photo') try { (await createImageBitmap(file)).close(); } catch { tell(as === 'once' ? 'That picture can’t be opened here, so it can’t go to be seen once. Sent as a file, it’s theirs to keep.' : 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', () => { void add([file], 'file'); }, 'Send it as a file'); continue; }
+      setFiles([...x.files, { id: crypto.randomUUID(), file, kind, name: file.name, ...(as === 'once' ? { once: true } : {}) }].slice(0, FILES));
     } goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
   };
   const pasted = (e: ClipboardEvent) => { const all = [...e.clipboardData?.files ?? []]; /* (words copied from a document come with a picture of themselves) */ if (!all.length || changing || e.clipboardData!.types.includes('text/plain')) return; e.preventDefault(); void add(all); };

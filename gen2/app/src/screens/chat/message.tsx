@@ -29,7 +29,7 @@ const keepable = (l: Line) => l.files.filter((f) => !f.once && !f.gone);
 /** Everything there is to do with one, each only when it can be. */
 function doings({ of: l, shut, onDo }: MessageProps): TalkDo[] {
   const out = isOut(l), keep = keepable(l), on = (what: Want) => () => onDo(what, l), some = (yes: unknown, d: TalkDo): TalkDo[] => yes ? [d] : [];
-  if (out) return [...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.going!.state === 'waiting', { label: 'Don’t send it', glyph: 'bin', key: 'Delete', onPick: () => { void told(drop(l.id), 'It won’t be sent'); } })];
+  if (out) return [...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.going!.state === 'waiting' || l.going!.why === 'key' || l.going!.why === 'who', { label: 'Don’t send it', glyph: 'bin', key: 'Delete', onPick: () => { void told(drop(l.id), 'It won’t be sent'); } })];
   return [
     ...some(l.can.mark && !shut, { label: 'Answer', glyph: 'reply', key: 'r', onPick: on('answer') }), ...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.can.forward, { label: 'Forward', glyph: 'forward', key: 'f', onPick: on('forward') }),
     ...some(canEdit(l) && !shut, { label: 'Edit', glyph: 'edit', key: 'e', onPick: on('edit') }), ...some(keep.length, { label: keep.length > 1 ? `Save all ${keep.length}` : 'Save', glyph: 'down', onPick: () => { void told((async () => { for (const f of keep) saved(await fileOf(l.id, f.id)); })()); } }),

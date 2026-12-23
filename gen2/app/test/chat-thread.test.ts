@@ -40,7 +40,9 @@ test('the top says who’s typing, who’s here, or who’s in it', () => {
 test('a bare link shows its site first, one of ours is known, and one that pretends isn’t a link at all', () => {
   const at = (t: string) => bareLink(t, 'https://in.example'); assert.deepEqual(at(' https://www.routes.example/box-hill?day=2 '), { href: 'https://www.routes.example/box-hill?day=2', site: 'routes.example', rest: '/box-hill?day=2' }); assert.deepEqual(at('https://routes.example')?.rest, '');
   for (const t of ['see https://routes.example', 'javascript:alert(1)', 'https://bank.example@evil.example/', 'https://']) assert.equal(at(t), null, t);
-  assert.equal(itemIn(at('https://in.example/item/itm_ab-1?x=1')!.path), 'itm_ab-1'); assert.equal(itemIn(at('https://in.example/settings')!.path), null); assert.equal(itemIn(undefined), null); assert.equal(at(`https://routes.example/${'a'.repeat(200)}`)!.rest.length, 80);
+  assert.equal(itemIn(at('https://in.example/item/itm_ab-1?x=1')!.path), 'itm_ab-1'); assert.equal(itemIn(at('https://in.example/settings')!.path), null); assert.equal(itemIn(undefined), null); assert.equal(itemIn('/people/itm_ada'), 'itm_ada');
+  // (two strokes after our own address would be another site's, once it's a link)
+  assert.equal(at('https://in.example//bank.example/sign-in')!.path, undefined); assert.equal(at(`https://routes.example/${'a'.repeat(200)}`)!.rest.length, 80);
 });
 test('a name after an @ is found, stays with its words as they change, and goes when it’s written in', () => {
   assert.deepEqual(naming('Ask @to', 7), { from: 4, q: 'to' }); assert.deepEqual(naming('@', 1), { from: 0, q: '' }); assert.equal(naming('tom@reyes', 9), null); assert.equal(naming('Ask @tom re now', 15), null); assert.deepEqual(naming('@Tom Re', 7), { from: 0, q: 'tom re' });
