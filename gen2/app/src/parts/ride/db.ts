@@ -6,11 +6,13 @@
 //   const db = await openRides();  db.lasting             false: this window forgets it when it's closed, so say so before a start
 //   await db.write([{ in: 'rides', start: ride }])        once, when it begins; every change after that is a `put`
 //   await db.write([{ in: 'rows', ride, n, put }])        all of it or none, and on the disk before it answers
+import type { RideStep } from '../../native.ts';
 import type { SaveRide } from '../rides.ts';
 
 export interface Ride {
   /** rideId() in ../rides.ts, from the moment it starts */ id: string; account: string; sport: string; indoor: boolean; name: string; session?: string; route?: string; zone: string; /** ms */ started: number;
   state: 'on' | 'paused' | 'finished'; /** what's recording it: this page, or the iPhone app */ where: 'page' | 'phone'; /** ms: when it was last heard from */ seen: number; metres: number; secs: number; gear?: string; note?: string; effort?: number; version: 1;
+  /** what it was begun with, so that one that's carried on with still knows: a workout's parts, and a lap by itself each so many metres */ steps?: RideStep[]; lap?: number;
 }
 /** Something that happened at a moment. `gap`: it couldn't record, with the screen off or no signal. `low`: the battery was. */
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
@@ -45,7 +47,7 @@ export interface RideDb {
 /** What a refusal says when they've signed out, or the ride's been handed over, somewhere else: whoever's writing stops there. */
 export const GONE = 'that ride isn’t here';
 /** In localStorage: the open ride's id, and nothing else, so that starting the app costs nothing when there isn't one. */
-export const RIDE = 'inflite:ride';
+export const RIDE = 'inflite:ride', /** and one of somebody else's that was there before it, which is put back once it isn't */ UNDER = 'inflite:ride-under';
 const light = ({ file: _, ...s }: Sending): Waiting => s, NAME = 'inflite2-ride', STORES = ['rides', 'rows', 'marks', 'sending'] as const, THERE = 'that’s there already', copy = <T>(v: T): T => structuredClone(v);
 /** This page's memory, for a window that isn't let keep anything. */
 export function memoryRides(): RideDb {
@@ -111,5 +113,6 @@ export const unsaved = async (db: RideDb, account: string): Promise<number> => n
 /** Takes everything of that account's away, and nobody else's. */
 export async function forgetRides(db: RideDb, account: string): Promise<void> {
   const rides = await db.rides(account); await db.write([...rides.map((r): RideWrite => ({ in: 'rides', drop: r.id })), ...(await db.waiting(account)).map((s): RideWrite => ({ in: 'sending', drop: s.id }))]);
-  try { if (rides.some((r) => r.id === localStorage.getItem(RIDE))) localStorage.removeItem(RIDE); } catch { /* storage is off */ }
+  const theirs = (id: string | null) => rides.some((r) => r.id === id);
+  try { if (theirs(localStorage.getItem(UNDER))) localStorage.removeItem(UNDER); if (theirs(localStorage.getItem(RIDE))) { const under = localStorage.getItem(UNDER); if (under) localStorage.setItem(RIDE, under); else localStorage.removeItem(RIDE); localStorage.removeItem(UNDER); } } catch { /* storage is off */ }
 }

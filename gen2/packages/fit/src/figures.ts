@@ -117,6 +117,6 @@ function lineOf(s: Samples): string | null {
 }
 
 const SPORTS = 'ride|run|swim|walk|hike|row|cycle|workout|activity|strength|weight training|yoga|cycling|biking|running|swimming|walking|hiking|rowing', KINDS = '(?:e-?bike|mountain bike|gravel|road|virtual|indoor|outdoor|trail|track|treadmill|pool|lap|open water)';
-const MADE = [new RegExp(`^(?:(?:early |late )?(?:morning|lunch|lunchtime|midday|afternoon|evening|night) )?(?:${KINDS} )?(?:${SPORTS})$`, 'i'), /^\S.* (?:Cycling|Biking|Running|Walking|Hiking|Swimming|Rowing)$/, /^[\d\s:./_TZ+-]*$/, /^(?:activity|track|new track|route|course|export|untitled|unnamed)[\s_#-]*\d*(?:\.\w{2,4})?$/i];
+const MADE = [new RegExp(`^(?:(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day )?(?:early |late )?(?:morning|lunch|lunchtime|midday|afternoon|evening|night) )?(?:${KINDS} )?(?:${SPORTS})$`, 'i'), /^\S.* (?:Cycling|Biking|Running|Walking|Hiking|Swimming|Rowing)$/, /^[\d\s:./_TZ+-]*$/, /^(?:activity|track|new track|route|course|export|untitled|unnamed)[\s_#-]*\d*(?:\.\w{2,4})?$/i];
 /** Whether a title is only what a watch or a service puts when nobody said: "Morning Ride", "Lewes Cycling", a date. One that somebody wrote is better than any of those. */
 export const madeUp = (title: string): boolean => MADE.some((m) => m.test(title.trim()));

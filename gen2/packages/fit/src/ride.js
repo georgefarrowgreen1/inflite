@@ -90,9 +90,11 @@ export function workoutGuide(steps,interval,ftp,scale=100,ergRange){
   return cue;
 }
 
+const NAMES={run:"Run",walk:"Walk"};
 const columns=["t","dist","lat","lon","ele","spd","cad","pwr","hr"];
-export function newRide(indoor, start) {
-  return {indoor,start,s:Object.fromEntries(columns.map(k=>[k,[]])),laps:[],distance:0};
+// `sport`: a run or a walk is recorded the same way. Without one it's a ride, as every one of 1.0's is.
+export function newRide(indoor, start, sport) {
+  return {indoor,start,...(sport&&{sport}),s:Object.fromEntries(columns.map(k=>[k,[]])),laps:[],distance:0};
 }
 
 export function appendSample(ride,sec,values) {
@@ -120,7 +122,7 @@ export function asActivity(ride,name) {
   // metres ridden after it belong to that lap, so the laps add up to the ride.
   const last=a.laps.at(-1),rest=ride.distance-a.laps.reduce((n,l)=>n+l.dist,0);
   if(last&&rest>0)a.laps[a.laps.length-1]={...last,dist:last.dist+rest};
-  return {sport:"ride",indoor:ride.indoor,start:ride.start,name:name.trim()||"Ride",virtual:!!ride.world,device:ride.world?"InFlite · Astra":"InFlite Fitness",
+  return {sport:ride.sport||"ride",indoor:ride.indoor,start:ride.start,name:name.trim()||NAMES[ride.sport]||"Ride",virtual:!!ride.world,device:ride.world?"InFlite · Astra":"InFlite",
     ...(ride.world&&ride.astraRoute?{astraRoute:ride.astraRoute,astraMap:ride.astraMap===true,...(ride.astraRidden&&{astraRidden:ride.astraRidden})}:{}),
     raw:{type:"recording",name:"Ride-"+ride.start+".fit"},laps:a.laps,s};
 }

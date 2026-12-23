@@ -1,7 +1,6 @@
 // Workouts: the library, their own, and files of them. One that's changed or removed changes no session that has it: a session keeps its own.
 import { Refused, type AnswerOf, type Workout } from '@inflite/contract';
-import { WORKOUTS, ergFromWorkout, fitFromWorkout, measured, mrcFromWorkout, zwoFromWorkout, type Used } from '@inflite/fit';
-import { WORKOUT_FILE, readWorkout } from '@inflite/fit/workout-file.ts';
+import { WORKOUTS, WORKOUT_FILE, ergFromWorkout, fitFromWorkout, measured, mrcFromWorkout, readWorkout, zwoFromWorkout, type Used } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { KEPT } from '../journal.ts';
