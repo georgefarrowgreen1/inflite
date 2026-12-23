@@ -56,7 +56,7 @@ test('training is each person’s own, a session that’s only to look at has no
 });
 test('the first generation’s Fitness and Astra say plainly that they aren’t linked, with a way back', { timeout: 60_000, skip: process.env.GEN1_STATE ? 'one is linked' : false }, async () => {
   for (const [path, name] of [['/fitness/today', 'The rest of Fitness'], ['/astra', 'Astra']] as const) { await open(p, path); await main().getByText(`${name} isn’t linked yet`).waitFor(); assert.equal(await p.locator('iframe').count(), 0, 'nothing of it is fetched'); assert.deepEqual(await look(p, path === '/astra' ? 'astra-none' : 'fitness-none', out), []); }
-  await p.locator('.i-title').getByRole('link', { name: 'Settings' }).waitFor(); await p.getByRole('link', { name: 'This week', exact: true }).click(); await main().getByRole('heading', { name: /week|to/i }).first().waitFor(); assert.equal(new URL(p.url()).pathname, '/fitness'); for (const x of [c.maya, c.ada]) assert.deepEqual(x.device.errors, []);
+  await p.locator('.i-title').getByRole('link', { name: 'Settings' }).waitFor(); await p.setViewportSize({ width: 1366, height: 860 }); await p.getByRole('link', { name: 'This week', exact: true }).click(); await main().getByRole('heading', { name: /week|to/i }).first().waitFor(); assert.equal(new URL(p.url()).pathname, '/fitness'); for (const x of [c.maya, c.ada]) assert.deepEqual(x.device.errors, []);
 });
 /* ---- with a real first generation beside it ---- */
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set';

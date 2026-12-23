@@ -34,7 +34,7 @@ test('it carries on where it was after being stopped at every step', async () =>
 test('and so does the way back', async () => {
   const go = async (n: number) => { const x = await moved(); x.change('shop', { title: 'shop 2' }); if (n) x.stopAt(n); await x.back().catch(() => {}); const from = x.count(); await x.pass(1000); if (n) { x.w.object('acc_ada').wake(); await x.back(); } await x.pass(30 * MIN); return { x, asks: x.count() - from }; };
   const whole = await go(0), want = seen(whole.x); assert.ok(want.every((s) => /gen1-/.test(s))); const most = whole.asks; assert.ok(most > 20, String(most));
-  for (let n = 1; n <= Math.min(most, 90); n++) { const { x } = await go(n); assert.deepEqual(await x.states(), OFFERED, `stopped at ${n}`); assert.deepEqual(seen(x), want, `stopped at ${n}`); assert.deepEqual([x.old.get('gen1-reminders', 'call')!.on, x.old.get('gen1-reminders', 'past')!.on], [true, false], `stopped at ${n}`); assert.equal(x.old.get('gen1-notes', 'shop')!.title, 'shop 2'); assert.equal(x.rules.at(-1), true); }
+  for (let n = 1; n <= Math.min(most, 90); n++) { const { x } = await go(n); assert.deepEqual(await x.states(), OFFERED, `stopped at ${n}`); assert.deepEqual(seen(x), want, `stopped at ${n}`); assert.deepEqual([x.old.get('gen1-reminders', 'call')!.on, x.old.get('gen1-reminders', 'past')!.on], [true, false], `stopped at ${n}`); assert.equal(x.old.get('gen1-notes', 'shop')!.title, 'shop 2'); assert.equal(x.rules.at(-1), 'back'); }
 });
 test('1.0 asking for a minute is waited for, and nothing is read twice', async () => {
   const x = await moving(); for (let i = 0; i < 9; i++) x.old.put('gen1-notes', `note ${i}`); let n = 0; const at: number[] = []; x.old.before = (what) => { if (what === 'read' && ++n % 5 === 0) { n++; at.push(x.w.now()); throw new TryLater(60); } };
@@ -192,7 +192,7 @@ test('a late reminder is brought, then silenced', async () => {
 });
 test('going back wakes only reminders still to come, before anything is read', async () => {
   const x = await moved(); await x.pass(6 * HOUR); const from = x.old.asks.length; await x.back(); await x.pass(1000); assert.deepEqual(await x.states(), OFFERED); assert.deepEqual(['call', 'bins', 'past'].map((r) => x.old.get('gen1-reminders', r)!.on), [false, true, false], 'one that has gone by would be rung there and then');
-  const did = x.old.asks.slice(from), first = did.findIndex((a) => a.what === 'list' && a.ref === 'gen1-reminders'), spoke = did.findIndex((a) => a.what === 'speak'); assert.ok(spoke >= 0 && first > spoke); assert.ok('past' in (await x.was('gen1-reminders')).silenced); assert.equal(x.out.length, 0); assert.ok(!('bins' in (await x.was('gen1-reminders')).silenced)); assert.deepEqual(x.rules, [false, true]);
+  const did = x.old.asks.slice(from), first = did.findIndex((a) => a.what === 'list' && a.ref === 'gen1-reminders'), spoke = did.findIndex((a) => a.what === 'speak'); assert.ok(spoke >= 0 && first > spoke); assert.ok('past' in (await x.was('gen1-reminders')).silenced); assert.equal(x.out.length, 0); assert.ok(!('bins' in (await x.was('gen1-reminders')).silenced)); assert.deepEqual(x.rules, ['here', 'back']);
 });
 test('going back stops the hourly reading first, so that nothing is made quiet after it was woken', async () => {
   const x = await moved(); x.old.put('gen1-reminders', 'tablets', { due: x.w.now() + DAY, on: true }); const hush = x.older.hush; let once = true, over: Promise<void> | undefined;

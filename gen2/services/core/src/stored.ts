@@ -97,5 +97,5 @@ export async function forsaken(env: Env, account: string, now: number, more: str
   const db = env.DB; await known(env, { account });
   const { results } = await db.prepare(`SELECT key FROM stored WHERE account = ?1 UNION SELECT ${FILE} FROM items i WHERE i.owner = ?1 AND i.type = 'document' AND ${FILE} IS NOT NULL
     UNION SELECT v.key FROM versions v JOIN items i ON i.id = v.item WHERE i.owner = ?1 UNION SELECT key FROM carried WHERE account = ?1 AND key IS NOT NULL`).bind(account).all<{ key: string }>(), all = lots([...results.map((r) => r.key), ...more]);
-  return { rows: [...all.flatMap((keys) => loosed(db, { keys }, now)), ...loosed(db, { account }, now), db.prepare("UPDATE stored SET account = CASE account WHEN ?1 THEN '' ELSE account END, who = CASE who WHEN ?1 THEN '' ELSE who END WHERE account = ?1 OR who = ?1").bind(account)], bytes: async (also = []) => { for (const keys of [...all, ...lots(also)]) await clear(env, keys, true); } };
+  return { rows: [...all.flatMap((keys) => loosed(db, { keys }, now)), ...loosed(db, { account }, now), db.prepare("UPDATE stored SET account = CASE account WHEN ?1 THEN '' ELSE account END, who = CASE who WHEN ?1 THEN '' ELSE who END WHERE account = ?1 OR who = ?1").bind(account)], bytes: async (also = []) => { for (const keys of lots([...all.flat(), ...also])) await clear(env, keys, true); } };
 }
