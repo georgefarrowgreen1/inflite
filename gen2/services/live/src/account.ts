@@ -26,7 +26,7 @@ const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
 type State = Pick<DurableObjectState, 'getWebSockets' | 'acceptWebSocket'> & { storage: Pick<DurableObjectStorage, 'sql' | 'setAlarm' | 'deleteAlarm' | 'deleteAll'> };
 interface Kept { fields?: Record<string, string>; tokens?: Tokens }
-interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void> }
+interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void>; /** when it's read next if this never ends */ again?: number }
 interface Seat { access: string; since: number }
 /** What a run has gathered that others should hear of. */
 interface Haul { touched: Touched[]; tell: Tell[]; received: string[]; mail: number; hurt: number; /** changes it asked to have again later */ later: number; /** the server its mail was read from */ host?: string }
@@ -413,9 +413,11 @@ export class Account {
     if (this.removing) return;
     const r: Run = { id, full, stop: new AbortController(), done: Promise.resolve() }, k = `begun:${id}`, n = Number(this.recall(k) ?? 0); this.runs.add(r);
     // (if this is stopped part way, by what it's reading say, it's a while before it reads it again, and longer each time)
-    if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); }
-    r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) this.timer(full ? `sync:${id}` : 'out', this.d.now() + 2 * MIN); }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
+    if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); r.again = this.due(`sync:${id}`); }
+    r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) { if (full) this.next(id, this.d.now() + 2 * MIN); else this.timer('out', this.d.now() + 2 * MIN); } }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
   }
+  /** When a reading that's ending is followed by another. Asked for again while it was under way, it's then: what asked (a calendar let go of, say) may have come too late for this one. */
+  private next(id: string, at: number) { const name = `sync:${id}`, had = this.due(name), again = [...this.runs].find((r) => r.id === id && r.full)?.again; this.timer(name, had !== undefined && again !== undefined && had < again ? Math.min(had, at) : at); }
   /** It's been started this many times and never got to an end, not even a bad one: people are told, though it's tried again now and then. */
   private async unfinished(id: string, times: number) {
     const c = connectorFor(this.d, id), say = `${c?.name ?? 'It'} has more in it than InFlite can read. It will keep trying.`;
@@ -428,11 +430,11 @@ export class Account {
     if (!c || !live(row)) { this.timer(name, null); return; }
     const actor = await actorOf(this.env, this.account, 'connector');
     if (!actor) { this.rest(); return; }
-    if (c.kind === 'inflite' && !actor.gen1) { this.timer(name, this.d.now() + DAY); return; }
+    if (c.kind === 'inflite' && !actor.gen1) { this.next(id, this.d.now() + DAY); return; }
     // (it's on its way here, or on its way back: until that's done nothing is read and nothing sent, whoever asks)
     const part = await this.part(id), here = part?.state === 'moved';
     // (or it has just come and all of it is being gone through once more for its links, which takes every answer the older one gives in a minute. If that won't go, this doesn't wait for it)
-    if (moving.busy(part) || here && part.step === 'links' && !moving.failing((k) => this.recall(k), part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
+    if (moving.busy(part) || here && part.step === 'links' && !moving.failing((k) => this.recall(k), part)) { if (full) this.next(id, this.d.now() + 5 * MIN); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
       const api = this.door(c, actor, await this.open(row), signal, h, undefined, await this.older(id));
@@ -446,7 +448,7 @@ export class Account {
     const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
     await this.env.DB.prepare("UPDATE connections SET state = 'on', fails = 0, note = ?3, last = ?4, next = ?5, read = read + ?6 WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')").bind(this.account, id, note, now, Math.round(next), count).run();
     if (signal.aborted) return;
-    this.timer(name, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
+    this.next(id, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
     if (count || sent || row.state !== 'on' || row.note !== note) this.noteConnections();
     if (c.many && row.last === null) await moving.perhaps(this.hands(signal), 'calendars');
   }
@@ -509,7 +511,7 @@ export class Account {
     // (failing again and again from the same place: perhaps the place is what's wrong, so once, begin again from the start)
     const afresh = !quiet && fails === 5; if (afresh) this.forget(`whole:${c.id}`);
     await this.env.DB.prepare(`UPDATE connections SET fails = ?3, state = CASE WHEN ?3 >= 3 THEN 'failing' ELSE state END, note = CASE WHEN ?3 >= 3 THEN ?4 ELSE note END, next = ?5${afresh ? ', cursor = NULL' : ''} WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')`).bind(this.account, c.id, fails, said, Math.round(next)).run();
-    this.timer(`sync:${c.id}`, next); if (fails === 3) { await this.log(c.id, 'failed', said); this.noteConnections(); }
+    this.next(c.id, next); if (fails === 3) { await this.log(c.id, 'failed', said); this.noteConnections(); }
   }
   /** Takes changes made here to their sources, without waiting for the next sync. */
   private async sendOut(): Promise<number | null> {
