@@ -239,6 +239,8 @@ export function queue(d: QueueDeps) {
   const newest = async (id: string) => { const mine = life, i = await fetched(id); if (i && mine === life) { await d.db.write([{ in: 'items', key: id, put: i }]); if (mine === life) d.held(id).value = i; } return i; };
   /** Whether the person has removed it since: these words are kept with the removal then, when there are any. */
   const leaving = (o: Op, aside?: Aside) => edit((all, write) => { const x = all.find((y) => y.id === o.id && y.n > o.n && y.did === 'remove'); if (x && aside) write(put({ ...x, aside: x.aside ? { from: x.aside.from, patch: together(x.aside.patch, aside.patch) } : aside })); return !!x; });
+  /** Nothing to send, and nothing to ask. */
+  const settled = (m: Merged) => nothing(m.patch) && !m.clashes.length;
   /** Sends one. Whatever it throws leaves it in the queue. */
   async function one(first: Op) {
     let o = first, at = o.did === 'change' || o.did === 'remove' ? await d.db.get<Item>('items', o.id) ?? await fetched(o.id) : null, told: Clash[] = [], moved = '';
@@ -248,7 +250,7 @@ export function queue(d: QueueDeps) {
       if (o.did === 'make') { const { id, type, title, space, sealed, starts, ends, allDay, allDayUntil, links, data } = o.from!; ask = { name: 'items.make', a: { body: { id, type, title, space, sealed, starts, ends, allDay, allDayUntil, links, data } } }; }
       else if (o.did === 'undo') { const id = o.journal ?? (o.of && (await known(o.of))?.done?.journal); if (!id) return finish(o, d.held(o.id).value ?? null); ask = { name: 'journal.undo', a: { params: { id } } }; }
       else if (!now) { if (o.did === 'remove' || await leaving(o)) return finish(o, null); const lost = await shutOut(o.from!.space), x = await mark(o, (y) => { y.state = 'asks'; y.why = lost ? 'space' : 'gone'; }); if (x) d.tell({ t: 'queue' }); return; }
-      else if (o.undoes && now.version !== o.from!.version && !(o.did === 'change' && nothing((await clever()).merge(o.from!, o.patch!, now).patch))) throw new CallFailed('cannot', SINCE);
+      else if (o.undoes && now.version !== o.from!.version && !(o.did === 'change' && settled((await clever()).merge(o.from!, o.patch!, now)))) throw new CallFailed('cannot', SINCE);
       else if (o.did === 'remove') ask = { name: 'items.remove', a: { params: { id: o.id }, query: { version: now.version, ...o.all ? { all: '1' } : {} } } };
       else {
         // (nobody else has changed it: it goes as it is, unless it comes to nothing)

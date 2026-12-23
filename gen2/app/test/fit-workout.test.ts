@@ -1,6 +1,6 @@
 // A workout read the same wherever it is (parts/fit/workout.ts), and one being written (screens/fitness/workout-draft.ts): the shape, the
 // steps with what each asks of them, how long and how hard, in the units they read; and what's wrong with one before it's kept.
-import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { Workout } from '@inflite/contract'; import { WORKOUTS } from '@inflite/fit'; import { lengthOf } from '@inflite/ui/more/written.ts';
 import * as r from '../src/parts/fit/workout.ts'; import { TO, kindsFor } from '../src/parts/fit/send.ts'; import * as d from '../src/screens/fitness/workout-draft.ts'; import { METRIC, units, type Units } from '../src/parts/words.ts';
 import { fitness, workout } from './fit-answers.ts';
@@ -65,4 +65,10 @@ test('the nine kinds, and which one a workout is', () => {
   assert.deepEqual(d.KINDS, ['Endurance', 'Recovery', 'Tempo', 'Sweet spot', 'Threshold', 'VO₂ max', 'Anaerobic', 'Test', 'Strength']); for (const w of WORKOUTS) assert.ok(d.KINDS.some((k) => d.isKind(w as unknown as Workout, k)), w.id); assert.equal(d.isKind({ ...workout, kind: 'tempo' }, 'Tempo'), true); assert.equal(d.isKind({ ...workout, kind: 'VO2 max' }, 'VO₂ max'), true);
   const list = [{ ...workout, is: fitness.today.session!.is, mine: true }, ...WORKOUTS.map((w) => ({ ...(w as unknown as Workout), is: fitness.today.session!.is, mine: false }))], names = (o: Parameters<typeof d.shownOf>[1]) => d.shownOf(list, o).map((g) => [g.name, g.all.length]);
   assert.deepEqual(names({ words: '', kind: '' }), [['Yours', 1], ['Rides', 15], ['Runs', 4], ['Swims', 2], ['Strength', 2]]); assert.deepEqual(names({ words: '', kind: 'Test' }), [['Rides', 2]]); assert.deepEqual(names({ words: 'long  RIDE', kind: '' }), [['Rides', 1]]); assert.deepEqual(names({ words: 'vo2', kind: '' }), [['Rides', 2], ['Runs', 1]], 'typed as anyone would'); assert.deepEqual(names({ words: 'zebra', kind: '' }), []);
+});
+
+test('how hard it was is asked in the same words wherever it’s asked, and they’re the words its own ten is read out in', () => {
+  const src = resolve(import.meta.dirname, '../src'), all = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx')).flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/<Scale\b.*?\bends=(\{.*?\}|"[^"]*")/gs)].map((m) => [f, m[1]!] as const));
+  assert.ok(all.length >= 6, `only ${all.length} found`); assert.deepEqual(all.filter(([, ends]) => ends !== '{FELT_ENDS}'), []);
+  const said = [.../const FELT = \[(.*?)\]/.exec(readFileSync(resolve(src, '../../packages/ui/src/more/training.tsx'), 'utf8'))![1]!.matchAll(/'([^']*)'/g)].map((m) => m[1]); assert.deepEqual([said[0], said.at(-1), said.length], [...r.FELT_ENDS, 10]);
 });
