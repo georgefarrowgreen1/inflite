@@ -52,7 +52,7 @@ export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs 
 export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
 
 export function titleOf(m: Move): string {
-  const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? `Moving ${w.name} needs a look` : w.during ?? `Moving ${w.name} here`;
+  const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? w.during ? `${w.name.charAt(0).toUpperCase()}${w.name.slice(1)} needs a look` : `Moving ${w.name} needs a look` : w.during ?? `Moving ${w.name} here`;
 }
 /** What several parts would each say, said once over them. */
 const overOf = (m: Move) => m.parts.find((p, i) => p.note && !p.needs && p.state === 'waiting' && m.parts.some((q, j) => j > i && q.state === 'waiting' && q.note === p.note))?.note;
@@ -80,7 +80,7 @@ export function stepsOf(m: Move): Step[] {
   });
 }
 /** Those that the older one says have gone, and what they can say to it. A person is never "it". */
-export const asksOf = (m: Move) => m.parts.flatMap((p) => { if (p.needs !== 'answer') return []; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
+export const asksOf = (m: Move) => m.parts.flatMap((p) => { if (p.needs !== 'answer') return []; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too`, /** under them: what becomes of what's removed. Before it's here it's only looked for again, and what goes then goes as anything there does */ lost: p.state === 'moved' ? `If you remove ${it}, ${it === 'it' ? 'it’s' : 'they’re'} in the Bin for 30 days.` : `If you remove ${it}, you can undo that in Changes.` }]; });
 
 /* ---- once it's here ---- */
 export function standsOf(m: Move, now: number, zone: string): { /** the day it moved, when that was one day for them all */ when?: string; rows: { id: string; title: string; detail: string }[] } {
