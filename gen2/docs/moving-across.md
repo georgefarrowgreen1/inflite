@@ -59,6 +59,25 @@ What a device still has from the last 30 days that the older Chat has let go of 
 
 To practise all of it on staging, with invented people: `node tools/practice.mjs chat --env next`.
 
+## How Astra moves
+
+Astra moves by itself, after Fitness, since a ride is saved in Fitness. Until then Astra in InFlite 2 is the older one’s pages.
+
+1. **Read.** The garage, a private road and best times are read from the older InFlite as the person, by the sign-in they already have there. It answers only the person it’s asked about. It can stop anywhere and carry on, and nothing shows until all of it is here. It takes a minute or two, as the older InFlite lets each person ask only so much a minute, and there are more courses than that.
+2. **Counted.** Each is compared with the one there: the garage and the road by their contents, the times one by one. The page says how many there are on each side, and gives the reason for any difference: a time that’s faster here, or one that was taken away here.
+3. **Switched.** All of it at one moment, in the same write as the last count. A time that anyone could see there is only the person’s own here, until they share it.
+4. **Each device brings its own part**, when Astra is next opened on it: the career, the kit and settings, and a ride that’s paused. They were never on a server, so no server can count them, and Astra’s own page says what it found.
+
+What’s there already isn’t written over. Where both sides have changed, the one here stands, and it says so. While both run, the garage is kept the same in each, as Astra for Mac uses the older one’s, and a faster time made there comes here within a day.
+
+If something there can’t be read, it’s asked for a few times, then the page says which it is. The rest can be brought without it.
+
+**What stays behind:** events, which are nearly always over: whoever holds one still to come makes it again here. The cafés that clubs chose are chosen again for a space. A career or a paused ride kept at `fitness.`, `astra.inflite.ai` or `inflite.ai/fitness` can’t be read from InFlite 2’s address: finish a paused ride there first.
+
+*To go back*, in Settings, From the older InFlite. The older pages open again at the next look, with the garage as it is now. Nothing here is removed, and nothing there was. What a career has gained here isn’t written into the older one. It’s kept, and is there on coming again. Finish or save a ride paused here before going back.
+
+To practise it on staging, with invented people: [staging](staging.md), “Practising Astra”.
+
 ## How Mail moves
 
 The older Mail was one mailbox, for the owner, so only the owner has this. It’s in Settings, From the older InFlite. What to do in Cloudflare, and when, is in [going live](going-live.md), section 5.

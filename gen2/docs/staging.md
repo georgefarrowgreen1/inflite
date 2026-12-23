@@ -279,6 +279,22 @@ node tools/older/accounts.mjs list                 # what to try with each, as a
 
 `accounts.mjs` reads ids and nothing else, and changes nothing itself. Whoever has joined staging with one of their names is left as they are.
 
+## Practising Astra
+
+Staging has no first generation, so this is against the stand-in and its invented people. Astra waits for Fitness, so move Maya’s Fitness first. `MOVES` in `services/live/wrangler.jsonc`, under `next`, has to name `astra:all` or `astra:ask`.
+
+```sh
+node tools/practice.mjs astra --env next          # a garage, a road and four times for Maya; one time for Tom; a garage nobody can read for Ada
+node tools/practice.mjs astra page --env next     # prints what a device keeps for itself: paste it in a page, as Maya, before moving
+```
+
+1. As Maya, move Astra at `/settings/moved`. It says 1, 1 and 4 on both sides.
+2. Open Astra: the career, the bike and the paused ride that were pasted are there, and nothing of anyone else’s.
+3. `node tools/practice.mjs astra late --env next`: her Mac makes the bike lighter and a time faster. The bike comes within ten minutes of opening Astra, the time within a day.
+4. Go back, see the older pages, and move again: nothing is there twice.
+5. As Ada, see it say that her garage couldn’t be read, and bring the rest without it.
+6. Have it stop halfway: `node tools/practice.mjs astra stop --as 503 --after 9 --env next`, move, see it wait, then `astra back`. Besides the usual ways there’s `someone` (answers as somebody else), `torn` (a time with its end missing), `crowded` (fifty faster on every board) and `roadless` (nowhere to keep a road).
+
 ## Go back
 
 Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses. By hand:

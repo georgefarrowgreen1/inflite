@@ -19,7 +19,7 @@ export interface Words {
   /** over what live adds once it's begun, where that isn't only what stays there */ heads?: string;
   /** over it once it's here, and at its foot */ here: string; kept: string[]; /** over it instead, while something of it isn't */ apart?: string;
   /** in the sheet that asks about going back */ back: string[];
-  /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true;
+  /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true; /** what has to be moved before it, by name */ first?: string;
 }
 const NOTHING = 'Nothing in the older InFlite is deleted', AGAIN = 'You can move again later.';
 const WORDS: Partial<Record<MoveId, Words>> = {
@@ -41,6 +41,8 @@ const WORDS: Partial<Record<MoveId, Words>> = {
   // (how these stand is chatOf's, below: they come by themselves, and everyone's change over at once)
   chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, `Each message still goes ${chatDays} days after it was sent`, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
     back: [`Everyone goes back. What’s been said here can still be read until it’s ${chatDays} days old, and each person’s own messages are put in the older Chat when they next open InFlite.`] },
+  astra: { name: 'Astra', title: 'Move Astra here', says: ['Your garage and best times are still kept in the older InFlite, and Astra still opens as it was there. Moving them opens the new one.'], happens: ['Your garage, a road of your own and your best times are counted on both sides first', 'Your career, and a ride you’ve paused, come from each device when you next open Astra on it', 'A time anyone could see is only yours here, until you share it', NOTHING, 'You can go back'], stays: ['Events, and the cafés clubs chose. Make or choose them again here.'], go: 'Move Astra',
+    here: 'Astra lives here now', kept: ['Your garage stays the same in both, so Astra for Mac still has it.', 'A faster time from Astra for Mac comes here within a day.'], back: ['Astra opens as it was in the older InFlite, with the garage you have now.', 'What your career has gained here stays here, and so do your times. They’re back when you move again.', 'Finish or save a ride you’ve paused first.'], checked: 'times', first: 'Fitness', without: true },
 };
 /** One that nothing's been written for yet still says what's true of them all. */
 const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });
@@ -87,7 +89,7 @@ export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).st
 /** A part that comes through a connection has its page, by the same id. */
 const pageOf = (p: Part) => p.id.startsWith('gen1-') ? `/settings/connections/${p.id}` : undefined;
 /** Before it's begun: whatever's to be known about a part first, and where that's put right, if anything is to be. */
-export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, ...keptFor(p.note) ? {} : { act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) } }] : []);
+export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: wordsOf(m.id).first ?? p.name, detail: p.note, ...keptFor(p.note) ? {} : { act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) } }] : []);
 /** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. */
 export function stepsOf(m: Move): Step[] {
   const over = overOf(m), back = m.state === 'returning', all = actOf(m) === 'switch', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));

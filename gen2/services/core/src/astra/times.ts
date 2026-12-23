@@ -11,7 +11,7 @@ export const known = (course: string) => Object.hasOwn(astraCourses, course);
 const on = (course: string) => { if (!known(course)) throw new Refused('not_found', 'There’s no course by that name.'); return course; };
 const NONE = 'You have no time on that course.';
 /** A day of riding, in tenths of a second, and the fastest anyone goes: four metres in each, and a stride over. */
-const LONGEST = 864000, whole = (trace: Trace, metres: number) => trace[0]![0] === 0 && trace[0]![1] === 0 && Math.abs(trace.at(-1)![1] - metres) <= 2 && trace.at(-1)![0] <= LONGEST
+const LONGEST = 864000; export const whole = (trace: Trace, metres: number) => trace[0]![0] === 0 && trace[0]![1] === 0 && Math.abs(trace.at(-1)![1] - metres) <= 2 && trace.at(-1)![0] <= LONGEST
   && trace.every(([t, d], i) => { if (!i) return true; const [t0, d0] = trace[i - 1]!; return t > t0 && d >= d0 && d - d0 <= (t - t0) * 4 + 6; });
 
 export const timeViews: Pick<Handlers<'core', Env>, 'astra.board' | 'astra.ghost' | 'astra.time' | 'astra.time.share' | 'astra.time.drop'> = {
