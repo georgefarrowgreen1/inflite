@@ -15,6 +15,7 @@ import type { Here } from './here.ts';
 import { inShort } from './body.ts';
 import { UUID, keptOf, keyOf, there, type Ask, type OldNow } from './bring.ts';
 import type { Out, Write } from './store.ts';
+import type { InIt } from './trust.ts';
 import { dateName, dayAt, timeAt, weekdayName, zoneOr } from '../parts/words.ts';
 
 /** Something that couldn't go back. `to`: the chat's name. `at`: when it was said, or was to be. `words`: to copy. `why`: a sentence. */
@@ -30,14 +31,16 @@ interface Kept { /** those that are back there */ done?: string[]; /** files tha
 /** Something said here, or still to be said. `due`: when. */
 interface Item { id: string; chat: string; at: number; due?: number; said?: Said; out?: Extract<Out, { do: 'say' | 'later' }>; later?: LaterRow; edit?: Out }
 /** Where it goes there. `to`: a friend's id, or everyone's in a group, with the key each is sealed to. */
-interface Place { id: string; group: boolean; me: string; mine: Mine; to: Record<string, string>; fades: boolean }
+interface Place { id: string; group: boolean; me: string; mine: Mine; to: Record<string, string>; /** the same people, as they are here */ who: InIt[]; /** how long after it's read what's said there goes, in ms */ fades?: number }
 interface Part { id: string; t: string; q?: { id: string; from: string; t: string }; file?: Sent }
-const AGAIN = 5000, SELDOM = 300e3, MINUTE = 60e3, MONTH = 30 * 864e5, /** as many bytes as it takes, sealed */ MOST = 8 * 1024 * 1024 - 16, TOO_BIG = 'It’s over 8 MB, which is the most the older Chat can send.', ONCE = 'It was to be seen once, so it can’t be sent again.';
+const AGAIN = 5000, SELDOM = 300e3, MINUTE = 60e3, DAY = 864e5, MONTH = 30 * DAY, /** as many bytes as it takes, sealed */ MOST = 8 * 1024 * 1024 - 16, TOO_BIG = 'It’s over 8 MB, which is the most the older Chat can send.', ONCE = 'It was to be seen once, so it can’t be sent again.';
 /** An id there: ours without what it's of. (One that was made before they were alike has another made from it, the same each time.) */
 export async function idThere(id: string): Promise<string> {
   const is = id.slice(id.indexOf('_') + 1); if (UUID.test(is)) return is; const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))).slice(0, 16); b[6] = b[6]! & 15 | 64; b[8] = b[8]! & 63 | 128;
   return [...b].map((x) => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
+/** It went wrong here, or its time went by, and they haven't said yet what's to be done with it. (Refused only because everyone had gone back, it's as good as waiting: services/chat's `notHere`.) */
+const asks = (o: Out) => o.trouble?.why === 'no' && o.trouble.said !== 'Chats haven’t moved here yet.';
 /** A card in words, as the older Chat has none of these. */
 export function cardWords(c: Card, now = Date.now()): string {
   const zone = zoneOr(c.is === 'event' ? c.zone : null, new Intl.DateTimeFormat().resolvedOptions().timeZone), date = (day: string) => `${weekdayName(day)} ${dateName(day, dayAt(zone, now))}`, stamp = (at: string) => `${date(dayAt(zone, at))}, ${timeAt(zone, at)}`;
@@ -63,7 +66,7 @@ export function backing(d: BackDeps) {
     const out = await db.all('out'), off = new Set(out.flatMap((o) => o.do === 'back' || o.do === 'hide' || o.do === 'drop' ? [o.id] : [])), items: Item[] = [];
     for (const c of await db.all('chats')) {
       for (;;) { if (!going()) return []; try { if (await wire.older(c.id)) break; } catch (e) { if (failed(e).code !== 'not_found') throw e; break; } }
-      for (const s of await db.page(c.id, { most: Infinity })) if (s.by === d.account && s.form !== 1 && !s.note && !s.back) items.push({ id: s.id, chat: c.id, at: Date.parse(s.at), said: s, ...((e) => e ? { edit: e } : {})(out.findLast((o) => o.id === s.id && o.do === 'edit')) });
+      for (const s of await db.page(c.id, { most: Infinity })) if (s.by === d.account && s.form !== 1 && !s.note && !s.back) items.push({ id: s.id, chat: c.id, at: Date.parse(s.at), said: s, ...((e) => e ? { edit: e } : {})(out.findLast((o) => o.id === s.id && o.do === 'edit' && !asks(o))) });
     }
     const has = new Set(items.map((x) => x.id)); for (const o of out) if ((o.do === 'say' || o.do === 'later') && !has.has(o.id) && !await db.said(o.id)) { has.add(o.id); items.push({ id: o.id, chat: o.chat, at: o.at, out: o, ...(o.do === 'later' ? { due: Date.parse(o.due) } : {}) }); }
     for (const l of await db.all('later')) if (!has.has(l.id)) items.push({ id: l.id, chat: l.chat, at: Date.parse(l.due), due: Date.parse(l.due), later: l }); else { const x = items.find((y) => y.id === l.id); if (x?.out) x.later = l; }
@@ -78,9 +81,9 @@ export function backing(d: BackDeps) {
     const other = group ? undefined : c.people.find((p) => p.account !== d.account)?.account ?? '', them = other === undefined ? undefined : old.friends.find((f) => f.id === groups.person(other)?.gen1); if (!group && !them) return `You don’t chat with ${name} in the older Chat.`;
     const to = await groups.toward(chat); if ('why' in to) return to.why === 'no' ? to.said! : to.why === 'who' ? 'InFlite’s list of who’s here isn’t the group’s own, so nothing’s sent to it.' : to.said ? to.said : 'Someone’s key has changed, so nothing’s sent until you’ve checked it’s them.';
     // (only to a key this person trusts, whatever the older Chat says is theirs)
-    const by = new Map(c.people.flatMap((p) => { const was = p.account === d.account ? old.me.id : groups.person(p.account)?.gen1; return was ? [[was, p.account] as const] : []; })), those = group ? whose!.members : [them!], keys: Record<string, string> = {};
-    for (const p of those) { const a = p.id === old.me.id ? d.account : by.get(p.id), key = a === d.account ? mine.key : a === undefined ? undefined : to.to[a]; if (!a || !key) return 'Someone’s in this group in the older Chat who isn’t in it here, so nothing’s sent to it.'; if (keyOf(p.pub) !== key) return 'Someone’s key in the older Chat isn’t the one you trust, so nothing’s sent until you’ve checked it’s them.'; keys[p.id] = key; }
-    return { id: group ? c.was! : them!.id, group, me: old.me.id, mine, to: keys, fades: !!(whose ?? them)!.vanish };
+    const by = new Map(c.people.flatMap((p) => { const was = p.account === d.account ? old.me.id : groups.person(p.account)?.gen1; return was ? [[was, p.account] as const] : []; })), those = group ? whose!.members : [them!], keys: Record<string, string> = {}, who: InIt[] = [];
+    for (const p of those) { const a = p.id === old.me.id ? d.account : by.get(p.id), key = a === d.account ? mine.key : a === undefined ? undefined : to.to[a]; if (!a || !key) return 'Someone’s in this group in the older Chat who isn’t in it here, so nothing’s sent to it.'; if (keyOf(p.pub) !== key) return 'Someone’s key in the older Chat isn’t the one you trust, so nothing’s sent until you’ve checked it’s them.'; keys[p.id] = key; who.push({ account: a, key }); }
+    return { id: group ? c.was! : them!.id, group, me: old.me.id, mine, to: keys, who, fades: (whose ?? them)!.vanish?.ms };
   }
 
   /** It answered. Null: it's there, now or already. Otherwise why it won't have it. Throws when it's to be asked again. */
@@ -97,7 +100,10 @@ export function backing(d: BackDeps) {
   /** Puts one back, whatever of it can be. What can't, and why. */
   async function put(x: Item, place: Place | string): Promise<{ id: string; words: string; why: string }[]> {
     const body = await bodyOf(x); if (!body) return [{ id: x.id, words: '', why: 'It can’t be opened on this device.' }]; const words = [body.t, body.card && cardWords(body.card, now())].filter(Boolean).join('\n\n'), no = (why: string) => [{ id: x.id, words: words || inShort(body), why }]; if (typeof place === 'string') return no(place);
-    if ((x.said?.fade ?? groups.row(x.chat)?.fade) && !place.fades) return no('It was to go after it’s read, and in the older Chat it would stay.');
+    if (x.out && asks(x.out)) return no('It hadn’t gone from here, so it hasn’t been sent there either.');
+    const fade = x.said ? x.said.fade : groups.row(x.chat)?.fade; if (fade && !(place.fades && place.fades <= fade * DAY)) return no(`It was to go after it’s read, and in the older Chat it would stay${place.fades ? ' for longer' : ''}.`);
+    // (whoever's joined, or come back, since it was said here never had it)
+    if (place.group && x.said) for (const p of place.who) if (!await groups.was(x.chat, x.said.at, p)) return no('Someone who’s in this group now wasn’t when you said it, so it isn’t shown to them.');
     if (x.due) { if (place.group) return no('The older Chat can’t send something later to a group.'); if (x.due < now() + 5000) return no('Its time went by before it could go.'); if (x.due > now() + MONTH - MINUTE) return no('It’s for more than 30 days ahead, which is the most the older Chat can wait.'); }
     const who = body.re && (body.re.by === d.account ? place.me : groups.person(body.re.by)?.gen1), files: Sent[] = [], not: { id: string; words: string; why: string }[] = [], miss = (f: Sent, why: string) => { not.push({ id: `${x.id} ${f.id}`, words: called(f), why }); };
     for (const f of body.files ?? []) if (f.once) miss(f, ONCE); else if (f.size > MOST) miss(f, TOO_BIG); else files.push(f);
