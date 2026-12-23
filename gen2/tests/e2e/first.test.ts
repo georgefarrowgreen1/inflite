@@ -6,7 +6,7 @@ import type { Browser, Locator, Page } from 'playwright'; import type { AnswerOf
 import { before as beforehand } from '../../tools/across.mjs'; import { launch } from '../../tools/browser.mjs'; import { STAGING } from '../../tools/older/accounts.mjs'; import { invented, PASSWORDS } from '../../tools/older/accounts-stand.mjs';
 import { beside, found, moved, next, wrangler, type Beside } from './beside.ts'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type ServiceName, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
-const DAY = 864e5, nothing = mkdtempSync(path(tmpdir(), 'first-')), idOf = (who: string) => invented(who).id, who: Record<string, string> = {}, on: Record<string, Device> = {}, opened: Device[] = [];
+const DAY = 864e5, nothing = mkdtempSync(path(tmpdir(), 'first-')), idOf = (who: string) => invented(who).id, who: Record<string, string> = {}, on: Record<string, Device> = {};
 let s: Stack, b: Browser, g: Beside, p: Page;
 before(async () => {
   g = await beside(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder }), launch()]);
@@ -17,7 +17,7 @@ before(async () => {
 after(async () => { await b?.close(); await s?.stop(); await g?.stop(); rmSync(nothing, { recursive: true, force: true }); });
 
 /* ---- hands ---- */
-async function fresh(at = '/', phone = true) { const d = await device(b, s, { ...(phone ? PHONE : {}), path: at }); d.context.setDefaultTimeout(10_000); opened.push(d); return d; }
+async function fresh(at = '/', phone = true) { const d = await device(b, s, { ...(phone ? PHONE : {}), path: at }); d.context.setDefaultTimeout(10_000); return d; }
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>, ms = 20_000): Promise<T> => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) { const x = await f(); if (x) return x; } throw new Error(`never happened: ${what}`); };
 const run = async (q: string, ...v: unknown[]) => (await s.db('identity')).prepare(q).bind(...v).run(), rows = async <T = Record<string, unknown>>(q: string, service: ServiceName = 'identity') => (await (await s.db(service)).prepare(q).all<T>()).results;
 /** (what's there instead is said, since nobody can look once it has failed on another machine) */
@@ -101,12 +101,14 @@ test('a hundred letters at once: each is answered the same, fifty are kept, and 
 });
 
 /* ---- stopping it ---- */
+/** What Ada's told of the way in to her account from there, while there is one. */
+const adasWay = () => on.ada!.page.evaluate(async () => (await hands.data.call('access.list')).access.find((x) => x.name === 'The older InFlite')?.detail);
 /** Somebody who has just signed in there, in this browser, carries on here. */
 const carryOn = async (w: string, to = 'Open your notes and messages') => { const d = await fresh('/signin'), value = g.who.sign(w); g.who.keep(g.who.all().map((x) => x.who === w ? { ...x, authAt: Date.now() } : x)); await d.context.addCookies([{ name: 'account', value, url: s.url }]); await press(d.page, 'Carry on from the older InFlite'); await title(d.page, to); return d; };
 test('it’s kept until inflite.ai has been here a month, and while anybody’s only way in is through it', { timeout: 240_000 }, async () => {
   await page(); assert.match((await left()).join('\n'), /Ada has no way back in but the older InFlite/); await run("INSERT INTO settings (k, v, at) VALUES ('moved_at', ?1, ?1)", Date.now()); await page(); await says(pane(), 'InFlite is at inflite.ai'); await cannot();
   // (she was let in with a link, and hasn't made a passkey. She is now, but only as she's signed in there)
-  await on.ada!.page.evaluate(() => hands.data.call('signout')); const d = await carryOn('ada', 'Welcome, Ada'); await page(); assert.match((await left()).join('\n'), /Ada (has no way back in but|is only signed in through) the older InFlite/); await cannot(); assert.match(await refused(), /Ada/);
+  await on.ada!.page.evaluate(() => hands.data.call('signout')); const d = await carryOn('ada', 'Welcome, Ada'); await page(); assert.match((await left()).join('\n'), /Ada has no way back in but the older InFlite/, 'being signed in through it isn’t one'); await cannot(); assert.match(await refused(), /Ada has no way back in but the older InFlite/);
   await press(d.page, /^(Make a|Replace my) passkey$/); await title(d.page, 'Bring your old messages'); await on.ada!.close(); on.ada = d;
   await page(); assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
 });
@@ -116,11 +118,13 @@ async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = []; for (const at of await screens(q)) {
     if (q === p && at.endsWith('/first')) await room('GET /v2/owner/first', 4);
     await q.evaluate((x) => hands.router.go(x), at); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
-    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out)[^.\n]*/g) ?? []) if (!/^The map couldn’t be/.test(x.trim())) bad.push(`${at}: ${x.trim()}`);
+    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out|stopped working)[^.\n]*/g) ?? []) if (!/^The map couldn’t be/.test(x.trim())) bad.push(`${at}: ${x.trim()}`);
   } return bad;
 }
 test('stopped: half-way it’s still in use; then nothing asks it for anything, whatever anyone opens, and Noor comes for the first time', { timeout: 420_000 }, async () => {
-  const before: Record<string, string[]> = {}; for (const w of ['maya', 'bea', 'tom', 'ada']) before[w] = await everywhere(on[w]!);
+  const before: Record<string, string[]> = {}; for (const w of ['maya', 'bea', 'tom', 'ada']) before[w] = await everywhere(on[w]!); assert.deepEqual(Object.values(before).flat().filter((x) => !/^\/(fitness|astra)\b/.test(x)), [], 'nothing’s wrong to begin with but where there’s nothing here to show');
+  // (Ada has shut the way in to her own account from there. That's hers, whatever Maya stops or starts)
+  await on.ada!.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('access.older', { body: { open: false } }))); assert.match((await adasWay())!, /^Shut\./);
   // (a month on, everyone's old key was kept long ago, so each is asked for again before it's too late to)
   await run('UPDATE older SET at = 1'); await g.older.order({ area: 'accounts', do: 'stop', after: 6 }); await page(); await room('PUT /v2/owner/first', 2); await press(pane(), 'Stop using it'); await press(sheet(), 'Stop using it'); await says(sheet(), 'The older InFlite isn’t answering, so nothing’s changed. Try again later.'); await press(sheet(), 'Not yet'); assert.equal((await rows("SELECT v FROM settings WHERE k = 'first' AND v = 'shut'")).length, 0); await g.older.order({ area: 'accounts', do: 'back' });
   await turn('shut'); await says(pane(), /^InFlite hasn’t used the older one since \d+ \w+\.$/); assert.deepEqual((await rows<{ gen1: string }>('SELECT a.gen1 FROM older o JOIN accounts a ON a.id = o.account WHERE o.at = 1')).map((r) => r.gen1), [idOf('kit')], 'and has what they’d need, but for Kit’s, which goes with him');
@@ -130,7 +134,7 @@ test('stopped: half-way it’s still in use; then nothing asks it for anything, 
 });
 test('used again: it’s as it was; and stopped and used again once more, it’s the same', { timeout: 300_000 }, async () => {
   const people = () => rows('SELECT id, name, role, email, epoch, gen1, gen1_made, gen1_shut, waiting FROM accounts ORDER BY id'), was = await people(); g.shut = false;
-  for (let i = 0; i < 2; i++) { if (i) { g.asked.length = 0; await turn('shut'); } await turn('on'); await says(pane(), /^Looked at/); assert.deepEqual(await left(), []); assert.deepEqual(await people(), was); const d = await carryOn('tom'); assert.deepEqual(d.errors, []); await d.close(); }
+  for (let i = 0; i < 2; i++) { if (i) { g.asked.length = 0; await turn('shut'); } await turn('on'); await says(pane(), /^Looked at/); assert.deepEqual(await left(), []); assert.deepEqual(await people(), was); assert.match((await adasWay())!, /^Shut\./); const d = await carryOn('tom'); assert.deepEqual(d.errors, []); await d.close(); }
   assert.ok(g.asked.length); assert.deepEqual(g.older.noted(), {});
 });
 test('Kit’s account there goes: his copy here goes a month after the second night he’s missed, and nobody else’s does', { timeout: 150_000 }, async () => {

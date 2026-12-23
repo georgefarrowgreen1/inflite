@@ -1,10 +1,10 @@
 // People, from both ends: what whoever runs InFlite does at /settings/people, and what it's like for the person it's done to, on a device of their
 // own. Nothing's pretended. How her screens look, and what's rare, is in owner-people.test.ts; people from the older InFlite are in first.test.ts.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
 import type { Browser, Locator, Page } from 'playwright'; import { routes } from '@inflite/contract';
-import { launch } from '../../tools/browser.mjs'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type ServiceName, type Stack } from './stack.ts'; import type {} from './hands.ts';
+import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type ServiceName, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
-const DAY = 864e5, TOM = 'tom@post.example', who = { maya: '', tom: '', ada: '' }, opened: Device[] = [];
+const DAY = 864e5, TOM = 'tom@post.example', who = { maya: '', tom: '', ada: '' }, pictures = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'people-'));
 let s: Stack, b: Browser, maya: Device, tom: Device, ada: Device, p: Page, code = '', space = '', picnic = '';
 before(async () => {
   [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts' }), launch()]); maya = await fresh('/', false); tom = await fresh(); ada = await fresh(); p = maya.page;
@@ -18,10 +18,10 @@ before(async () => {
   space = await tom.page.evaluate(async () => (await hands.data.call('spaces.make', { body: { name: 'Allotment', kind: 'group' } })).space.id); const asked = await tom.page.evaluate((id) => hands.data.confirmThen(() => hands.data.call('invite.make', { body: { role: 'member', space: id, spaceRole: 'edit' } })), space); await p.evaluate((x) => hands.data.call('invite.accept', { body: { code: x } }), asked.code);
   picnic = await tom.page.evaluate(async (id) => (await hands.data.call('items.make', { body: { type: 'task', title: 'Bring the rug', space: id, data: {} } })).item.id, space);
 }, { timeout: 150_000 });
-after(async () => { await b?.close(); await s?.stop(); });
+after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(pictures, { recursive: true, force: true }); });
 
 /* ---- hands ---- */
-async function fresh(at = '/', phone = true) { const d = await device(b, s, { ...(phone ? PHONE : {}), path: at }); d.context.setDefaultTimeout(10_000); opened.push(d); return d; }
+async function fresh(at = '/', phone = true) { const d = await device(b, s, { ...(phone ? PHONE : {}), path: at }); d.context.setDefaultTimeout(10_000); return d; }
 /** Loaded again, or somewhere else by its address, and signed in there. */
 const back = async (q: Page, how: () => Promise<unknown>) => { await how(); await q.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); }, to = (q: Page, at: string) => back(q, () => q.goto(at));
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>, ms = 20_000): Promise<T> => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) { const x = await f(); if (x) return x; } throw new Error(`never happened: ${what}`); };
@@ -76,6 +76,7 @@ test('signed out everywhere: her phone’s out at once, and what she hadn’t se
 });
 test('removed: Tom’s told by letter and wherever he is, can take a copy, and isn’t offered what only she can do; then he’s kept, and it’s all as it was', { timeout: 180_000 }, async () => {
   const q = tom.page; await to(q, '/'); await person('Tom'); await act('Remove them', 'Remove Tom', /^Tom’s account will be deleted on \d+ \w+/); await title(q, /^Your account will be deleted on \d+ \w+$/); await says(q, /^Whoever runs InFlite has removed it, and only they can keep it\. Ask them if you think it’s a mistake\./); assert.equal(await q.getByRole('button', { name: 'Keep my account' }).count(), 0);
+  assert.deepEqual(await look(q, 'removed', pictures, { big: true }), []); await q.setViewportSize(PHONE.viewport); await tom.context.setOffline(true); await says(q, 'Taking a copy needs a connection.'); assert.equal(await q.getByText(/Keeping it/).count(), 0); await tom.context.setOffline(false); await q.waitForFunction(() => hands.data.online.value);
   const [copy] = await Promise.all([q.waitForEvent('download'), press(q, 'Take a copy')]); assert.match(copy.suggestedFilename(), /^inflite-/); await letter(/^Your InFlite account will be deleted on /).then((m) => assert.match(m.text!, /Only they can keep it, so ask them/)); assert.equal(await q.evaluate(() => hands.data.call('me.keep').then(() => '', (e: { code: string }) => e.code)), 'not_allowed');
   // (what he shared is still there for her)
   assert.ok(await p.evaluate((id) => hands.data.call('items.get', { params: { id } }).then((x) => x.item.title === 'Bring the rug'), picnic));
