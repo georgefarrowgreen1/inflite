@@ -5,7 +5,7 @@ import { Refused } from '@inflite/contract';
 import { chunks, together } from '@inflite/server';
 import { DAY, HOUR, type Env } from './env.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
-import { dayIn, GOING as SAY } from './store.ts';
+import { dayIn, goingOf } from './store.ts';
 
 export interface Swept { tidied: number; back: number; owed: number; asked: number; missing: number; marked: number; held: boolean; /** those whose going was put off, as a night was missed */ late: number }
 /** Longer than this since the last one, and a night was missed. */
@@ -36,12 +36,13 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
  *  With nothing written down it's the first night there is, and there's nobody it could have missed. */
 async function putOff(db: D1Database, now: number): Promise<number> {
   const last = await db.prepare("SELECT at FROM ran WHERE what = 'sweep'").first<number>('at'), leaves = now + 14 * DAY, ran = db.prepare("INSERT INTO ran (what, at) VALUES ('sweep', ?) ON CONFLICT (what) DO UPDATE SET at = MAX(at, excluded.at)").bind(now);
-  const going = last !== null && last < now - MISSED ? (await db.prepare('SELECT id, zone FROM accounts WHERE leaves IS NOT NULL AND gone IS NULL').all<{ id: string; zone: string }>()).results : []; if (!going.length) { await ran.run(); return 0; }
-  const list = JSON.stringify(going.map((a) => ({ id: a.id, title: `Your account will now be deleted on ${dayIn(a.zone, leaves)}` }))), which = "(SELECT value ->> 'id' FROM json_each(?1))";
+  const going = last !== null && last < now - MISSED ? (await db.prepare('SELECT id, zone, leaves_by FROM accounts WHERE leaves IS NOT NULL AND gone IS NULL').all<{ id: string; zone: string; leaves_by: string | null }>()).results : []; if (!going.length) { await ran.run(); return 0; }
+  // (someone who's never come doesn't know there's an account here, so they hear nothing of it, and `leaves_told` says that they needn't)
+  const list = JSON.stringify(going.map((a) => ({ id: a.id, title: `Your account will now be deleted on ${dayIn(a.zone, leaves)}`, body: goingOf(a.leaves_by) }))), which = "(SELECT value ->> 'id' FROM json_each(?1))";
   await db.batch([
     db.prepare(`DELETE FROM notices WHERE tag = 'leaving' AND account IN ${which}`).bind(list),
-    db.prepare(`${TELL} SELECT a.id, ?2, j.value ->> 'title', ?3, 'leaving' FROM json_each(?1) j JOIN accounts a ON a.id = j.value ->> 'id' WHERE a.leaves IS NOT NULL AND a.gone IS NULL`).bind(list, now, SAY),
-    db.prepare(`UPDATE accounts SET leaves = ?2, leaves_told = NULL WHERE id IN ${which} AND leaves IS NOT NULL AND gone IS NULL`).bind(list, leaves), ran,
+    db.prepare(`${TELL} SELECT a.id, ?2, j.value ->> 'title', j.value ->> 'body', 'leaving' FROM json_each(?1) j JOIN accounts a ON a.id = j.value ->> 'id' WHERE a.leaves IS NOT NULL AND a.gone IS NULL AND a.waiting IS NULL`).bind(list, now),
+    db.prepare(`UPDATE accounts SET leaves = ?2, leaves_told = CASE WHEN waiting IS NOT NULL THEN ?3 END WHERE id IN ${which} AND leaves IS NOT NULL AND gone IS NULL`).bind(list, leaves, now), ran,
   ]);
   return going.length;
 }

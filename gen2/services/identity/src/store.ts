@@ -10,7 +10,7 @@ export type Post = NonNullable<AnswerOf<'me.delete'>['post']>;
 export interface Account {
   id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
   epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; gen1_shut: number; gen1_since: number; used: number; renew: number; created: number; gone_seen: number | null; gone: number | null;
-  gen1_gone: number | null; gen1_told: number | null; leaves: number | null; leaves_told: number | null; email_own: number; setup_shut: number | null; invited_told: number | null; ride: MeOut['ride']; quiet: string | null; off: string | null; units: string | null;
+  gen1_gone: number | null; gen1_told: number | null; leaves: number | null; leaves_told: number | null; leaves_by: string | null; email_own: number; setup_shut: number | null; invited_told: number | null; ride: MeOut['ride']; quiet: string | null; off: string | null; units: string | null;
 }
 export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
 export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
@@ -47,6 +47,8 @@ export const provedOf = (a: Account) => a.email && (a.email_own || a.gen1 && !a.
 export const PROVED = (a: string) => `CASE WHEN ${a}.email_own = 1 OR (${a}.gen1 IS NOT NULL AND ${a}.gen1_made = 0) THEN lower(${a}.email) END`;
 /** What someone who's asked to go is told each time, under the day. */
 export const GOING = 'You asked for it to be deleted. If you’ve changed your mind, open InFlite and keep it.';
+/** The same, by who asked for it: when the owner removed them, it isn't theirs to keep. */
+export const goingOf = (by: string | null) => by ? 'Whoever runs InFlite removed it. Until then you can open it and take a copy.' : GOING;
 /** The day it is then, where they are: '5 January'. */
 export const dayIn = (zone: string, at: number) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'long' }).format(at);
 
