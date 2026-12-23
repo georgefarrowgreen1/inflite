@@ -64,11 +64,11 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       }
     }
 
-    // (only a whole domain can have a rule for every address, and this one's belongs to the first generation's Mail)
+    // (only a whole domain can have a rule for every address: on staging each address needs its own. On the live site they're all at that domain, where whoever's it isn't is found once it's here)
     const domain = S.mail.vars.MAIL_DOMAIN, home = S.mail.vars.HOME_DOMAIN, to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
     if (!r.ok) say('unsure', `Where mail for ${domain} goes.`); else {
       const rules = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ')), ours = rules.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x) && x.includes(`worker:${to}`) && /Enabled: +true/.test(x)).length;
-      ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
+      if (domain !== ZONE) ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
       const all = /^Catch-all rule: enabled\b.*worker:([\w-]+)/m.exec(r.out)?.[1], back = 'In Email Routing, send the catch-all to the Worker inflite-email.';
       const q = home === ZONE ? await run(site, 'mail', ['d1', 'execute', S.mail.d1_databases[0].database_name, '--remote', '--json', '--command', "SELECT state, direct, old FROM crossings WHERE area = 'mail'"]) : null, moved = q?.ok ? jsonIn(q.out)?.[0]?.results?.find((x) => x.state === 'on') : null;
       if (home !== ZONE) { if (all === to) say('open', `Every other address at ${ZONE} is sent here, which is only for practice.`, back); }
@@ -84,12 +84,12 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       }
     }
     const sends = await run(site, 'mail', ['email', 'sending', 'list', ZONE]);
-    for (const d of [domain, home].filter(Boolean)) if (!sends.ok) say('unsure', `Whether mail can be sent from ${d}.`); else new RegExp(`(?<![\\w.-])${d.replaceAll('.', '\\.')}(?![\\w.-])`).test(sends.out) ? say('done', `Mail can be sent from ${d}.`) : say('open', `Mail can’t be sent from ${d} yet.`, `In Email Sending, add ${d}.`);
+    for (const d of new Set([domain, home].filter(Boolean))) if (!sends.ok) say('unsure', `Whether mail can be sent from ${d}.`); else new RegExp(`(?<![\\w.-])${d.replaceAll('.', '\\.')}(?![\\w.-])`).test(sends.out) ? say('done', `Mail can be sent from ${d}.`) : say('open', `Mail can’t be sent from ${d} yet.`, `In Email Sending, add ${d}.`);
   }
 
   /* ---- outside ---- */
   const domain = S.mail.vars.MAIL_DOMAIN, servers = await mx(domain).catch((e) => ['ENODATA', 'ENOTFOUND'].includes(e.code) ? [] : null);
-  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say('open', `${domain} can’t be sent mail yet.`, `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}.`);
+  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say('open', `${domain} can’t be sent mail yet.`, domain === ZONE ? `Turn on Email Routing for ${ZONE}.` : `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}.`);
   const page = await ask(site.origin); page?.ok ? say('done', `${site.origin} answers.`) : say('open', `${site.origin} doesn’t answer yet.`, 'The first release makes the address. It can take a few minutes.');
   if (site.first) {
     if (app) { const r = await ask(`https://${ZONE}/.well-known/apple-app-site-association`), text = r?.ok ? await quiet(r.text()) : ''; text?.includes(app) ? say('done', `${ZONE} says the iPhone app may use its passkeys.`) : say('open', `${ZONE} doesn’t say yet that the iPhone app may use its passkeys.`, 'A release with APPLE_APP set does it.'); }

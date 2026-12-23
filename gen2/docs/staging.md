@@ -47,7 +47,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
 6. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
 
-7. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
+7. For mail, add the subdomain `home-next.inflite.ai` in Email Routing’s settings and in Email Sending. A subdomain can’t have one rule for every address, so each address there needs a rule of its own, sent to the Worker `inflite2-next-mail`. Then follow “Mail for InFlite addresses” in [going live](going-live.md).
 
 ## Use it
 

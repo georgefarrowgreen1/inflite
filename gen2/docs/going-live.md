@@ -11,7 +11,7 @@ What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first genera
 | 1 | Builder | The checks pass (`npm run check`, or the InFlite 2 checks on GitHub). |
 | 2 | Owner | [Staging](staging.md) is made, has been used, and going back has been tried on it. |
 | 3 | Owner | Decide who’s let in first. One person, for two weeks, is a good start. **Anyone with a first-generation account can sign in as soon as it’s live**, invited or not, so give the address only to those you want to start. |
-| 4 | Owner | Decide about InFlite addresses. Each needs a rule of its own (below), so it can wait. |
+| 4 | Owner | Decide who else can use Mail. Nobody can but you until you turn it on for them (below), so it can wait. |
 
 ## 1. The first generation’s side
 
@@ -139,16 +139,17 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 ## 5. Mail for InFlite addresses
 
-Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s belongs to the first generation’s Mail. **Leave that rule alone.** Addresses at `me.inflite.ai` need a rule each, up to 200.
+Mail is the owner’s, and whoever they give it to. Everyone’s address is at `inflite.ai`, which has one rule for all of them, so nobody needs a rule of their own. Until the owner’s mail has moved, that rule belongs to the first generation’s Mail. **Leave it alone until InFlite says to move it.**
 
-1. **Owner.** In Email Routing for `inflite.ai`, open Settings and add the subdomain `me.inflite.ai`.
-2. **Owner.** In Email Sending, add `me.inflite.ai`.
-3. **Owner.** For each person who has chosen an address, add a rule that sends that address to the Worker `inflite2-mail`. Until it’s there, mail to it doesn’t arrive.
-4. Send a message each way, with a file.
+1. **Owner.** In Email Sending, see that `inflite.ai` is there. InFlite’s own messages go from `noreply@inflite.ai`.
+2. **Owner.** Move your mail, in Settings, under Moved from the older InFlite.
+3. **Owner.** When `npm run ready` says that the catch-all has still to move, move it: in Email Routing, Catch-all address, Edit, Send to a Worker, `inflite2-mail`. From the first message that comes straight here, addresses can be chosen. Mail can be turned on for someone before then, but they can only connect a mailbox they have.
+4. **Owner.** In Settings, under Mail, in Who can use Mail, turn it on for whoever you like. They choose their own address, once, and you’re told which.
+5. Send a message each way, with a file.
 
-*To go back:* turn the rule off. The rule for `inflite.ai` was never touched.
+An address someone has chosen is theirs. Anything else at `inflite.ai` is still the owner’s, or turned away, as the owner has it in Settings. An address is never given to anyone else, though its owner leaves or has Mail turned off.
 
-For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address.
+*To go back:* the first generation knows nothing of anyone’s address but the owner’s, so what’s sent to the others would come to the owner there. Moving back is refused until Mail is turned off for each of them, in Who can use Mail. Nothing they have is lost, but from then on, what’s sent to those addresses comes to the owner there, so tell them first.
 
 ## 6. The iPhone app
 
