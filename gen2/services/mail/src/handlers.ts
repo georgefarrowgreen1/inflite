@@ -7,6 +7,7 @@ import { addressViews, ownOf } from './addresses.ts';
 import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
+import { healthViews } from './health.ts';
 import { markViews, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
@@ -119,7 +120,7 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 }
 
 export const handlers: Handlers<'mail', Env> = {
-  ...noticeViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews,
+  ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {

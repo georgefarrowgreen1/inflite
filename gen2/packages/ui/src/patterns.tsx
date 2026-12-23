@@ -1,8 +1,8 @@
 // The five shared patterns (moment, person, plan, receipt, sheet), and the frame they sit in.
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, TargetedClipboardEvent, TargetedDragEvent, TargetedKeyboardEvent } from 'preact';
 import { signal } from '@preact/signals';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { Avatar, Button, Check, Orb, RoundButton, Source } from './base.tsx';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Avatar, Button, Check, Orb, RoundButton, Source, Tile } from './base.tsx';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 
 type Kids = { children?: ComponentChildren };
@@ -10,23 +10,29 @@ type Kids = { children?: ComponentChildren };
 const Open = ({ href, onOpen, children }: Kids & { href?: string; onOpen?: () => void }) =>
   href ? <a class="i-open" href={href}>{children}</a> : onOpen ? <button type="button" class="i-open" onClick={onOpen}>{children}</button> : <b>{children}</b>;
 
-/* 1. moment: one line of a day */
+/* 1. moment: one line of a day. Once it's past it's only its time and its name (and its lock, if it's sealed), and what can still be done about it is where it opens.
+   (When it doesn't open, it keeps what it says.) */
 export interface MomentProps { time: string; dateTime?: string; title: ComponentChildren; detail?: ComponentChildren; source?: string; sealed?: boolean; shared?: boolean; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; past?: boolean }
 export function Moment({ time, dateTime, title, detail, source, sealed, shared, actions, href, onOpen, on, past }: MomentProps) {
+  const line = past && !!(href || onOpen); if (line) { detail = source = undefined; actions = undefined; }
   const from = source && <Source sealed={sealed} shared={shared}>{source}</Source>;
-  return <div class="i-moment" data-past={past || undefined}>{dateTime ? <time dateTime={dateTime}>{time}</time> : <span>{time}</span>}
-    <div class="i-card" data-on={on || undefined}><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}{actions ? <div class="i-acts">{actions}{from}</div> : from}</div></div>;
+  return <div class="i-moment" data-past={line ? 'line' : past || undefined}>{dateTime ? <time dateTime={dateTime}>{time}</time> : <span>{time}</span>}
+    <div class="i-card" data-on={on || undefined}><Open href={href} onOpen={onOpen}>{title}</Open>{line && sealed && <Shut />}{detail && <p>{detail}</p>}{actions ? <div class="i-acts">{actions}{from}</div> : from}</div></div>;
 }
 /** The line between what has happened and what is next. */
 export const Now = ({ children }: Kids) => <div class="i-now">{children}</div>;
 
 /* 2. person, and the row every list is made of */
-export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean; /** only this person's devices can open it: a lock says so */ sealed?: boolean }
+export interface RowProps { title: ComponentChildren; detail?: ComponentChildren; end?: ComponentChildren; lead?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean; wrap?: boolean; /** only this person's devices can open it: a lock says so */ sealed?: boolean;
+  /** buttons that come with the pointer or the focus, and only on a wide screen with a mouse. So each must be in the row's own menu too */ later?: ComponentChildren }
 const Shut = () => <Glyph name="lock" label="Sealed" />;
-export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap, sealed }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{(sealed || (end !== undefined && end !== null && end !== false)) && <div class="i-li-end">{sealed && <Shut />}{end}</div>}</div>;
+export const Row = ({ title, detail, end, lead, href, onOpen, on, wrap, sealed, later }: RowProps) => <div class="i-li" data-on={on || undefined} data-one={wrap ? undefined : true}>{lead}<div class="i-li-b"><Open href={href} onOpen={onOpen}>{title}</Open>{detail && <p>{detail}</p>}</div>{(sealed || later || (end !== undefined && end !== null && end !== false)) && <div class="i-li-end">{later && <div class="i-later">{later}</div>}{sealed && <Shut />}{end}</div>}</div>;
 export const Rows = ({ children }: Kids) => <div class="i-ls">{children}</div>;
 export const Person = ({ id, name, src, detail, end, unread, href, onOpen, on, glyph, group, you, sealed }: { sealed?: boolean; group?: boolean; /** yourself: the colour you are everywhere */ you?: boolean; id: string; name: string; src?: string; detail?: ComponentChildren; end?: ComponentChildren; unread?: number; href?: string; onOpen?: () => void; on?: boolean; glyph?: GlyphName }) =>
   <Row lead={<Avatar id={id} name={name} src={src} glyph={glyph} group={group} hue={you ? 'navy' : undefined} />} title={name} detail={detail} href={href} onOpen={onOpen} on={on} sealed={sealed} end={<>{end}{unread ? <span class="i-unread"><span class="i-sr">Unread: </span>{unread}</span> : null}</>} />;
+
+/** A thing in a list: Person's twin, for whatever isn't one. */
+export const Thing = ({ glyph, src, ...row }: Omit<RowProps, 'lead'> & { glyph: GlyphName; /** its own picture, small */ src?: string }) => <Row {...row} lead={<Tile glyph={glyph} src={src} />} />;
 
 /* 3. plan: what Ask proposes. Nothing happens until it's approved. */
 export interface PlanLine { id: string; when?: string; text: ComponentChildren; on: boolean }
@@ -72,10 +78,11 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
 }
 
 /** A short list of actions from one button. */
-export interface MenuItem { label: string; glyph?: GlyphName; onPick?: () => void; href?: string; on?: boolean }
+export interface MenuItem { label: string; glyph?: GlyphName; onPick?: () => void; href?: string; on?: boolean; /** it has an address, but isn't a part of the place: Title keeps it in a menu */ aside?: true }
 export function Menu({ label, glyph = 'more', items, title }: { label: string; glyph?: GlyphName; items: MenuItem[]; title?: ComponentChildren }) {
   const [open, set] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // (the cursor's in it by the time it's seen, so a key pressed straight away isn't lost)
+  useLayoutEffect(() => {
     if (!open) return; const el = box.current!; (el.querySelector('.i-pop [aria-current], .i-pop button, .i-pop a') as HTMLElement | null)?.focus();
     const away = (e: Event) => { if (!el.contains(e.target as Node)) set(false); }; document.addEventListener('pointerdown', away); return () => document.removeEventListener('pointerdown', away);
   }, [open]);
@@ -93,7 +100,9 @@ export const places: { id: Place; label: string; href: string }[] = [{ id: 'day'
 export interface SideLink { label: string; href: string; on?: boolean }
 /** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. When it isn't `paneOpen` it's only
  *  something worth seeing beside the list, on a wide screen: `onUsePane` hears the first time someone does anything with it, and
- *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. `whole` gives the screen all of it: no places, dock or anything beside it. */
+ *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. `whole` gives the screen all of it: no places, dock or anything beside it.
+ *  An open item is read 760px wide at most and an app 1080px, whatever the screen: a part made to fill it, as a week or a chat is, has `data-fill` on its
+ *  outermost element. */
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, whole, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; whole?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
@@ -125,20 +134,29 @@ const PHONE = '(max-width: 699.98px)', WIDE = '(min-width: 1080px)';
 export function whenWide(hear: (on: boolean) => void): void { const m = matchMedia(WIDE); m.addEventListener('change', () => hear(m.matches)); hear(m.matches); }
 /** True on a phone: for what an open item covers, and the few words that are said shorter there. */
 export function useNarrow(): boolean { const [on, set] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches); useEffect(() => { const m = matchMedia(PHONE), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return on; }
-/** A place's title: large at the top, a slim bar once it has scrolled away. `sections` turns it into a menu. */
-export function Title({ title, detail, end, sections, back, slim: said }: { title: string; /** what it's in, when that isn't one of the four places */ back?: { label: string; href: string }; detail?: ComponentChildren; end?: ComponentChildren; sections?: MenuItem[]; /** what the slim bar says, when it isn't the title: the day being read */ slim?: string }) {
-  const mark = useRef<HTMLElement>(null), [slim, set] = useState(false);
+/** What a place's `sections` come to where there's room: its parts, in a row, and the rest for a menu. One part by itself isn't worth a row. */
+export function partsOf(all: MenuItem[]): { pills: MenuItem[]; rest: MenuItem[] } { const pills = all.filter((m) => m.href && !m.aside); return pills.length > 1 ? { pills, rest: all.filter((m) => !pills.includes(m)) } : { pills: [], rest: all }; }
+/** A place's title: large at the top, a slim bar once it has scrolled away. `sections` is everything the place has and can do, once: on a phone they're a
+ *  menu behind the title, and with more room its parts are a row under it and the rest are in “More for” it, so nothing's out of reach at any width. A
+ *  screen with no parts gives none, and puts a Menu of its own in `end`. */
+export function Title({ title, detail, part, end, sections, back, slim: said }: { title: string; /** what it's in, when that isn't one of the four places */ back?: { label: string; href: string }; detail?: ComponentChildren; /** which of its parts is open, where `detail` has nothing to say: only for a phone, as the row of them says it anywhere else */ part?: string; end?: ComponentChildren; sections?: MenuItem[]; /** what the slim bar says, when it isn't the title: the day being read */ slim?: string }) {
+  const mark = useRef<HTMLElement>(null), [slim, set] = useState(false), narrow = useNarrow(), { pills, rest } = partsOf(sections ?? []), inside = narrow && !!sections?.length, more = !narrow && rest.length > 0, under = detail || (narrow && part);
   useEffect(() => { if (!mark.current || !('IntersectionObserver' in globalThis)) return; const o = new IntersectionObserver(([e]) => set(!e!.isIntersecting)); o.observe(mark.current); return () => o.disconnect(); }, []);
-  return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{said ?? title}</div></div><header class="i-title" ref={mark}>{back && <RoundButton glyph="back" label={back.label} href={back.href} kind="plain" />}<div>{sections ? <Menu label="Sections" title={title} items={sections} /> : <h1>{title}</h1>}{detail && <p>{detail}</p>}</div>{end && <div class="i-title-end">{end}</div>}</header></>;
+  return <><div class="i-slim" data-on={slim || undefined} aria-hidden="true"><div>{said ?? title}</div></div><header class="i-title" ref={mark}>{back && <RoundButton glyph="back" label={back.label} href={back.href} kind="plain" />}<div>{inside ? <Menu label="Sections" title={title} items={sections!} /> : <h1>{title}</h1>}{under && <p>{under}</p>}</div>{(more || end) && <div class="i-title-end">{more && <Menu label={`More for ${title}`} items={rest} />}{end}</div>}</header>
+    {!narrow && pills.length > 0 && <nav class="i-parts" aria-label={title}>{pills.map((m) => <a key={m.label} href={m.href} aria-current={m.on ? 'page' : undefined}>{m.label}</a>)}</nav>}</>;
 }
 /** You: opens settings, from every place. */
 export const You = ({ id, name, src }: { id: string; name: string; src?: string }) => <a class="i-open" href="/settings" aria-label="Settings"><Avatar id={id} name={name} src={src} hue="navy" /></a>;
 
-/** The open item. */
-export const Detail = ({ title, lead, children, actions, from }: Kids & { title: ComponentChildren; lead?: ComponentChildren; actions?: ComponentChildren; from?: ComponentChildren }) =>
-  <article class="i-detail"><header class="i-detail-h"><h2>{title}</h2>{lead && <p>{lead}</p>}</header>{children}{actions && <div class="i-acts">{actions}</div>}{from && <p class="i-note">{from}</p>}</article>;
-export const Facts = ({ items }: { items: [string, ComponentChildren][] }) => <dl class="i-dl">{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-/** Why something is where it is: the rule or person that moved it, with Undo. */
+/** The open item. `main` is the one or two things most likely to be wanted, and `more` is everything else that can be done with it, Remove last.
+ *  (`actions`, a row at its foot, is for screens that haven't these yet.) */
+export const Detail = ({ title, lead, children, main, more, actions, from }: Kids & { title: ComponentChildren; lead?: ComponentChildren; main?: ComponentChildren; more?: MenuItem[]; actions?: ComponentChildren; from?: ComponentChildren }) =>
+  <article class="i-detail"><header class="i-detail-h"><div><h2>{title}</h2>{lead && <p>{lead}</p>}</div>{!!more?.length && <Menu label={typeof title === 'string' ? `More for ${title}` : 'More'} items={more} />}</header>{main && <div class="i-acts-main">{main}</div>}{children}{actions && <div class="i-acts">{actions}</div>}{from && <p class="i-note">{from}</p>}</article>;
+/** What's known about it, in as many columns as fit. `'long'` gives an answer a line to itself, as one of more than a few words has anyway. */
+export const Facts = ({ items }: { items: [name: string, answer: ComponentChildren, long?: 'long'][] }) => <dl class="i-dl">{items.map(([k, v, long]) => <div key={k} data-long={long || (typeof v === 'string' && v.length > 44) || undefined}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+/** What was changed for them, and by what: one quiet line with the way back, never a card over the thing itself. */
+export const Changed = ({ children, onUndo }: Kids & { onUndo?: () => void }) => <div class="i-changed"><p>{children}</p>{onUndo && <Button kind="plain" onClick={onUndo}>Undo</Button>}</div>;
+/** A reason that's the news itself, as when Ask has moved something: a card, with Undo. */
 export const Why = ({ title, children, onUndo }: Kids & { title: string; onUndo?: () => void }) => <div class="i-card"><b>{title}</b>{children && <p>{children}</p>}{onUndo && <div class="i-acts"><Button onClick={onUndo}>Undo</Button></div>}</div>;
 export const Card = ({ title, children, actions, href, onOpen, on }: Kids & { title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
   <div class="i-card" data-on={on || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
@@ -154,8 +172,15 @@ export const Thread = ({ children, label }: Kids & { label: string }) => <div cl
 export const DayMark = ({ children }: Kids) => <span class="i-day-mark">{children}</span>;
 export const Message = ({ mine, who, children, foot }: Kids & { mine?: boolean; who?: string; foot?: ComponentChildren }) => <div class="i-msg" data-me={mine || undefined}><span class="i-sr">{mine ? 'You' : who}: </span>{children}{foot && <small>{foot}</small>}</div>;
 /** One box that takes words: Ask, a chat, a reply. Enter sends; Shift+Enter makes a line. */
-export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock, quiet }: { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean; /** something else on the screen is the next step: that has the lime */ quiet?: boolean }) {
-  return <form class={dock ? 'i-say i-say-dock' : 'i-say'} onSubmit={(e) => { e.preventDefault(); if (value.trim() && !busy) onSend(); }}>{start}<textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}<RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={busy || !value.trim()} /></form>;
+export interface SayProps { label: string; placeholder?: string; value: string; onInput: (v: string) => void; onSend: () => void; busy?: boolean; start?: ComponentChildren; end?: ComponentChildren; dock?: boolean; /** something else on the screen is the next step: that has the lime */ quiet?: boolean;
+  /** there's something to send besides words, such as a photo */ ready?: boolean; /** in place of Send: a button that also sends later, say */ sendEnd?: ComponentChildren;
+  /** hears a key first. What gives back true has dealt with it, and what Enter does here isn't done: on a phone it makes a line */ onKeyDown?: (e: TargetedKeyboardEvent<HTMLTextAreaElement>) => unknown;
+  onPaste?: (e: TargetedClipboardEvent<HTMLTextAreaElement>) => void; /** files let go of over it. The browser is kept from opening them itself */ onDrop?: (e: TargetedDragEvent<HTMLFormElement>) => void }
+export function Say({ label, placeholder, value, onInput, onSend, busy, start, end, dock, quiet, ready, sendEnd, onKeyDown, onPaste, onDrop }: SayProps) {
+  const [over, set] = useState(false), can = !busy && (ready || !!value.trim()), files = (e: TargetedDragEvent<HTMLFormElement>) => !!onDrop && !!e.dataTransfer?.types.includes('Files');
+  return <form class={dock ? 'i-say i-say-dock' : 'i-say'} data-over={over || undefined} onSubmit={(e) => { e.preventDefault(); if (can) onSend(); }}
+    onDragOver={(e) => { if (files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; set(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) set(false); }} onDrop={(e) => { if (files(e)) { e.preventDefault(); set(false); onDrop!(e); } }}>{start}
+    <textarea rows={1} aria-label={label} placeholder={placeholder} value={value} onInput={(e) => onInput(e.currentTarget.value)} onPaste={onPaste} onKeyDown={(e) => { if (onKeyDown?.(e) === true || e.defaultPrevented) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}{sendEnd ?? <RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={!can} />}</form>;
 }
 /** Joining and signing in. `actions` sit at the foot. */
 export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1 tabIndex={-1}>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;

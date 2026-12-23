@@ -21,9 +21,19 @@ declare module '*/ready.mjs' {
   type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string }
   export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
   export function words(site: ReturnType<Cloud['siteOf']>, found: Found[]): string; export function migrations(service: string): string[];
+  export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;
+}
+declare module '*/floor.mjs' {
+  type S = import('*/cloud.mjs').Site; export interface Floor { version: string; why: string; once?: string; when?: { db: string; sql: string } } export interface Stop { version: string; why: string; unasked: boolean }
+  export const FLOORS: Floor[]; export const FIRST: string; export function exact(v: unknown): string | null; export function order(a: string, b: string): number; export function says(site: S, o?: { fetch?: typeof fetch }): Promise<string | null>;
+  export function below(site: S, to: string, o?: { seen?: string[]; unsure?: boolean; mine?: string | null; run?: import('*/cloud.mjs').Run; floors?: Floor[] }): Promise<Stop[]>; export function reasons(found: Stop[]): string;
 }
 declare module '*/release.mjs' {
-  type S = import('*/cloud.mjs').Site; type R = import('*/cloud.mjs').Run; type Was = Record<string, string | null>;
-  export function wrong(site: S, o?: { version?: string | null; fetch?: typeof fetch }): Promise<string | null>; export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>;
-  export function release(site: S, o?: { run?: R; say?: (line: string) => void; ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; check?: (site: S, o: { version?: string | null }) => Promise<string | null>; version?: () => string | null; keep?: (was: Was) => void; note?: string }): Promise<boolean>;
+  type S = import('*/cloud.mjs').Site; type R = import('*/cloud.mjs').Run; type Was = Record<string, string | null>; type Check = (site: S, o: { version?: string | null; release?: string | null; least?: boolean }) => Promise<string | null>; export interface Kept { release: string | null; services: Was }
+  interface With { run?: R; say?: (line: string) => void; check?: Check; fetch?: typeof fetch; floors?: import('*/floor.mjs').Floor[]; number?: string; anyway?: boolean }
+  export function asked(args: string[]): { name: string; what: 'say' | 'go' | 'check' | 'back'; anyway: boolean; note?: string; file?: string };
+  export const NUMBER: string; export function steps(site: S, note?: string, number?: string): Record<'build' | 'add' | 'send', [string, string, string[]][]>; export function noted(site: S, ok: boolean, number: string, say?: string | null): [string, string, string[]]; export function numbers(site: S, was: Was | null, o?: { run?: R; fetch?: typeof fetch }): Promise<{ seen: string[]; unsure: boolean }>;
+  export function wrong(site: S, o?: { version?: string | null; release?: string | null; least?: boolean; fetch?: typeof fetch }): Promise<string | null>; export function settled(site: S, o?: Parameters<typeof wrong>[1], tries?: { tries?: number; every?: number }): Promise<string | null>;
+  export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>; export function goBack(site: S, kept: Kept | Was, o?: With): Promise<boolean>;
+  export function release(site: S, o?: With & { ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; version?: () => string | null; keep?: (was: Kept) => void; note?: string }): Promise<boolean>;
 }

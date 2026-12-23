@@ -32,8 +32,10 @@ export function runName(from: string, to: string, today: string): string {
 
 /** What's written where a line's time would be. One that began on an earlier day has no time of its own here, and it isn't "All day": it may be over by one in the morning. */
 export const slotName = (m: Pick<Moment, 'slot' | 'at'>) => m.slot === 'to-do' ? 'To do' : m.at ? 'Goes on' : 'All day';
-/** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. */
-export const over = (m: Pick<Moment, 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now);
+const gone = (m: Pick<Moment, 'slot' | 'at' | 'until'>, now: number) => m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now;
+/** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. A to-do is only behind us once
+ *  it's done, however late it is: core says so too, the next time it's asked. */
+export const over = (m: Pick<Moment, 'type' | 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.type !== 'task' && gone(m, now));
 /** Where the mark for now goes among today's lines: after the last thing that's over, and before what's on. */
 export function nowAt(all: Moment[], now: number): number { const last = all.findLastIndex((m) => m.slot === 'timed' && over(m, now)); return last >= 0 ? last + 1 : all.findIndex((m) => m.slot !== 'all-day') < 0 ? all.length : all.findIndex((m) => m.slot !== 'all-day'); }
 /** How far into a stretch there's nothing on (none, if its first day has something), and whether it ends with nothing on. A stretch with no days left in it has neither. */
@@ -49,7 +51,7 @@ export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const
 /** What's on now, or else next, from the day someone's looking at: something with a time that day or the next, or else whatever
  *  comes first. A day that isn't today begins with its first. `counts`: the lines that could be it. */
 export function nextOf(days: View[], focus: string, today: string, now: number, counts: (m: Moment) => boolean): Moment | undefined {
-  const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed', own = from.find((d) => d.date === focus)?.all ?? [];
+  const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed' && (focus !== today || !gone(m, now)), own = from.find((d) => d.date === focus)?.all ?? [];
   return own.find(timed) ?? (focus === today ? from.find((d) => d.date === addDays(focus, 1))?.all.find(timed) : undefined) ?? own[0] ?? from.flatMap((d) => d.all)[0];
 }
 /** Six hours that say how a day will be: every other one from now, or from morning to night on any other day. */

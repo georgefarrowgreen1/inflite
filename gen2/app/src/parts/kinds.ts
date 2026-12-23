@@ -35,11 +35,12 @@ export function hrefOf(x: Thing): string {
 }
 
 /* ---- where it came from ---- */
+/** By connector: one there can be several of has a `~` and which it is after its name. */
 const SOURCES: Record<string, string> = { mail: 'From Mail', statement: 'Bank statement', 'gen1-calendar': 'Calendar', 'gen1-reminders': 'Reminders', 'gen1-fitness': 'Fitness', 'gen1-notes': 'Notes', 'gen1-people': 'People', 'gen1-markets': 'Money', 'gen1-day': 'InFlite', 'calendar-link': 'Calendar', icloud: 'iCloud', 'apple-health': 'Apple Health' };
 /** The chip on it: "Home calendar", "Fitness", "From Mail". Nothing for what someone made here for themselves. */
 export function sourceOf(x: Pick<Item, 'type' | 'source' | 'space'> & { because?: Item['because']; data?: unknown }, spaces: Pick<Space, 'id' | 'name'>[] = []): string | undefined {
   if (x.because?.by === 'ask') return 'Ask'; const space = x.space === 'me' ? '' : spaces.find((s) => s.id === x.space)?.name; if (space) return x.type === 'event' ? `${space} calendar` : space;
-  if (x.source !== 'inflite') return SOURCES[x.source] ?? cap(x.source.replace(/^gen1-/, '').replaceAll('-', ' '));
+  if (x.source !== 'inflite') { const from = x.source.split('~')[0]!; return SOURCES[from] ?? cap(from.replace(/^gen1-/, '').replaceAll('-', ' ')); }
   return x.type === 'activity' ? 'Fitness' : x.type === 'money' && (x.data as { from?: string } | undefined)?.from ? 'From Mail' : undefined;
 }
 

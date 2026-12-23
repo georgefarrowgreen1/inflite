@@ -1,0 +1,45 @@
+// The page: what matters now, then the hours, the days, and what's beside them.
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { Banner, Beside, Button, Card, Empty, Glyph, Label, Menu, Outlook, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeatherStrip, say } from '@inflite/ui';
+import { did, failed, items, me, online, refresh, state, useRoute, type Read } from '../../data.ts';
+import { go, useTitle, type ScreenProps } from '../../router.ts';
+import { glyphOf, hrefOf } from '../../parts/kinds.ts';
+import { Me } from '../../parts/me.tsx';
+import { useNow } from '../../parts/now.ts';
+import { asOf, glyphFor, lower, near, radarSays, soonChart, soonSays, spotHref, sureSays, warmth, whileOn, type Fcast, type Spot } from '../../parts/sky.ts';
+import { Failed, Gone, Older } from '../../parts/state.tsx';
+import { seen } from '../../parts/rain-map.ts';
+import { ago, dayAt, timeAt } from '../../parts/words.ts';
+import { changeYou } from '../../parts/you.tsx';
+import { Days, Hours, Reader } from './day.tsx';
+import { More } from './more.tsx';
+import { Find, Places, PlacesSheet, asking, forget, useKept, useSpot } from './places.tsx';
+import { UnitsSheet, units } from './units.tsx';
+import { Warnings } from './warnings.tsx';
+
+export function Whole({ query }: ScreenProps) {
+  const u = units.value, { now } = useNow(), kept = useKept(), { spot, item, gone, note } = useSpot(query, kept.all), of = useRoute('weather.get', asking(spot, u), { every: 10 * 60e3, hold: true }), [open, set] = useState<'places' | 'units' | null>(null);
+  const f = of.data && asOf(of.data, now), signedIn = !!me.value, saved = f && kept.all.find((p) => p.id && near(p, f)), home = f && kept.all.find((p) => p.home && near(p, f)), today = f ? dayAt(f.zone, now) : ''; useTitle(f && `Weather in ${f.place}`);
+  const keep = () => { if (f) did(`${f.place} is one of your places`, items.make({ type: 'place', title: f.place, data: { lat: f.lat, lon: f.lon, saved: true } })); };
+  const settle = async () => { if (!f) return; const was = me.peek()?.home ?? null; try { await changeYou({ home: { label: f.place, lat: f.lat, lon: f.lon } }); refresh((n) => n.startsWith('weather.')); say(`${f.place} is home now`, () => { void changeYou({ home: was }).then(() => refresh((n) => n.startsWith('weather.'))).catch((e: unknown) => say(failed(e).message)); }); } catch (e) { say(failed(e).message); } };
+  const title = <Title title="Weather" detail={f && `${f.place}${timeAt(f.zone, now) !== timeAt(me.value?.zone ?? f.zone, now) ? `, where it’s ${timeAt(f.zone, now)}` : ''}`} end={<><RoundButton glyph="search" label="Places" popup="dialog" onClick={() => set('places')} /><Menu label="More" items={[...(signedIn && f && !saved && !home ? [{ label: 'Save this place', glyph: 'pin' as const, onPick: keep }] : []), ...(saved?.mine ? [{ label: 'Take it off your places', glyph: 'close' as const, onPick: () => forget(saved) }] : []), ...(signedIn && f && !home && online.value ? [{ label: 'Make this home', glyph: 'home' as const, onPick: () => { void settle(); } }] : []), { label: 'Units', glyph: 'gauge', onPick: () => set('units') }]} /><Me /></>} />;
+  const sheets = <>{open === 'places' && <PlacesSheet all={kept.all} here={f ?? undefined} onClose={() => set(null)} />}{open === 'units' && <UnitsSheet onClose={() => set(null)} />}</>;
+  if (gone) return <Stack>{title}<Gone what="What this was for" href="/weather" back="See the weather at home" />{sheets}</Stack>;
+  if (!f) return <Stack>{title}{of.error && !of.waiting ? of.error.code === 'cannot' ? <Beside side={null}><Empty title="Where do you want the weather for?">Find somewhere, or use where you are.</Empty><Find onFound={(to) => go(to)} /></Beside> : <Failed error={of.error} what={of.error.code === 'not_found' ? 'That place' : 'The weather'} onRetry={() => { void of.refresh(); }} /> : <Waiting lines={6} label="Opening the weather" />}{sheets}</Stack>;
+  return <>{title}<Body f={f} of={of} spot={spot ?? null} today={today} now={now}
+    top={item ? <Rows><Row wrap lead={<Glyph name={glyphOf(item)} />} title={item.title} detail={[whileOn(item, f, u, today), note].filter(Boolean).join(' ')} href={hrefOf(item)} /></Rows> : !spot && kept.known && !kept.all.some((p) => p.home) && <Banner action={<Button onClick={() => set('places')}>Choose a place</Button>}>{signedIn ? 'You haven’t said where home is, so this is roughly where you’re connected from.' : 'This is roughly where you’re connected from.'}</Banner>}
+    foot={signedIn ? <div><Label end={<Button kind="plain" onClick={() => set('places')}>Find a place</Button>}>Your places</Label>{kept.all.length ? <Places all={kept.all} here={f} /> : <Text size={2} tone="mut">None yet. Find somewhere, then save it from the menu at the top.</Text>}</div> : state.value === 'out' && <Card title="Keep your places" actions={<Button href="/signin">Sign in</Button>}>Sign in to save places and to see the weather beside your day.</Card>} />{sheets}</>;
+}
+function Body({ f, of, spot, today, now, top, foot }: { f: Fcast; of: Read<Fcast>; spot: Spot | null; today: string; now: number; top: ComponentChildren; foot: ComponentChildren }) {
+  const u = units.value, soon = soonSays(f.soon, now), sure = sureSays(f.days, today, u), d = f.days[0], warm = f.hours.slice(0, 24), radar = radarSays(f, seen.value, now);
+  if (!f.hours.length || !d) return <Stack><Empty title="This forecast has run out" action={<Button onClick={() => { void of.refresh(); }}>Try again</Button>}>{online.value ? 'Nothing newer came. Try again in a minute.' : 'It was kept a while ago, and all of it has passed. Connect to get a new one.'}</Empty>{foot}</Stack>;
+  return <Beside side={<><More f={f} today={today} />{sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>}{foot}<Text size={1} tone="mut">{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text></>}>
+    {of.error && of.error.code !== 'offline' && <Older of={of} />}{top}<Warnings f={f} now={now} retry={() => { void of.refresh(); }} />
+    <Outlook glyph={glyphFor(radar?.sky ?? f.now.sky)} value={warmth(f.now.temp, u)} label={`${radar?.label ?? f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[radar && f.say && `The forecast: ${f.say}`, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{radar?.say ?? f.say}</Outlook>
+    {soon?.falls && <Card title={radar ? `The forecast: ${lower(soon.say)}` : soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
+    <Rows><Row lead={<Glyph name="rain" />} title="Rain map" detail="Where it’s raining, now and soon" href={spotHref(spot ?? {}, 'map')} end={<Glyph name="next" />} /></Rows>
+    <WeatherStrip hours={warm.map((h) => ({ time: h.time.slice(0, 2), temp: Number(warmth(h.temp, u).replace('−', '-').replace('°', '')), rain: h.rain, label: h.label }))} />
+    <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" /><Days days={f.days} spot={spot} today={today} /></Beside>;
+}
+const inside = (s: string) => s.replace(/^(Just|Yesterday)/, (c) => c.toLowerCase()).replace(/^(\d\d:\d\d)$/, 'at $1');

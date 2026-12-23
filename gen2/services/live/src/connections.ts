@@ -9,18 +9,29 @@ export const rowsOf = async (env: Env, account: string) => (await env.DB.prepare
 export const live = (r: Row | null): r is Row => !!r && !r.paused && (r.state === 'on' || r.state === 'failing');
 export const going = (r: Row | null | undefined): r is Row => !!r && r.state !== 'off' && r.state !== 'ending';
 
-export function connectorOf(d: Deps, id: string): Connector { const c = d.connectors.find((x) => x.id === id); if (!c) throw new Refused('not_found', 'InFlite doesn’t have that connection.'); return c; }
+/** Which connector a connection is of. There may be several of some: each of those has the connector's id, a `~`, and eight characters made from what it reads. */
+export function connectorFor(d: Deps, id: string): Connector | undefined { const [, base, one] = /^([^~]+)(~[0-9a-f]{8})?$/.exec(id) ?? [], c = d.connectors.find((x) => x.id === base); return !c || one && !c.many ? undefined : one ? { ...c, id } : c; }
+export function connectorOf(d: Deps, id: string): Connector { const c = connectorFor(d, id); if (!c) throw new Refused('not_found', 'InFlite doesn’t have that connection.'); return c; }
+export const baseOf = (id: string) => id.split('~')[0]!;
+/** How many of one kind someone may have. */
+export const MANY = 12;
 /** Why it can't be connected yet, or undefined when it can. */
 export const waiting = (env: Env, c: Connector): string | undefined => c.soon ?? (c.signIn.how === 'oauth' && !setting(env, c.signIn.id) ? 'Coming once this service has approved InFlite.' : undefined);
 export function view(env: Env, c: Connector, r: Row | null | undefined) {
   const soon = waiting(env, c), on = going(r);
   const state: 'off' | 'on' | 'paused' | 'signed-out' | 'failing' | 'soon' = !on ? soon ? 'soon' : 'off' : r.state === 'signed-out' ? 'signed-out' : r.paused ? 'paused' : r.state as 'on' | 'failing';
-  return { id: c.id, name: c.name, kind: c.kind, gives: c.gives, reads: c.reads, writes: c.writes ?? [], signIn: c.signIn.how, ...c.signIn.how === 'fields' && { fields: c.signIn.fields },
-    state, note: on ? r.note ?? undefined : soon, account: on ? r.who ?? undefined : undefined, connected: on ? iso(r.made) : undefined, lastSync: on ? isoOr(r.last) : undefined, nextSync: state === 'on' || state === 'failing' ? isoOr(r!.next) : undefined, read: on ? r.read : 0, changed: on ? r.changed : 0 };
+  return { id: c.id, name: on && c.many && r.who || c.name, kind: c.kind, gives: c.gives, reads: c.reads, writes: c.writes ?? [], signIn: c.signIn.how, ...c.signIn.how === 'fields' && { fields: c.signIn.fields },
+    state, note: on ? r.note ?? undefined : soon, account: on ? r.who ?? undefined : undefined, connected: on ? iso(r.made) : undefined, lastSync: on ? isoOr(r.last) : undefined, nextSync: state === 'on' || state === 'failing' ? isoOr(r!.next) : undefined, read: on ? r.read : 0, changed: on ? r.changed : 0, ...c.many && { many: true as const } };
 }
-/** A first-generation app is there for someone who has a first-generation account, and nobody else. */
-export const offered = (c: Connector, a: Actor, r: Row | undefined) => c.kind !== 'inflite' || !!a.gen1 || going(r);
-export async function list(env: Env, d: Deps, a: Actor) { const rows = new Map((await rowsOf(env, a.account)).map((r) => [r.id, r])); return d.connectors.filter((c) => offered(c, a, rows.get(c.id))).map((c) => view(env, c, rows.get(c.id))); }
+/** A first-generation app is there for someone who has a first-generation account, and nobody else; and not once what it held lives here (`here`: those parts). */
+export const offered = (c: Connector, a: Actor, r: Row | undefined, here?: ReadonlySet<string>) => !here?.has(c.id) && (c.kind !== 'inflite' || !!a.gen1 || going(r));
+/** Each connection there is or could be. Of those there can be several of, each one that's connected, then one to add. (One from before there could be several has the plain id, so then it's that one that says more can be added.) */
+export async function list(env: Env, d: Deps, a: Actor) {
+  const all = await rowsOf(env, a.account), rows = new Map(all.map((r) => [r.id, r])), here = await movedHere(env, a.account);
+  return d.connectors.filter((c) => offered(c, a, rows.get(c.id), here)).flatMap((c) => [...c.many ? all.filter((r) => r.id !== c.id && baseOf(r.id) === c.id && going(r)).sort((x, y) => x.made - y.made).map((r) => view(env, { ...c, id: r.id }, r)) : [], view(env, c, rows.get(c.id))]);
+}
+/** The connections whose things live here now (./moving.ts). */
+export const movedHere = async (env: Env, account: string): Promise<ReadonlySet<string>> => new Set((await env.DB.prepare("SELECT part FROM moves WHERE account = ?1 AND state = 'moved'").bind(account).all<{ part: string }>()).results.map((r) => r.part));
 
 export type Did = 'read' | 'changed' | 'connected' | 'paused' | 'failed' | 'removed';
 export const logged = (env: Env, account: string, connection: string, now: number, did: Did, say: string, count = 0) => env.DB.batch([

@@ -15,6 +15,8 @@ export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Jso
 /** What's sent, without what isn't built yet. */
 export const built = (s: z.ZodType | undefined, { soon }: Pick<RouteSpec, 'soon'>): z.ZodType | undefined => soon && s instanceof z.ZodObject ? z.object(Object.fromEntries(Object.entries(s.shape as Record<string, z.ZodType>).filter(([k]) => !soon.includes(k)))) : s;
 
+/** Which release this is: package.json's own number, as the test 'the site says which release it is' holds it to. It's how a release tells it has arrived, and what may be gone back to. */
+export const RELEASE = '2.1.1';
 export function openapi(own: string): Json {
   const all: Json = {};
   // (what a shape has by default is optional to send and always there in an answer, so the two are named apart. A name given as `id` is the library’s; a property called `id` is a shape)
@@ -36,7 +38,7 @@ export function openapi(own: string): Json {
     };
   }
   return {
-    openapi: '3.1.0', info: { title: 'InFlite', version: '2', description: 'Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version.' },
+    openapi: '3.1.0', info: { title: 'InFlite', version: RELEASE, description: 'Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version.' },
     servers: [{ url: own }], paths,
     components: {
       schemas: { ...all, ErrorBody: put(ErrorBody, 'output') },

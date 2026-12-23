@@ -68,7 +68,8 @@ export const me = {
     for (const n of results) { if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: '/settings/access', tag: n.tag, kind: 'account' }); c.touch(n.account, 'account'); told++; }
     return { told };
   },
-  async 'identity.gone'(c: C<'identity.gone'>) { return { accounts: (await c.env.DB.prepare('SELECT id FROM accounts WHERE gone IS NOT NULL ORDER BY gone LIMIT 500').all<{ id: string }>()).results.map((a) => a.id) }; },
+  /** Only those who asked to go. (One marked by the version before 2.1 for an older account that had gone didn't, and the next sweep lets them back in) */
+  async 'identity.gone'(c: C<'identity.gone'>) { return { accounts: (await c.env.DB.prepare('SELECT id FROM accounts WHERE gone IS NOT NULL AND leaves IS NOT NULL ORDER BY gone LIMIT 500').all<{ id: string }>()).results.map((a) => a.id) }; },
 };
 export const actors = {
   async 'actor.resolve'(c: C<'actor.resolve'>) {
