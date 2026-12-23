@@ -1,6 +1,6 @@
 // What a planner's in the middle of: where it starts, what it goes through and what sort of roads; what's asked for them, and what came back, in words.
 // Pure. The screen is ./plan.tsx, and the way back from each step is ./undo.ts.
-import type { AnswerOf, BodyOf, Item } from '@inflite/contract'; import { same as alike } from '@inflite/client';
+import type { AnswerOf, BodyOf, Item } from '@inflite/contract'; import { strayed } from '@inflite/client/clash.ts';
 import type { At } from '@inflite/ui/map/map.tsx';
 import { alongs, apart, decode, encode, flat, type Line } from '@inflite/fit/route/line.ts';
 import { routeOf, wayOf, type By, type NewRoute, type RouteWay, type Stop } from '@inflite/fit/route/route.ts'; import { places as placesAlong } from '@inflite/fit/route/sample.ts';
@@ -103,10 +103,10 @@ export function newRoute(d: Draft, f: Found, title: string, was?: RouteWay): New
 }
 /** Those that are still beside it, by how far along they are now. */
 const stopsOn = (line: Line, stops: Stop[]): Stop[] => stops.flatMap((s) => { const n = nearest(line, s, s.at); return n.off > 500 ? [] : [{ ...s, at: Math.round(n.at) }]; });
-const PARTS = ['line', 'distance', 'heights', 'climb', 'by', 'made', 'through', 'ground', 'busy', 'turns', 'stops'] as const;
 /** Whether it goes another way now, or stops elsewhere, than when somebody began to change it. What it's called is a change of its own, and goes beside theirs. */
-export const movedOn = (was: Route, now: Route): boolean => PARTS.some((k) => !alike((was.data as Partial<NewRoute['data']>)[k], (now.data as Partial<NewRoute['data']>)[k]));
-/** What's written to a kept one. `was`: it as they began. `same`: it goes where it went, so only what it's called is. What the new way hasn't got is taken off, or it would have the old one's turns. */
+export const movedOn = (was: Route, now: Route): boolean => strayed(was, now).length > 0;
+/** What's written to a kept one. `was`: it as they began. `same`: it goes where it went, so only what it's called is. What the new way hasn't got is taken off, or it would have the old one's turns.
+ *  All of it's said, even what's as it was: written over another device's once they've chosen to, the rest would be that one's. */
 export function patchOf(d: Draft, f: Found, title: string, was: RouteWay, same = false): { title?: string; data?: { [K in keyof NewRoute['data']]?: NewRoute['data'][K] | null } } {
   if (same) return { title }; const n = newRoute(d, f, title, was), none = Object.fromEntries((['heights', 'climb', 'by', 'through', 'ground', 'busy', 'turns', 'stops'] as const).map((k) => [k, null])); return { ...(title === was.title ? {} : { title: n.title }), data: { ...none, ...n.data } };
 }

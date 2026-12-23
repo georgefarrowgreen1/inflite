@@ -69,6 +69,6 @@ export function detailOf(i: Item, zone: string, now: number): string {
     case 'activity': { const d = i.data; return dotted(i.starts && (now - Date.parse(i.starts) > DAY ? cap(dayShort(dayAt(zone, i.starts), today)) : whenName({ starts: i.starts }, zone, today)), d.minutes ? lengthName(d.minutes) : undefined, d.distance ? distance(d.distance) : undefined); }
     // (what one was worth when it was last written down isn't what it's worth)
     case 'money': { const d = i.data; if (d.kind === 'watch') return 'Following'; if (d.kind === 'holding' && d.symbol) return d.units === undefined ? '' : `${d.units.toLocaleString(LOCALE, { maximumFractionDigits: 8 })} ${d.units === 1 ? 'share' : 'shares'}`; return dotted(!!d.amount && money(d.amount, d.currency), d.paid ? `paid ${dayShort(dayAt(zone, d.paid), today)}` : d.due && `${d.due < today ? 'was due' : 'due'} ${dayShort(d.due, today)}`); }
-    case 'trip': { const from = i.allDay ?? (i.starts && dayAt(zone, i.starts)) ?? (i.data.parts[0] && dayAt(zone, i.data.parts[0].starts)); return from ? daysName(from, i.allDayUntil ?? (i.ends ? dayAt(zone, i.ends) : from), today) : i.data.place ?? ''; }
+    case 'trip': { const from = i.allDay ?? (i.starts && dayAt(zone, i.starts)) ?? (i.data.parts?.[0] && dayAt(zone, i.data.parts[0].starts)); return from ? daysName(from, i.allDayUntil ?? (i.ends ? dayAt(zone, i.ends) : from), today) : i.data.place ?? ''; }
   }
 }

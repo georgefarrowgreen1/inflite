@@ -80,6 +80,7 @@ const STATES: [name: string, path: string, says: Says, words: (string | RegExp)[
   ['stopped', '/fitness', { 'connections.list': { connections: [garmin({ state: 'signed-out' })] } }, ['Garmin has stopped sending.', 'Sign in again']],
   ['coming', '/fitness', { ...says({ count: 140, waiting: 60, settings: { ...fitness.settings, plan: { is: 'none' } }, next: null }, bare) }, ['Garmin is connected. Your activities are coming in: 140 so far.', 'Nothing planned today']],
   ['late', '/fitness', { 'fitness.get': never }, []], ['broken', '/fitness', { 'fitness.get': no(500, 'broken') }, []],
+  ['plan-done', '/fitness/plan', {}, ['Planned as Easy spin. Matches what was planned']],
   ['plan-late', '/fitness/plan', { 'fitness.week': never }, []], ['plan-broken', '/fitness/plan', { 'fitness.week': no(500, 'broken') }, ['Your plan couldn’t be opened', 'Try again']],
   ['session-gone', '/fitness/session/itm_nobody00000000000000', {}, ['That session isn’t here', 'Go to your plan']],
   ['session-strength', `/fitness/session/${one('strong', '2026-12-23', strength, { minutes: 20, load: 12, intensity: 0, hard: false }).id}`, usual([...all, one('strong', '2026-12-23', strength, { minutes: 20, load: 12, intensity: 0, hard: false })]), ['Heavy strength', 'Step by step']],
