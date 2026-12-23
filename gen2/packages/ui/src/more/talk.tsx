@@ -66,7 +66,7 @@ export const TalkGroup = ({ mine, who, avatar, time, foot, onFoot, children }: K
   {avatar && who && <span class="i-talk-who" aria-hidden="true">{who}</span>}<div class="i-talk-row">{avatar && <span class="i-talk-av" aria-hidden="true">{avatar}</span>}<div class="i-talk-said">{children}</div></div>
   {(time || foot) && <small class="i-talk-foot">{time && <span aria-hidden="true">{time}</span>}{foot && (onFoot ? <button type="button" onClick={onFoot}>{foot}</button> : <span>{foot}</span>)}</small>}</div></Run.Provider>;
 /** They're writing. It goes last in the thread, and the head of the chat says so in words. */
-export const TalkTyping = ({ who }: { who: string }) => <div class="i-talk-typing" role="img" aria-label={`${who} is typing`}><i /><i /><i /></div>;
+export const TalkTyping = ({ who, many }: { who: string; /** it's more than one person */ many?: boolean }) => <div class="i-talk-typing" role="img" aria-label={`${who} ${many ? 'are' : 'is'} typing`}><i /><i /><i /></div>;
 
 /* ---- one message ---- */
 export interface TalkMark { emoji: string; /** "Love": what it says, for someone who can't see it */ name?: string; n: number; mine?: boolean }

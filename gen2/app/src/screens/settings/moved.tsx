@@ -16,14 +16,15 @@ import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { count } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
+import { ChatsMove, NotSent, useNotSent } from './moved-chats.tsx';
 
 /** An area whose move is more than words is drawn by itself, in its place among the others. `main`: it may have the page's lime button. */
-const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = {};
+const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = { chat: ChatsMove };
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
 export const useMoved = (on: boolean): Told => {
-  const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(); if (!on) return null; const said = data ? movedSaid(data.moves, now, zone) : null; if (!here || !h) return said;
+  const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); if (!on) return null; const said = unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone) : null; if (!here || !h) return said;
   // (what this device still has comes first, as it's nowhere else)
   return h.waiting ? `${count(h.waiting, 'thing')} still to send from this device` : h.open || h.unread ? `${count(h.open || h.unread, 'thing')} on this device couldn’t be ${h.open ? 'saved' : 'read'}` : said ?? (h.found ? 'Everything on this device has come across' : 'Another person’s things are on this device');
 };
@@ -33,7 +34,7 @@ export const Moved: Section | null = () => {
   const here = useHere(), of = useRoute('moves.list', {}), unknown = !early() && (found.value === undefined || !!found.value && !how.value);
   const none = here ? null : unknown ? online.value ? <Waiting label="Looking at what’s on this device" /> : <Empty title="You’re offline">What the older InFlite left on this device is shown once you’re back online.</Empty>
     : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.</Empty>;
-  const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{({ moves }) => <All of={moves} />}</Ready>; return here ? <Stack gap={7}><OnThisDevice />{moves}</Stack> : moves;
+  const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{({ moves }) => <All of={moves} />}</Ready>; return <Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack>;
 };
 function All({ of: moves }: { of: Move[] }) {
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all), first = all.find((m) => m.state === 'offered')?.id;

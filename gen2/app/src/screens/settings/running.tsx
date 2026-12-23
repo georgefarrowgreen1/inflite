@@ -7,7 +7,7 @@ import type { Section, Told } from '../settings.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { faceOf } from '../../parts/faces.ts';
 import { useNow } from '../../parts/now.ts';
-import { briefly, checksOf, copied, fromPeople, inTurn, jobsOf, latelyOf, needsOf, partsOf, reportSaid, runningSaid, verdictOf, type Need, type Report, type Standing } from '../../parts/running.ts';
+import { briefly, checksOf, copied, fromChats, fromPeople, inTurn, jobsOf, latelyOf, needsOf, partsOf, reportSaid, runningSaid, verdictOf, type Need, type Report, type Standing } from '../../parts/running.ts';
 import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection, Older } from '../../parts/state.tsx';
 import { cap } from '../../parts/words.ts';
@@ -21,8 +21,13 @@ const inFlite: From = (on, done) => {
   const read = useRoute('report.list', on ? { query: { state: done ? 'closed' : 'open' } } : null, KEEP);
   return { name: 'Reports of problems and people', read, all: read.data?.reports.map(fromPeople), answers: true, close: async (id, answer) => { try { await call('report.close', { params: { id }, body: { answer: answer.trim() || undefined } }); } finally { await refresh((n) => n === 'report.list'); } } };
 };
+/** Someone reported from a chat. They come as one list, those that aren't done first and only so much at a time, so it's read again after each. */
+const chats: From = (on, done) => {
+  const read = useRoute('chat.reports', on ? {} : null, KEEP);
+  return { name: 'Reports from chats', read, all: read.data?.reports.map(fromChats).filter((r) => r.done === done), answers: false, close: async (id) => { try { await call('chat.report.done', { params: { id } }); } finally { await refresh((n) => n === 'chat.reports'); } } };
+};
 /** (always all of them, in this order, as each asks for its own) */
-const SOURCES: readonly From[] = [inFlite];
+const SOURCES: readonly From[] = [inFlite, chats];
 const useReports = (on: boolean, done = false) => SOURCES.map((from) => from(on, done));
 
 /* ---- in Settings' list ---- */
