@@ -119,7 +119,7 @@ export function newItemOf(d: Draft): NewItem {
     case 'place': return { type: 'place', ...base, data: { ...d.at!, address: text(d.address), saved: true } };
     case 'person': return { type: 'person', ...base, data: { kind: d.business ? 'business' : 'person', emails: several(d.email), phones: several(d.phone), birthday: birthday(d), address: text(d.address), notes: text(d.notes) } };
     case 'bill': { const n = amountOf(d.amount, d.currency) ?? 0; return { type: 'money', ...base, data: { kind: d.auto ? 'subscription' : 'bill', amount: d.income ? n : -n, currency: d.currency, due: d.day || undefined, payee: title, repeat: d.day ? repeat : undefined } }; }
-    case 'trip': return { type: 'trip', ...base, allDay: d.day, ...(d.until > d.day ? { allDayUntil: d.until } : {}), data: { place: text(d.place), notes: text(d.notes) } };
+    case 'trip': return { type: 'trip', ...base, allDay: d.day, ...(d.until > d.day ? { allDayUntil: d.until } : {}), data: { place: text(d.place), notes: text(d.notes), parts: [] } };
   }
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

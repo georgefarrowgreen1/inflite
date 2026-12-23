@@ -33,7 +33,7 @@ export function cardFor(i: Item, a: Around, on?: string): Card | null {
     case 'document': { if (i.data.kind !== 'note' && i.data.kind !== 'list') return null; const list = (i.data.checks ?? []).map((c) => ({ t: line(c.text, MOST.line), done: c.done })).filter((c) => c.t); return some({ is: 'note' as const, title: title || (i.data.kind === 'list' ? 'A list' : 'A note'), text: plainOf(i.data.body ?? ''), list: list.length ? list : undefined }); }
     case 'trip': {
       const when = (at: string) => `${dated(dayAt(a.zone, at), a)}, ${timeAt(a.zone, at)}`, place = line(i.data.place, MOST.place);
-      return some({ is: 'note' as const, title: title || 'A trip', text: [i.allDay && daysName(i.allDay, i.allDayUntil ?? i.allDay, dayAt(a.zone, a.now)), !title.includes(place) && place, ...[...i.data.parts].sort((x, y) => x.starts.localeCompare(y.starts)).map((p) => `${when(p.starts)}: ${p.title}${p.from && p.to ? `, ${p.from} to ${p.to}` : ''}`)].filter(Boolean).join('\n') });
+      return some({ is: 'note' as const, title: title || 'A trip', text: [i.allDay && daysName(i.allDay, i.allDayUntil ?? i.allDay, dayAt(a.zone, a.now)), !title.includes(place) && place, ...[...i.data.parts ?? []].sort((x, y) => x.starts.localeCompare(y.starts)).map((p) => `${when(p.starts)}: ${p.title}${p.from && p.to ? `, ${p.from} to ${p.to}` : ''}`)].filter(Boolean).join('\n') });
     }
     default: return null;
   }
