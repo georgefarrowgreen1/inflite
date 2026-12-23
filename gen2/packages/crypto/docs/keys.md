@@ -1,7 +1,8 @@
 # Keys and locks, byte for byte
 
 Everything only a person's own devices may open is locked with what's here. Another client can be written from this page;
-`test/vectors.json` has a fixed example of each format to check it against, made from this page by a separate program. The formats never change in place: a new one
+`test/vectors.json` has a fixed example of each format to check it against, made from this page by a separate program, and
+`test/chat-vectors.json` one of each of [Chat's](#chat), by `tools/chat-vectors.mjs`. The formats never change in place: a new one
 gets a new label, and the old one still opens.
 
 ## In one picture
@@ -50,7 +51,10 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/words/2` | the two words |
 | `inflite2/key-words/1` | the six words for someone's public key |
 | `inflite2/renew/1` | what's signed when the AK is replaced |
-| `inflight/prf/v1`, `inflight/passkey-vault/v1`, `inflight/vault/v1` | Gen 1's. Not length-prefixed: plain UTF-8 |
+| `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
+| `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
+| `inflite2/chat-safety/1` | the sixty digits |
+| `inflight/prf/v1`, `inflight/passkey-vault/v1`, `inflight/vault/v1`, and those under [Gen 1's Chat](#gen-1s-chat) | Gen 1's. Not length-prefixed: plain UTF-8 |
 
 ## Wraps
 
@@ -226,3 +230,131 @@ A lock says what it's for. It can't say these, so whoever calls has to:
 
 Rules for any client: never log or send an AK, PRF result, recovery key, password or private JWK; never write one to
 storage (a device's own copy is a `device` wrap to a key that can't be taken out of IndexedDB); show a recovery key once.
+
+## Chat
+
+What's said is locked on the writer's device to each person in the chat, and opened on theirs. The service keeps letters it can't
+read, and who wrote them, to whom, when, and how long they are. Someone's **Chat key** is the P-256 pair conversations use: `chat`
+when there is one, or `box`. `A` is the writer's public half and `B` that of the person it's locked to, both b64u.
+
+### Something said
+
+`k` is 32 random bytes, new every time. `parts` says what it is and where it belongs: `kind, chat, id, n`, and for a `mark` one
+more, the id of the message it's on.
+
+- `c = ctx("inflite2/chat/1", "body", parts…, A)`, `(iv, box) = LOCK(k, zero32, c, plain)`, and `body = b64u(iv ‖ box)`.
+- For each person, the writer too: `Z` = ECDH(their two keys), `salt` = 16 random bytes,
+  `c = ctx("inflite2/chat/1", "wrap", parts…, A, B, b64u(SHA-256(iv ‖ box of the body)))`, `(iv, box) = LOCK(Z, salt, c, k)`, and
+  `wrap = b64u(salt ‖ iv ‖ box)`, 76 bytes.
+
+| `kind` | | `id` | `n` |
+|---|---|---|---|
+| `said` | something said now | the message's | 0, then one more for each edit |
+| `later` | something locked to go at a time to come, and still that once it's gone. An edit of it is a `said` | the message's | 0 |
+| `mark` | an emoji, or an answer | the mark's own | 0 |
+| `join` | a group's list (below) | the message's | the list's own number, the same as inside it |
+
+`plain` is `utf8` of a JSON object, filled out with a field `z` of spaces to 1024, 4096 or 8192 bytes and then to the next whole
+4096. A body is at most 48,000 bytes locked, and a mark 3,000. Whoever opens one drops `z`, leaves alone a field it doesn't know,
+and says it's from a newer InFlite if `v` is over 1.
+
+A reported message goes with its `k`. The service opens the body it has with it, so what it reads is what was sent. `k` opens that
+body only.
+
+### A file
+
+`k` is 32 random bytes, sent inside the message. `c = ctx("inflite2/chat/1", "file", chat, file)`, `(iv, box) = LOCK(k, zero32, c,
+plain)`, and what's kept is `iv ‖ box`. `plain = u32(n) ‖ bytes ‖ zeros`, to the next whole 16384.
+
+### What's kept for oneself
+
+The keys someone trusts (`keys`), each group's list (`list:` and the chat's id) and drafts (`draft:` and the chat's id): a body and
+one wrap, as above, with `parts` = `"kept", "me", name, version` and `A = B`, their own Chat key. It's kept as b64u of the wrap's 76
+bytes ‖ the body's. `version` is the one it will be: one more than the one it's made from.
+
+### The sixty digits
+
+`h = SHA-512(ctx("inflite2/chat-safety/1", the lower key, the higher))`, by the order of their characters. Twelve groups: for each five bytes of `h`
+from the first, that number (big-endian) modulo 100,000, in five digits. Both people see the same. A check is about the key, so it
+still stands when the number for the same key is made another way.
+
+They aren't words because words would be too few. Eight are 80 bits, and whoever could swap both people's keys may choose freely for
+each, so needs only two that meet, about 2^40 tries. Sixty digits need about 2^100.
+
+### Who's in a group
+
+The service says who's in a group, and a device doesn't take its word for it.
+
+1. **Each device holds the list it trusts**: `{ n, all: [{ account, key }] }`, kept as `list:` so that it's the same on all of someone's
+   devices, where the higher `n` wins. It seals to the people in that list, by the keys in it, and to nobody else.
+2. **Every change is a whole new list**, sealed as a `join` to everyone who's in it afterwards by whoever makes the change:
+   `{ v: 1, n, add?, out?, all }`, with `n` one more than before. A new group's is 1. `add` and `out` are for showing what happened; `all` is what
+   counts. The service takes only the next number, so of two changes at once the second is made again.
+3. **A device takes a list** (`takeList`) if it opens, its `n` is higher than the one held, and the key it was sealed with is in the one held. A
+   key in it that was never trusted for that person has to be checked first. A list whose number has been passed changes nothing, so an old "joined" never
+   brings back someone who's been taken out.
+4. **Someone who's just been added** holds none. They start from a list sealed by a person they already chat with, or by themselves on
+   another device. Someone who leaves keeps the number, with nobody in it, and starts from a higher one if they're added again.
+5. **Without a seal a list only gets shorter** (`takeBare`). Someone who deletes their account can't seal anything, so the service says they've
+   left, with the next `n`. In the same way it says someone's key has changed, and the new one goes into a device's list once its
+   person has agreed to it. Nothing unsealed ever adds, and one that isn't the very next number waits for those before it.
+6. **Every message in a group says which list it was sealed for**, inside its body: `list: { n, h }`, with
+   `h` = b64u(SHA-256(`ctx("inflite2/chat-list/1", chat, n, keys…)`)), the keys of everyone in it in the order of their characters. The device that opens it
+   compares both with what it holds at that place in the chat, and looks that whoever wrote it is in that list too (`listAgrees`), as the service can
+   work out `h` as well as anyone. If any of it differs, or there's no `list`, it asks again once for what it may have missed, and if it still differs it
+   sends nothing more and says so. What was locked to go later, and edits, were each sealed at another time, so only their writer is looked for. What
+   came from Gen 1 isn't compared.
+
+`h` is over keys and not accounts, because a friend who comes across from Gen 1 later has another account here and the same key. Until then they're
+`old_` and their Gen 1 id. In a list from before, that's the person who has that id now, if the key is one that was trusted for them.
+
+### What holds
+
+- Only the devices of people in a chat read its messages, files, reactions and drafts.
+- The service can't change a message, move it to another chat, pass it off as someone else's or as another kind, put a mark on another
+  message, or give people different bodies. Nor can anyone else in the group.
+- Someone new can't read what came before, nor someone who's been taken out what comes after, even if the service lists them again.
+- Nor can anything someone locks after they've been taken out be passed off as said since, even if the service passes it on.
+- Nobody can prove to anyone else who wrote something: nothing is signed, and whoever a message was locked to could have made it.
+
+### What doesn't
+
+- **No forward secrecy.** Someone who gets a person's Chat key can open everything that was locked to it. It's the other side of a new
+  device having the whole history. With an earlier key of theirs and the service's help, they could also pass something off as said back then.
+- **The service still knows** who talks to whom, when, roughly how much, who's named or answered, and a group's name and picture.
+- **When** something was said, and in what order, is the service's word. So is when something locked to go later went. With its help someone
+  who's been taken out could still put something among what was said while they were in it, or change what they'd said then.
+- **Whoever writes something**, with a program of their own, may have it say different things to different people, as they could by writing to each apart.
+- **It can keep something back**, show an older edit or an earlier mark to a device that never saw the newer one, or give a device that's new
+  an older copy of what's kept.
+- **In a group**, a service that lies could hide from someone that a person's been taken out. What that someone says before the next message or change
+  reaches them still goes to the person taken out; then their device finds out, stops and says so. And it could hide from everybody that someone left by
+  themselves, or deleted their account, since nobody else's device knows. Taking someone out isn't like that: the device that did it knows.
+
+### What a caller has to check
+
+- **Whose key it is.** `openSaid` says a message was written by whoever has the key `from`, and no more. Use only a key this device trusts for the
+  person it's said to be from, now or before, and never one because it came with the message.
+- **That it may be sealed to.** Each key in a group's list has to be the one trusted for that person now. A device that's behind may hold an earlier one.
+- **That whoever wrote it was in the group then.** `openSaid` opens what anyone locked to you, with a key you trust. `listAgrees` sees to it for what's said; a mark
+  by someone who isn't in the list at its place is left out.
+- **What people are called now.** A list from before a friend came across has their older account in it, and the service takes only the new one: put
+  it right after each list that's taken, before sealing to it. `takeBare` finds them by their key when it's their new account that goes.
+- **That a list is the one the note said**: the note's own number is `n` in the `join`'s `parts`, and it has to be in the list too. `openSaid` sees to both.
+- **That the inside is what it should be.** It was written on someone else's device: read it field by field, and draw it as text.
+
+## Gen 1's Chat
+
+Opened for good, so that nothing said there is lost. It's sealed only to put back what was said here, if everyone goes back. All
+values are standard base64 with padding, JSON is what `JSON.stringify` gives, and accounts are Gen 1's ids.
+
+- **`base`** = HKDF's input key from ECDH(the two people's keys).
+- **Between two people**: `{"v":2,"s":salt,"iv":…,"d":…}`. The key is HKDF(base, 16-byte salt, `utf8("inflight/msg/v1")`, 32), the additional data
+  `utf8("inflight/v2|" ‖ type ‖ "|" ‖ id ‖ "|" ‖ from ‖ "|" ‖ to)`, and `type` one of `msg`, `react`, `wrap`, `via`, `note`, `pins`, `draft`. The older `"v":1` has
+  `inflight/v1|id|from|to`.
+- **In a group**: a body `{"v":2,"iv":…,"d":…}` under 32 random bytes, additional data `inflight/group/v2|type|id|from|group` (`msg` or
+  `react`), and for each person a `wrap` as above, whose plain is `{"k": the key, "h": base64(SHA-256(utf8(body)))}`. **The body has to have the hash `h`**, or
+  anyone in the group could have put another in its place. The older `"v":1` has `inflight/group/v1|id|from|group`, and only it may come without an `h`.
+- **A photo, file or recording**: ciphertext and tag, under the 32-byte `k` and `iv` that are in the message, additional data `inflight/photo/v1|id`
+  or `inflight/voice/v1|id`.
+- **Its sixty digits**: SHA-512 of `utf8(x ‖ "." ‖ y ‖ "|" ‖ x ‖ "." ‖ y)`, the two keys in the order of the people's ids, cut up as above.
