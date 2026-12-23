@@ -13,7 +13,7 @@ export type Me = AnswerOf<'me.get'>;
 const UNSENT = /^(mail\.post$|money\.plan$|draft:)/;
 type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
 /** What tabs tell each other. */
-export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' };
+export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' } | { /** someone's signing out in another tab */ t: 'leaving' };
 export interface StoreDeps {
   db: Db; call: Call; /** a sealed note's words, locked again with the account key in use, for this id */ reseal?(sealed: string, from: string, to: string): Promise<string>;
   /** loads a part of this that isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
@@ -188,16 +188,18 @@ export function store(d: StoreDeps) {
     ready.value = true; return null;
   }
   /** Asks who this is, and writes it down before any tab can sign out: afterwards there would be nobody to wipe it. Gives null when nobody is signed in; keeps going with what's here when it can't be asked. */
-  let checking: Promise<Me | null> | null = null;
+  let checking: Promise<Me | null> | null = null, turn = 0, giveUp = () => {};
+  /** Whoever's asking, or waiting to, stops: someone's signing out, and it's for them to have the lock. */
+  const noMore = () => { turn++; giveUp(); };
   function check(): Promise<Me | null> {
-    return checking ??= d.lock('inflite:who', async () => {
-      const mine = life;
+    const at = turn; return checking ??= d.lock('inflite:who', async () => {
+      if (at !== turn) return me.peek(); const mine = life, over = new Promise<never>((_, no) => { giveUp = () => no(new CallFailed('offline')); });
       // (told of a change of theirs while this was on its way, it may be from before it)
-      try { for (let i = 0; ; i++) { const n = told, who = await d.call('me.get'); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
+      try { for (let i = 0; ; i++) { const n = told, who = await Promise.race([d.call('me.get'), over]); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
       catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && account()) await ended(); return null; }
     }).finally(() => { checking = null; });
   }
-  function forget() { life++; commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
+  function forget() { life++; noMore(); commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
   /** Everything of theirs, off this device. */
   async function wipe() { forget(); await d.lock('inflite:queue', () => d.db.write([], ['items', 'answers', 'queue', 'meta', 'keys'])); }
   /** This account's own things in the `keys` table, by their names. Each is kept under whose it is, so that nobody else can read it. */
@@ -213,7 +215,9 @@ export function store(d: StoreDeps) {
   }
   /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
   async function signedOut() {
-    const who = account() || await d.db.get<string>('meta', 'account'); forget(); await d.lock('inflite:who', wipe); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
+    const who = account() || await d.db.get<string>('meta', 'account'); forget();
+    // (said before the wait as well: a tab that's asking who this is, and gets no answer, has the lock until it hears)
+    d.tabs.post({ t: 'leaving' }); await d.lock('inflite:who', wipe); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
     // (another tab may have been writing as it was told)
     await new Promise<void>((ok) => { later(ok, 300); }); if (!account() && !await d.db.get('meta', 'account')) await wipe();
   }
@@ -235,7 +239,7 @@ export function store(d: StoreDeps) {
     await Promise.all([q.flush(), pull()]); await refresh(() => true);
   }
   d.tabs.hear((m) => {
-    if (m.t === 'queue') void q.show(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
+    if (m.t === 'queue') void q.show(); else if (m.t === 'leaving') noMore(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
     else if (m.t === 'me') { if (!account()) { const mine = life; d.db.get('meta', 'account').then((a) => { if (mine !== life || account() || a !== m.me.account) return; me.value = m.me; void q.show(); }, () => {}); } else if (m.me.account === account()) me.value = m.me; else { forget(); d.out(); } }
     else if (!account()) return;
     else if (m.t === 'done') { q.heard(m); if (m.done?.id) { const { id, item, with: kids = [] } = m.done, was = items.get(id)?.peek() ?? undefined, along = kids.map((k): [string, Now] => [k, { item: null, made: false, was: items.get(k)?.peek() ?? undefined, along: true }]); batch(() => { held(id).value = item; for (const k of kids) held(k).value = null; settled(new Map([[id, { item, made: !was, was, ...item ? {} : { at: now(), inside: kids.length, mine: was?.owner === account() } }], ...along])); }); } void q.show(); }
