@@ -87,6 +87,19 @@ The last command notes that it was practised, once it has gone there, back and t
 
 If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
 
+## Practise bringing people across
+
+The stand-in has people of its own to bring, each a different kind: one with a password, one with a passkey for the older address alone, one made from here, one who’s being deleted, and one who joins once you’ve looked.
+
+```sh
+node tools/practice.mjs accounts --env next        # puts them there
+node tools/older/accounts.mjs next                 # finds them, and prints the command that tells InFlite
+node tools/practice.mjs accounts late --env next   # what happens there afterwards, a step at a time
+node tools/older/accounts.mjs list                 # what to try with each, as a list to tick
+```
+
+`accounts.mjs` reads ids and nothing else, and changes nothing itself. Whoever has joined staging with one of their names is left as they are.
+
 ## Go back
 
 Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses. By hand:

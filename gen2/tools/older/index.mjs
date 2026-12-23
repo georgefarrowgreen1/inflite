@@ -19,8 +19,10 @@
 //                  their `id` changes when someone joins staging as them. Anyone else has nothing, and their id for `who`
 //   people()       everyone      now()   the time      wrong(way)   whether to go wrong in this way of its own, this time
 //   note(text)     says something to whoever's practising, and to a test
-//   sign(one)      signs in as one of the three, and gives their cookie: the one they have, if they're signed in already
+//   sign(one)      signs a browser in as one of them, and gives their cookie: the one browsers there have already, if any do
 // A request has the store to itself: what it changes is kept once it's answered, and not at all if it's refused or it breaks.
+
+import * as accounts from './accounts-stand.mjs'; import { there, three, token } from './accounts-stand.mjs';
 
 /** How 1.0 can go wrong whatever's asked of it, in words that follow "it". */
 export const WAYS = { 401: 'says nobody’s signed in', 409: 'says it’s been changed somewhere else', 429: 'asks for a minute', 503: 'stops answering', half: 'gives half an answer', lost: 'does as it’s asked, and its answer never arrives' };
@@ -58,52 +60,29 @@ function draft(store) {
 }
 
 /* ---- who's there ---- */
-const TRIO = ['maya', 'tom', 'ada'], BRIDGE = '/api/account/gen2/', OWNERS = ['x-inflite-owner', 'x-inflite-files-owner', 'x-inflite-workspace-owner'];
-const invented = (who) => ({ id: `${String(TRIO.indexOf(who) + 1).repeat(8)}-0000-4000-8000-000000000000`, who, name: who[0].toUpperCase() + who.slice(1), handle: who, email: `${who}@home.example`, made: false, pub: null, joined: false, authAt: 0, cookie: null, bearer: null });
-const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replace('=', '');
+const BRIDGE = '/api/account/gen2/', OWNERS = ['x-inflite-owner', 'x-inflite-files-owner', 'x-inflite-workspace-owner'];
 
 /** `areas`: { diary: the module }. `key`: what InFlite 2 must hold to ask about accounts, as 1.0 has it. */
-export function older(areas, { store = memory(), now = Date.now, key } = {}) {
-  let last = Promise.resolve(); const turn = (f) => { const mine = last.then(f); last = mine.catch(() => {}); return mine; };
-  const everyone = (s = store) => s.get('people') ?? TRIO.map(invented), out = ({ cookie: _, bearer: __, ...p }) => p;
+export function older(parts, { store = memory(), now = Date.now, key } = {}) {
+  // (who's there is a part like any, and always is one: every other's things are somebody's)
+  const areas = { accounts, ...parts }; let last = Promise.resolve(); const turn = (f) => { const mine = last.then(f); last = mine.catch(() => {}); return mine; };
+  const everyone = (s = store) => s.get('people') ?? three(), out = ({ cookie: _, bearer: __, browser: ___, ...p }) => p;
   const note = (text) => { const all = store.get('noted') ?? {}; if (all[text] || Object.keys(all).length < 40) store.put('noted', { ...all, [text]: (all[text] ?? 0) + 1 }); };
   /** Whether it's to go wrong now, this way. Counted here, so an area asks once each time it could. */
   const wrong = (area, way) => { const t = store.get(`told/${area}`); if (t?.as !== String(way)) return false; store.put(`told/${area}`, { ...t, seen: t.seen + 1 }); return t.seen >= t.after && (t.times === null || t.seen < t.after + t.times); };
   // (a cookie it never gave is nobody's, and is neither kept nor said: a browser may bring its real one to staging)
   const who = (r) => {
     const cookie = /(?:^|;\s*)(?:__Secure-)?account=([\w-]+)/.exec(r.headers.get('cookie') ?? '')?.[1], bearer = /^Bearer ([\w-]+)$/.exec(r.headers.get('authorization') ?? '')?.[1];
-    const p = everyone().find((x) => cookie ? x.cookie === cookie : bearer && x.bearer === bearer); return p && OWNERS.every((h) => (r.headers.get(h) ?? p.id) === p.id) ? out(p) : null;
+    const p = everyone().find((x) => !x.deleting && (cookie ? x.cookie === cookie || x.browser === cookie : bearer && x.bearer === bearer)); return p && OWNERS.every((h) => (r.headers.get(h) ?? p.id) === p.id) ? out(p) : null;
   };
   const state = (area, s) => { const at = `in/${area}/`; return {
     get: (k) => s.get(at + k), put: (k, v) => s.put(at + k, v), delete: (k) => s.delete(at + k), list: (from = '') => s.list(at + from).map(([k, v]) => [k.slice(at.length), v]),
-    who, people: () => everyone(s).map(out), now, wrong: (way) => wrong(area, way), note, sign: (one) => everyone(s).find((p) => p.who === one)?.cookie ?? sign(s, one).cookie,
+    who, people: () => everyone(s).map(out), now, wrong: (way) => wrong(area, way), note, sign: (one) => browser(s, one),
+    ...(area === 'accounts' ? { all: () => everyone(s), keep: (all) => s.put('people', all) } : {}),
   }; };
-  /** (it's anyone's own two keys that change: whoever was signed in there as them isn't any more) */
-  const sign = (s, one) => { const r = { cookie: token(), bearer: token() }; if (!TRIO.includes(one)) throw new Error(`Nobody there is called ${one}`); s.put('people', everyone(s).map((x) => x.who === one ? { ...x, ...r } : x)); return { id: everyone(s).find((x) => x.who === one).id, ...r }; };
-
-  /** InFlite 2's own way in (1.0's functions/_gen2.js), as far as staging needs it: people who join there have an account here. */
-  function accounts(path, b, s) {
-    const all = everyone(s), a = all.find((p) => p.id === b.id), keep = (list = all) => s.put('people', list), free = (name) => all.find((p) => !p.joined && p.who === name.trim().split(/\s+/)[0].toLowerCase()), passkeys = [];
-    const gone = () => json({ error: 'That account isn’t here any more.', field: 'account' }, 404);
-    switch (path) {
-      case 'create': {
-        if (a) return a.made && JSON.stringify(a.pub) === JSON.stringify(b.pub) ? json({ id: a.id, handle: a.handle }) : json({ error: 'That account already exists.', field: 'account' }, 409);
-        const as = free(b.name), base = b.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 15), taken = (h) => all.some((p) => p.handle === h); let n = 1000, handle = as?.handle ?? base; if (!as && (base.length < 3 || taken(base))) do handle = `member_${n++}`; while (taken(handle));
-        const p = { ...as ?? { who: b.id, handle, authAt: 0, cookie: null, bearer: null }, id: b.id, name: b.name, email: null, made: true, pub: b.pub, joined: true }; keep(as ? all.map((x) => x === as ? p : x) : [...all, p]); return json({ id: p.id, handle }, 201);
-      }
-      case 'session': {
-        if (!a) return gone(); if (b.had) { if (b.had !== a.bearer) return json({ ended: true, passkeys }); if (b.proved) { a.authAt = now(); keep(); } return json({ same: true, passkeys }); }
-        Object.assign(a, { cookie: token(), bearer: token(), authAt: b.proved ? now() : 0 }); keep(); return json({ cookie: a.cookie, bearer: a.bearer, passkeys });
-      }
-      // (someone who's nobody yet, and is called Maya from now on, has her things from now on)
-      case 'rename': { if (!a) return gone(); const as = a.who === a.id && free(b.name); if (as) { Object.assign(as, { ...a, who: as.who, handle: as.handle, name: b.name }); keep(all.filter((p) => p !== a)); } else { a.name = b.name; keep(); } return json({ ok: true, name: b.name }); }
-      case 'alive': return json({ alive: b.ids.filter((id) => all.some((p) => p.id === id)), deleting: [], gone: b.ids.filter((id) => !all.some((p) => p.id === id)) });
-      case 'end': if (a) { a.cookie = a.bearer = null; keep(); } return json({ ok: true });
-      case 'remove': if (!a?.made) return json({ removed: false }); keep(all.flatMap((p) => p !== a ? [p] : TRIO.includes(p.who) ? [invented(p.who)] : [])); return json({ removed: true });
-      default: return null;
-    }
-  }
-  const adopt = (r) => { const p = who(r); return json(p ? { signedIn: true, id: p.id, name: p.name, handle: p.handle, email: p.email, authAt: p.authAt, pub: p.pub, made: p.made, password: !p.made, salt: null, vault: null, passkeys: [] } : { signedIn: false }); };
+  /** (InFlite 2's sign-in there and a browser's own are two, as they are in the first InFlite: neither puts the other out) */
+  const change = (s, one, r) => { const p = everyone(s).find((x) => x.who === one); if (!p) throw new Error(`Nobody there is called ${one}`); s.put('people', everyone(s).map((x) => x.who === one ? { ...x, ...r } : x)); return p; };
+  const sign = (s, one) => { const r = { cookie: token(), bearer: token() }; return { id: change(s, one, r).id, ...r }; }, browser = (s, one) => { const had = everyone(s).find((p) => p.who === one)?.browser, r = { browser: had ?? token() }; if (!had) change(s, one, r); return r.browser; };
 
   async function answer(request) {
     const { pathname: path, href } = new URL(request.url), { method, headers } = request, body = method === 'GET' || method === 'HEAD' ? undefined : await request.arrayBuffer(), again = () => new Request(href, { method, headers, body });
@@ -114,24 +93,22 @@ export function older(areas, { store = memory(), now = Date.now, key } = {}) {
       if (as && as !== 'half' && as !== 'lost') return REFUSES[as](); s.keep(); if (as === 'lost') return REFUSES.lost(); if (!as || !r.body) return r;
       const all = await r.arrayBuffer(), kept = new Headers(r.headers); kept.delete('content-length'); return new Response(all.slice(0, all.byteLength >> 1), { status: r.status, headers: kept });
     }
-    if (path.startsWith(BRIDGE) && method === 'POST') {
-      const s = draft(store), what = path.slice(BRIDGE.length); let r; try { r = what === 'adopt' ? adopt(request) : accounts(what, await again().json(), s); } catch { return json({ error: 'That isn’t something this can read.' }, 400); }
-      if (r) { s.keep(); return r; }
-    }
     // (as if it were down, never "not found": nobody should take it for word that something has gone)
     note(`Nothing here answers ${method} ${path.replace(/[\w-]*\d[\w-]{7,}/g, '…').slice(0, 120)}`); return REFUSES[503]();
   }
 
-  /** What the practice command asks: { area, do: 'fill' | 'late' | 'stop' | 'back', as?, after?, times? }. */
+  /** What the practice command asks: { area, do: 'fill' | 'late' | 'stop' | 'back', as?, after?, times? }. And 'look', which changes nothing and says whose accounts there are, by id (accounts.mjs). */
   async function order({ area: named, do: what, as = '503', after = 3, times = null }) {
     const name = WITH[named] ?? named, area = Object.hasOwn(areas, name) ? areas[name] : null; if (!area) throw new Cannot(`It hasn’t got a part for ${named}.`);
-    const s = draft(store), mine = state(name, s), had = store.get(`first/${name}`); let words; if (what !== 'fill' && !had) throw new Cannot(`There’s nothing of ${named} in it yet. Fill it first.`);
+    const s = draft(store), mine = state(name, s), had = store.get(`first/${name}`); let words; if (what !== 'fill' && what !== 'look' && !had) throw new Cannot(`There’s nothing of ${named} in it yet. Fill it first.`);
+    // (only looked at: nothing's changed, whether or not it's been filled)
+    const people = Object.fromEntries(['maya', 'tom', 'ada'].map((w) => [w, !!everyone().find((p) => p.who === w)?.joined])); if (what === 'look') return { area: named, did: what, words: null, holds: await area.holds?.(mine) ?? null, first: had?.holds ?? null, people, noted: store.get('noted') ?? {}, ids: there(everyone()) };
     if (what === 'fill') { for (const [k] of mine.list()) mine.delete(k); words = await area.seed(mine); s.delete(`told/${name}`); }
     else if (what === 'late') words = await area.later(mine);
     else if (what === 'stop') { const how = { ...area.ways, ...WAYS }; if (!Object.hasOwn(how, as)) throw new Cannot(`It can’t go wrong that way. It can: ${Object.keys(how).join(', ')}.`); s.put(`told/${name}`, { as: String(as), after, times, seen: 0 }); words = how[as]; }
     else if (what === 'back') s.delete(`told/${name}`); else throw new Cannot('It can be filled, changed later, stopped, or put back.');
     const holds = await area.holds?.(mine) ?? null, first = what === 'fill' ? holds : had.holds; if (what === 'fill') s.put(`first/${name}`, { holds }); const noted = store.get('noted') ?? {}; s.delete('noted'); s.keep();
-    return { area: named, did: what, words: typeof words === 'string' ? words : null, holds, first, people: Object.fromEntries(everyone().filter((p) => TRIO.includes(p.who)).map((p) => [p.who, p.joined])), noted };
+    return { area: named, did: what, words: typeof words === 'string' ? words : null, holds, first, people, noted };
   }
   return {
     fetch: (at, init) => turn(() => answer(new Request(at, init))), order: (o) => turn(() => order(o)), noted: () => store.get('noted') ?? {},

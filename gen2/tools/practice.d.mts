@@ -6,5 +6,6 @@ export const RUN: [string, string[]][]; export function run(): string; export fu
 export interface Tools { run?: Run; say?: (line: string) => void; made?: string }
 export function asked(args: string[], known: string[]): Asked;
 export function words(site: Site, said: Said & { made?: string }, order: Order, made?: string): string;
+export function told(order: Order, o?: Tools & { tries?: number; every?: number }): Promise<(Said & { made: string }) | null>;
 export function practise(site: Site, order: Order, o?: Tools & { tries?: number; every?: number }): Promise<boolean>;
 export function send(site: Site, o?: Tools & { go?: boolean }): Promise<boolean>;

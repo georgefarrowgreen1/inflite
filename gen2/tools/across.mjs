@@ -15,7 +15,7 @@ export const askOf = (site, run) => async (service, sql, db = site.services[serv
   const r = await run(site, service, ['d1', 'execute', db, '--remote', '--json', '--command', sql]); return r.ok ? jsonIn(r.out)?.[0]?.results ?? null : /no such table/i.test(r.out + r.err) ? [] : null;
 };
 /** The first InFlite's own accounts: ids alone. Those made there for someone who joined here aren't among them. */
-const THEIRS = "SELECT id FROM pg_users WHERE delete_at IS NULL AND email NOT LIKE '%@gen2.invalid'";
+export const THEIRS = "SELECT id FROM pg_users WHERE delete_at IS NULL AND email NOT LIKE '%@gen2.invalid'";
 /** Those found there who aren't here. waits: still to be brought. went: they were here and chose to go, so aren't to be brought back, and whether their account there goes on is theirs to say. */
 const FOUND = "SELECT f.gen1, f.done IS NULL AS waits, f.done IS NOT NULL AND f.why = 'left' AS went FROM found f WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.gen1 = f.gen1)";
 /** Whose passkeys work at a site. */
