@@ -37,6 +37,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `coming-in.ts`, `invited.tsx` | An invitation, kept until it’s used, for someone new, someone here already, and someone from the older InFlite; and what a sign-in there means for whoever’s here (`foundThere`, `olderSite`, `useBack`). |
 | `faces.ts` | `faceOf(account)`: the address of someone's photo, for `src` beside their name, or undefined for their initial. The shell keeps the list. |
 | `kept-files.ts` | `srcOf(item)`: where a file is shown from. `bytesOf(item, signal)`: the file itself, to send on. Each from this device when it's kept here. |
+| `notifications.tsx`, `notified.ts` | The Notifications page: `<Notifications />`, and its words, without a browser. A kind that can be turned off is a line in `KINDS`. It’s the only page with quiet hours or a switch for a kind. |
 | `reaching.tsx`, `setup.tsx` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. |
 | `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |

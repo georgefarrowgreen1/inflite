@@ -6,7 +6,7 @@ import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { useNow } from '../../parts/now.ts';
 import { PlacePick, TickRow } from '../../parts/pick.tsx';
 import { NeedsConnection } from '../../parts/state.tsx';
-import { Morning, ThisDevice, changeYou, useNotifying } from '../../parts/you.tsx';
+import { changeYou } from '../../parts/you.tsx';
 import { dateName, dayAt, timeAt } from '../../parts/words.ts';
 
 const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return []; } };
@@ -31,7 +31,4 @@ export function Look() {
     <Trouble of={theme.error ?? pins.error} /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }
 
-export function Notifications() {
-  const notifying = useNotifying();
-  return <Stack><ThisDevice of={notifying} /><Morning notifying={notifying} /><Text tone="mut" size={2}>You’re told about reminders you’ve set, mail that’s worth it, a time that’s been settled, a ride a rule has moved, and anything to do with who can get in. Nothing else.</Text></Stack>;
-}
+export { Notifications } from '../../parts/notifications.tsx';
