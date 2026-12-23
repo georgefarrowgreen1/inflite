@@ -1,7 +1,7 @@
 // Writes the API's documentation from the contract: node tools/docs.mjs, or --check to see that what's written is what the contract says now.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
-import { errors, routes, scopes } from '@inflite/contract'; import { built, openapi, schema } from '../services/web/src/openapi.ts';
-const root = resolve(import.meta.dirname, '..'), ORIGIN = 'https://2.inflite.ai', HEAD = '<!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->';
+import { errors, routes, scopes, statusRoutes } from '@inflite/contract'; import { built, openapi, schema } from '../services/web/src/openapi.ts';
+const root = resolve(import.meta.dirname, '..'), ORIGIN = 'https://2.inflite.ai', STATUS = 'https://status2.inflite.ai', HEAD = '<!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->';
 
 /** A JSON Schema said as briefly as a type is. */
 export function brief(s) {
@@ -20,7 +20,7 @@ export function brief(s) {
 }
 const told = (shape, io) => `\`${brief(schema(shape, io))}\``;
 const WHO = { public: 'anyone', member: 'signed in', fresh: 'signed in, confirmed with a passkey in the last ten minutes', owner: 'InFlite’s owner', internal: 'services only' };
-const PARTS = { identity: 'Accounts, keys and permissions', core: 'The day, items, people, the library, spaces, rules and plans', mail: 'Mail', live: 'Live notes, connections, notifications and webhooks', routes: 'Routes', web: 'The front door itself' };
+const PARTS = { identity: 'Accounts, keys and permissions', core: 'The day, items, people, the library, spaces, rules and plans', mail: 'Mail', chat: 'Chat', live: 'Live notes, connections, notifications and webhooks', routes: 'Routes', web: 'The front door itself' };
 
 /** Both files, as { 'docs/api.md': text }. */
 export function docs() {
@@ -40,6 +40,9 @@ export function docs() {
   for (const [part, title] of Object.entries(PARTS)) { const own = all.filter(([, r]) => r.service === part && r.access !== 'internal' && r.path.startsWith('/v2/')); if (own.length) out.push(`## ${title}`, '', ...own.flatMap(([n, r]) => said(n, r))); }
   const inside = all.filter(([, r]) => r.access === 'internal' || !r.path.startsWith('/v2/'));
   out.push('## Between the services', '', 'Never served by the front door: only services bound to each other can call these.', '', '| Name | Service | What it does |', '| --- | --- | --- |', ...inside.map(([n, r]) => `| \`${n}\` | ${r.service} | ${r.summary} |`), '');
+  // (at an address of its own, so that it answers when InFlite doesn't: nothing here is served by the front door)
+  out.push('## The status page', '', `At ${STATUS}. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.`, '', '| Asked | What it does | Answer |', '| --- | --- | --- |',
+    ...Object.values(statusRoutes).map((r) => `| ${r.method} ${r.path} | ${r.summary}${r.access === 'owner' ? '. Its owner only' : ''} | ${r.raw === 'out' ? 'bytes' : told(r.output, 'output').replaceAll('|', '\\|')} |`), '');
   const api = openapi(ORIGIN);
   out.push('## Shapes', '', ...Object.entries(api.components.schemas).filter(([n]) => !n.endsWith('Sent') && n !== 'ErrorBody').sort(([a], [b]) => a < b ? -1 : 1).flatMap(([n, s]) => [`- **${n}**${s.description ? ` (${s.description})` : ''}: \`${brief(s)}\``]), '');
   return { 'docs/api.md': out.join('\n'), 'docs/openapi.json': JSON.stringify(api, null, 1) + '\n' };

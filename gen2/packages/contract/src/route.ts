@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import type { Scope } from './actor.ts';
-/** `web` is the front door itself: the routes it answers alone. */
-export type Service = 'identity' | 'core' | 'mail' | 'live' | 'routes' | 'web';
+/** `web` is the front door itself: the routes it answers alone. `status` has an address of its own, and a table of its own for it (./status.ts). */
+export type Service = 'identity' | 'core' | 'mail' | 'live' | 'routes' | 'web' | 'chat' | 'status';
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 /** public: anyone. member: signed in (a guest too unless `guests` is false). fresh: confirmed in the last ten minutes. owner: InFlite's owner. internal: another service; the front door never serves it. */
 export type Gate = 'public' | 'member' | 'fresh' | 'owner' | 'internal';

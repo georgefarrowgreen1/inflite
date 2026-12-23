@@ -1,0 +1,39 @@
+// The status page, at an address of its own, so that it answers when nothing else does. It may ask nothing of InFlite's but what anyone could.
+// An ordinary release never sends it: it's sent by itself, so that what says something's broken doesn't change at the moment it breaks.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-status",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // InFlite's own address is fetched as the internet sees it, never as something inside this account
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // (no line for each request: it would hold who asked for what)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "workers_dev": false, "preview_urls": false,
+  "routes": [{ "pattern": "status2.inflite.ai", "custom_domain": true }],
+  // (its stylesheet, script and icons are made into ./public first)
+  "build": { "command": "node ../../tools/build-status.mjs" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-status", "migrations_dir": "migrations" }],
+  "send_email": [{ "name": "EMAIL" }],
+  // the most requests a minute from one address, counted where Cloudflare serves them
+  "ratelimits": [{ "name": "RATE", "namespace_id": "4210", "simple": { "limit": 60, "period": 60 } }],
+  // WATCHES: the InFlite it looks at. OWN: its own address. ORIGINS: where the owner's passkey may be used from, with commas between. RP_ID: whose passkeys they are.
+  "vars": { "WATCHES": "https://2.inflite.ai", "OWN": "https://status2.inflite.ai", "ORIGINS": "https://status2.inflite.ai", "RP_ID": "inflite.ai", "FROM": "status@me.inflite.ai" },
+  // KEEP_KEY locks browsers' notification addresses at rest: never change it. OWNER_EMAIL is who's told.
+  "secrets": { "required": ["KEEP_KEY", "OWNER_EMAIL"] },
+  "triggers": { "crons": ["* * * * *"] },
+
+  // (its address sits under staging's own, since a page may only use passkeys of its own address or one above it)
+  "env": { "next": {
+    "name": "inflite2-next-status", "workers_dev": false, "preview_urls": false,
+    "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+    "routes": [{ "pattern": "status.2-next.inflite.ai", "custom_domain": true }],
+    "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-status", "migrations_dir": "migrations" }],
+    "send_email": [{ "name": "EMAIL" }],
+    "ratelimits": [{ "name": "RATE", "namespace_id": "4310", "simple": { "limit": 60, "period": 60 } }],
+    "vars": { "WATCHES": "https://2-next.inflite.ai", "OWN": "https://status.2-next.inflite.ai", "ORIGINS": "https://status.2-next.inflite.ai", "RP_ID": "2-next.inflite.ai", "FROM": "status@me-next.inflite.ai" },
+    "secrets": { "required": ["KEEP_KEY", "OWNER_EMAIL"] },
+    "triggers": { "crons": ["* * * * *"] }
+  } }
+}

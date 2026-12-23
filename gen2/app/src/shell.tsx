@@ -1,9 +1,10 @@
 // What's round every screen: the frame, the open item beside its list, and the few things worth saying wherever you are.
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
-import { kept, me, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { follow, held, home } from './chat/home.ts';
+import { call, kept, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
@@ -15,16 +16,22 @@ import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roo
 type Screen = ComponentType<ScreenProps>;
 const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
+  'chat-gen1': () => import('./screens/chat-gen1.tsx'), 'ask-link': () => import('./screens/ask-link.tsx'),
   library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
   settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
+follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
+/** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
+const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 async function fetchScreen(name: ScreenName) {
   if (here.has(name)) return;
   try { here.set(name, (await screens[name]()).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
 }
+// (a chat's comes after those, whenever it's known which it is, and the other if that changes)
+const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note', 'chat'] as ScreenName[]) await fetchScreen(n); await (await import('./notices.ts')).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
+export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) await fetchScreen(n); quiet.value = true; await (await import('./notices.ts')).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
@@ -43,10 +50,12 @@ function Broken({ title, what, onAgain }: { title?: string; what: string; onAgai
   return <Instead title={title}><Empty title="This screen stopped working" action={<Line><Button onClick={onAgain}>Open it again</Button>{Report && <Button kind="plain" onClick={() => set(true)}>Report it</Button>}<WayOut /></Line>}>Nothing you’ve saved is lost.</Empty>{Report && open && <Safe of="report" or={<Text live>The report couldn’t be opened.</Text>}><Report of={{ kind: 'problem', broke: what }} onClose={() => set(false)} /></Safe>}</Instead>;
 }
 function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
-  arrived.value; const Inner = here.get(of.screen), lost = missing.value.has(of.screen); useEffect(() => { void fetchScreen(of.screen); }, [of.screen]);
-  if (Inner) return <Safe of={`${of.screen} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
+  arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by), fetchIt = () => { if (by) void fetchScreen(by); }; useEffect(fetchIt, [by]);
+  // (a browser may remember for as long as a page is open that a file didn't come, and after an update it may be gone: opening the page afresh is what's left. Not while there's something in hand)
+  const again = () => { if (by) void fetchScreen(by).then(() => { if (!here.has(by) && online.value && !held.value) void written().then(() => location.reload()); }); };
+  if (Inner) return <Safe of={`${by} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
   if (Inner === null) return <Show of={{ ...of, screen: 'not-found' }} pane={pane} />;
-  if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={() => { void fetchScreen(of.screen); }}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
+  if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={again}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
   return pane ? <Waiting /> : <Instead title={of.title}><Waiting lines={4} /></Instead>;
 }
 

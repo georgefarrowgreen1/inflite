@@ -20,7 +20,7 @@ test('an address is the same with dots, dashes, capitals or something after a pl
   assert.equal((await inbox(w, w.tom)).threads.length, 3);
   for (const to of ['nobody@me.inflite.ai', 'ada@elsewhere.example', 'ada', '+x@me.inflite.ai']) assert.equal(await w.deliver(eml(), to), 'This address doesn’t exist.');
   const near = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name: 'tom-reed' } }); assert.ok(!near.ok && near.error.code === 'cannot');
-  for (const name of ['admin', 'post-master', 'support1', 'inflite.team']) { const r = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name } }); assert.ok(!r.ok, name); }
+  for (const name of ['admin', 'status', 'post-master', 'support1', 'inflite.team']) { const r = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name } }); assert.ok(!r.ok, name); }
 });
 test('the same message twice is kept once, and one that only borrows its id is kept as its own', async () => {
   const w = await start(), one = eml({ 'Message-ID': '<same@lane.example>', Subject: 'Once' }); await w.deliver(one, 'ada@me.inflite.ai'); await w.deliver(one, 'ada@me.inflite.ai'); assert.equal((await inbox(w)).threads.length, 1);

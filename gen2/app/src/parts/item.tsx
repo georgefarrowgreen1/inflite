@@ -11,8 +11,8 @@ import { slotName } from './days.ts';
 import { useNow } from './now.ts';
 import { timeAt } from './words.ts';
 
-/** Whether this address is what's beside its list: the open item, or what's shown there while nothing's open. Follows it. */
-export const isOpen = (href: string) => { const w = at.value; return w.pane ? w.path === href : besideNow() === href; };
+/** Whether this address is what's beside its list: the open item, what an open page is about, or what's shown there while nothing's open. Follows it. */
+export const isOpen = (href: string) => { const w = at.value; return w.pane ? w.path === href || w.inside === href : besideNow() === href; };
 /** For the screen at /item/…: a note, a trip or a person opened there goes on to its own screen. True while it's going. */
 export function useOwnScreen(item: Item | null | undefined): boolean { const to = item ? hrefOf(item) : '', moves = !!to && !to.startsWith('/item/') && !to.startsWith('/file/') && at.value.path.startsWith('/item/'); useEffect(() => { if (moves) go(to, { replace: true }); }, [moves, to]); return moves; }
 const isItem = (x: Item | Brief): x is Item => 'data' in x;

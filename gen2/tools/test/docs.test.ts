@@ -12,7 +12,7 @@ test('nothing a schema needs is missing from it', () => {
   };
   look(JSON.parse(docs()['docs/openapi.json']!), 'openapi');
 });
-test('what’s for the front door alone isn’t described to anyone else', () => { const all = docs(); for (const [name, text] of Object.entries(all)) assert.doesNotMatch(text, /for the front door only/, name); assert.doesNotMatch(all['docs/api.md']!, /\b(?:post|enter)\??: \{/); });
+test('what’s for the front door alone isn’t described to anyone else', () => { const all = docs(); for (const [name, text] of Object.entries(all)) assert.doesNotMatch(text, /for the front door only/, name); assert.doesNotMatch(all['docs/api.md']!, /\b(?:(?:post|enter)\??: \{|pal\?: string)/); });
 test('what isn’t built yet isn’t described', () => {
   const api = JSON.parse(docs()['docs/openapi.json']!) as { paths: Record<string, Record<string, { operationId: string; parameters: { name?: string }[]; requestBody?: unknown }>> }, all = Object.values(api.paths).flatMap((p) => Object.values(p)), yet = Object.entries(routes as Record<string, RouteSpec>).filter(([, r]) => r.soon);
   for (const [n, r] of yet) { const o = all.find((x) => x.operationId === n)!, said = JSON.stringify([o.parameters, o.requestBody]); for (const k of r.soon!) { assert.ok(!said.includes(`"${k}"`), `${n} ${k}`); assert.ok(k in ((r.query ?? r.body) as unknown as { shape: object }).shape, `${n} has no ${k}`); } }
@@ -24,4 +24,7 @@ test('every route is documented once, and the services’ own are only named', (
     const open = r.access !== ('internal' as string) && r.path.startsWith('/v2/');
     assert.equal(ids.includes(name), open, name); assert.equal(md!.includes(`### ${r.method} ${r.path}\n`), open, name); assert.ok(md!.includes(`\`${name}\``), name);
   }
+});
+test('the status page’s own table is there, apart from what the front door serves', () => {
+  const api = docs()['docs/api.md']!, at = api.indexOf('## The status page'); assert.ok(at > 0); assert.match(api.slice(at), /\| GET \/now\.json \|/); assert.match(api.slice(at), /\| POST \/owner\/incidents \|.*Its owner only/); assert.doesNotMatch(docs()['docs/openapi.json']!, /"\/now\.json|"\/owner\//);
 });

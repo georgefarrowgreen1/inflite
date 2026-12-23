@@ -9,6 +9,7 @@
 import { MoveId, Refused, SignedOut, TryLater, type Actor, type Api, type AnswerOf, type Connector, type Touched } from '@inflite/contract';
 import { iso, notYet, type Handlers } from '@inflite/server';
 import type { Row } from './connections.ts';
+import { chat } from './moves/chat.ts';
 import { diary } from './moves/diary.ts';
 import { files } from './moves/files.ts';
 import { mail } from './moves/mail.ts';
@@ -56,7 +57,7 @@ export interface Mover {
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
   /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs }>>;
 }
-export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail };
+export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail, chat };
 /** An area this version knows how to move. (One whose steps aren't built yet, or whose connectors can't do it, is as good as one it has never heard of.) */
 export const moverOf = (d: Pick<Deps, 'older'>, area: string): Mover | undefined => { const m = Object.hasOwn(movers, area) ? movers[area as MoveId] : undefined; return m && m.go !== notYet && (m !== diary || d.older) ? m : undefined; };
 
@@ -64,7 +65,8 @@ export const moverOf = (d: Pick<Deps, 'older'>, area: string): Mover | undefined
 export function allows(env: Pick<Env, 'MOVES'>, area: MoveId): 'owner' | 'ask' | 'all' | null {
   for (const one of (env.MOVES ?? '').split(',')) { const [a, who] = one.trim().split(':'); if (a === area) return who === 'owner' || who === 'ask' || who === 'all' ? who : null; } return null;
 }
-export const mayMove = (env: Pick<Env, 'MOVES'>, area: MoveId, actor: Pick<Actor, 'role'>) => { const who = allows(env, area); return who !== null && actor.role !== 'guest' && (who !== 'owner' || actor.role === 'owner'); };
+/** (a guest has chats and nothing else to move) */
+export const mayMove = (env: Pick<Env, 'MOVES'>, area: MoveId, actor: Pick<Actor, 'role'>) => { const who = allows(env, area); return who !== null && (who !== 'owner' || actor.role === 'owner') && (area === 'chat' || actor.role !== 'guest'); };
 
 /* ---- the rows ---- */
 const LOOK = 20e3, STEPS = 500, DAY = 864e5, SCREEN = '/settings/moved';
@@ -119,7 +121,7 @@ async function listed(env: Env, d: Deps, actor: Actor): Promise<Move[]> {
 }
 
 /* ---- in the account's object ---- */
-export interface Asked { quiet?: true; without?: boolean; step?: 'copy' | 'switch' | 'again' | 'spare' }
+export interface Asked { quiet?: true; without?: boolean; step?: 'copy' | 'switch' | 'again' | 'spare'; anyway?: true }
 const nextKey = (r: Pick<MoveRow, 'area' | 'part'>) => `next:${r.area}:${r.part}`, failKey = (r: Pick<MoveRow, 'area' | 'part'>) => `fails:${r.area}:${r.part}`;
 /** Something has been asked for, or has changed: every part of an area is looked at again now. */
 export function stir(h: Hands, area: string, parts: readonly { id: string }[]) { for (const p of parts) { h.remember(nextKey({ area, part: p.id }), null); h.remember(failKey({ area, part: p.id }), null); } h.ring(`move:${area}`, h.d.now()); }

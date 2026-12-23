@@ -16,7 +16,7 @@ const PRETEND: Record<string, string> = {
   'screens/leaving.tsx': `export default made('leaving') && (() => <Title title="Your account will be deleted on 5 January" />);`,
   'parts/report.tsx': `export default made('report') && (({ of, onClose }) => { if (made('bad')) throw new Error('and so did this'); return <Sheet title="Report" onClose={onClose}><Text>{JSON.stringify(of)}</Text></Sheet>; });`,
   'parts/older.tsx': `export default made('older') && (({ onDone, onClose }) => <Sheet title="The older one" onClose={onClose} footer={<Button onClick={onDone}>I’ve signed in</Button>}><Text>Once</Text></Sheet>);`,
-  'screens/settings/moved.tsx': `export const Moved = made('settings') && (() => <Text>Blocks</Text>), useMoved = (on) => on && made('settings') ? 'Ready to move' : null;`,
+  'screens/settings/moved.tsx': `export const Moved = made('settings') && (() => <Text>Blocks</Text>), useMoved = (on) => on && made('settings') && !made('nothing-to-move') ? 'Ready to move' : null;`,
   'screens/settings/storage.tsx': `export const Storage = made('settings') && (() => <Text>Room</Text>), useStorage = (on) => on && made('settings') ? undefined : null;`,
   'screens/settings/running.tsx': `export const Running = made('settings') && (() => <Text>Parts</Text>), useRunning = (on) => on && made('settings') ? 'Everything’s working' : null;`,
 };
@@ -58,7 +58,10 @@ test('once it’s made it’s there, and in Settings only for who it’s for', {
   const made = ['bin', 'settings', 'report'], p = await at('/trash', { made, who: { role: 'owner' } }); await heading(p, 'The Bin'); assert.equal(new URL(p.url()).pathname, '/bin'); assert.equal(await p.locator('.i-side [aria-current]').textContent(), 'Library');
   await p.evaluate(() => ground.go('/settings/running')); await p.getByText('Parts', { exact: true }).waitFor(); const all = await rows(p); for (const row of ['Bin', 'Storage', 'How InFlite is running', 'From the older InFlite', 'Report a problem']) assert.ok(all.includes(row), row); assert.deepEqual((await lookAt(p, 'wide', 'settings', out)).wrong, []);
   await p.getByRole('button', { name: 'Report a problem' }).click(); await p.getByRole('dialog').getByText('{"kind":"problem"}').waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').waitFor({ state: 'detached' });
-  const guest = await at('/settings/moved', { made, who: { role: 'guest' } }); await guest.getByText('That setting isn’t here').waitFor(); const theirs = await rows(guest); assert.ok(theirs.includes('Storage')); for (const row of ['How InFlite is running', 'From the older InFlite']) assert.ok(!theirs.includes(row), row); await guest.evaluate(() => ground.go('/settings/running')); await guest.getByText('That setting isn’t here').waitFor(); assert.deepEqual([...p.errors, ...guest.errors], []);
+  // (a guest has chats to bring across too, and a row for it only when there's something to say)
+  const guest = await at('/settings/moved', { made, who: { role: 'guest' } }); await guest.getByText('Blocks', { exact: true }).waitFor(); const theirs = await rows(guest); for (const row of ['Storage', 'From the older InFlite']) assert.ok(theirs.includes(row), row); assert.ok(!theirs.includes('How InFlite is running'));
+  const still = await at('/settings', { made: [...made, 'nothing-to-move'], who: { role: 'guest' } }); await still.getByRole('link', { name: 'Storage' }).waitFor(); assert.ok(!(await rows(still)).includes('From the older InFlite')); assert.deepEqual(still.errors, []);
+  await guest.evaluate(() => ground.go('/settings/running')); await guest.getByText('That setting isn’t here').waitFor(); assert.deepEqual([...p.errors, ...guest.errors], []);
 });
 for (const phone of [true, false]) test(`a screen that has all of it has nothing round it, and can still say things (${phone ? 'phone' : 'wide'})`, { timeout: 60_000 }, async () => {
   const p = await at('/library', { made: ['week'], phone }); await p.evaluate(() => ground.go('/try/whole')); await heading(p, 'Riding'); assert.equal(await p.locator('nav, .i-frame, .i-pane').count(), 0); await p.waitForFunction(() => document.activeElement?.id === 'main');

@@ -59,7 +59,7 @@ Who asked, and what you’ll share. `invite.look`
 Invite someone. `invite.make`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 20 a minute
-- Sent in the body: `{ name?: string, email?: string, role?: "member" | "guest", space?: "me" | string, spaceName?: string, spaceKind?: "household" | "group", spaceRole?: "edit" | "view" }`
+- Sent in the body: `{ name?: string, email?: string, role?: "member" | "guest", space?: "me" | string, spaceName?: string, spaceKind?: "household" | "group", spaceRole?: "edit" | "view", friend?: boolean }`
 - Answer: `{ id: string, code: string, url: string, expires: string }`
 
 ### GET /v2/invites
@@ -1237,6 +1237,340 @@ How bringing your older mail across is going. `mail.crossing`
 - Who: InFlite’s owner, not a guest
 - Answer: `{ state: "none" | "copying" | "copied" | "switching" | "on" | "going back" | "back", counts: { what: string, there: whole number, here: whole number }[], same: boolean, stuck: { what: string, why: string }[], waiting: whole number, switched: string | null, direct: string | null, old: string | null, loud: whole number, told: boolean, left: string[], problem: string | null }`
 
+## Chat
+
+### PUT /v2/chats/me
+
+Begin: which InFlite chats live in now, and what you’ve chosen. `chat.start`
+
+- Who: signed in
+- Answer: `{ home: "gen1" | "here", me: ChatMe }`
+
+### PATCH /v2/chats/me
+
+Change the name you go by, or what others see of you. `chat.set`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ handle?: string, receipts?: boolean, about?: boolean, typing?: boolean, notices?: { marks?: boolean, asks?: boolean, names?: boolean } }`
+- Answer: `ChatMe`
+
+### GET /v2/chats/sync
+
+What’s changed since. With no `since`, every chat and the newest of what was said. `chat.sync`
+
+- Who: signed in
+- Sent in the query: `{ since?: whole number, limit?: whole number }`
+- Answer: `{ home: "gen1" | "here", seq: whole number, more: boolean, again?: true, me?: ChatMe, chats: ChatRow[], people: ChatPerson[], said: Said[], marks: MarkRow[], asks: ChatAsk[], later: LaterRow[], kept: { name: string, box: string, version: whole number }[], out: { chats: string[], said: string[], asks: string[], later: string[] } }`
+
+### GET /v2/chats/{id}/said
+
+What was said before, or since. `chat.older`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the query: `{ before?: string, after?: string, limit?: whole number }`
+- Answer: `{ said: Said[], marks: MarkRow[], more: boolean }`
+
+### PUT /v2/chats/{id}/said/{msg}
+
+Say something. The device makes its id, so it may be sent again. `chat.say`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ id: string, msg: string }`
+- Sent in the body: `{ key: string, list?: whole number, wraps: { [name]: string }, body: string, files?: string[], named?: string[], answers?: string }`
+- Answer: `{ said: Said }`
+
+### PATCH /v2/chats/{id}/said/{msg}
+
+Change what you said, for a day. `chat.edit`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, msg: string }`
+- Sent in the body: `{ n: whole number, key: string, list?: whole number, wraps: { [name]: string }, body: string, settle?: true }`
+- Answer: `{ said: Said }`
+
+### DELETE /v2/chats/{id}/said/{msg}
+
+Take back what you said, for a day. `chat.back`
+
+- Who: signed in
+- Sent in the address: `{ id: string, msg: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/chats/{id}/said/{msg}/hide
+
+Delete it for yourself only. `chat.hide`
+
+- Who: signed in
+- Sent in the address: `{ id: string, msg: string }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/chats/{id}/said/{msg}/mark
+
+Put a mark on something, or an answer to it, or take yours off. `chat.mark`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ id: string, msg: string }`
+- Sent in the body: `{ none: true } | { id: string, key: string, list?: whole number, wraps: { [name]: string }, body: string, answer?: true }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/chats/{id}/read
+
+You’ve read up to here, or it’s reached you. `chat.read`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ upto?: string, got?: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/chats/{id}/here
+
+You’re looking at it, or typing. `chat.here`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ open: boolean, typing?: boolean }`
+- Answer: `{ ok: true }`
+
+### PATCH /v2/chats/{id}/mine
+
+Pin it, quieten it, or mark it unread. `chat.mine`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ pinned?: boolean, quiet?: string | "always" | null, only?: "named" | "none" | null, again?: boolean }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/chats/{id}/fade
+
+Whether what’s said from now on fades. `chat.fade`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ days: 1 | 7 | 30 | null }`
+- Answer: `{ chat: ChatRow }`
+
+### PUT /v2/chats/{id}/files/{file}
+
+Send a file up, sealed, to go with what you say next. `chat.file.put`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, file: string }`
+- Sent in the query: `{ once?: "1" }`
+- Sent: bytes
+- Answer: `{ id: string, size: whole number }`
+
+### GET /v2/chats/{id}/files/{file}
+
+A file, sealed. `chat.file.get`
+
+- Who: signed in
+- Sent in the address: `{ id: string, file: string }`
+- Answer: bytes
+
+### POST /v2/chats/{id}/files/{file}/open
+
+One to be seen once: this is the once. `chat.file.once`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, file: string }`
+- Answer: bytes
+
+### PUT /v2/chats/{id}/later/{msg}
+
+Say something later. `chat.later.put`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, msg: string }`
+- Sent in the body: `{ due: string, key: string, list?: whole number, wraps: { [name]: string }, body: string, files?: string[], named?: string[], version?: whole number }`
+- Answer: `{ later: LaterRow }`
+
+### DELETE /v2/chats/{id}/later/{msg}
+
+Don’t say it after all. `chat.later.drop`
+
+- Who: signed in
+- Sent in the address: `{ id: string, msg: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/chats/room
+
+How much of your room your chats fill, in bytes. `chat.room`
+
+- Who: signed in
+- Answer: `{ words: whole number, files: whole number, most: { words: whole number, files: whole number } }`
+
+### POST /v2/chats/find
+
+Someone by the exact name they go by. `chat.find`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ handle: string }`
+- Answer: `{ account: string, name: string, handle: string } | null`
+
+### POST /v2/chats/asks
+
+Ask someone to chat, or answer the link they sent you. `chat.ask`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ account?: string, handle?: string, code?: string }`
+- Answer: `{ state: "asked" | "friends", chat?: ChatRow }`
+
+### POST /v2/chats/asks/{id}
+
+Say yes or no to someone who asked. `chat.answer`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ yes: boolean }`
+- Answer: `{ chat?: ChatRow }`
+
+### DELETE /v2/chats/asks/{id}
+
+Take back asking. `chat.unask`
+
+- Who: signed in
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/chats/link
+
+A link for one person to chat with you. `chat.link`
+
+- Who: signed in. At most 10 a minute
+- Answer: `{ url: string, until: string }`
+
+### POST /v2/chats/link/read
+
+Who a link is from. `chat.link.read`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ code: string }`
+- Answer: `{ account: string, name: string }`
+
+### POST /v2/chats
+
+Make a group. `chat.group`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ id: string, name: string, people: string[], join: ChatJoin }`
+- Answer: `{ chat: ChatRow }`
+
+### PATCH /v2/chats/{id}
+
+Name a group. `chat.change`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ name: string }`
+- Answer: `{ chat: ChatRow }`
+
+### PUT /v2/chats/{id}/people/{account}
+
+Add someone you chat with to a group. `chat.add`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, account: string }`
+- Sent in the body: `{ join: ChatJoin }`
+- Answer: `{ chat: ChatRow }`
+
+### POST /v2/chats/{id}/people/{account}/out
+
+Leave a group, or take someone out of one you run. `chat.out`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string, account: string }`
+- Sent in the body: `{ join?: ChatJoin }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/chats/{id}/picture
+
+A group’s picture, a JPEG. `chat.picture`
+
+- Who: signed in. At most 10 a minute
+- Sent in the address: `{ id: string }`
+- Sent: bytes
+- Answer: `{ picture: string }`
+
+### GET /v2/chats/pictures/{id}/{hash}
+
+A group’s picture. `chat.picture.get`
+
+- Who: signed in
+- Sent in the address: `{ id: string, hash: string }`
+- Answer: bytes
+
+### DELETE /v2/chats/{id}
+
+Stop chatting with someone. You both keep what was said. `chat.end`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### GET /v2/chats/blocks
+
+Whom you’ve blocked. `chat.blocks`
+
+- Who: signed in
+- Answer: `{ blocked: { account: string, name: string }[] }`
+
+### PUT /v2/chats/blocks/{account}
+
+Block someone. They aren’t told. `chat.block`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ account: string }`
+- Answer: `{ ok: true }`
+
+### DELETE /v2/chats/blocks/{account}
+
+Stop blocking someone. `chat.unblock`
+
+- Who: signed in. At most 30 a minute
+- Sent in the address: `{ account: string }`
+- Answer: `{ ok: true }`
+
+### POST /v2/chats/reports
+
+Tell whoever runs InFlite about someone. Only the messages you choose can be read. `chat.report`
+
+- Who: signed in. At most 5 a minute
+- Sent in the body: `{ about: string, why: "spam" | "threats" | "pretending" | "sexual" | "other", note?: string, said?: { msg: string, k?: string, at: string, by: string, t: string }[] }`
+- Answer: `{ ok: true }`
+
+### GET /v2/chats/reports
+
+What people have reported. `chat.reports`
+
+- Who: InFlite’s owner
+- Answer: `{ reports: ({ id: string, by: { account: string, name: string }, about: { account: string, name: string }, why: "spam" | "threats" | "pretending" | "sexual" | "other", note?: string, said: { msg: string, by: string, at: string, t: string, checked: boolean }[], at: string, done?: string })[] }`
+
+### POST /v2/chats/reports/{id}
+
+Dealt with. `chat.report.done`
+
+- Who: InFlite’s owner
+- Sent in the address: `{ id: string }`
+- Answer: `{ ok: true }`
+
+### PUT /v2/chats/kept/{name}
+
+Keep something sealed to yourself: the keys you trust, a group’s list, a draft. `chat.keep`
+
+- Who: signed in. At most 120 a minute
+- Sent in the address: `{ name: string }`
+- Sent in the body: `{ box: string, version: whole number }`
+- Answer: `{ version: whole number }`
+
+### PUT /v2/chats/bring/held
+
+What this device still had of the older Chat, sealed as it was. Up to a megabyte at a time. `chat.held`
+
+- Who: signed in. At most 30 a minute
+- Sent in the body: `{ said?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, body: string, box?: string }[], marks?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, body: string, box?: string, msg: string }[] }`
+- Answer: `{ kept: whole number, had: whole number, turned: ({ id: string, why: "between" | "big" | "future" | "other" })[] }`
+
 ## Live notes, connections, notifications and webhooks
 
 ### GET /v2/live
@@ -1398,16 +1732,16 @@ Have it from the older InFlite again. `morning.leave`
 
 What can move here from the older InFlite, and what has. Empty for anyone with nothing to move. `moves.list`
 
-- Who: signed in, not a guest
+- Who: signed in
 - Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] })[] }`
 
 ### POST /v2/moves/{id}
 
-Move it here. `moves.start`
+Move it here. For a guest, only their chats: a chat has two ends, so everyone’s move. `moves.start`
 
-- Who: signed in, confirmed with a passkey in the last ten minutes, not a guest. At most 10 a minute
+- Who: signed in, confirmed with a passkey in the last ten minutes. At most 10 a minute
 - Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat" }`
-- Sent in the body: `{ quiet?: true, without?: boolean, step?: "copy" | "switch" | "again" | "spare" }`
+- Sent in the body: `{ quiet?: true, without?: boolean, step?: "copy" | "switch" | "again" | "spare", anyway?: true }`
 - Answer: `{ move: { id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet" })[], left: string[] } }`
 
 ### POST /v2/moves/{id}/{part}
@@ -1486,6 +1820,13 @@ How InFlite is running. `owner.look`
 - Who: InFlite’s owner. At most 30 a minute
 - Answer: `{ state: "fine" | "trouble", parts: { service: string, ok: boolean, ms: whole number, say?: string }[], troubles: ({ code: string, what: string, service: string, first: string, last: string, times: whole number, state: "watching" | "open" | "over" })[], gave: { id: string, what: string, why: string, at: string }[], jobs: { name: string, at: string, ok: boolean, say?: string }[], checks: ({ at: string, by: "itself" | "release" | "outside", ok: boolean, version?: string, say?: string })[], numbers: { label: string, n: whole number }[], unsure: whole number }`
 
+### GET /v2/health
+
+Whether each part of InFlite is working. No numbers, no reasons, and nothing of anyone’s. `health`
+
+- Who: anyone. At most 30 a minute
+- Answer: `{ at: string, version: string, parts: ({ id: "signin" | "day" | "mail" | "chat" | "live" | "routes" | "jobs", state: "ok" | "slow" | "down" })[] }`
+
 ## Between the services
 
 Never served by the front door: only services bound to each other can call these.
@@ -1550,6 +1891,47 @@ Never served by the front door: only services bound to each other can call these
 | `live.health` | live | How live is, and what it’s been told of the rest |
 | `live.export` | live | Everything live holds about an account |
 | `live.remove` | live | Delete it all, and sign out of connected services |
+| `chat.enter` | chat | Someone’s name and Chat key, as identity has them |
+| `chat.pair` | chat | These two can chat: one invited the other |
+| `chat.knows` | chat | Whether this person may see that one’s photo |
+| `chat.known` | chat | Everyone whose photo this person may see |
+| `chat.ties` | chat | Friendships and blocks that core hasn’t heard of yet |
+| `chat.ties.told` | chat | Core has heard of these |
+| `chat.moving` | chat | How bringing someone’s chats across is going: counts, and nothing said |
+| `chat.bring` | chat | Copy a little more of someone’s from the older Chat, or what’s new there |
+| `chat.home` | chat | Everyone’s chats live here now, or back in the older InFlite. The owner only |
+| `chat.export` | chat | Everything chat holds about an account, as it’s locked, as JSON that’s written as it’s read. A lot comes in parts: `next`, at its end, is null on the last |
+| `chat.remove` | chat | Delete it all |
+| `chat.health` | chat | How chat is |
+| `keys.chat` | identity | Someone’s Chat key, and the name they go by there |
+| `people.met` | core | These two are friends now |
+| `people.parted` | core | These two aren’t friends any more, or one has blocked the other |
+| `photo.some` | core | Which of these people have a photo |
+| `routes.health` | routes | How the route planner is |
+| `status.owners` | status | The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers |
+
+## The status page
+
+At https://status2.inflite.ai. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.
+
+| Asked | What it does | Answer |
+| --- | --- | --- |
+| GET /now.json | How InFlite is now. Any site may read it | `{ at: string \| null, state: "fine" \| "some" \| "down" \| "works" \| "unknown", say: string, parts: ({ id: "open" \| "signin" \| "day" \| "chat" \| "mail" \| "live" \| "routes" \| "jobs" \| "x-weather" \| "x-prices" \| "x-google" \| "x-microsoft" \| "x-icloud" \| "x-strava" \| "x-garmin" \| "x-wahoo" \| "x-push", name: string, state: "fine" \| "slow" \| "down" \| "unknown", group: "own" \| "relies" })[], incident?: { id: string, title: string, words: string, since: string, parts: ("open" \| "signin" \| "day" \| "chat" \| "mail" \| "live" \| "routes" \| "jobs" \| "x-weather" \| "x-prices" \| "x-google" \| "x-microsoft" \| "x-icloud" \| "x-strava" \| "x-garmin" \| "x-wahoo" \| "x-push")[], url: string }, works?: { title: string, from: string, to: string, parts: ("open" \| "signin" \| "day" \| "chat" \| "mail" \| "live" \| "routes" \| "jobs" \| "x-weather" \| "x-prices" \| "x-google" \| "x-microsoft" \| "x-icloud" \| "x-strava" \| "x-garmin" \| "x-wahoo" \| "x-push")[] } }` |
+| GET /feed.xml | What’s happened, as a feed | bytes |
+| GET /key | The key a browser needs to be told by this page | `{ key: string }` |
+| PUT /sub | Tell this browser when something breaks | `{ ok: true }` |
+| DELETE /sub | Stop telling it | `{ ok: true }` |
+| POST /owner/start | Begin the owner’s sign-in | `{ options: { [name]: anything } }` |
+| POST /owner | Finish it, with their passkey | `{ ok: true }` |
+| DELETE /owner | Sign out | `{ ok: true }` |
+| POST /owner/incidents | Say that something’s wrong. Its owner only | `{ id: string }` |
+| POST /owner/incidents/{id} | Write an update. `over` closes it. Its owner only | `{ ok: true }` |
+| PUT /owner/incidents/{id}/real | Whether it was a real problem, and counts. Its owner only | `{ ok: true }` |
+| POST /owner/works | Say when work’s to be done. Its owner only | `{ id: string }` |
+| DELETE /owner/works/{id} | It won’t be after all. Its owner only | `{ ok: true }` |
+| PUT /owner/first | This browser is the owner’s: tell it first, and of everything. Its owner only | `{ ok: true }` |
+| DELETE /owner/first | It isn’t. Its owner only | `{ ok: true }` |
+| POST /owner/test | Send the owner a test. Its owner only | `{ push: whole number, email: boolean }` |
 
 ## Shapes
 
@@ -1557,14 +1939,20 @@ Never served by the front door: only services bound to each other can call these
 - **Action**: `{ kind: "undo" | "move" | "done" | "pay" | "reply" | "open" | "approve" | "dismiss" | "vote", label: string, href?: string, route?: string, params?: { [name]: string }, body?: anything }`
 - **Because**: `{ title: string, text?: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", at: string, journal?: string, undo: boolean }`
 - **Brief**: `{ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string }`
+- **ChatAsk**: `{ id: string, who: ChatPerson, at: string, dir: "in" | "out" }`
+- **ChatMe**: `{ account: string, name: string, handle?: string, key: string | null, receipts: boolean, about: boolean, typing: boolean, notices: { marks: boolean, asks: boolean, names: boolean } }`
+- **ChatPerson**: `{ account: string, name: string, handle?: string, key: string | null, seen?: string, came: boolean, gen1?: string }`
+- **ChatRow**: `{ id: string, kind: "pair" | "group", name?: string, picture?: string, runs?: string, list: whole number, people: { account: string, joined: string, read?: string, got?: string }[], fade?: 1 | 7 | 30, ended: boolean, left?: string, was?: string, mine: { read: string, unread: whole number, again: boolean, pinned: boolean, quiet?: string | "always", only?: "named" | "none" }, last?: string }`
 - **Connection**: `{ id: string, name: string, kind: "inflite" | "calendar" | "contacts" | "mail" | "rides" | "health" | "files" | "other", gives: string, reads: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], writes: ("person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip")[], signIn: "none" | "oauth" | "fields" | "key" | "link", fields?: ({ id: string, label: string, type: "text" | "email" | "password" | "url", hint?: string, optional?: boolean })[], state: "off" | "on" | "paused" | "signed-out" | "failing" | "soon", note?: string, account?: string, connected?: string, lastSync?: string, nextSync?: string, read: whole number, changed: whole number, many?: boolean }`
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string } | null, moments: Moment[] }`
 - **Entry**: `{ id: string, at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who: string, why?: string, say: string, item?: string, space: "me" | string, plan?: string, undo: "can" | "done" | "cannot", reason?: string }`
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`
 - **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
+- **LaterRow**: `{ id: string, chat: string, due: string, key: string, body: string, wrap: string, files: string[], stuck?: "keys" | "people" | "ended" | "back" | "missed", version: whole number }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward", chase?: string, sign?: boolean, came?: string, proved?: boolean, original?: boolean }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
+- **MarkRow**: `{ msg: string, chat: string, by: string, id: string, form: 1 | 2, key?: string, body: string, wrap?: string, was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, at: string }`
 - **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
@@ -1574,6 +1962,7 @@ Never served by the front door: only services bound to each other can call these
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`
 - **Rule**: `{ id: string, label: string, detail: string, mode: "do" | "suggest" | "quiet", last?: string }`
+- **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`
 - **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was", iv: string, box: string, epoch: whole number }`
 - **Space**: `{ id: "me" | string, name: string, kind: "private" | "household" | "group", role: "owner" | "edit" | "view", members: Member[], version: whole number, created: string }`
 - **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, args?: { [name]: anything } }`

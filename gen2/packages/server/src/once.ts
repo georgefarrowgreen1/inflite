@@ -19,7 +19,7 @@ export async function claim(db: D1Database, c: Call): Promise<Reply | null> {
 export async function settle(db: D1Database, c: Call, r: Reply) {
   // (what to tell others was told the first time; an answer holding a secret shown once isn't kept)
   const text = JSON.stringify({ ...r, touched: [], tell: [], cookie: [] });
-  await db.prepare('UPDATE once SET reply = ?3 WHERE account = ?1 AND key = ?2').bind(c.actor!.account, c.key!, text.length < 200000 && !['token.make', 'hooks.make', 'connections.start', 'invite.make'].includes(c.route) ? text : JSON.stringify({ ok: false, error: { code: 'already_done', message: 'That’s already been done.' } })).run();
+  await db.prepare('UPDATE once SET reply = ?3 WHERE account = ?1 AND key = ?2').bind(c.actor!.account, c.key!, text.length < 200000 && !['token.make', 'hooks.make', 'connections.start', 'invite.make', 'chat.link'].includes(c.route) ? text : JSON.stringify({ ok: false, error: { code: 'already_done', message: 'That’s already been done.' } })).run();
 }
 export const release = (db: D1Database, c: Call) => db.prepare('DELETE FROM once WHERE account = ?1 AND key = ?2 AND reply IS NULL').bind(c.actor!.account, c.key!).run();
 export const tidyOnce = (db: D1Database) => db.prepare('DELETE FROM once WHERE at < ?1').bind(Date.now() - DAY).run();

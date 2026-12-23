@@ -19,7 +19,7 @@
   // Every request comes through the Worker: files are sent with its headers, and never by themselves.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
   "services": [
-    { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "CORE", "service": "inflite2-core" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "LIVE", "service": "inflite2-live" }, { "binding": "ROUTES", "service": "inflite2-routes" },
+    { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "CORE", "service": "inflite2-core" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "CHAT", "service": "inflite2-chat" }, { "binding": "LIVE", "service": "inflite2-live" }, { "binding": "ROUTES", "service": "inflite2-routes" },
     // the first generation, while both run
     { "binding": "GEN1", "service": "inflite-apps" }
   ],
@@ -40,7 +40,7 @@
   "env": { "next": {
     "name": "inflite2-next-web", "workers_dev": false, "preview_urls": false,
     "routes": [{ "pattern": "2-next.inflite.ai", "custom_domain": true }],
-    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
     "kv_namespaces": [{ "binding": "OAUTH_KV" }],
     "ratelimits": [
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },

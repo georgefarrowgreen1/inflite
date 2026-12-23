@@ -7,7 +7,7 @@ const SKIP = new Set(['node_modules', 'dist', 'test', 'gallery', '.state', '.wra
 export function files(folders, wanted, base = root) {
   const all = {}, walk = (dir) => { for (const e of readdirSync(dir, { withFileTypes: true })) {
     const at = join(dir, e.name), name = relative(base, at);
-    if (e.isDirectory()) { if (!SKIP.has(e.name) && !/^services\/web\/(public|\.public-)/.test(name)) walk(at); } else if (wanted.test(e.name)) all[name] = readFileSync(at, 'utf8');
+    if (e.isDirectory()) { if (!SKIP.has(e.name) && !/^services\/(web|status)\/(public|\.public-)/.test(name)) walk(at); } else if (wanted.test(e.name)) all[name] = readFileSync(at, 'utf8');
   } };
   for (const f of folders) walk(join(base, f)); return all;
 }

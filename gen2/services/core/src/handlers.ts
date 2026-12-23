@@ -15,6 +15,7 @@ import { plans } from './plans.ts';
 import { roomViews } from './room.ts';
 import { rules } from './rules.ts';
 import { sync } from './sync.ts';
+import { tieViews } from './ties.ts';
 import { alertViews } from './views/alerts.ts';
 import { dayViews } from './views/day.ts';
 import { fileViews } from './views/files.ts';
@@ -40,4 +41,4 @@ import { weatherNoticeViews } from './weather/notices.ts';
 /** Every route core answers. The type is the check that none is missing. */
 export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...journal, ...rules, ...outside, ...leave, ...dayViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
   ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
-  ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews };
+  ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews, ...tieViews };
