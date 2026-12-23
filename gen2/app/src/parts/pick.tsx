@@ -2,14 +2,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Field, FileButton, Hidden, Label, Line, Person, Progress, Row, Rows, Sheet, Stack, Text, Waiting, WholeTick } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { failed, items, online, upload, useRoute, type CallFailed } from '../data.ts';
+import { failed, items, me, online, upload, useRoute, type CallFailed } from '../data.ts';
 import { faceOf } from './faces.ts';
+import { spotIn } from './given.ts';
 import { useInHand } from './in-hand.ts';
 import { keptHere } from './kept-files.ts';
 import { detailOf, kindOf } from './kinds.ts';
 import { useNow } from './now.ts';
 import { More } from './state.tsx';
-import { count, listOf, sizeName } from './words.ts';
+import { LOCALE, count, listOf, sizeName } from './words.ts';
 
 /** What someone typed, once they've paused: so that a search isn't asked for at every letter. */
 export function useSettled<T>(value: T, ms = 250): T { const [v, set] = useState(value); useEffect(() => { const t = setTimeout(() => set(() => value), ms); return () => clearTimeout(t); }, [value, ms]); return v; }
@@ -24,13 +25,24 @@ export function PeoplePick({ label = 'Who’s in it', value, onChange }: { label
     <Hidden live>{value.length ? `${count(value.length, 'person', 'people')} chosen` : ''}</Hidden>{s && data && !found.length && <Text size={2} tone="mut">No one you know has that name. Add them in People first.</Text>}</Stack>;
 }
 
-export interface Found { label: string; detail?: string; lat: number; lon: number }
-/** Finds a place by name, anywhere. `chosen` is what's been picked already. Needs a connection, and says so. */
-export function PlacePick({ label = 'Find it', chosen, onPick, error }: { label?: string; chosen?: string; onPick: (p: Found) => void; error?: string }) {
-  const [q, set] = useState(''), asked = useSettled(q.trim()), { data, error: bad, waiting } = useRoute('weather.find', asked.length > 1 && online.value ? { query: { q: asked } } : null, { keep: false, fresh: 600e3, hold: true }), all = asked.length > 1 && q ? data?.places ?? [] : [];
-  return <Stack gap={2}><Field label={label} type="search" value={q} onInput={set} placeholder="A town, a street or a postcode" error={error} hint={!online.value ? 'Finding a place needs a connection.' : bad ? bad.message : chosen ? `Chosen: ${chosen}` : undefined} />
-    {all.length > 0 && <Rows>{all.slice(0, 6).map((p) => <Row key={`${p.lat},${p.lon}`} title={p.label} detail={p.detail} onOpen={() => { onPick(p); set(''); }} />)}</Rows>}<Hidden live>{all.length ? `${count(all.length, 'place')} found` : ''}</Hidden>
-    {asked.length > 1 && q && data && !waiting && !all.length && <Text size={2} tone="mut">Nothing’s called that. Try the town it’s in.</Text>}</Stack>;
+/** `here`: where they are now, and `close` how sure that is, in metres. */
+export interface Found { label: string; detail?: string; lat: number; lon: number; here?: true; close?: number }
+const LOST = 'InFlite can’t see where you are. You can allow it in your browser’s settings, or find the place by name.';
+/** Asks this device where it is. Only when it's pressed, and only for this. Why it can't be said is in words. */
+export const whereIAm = (): Promise<Found> => new Promise((ok, no) => { if (!('geolocation' in navigator)) return no(new Error('This browser can’t say where you are. Find the place by name.')); navigator.geolocation.getCurrentPosition(({ coords: c }) => ok({ label: 'Where you are', lat: c.latitude, lon: c.longitude, here: true, close: Math.round(c.accuracy) }), (e) => no(new Error(e.code === 1 ? LOST : e.code === 3 ? 'Finding where you are took too long. Try again, or find the place by name.' : 'Where you are couldn’t be found just now. Try again, or find the place by name.')), { enableHighAccuracy: true, maximumAge: 60e3, timeout: 15e3 }); });
+/** Those they've kept, home first: from this device, so that they're there with no connection. `wanted`: nothing's asked for until it is. */
+export function useKnown(wanted = true): Found[] { const who = me.value, home = who?.home, own = useRoute('items.list', who && wanted ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }); return !wanted ? [] : [...(home ? [{ label: home.label, lat: home.lat, lon: home.lon }] : []), ...(own.data?.items ?? []).flatMap((i): Found[] => i.type === 'place' && i.data.saved ? [{ label: i.title, lat: i.data.lat, lon: i.data.lon }] : []).sort((a, b) => a.label.localeCompare(b.label, LOCALE))]; }
+/** Finds a place by name, anywhere. `chosen` is what's been picked already. Needs a connection, and says so. `more`: where they are, home, those they've saved, and one
+ *  given by its numbers or a map's link will all do as well, none of which need one. */
+export function PlacePick({ label = 'Find it', chosen, onPick, error, more }: { label?: string; chosen?: string; onPick: (p: Found) => void; error?: string; more?: boolean }) {
+  const [q, set] = useState(''), [looking, look] = useState(false), [lost, lose] = useState(''), given = more ? spotIn(q) : null, asked = useSettled(given ? '' : q.trim()), { data, error: bad, waiting } = useRoute('weather.find', asked.length > 1 && online.value ? { query: { q: asked } } : null, { keep: false, fresh: 600e3, hold: true }), all = asked.length > 1 && q && !given ? data?.places ?? [] : [], known = useKnown(!!more), home = more ? me.value?.home : null;
+  const pick = (p: Found) => { onPick(p); set(''); lose(''); }, spot = given && given !== 'nowhere' ? { ...given, label: given.label ?? '' } : null, there = useRef(true); useEffect(() => { there.current = true; return () => { there.current = false; }; }, []);
+  const here = () => { look(true); lose(''); whereIAm().then((p) => { if (there.current) pick(p); }, (e: Error) => { if (there.current) lose(e.message); }).finally(() => { if (there.current) look(false); }); };
+  return <Stack gap={2}><Field label={label} type="search" value={q} onInput={(v) => { set(v); lose(''); }} placeholder={more ? 'A town, a postcode or a map link' : 'A town, a street or a postcode'} onEnter={more ? () => { const p = spot ?? all[0]; if (p) pick(p); } : undefined} error={given === 'nowhere' ? 'That link doesn’t say where it is. Open it, and copy the longer one.' : lost || error} hint={!online.value ? 'Finding a place needs a connection.' : bad ? bad.message : chosen ? `Chosen: ${chosen}` : undefined} />
+    {more && !q && <Line gap={2}><Button glyph="locate" disabled={looking} onClick={here}>{looking ? 'Finding where you are' : 'Where I am'}</Button>{known.slice(0, 7).map((p, i) => <Button key={`${p.lat},${p.lon}`} glyph={home && !i ? 'home' : 'pin'} label={home && !i ? `Home, ${p.label}` : undefined} onClick={() => pick(p)}>{home && !i ? 'Home' : p.label}</Button>)}</Line>}
+    {spot && <Rows><Row title={spot.label || `${spot.lat}, ${spot.lon}`} detail={spot.label ? 'From that link' : 'This spot on the map'} onOpen={() => pick(spot)} /></Rows>}
+    {all.length > 0 && <Rows>{all.slice(0, 6).map((p) => <Row key={`${p.lat},${p.lon}`} title={p.label} detail={p.detail} onOpen={() => pick(p)} />)}</Rows>}<Hidden live>{all.length ? `${count(all.length, 'place')} found` : spot ? '1 place found' : ''}</Hidden>
+    {asked.length > 1 && q && data && !waiting && !all.length && !given && <Text size={2} tone="mut">Nothing’s called that. Try the town it’s in.</Text>}</Stack>;
 }
 
 /* ---- files ---- */
