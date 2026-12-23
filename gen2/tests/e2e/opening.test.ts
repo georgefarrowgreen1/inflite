@@ -48,10 +48,12 @@ test('they never come: it stops, says so, and a press opens it once they’re th
 /** Someone who's in, on a device with no service worker of ours, at an address. */
 async function inside(at: string) { const d = await device(b, { ...s, url: home }, { serviceWorkers: 'block' }); d.page.setDefaultTimeout(30_000); await join(d, await s.invite({ role: 'member' }), 'Maya'); await d.page.goto(at); await d.page.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); return d; }
 const SCREEN = NAME('about'), go = (p: Page, to: string) => p.evaluate((to) => { hands.router.go(to); }, to), there = (p: Page) => p.getByRole('heading', { name: 'About InFlite' }).waitFor();
-test('a screen’s file isn’t there for the first seconds, or wasn’t when it was fetched ahead: it opens by itself', { timeout: 120_000 }, async () => {
+test('a screen’s file isn’t there for the first seconds: it opens by itself', { timeout: 120_000 }, async () => {
   anew(); const d = await inside('/settings'), p = d.page; asked = []; lose(SCREEN, 3.5); await go(p, '/about'); await there(p); assert.equal(await p.getByText('This screen couldn’t be opened').count(), 0); assert.ok(pages() <= 1); assert.equal(new URL(p.url()).pathname, '/about');
-  // (a browser that remembers would never ask for this one again, though it's there by now)
-  anew(); lose(NAME('library')); await p.goto('/settings'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); for (let i = 0; !asked.some((a) => a.status === 404); i++) { assert.ok(i < 200, 'it’s fetched ahead'); await p.waitForTimeout(100); }
+  await d.close();
+});
+test('one that wasn’t there when it was fetched ahead, which a browser may remember, opens by itself once it is', { timeout: 90_000 }, async () => {
+  anew(); lose(NAME('library')); const d = await inside('/settings'), p = d.page; for (let i = 0; !asked.some((a) => a.status === 404); i++) { assert.ok(i < 200, 'it’s fetched ahead'); await p.waitForTimeout(100); }
   await p.waitForTimeout(1500); lost = []; asked = []; await go(p, '/library'); await p.locator('#main').getByRole('button', { name: 'Add', exact: true }).first().waitFor(); assert.equal(await p.getByText('This screen couldn’t be opened').count(), 0); assert.ok(pages() <= 1); await d.close();
 });
 test('a screen’s file never comes: it’s opened again a few times and no more, and then says so, with a way on', { timeout: 180_000 }, async () => {
@@ -76,11 +78,15 @@ const kept = (p: Page) => p.evaluate(async () => Object.fromEntries(await Promis
 const files = async () => { const t = await (await fetch(`${s.url}/sw.js`)).text(); return { all: (JSON.parse(/FILES = (\[[^\]]*\])/.exec(t)![1]!) as string[]).sort(), version: /VERSION = "([0-9a-f]+)"/.exec(t)![1]! }; };
 const offline = async (c: BrowserContext, p: Page) => { await c.setOffline(true); await p.goto('/'); await welcome(p); assert.ok(await styled(p)); await c.setOffline(false); };
 test('the service worker waits for a file that isn’t there yet, and has all of them when it’s finished', { timeout: 90_000 }, async () => {
-  anew(); const { c, p } = await fresh('allow'), { all, version } = await files(); for (const is of [SCREEN, NAME('sw-chat')]) lose(is, 5); await p.goto('/'); await welcome(p); await p.evaluate(async () => { await navigator.serviceWorker.ready; }); assert.deepEqual(await kept(p), { [`inflite2-app-${version}`]: all }); assert.ok(asked.some((a) => a.status === 404 && SCREEN.test(a.path))); await offline(c, p); await c.close();
+  anew(); const { c, p } = await fresh('allow'), { all, version } = await files(); lose(NAME('sw-chat'), 4); lose(SCREEN, 9); await p.goto('/'); await welcome(p); await p.evaluate(async () => { await navigator.serviceWorker.ready; }); assert.deepEqual(await kept(p), { [`inflite2-app-${version}`]: all }); for (const is of [SCREEN, NAME('sw-chat')]) assert.ok(asked.some((a) => a.status === 404 && is.test(a.path)), String(is)); await offline(c, p); await c.close();
 });
 test('a new version with a file that never comes doesn’t take over from a whole one, and leaves nothing behind', { timeout: 180_000 }, async () => {
   anew(); const { c, p } = await fresh('allow'), { all, version } = await files(); await p.goto('/'); await welcome(p); await p.evaluate(async () => { await navigator.serviceWorker.ready; }); lose(/^\/assets\/ghost-/);
   sent = (path, text) => path === '/sw.js' ? text.replace(version, 'f'.repeat(12)).replace('FILES = [', 'FILES = ["/assets/ghost-ABCDEFGH.js",') : text;
-  const end = await p.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistration())!; await r.update(); const next = r.installing!; return new Promise<string>((ok) => { next.addEventListener('statechange', () => { ok(next.state); }); }); }); assert.equal(end, 'redundant');
-  await p.waitForFunction(async () => (await caches.keys()).filter((k) => k.startsWith('inflite2-app-')).length === 1); assert.deepEqual(await kept(p), { [`inflite2-app-${version}`]: all }); await offline(c, p); await c.close();
+  await p.evaluate(async () => { void (await navigator.serviceWorker.getRegistration())!.update().catch(() => {}); });
+  const how = () => p.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistration())!; return { installing: r.installing?.state ?? null, waiting: r.waiting?.state ?? null, active: r.active?.state ?? null, caches: (await caches.keys()).filter((k) => k.startsWith('inflite2-app-')).length }; });
+  // (it's on its way for about a minute, and then it's gone)
+  const until = async (is: (h: Awaited<ReturnType<typeof how>>) => boolean, most: number) => { let h = await how(); for (const end = Date.now() + most; !is(h); h = await how()) { assert.ok(Date.now() < end, JSON.stringify([h, asked.filter((a) => a.path.includes('ghost') || a.path === '/sw.js')])); await p.waitForTimeout(250); } };
+  await until((h) => h.installing === 'installing' && h.caches === 2, 15_000); await until((h) => !h.installing && !h.waiting && h.caches === 1, 90_000); assert.equal((await how()).active, 'activated'); assert.ok(asked.filter((a) => a.path.includes('ghost')).length > 5);
+  assert.deepEqual(await kept(p), { [`inflite2-app-${version}`]: all }); await offline(c, p); await c.close();
 });
