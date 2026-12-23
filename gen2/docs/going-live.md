@@ -139,9 +139,18 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 *To go back:* stop using `2.inflite.ai`. What was made in a private space for an app the first generation has is there too. Sealed notes, shared spaces and anything it has no idea of are only here: Settings can give you a copy of all of it first.
 
-## 5. Mail for InFlite addresses
+## 5. Mail from InFlite
 
 Mail is the owner’s, and whoever they give it to. Everyone’s address is at `inflite.ai`, which has one rule for all of them, so nobody needs a rule of their own. Until the owner’s mail has moved, that rule belongs to the first generation’s Mail. **Leave it alone until InFlite says to move it.** InFlite’s own messages go from `noreply@inflite.ai`, whichever has the rule.
+
+### What InFlite sends itself
+
+Codes, invitations, and word of what’s happened to an account. `inflite.ai` is already set up to send, so there’s nothing to add.
+
+1. **Builder.** `npm run ready -- live` says that mail can be sent from `inflite.ai`, and names any one address that’s sent here before the owner’s mail has moved. Take that rule away: the first generation’s Mail never gets what it catches.
+2. **Owner.** In Settings, under You, open Email, have a code sent to an address of yours, and see that it comes from `noreply@inflite.ai`.
+
+*To go back:* there’s nothing to undo. Going back to an earlier version takes the name it sent from with it.
 
 ### The owner’s mail at inflite.ai
 
@@ -186,7 +195,7 @@ From the first message that comes straight here (step 8 above), others can choos
 1. **Owner.** In Settings, under Mail, in Who can use Mail, turn it on for whoever you like. They choose their own address, once, and you’re told which.
 2. Send a message each way, with a file. It should come to them, and not to you.
 
-An address someone has chosen is theirs. Anything else at `inflite.ai` is still the owner’s, or turned away, as the owner has it in Settings. An address is never given to anyone else, though its owner leaves or has Mail turned off.
+An address someone has chosen is theirs. Anything else at `inflite.ai` is still the owner’s, or turned away, as the owner has it in Settings. An address is never given to anyone else, though its owner leaves or has Mail turned off. Anyone who chose one at the name used before, `me.inflite.ai`, keeps the record of it and isn’t shown it, as no mail ever reached it.
 
 *To go back:* the first generation knows nothing of anyone’s address but the owner’s, so what’s sent to the others would come to the owner there. Moving back is refused until Mail is turned off for each of them, in Who can use Mail. Nothing they have is lost, but from then on, what’s sent to those addresses comes to the owner there, so tell them first.
 
@@ -256,10 +265,58 @@ It looks at [the status page](status.md) too, in a job of its own, once there is
 - **Errors** in each Worker, above all `inflite2-web`. More than a few in an hour is worth reading.
 - **The queue `inflite2-jobs-dead`.** It should be empty. Anything there is work that was given up on.
 - **`inflite-apps` and `inflite-email`.** InFlite 2 asks them for things, so a rise in their errors or use may be ours.
-- **Mail**, once there are addresses: one message each way every few days.
+- **Mail**: one message each way every few days, by a connected mailbox, and at `inflite.ai` once it’s here.
 - **Each person**, once a week: is anything missing here that they go back to the old one for?
 
 Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.
+
+## 8. Moving people across
+
+From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
+
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. It’s empty on the live site until the owner says otherwise. Each part is an area and who it’s for:
+
+| Say | And |
+| --- | --- |
+| `diary:owner` | It’s offered to the owner, and to nobody else |
+| `diary:ask` | It’s offered to everyone, and moves when they press Move |
+| `diary:all` | It begins by itself, the next time each person opens InFlite |
+
+Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
+
+**First, the calendars people follow.**
+
+1. **Owner.** Say yes to one small change in the accounts repository: `functions/_gen2.js` gives InFlite 2 the address of each calendar someone follows (`POST gen2/calendars`, with the key from section 1).
+2. **Builder.** Merge it before `MOVES` has `diary` in it, and watch the deployment until it’s green.
+
+Without it, each person pastes each calendar’s address once, and until then those calendars still arrive through the older InFlite. If it goes live later, InFlite 2 asks again within a day and goes on by itself. *To go back:* take the change out. Calendars already connected carry on.
+
+**Then each area,** in this order: `diary`, `files`, `photo` on another day, then `weather`.
+
+1. **Builder.** Practise it on staging, to the end ([staging](staging.md), “Practise moving across”).
+2. **Owner.** Turn notifications on in InFlite 2, on every device that should ring. Reminders wait for that.
+3. **Builder.** Release with `diary:owner`, and count before and after as in section 3.
+4. **Owner.** In Settings, From the older InFlite, press Move. A full diary takes about five minutes, and files take as long as they’re big. It goes on if InFlite’s closed.
+5. **Owner.** Look at both numbers of each part, and at what’s under “Still in the older InFlite”. Then live with it for a week, and look for what’s in the table below.
+6. **Owner.** Say yes to everyone. **Builder.** Release with `diary:all`, or with `diary:ask` if people should choose.
+7. **Builder.** Look at `live`’s errors for a day, and at How InFlite is running. Anyone whose move has stopped is told in their own Settings, with what to do.
+
+| Area | During the week |
+| --- | --- |
+| `diary` | Connect any calendar it asks for. A reminder rings once and not twice, a repeating one comes round, and something added in the older InFlite arrives. Then press “Bring it here” for the morning summary, in Settings, Notifications |
+| `files` | Open a few in both: the biggest, the oldest, and one with earlier versions. Replace one in the older InFlite, and see it replaced here |
+| `photo` | Change it in one, and see it change in the other |
+| `weather` | Home and every place are right, and so are the units. Have InFlite tell you of rain and warnings, when Weather offers, and see one notice and not two |
+
+Files that come count towards the room each person has here, which is 1 GB (`ROOM_GB`), but the move doesn’t stop at it: all of them come. Settings says so where it offers the move, though with `files:all` it has mostly begun before anybody reads that. Somebody with more than that sees it in Storage and in Library, and can’t add another file until they’ve cleared some.
+
+*To go back:*
+
+| Who | Do |
+| --- | --- |
+| One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
+| Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back |
 
 ## Money, from 2.3
 
@@ -323,7 +380,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 
 | What | Needed for | Before it can go |
 | --- | --- | --- |
-| The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders; Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
+| The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders, for anyone who hasn’t moved (section 8); Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
 | The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there. Once both have moved (section 5): whatever still arrives the old way, and going back | Mail has come straight here, 30 days have passed with nothing by the old way, and 2.5 is live. `npm run ready -- live` counts the days |
 | The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
 | `today/public` in this repository | Fitness’s frame, at build time | Moved into `gen2` |

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Bar, Button, Empty, Facts, Field, Hidden, Label, RoundButton, RowEnd, Rows, Sheet, Shelf, Stack, Text, Thing, Title, Waiting, say, useNarrow, type MenuItem } from '@inflite/ui';
 import type { Service } from '@inflite/contract';
 import { CallFailed, call, failed, items, online, refresh, useRoute, type Read } from '../../data.ts';
-import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, type Back, type Gone, type Sort } from '../../parts/bin.ts';
+import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, type Gone, type Sort } from '../../parts/bin.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf, kindName } from '../../parts/kinds.ts';
 import { plain } from '../../parts/mail.ts';
@@ -13,6 +13,7 @@ import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
+import { each, putBack } from '../../parts/put-back.ts';
 import { Failed, MissingSources, More, NeedsConnection, NoMatch, Older } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { cap, count, dayAt, dayShort, timeAt } from '../../parts/words.ts';
@@ -32,20 +33,6 @@ function Page({ of, ask, cursor, left, n, onPage }: { of: From; ask: Asked; curs
 /** (what's held over from the question before is no answer to this one, once this one couldn't be answered) */
 const its = <T,>(r: Read<T>): Read<T> => r.error && !r.at ? { ...r, data: undefined, waiting: false } : r;
 const areas = (...of: Service[]) => { if (of.includes('core')) void items.fetch(); return refresh((_, s) => of.includes(s)); };
-/** Each of them, four at a time, waiting its turn when there are more than may be asked for at once. */
-async function each<T>(all: Gone[], go: (g: Gone) => Promise<T>): Promise<{ g: Gone; got?: T; error?: CallFailed }[]> {
-  const out: { g: Gone; got?: T; error?: CallFailed }[] = []; let next = 0;
-  const one = async () => { while (next < all.length) { const g = all[next++]!; for (let tries = 0; ; tries++) try { out.push({ g, got: await go(g) }); break; } catch (e) { const f = failed(e); if (f.code === 'slow_down' && tries < 3) { await new Promise((r) => setTimeout(r, (f.retry ?? 5) * 1000)); continue; } out.push({ g, error: f }); break; } } };
-  await Promise.all(Array.from({ length: Math.min(4, all.length) }, one)); return out;
-}
-/** Put back, or already back: by another device, or by somebody else a moment ago. */
-async function putBack(g: Gone): Promise<Back> {
-  try {
-    if (g.of === 'letter') { const { box } = await call('mail.change', { params: { id: g.row.id }, body: { box: 'back' } }); return { box }; }
-    // (a removal made here that core hasn't had yet is taken back here, connection or not)
-    return await items.unremove(g.row.id) ? { count: g.row.inside + 1, folder: true } : await call('bin.restore', { params: { id: g.row.id } });
-  } catch (e) { const f = failed(e); if (f.code === 'already_done') return {}; throw f.code === 'offline' && !online.peek() ? new CallFailed('offline', 'Putting it back needs a connection.') : f; }
-}
 const forGood = async (g: Gone): Promise<void> => { try { await (g.of === 'letter' ? call('mail.erase', { params: { id: g.row.id } }) : call('bin.remove', { params: { id: g.row.id } })); } catch (e) { if (failed(e).code !== 'not_found') throw e; } };
 const opensAt = (g: Gone) => g.of === 'letter' ? `/mail/${encodeURIComponent(g.row.id)}` : hrefOf(g.row);
 
@@ -71,7 +58,7 @@ export default function TheBin({ query, pane }: ScreenProps) {
     setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; const all = box.current?.querySelectorAll<HTMLElement>('.i-li .i-open'); (all?.[Math.min(Math.max(i, 0), all.length - 1)] ?? document.querySelector<HTMLElement>('#main'))?.focus(); }, 80);
   }
   async function back(of: Gone[]) {
-    const all: Awaited<ReturnType<typeof each<Back>>> = []; for (const some of inTurn(of)) all.push(...await each(some, putBack)); const ok = all.filter((x) => !x.error); if (!ok.length && of.length === 1) throw all[0]!.error; if (ok.length) left(ok.map((x) => x.g));
+    const all = await putBack(of), ok = all.filter((x) => !x.error); if (!ok.length && of.length === 1) throw all[0]!.error; if (ok.length) left(ok.map((x) => x.g));
     if (of.length === 1) { const { g, got } = all[0]!; say(backSaid(g, got!, around), () => go(opensAt(g)), 'Open it'); } else say(manyBackSaid(ok.length, ok.filter((x) => (x.got as { folder?: boolean }).folder === false).map((x) => x.g), all.length - ok.length, all.find((x) => x.error)?.error?.message));
   }
   async function erase(of: Gone[]) {

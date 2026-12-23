@@ -4,6 +4,7 @@ import { answer, call, failed, items, me, online } from '../../data.ts';
 import { nowHere } from '../../parts/now.ts';
 import { toKm } from '../../parts/sky.ts';
 import { addDays, daysFrom } from '../../parts/words.ts';
+import { readBin } from './back.ts';
 import { daysFromThings, type Records, type Spot } from './records.ts';
 
 export type Reads = Records & { /** what couldn't be read, as sentences to show beside an answer */ short: Set<string> };
@@ -25,6 +26,6 @@ export function reads(): Reads {
     places: async (q) => q.length < 2 ? [] : (await call('weather.find', { query: { q: q.slice(0, 100) } })).places.map((p): Spot => ({ label: p.label, lat: p.lat, lon: p.lon })),
     mail: async (q) => (await call('mail.list', { query: { box: 'inbox', limit: 20, ...(q.person ? { person: q.person } : {}), ...(q.q ? { q: q.q } : {}) } })).threads,
     // (when it isn't sorted into the two, what's unread is all of it)
-    unread: async () => { const { threads, unread, split } = await call('mail.list', { query: { box: 'inbox', sort: 'people', show: 'unread', limit: 20 } }); return { threads, people: split?.people ?? unread, updates: split?.updates ?? 0 }; }, plans: async () => (await answer('plans.list', {})).data.plans,
+    unread: async () => { const { threads, unread, split } = await call('mail.list', { query: { box: 'inbox', sort: 'people', show: 'unread', limit: 20 } }); return { threads, people: split?.people ?? unread, updates: split?.updates ?? 0 }; }, plans: async () => (await answer('plans.list', {})).data.plans, bin: (q) => once(`bin ${JSON.stringify(q)}`, () => readBin(q, clock, short, offline)),
   };
 }

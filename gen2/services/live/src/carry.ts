@@ -3,10 +3,10 @@
 // there comes as soon as InFlite is opened, and not with the next hourly look.
 //
 // (The areas are made from `copied` as this file and moving.ts load each other, so nothing here is kept outside a function.)
-import { Refused, routes, type Actor, type AnswerOf, type BodyOf, type MoveId } from '@inflite/contract';
-import { mayMove, moverOf, put, rowsIn, wasOf, type Mover, type Was, type Went } from './moving.ts';
+import { Refused, routes, type Actor, type AnswerOf, type BodyOf, type MoveId, type Touched } from '@inflite/contract';
+import { mayMove, moverOf, put, rowsIn, wasOf, type Hands, type Mover, type Was, type Went } from './moving.ts';
 import { tellAll } from './tell.ts';
-import { actorOf, asking, broke, type Deps, type Env } from './types.ts';
+import { actorOf, asking, broke, system, type Deps, type Env } from './types.ts';
 
 type Area = BodyOf<'carry.run'>['area']; type Told = AnswerOf<'carry.run'>;
 /** `looked`: when core was last asked what's new there. `due`: it hasn't finished with that, and it's this timer's to ask again. */
@@ -33,15 +33,25 @@ function couldnt(parts: Mover['parts'], e: unknown): Went | null {
   if (!['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(e.code)) return null; return again < 240 ? { again } : all({ state: 'waiting', note: 'The older InFlite isn’t answering. This carries on when it does.', again });
 }
 
-/** The steps of an area that core copies. `both`: it goes both ways, so when it may no longer move, core is told to stop; what only comes from there just stops coming. */
-export function copied(area: Area, parts: Mover['parts'], o: { name: string; both?: true }): Mover {
+/** Puts home and units on the account, which core can't, and only where they've never been set. */
+async function settle(h: Hands, actor: Actor, { home, units }: NonNullable<Told['account']>): Promise<void> {
+  const now = (await asking(h.env.IDENTITY, system(h.account), 'me.get')).body, set = { ...home && !now.home ? { home } : {}, ...units && !now.units ? { units } : {} }; let touched: Touched[] = [];
+  if (Object.keys(set).length) ({ touched } = await asking(h.env.IDENTITY, { ...actor, via: 'system' }, 'me.change', { body: set })); await h.spread(touched);
+}
+
+/** The steps of an area that core copies. `both`: it goes both ways, so when it may no longer move, core is told to stop; what only comes from there just stops coming. `whole`: core reads all of it each time, and so remembers nothing of what went wrong, which is the machine's to say; and with the older account gone since, what was read is still all there was. */
+export function copied(area: Area, parts: Mover['parts'], o: { name: string; both?: true; whole?: true }): Mover {
   return {
     parts, whole: true, name: o.name, quiet: true,
     async go(h, actor, r) {
       const past = r.state === 'moved';
-      if (actor.gen1gone) { if (!past) return couldnt(parts, new Refused('cannot', 'The older InFlite account has gone, so there’s nothing there to bring.'))!; if (o.both) await h.spread((await ask(h.env, actor, area, 'back')).touched); return { step: 'done', was: { due: null }, again: null }; }
+      if (actor.gen1gone && (past || !o.whole)) { if (!past) return couldnt(parts, new Refused('cannot', 'The older InFlite account has gone, so there’s nothing there to bring.'))!; if (o.both) await h.spread((await ask(h.env, actor, area, 'back')).touched); return { step: 'done', was: { due: null }, again: null }; }
       if (past && !mayMove(h.env, area, actor)) return o.both ? { state: 'returning', step: 'back', was: { off: true, due: null }, again: 0 } : { was: { due: null }, again: 3600 };
-      let a: Awaited<ReturnType<typeof ask>>; try { a = await ask(h.env, actor, area, 'here', wasOf(r).asked?.without); } catch (e) { const w = past ? null : couldnt(parts, e); if (w) return w; throw e; }
+      let a: Awaited<ReturnType<typeof ask>>; try {
+        // (only Weather has anything of the account's, and it's asked as they are now: a step before this one may have given them a home)
+        const go = async (who: Actor) => ask(h.env, who, area, 'here', wasOf(r).asked?.without), now = async () => await actorOf(h.env, h.account, 'connector') ?? actor;
+        a = await go(past || area !== 'weather' || actor.home && actor.units ? actor : await now()); if (a.body.account) { await settle(h, actor, a.body.account); a = await go(await now()); }
+      } catch (e) { const w = past || o.whole ? null : couldnt(parts, e); if (w) return w; throw e; }
       await h.spread(a.touched); return told(parts, a.body, h.d.now(), past);
     },
     async back(h, actor) {

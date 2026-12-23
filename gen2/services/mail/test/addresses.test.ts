@@ -1,5 +1,6 @@
 // A person's addresses: how each is treated, which comes first, and those they make on a domain that's all their own.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Actor, BodyOf, Reply } from '@inflite/contract';
+import { readFileSync } from 'node:fs'; import { join } from 'node:path'; import { tick } from '../src/timer.ts';
 import { ownOf } from '../src/addresses.ts'; import type { Env } from '../src/env.ts'; import { eml, world, type World } from './fakes.ts';
 const run = (w: World, sql: string, ...v: unknown[]) => w.env.DB.prepare(sql).bind(...v).run(), rows = async (w: World, sql: string, ...v: unknown[]) => (await w.env.DB.prepare(sql).bind(...v).all<Record<string, unknown>>()).results;
 const no = async (p: Promise<Reply>) => { const r = await p; assert.ok(!r.ok, 'it was allowed'); return r.error; };
@@ -73,3 +74,44 @@ test('gone back to the older one, what was made here isn’t shown beside it; mo
   await at('back'); const l = await all(w, a); assert.deepEqual([l.home, l.addresses.map((x) => [x.address, x.main])], [null, [['hello@marsh.example', true], ['old@marsh.example', false], ['ada@inflite.ai', false]]]);
 });
 test('the older one not answering keeps nothing here from being shown', async () => { const w = await start({ GEN1MAIL: { async fetch() { throw new Error('down'); } } }), l = (await w.t.ok({ ...owner(w), account: 'acc_tom' }, 'mail.addresses')).addresses; assert.deepEqual(l.map((x) => [x.address, x.main]), [['tom@inflite.ai', true]]); });
+
+/* ---- while nobody can choose an InFlite address, and those chosen at the old name, which nothing ever came to ---- */
+const OLD = 'ada@me.inflite.ai', soon = () => Date.now() + 31_000, SHUT = { HOME_DOMAIN: 'inflite.ai' };
+const why = async (r: Promise<Reply>) => { const e = await no(r); return `${e.code}: ${e.message}`; };
+/** Ada chose an address before the name changed. `was` is the version from then, and `w` this one, on the same database. */
+const moved = async (o: Parameters<typeof world>[0] = SHUT) => { const was = world({ MAIL_DOMAIN: 'me.inflite.ai' }); await was.t.ok(was.ada, 'mail.claim', { body: { name: 'ada' } }); return { was, w: world({ DB: was.env.DB, MAIL: was.env.MAIL, ...o }) }; };
+const connect = (w: World, id = 'con_1', address = 'ada@post.example') => box(w, id, address);
+const send = (w: World, body: object = {}) => w.t.call(w.ada, 'mail.send', { body: { to: ['maya@lane.example'], subject: 'Hello', text: 'Hi', ...body } }), listed = async (w: World) => (await all(w)).addresses.map((a) => a.address);
+
+test('nobody can choose an address until mail to the domain comes straight here, and the app is told', async () => {
+  const w = world(SHUT); assert.match(await why(w.t.call(w.ada, 'mail.claim', { body: { name: 'ada' } })), /^cannot: InFlite addresses can’t be chosen yet\. You can connect a mailbox you have already, in Settings, under Connections\.$/);
+  assert.deepEqual(await rows(w, 'SELECT * FROM addresses'), []); const a = await all(w); assert.deepEqual([a.addresses, a.domain, a.choose], [[], 'inflite.ai', false]); assert.match(a.wait!, /can’t be chosen yet/); await assert.rejects(w.deliver(eml(), 'ada@inflite.ai'), /nobody has this domain yet/, 'it’s neither taken nor turned away: it’s tried again');
+  // (a site whose InFlite addresses are at a domain that's nobody's own has nothing to wait for)
+  const open = await all(world()); assert.deepEqual([open.choose, open.wait], [true, null]);
+});
+test('each site sends from a name that’s been set up, and it’s the owner’s own domain, so choosing waits for their mail', () => {
+  const c = JSON.parse(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as { vars: Record<string, string>; env: { next: { vars: Record<string, string> } } };
+  assert.deepEqual([c.vars, c.env.next.vars].map((v) => [v.MAIL_DOMAIN, v.HOME_DOMAIN]), [['inflite.ai', 'inflite.ai'], ['home-next.inflite.ai', 'home-next.inflite.ai']]);
+});
+test('a mailbox of their own is read and written from as before', async () => {
+  const w = world(SHUT); assert.match(await why(send(w)), /^cannot: Connect a mailbox first, in Settings, under Connections\.$/); await connect(w); assert.deepEqual(await listed(w), ['ada@post.example']);
+  await w.ingest(w.ada, eml({ To: 'ada@post.example', Subject: 'From there' }), 'con_1', '1'); assert.deepEqual((await w.t.ok(w.ada, 'mail.list', { query: {} })).threads.map((t) => t.subject), ['From there']); assert.ok((await send(w)).ok); await tick(w.env, soon()); assert.ok(w.jobs.some((j) => j.do === 'send' && j.mailbox === 'con_1')); assert.equal(w.sent.length, 0);
+});
+test('an address from before the name changed isn’t shown, written to or sent from, and stays where it was', async () => {
+  const { was, w } = await moved(), row = () => w.env.DB.prepare('SELECT * FROM addresses').all().then((r) => r.results), had = await row(); assert.deepEqual(await listed(w), []);
+  // (the same name at the new domain isn’t theirs by having had the old one: it could be anyone’s there)
+  const free = world({ DB: was.env.DB, MAIL: was.env.MAIL }); for (const to of ['ada@inflite.ai', 'a.d.a+shop@inflite.ai', OLD]) assert.equal(await free.deliver(eml({ To: to }), to), 'This address doesn’t exist.', to);
+  assert.match(await why(send(w, { from: OLD })), /Connect a mailbox first/); assert.match(await why(send(w, { from: 'ada@inflite.ai' })), /isn’t one of your addresses/); assert.match(await why(w.t.call(w.ada, 'mail.claim', { body: { name: 'ada' } })), /can’t be chosen yet/);
+  assert.deepEqual(await row(), had); assert.deepEqual(await listed(was), [OLD], 'and the version before this still has it'); assert.equal(await was.deliver(eml({ To: OLD }), OLD), null);
+  const all = await (await w.t.raw({ ...w.ada, via: 'system' }, 'mail.export')).json() as { addresses: { address: string }[] }; assert.ok(JSON.stringify(all.addresses).includes(OLD), 'it’s in their copy');
+  await w.t.ok({ ...w.ada, via: 'system' }, 'mail.remove', { body: {} }); assert.deepEqual(await row(), []);
+});
+test('what they wrote from it is still there, and goes from the one address they have', async () => {
+  const { was, w } = await moved(), id = 'msg_abcdefgh', words = { from: OLD, to: ['maya@lane.example'], subject: 'Begun', text: 'Half a thought' }; await was.t.ok(was.ada, 'mail.draft', { params: { id }, body: words });
+  assert.deepEqual((await w.t.ok(w.ada, 'mail.list', { query: { box: 'drafts' } })).threads.map((t) => t.subject), ['Begun']); await connect(w); assert.ok((await send(w, { id, ...words })).ok); assert.equal((await w.t.ok(w.ada, 'mail.thread', { params: { id } })).messages[0]!.from.address, 'ada@post.example');
+  await connect(w, 'con_2', 'ada@work.example'); assert.match(await why(send(w, words)), /isn’t one of your addresses/, 'with two, they say which'); assert.match(await why(send(w, { from: 'tom@reed.example' })), /isn’t one of your addresses/);
+});
+test('a message that was waiting to go from it says so, and never goes', async () => {
+  const { was, w } = await moved(), { id } = await was.t.ok(was.ada, 'mail.send', { body: { to: ['maya@lane.example'], subject: 'Hello', text: 'Hi' } }); await tick(w.env, soon()); assert.equal(w.sent.length, 0);
+  const m = (await w.t.ok(w.ada, 'mail.thread', { params: { id } })).messages[0]!; assert.deepEqual([m.state, m.problem], ['failed', `${OLD} isn’t yours to send from any more. Choose another, and send it again.`]); assert.equal((await w.t.ok(w.ada, 'mail.unsend', { params: { id } })).draft.text, 'Hi');
+});

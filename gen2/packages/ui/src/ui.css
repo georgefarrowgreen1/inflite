@@ -308,7 +308,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-sheet::backdrop { background: var(--scrim); }
 .i-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) var(--s2) var(--s5); }
 .i-sheet > header h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }
-.i-sheet > div { overflow-y: auto; overscroll-behavior: contain; padding: var(--s2) var(--s5) var(--s5); display: grid; gap: var(--s4); }
+.i-sheet > div { outline: none; overflow-y: auto; overscroll-behavior: contain; padding: var(--s2) var(--s5) var(--s5); display: grid; gap: var(--s4); }
 /* (in a sheet it's at the foot, so that it's over nothing) */
 .i-sheet > .i-live { padding: 0; flex: none; }
 .i-sheet .i-toast { position: static; margin: var(--s2) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); max-width: none; box-shadow: none; }

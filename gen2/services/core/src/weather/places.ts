@@ -7,14 +7,30 @@ import { DAY, HOUR, dayAt } from '../views/when.ts';
 import { purseFor, type Purse } from './budget.ts';
 import { apart, ask, atNow, beside, forecast, hourAt, kept, num, type Hour, type Spot, type WeatherEnv } from './forecast.ts';
 
-/** The places someone saved in the first generation's Weather, home first. */
+/** What an answer of the first generation's calls a place, and where that is. Null for one that isn't anywhere. */
+export const spotOf = (p: { name?: unknown; lat?: unknown; lon?: unknown } | null | undefined): Spot | null => { const lat = num(p?.lat), lon = num(p?.lon); return lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180 ? null : { label: String(p!.name ?? 'Home').slice(0, 100), lat, lon }; };
+/** Whether their places have come across (../carry/weather.ts), so that nothing more is read there to show here. */
+export const cameHere = async (db: D1Database, account: string) => !!await db.prepare("SELECT 1 FROM crossings WHERE account = ?1 AND area = 'weather' AND state = 'on'").bind(account).first();
+/** The places someone saved in the first generation's Weather, home first, until they've come across. */
 async function firsts(env: Env, actor: Actor, now: number): Promise<Spot[]> {
-  if (!actor.gen1) return [];
+  if (!actor.gen1 || await cameHere(env.DB, actor.account)) return [];
   return kept(env.DB, `places1:${actor.account}`, now, HOUR, 0, async () => {
     const me = await gen1Json<{ data?: { places?: { name?: unknown; lat?: unknown; lon?: unknown }[] } }>(env, actor, 'weather', '/api/weather/me');
-    return (Array.isArray(me.data?.places) ? me.data.places : []).slice(0, 50).flatMap((p) => { const lat = num(p?.lat), lon = num(p?.lon); return lat === null || lon === null ? [] : [{ label: String(p.name ?? 'Home').slice(0, 100), lat, lon }]; });
+    return (Array.isArray(me.data?.places) ? me.data.places : []).slice(0, 50).flatMap((p) => spotOf(p) ?? []);
   });
 }
+interface Saved { id: string; label: string; lat: number; lon: number }
+/** What's saved here, by them or in a space they share. */
+async function savedHere(db: D1Database, actor: Actor, most = 100): Promise<Saved[]> {
+  const { results } = await db.prepare("SELECT id, title, data FROM items WHERE type = 'place' AND deleted IS NULL AND json_extract(data, '$.saved') = 1 AND space IN (SELECT value FROM json_each(?1)) ORDER BY title COLLATE NOCASE, id LIMIT ?2").bind(JSON.stringify(await visible(db, actor)), most).all<{ id: string; title: string; data: string }>();
+  return results.map((r) => { const { lat, lon } = JSON.parse(r.data) as ItemData['place']; return { id: r.id, label: r.title, lat, lon }; });
+}
+/** A place of theirs here, and what a choice calls it: 'home', or its item. */
+export interface Here extends Spot { key: string }
+/** Home, then what's saved here: all that someone can choose to be told of. */
+export const keysHere = async (env: Env, actor: Actor): Promise<Here[]> => [...actor.home ? [{ key: 'home', label: actor.home.label, lat: actor.home.lat, lon: actor.home.lon }] : [], ...(await savedHere(env.DB, actor, 500)).map(({ id, ...at }) => ({ key: id, ...at }))];
+/** Which of those is the same place, near enough: one that's called the same, or home, or the nearest. (What the first generation tells of is only known to within half a mile, which may be nearer to another of theirs) */
+export const keyAt = (all: Here[], at: { name?: string; lat: number; lon: number }): Here | undefined => { const by = all.filter((p) => apart(p, at) <= 2), name = at.name?.trim().toLowerCase(); return by.find((p) => p.label.trim().toLowerCase() === name) ?? by.find((p) => p.key === 'home') ?? by.sort((a, b) => apart(a, at) - apart(b, at))[0]; };
 /** Where someone's home is: as they set it, else the first place saved in the first generation's Weather. */
 export async function homeOf(env: Env, actor: Actor | null, now = Date.now()): Promise<Spot | null> {
   if (!actor) return null; if (actor.home) return actor.home;
@@ -39,9 +55,9 @@ export async function find(env: Env, q: string, now: number, purse: Purse): Prom
 }
 /** Home, then what's saved here, then what's saved only in the first generation, and how it is at each. */
 export async function placesOf(c: Context<'weather.places', Env>): Promise<AnswerOf<'weather.places'>> {
-  const db = c.env.DB, now = +c.now, home = await homeOf(c.env, c.actor, now), { results } = await db.prepare("SELECT id, title, data FROM items WHERE type = 'place' AND deleted IS NULL AND json_extract(data, '$.saved') = 1 AND space IN (SELECT value FROM json_each(?1)) ORDER BY title COLLATE NOCASE LIMIT 40").bind(JSON.stringify(await visible(db, c.actor))).all<{ id: string; title: string; data: string }>();
+  const now = +c.now, home = await homeOf(c.env, c.actor, now);
   const all: (Spot & { id?: string; home?: boolean })[] = home ? [{ label: home.label, lat: home.lat, lon: home.lon, home: true }] : [], same = (s: Spot) => all.some((x) => !x.id && Math.abs(x.lat - s.lat) < .02 && Math.abs(x.lon - s.lon) < .02);
-  for (const r of results) { const d = JSON.parse(r.data) as ItemData['place']; all.push({ id: r.id, label: r.title, lat: d.lat, lon: d.lon }); }
+  all.push(...await savedHere(c.env.DB, c.actor));
   for (const s of await firsts(c.env, c.actor, now).catch(() => [])) if (!same(s) && !all.some((x) => x.id && apart(x, s) < 2)) all.push(s);
   // (more than a screenful are named, but not each asked about)
   const how = async (s: Spot, i: number) => { if (i >= 12) return null; const f = await beside(c, forecast(c.env, s, now, purseFor(c.actor, true)), 4000); if (!f) return null; const d = f.days.find((x) => x.date === dayAt(f.zone, now)), at = atNow(f, now).now; return d ? { temp: at.temp, sky: at.sky, label: at.label, high: d.high, low: d.low } : null; };

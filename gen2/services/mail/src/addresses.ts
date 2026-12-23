@@ -1,6 +1,6 @@
 // Whose addresses are whose, and how each is treated: the InFlite one, those on a domain that's all one person's, and
 // those of the mailboxes they've connected. Everything that needs the list of them asks for it here.
-import { Refused, type AnswerOf } from '@inflite/contract';
+import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import { together, type Context, type Handlers } from '@inflite/server';
 import * as gen1 from './gen1box.ts';
 import { flat } from './mime.ts';
@@ -34,11 +34,16 @@ async function counted(env: Env, account: string): Promise<(o: Held) => number> 
   for (const r of results) for (const x of new Set([r.at, ...parsed<string[]>(r.also, [])])) by.set(x, (by.get(x) ?? 0) + r.n);
   return (o) => (by.get(o.address) ?? 0) + (o.home ? 0 : by.get(o.mailbox) ?? 0);
 }
+/** The owner has every name at their own domain already, so there's none for them to choose. */
+const ownersOwn = (env: Env, a: Actor) => a.role === 'owner' && shared(env);
+/** Whether there's no InFlite address for this person to choose just now. */
+export const noChoice = async (env: Env, a: Actor): Promise<boolean> => ownersOwn(env, a) || !!await waits(env);
 /** As people see them. For the owner, until their mail has moved here, the first generation's are theirs too, and mail to their own domain is still that one's to look after. */
 async function addresses({ env, mine, actor }: Asker): Promise<AnswerOf<'mail.addresses'>> {
-  const older = await usesGen1(env, actor), [all, theirs, home, set, chosen, count] = await Promise.all([ownOf(env, mine), older ? gen1.addresses(env, actor).catch((e) => { if (!(e instanceof Refused)) broke('gen1', e); return null; }) : null,
+  // (with none of their own here, the first generation's Mail not answering means it isn't known, which is never said as having none)
+  const older = await usesGen1(env, actor), mineHere = ownOf(env, mine), [all, theirs, home, set, chosen, count] = await Promise.all([mineHere, older ? gen1.addresses(env, actor).catch(async (e) => { if (!(await mineHere).some((o) => !o.home)) throw e; if (!(e instanceof Refused)) broke('gen1', e); return null; }) : null,
     env.DB.prepare('SELECT domain, others FROM domains WHERE account = ?1').bind(mine).first<{ domain: string; others: 'keep' | 'away' }>(), env.DB.prepare('SELECT signature, asked FROM settings WHERE account = ?1').bind(mine).first<{ signature: string; asked: number | null }>(), env.DB.prepare('SELECT address FROM manners WHERE account = ?1 AND main = 1').bind(mine).first<string>('address'), counted(env, mine)]);
-  const mayChoose = !all.some((o) => o.mailbox === 'inflite') && !(actor.role === 'owner' && shared(env)), no = mayChoose && await waits(env);
+  const mayChoose = !all.some((o) => o.mailbox === 'inflite') && !ownersOwn(env, actor), no = mayChoose && await waits(env);
   const own = older ? all.filter((o) => !o.home) : all, first = !!theirs?.all.length && !own.some((o) => o.address === chosen);
   const list: Address[] = [...(theirs?.all ?? []).map((address): Address => ({ address, main: first && address === theirs!.main, kind: 'inflite', state: 'on', home: false, name: '', signature: '', sort: null, notify: 'people', mirror: 'cannot', count: 0 })),
     ...own.map((o): Address => ({ address: o.address, main: !first && o.main, kind: o.mailbox === 'inflite' ? 'inflite' : 'connected', state: o.state, home: o.home, name: o.name ?? '', signature: o.signature, sort: o.sort, notify: o.notify, mirror: o.mirror, count: count(o) }))];

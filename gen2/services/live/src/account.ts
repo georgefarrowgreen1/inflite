@@ -480,7 +480,9 @@ export class Account {
     if (!actor) { this.rest(); return; }
     if (c.kind === 'inflite' && !actor.gen1) { this.timer(name, this.d.now() + DAY); return; }
     // (it's on its way here, or on its way back: until that's done nothing is read and nothing sent, whoever asks)
-    const part = await this.part(id), here = part?.state === 'moved'; if (moving.busy(part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
+    const part = await this.part(id), here = part?.state === 'moved';
+    // (or it has just come and all of it is being gone through once more for its links, which takes every answer the older one gives in a minute. If that won't go, this doesn't wait for it)
+    if (moving.busy(part) || here && part.step === 'links' && !moving.failing((k) => this.recall(k), part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
       // (not looked at while Mail's off for them, which is nothing wrong with it. They look when they're next here, and it's read as soon as it's on)

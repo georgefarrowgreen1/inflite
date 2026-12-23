@@ -3,6 +3,7 @@ import { ALONE, jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
 const STAND = 'The stand-in for InFlite 1.0', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
+const rule = (site: Site, to = `maya@${site.services.mail!.vars.MAIL_DOMAIN}`, on = true) => `Rule: 1\n  Name:     (none)\n  Enabled:  ${on}\n  Matchers: to:${to}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n`, sending = (...all: [string, 'yes' | 'no'][]) => `┌─┬─┬─┐\n│ name │ enabled │ tag │\n├─┼─┼─┤\n${all.map(([name, on]) => `│ ${name} │ ${on} │ 0a1b │`).join('\n')}\n└─┴─┴─┘`;
 /** A Cloudflare with everything in place, and the first generation answering. `over`: what's different, by the start of the command. */
 const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) => {
   const asked: string[] = [], run: Run = async (_site, service, args) => {
@@ -15,15 +16,15 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     if (line.startsWith('d1 execute')) return json([{ results: migrations(service).map((name) => ({ name })) }]);
     if (line.startsWith('secret list')) return json([...site.services[service]!.secrets?.required ?? [], ...['GOOGLE', 'MICROSOFT', 'STRAVA', 'WAHOO'].flatMap((k) => [`${k}_ID`, `${k}_SECRET`]), 'APNS_KEY_ID', 'APNS_KEY'].map((name) => ({ name, type: 'secret_text' })));
     if (line === 'versions list --json' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': STAND } }, { id: 'b', annotations: {} }]);
-    if (line.startsWith('email routing')) return said(`Rule: 1\n  Name:     (none)\n  Enabled:  true\n  Matchers: to:maya@${site.services.mail!.vars.MAIL_DOMAIN}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n\nCatch-all rule: enabled, action: worker:inflite-email`);
-    if (line.startsWith('email sending')) return said([site.services.mail!.vars.MAIL_DOMAIN, site.services.mail!.vars.HOME_DOMAIN].map((d) => `│ ${d} │ enabled │`).join('\n'));
+    if (line.startsWith('email routing')) return said(`${site.services.mail!.vars.MAIL_DOMAIN !== 'inflite.ai' ? rule(site) : 'No custom routing rules found.\n'}\nCatch-all rule: enabled, action: worker:inflite-email`);
+    if (line.startsWith('email sending')) return said(sending(...[...new Set([site.services.mail!.vars.MAIL_DOMAIN!, site.services.mail!.vars.HOME_DOMAIN!])].map((d): [string, 'yes'] => [d, 'yes'])));
     throw new Error(`Nothing should ask for: ${line}`);
   }; return { run, asked };
 };
 const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
 const named = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
 const mx = async () => [{ exchange: 'amir.mx.cloudflare.net', priority: 1 }], gf = `${import.meta.dirname}/nowhere`;
-const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx, repo: o.repo ?? gf, chat: true }) }; };
+const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string; mx?: typeof mx } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx: o.mx ?? mx, repo: o.repo ?? gf, chat: true }) }; };
 const of = (found: Found[], kind: Found['kind']) => found.filter((f) => f.kind === kind).map((f) => f.what);
 
 /** The status page saying how things are. */
@@ -89,8 +90,21 @@ test('the first generation’s Mail is said to be needed until nothing has come 
   assert.ok(of(await then({ ...on, direct: null }), 'later').some((w) => w === 'The first InFlite’s Mail is still needed: none has come straight here yet.')); assert.ok(of(await then(on, 'inflite-email'), 'owner').length); assert.ok(!(await then({ state: 'copied', direct: null, old: null })).some((f) => /still needed/.test(f.what)));
 });
 test('sending is looked at for both domains, and one isn’t taken for the other', async () => {
-  const apart = named(), only = { over: { 'email sending': said('│ inflite.ai │ enabled │') } }, once = of((await seen(named(), only)).found, 'done').filter((w) => w.startsWith('Mail can be sent')); assert.deepEqual(once, ['Mail can be sent from inflite.ai.'], 'one domain is said once');
+  const apart = named(), only = { over: { 'email sending': said(sending(['inflite.ai', 'yes'])) } }, once = of((await seen(named(), only)).found, 'done').filter((w) => w.startsWith('Mail can be sent')); assert.deepEqual(once, ['Mail can be sent from inflite.ai.'], 'one domain is said once');
   apart.services.mail!.vars.MAIL_DOMAIN = 'post.inflite.ai'; const { found } = await seen(apart, only); assert.deepEqual(of(found, 'open').filter((w) => /sent from/.test(w)), ['Mail can’t be sent from post.inflite.ai yet.']); assert.ok(of(found, 'done').includes('Mail can be sent from inflite.ai.'));
+});
+test('one address sent here before the mailbox has moved is said, and after it is nothing to put right', async () => {
+  const site = named(), at = async (r: string, state: object[] = []) => of((await seen(site, { over: { 'email routing': said(`${r}\nCatch-all rule: enabled, action: worker:inflite-email`), 'mail d1 execute inflite2-mail --remote --json --command SELECT state': json([{ results: state }]) } })).found, 'open');
+  assert.deepEqual(await at(rule(site)), ['Mail for one address is sent here before the mailbox has moved, so the first InFlite’s Mail never gets it.']); assert.deepEqual(await at(rule(site, undefined, false)), []); assert.deepEqual(await at(rule(site), [{ state: 'on', direct: null, old: null }]), []);
+});
+test('staging’s own name being sent mail can wait, and the live one can’t', async () => {
+  const at = (site: Site, kind: Found['kind']) => seen(site, { mx: async () => [] }).then((s) => of(s.found, kind).filter((w) => /sent mail/.test(w)));
+  assert.deepEqual([(await at(named('next'), 'later')).length, (await at(named('next'), 'open')).length, (await at(named(), 'open')).length], [1, 0, 1]);
+});
+test('sending is asked of the very name it sends from, and turned on', async () => {
+  const says = async (name: string, ...all: [string, 'yes' | 'no'][]) => of((await seen(named(name), { over: { 'email sending': said(sending(...all)) } })).found, 'open');
+  assert.deepEqual(await says('live', ['inflite.ai', 'yes']), []); assert.deepEqual(await says('next', ['inflite.ai', 'yes'], ['home-next.inflite.ai', 'yes']), []);
+  for (const x of [['home-next.inflite.ai', 'yes'], ['inflite.ai', 'no']] as const) assert.deepEqual(await says('live', [...x]), ['Mail can’t be sent from inflite.ai yet.']); assert.deepEqual(await says('next', ['inflite.ai', 'yes']), ['Mail can’t be sent from home-next.inflite.ai yet.']);
 });
 test('whether the first generation answers is told apart from not being able to ask', async () => {
   const at = 'https://account.inflite.ai/api/account/gen2/adopt', off = await seen(named(), { web: { [at]: new Response('', { status: 404 }) } }), odd = await seen(named(), { web: { [at]: new Response('', { status: 503 }) } });

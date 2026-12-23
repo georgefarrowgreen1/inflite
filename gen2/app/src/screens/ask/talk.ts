@@ -7,7 +7,7 @@ import { CallFailed } from '@inflite/client';
 import { call, failed, items, me, newId, online, refresh, state, type Change, type Patch } from '../../data.ts';
 import { approve, binDrafts, keepDrafts, undoPlan } from '../../parts/acts.tsx';
 import { hrefOf } from '../../parts/kinds.ts';
-import { NO_MAIL, mayMail } from '../../parts/may-mail.tsx';
+import { NO_MAIL, mayMail } from '../../parts/mail-access.ts';
 import { nowHere } from '../../parts/now.ts';
 import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
@@ -15,6 +15,7 @@ import { canWrite, engine, grounded, look } from './engine.ts';
 import { helpers, hive, type Kept, type Threads } from './hive.ts';
 import { settle } from './invest.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
+import { binAgain, putBack } from './back.ts';
 import { caughtUp, followed, gone, leaveOut } from './leave-out.ts';
 import { propose, revised } from './planner.ts';
 import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
@@ -34,8 +35,8 @@ export const patchOffer = (id: string, p: Partial<Offer>) => { const o = talk.pe
 
 /* ---- kept on this device ---- */
 export const threads = async (): Promise<Threads | null> => { const who = me.peek()?.account, h = who && await hive('history'); return h ? h.localHistory(who, () => me.peek()?.account === who) : null; };
-/** An answer that came from someone's records is kept as its question. What was said without them is kept whole. */
-export const keptOf = (t: Turn): Kept | null => t.before ? { prompt: t.asked, app: 'records', at: t.at } : t.busy ? null : t.offer || t.answer?.used.length || !t.answer ? { prompt: t.asked, app: t.offer ? 'plan' : 'records', at: t.at } : { prompt: t.asked, answer: t.answer.say, at: t.at };
+/** An answer that came from someone's records is kept as its question, and so is one that asks which of them is meant. What was said without them is kept whole. */
+export const keptOf = (t: Turn): Kept | null => t.before ? { prompt: t.asked, app: 'records', at: t.at } : t.busy ? null : t.offer || t.answer?.used.length || t.answer?.choices || !t.answer ? { prompt: t.asked, app: t.offer ? 'plan' : 'records', at: t.at } : { prompt: t.asked, answer: t.answer.say, at: t.at };
 async function save() { const t = talk.peek(), turns = t.turns.map(keptOf).filter((x): x is Kept => !!x); if (turns.length) { await (await threads())?.save({ id: t.id, created: t.created, turns }).catch(() => { /* a private window keeps none */ }); void lookBack(); } }
 /** What was asked before, newest first. null until it's been looked for; 'off' where this browser won't keep any. */
 export interface Past { id: string; title: string; updated: number; count: number }
@@ -66,7 +67,7 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
   switch (i.kind) {
     case 'go': go(i.href); return { ...say(`${i.label} is open.`), go: { label: `Open ${i.label}`, href: i.href } };
     case 'open': { const all = (await r.things()).filter((x) => x.title), hits = best(i.q, all, (x) => x.title), top = hits[0], sure = top && (hits.length === 1 || fits(i.q, top.title) - fits(i.q, hits[1]!.title) > .1); if (top && sure) { go(hrefOf(top)); return { answer: { say: `${top.title} is open.`, used: [usedOf(top, r.clock)] } }; } return hits.length ? answered({ say: `Which “${i.q}”?`, used: hits.slice(0, 6).map((x) => usedOf(x, r.clock)) }) : answered(await find(i.q, r)); }
-    case 'undo': { const t = before.findLast((x) => x.offer?.state === 'done'); if (!t) return say('There’s nothing here to undo. Settings has everything that’s changed.', { next: { label: 'Open Changes', href: '/settings/changes' } }); return say(await undoOffer(t.id) ? 'It’s been put back.' : 'That couldn’t be put back.'); }
+    case 'undo': { const t = before.findLast((x) => x.offer?.state === 'done'); if (!t) return say('There’s nothing here to undo. Settings has everything that’s changed.', { next: { label: 'Open Changes', href: '/settings/changes' } }); const back = t.offer!.steps.some((s) => s.do === 'restore'); return say(await undoOffer(t.id) ? back ? 'It’s been undone.' : 'It’s been put back.' : back ? 'That couldn’t all be undone.' : 'That couldn’t be put back.'); }
     case 'fresh': startAfresh(); return {};
     case 'yes': return say(open ? 'Approve it above when it’s right. A plan is only done from its own button.' : 'There’s nothing waiting for a yes.'); case 'no': if (open) { await drop(open.id); return say('It’s been thrown away. Nothing changed.'); } return say('Nothing changed.');
     case 'help': return { answer: HELP }; case 'thanks': return say('You’re welcome.'); case 'sum': return say(i.say); case 'wrong': return say(i.say);
@@ -94,7 +95,7 @@ const LATE = 'The time for part of this has gone. Change that part, or leave it 
 const CHANGED = 'Something in it has changed since this was suggested. Ask again.';
 /** Puts a plan forward. InFlite keeps it, so it can be approved from any device; with no connection it waits here. */
 export async function offer(o: { title: string; steps: Step[]; notes: string[]; on?: string; asked: string; off?: string[]; from?: Item[]; made?: number }): Promise<Offer> {
-  const base = { title: o.title, steps: o.steps, notes: o.notes, made: o.made ?? Date.now(), off: (o.off ?? []).filter((id) => o.steps.some((s) => s.id === id)), state: 'open' as const, asked: o.asked, ...(o.on ? { on: o.on } : {}), ...(o.from ? { from: o.from } : {}) }; if (online.peek()) try { const { plan } = await call('plans.make', { body: { title: o.title, asked: o.asked, steps: o.steps } }); return { ...base, id: plan.id, here: false }; } catch (e) { if (failed(e).code !== 'offline') throw e; } return { ...base, id: newId('key'), here: true };
+  const base = { title: o.title, steps: o.steps, notes: o.notes, made: o.made ?? Date.now(), off: (o.off ?? []).filter((id) => o.steps.some((s) => s.id === id)), state: 'open' as const, asked: o.asked, ...(o.on ? { on: o.on } : {}), ...(o.from ? { from: o.from } : {}) }; if (online.peek() && !o.steps.some((s) => s.do === 'restore')) try { const { plan } = await call('plans.make', { body: { title: o.title, asked: o.asked, steps: o.steps as Plan['steps'] } }); return { ...base, id: plan.id, here: false }; } catch (e) { if (failed(e).code !== 'offline') throw e; } return { ...base, id: newId('key'), here: true };
 }
 export async function drop(turn: string): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; if (!o.here) try { await call('plans.dismiss', { params: { id: o.id } }); void refresh((_, s) => s === 'core'); } catch (e) { patch(turn, { wrong: failed(e).message }); return; } patchOffer(turn, { state: 'gone' }); }
 /** What's left of a plan once parts are left out of it. `keep` are those still in, with whatever's been put right in them. */
@@ -114,12 +115,15 @@ export async function doOffer(turn: string): Promise<void> {
     const left = await without(o, steps), was = o; o = o.here ? { ...o, ...left, off: [] } : await offer({ ...o, ...left }); if (!was.here) await call('plans.dismiss', { params: { id: was.id } }).catch(() => {});
     steps = o.steps; patch(turn, { offer: { ...o, state: left.notes.length ? 'open' : 'busy' } }); if (left.notes.length) return;
   } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
-  if (o.here) try { const now = new Map((await items.all()).map((x) => [x.id, x])), left = caughtUp(steps, o.from ?? [], (id) => now.get(id)); if (!left) throw new CallFailed('cannot', CHANGED); if (!left.length) throw new CallFailed('cannot', 'That’s how it is already, so there’s nothing to do.'); steps = left; const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
+  if (o.here) try { const now = new Map((await items.all()).map((x) => [x.id, x])), left = caughtUp(steps, o.from ?? [], (id) => now.get(id)); if (!left) throw new CallFailed('cannot', CHANGED); if (!left.length) throw new CallFailed('cannot', 'That’s how it is already, so there’s nothing to do.'); steps = left;
+    // (from the Bin first, as that needs InFlite itself: with none of it back, nothing else is done either. If somebody else has put all of it back, that part is done)
+    const backs = steps.filter((s) => s.do === 'restore'), back = backs.length ? await putBack(backs) : null; if (back) { if (!back.done.length && back.left.length) throw new CallFailed('cannot', [...back.left, ...back.was].join(' ')); steps = steps.flatMap((s) => s.do === 'restore' ? back.done.filter((x) => x.id === s.id) : [s]); if (back.left.length) patch(turn, { wrong: back.left.join(' ') }); if (back.was.length) patch(turn, { foot: back.was.join(' ') }); if (!steps.length) { patchOffer(turn, { state: 'gone' }); return; } }
+    const changes = doHere(steps); await keepDrafts(o.id, steps.filter((s) => s.do === 'draft').map((s) => ({ id: s.id, draft: s.draft }))); patchOffer(turn, { state: 'done', changes, steps }); return; } catch (e) { patchOffer(turn, { state: 'open' }); patch(turn, { wrong: failed(e).message }); return; }
   const plan = await approve(o.id, { steps: o.off.length ? steps.map((s) => s.id) : undefined, quiet: true }); if (plan && plan.results.some((x) => x.ok)) patchOffer(turn, { state: 'done', plan, steps: o.steps.filter((s) => plan.results.some((x) => x.step === s.id && x.ok)) }); else patchOffer(turn, { state: 'open' });
 }
 export async function undoOffer(turn: string): Promise<boolean> {
   const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o || o.state !== 'done') return false; let ok = true;
-  if (o.here) { for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
+  if (o.here) { const back = o.steps.filter((s) => s.do === 'restore'); if (back.length) { const left = await binAgain(back); patch(turn, { wrong: left.join(' ') || undefined }); if (left.length) return false; } for (const c of [...o.changes ?? []].reverse()) ok = await items.undo(c) && ok; await binDrafts(o.id, o.steps.filter((s) => s.do === 'draft')); } else ok = !!await undoPlan(o.id, { quiet: true }); if (ok) patchOffer(turn, { state: 'undone' }); return ok;
 }
 /** A plan that's been put right by hand: a new one takes its place. */
 export async function replace(turn: string, steps: Step[]): Promise<void> { const o = talk.peek().turns.find((t) => t.id === turn)?.offer; if (!o) return; try { const next = await offer({ ...o, ...await without(o, steps), off: [] }); if (!o.here) await call('plans.dismiss', { params: { id: o.id } }).catch(() => {}); patch(turn, { offer: next, wrong: undefined }); } catch (e) { patch(turn, { wrong: failed(e).message }); } }

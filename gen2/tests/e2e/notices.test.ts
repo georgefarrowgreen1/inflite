@@ -58,9 +58,11 @@ test('what someone’s told about, quiet hours and being out are kept, and go ba
   await sw('Weather').click(); await sw('Quiet hours').click(); await says('Reminders you set and your morning summary still come.'); await sw('Quiet hours').click(); await sw('Weather').click(); await until('as it was', me, (m) => m.off.join() === 'fitness' && m.quiet === '');
 });
 test('signed in again on this browser, they carry on, under the sign-in that’s there now', { timeout: 90_000 }, async () => {
-  const db = await s.db('live'), rows = async () => (await db.prepare('SELECT access, name FROM devices').all<{ access: string; name: string }>()).results, was = (await rows())[0]!.access;
+  const db = await s.db('live'), rows = async () => (await db.prepare('SELECT access, name FROM devices').all<{ access: string; name: string }>()).results, was = (await rows())[0]!.access, held = await p.evaluate(() => localStorage.getItem('test:push')!);
   // (her sign-in ends from elsewhere, as it does when it runs out, and her passkey brings her back. With InFlite shut: a page that found out just as it was left would be cut short as it ended the browser's own)
   await p.goto('about:blank'); await (await s.db('identity')).prepare('DELETE FROM sessions').run(); await db.prepare('DELETE FROM devices').run(); await p.goto('/'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'out'); await until('the browser’s own is ended', mine, (x) => !x);
+  // (and when the page that was open went before it had done that, the next one does)
+  await p.evaluate(([k, v]) => { localStorage.setItem(k!, v!); }, ['test:push', held]); await p.goto('/'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'out'); await until('the browser’s own is ended by the next page', mine, (x) => !x);
   await p.evaluate(() => hands.session.signIn()); const [now, ...more] = await until('it’s known again', rows, (r) => r.length > 0); assert.notEqual(now!.access, was); assert.deepEqual([more.length, (await list()).devices.map((d) => [d.here, d.state])], [0, [[true, 'ok']]]);
   await open(); await says(/^On\. Reminders/);
 });

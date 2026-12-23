@@ -36,5 +36,7 @@ export const older = {
   },
   hush, speak, toHush, toWake, imported, linkId,
 };
+/** What's in a file someone chose to bring in: no connection, so it isn't in the list. */
+export { readFile, type InFile } from './file.ts';
 export type { Bell, There };
 export type { Told } from './gen1-reminders.ts';

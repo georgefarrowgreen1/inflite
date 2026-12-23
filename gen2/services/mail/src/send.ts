@@ -6,7 +6,7 @@ import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contra
 import { hashText, iso, keep, marks, newId, reveal, together } from '@inflite/server';
 import { personalMessage, withQuote } from '../reader/quote.js';
 import { snippet } from '../reader/read.js';
-import { ownOf, type Held } from './addresses.ts';
+import { noChoice, ownOf, type Held } from './addresses.ts';
 import { UNSENT, hasMail, toldTo } from './allowed.ts';
 import { dueAt, waits } from './chase.ts';
 import { clean, laidOut } from './clean.ts';
@@ -54,12 +54,14 @@ async function from(env: Env, a: Actor, asked: string | undefined, reply: Answer
   const of = reply && reply.mailbox !== 'gen1' ? reply : null, near = own.filter((o) => o.mailbox === of?.mailbox);
   // (one kept before it was known where each came to: at InFlite's own domain, as that's all there was)
   const hit = want ? by(want) : of ? by(of.at ?? '') ?? (of.at ? undefined : near.find((o) => !o.home)) ?? near[0] : undefined; if (hit) return hit;
+  let t: Awaited<ReturnType<typeof gen1.addresses>> | null = null;
   if (older) {
     const main = want || reply ? undefined : by(await env.DB.prepare('SELECT address FROM manners WHERE account = ?1 AND main = 1').bind(a.account).first<string>('address') ?? ''); if (main) return main;
-    if (want || !of) { const t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || (reply?.at && t.all.includes(reply.at) ? reply.at : t.main)); }
+    if (want || !of) { t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || (reply?.at && t.all.includes(reply.at) ? reply.at : t.main)); }
   }
-  if (want) throw new Refused('cannot', 'That isn’t one of your addresses.', { field: 'from' });
-  if (own[0]) return own[0]; throw new Refused('cannot', 'Choose your InFlite address first, in Settings under Mail.', { field: 'from' });
+  // (written from an InFlite address that no longer works: with only one other there's nothing to ask)
+  if (want) { if (own.length + (t?.all.length ?? 0) > 1 || !await env.DB.prepare('SELECT 1 FROM addresses WHERE account = ?1 AND address = ?2').bind(a.account, want).first()) throw new Refused('cannot', 'That isn’t one of your addresses.', { field: 'from' }); if (t?.main) return g(t.main); }
+  if (own[0]) return own[0]; throw new Refused('cannot', await noChoice(env, a) ? 'Connect a mailbox first, in Settings, under Connections.' : 'Choose your InFlite address first, in Settings under Mail.', { field: 'from' });
 }
 /** The address's own signature, or the one for all of them, unless it's to be left off. */
 const signatureFor = async (env: Env, account: string, f: From, sign: boolean | undefined) => sign === false ? '' : (f.signature.trim() ? f.signature : await env.DB.prepare('SELECT signature FROM settings WHERE account = ?1').bind(account).first<string>('signature') ?? '').replace(/\r\n?/g, '\n').trimEnd();

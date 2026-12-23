@@ -8,6 +8,7 @@ import { gen1Json } from '@inflite/server';
 // (moving.ts and the diary lean on each other, and it has to be the first of the two)
 import { keepOlder, lay, rowsIn, wasOf, type Hands, type MoveRow } from './moving.ts';
 import { canTell, ringThere } from './moves/diary.ts';
+import { placesHere, tellHere, tellThere } from './moves/weather.ts';
 import { asking, broke, type Deps, type Env } from './types.ts';
 
 /** An area that has something to quieten. Reminders aren't here: the diary does them one at a time. */
@@ -114,14 +115,16 @@ export async function wakeOlder(env: Env, _d: Deps, actor: Actor, area: Loud): P
 }
 
 /* ---- someone who's leaving ---- */
-/** Whether anything there is quiet because it's told of, or done, here. */
-export const quietThere = async (env: Env, account: string) => !!await env.DB.prepare("SELECT 1 x FROM moves WHERE account = ?1 AND (json_extract(was, '$.older') IS NOT NULL OR json_extract(was, '$.silenced') NOT IN ('{}') OR json_extract(was, '$.rules')) LIMIT 1").bind(account).first();
-type Woken = Area | 'diary' | 'rules'; const ROUSED = 'roused', roused = (h: Hands) => JSON.parse(h.recall(ROUSED) ?? '[]') as Woken[];
+/** Whether anything there is quiet because it's told of, or done, here; or may be, of weather, as only core knows that. */
+export const quietThere = async (env: Env, account: string) => !!await env.DB.prepare("SELECT 1 x FROM moves WHERE account = ?1 AND (area = 'weather' AND state IN ('moved', 'returning') OR json_extract(was, '$.older') IS NOT NULL OR json_extract(was, '$.silenced') NOT IN ('{}') OR json_extract(was, '$.rules')) LIMIT 1").bind(account).first();
+type Woken = Area | 'diary' | 'rules' | 'weather' | 'places'; const ROUSED = 'roused', roused = (h: Hands) => JSON.parse(h.recall(ROUSED) ?? '[]') as Woken[];
 /** Has all of it told of there again: they've asked for this account to go, so nothing here will tell them, and they may be keeping the other. What it woke is remembered, in case they stay. False: ask again. */
 export async function rouse(h: Hands, actor: Actor): Promise<boolean> {
   // (remembered before it's asked, and no longer said to be quiet: stopped between the two, it may or may not be)
   let all = true; const mark = (a: Woken) => h.remember(ROUSED, JSON.stringify([...new Set([...roused(h), a])]));
   for (const area of Object.keys(ways) as Area[]) { const row = await rowFor(h.env, h.account, area); if (!row || (wasOf(row).older ?? null) === null) continue; h.signal.throwIfAborted(); mark(area); await lay(h.env, row, { hushed: null }).run(); if (!await wakeOlder(h.env, h.d, actor, area)) all = false; }
+  // (core remembers that it was, so if this stops before it's marked here, asking again says so too)
+  if ((await rowsIn(h.env, h.account, 'weather')).some((r) => r.state === 'moved' || r.state === 'returning')) try { h.signal.throwIfAborted(); mark(await tellThere(h, actor) ? 'weather' : 'places'); } catch (e) { if (!(e instanceof Refused)) throw e; all = false; }
   const rows = await rowsIn(h.env, h.account, 'diary'); if (rows.some((r) => Object.keys(wasOf(r).silenced ?? {}).length)) { mark('diary'); if (!await ringThere(h, actor)) all = false; }
   // (and its rule that moves a ride does so again: core knows what it was set to)
   if (rows.some((r) => wasOf(r).rules)) { mark('rules'); await asking(h.env.CORE, actor, 'rules.move', { body: { back: true, quiet: true } }); } return all;
@@ -133,6 +136,11 @@ export async function quietAgain(h: Hands, actor: Actor): Promise<true> {
     // (the next reading of its reminders stops each that rings)
     if (area === 'diary') { h.ring('sync:gen1-reminders', h.d.now()); continue; }
     if (area === 'rules') { if ((await rowsIn(h.env, h.account, 'diary')).some((r) => r.state === 'moved' && wasOf(r).rules)) try { await asking(h.env.CORE, actor, 'rules.move', { body: { back: false, quiet: true } }); } catch (e) { if (!(e instanceof Refused)) throw e; left.push(area); } continue; }
+    if (area === 'weather' || area === 'places') {
+      if (!(await rowsIn(h.env, h.account, 'weather')).some((r) => r.state === 'moved')) continue;
+      // (one it says no to is somewhere that isn't a place here any more: the older one goes on telling them, and Weather offers to)
+      try { if (!await placesHere(h, actor) || area === 'weather' && !await canTell(h.env, h.account)) left.push(area); else if (area === 'weather') await tellHere(h, actor); } catch (e) { if (!(e instanceof Refused)) throw e; if (e.code !== 'cannot') left.push(area); } continue;
+    }
     if ((await rowFor(h.env, h.account, area))?.state === 'moved' && !await quietOlder(h.env, h.d, actor, area)) left.push(area);
   }
   h.remember(ROUSED, left.length ? JSON.stringify(left) : null); return true;

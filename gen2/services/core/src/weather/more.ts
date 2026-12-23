@@ -1,4 +1,4 @@
-// Good times to be outside, what's changed since yesterday, and how a day compares with other years. It's beside the
+// Good times to be outside, what's changed since yesterday, how a day compares with other years, and the sun on their panels. It's beside the
 // forecast and never holds it up: each part comes by itself, and one that can't be had is named.
 import type { AnswerOf } from '@inflite/contract';
 import type { Context, Handlers } from '@inflite/server';
@@ -10,6 +10,7 @@ import { changedSince } from './changed.ts';
 import { asItWas, ask, beside, finer, forecast, shore, type WeatherEnv } from './forecast.ts';
 import { compared, lastYear, spanOf, squeeze, type Record30 } from './normal.ts';
 import { homeOf } from './places.ts';
+import { roofsAt, sunOn, type Roof } from './solar.ts';
 import { OUTINGS, USUAL, alsoGood, goodTimes, type Also, type Outing } from './times.ts';
 import { PLAIN, type Reads } from './units.ts';
 
@@ -21,10 +22,10 @@ async function theirs({ env, actor, now }: C, spot: Spot): Promise<boolean> {
   // (as near as rounding can put it, which is all that's sent)
   return !!await env.DB.prepare("SELECT 1 FROM items WHERE type = 'place' AND deleted IS NULL AND json_extract(data, '$.saved') = 1 AND abs(json_extract(data, '$.lat') - ?2) < .0051 AND abs(json_extract(data, '$.lon') - ?3) < .0051 AND space IN (SELECT value FROM json_each(?1)) LIMIT 1").bind(JSON.stringify(await visible(env.DB, actor)), spot.lat, spot.lon).first();
 }
-/** What they like to be outside for. Until they've said, and signed out, a run, a walk and a ride. */
-async function wanted({ env, actor }: C): Promise<{ outings: Outing[]; also: Also[] }> {
-  const row = actor && await env.DB.prepare('SELECT data FROM weather_choices WHERE account = ?1').bind(actor.account).first<{ data: string }>(), had = row ? JSON.parse(row.data) as { outings?: Outing[]; also?: Also[] } : {};
-  return { outings: (had.outings ?? USUAL).filter((x) => Object.hasOwn(OUTINGS, x)), also: had.also ?? [] };
+/** What they like to be outside for, and their solar panels. Until they've said, and signed out, a run, a walk and a ride, and no panels. */
+async function wanted({ env, actor }: C): Promise<{ outings: Outing[]; also: Also[]; roofs: Roof[] }> {
+  const row = actor && await env.DB.prepare('SELECT data FROM weather_choices WHERE account = ?1').bind(actor.account).first<{ data: string }>(), had = row ? JSON.parse(row.data) as { outings?: Outing[]; also?: Also[]; roofs?: Roof[] } : {};
+  return { outings: (had.outings ?? USUAL).filter((x) => Object.hasOwn(OUTINGS, x)), also: had.also ?? [], roofs: had.roofs ?? [] };
 }
 
 /* ---- the thirty years ---- */
@@ -53,12 +54,14 @@ async function yearsAt(c: C, spot: Spot): Promise<Record30 | null> {
 export const moreViews: Pick<Handlers<'core', Env>, 'weather.more'> = {
   'weather.more': async (c): Promise<AnswerOf<'weather.more'>> => {
     const now = +c.now, q = c.query, u = c.actor?.units, o: Reads = { ...u, temp: q.temp ?? u?.temp ?? PLAIN.temp, rain: q.rain ?? u?.rain ?? PLAIN.rain };
-    const spot = { lat: two(q.lat), lon: two(q.lon) }, [mine, { outings, also }] = await Promise.all([theirs(c, spot), wanted(c)]), purse = purseFor(c.actor, mine), wet = outings.some((x) => x === 'swim' || x === 'sail');
-    const [f, then, years, fine, water] = await Promise.all([forecast(c.env, spot, now, purse), asItWas(c.env.DB, spot, now), yearsAt(c, spot), also.length ? beside(c, finer(c.env, spot, now, purse)) : undefined, wet ? beside(c, shore(c.env, spot, now, purse)) : undefined]);
+    const spot = { lat: two(q.lat), lon: two(q.lon) }, [mine, { outings, also, roofs }] = await Promise.all([theirs(c, spot), wanted(c)]), purse = purseFor(c.actor, mine), wet = outings.some((x) => x === 'swim' || x === 'sail'), panels = roofsAt(roofs, spot);
+    const [f, then, years, fine, water, sun] = await Promise.all([forecast(c.env, spot, now, purse), asItWas(c.env.DB, spot, now), yearsAt(c, spot), also.length ? beside(c, finer(c.env, spot, now, purse)) : undefined, wet ? beside(c, shore(c.env, spot, now, purse)) : undefined,
+      // (their own roof is theirs, whether or not where it is has been saved)
+      panels.length ? beside(c, sunOn(c.env, panels, now, purseFor(c.actor, true)), 4000) : undefined]);
     const ahead = f.hours.some((h) => Date.parse(h.at) > now), normal = years && compared(years, f, now, o);
     return {
-      ...(ahead ? goodTimes(f, spot, now, outings, o, water?.hours) : { best: [], none: [] }), also: fine ? alsoGood(f, fine, spot, now, also) : [], changed: then && changedSince(then, f, now, o), normal,
-      missing: ([['best', ahead], ['changed', then], ['normal', normal]] as const).flatMap(([k, there]) => there ? [] : [k]),
+      ...(ahead ? goodTimes(f, spot, now, outings, o, water?.hours) : { best: [], none: [] }), also: fine ? alsoGood(f, fine, spot, now, also) : [], changed: then && changedSince(then, f, now, o), normal, solar: sun ? { days: sun.days } : null,
+      missing: ([['best', ahead], ['changed', then], ['normal', normal], ['solar', sun || !panels.length]] as const).flatMap(([k, there]) => there ? [] : [k]),
     };
   },
 };

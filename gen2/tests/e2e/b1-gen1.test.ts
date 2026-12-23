@@ -1,11 +1,11 @@
 // Coming from the first generation, on the screens themselves: carrying on, a passkey in the place of the old address's, and
 // old chats with the old password. It needs a running first generation (see gen1.test.ts), and is only run when told where.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { PHONE, device } from './people.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts';
+import type { Browser } from 'playwright'; import { browser } from '../../services/live/test/stand.ts'; import { timeAt } from '../../app/src/parts/words.ts'; import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { PHONE, device } from './people.ts'; import { service } from './pushes.ts'; import { outside } from './scene.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null, out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'b1-'));
 
-let s: Stack, b: Browser;
-before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
+let s: Stack, b: Browser; const pushes = service();
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, outside: async (u, r) => await pushes.answer(u, r) ?? outside(u), vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 
 // (their account there has a passkey, made at the old address, as everyone's does)
@@ -36,4 +36,16 @@ test('from the sign-in page, going to the older InFlite and coming back is enoug
   const d = await device(b, s, { ...PHONE, path: '/signin' }), p = d.page; d.context.setDefaultTimeout(15_000); await d.context.route('https://inflite.ai/auth', async (r) => { await d.context.addCookies([{ name: 'account', value: await signInThere(g!, g!.member), url: s.url }]); await r.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>Sign in' }); });
   await p.getByRole('button', { name: 'Carry on from the older InFlite' }).click(); await p.getByText('Sign in to the older InFlite once, then come back, and you’ll carry on here.').waitFor(); assert.deepEqual(await look(p, 'gen1-signin', out), []); const tab = d.context.waitForEvent('page'); await p.getByRole('button', { name: 'Sign in to the older InFlite' }).click(); await (await tab).waitForLoadState(); await (await tab).close(); await p.evaluate(() => { dispatchEvent(new Event('focus')); });
   await p.waitForFunction(() => hands.data.me.value?.name === 'Max Member'); assert.deepEqual(d.errors, []); await d.close();
+});
+test('two mornings: it says so, one tap, and one comes; and it goes back as it was', { skip, timeout: 240_000 }, async () => {
+  const who = g!.admin, there = async (at: string, method = 'GET', body?: object) => { const r = await fetch(`http://127.0.0.1:${g!.ports.account}/api/account/today/${at}`, { method, headers: { cookie: who.cookie, origin: g!.hub, 'content-type': 'application/json', 'x-inflite': '1', 'x-inflite-owner': who.id, 'x-forwarded-for': who.ip }, body: body && JSON.stringify(body) }), t = await r.text(); assert.equal(r.status, 200, t); return JSON.parse(t) as { today: { on: boolean; at: number } }; };
+  await there('device', 'POST', { sub: (await browser('https://fcm.googleapis.com/fcm/send/there')).sub }); await there('notify', 'PATCH', { today: { on: true, at: 435 } });
+  const d = await device(b, s, { ...PHONE, path: '/signin' }), p = d.page; d.context.setDefaultTimeout(20_000); await d.context.addCookies([{ name: 'account', value: await signInThere(g!), url: s.url }]); const on = await pushes.reaches(d); await p.evaluate(async () => { await hands.session.carryOn(); }); const says = (t: string) => p.getByText(t).first().waitFor(), press = (name: string) => p.getByRole('button', { name, exact: true }).click(), mine = () => p.evaluate(async () => (await hands.data.call('me.get')).morning);
+  const page = async () => { await p.goto('/settings/notifications'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await p.evaluate(async () => { await navigator.serviceWorker.ready; }); }; await page(); await says('Your morning summary comes from the older InFlite, at 07:15'); await p.getByRole('switch', { name: 'Morning summary', exact: true }).click(); await says('The older InFlite sends you a morning summary as well, at 07:15'); assert.deepEqual(await look(p, 'gen1-mornings', out), []); await p.setViewportSize(PHONE.viewport);
+  // (turning ours on turned on this phone as well, which is what lets theirs be quiet)
+  assert.equal(on.addresses, 1); await press('Bring it here'); await says('Your morning summary comes from here now, and not from the older InFlite.'); assert.equal((await there('notify')).today.on, false); assert.equal(await mine(), '07:15');
+  // (and it comes, once: at the next minute that's far enough away to be set for)
+  const soon = Math.ceil((Date.now() + 15e3) / 60e3) * 60e3; await p.evaluate(async (morning) => { await hands.data.call('me.change', { body: { morning } }); }, timeAt(await p.evaluate(() => hands.data.me.value!.zone), soon)); const came = () => on.got.filter((n) => n.tag === 'morning');
+  while (!came().length) { assert.ok(Date.now() < soon + 30e3, 'the morning summary never came'); await new Promise((r) => setTimeout(r, 250)); } await p.waitForTimeout(3000); assert.deepEqual(came().map((n) => n.url), ['/']); assert.equal((await there('notify')).today.on, false);
+  await page(); await press('Go back to the older one'); await says('The older InFlite sends you a morning summary as well, at 07:15'); const { today } = await there('notify'); assert.deepEqual([today.on, today.at], [true, 435]); assert.deepEqual(d.errors, []); await d.close();
 });

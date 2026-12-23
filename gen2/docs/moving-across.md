@@ -8,13 +8,36 @@ Before an old address may send people on to InFlite 2, everything they had there
 
 It’s on the first generation’s servers, and InFlite 2 reads it there and writes it back:
 
-- Calendar, notes, people and reminders; what Today changed by itself, and its rules
+- Calendar, notes, people and reminders, until they move (below); what Today changed by itself, and its rules
 - Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2
-- Weather: home and saved places, once they’re saved to an account
+- Weather: home and saved places, once they’re saved to an account, until they move
 - Money: holdings and cash. From 2.3 they can be brought to live here (“How Money moves”, below)
 - Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below)
 - The owner’s mailbox. From 2.3 it can be brought to live here (“How Mail moves”, below)
 - The account, and passkeys made at `inflite.ai`. One made at `georgefarrowgreen.com` can’t be used here: people sign in there once and carry on, then make a new one
+
+## What moves its home here
+
+Reading and writing back needs the first generation for ever. So, one area at a time, InFlite 2 becomes where things are kept. Each is offered in Settings, From the older InFlite, or begins by itself, as `MOVES` says ([going live](going-live.md), section 8). Everything’s counted on both sides first, nothing in the first generation is deleted, and it can be undone.
+
+| Area | What comes | What stays there | To go back |
+| --- | --- | --- | --- |
+| `diary` | People, calendar, notes and reminders, with their links to each other. Calendars from a file become their own. Followed ones are read from their own address. Reminders ring here and go quiet there | Links to chats, rides and other apps there. It says how many. Something made there later comes within the hour, and what changes here doesn’t go there | What changed here is sent there, and its reminders ring again. What it can’t hold, such as an event that repeats or a sealed note, stays here |
+| `files` | Files and folders, with earlier versions, dates and favourites, each checked against its original. What changes there later comes too, unless it’s been changed here. All of it comes, even more than there’s room for here | What’s in its Trash. What’s removed there later stays here | What came goes to the Bin, unless it was changed here. The first generation still has it all |
+| `photo` | Their photo, kept the same in both until Chat moves. The newer of two wins | Nothing | Each keeps the photo it has |
+| `weather` | Places, home, units, favourite outings, extras and solar panels | Activities of their own, the layout, and limits they’ve changed. A place added there later comes within the hour. One removed there stays here, one removed here never comes back, and nothing goes the other way | What came is kept, and the older one tells them of rain, warnings and the sun again |
+
+**Notes that are sealed here go from the first generation**, moved or not, as it could read them.
+
+**People should turn notifications on here first.** Until a device can ring, reminders go on ringing there, and their move waits and says why.
+
+**Other notices come only when somebody asks for them,** each in its own place, and stop there as they start here, so nobody’s told twice or not at all:
+
+- The morning summary: “Bring it here”, in Settings, Notifications. It takes the place of Weather’s and Fitness’s there too.
+- Rain and warnings: in Weather, once their places are here.
+- The sun on their panels: in Weather, under Solar panels.
+
+Somebody who has disconnected one of the first generation’s apps here doesn’t have it moved, and one that’s paused waits until it’s started again.
 
 ## How Chat moves
 
@@ -65,7 +88,7 @@ What doesn’t come, as it was only ever on one device: the goal, the monthly am
 
 | What | Now | What must be done |
 | --- | --- | --- |
-| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Private files are copied with their folders, earlier versions, dates and favourites, and each copy is checked against the one there, but only for those `MOVES` names, which is nobody yet | Turning `files` on in `MOVES` |
+| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Private files move as above, but only for those `MOVES` names, which is nobody yet | Turning `files` on in `MOVES` |
 | Hive’s conversations and memory, for those who turned its sync on | Locked with keys only their devices have. InFlite 2 can’t open them | The old page opens them and hands them over (below), or people are told plainly that they stay behind |
 | The layout of the old desktop and its dock | InFlite 2 has no such thing | Nothing. Say so |
 | Notifications | Allowed for one address at a time | InFlite 2 asks again. The old address must stop sending first, or people get two |
@@ -99,10 +122,7 @@ In the first generation, one address at a time, each change small. None of it is
 5. **Move.** The service worker at each old address keeps answering with the old app even after the address changes, so the last release there must replace it with one that clears its files, leaves people’s stores alone, and lets the redirect through. Keep it up for a year: a device may not be opened until then.
 6. **Send each page to its own place**, not to the front page, with links to a note, chat, day or shared thing still opening it. Only pages move. **Calls from apps and other services stay where they are** until each is replaced.
 
-In InFlite 2:
-
-1. The other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses.
-2. A line in Settings that says what came across, and what’s still on the older one.
+In InFlite 2: the other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses. What came across, and what’s still in the older one, is in Settings, From the older InFlite.
 
 ## What else uses the old addresses
 

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { atOf, backSaid, detailIn, emptySaid, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, together, type Binned, type Gone, type Letter } from '../src/parts/bin.ts';
+import { atOf, backSaid, calledIn, detailIn, emptySaid, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, together, type Binned, type Gone, type Letter } from '../src/parts/bin.ts';
 const ZONE = 'Europe/London', NOW = Date.parse('2026-12-23T10:00:00Z'), around = { zone: ZONE, now: NOW, placeOf: (id: string) => id === 'spc_home' ? 'Home' : 'Shared' };
 const ago = (ms: number) => new Date(NOW - ms).toISOString(), HOUR = 36e5, DAY = 864e5;
 const thing = (id: string, x: Partial<Binned> = {}): Gone => { const removed = x.removed ?? ago(HOUR); return { of: 'thing', row: { id, type: 'document', kind: 'note', title: id, space: 'me', source: 'inflite', updated: removed, removed, goes: new Date(Date.parse(removed) + 30 * DAY).toISOString(), inside: 0, mine: true, ...x } }; };
@@ -40,6 +40,10 @@ test('what it says once it’s back is where it is', () => {
   const lost = (...x: Partial<Binned>[]) => x.map((y, i) => thing(`x${i}`, y)), todo = { type: 'task', kind: undefined } as const;
   assert.equal(manyBackSaid(3, [], 0), '3 things are back where they were.'); assert.equal(manyBackSaid(3, lost({}), 0), '3 things are back. One was in a folder that’s gone, so it’s straight in your Library.'); assert.equal(manyBackSaid(3, lost({}, {}), 1), '3 things are back. 2 were in folders that have gone, so they’re straight in your Library. One couldn’t be put back.'); assert.equal(manyBackSaid(1, [], 2), 'One thing is back where it was. 2 couldn’t be put back.'); assert.equal(manyBackSaid(0, [], 2, 'Putting it back needs a connection.'), 'None of them could be put back. Putting it back needs a connection.');
   assert.equal(manyBackSaid(3, lost(todo), 0), '3 things are back. One was on a list that’s gone.', 'a to-do was never in the Library'); assert.equal(manyBackSaid(3, lost(todo, {}), 1), '3 things are back. 2 were in folders or on lists that have gone. One couldn’t be put back.');
+});
+test('in a space that’s shared, straight in it is where it’s back; a long name is cut; and the time is there when that’s asked for', () => {
+  const at = (x: Partial<Binned>, folder = true) => backSaid(thing('Rota', { space: 'spc_home', ...x }), { count: 1, folder }, around); assert.equal(at({}), '“Rota” is back in Home.'); assert.equal(at({ folder: 'House' }), '“Rota” is back in House.'); assert.equal(at({ folder: 'House' }, false), '“Rota” is back in Home. The folder it was in has gone.');
+  assert.equal(calledIn(thing('x', { title: 'a'.repeat(300) })), `“${'a'.repeat(119)}…”`); assert.equal(detailIn(thing('x', { removed: '2026-12-22T14:10:00Z', who: 'Tom Reyes' }), around, true), 'Note, removed yesterday at 14:10 by Tom');
 });
 test('what was removed at one go is known by its time, and can come back at one go', () => {
   const at = (ms: number, x: Partial<Binned> = {}) => thing(`t${ms}`, { removed: ago(HOUR + ms), ...x }), rows = [at(0), at(1500), at(3200), at(60_000), at(61_000, { who: 'Tom' })], ids = (g: Gone) => together(rows, g).map((x) => x.row.id);

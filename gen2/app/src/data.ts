@@ -68,10 +68,12 @@ shop = store({
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
+/** This browser's own address for notifications is ended, as it was for whoever's gone. */
+const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
 async function emptied() {
-  void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
+  hushed();
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('ifl:hive:') || k === 'inflight-lock') localStorage.removeItem(k); } catch { /* storage is off */ }
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
@@ -160,7 +162,8 @@ me.subscribe((who) => {
 /** Opens what this device has, then asks InFlite who this is. Settles as soon as there's something to show. */
 export async function open(): Promise<void> {
   shop.reached(navigator.onLine !== false);
-  const had = await shop.start(), asked = shop.check().then((who) => { if (!who && !me.peek()) state.value = 'out'; });
+  const had = await shop.start(), asked = shop.check().then((who) => { if (who || me.peek()) return; state.value = 'out'; try { if (localStorage.getItem('inflite:notices')) hushed(); } catch { /* storage is off, so none were on */ } });
+  // (`hushed`: the page they were signed out on may have gone before it could)
   void asked.then(swept, () => {}); if (!had) await asked;
 }
 
@@ -213,14 +216,20 @@ export async function confirmThen<T>(go: () => Promise<T>): Promise<T> {
 const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
   const was = online.peek(), end = () => { clearTimeout(t); stop(); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, was ? 3000 : 15e3), stop = online.subscribe((on) => { if (on && !was) end(); }); signal?.addEventListener('abort', end);
 });
+const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((ok) => { const end = () => { clearTimeout(t); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, ms); signal?.addEventListener('abort', end); });
 /** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
  *  waiting for a connection: it stays where it was, and carries on by itself. `far`: where it had got to before InFlite was closed,
  *  whose `note` is told each step as it's done. */
 export async function upload(file: File, to: To = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal, far?: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item> {
   let sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
   const send = async <T>(go: () => Promise<T>): Promise<T> => {
-    for (let tries = 0; ;) try { const r = await go(); if (paused) say(false); return r; }
-    catch (e) { const f = failed(e); if (signal?.aborted) throw e; if (f.code === 'offline') { say(true); await reconnected(signal); if (signal?.aborted) throw e; continue; } if (tries >= 4 || !['busy', 'slow_down', 'broken'].includes(f.code)) throw e; await new Promise((r) => setTimeout(r, (f.retry ?? 2 ** tries++) * 1000)); }
+    for (let tries = 0, lost = 0, on = online.peek(); ; on = online.peek()) try { const r = await go(); if (paused) say(false); return r; }
+    catch (e) {
+      const f = failed(e); if (signal?.aborted) throw e;
+      // (lost again though everything else gets through, as on a connection that drops whatever's large: it's left longer each time, or it'd be sent over and over)
+      if (f.code === 'offline') { say(true); lost = on ? lost + 1 : 0; if (lost > 1) await pause(Math.min(60, 2 ** lost) * 1000, signal); await reconnected(signal); if (signal?.aborted) throw e; continue; }
+      if (tries >= 4 || !['busy', 'slow_down', 'broken'].includes(f.code)) throw e; await pause((f.retry ?? 2 ** tries++) * 1000, signal);
+    }
   };
   const start = (t: To, key?: string) => send(async () => {
     // (a folder made here goes first)

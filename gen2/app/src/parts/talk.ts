@@ -77,8 +77,10 @@ export function standingSaid(s: Standing, online: boolean): { title: string; tex
 /* ---- everyone once, with chats and mail in one list ---- */
 export type MailRow = AnswerOf<'mail.list'>['threads'][number];
 export type Listed = AnswerOf<'people.list'>['people'][number];
+/** Nothing's known against who a letter says it's from. (The older Mail doesn't say what was found, so nothing from there is.) */
+export const proved = (t: Pick<MailRow, 'id' | 'labels'>) => !t.id.startsWith('g1_') && !t.labels.includes('Unverified');
 export interface Conversation {
-  /** the person, the group or the address it's with */ key: string; id: string; name: string; group: boolean; avatar?: string | null; /** the newest of what's between you */ via: 'chat' | 'mail'; detail: string; end: string; unread: number; at: number; href: string; pinned: boolean;
+  /** the person, the group or the address it's with */ key: string; id: string; name: string; group: boolean; avatar?: string | null; /** the newest of what's between you */ via: 'chat' | 'mail'; detail: string; end: string; unread: number; at: number; href: string; pinned: boolean; /** when that's a mail: which */ letter?: MailRow;
 }
 const mailTo = (id: string) => `/people/mail/${encodeURIComponent(id)}`;
 export const chatHref = (id: string, group = false) => `/people/${group ? 'group' : 'chat'}/${encodeURIComponent(id)}`;
@@ -92,7 +94,7 @@ export function conversations(rows: TalkRow[], threads: MailRow[], people: Liste
   }
   for (const t of threads) {
     const p = named.get(emails.get(t.address.toLowerCase()) ?? ''), key = p?.id ?? t.address.toLowerCase(), at = Date.parse(t.at), had = out.get(key), n = t.unread ? 1 : 0;
-    const now: Conversation = { key, id: t.address || t.id, name: p?.name ?? (t.from || t.address || 'Someone'), group: p?.kind === 'business', via: 'mail', detail: t.subject || t.preview, end: 'Mail', unread: n, at, href: mailTo(t.id), pinned: false };
+    const now: Conversation = { key, id: t.address || t.id, name: p?.name ?? (t.from || t.address || 'Someone'), group: p?.kind === 'business', via: 'mail', detail: t.subject || t.preview, end: 'Mail', unread: n, at, href: mailTo(t.id), pinned: false, letter: t };
     if (!had) { out.set(key, now); continue; }
     // (a new mail isn't hidden behind a chat that's been read, nor the other way round)
     const first = had.unread && !n ? had : n && !had.unread ? now : at > had.at ? now : had; out.set(key, { ...first, name: had.name, avatar: had.avatar, unread: had.unread + n, at: Math.max(at, had.at), pinned: had.pinned, group: had.group });
