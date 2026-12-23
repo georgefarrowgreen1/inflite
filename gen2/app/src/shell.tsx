@@ -161,10 +161,10 @@ const reload = () => void written().then(() => location.reload());
 const giveBack = () => { if (at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus')) setTimeout(giveBack, 2000); else reload(); };
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
-  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, given = false, hid = 0;
+  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker; let mine = false, given = false, hid = 0;
   // (a notification that's tapped is newer than what this page was last told, however lately that was)
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } if (e.data?.t === 'elsewhere' && !given) { given = true; giveBack(); } });
-  sw.addEventListener('controllerchange', () => { if (had && mine) reload(); });
+  sw.addEventListener('controllerchange', () => { if (mine) reload(); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
     const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };

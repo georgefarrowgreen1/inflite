@@ -1,8 +1,9 @@
 // The words for days, times, lengths, distances and money, the same on every screen and the same as core's own.
 // Pure: each is told the zone and what today is, and never asks the machine. `useNow()` in ./now.ts gives both. Only the units
 // someone reads are known here, so that every figure follows them.
-import { signal } from '@preact/signals';
-import type { Item, ItemData, UnitsKept } from '@inflite/contract';
+import type { Item, ItemData } from '@inflite/contract';
+import { units, type Units } from './units-kept.ts';
+export { METRIC, units, unitsFrom, type Units } from './units-kept.ts';
 
 /** How numbers are written. InFlite speaks British English wherever it is. */
 export const LOCALE = 'en-GB';
@@ -89,17 +90,6 @@ export const coins = (minor: number, currency: string): string => currency === '
 export function sizeName(bytes: number): string { const u = ['bytes', 'KB', 'MB', 'GB']; let n = bytes, i = 0; while (n >= 1000 && i < 3) { n /= 1000; i++; } return !i ? count(n, 'byte') : `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)} ${u[i]}`; }
 
 /* ---- figures in the units someone reads. What's kept, sent and worked out is metric (°C, km/h, mm, metres, hPa), and only the words are changed ---- */
-export type Units = UnitsKept;
-/** The usual ones, for anyone who's never chosen. */
-export const METRIC: Units = { temp: 'c', speed: 'kmh', rain: 'mm', distance: 'km', pressure: 'hpa' };
-/** What they've chosen, or METRIC itself until they have (./chosen-units.ts sees to it). Everything below says its figure in these unless it's given others, so a screen that shows one follows them. */
-export const units = signal<Units>(METRIC);
-const KINDS: { [K in keyof Units]: readonly Units[K][] } = { temp: ['c', 'f'], speed: ['kmh', 'mph', 'ms', 'kn'], rain: ['mm', 'in'], distance: ['km', 'mi'], pressure: ['hpa', 'inhg', 'mmhg'] };
-/** What a device kept, with the usual for anything it can't make sense of. Before there was one for distance, it went with the wind's. */
-export function unitsFrom(kept: string | null): Units {
-  let x: Partial<Units> = {}; try { x = JSON.parse(kept ?? '{}') as Partial<Units> ?? {}; } catch { /* the usual, then */ }
-  const pick = <K extends keyof Units>(k: K, or: Units[K]): Units[K] => KINDS[k].includes(x[k] as Units[K]) ? x[k] as Units[K] : or; return { temp: pick('temp', 'c'), speed: pick('speed', 'kmh'), rain: pick('rain', 'mm'), distance: pick('distance', x.speed === 'mph' ? 'mi' : 'km'), pressure: pick('pressure', 'hpa') };
-}
 const FAST: Record<Units['speed'], [number, string]> = { kmh: [1, 'km/h'], mph: [.621371, 'mph'], ms: [1 / 3.6, 'm/s'], kn: [.539957, 'knots'] };
 const LONG = { km: { metres: 1000, one: 'km', many: 'kilometres', fast: 'km/h' }, mi: { metres: 1609.344, one: 'mile', many: 'miles', fast: 'mph' } };
 /** What a long way is counted in: how many metres one is, what it's called, and how fast something goes in it. */
