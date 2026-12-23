@@ -80,13 +80,14 @@ export function Select<T extends string>({ label, hint, error, value, onChange, 
   return <div class="i-field"><label for={id} class={hideLabel ? 'i-sr' : undefined}>{label}</label><span class="i-sel"><select id={id} class="i-in" value={value} onChange={(e) => onChange(e.currentTarget.value as T)} aria-invalid={error ? true : undefined} aria-describedby={more}>{options.map((o) => <option value={o.value} key={o.value} selected={o.value === value}>{o.label}</option>)}</select><Glyph name="down" /></span>{error && <p class="i-err" id={`${id}e`} role="alert">{error}</p>}{hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
 /** A few choices side by side (four at most; use Select for more). */
-export function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
-  const move = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
+/** One of a few. `value` may be '' while nothing's been chosen: then the first is where Tab comes to, and an arrow begins from the end it points away from. */
+export function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T | ''; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  const on = options.findIndex((o) => o.value === value), move = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
     const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
-    e.preventDefault(); const i = (options.findIndex((o) => o.value === value) + d + options.length) % options.length;
+    e.preventDefault(); const i = ((on < 0 && d < 0 ? 0 : on) + d + options.length) % options.length;
     onChange(options[i]!.value); (e.currentTarget.children[i] as HTMLElement).focus();
   };
-  return <div class="i-seg" role="radiogroup" aria-label={label} onKeyDown={move}>{options.map((o) => <button type="button" role="radio" key={o.value} aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
+  return <div class="i-seg" role="radiogroup" aria-label={label} onKeyDown={move}>{options.map((o, i) => <button type="button" role="radio" key={o.value} aria-checked={i === on} tabIndex={i === Math.max(on, 0) ? 0 : -1} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
 }
 export const Switch = ({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) =>
   <input type="checkbox" role="switch" class="i-sw" aria-label={label} checked={on} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} />;

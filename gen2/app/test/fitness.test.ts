@@ -1,7 +1,7 @@
 // What Fitness works out for itself: the week, what's to come, moving a session, form in words, and lines on a map.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { badStart, besideOf, betterTime, daysFor, daysOf, firstSlot, formSaid, fromHash, missed, mondayOf, outThen, paceOf, reasonOf, saidOf, signed, stateSaid, sumsOf, takenIn, toFive, toHash, trainers, weekName, weeksOf, type Session, type Week } from '../src/screens/fitness/week.ts';
-import { askedDay, asNow, bestSaid, briefSaid, clashOf, comingSaid, eating, fitsSaid, hardSaid, headSaid, kilojoules, lateOf, lightSaid, linesOf, markOf, matchSaid, monthLoad, movedSaid, nextSaid, nightSaid, placed, planWeeks, sendSaid, sizeSaid, spotsOf, stoppedOf, strengthAfter, stripOf, swapOf, todayOf, weekAfter, weekDetail, weekSums, weeksChart, zoneMinutes, type Planned, type Spot } from '../src/screens/fitness/week.ts';
+import { askedDay, asNow, bestSaid, briefSaid, clashOf, comingSaid, eating, fitsSaid, hardSaid, headSaid, kilojoules, lateOf, lightSaid, linesOf, markOf, matchSaid, monthLoad, movedSaid, nextSaid, nightSaid, placed, planWeeks, sendSaid, spotsOf, stoppedOf, strengthAfter, stripOf, swapOf, todayOf, weekAfter, weekDetail, weekSums, weeksChart, zoneMinutes, type Planned, type Spot } from '../src/screens/fitness/week.ts';
 import type { Fitness } from '@inflite/contract'; import { answers, brief, session as asked, settings, workout } from './fit-answers.ts';
 import { decode, encode, evenly, keepable, type Line } from '@inflite/fit/route/line.ts'; import { drawn, lineSaid, longest, metresFrom } from '../src/screens/fitness/route.ts';
 import { lengthName } from '../src/parts/words.ts';
@@ -170,8 +170,7 @@ test('what’s been done lately has what was put in by hand too, once, and newes
   assert.deepEqual(lateOf([had], days(line('b', '2026-12-15', { distance: 24_140, load: 41.6 }), line('a', '2026-12-14', {}), line('c', '2026-12-16', {}, { state: 'ahead' }), line('d', '2026-12-15', { planned: true })), 'Europe/London').map((a) => [a.id, a.day, a.distance, a.load]), [['b', '2026-12-15', 24_140, 42], ['a', had.day, had.distance, had.load]]);
   assert.equal(lateOf([had], [], 'Europe/London')[0], had);
 });
-test('a size, a line of what was done, its shape and where it can be sent', () => {
-  assert.deepEqual([sizeSaid({ minutes: 65, load: 74 }), sizeSaid({ minutes: 60, load: 0 }), sizeSaid({ minutes: 20, load: 12 }, 'strength'), sizeSaid({ minutes: 0, load: 0 })], ['1 h 5 min, load 74', '1 h', '20 min', '']);
+test('a line of what was done, its shape and where it can be sent', () => {
   assert.equal(briefSaid({ ...brief, day: '2026-12-15', minutes: 74, distance: 28400 }, TODAY), 'Yesterday, 1 h 14 min, 28 km'); assert.equal(briefSaid({ ...brief, day: TODAY, minutes: 40, distance: undefined }, TODAY), 'Today, 40 min');
   assert.deepEqual(markOf('100,62 82,50'), { d: 'M100 62L82 50', w: 100, h: 100, from: [100, 62] }); assert.deepEqual([markOf(undefined), markOf(''), markOf('5,5'), markOf('x,y 1,2')], [null, null, null, null]);
   const c = (id: string, state = 'on') => ({ id, name: id, state, reads: ['activity'] }) as never; assert.deepEqual([sendSaid([]), sendSaid([c('garmin')]), sendSaid([c('wahoo'), c('garmin', 'off')]), sendSaid([c('wahoo'), c('garmin')])], ['Send to a bike computer', 'Send to your Garmin', 'Send to your Wahoo', 'Send to a bike computer']);
