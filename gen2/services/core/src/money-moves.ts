@@ -80,7 +80,7 @@ export function lateMoney(a: Arriving, k: Came | null, r: Row, f: Extract<Found,
     if (mine && holds(dataOf<'money'>(mine))) { a.seen.push([k.ref, k.mark, mark]); return stands(mine); }
     const known = (i: Row, there: string) => { a.also.push(c.env.DB.prepare('UPDATE came SET item = ?4, version = ?5, there = ?6 WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(me, k.source, k.ref, i.id, i.version, there)); };
     if (mine && mine.id !== r.id) { const d = dataOf<'money'>(mine), there = JSON.stringify({ ...fiveOf(d, me), is: { ...isOf(mine.title, d), title: is.title } }); known(mine, there); return lateMoney(a, { ...k, item: mine.id, version: mine.version, there }, mine, f, mark); }
-    const n = merged({ ...r, ...emptied('money'), id: newId(prefixOf('money')), space: me, readonly: 0, mark: null, chip: null, because: null, version: 1, seq: 0, created: now, updated: now, deleted: null, gone: null }, f, []); detachQuietly(n);
+    const n = merged({ ...r, ...emptied('money'), id: newId(prefixOf('money')), space: me, readonly: 0, mark: null, chip: null, because: null, version: 1, seq: 0, created: now, updated: now, deleted: null, gone: null }, f, [], c.actor.zone); detachQuietly(n);
     known(n, JSON.stringify({ ...fiveOf(f.data, me), is })); a.seen.push([k.ref, k.mark, mark]); a.sum.added++; a.sum.late.push([f.ref, n.id]);
     const w: Write = { was: null, now: n, entry: { ...explain(c, 'made', null, n, sayMade(toItem(n, c.actor)), { by: 'connector', who: a.who, title: 'Came late from the older InFlite', text: 'It was added in the older InFlite.' }), before: null } }; a.writes.push(w); a.fresh.push(w); return true;
   }
