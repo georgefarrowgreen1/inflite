@@ -22,7 +22,7 @@ export const key = (): SignIn => ({ how: 'key' });
  *  `detail` is what its list says of an activity that an item has no room for.
  *  `links` are refs of this connector's own records, or `connector-id:ref` for another's; one that isn't here is left out. They're added to the links it has in InFlite. */
 export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } & (T extends 'activity' ? { detail?: Detail } : unknown) }[ItemType];
-export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean; /** nights' sleep and readings, from what gives them */ nights?: Night[] }
+export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean; /** nights' sleep and readings, from what gives them */ nights?: Night[]; /** the same nights as things for the diary, from what's sent and can't be asked for again: that's where they go until Fitness is here to take them */ diary?: Found[] }
 /** What someone's investments and savings come to at a source, to set beside what they come to here before they move (`money.tally`).
  *  By symbol: how many, to six places, and what one cost on average, in the currency it's sold in. `worth` is all of it in pence, by the source's own prices and rates. */
 export interface Tally { owned: number; watching: number; sold: number; trades: number; units: Record<string, number>; each: Record<string, number>; cash: { n: number; pence: number }; alerts: number; isa: { year: string; pence: number } | null; worth: number }
@@ -46,6 +46,8 @@ export interface Api {
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; /** it was in the mailbox's Sent folder */ sent?: boolean }): Promise<void>;
   /** whether this person wants reading and archiving kept in step with here. Asked for a mailbox's own sync; false anywhere else */
   mirror: boolean;
+  /** whether their Fitness is here. Until it is, nothing takes nights, so they aren't asked for, and two years of rides are enough: the rest of both is read once it is. Known for a connector that `asks`; false anywhere else */
+  fitness: boolean;
   /** what's been read, or put away, at the source since */
   seen(changes: Mark[]): Promise<void>;
   log(say: string): void;
@@ -63,6 +65,8 @@ export interface Connector {
   hosts: string[];
   /** more than one may be connected at once, each with an id of its own: `calendar-link~` and eight hex characters */
   many?: true;
+  /** what it reads goes by whether their Fitness is here (`fitness`, above) */
+  asks?: true;
   /** minutes between syncs */
   every?: number;
   /** set while a service still has to approve InFlite: shown as coming, not connectable */

@@ -48,9 +48,11 @@ export async function apply(env: Env, g: Give): Promise<Applied> {
   if (g.whole?.last && !g.whole.hurt && !sum.hurt) await call([], [], true);
   return sum;
 }
-/** Nights a connector read, for Fitness: what changed. While theirs isn't here core won't take them, and nothing is wrong: they're read again when it is. */
-export async function applyNights(env: Env, g: { connector: string; actor: Actor; nights: unknown[]; alive?(): void }): Promise<Touched[]> {
+/** Whether their Fitness is here: while it isn't core takes no nights, whatever they are. */
+export async function fitnessHere(env: Env, actor: Actor, connector: string): Promise<boolean> { return !!await applyNights(env, { connector, actor, nights: [] }); }
+/** Nights a connector read, for Fitness: what changed. Null when theirs isn't here and core won't take them, and then they're still whoever's asking to keep: nothing has. */
+export async function applyNights(env: Env, g: { connector: string; actor: Actor; nights: unknown[]; alive?(): void }): Promise<Touched[] | null> {
   const good = g.nights.flatMap((n) => { const r = Night.safeParse(n); return r.success ? [r.data] : []; }), out: Touched[] = [];
-  for (const nights of chunks(good, 400)) { g.alive?.(); try { out.push(...(await asking(env.CORE, g.actor, 'fitness.nights.apply', { body: { connector: g.connector, nights } })).touched); } catch (e) { if (!(e instanceof Refused) || !['cannot', 'not_found'].includes(e.code)) throw e; break; } }
+  for (const nights of good.length ? chunks(good, 400) : [[]]) { g.alive?.(); try { out.push(...(await asking(env.CORE, g.actor, 'fitness.nights.apply', { body: { connector: g.connector, nights } })).touched); } catch (e) { if (e instanceof Refused && ['cannot', 'not_found'].includes(e.code)) return null; throw e; } }
   return out;
 }
