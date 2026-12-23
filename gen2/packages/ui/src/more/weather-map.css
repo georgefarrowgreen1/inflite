@@ -6,7 +6,7 @@
 .i-weather-chip:active { transform: scale(.98); }
 .i-weather-map[data-over] [class~="radar-wrap"] > :is([class~="wx-radar-said"], [class~="radar-dry"]) { margin-top: calc(var(--over, var(--tap)) + var(--s2)); }
 /* (how far a distance is, and who made it, are just above the card at its foot, however tall that is, so that only what's said of here is at the top. Who made it opens upwards) */
-.i-weather-map[class] [class~="radar-wrap"] > :is([class~="map-scale"], button[class~="radar-credit"]) { top: auto; bottom: calc(var(--foot, 0px) + var(--s2)); }
+.i-weather-map[class] [class~="radar-wrap"] > :is([class~="map-scale"], button[class~="radar-credit"]) { top: auto; bottom: calc(var(--foot, 0px) + 10px); }
 .i-weather-map[class] [class~="radar-wrap"] > button[class~="radar-credit"] { right: max(10px, env(safe-area-inset-right)); }
 .i-weather-map[class] button[class~="radar-credit"] > [class~="rc-t"] { top: auto; bottom: 0; }
 /* (the place it's about is over another that's nearly on it, unless that one has the keyboard, and what's been asked of a spot is over both) */

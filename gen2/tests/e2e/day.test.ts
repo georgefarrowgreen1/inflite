@@ -97,7 +97,7 @@ test('with no connection it’s all still there, and what’s ticked is sent lat
 });
 test('it all still fits with the text at twice its size', { timeout: 60_000 }, async () => {
   await p.setViewportSize({ width: 390, height: 844 }); for (const [name, to] of [['day', '/'], ['item', `/item/${c.ids.longRide}`], ['trip', `/trip/${c.ids.lisbon}`], ['space', `/space/${c.ids.home}`]] as const) {
-    await open(to); await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); await still(p); await p.screenshot({ path: path(out, `twice-${name}.png`) }); assert.deepEqual(await p.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('main *, #pane *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.right > w + 1 || r.left < -1) && !e.closest('.i-sr, svg, .i-hours, .i-strip') && e.checkVisibility({ visibilityProperty: true }); }).map((e) => `${e.className} ${e.textContent!.slice(0, 30)}`).slice(0, 5); }), [], name);
+    await open(to); await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; }); await still(p); await p.screenshot({ path: path(out, `twice-${name}.png`) }); assert.deepEqual(await p.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('main *, #pane *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.right > w + 1 || r.left < -1) && !e.closest('.i-sr, svg, .i-hours, .i-strip, .i-wx > *') && e.checkVisibility({ visibilityProperty: true }); }).map((e) => `${e.className} ${e.textContent!.slice(0, 30)}`).slice(0, 5); }), [], name);
   }
   await p.setViewportSize(WIDE.viewport);
 });

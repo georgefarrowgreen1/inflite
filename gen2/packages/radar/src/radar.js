@@ -804,7 +804,7 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
     if (!map || !otherMarks.length) return;
     const v = viewNow(); if (!v?.w) return;
     const at0 = (la, lo) => [((lo - v.w0) / (v.e0 - v.w0)) * v.w, ((v.yN - mercY(la)) / (v.yN - v.yS)) * v.h], [hx, hy] = at0(here.lat, here.lon);
-    for (const { o, b } of otherMarks) { const [x, y] = at0(o.lat, o.lon); b.toggleAttribute("data-under", Math.hypot(x - hx, y - hy) < CLEAR); }
+    for (const { o, b } of otherMarks) { const [x, y] = at0(o.lat, o.lon); if (Math.hypot(x - hx, y - hy) < CLEAR) b.dataset.under = ""; else delete b.dataset.under; }
   }
   // Official warnings' areas (warnings(), from the page): each in its colour, while it's in force at the time on show
   const WARN_HUE = { yellow: "#ffd60a", amber: "#ff9f0a", orange: "#ff9f0a", red: "#ff453a" };
@@ -896,7 +896,7 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
       taken.push([x - bw / 2, y - bh - 11, x + bw / 2, y - 6], [x - half, y + 6, x + half, y + 24]);
     };
     mark(here.lat, here.lon, 58, 58, pin.querySelector(".mp-name"));
-    for (const { o, b } of otherMarks) if (b.dataset.empty !== "1" && !b.hasAttribute("data-under")) mark(o.lat, o.lon, 40, 38, b.querySelector(".mo-n"));
+    for (const { o, b } of otherMarks) if (b.dataset.empty !== "1" && b.dataset.under == null) mark(o.lat, o.lon, 40, 38, b.querySelector(".mo-n"));
     // (where it could go, in order: over the spot, beside it either side, over it moved along, then under it; each
     // scored by how much of a bubble or name it covers, and of itself off the map: the first that scores nothing, else
     // the least)
