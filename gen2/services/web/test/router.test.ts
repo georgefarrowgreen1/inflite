@@ -44,7 +44,7 @@ test('what’s for whoever runs InFlite is for nobody else', async () => {
 test('someone who’s leaving can keep it, take a copy or go, and nothing else', async () => {
   const may = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']); for (const n of may) assert.ok(open.includes(n) && specOf(n).access !== 'public', n);
   for (const n of open.filter((x) => specOf(x).access !== 'public')) {
-    const s = stage({ actor: { leaving: true, role: specOf(n).access === 'owner' ? 'owner' : 'member' } }), r = await s.go(requestFor(n, { headers: { ...s.as('good'), ...(n === 'live' ? { upgrade: 'websocket', origin: OWN } : {}) } })); if (may.has(n)) { assert.ok(r.ok, `${n}: ${r.status}`); continue; }
+    const s = stage({ actor: { leaving: true, role: specOf(n).access === 'owner' ? 'owner' : 'member' } }), r = await s.go(requestFor(n, { headers: { ...s.as('good'), ...(socket(n) ? { upgrade: 'websocket', origin: OWN } : {}) } })); if (may.has(n)) { assert.ok(r.ok, `${n}: ${r.status}`); continue; }
     assert.equal(await codeOf(r), 'not_allowed', n); assert.equal((await r.json() as { error: { field?: string } }).error.field, 'leaving', n); nothing(s, n);
   }
   for (const n of ['signin.start', 'signin.finish', 'weather.get'] as const) { const s = stage({ actor: { leaving: true } }); assert.ok((await s.go(requestFor(n, { headers: s.as('good') }))).ok, `${n} is anyone’s, and they confirm it’s them with it`); }

@@ -6,9 +6,9 @@ import type { Env } from '../env.ts';
 /** What to delete from the store, and what to do in the same batch as the rest. */
 export interface Going { keys: string[]; also: D1PreparedStatement[] }
 const MINE = ['fit_kudos', 'fit_words', 'fit_shares', 'fit_boards', 'fit_sends', 'fit_bests', 'fit_sources', 'fit_activities', 'fit_sessions', 'fit_workouts', 'fit_goals', 'fit_races', 'fit_gear', 'fit_nights', 'fit_checks', 'fit_numbers', 'fit_people'];
-/** Lets go of these activities for good. Where each came from is all that's kept, with nothing of what it said, so that no service brings back a ride thrown away here. */
-export async function letGoOf(env: Env, items: string[]): Promise<Going> {
-  if (!items.length) return { keys: [], also: [] }; const db = env.DB, ids = JSON.stringify(items), of = 'IN (SELECT value FROM json_each(?1))';
+/** Lets go of these activities for good. Where each came from is all that's kept, with nothing of what it said, so that no service brings back a ride thrown away here. `still`: which of them, in SQL, once the batch is done. */
+export async function letGoOf(db: D1Database, items: string[], still?: { ids: string; of: string }): Promise<Going> {
+  if (!items.length) return { keys: [], also: [] }; const ids = still?.ids ?? JSON.stringify(items), of = `IN ${still?.of ?? '(SELECT value FROM json_each(?1))'}`;
   const { results } = await db.prepare(`SELECT file AS key FROM fit_activities WHERE item ${of} AND file IS NOT NULL UNION SELECT streams FROM fit_activities WHERE item ${of} AND streams IS NOT NULL UNION SELECT key FROM fit_sources WHERE item ${of} AND key IS NOT NULL`).bind(ids).all<{ key: string }>();
   return { keys: results.map((r) => r.key), also: [
     db.prepare(`UPDATE fit_sources SET said = '{}', mark = NULL, file = 'passed', tries = 0, due = NULL, key = NULL, kind = NULL, size = 0, sha = NULL WHERE item ${of}`).bind(ids),
@@ -32,7 +32,7 @@ export async function serviceGone(env: Env, me: string, source: string): Promise
   const db = env.DB, { results } = await db.prepare(`SELECT s.item, s.key, EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2) AS other,
     s.file = 'had' AND s.key IS NULL AND NOT EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2 AND o.file = 'had' AND o.key IS NULL) AS used, a.file, a.streams
     FROM fit_sources s LEFT JOIN fit_activities a ON a.item = s.item WHERE s.account = ?1 AND s.source = ?2`).bind(me, source).all<{ item: string; key: string | null; other: number; used: number; file: string | null; streams: string | null }>();
-  const items = [...new Set(results.flatMap((r) => r.other ? [] : [r.item]))], stays = [...new Set(results.flatMap((r) => r.other ? [r.item] : []))], less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(env, items);
+  const items = [...new Set(results.flatMap((r) => r.other ? [] : [r.item]))], stays = [...new Set(results.flatMap((r) => r.other ? [r.item] : []))], less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(db, items);
   // (what a joined one was goes when all of it was this service's. Where it's all that says how something was written in by hand, that much of it is kept)
   const twins = (await db.prepare("SELECT ref, more FROM carried WHERE account = ?1 AND area = 'fitness' AND kind = 'twin' AND EXISTS (SELECT 1 FROM json_each(more, '$.sources') s WHERE json_extract(s.value, '$[0]') = ?2)").bind(me, source).all<{ ref: string; more: string }>()).results.map((t) => {
     const m = JSON.parse(t.more) as { sources: [string, string][]; into?: object }, left = m.sources.filter(([s]) => s !== source), of = "account = ?1 AND area = 'fitness' AND kind = 'twin' AND ref = ?2"; if (!left.length && !m.into) return db.prepare(`DELETE FROM carried WHERE ${of}`).bind(me, t.ref);
