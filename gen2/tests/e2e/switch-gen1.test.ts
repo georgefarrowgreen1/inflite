@@ -45,12 +45,12 @@ async function phone() {
   for (const x of ['/', '/notes/', '/calendar/']) { await p.goto(a.home + x); await apps(p).waitFor(); await p.waitForLoadState('networkidle'); }
   await p.goto(`${a.home}/chats/`); await p.getByRole('link', { name: 'Unlock Chats' }).click(); await p.locator('input[type=password]').filter({ visible: true }).fill(g!.admin.password); await button(p, 'Continue').click(); await p.getByText('Max').filter({ visible: true }).first().click(); await box(p, 'Message').waitFor();
   const mail = await c.newPage(); await mail.goto(`${a.home}/mail/`); await button(mail, 'Write').click(); await box(mail, 'To').fill('harlow@example.com'); await mail.keyboard.press('Enter'); await box(mail, 'Subject').fill('The oak worktop'); await box(mail, 'Message').fill('Yes please, the oak.');
-  const files = await c.newPage(); await files.goto(a.home); await nav(files, 'Files', 'Upload');
+  const files = await c.newPage(); await files.goto(a.home); await nav(files, 'Files', 'Upload'); const day = await c.newPage(); await day.goto(a.home); await nav(day, 'Today', 'New reminder');
   // and then with none
   await c.setOffline(true); const chosen = files.waitForEvent('filechooser'); await button(files, 'Upload').click(); await (await chosen).setFiles({ name: 'Alcove.txt', mimeType: 'text/plain', buffer: Buffer.from('2,410 mm') }); await says(files, 'waiting for a connection'); await files.close();
   await button(mail, 'Send').click(); await says(mail, /Queued/); await mail.close(); await box(p, 'Message').fill('The oak is twelve weeks'); await button(p, 'Send').click(); await says(p, /Queued/);
-  await p.goto(a.home); await nav(p, 'Today', 'New reminder'); await button(p, 'New reminder').click(); await box(p, 'Reminder title').fill('Measure the alcove'); await button(p, 'Add reminder').click(); await says(p, /changes? kept on this device/);
-  await nav(p, 'Calendar', 'New event'); await button(p, 'New event').click(); await box(p, 'Title').fill('Collect the worktop'); await button(p, 'Save').click(); await says(p, /Kept on this device/);
+  await button(day, 'New reminder').click(); await box(day, 'Reminder title').fill('Measure the alcove'); await button(day, 'Add reminder').click(); await says(day, /changes? kept on this device/);
+  await nav(day, 'Calendar', 'New event'); await button(day, 'New event').click(); await box(day, 'Title').fill('Collect the worktop'); await button(day, 'Save').click(); await says(day, /Kept on this device/); await day.close();
   await p.goto(`${a.home}/notes/#new`); await box(p, 'Title').fill('Worktop lead times'); await box(p, 'Note').fill('Twelve weeks for the oak'); await says(p, /Kept on this device/); for (const n of await inBoth()) assert.equal(n[1], 0);
 
   // given while that note's being written
