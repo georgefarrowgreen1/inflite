@@ -10,8 +10,9 @@ import { climbName, climbSaid, drawn, groundSaid, landOf, lineSaid, madeSaid, me
 /** Their own usual speeds, for how long one's likely to take. Nothing until it's known, or with too few rides to say. */
 export const usePace = (): Pace | undefined => useRoute('fitness.get', {}, { fresh: 36e5 }).data?.pace;
 export interface Along { way: RouteWay; along: number[]; land: Land | null; /** how far along whoever's looking has got, in metres; null until they touch either */ at: number | null; to(metres: number | null): void }
-/** What the map and the chart share. */
-export function useAlong(way: RouteWay): Along { const along = useMemo(() => metresAlong(way), [way]), land = useMemo(() => landOf(way), [way]), [at, to] = useState<number | null>(null); useEffect(() => to(null), [way.line]); return { way, along, land, at, to }; }
+/** What the map and the chart share. Null while there's no way yet, as in the planner. */
+export function useAlong(way: RouteWay): Along; export function useAlong(way: RouteWay | null): Along | null;
+export function useAlong(way: RouteWay | null): Along | null { const along = useMemo(() => way && metresAlong(way), [way]), land = useMemo(() => way && landOf(way), [way]), [at, to] = useState<number | null>(null); useEffect(() => to(null), [way?.line]); return way && along && { way, along, land, at, to }; }
 
 /** The map, which is a picture until it's opened. `points`: more to show on it than its own places. */
 export function WayMap({ of: { way, along, at, to }, points, kept, fixed, credit }: { of: Along; points?: MapPoint[]; kept?: MapProps['kept']; /** only ever a picture, as in a sheet */ fixed?: boolean; /** says who found the way, where WayCredit isn't under it */ credit?: boolean }) {

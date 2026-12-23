@@ -1,11 +1,10 @@
 // What a planner's in the middle of: where it starts, what it goes through and what sort of roads; what's asked for them, and what came back, in words.
 // Pure. The screen is ./plan.tsx, and the way back from each step is ./undo.ts.
-import type { AnswerOf, BodyOf } from '@inflite/contract';
-import type { ReadPiece, ReadPoint } from '@inflite/ui'; import type { At, MapLine } from '@inflite/ui/map/map.tsx';
-import { climbs, heightAt, type Climb } from '@inflite/fit/route/climb.ts'; import { mainRoads, shares } from '@inflite/fit/route/ground.ts';
-import { alongs, apart, at as spotAt, decode, encode, flat, type Line } from '@inflite/fit/route/line.ts';
-import { routeOf, type By, type NewRoute, type RouteWay, type Stop } from '@inflite/fit/route/route.ts'; import { places as placesAlong } from '@inflite/fit/route/sample.ts';
-import { distance, height, inHeight, longWay } from '../../../parts/words.ts';
+import type { AnswerOf, BodyOf, Item } from '@inflite/contract'; import { same as alike } from '@inflite/client';
+import type { At } from '@inflite/ui/map/map.tsx';
+import { alongs, apart, decode, encode, flat, type Line } from '@inflite/fit/route/line.ts';
+import { routeOf, wayOf, type By, type NewRoute, type RouteWay, type Stop } from '@inflite/fit/route/route.ts'; import { places as placesAlong } from '@inflite/fit/route/sample.ts';
+import { distance } from '../../../parts/words.ts';
 
 /** `label`: what it's called, when it's somewhere with a name. `near`: a name close by, when it was put on the map. `here`: where someone was standing, which is a name for nowhere. */
 export interface Place { id: string; lat: number; lon: number; label?: string; near?: string; here?: true }
@@ -91,18 +90,25 @@ export function called(d: Draft, metres: number): string {
   const a = nameOf(d.places[0]), z = nameOf(d.places.at(-1)), far = distance(metres), back = d.back ? ' and back' : ''; if (d.sort === 'loop') return a ? `Loop from ${a}, ${far}` : `Loop, ${far}`;
   return z ? `${a ? `${a} to` : 'To'} ${z}${back}` : a ? d.back ? `Out from ${a} and back, ${far}` : `From ${a}, ${far}` : `Route, ${far}`;
 }
+/** Whether it's still the line of one that said nothing of the places it goes through. */
+const asItCame = (w: Way, was: RouteWay | null | undefined): was is RouteWay => !!was && !was.through && encode(was.line) === w.line;
+/** What came back, as anything that draws a kept one or says what it's like reads it (../route.ts, ./shown.tsx). That nobody has looked at its roads is said over the planner already. */
+export const wayIn = (w: Way, was?: RouteWay | null): RouteWay => ({ title: was?.title ?? '', line: lineOf(w), heights: w.heights.length > 1 ? w.heights : null, distance: w.distance, climb: w.climb, busy: w.busy, ...(w.ground.length ? { ground: w.ground } : {}), ...(asItCame(w, was) && was.made !== 'planned' ? {} : { made: 'planned' as const }) });
 /** Throws a `NotARoute`, in words, when it can't be ridden. */
 export function newRoute(d: Draft, f: Found, title: string, was?: RouteWay): NewRoute {
-  const w = f.ways[f.pick]!, all = d.sort === 'loop' ? d.places.slice(0, 1) : [...d.places, ...(d.back ? [d.places[0]!] : [])], line = lineOf(w), file = was && !was.through && encode(was.line) === w.line;
+  const w = f.ways[f.pick]!, all = d.sort === 'loop' ? d.places.slice(0, 1) : [...d.places, ...(d.back ? [d.places[0]!] : [])], line = lineOf(w), file = asItCame(w, was);
   return routeOf({ title, line, even: w.heights.length > 1 ? w.heights : null, distance: w.distance, climb: w.climb, ground: w.ground, busy: w.busy, ...(w.turns?.length ? { turns: w.turns } : {}), ...(d.stops?.length ? { stops: stopsOn(line, d.stops) } : {}),
     // (one nobody has changed is still from a file, and goes through nowhere they chose)
     ...(file ? { ...(was.made ? { made: was.made } : {}), ...(was.by ? { by: was.by } : {}) } : { by: d.by, made: 'planned' as const, through: all.map((p, i) => ({ lat: p.lat, lon: p.lon, ...(nameOf(p) ? { label: nameOf(p) } : {}), ...(w.through[i] === undefined ? {} : { at: w.through[i] }) })) }) });
 }
 /** Those that are still beside it, by how far along they are now. */
 const stopsOn = (line: Line, stops: Stop[]): Stop[] => stops.flatMap((s) => { const n = nearest(line, s, s.at); return n.off > 500 ? [] : [{ ...s, at: Math.round(n.at) }]; });
-/** What's written to a kept one. `same`: it goes where it went, so only what it's called is. What the new way hasn't got is taken off, or it would have the old one's turns. */
-export function patchOf(d: Draft, f: Found, title: string, was: RouteWay, same = false): { title: string; data?: { [K in keyof NewRoute['data']]?: NewRoute['data'][K] | null } } {
-  if (same) return { title }; const n = newRoute(d, f, title, was), none = Object.fromEntries((['heights', 'climb', 'by', 'through', 'ground', 'busy', 'turns', 'stops'] as const).map((k) => [k, null])); return { title: n.title, data: { ...none, ...n.data } };
+const PARTS = ['line', 'distance', 'heights', 'climb', 'by', 'made', 'through', 'ground', 'busy', 'turns', 'stops'] as const;
+/** Whether it goes another way now, or stops elsewhere, than when somebody began to change it. What it's called is a change of its own, and goes beside theirs. */
+export const movedOn = (was: Route, now: Route): boolean => PARTS.some((k) => !alike((was.data as Partial<NewRoute['data']>)[k], (now.data as Partial<NewRoute['data']>)[k]));
+/** What's written to a kept one. `was`: it as they began. `same`: it goes where it went, so only what it's called is. What the new way hasn't got is taken off, or it would have the old one's turns. */
+export function patchOf(d: Draft, f: Found, title: string, was: RouteWay, same = false): { title?: string; data?: { [K in keyof NewRoute['data']]?: NewRoute['data'][K] | null } } {
+  if (same) return { title }; const n = newRoute(d, f, title, was), none = Object.fromEntries((['heights', 'climb', 'by', 'through', 'ground', 'busy', 'turns', 'stops'] as const).map((k) => [k, null])); return { ...(title === was.title ? {} : { title: n.title }), data: { ...none, ...n.data } };
 }
 /** One that's kept, as a draft of itself, with what it is already found. `file`: it said nothing of the places it goes through, so there are some along it now. */
 export function fromRoute(way: RouteWay): { draft: Draft; found: Found; file: boolean } {
@@ -117,44 +123,21 @@ export function turned(d: Draft, w: Way): Draft {
   if (d.sort === 'loop') { const line = lineOf(w), all = alongs(line).at(-1)!, some = placesAlong(line, 6).filter((p) => p.at > 0 && p.at < all - 1 && !sameSpot(p, d.places[0]!)).reverse(); return some.reduce<Draft>((x, p) => add(x, { lat: p.lat, lon: p.lon }), { ...d, sort: 'to', back: true, places: d.places.slice(0, 1) }); }
   const [a, ...rest] = d.places; return { ...d, places: d.back ? a ? [a, ...rest.reverse()] : [] : [...d.places].reverse() };
 }
-/** What's left on this device by going away: one for each account. `for`: the ride it's for; `change`: the kept route it's a change to. `at`: when, in ms. */
-export interface Left { at: number; draft: Draft; found: Found | null; for?: string; change?: string }
+/** What's left on this device by going away: one for each account. `for`: the ride it's for; `change`: the kept route it's a change to, and `held`: that as it was when they began. `at`: when, in ms. */
+export interface Left { at: number; draft: Draft; found: Found | null; for?: string; change?: string; held?: Route }
+type Route = Extract<Item, { type: 'document' }>;
 const wayIs = (w: Partial<Way> | null) => !!w && typeof w.line === 'string' && typeof w.distance === 'number' && [w.heights, w.through, w.off, w.ground, w.busy].every(Array.isArray);
 /** Null when there's nothing there worth going back to, or it can't be read. */
 export function drawnFrom(x: unknown): Left | null {
   const l = x as Partial<Left> | null | undefined, d = l?.draft; if (!l || typeof l.at !== 'number' || !d || !Array.isArray(d.places) || !d.places.length || !d.places.every((p) => typeof p?.id === 'string' && Number.isFinite(p.lat) && Number.isFinite(p.lon))) return null;
-  const f = l.found, good = !!f && typeof f.of === 'string' && Array.isArray(f.ids) && Array.isArray(f.ways) && f.ways.length > 0 && f.ways.every(wayIs) && !!f.ways[f.pick]; return { at: l.at, draft: d, found: good ? f : null, ...(l.for ? { for: l.for } : {}), ...(l.change ? { change: l.change } : {}) };
+  const f = l.found, good = !!f && typeof f.of === 'string' && Array.isArray(f.ids) && Array.isArray(f.ways) && f.ways.length > 0 && f.ways.every(wayIs) && !!f.ways[f.pick]; const held = l.held; return { at: l.at, draft: d, found: good ? f : null, ...(l.for ? { for: l.for } : {}), ...(l.change ? { change: l.change } : {}), ...(l.change && held?.id === l.change && held.data && wayOf(held) ? { held } : {}) };
 }
 
-/* ---- what came back, in words and for its chart ---- */
-const ON = { paved: 'tarmac', gravel: 'gravel', rough: 'rough track', unknown: 'not known' }, UNDER = { paved: 'On tarmac', gravel: 'On gravel', rough: 'On a rough track', unknown: 'What it’s on isn’t known' };
+/* ---- what came back, in words ---- */
 /** Each place, for the list. How far along it is only while the way is the way through them. */
 export function rowsOf(d: Draft, f: Found | null, no: Refused | null): { id: string; name: string; detail?: string; wrong?: string }[] {
   const key = keyOf(d), w = f && matches(f, d) ? f.ways[f.pick] : undefined;
   return (d.sort === 'loop' ? d.places.slice(0, 1) : d.places).map((p, i) => { const off = w?.off[i] ?? 0, along = w?.through[i], detail = [i ? along === undefined ? '' : `${distance(along)} in` : 'Where it starts', off > 150 ? `${distance(off)} from the nearest road`.replace(/^0\.(\d) km/, () => `${Math.round(off / 10) * 10} m`) : ''].filter(Boolean).join(', '); return { id: p.id, name: labelOf(p), ...(detail ? { detail } : {}), ...(no?.place === p.id && no.of === key ? { wrong: no.say } : {}) }; });
-}
-/** "82% tarmac, 11% gravel, 7% not known. 3.2 km on main roads, the longest 1.1 km." Nothing when nobody's said. */
-export function groundSaid(w: Way): string {
-  if (!w.ground.length) return ''; const s = shares(w.ground, w.distance), each = (['paved', 'gravel', 'rough', 'unknown'] as const).filter((k) => s[k] > 0), one = each.length === 1 ? each[0]! : null, m = mainRoads(w.busy);
-  return `${one === 'unknown' ? 'What it’s on isn’t known' : one ? `All on ${ON[one]}` : each.map((k) => `${s[k]}% ${ON[k]}`).join(', ')}. ${m.all < 50 ? 'None of it’s on main roads.' : `${distance(m.all)} on main roads${w.busy.length > 1 ? `, the longest ${distance(m.longest)}` : ''}.`}`;
-}
-export const climbSaid = (c: Climb) => `${c.from < 100 ? 'At the start' : `${distance(c.from)} in`}, ${distance(c.to - c.from)} at ${Math.round(c.grade)}%, steepest ${Math.round(c.steepest)}%`;
-const POINTS = 240, exactly = (m: number) => `${(m / longWay().metres).toFixed(1)} ${longWay().one === 'km' ? 'km' : longWay().many}`;
-/** The lie of the land, for `ReadChart kind="ground"`. No points when nobody knows how high it is. */
-export function chartOf(w: Way): { points: ReadPoint[]; pieces: ReadPiece[]; marks: { at: number; label: string }[]; climbs: Climb[]; summary: string } {
-  const n = w.heights.length < 2 ? 0 : Math.max(2, Math.min(POINTS, w.heights.length)), d = w.distance, per = longWay().metres, step = [.5, 1, 2, 5, 10, 20, 25, 50, 100].find((s) => d / (s * per) <= 6) ?? 100, index = (m: number) => Math.max(0, Math.min(n - 1, Math.round(m / d * (n - 1)))), all = n ? climbs(w.heights, d) : [], ticks = new Map(n ? [...Array.from({ length: Math.floor(d / (step * per)) + 1 }, (_, k) => k * step * per).filter((m) => m < d * .74).map((m): [number, string] => [index(m), m ? distance(m) : '0']), [n - 1, distance(d)]] : []);
-  const points = Array.from({ length: n }, (_, i): ReadPoint => { const m = d * i / (n - 1), h = heightAt(w.heights, d, m), a = Math.max(0, m - 50), b = Math.min(d, m + 50), slope = Math.round((heightAt(w.heights, d, b) - heightAt(w.heights, d, a)) / (b - a) * 100), tick = ticks.get(i); return { at: i ? exactly(m) : 'The start', value: inHeight(h), said: `${height(h)} high${slope ? `, ${slope > 0 ? 'up' : 'down'} ${Math.abs(slope)}%` : ''}`, ...(tick ? { tick } : {}) }; });
-  const pieces = n ? w.ground.map(([from, as], i): ReadPiece => ({ from: index(from), to: index(w.ground[i + 1]?.[0] ?? d), as, label: UNDER[as] })).filter((p) => p.to > p.from) : [], hs = w.heights;
-  return { points, pieces, climbs: all, marks: all.map((c, i) => ({ at: index(c.from), label: `Climb ${i + 1}, ${distance(c.to - c.from)} at ${Math.round(c.grade)}%` })), summary: n ? `From ${height(Math.min(...hs))} to ${height(Math.max(...hs))} high${w.climb === null ? '' : `, climbing ${height(w.climb)} in all`}.` : '' };
-}
-/** Between the chart's places and the line's. */
-export function joined(w: Way): { n: number; spot: (i: number) => At; near: (index: number) => number } {
-  const line = lineOf(w), all = alongs(line), total = all.at(-1) || 1, n = Math.max(2, Math.min(POINTS, w.heights.length)); return { n, spot: (i) => spotAt(line, total * i / (n - 1), all), near: (k) => Math.round((all[k] ?? 0) / total * (n - 1)) };
-}
-/** What the line's drawn in: its ground by dashes, and main roads as an edge beneath. */
-export function tones(w: Way): NonNullable<MapLine['pieces']> {
-  const all = alongs(lineOf(w)), last = all.length - 1, k = (all[last] ?? 0) / w.distance; let i = 0; const index = (m: number) => { const to = m * k; if (all[i]! > to) i = 0; while (i < last && all[i + 1]! <= to) i++; return i < last && to - all[i]! > all[i + 1]! - to ? i + 1 : i; };
-  return [...w.ground.map(([from, tone], g) => ({ from: index(from), to: g + 1 < w.ground.length ? index(w.ground[g + 1]![0]) : last, tone })).filter((p) => p.to > p.from), ...w.busy.map(([a, b]) => { const from = Math.min(last - 1, index(a)); return { from, to: Math.max(from + 1, index(b)), tone: 'busy' as const }; })];
 }
 /** Who found it, for the foot of the map, which says whose map it is for itself. It's the answer's to say: on staging they're made up for practice. */
 export const foundBy = (credit?: string) => (credit ?? '').replace(/^© OpenStreetMap contributors\.?\s*/, '').replace(/\.$/, '') || 'Routes by BRouter';

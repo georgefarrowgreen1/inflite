@@ -9,8 +9,6 @@ import { useFitnessHome } from '../reads.ts'; import { markOf, routeSaid, wrongS
 import { isRoute, newFrom, sameAs, wayFrom, type RouteItem } from './keeping.ts'; import { WayFigures, WayMap, useAlong } from './shown.tsx';
 
 export const TYPES = ['.gpx', '.fit', '.tcx'], MOST = 5 * 1024 * 1024;
-/** Whether it's called what a route's file is called. */
-export const mayBeRoute = (f: { name: string; size: number }) => f.size <= MOST && TYPES.some((t) => f.name.toLowerCase().endsWith(t));
 export interface FoundRoute { file: File; read: Read }
 /** What's in them: every route, and why any that has none hasn't. */
 export async function lookIn(files: File[]): Promise<{ all: FoundRoute[]; wrong: { name: string; say: string }[] }> {
