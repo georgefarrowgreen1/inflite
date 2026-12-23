@@ -3,7 +3,7 @@
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { openShown, type About } from '@inflite/crypto/chat.ts';
 import { iso, newId } from '@inflite/server';
-import type { C, Views } from './env.ts';
+import { HOUR, type C, type Views } from './env.ts';
 import { counted, parsed, peopleAround, saidTo, sure, whyFull, type SaidRow } from './store.ts';
 import { isBlocked, say } from './asks.ts';
 import { ownerOf } from './me.ts';
@@ -40,7 +40,9 @@ export const reportViews: Views<'chat.report' | 'chat.reports' | 'chat.report.do
       if (s.form === 1 || s.body === null) { said.push({ msg: s.id, by: s.by, at: s.at, t: m.t, checked: false }); continue; }
       const t = m.k ? await opened(s, m.k) : null; if (t === null) throw new Refused('cannot', CHANGED); said.push({ msg: s.id, by: s.by, at: s.at, t, checked: true });
     }
-    const ok = await sure(db, [...counted(db, me, 'reports', 1, now), db.prepare('INSERT INTO reports (id, "by", who, why, note, said, "at") VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(newId('rpt'), me, b.about, b.why, b.note || null, JSON.stringify(said), now)]);
+    // (sent again because its answer was lost, it's the one report)
+    const words = JSON.stringify(said), again = await db.prepare('SELECT 1 FROM reports WHERE "by" = ?1 AND who = ?2 AND why = ?3 AND note IS ?4 AND said = ?5 AND "at" > ?6 AND done IS NULL').bind(me, b.about, b.why, b.note || null, words, now - HOUR).first(); if (again) return { ok: true as const };
+    const ok = await sure(db, [...counted(db, me, 'reports', 1, now), db.prepare('INSERT INTO reports (id, "by", who, why, note, said, "at") VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(newId('rpt'), me, b.about, b.why, b.note || null, words, now)]);
     if (!ok) { await whyFull(c.env, me, { counts: { reports: 1 } }, now); throw new Refused('busy'); }
     const owner = await ownerOf(db); if (owner) { c.touch(owner, 'account'); if (owner !== me) say(c, await tellOf(db, owner, { is: 'report' })); } return { ok: true as const };
   },

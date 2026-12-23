@@ -335,8 +335,9 @@ export function shown(d: ShownDeps): Shown {
     },
     async line(id) { const f = await whole(id); if (!f) { const its = () => out.peek().filter((x) => x.id === id), o = its().find((x) => x.do === 'say'); if (!o) return null; await until(its().filter((x) => 'box' in x && x.box).map(forOut)); return lineOfOut(o, its()); } const on = await db.marksOn([id]), of = out.peek().filter((o) => o.id === id && 'box' in o && o.box); await until([...(isWords(f.s) ? [forSaid(f.s)] : []), ...on.map(forMark), ...of.map(forOut)]); return lineOf(f.s, on, f.c, out.peek().filter((o) => o.chat === f.c.id)); },
     async readBy(id) {
-      const f = await whole(id), r: ReadBy = { read: [], got: [], not: [], silent: [] }; if (!f) return r; const { s, c } = f, hides = me.peek()?.receipts === false, all = others(c).filter((p) => p.joined <= s.at);
-      for (const p of all) { const who = them(p.account); if (hides || p.read === undefined && p.got === undefined) r.silent.push(who); else if (p.read && p.read >= s.at) r.read.push({ who, at: all.length === 1 && s.readOn ? ms(s.readOn) : ms(p.read) }); else if (p.got && p.got >= s.at) r.got.push(who); else r.not.push(who); } r.read.sort((a, b) => a.at - b.at); return r;
+      const f = await whole(id), r: ReadBy = { read: [], got: [], not: [], silent: [] }; if (!f) return r; const { s, c } = f, hides = me.peek()?.receipts === false, /* whoever was there first of those who've read it */ all = others(c).filter((p) => p.joined <= s.at).sort((a, b) => (a.read ?? '').localeCompare(b.read ?? ''));
+      // (when is known of the last they'd read, and in a chat of two of one that fades: of any before it, only that it's been read)
+      for (const p of all) { const who = them(p.account); if (hides || p.read === undefined && p.got === undefined) r.silent.push(who); else if (p.read && p.read >= s.at) { const on = p.read === s.at ? p.readOn : all.length === 1 ? s.readOn : undefined; r.read.push({ who, ...(on ? { at: ms(on) } : {}) }); } else if (p.got && p.got >= s.at) r.got.push(who); else r.not.push(who); } return r;
     },
     async allOf(chat, what) {
       await start; const id = idOf(chat), c = rows.peek().get(id ?? ''), all: { line: string; at: number; file?: Had; link?: string }[] = []; if (!c) return all;

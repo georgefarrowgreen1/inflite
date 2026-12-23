@@ -54,10 +54,10 @@ export function chatHere(d: HereDeps) {
   }
   const join = async (chat: string, id: string, n: number, all: InIt[], what: { add?: string[]; out?: string[] }): Promise<ChatJoin> => ({ id, n, ...await sealSaid((await me())[0]!, { kind: 'join', chat, id, n }, { v: 1, n, ...what, all }, Object.fromEntries(all.map((p) => [p.account, p.key]))) });
   /** The next list, made of the one there is. If somebody else's change came first, it's made again of theirs. */
-  async function change(chat: string, to: (all: InIt[]) => { all: InIt[]; add?: string[]; out?: string[] } | null, ask: (j: ChatJoin) => Promise<unknown>): Promise<void> {
+  async function change(chat: string, to: (all: InIt[]) => { all: InIt[]; add?: string[]; out?: string[] } | null, ask: (j: ChatJoin) => Promise<unknown>, /** somebody nobody added, who's to go */ odd?: string): Promise<void> {
     for (let i = 0; ; i++) {
-      const t = await g.toward(chat); if ('why' in t) throw cannot(t.why !== 'no' ? t.why === 'who' ? 'InFlite’s list of who’s here isn’t the group’s own, so it can’t be changed. Look at who’s here first.' : t.said ? 'Someone here hasn’t set up a key for messages yet, so who’s in it can’t be changed until they have.' : 'Someone’s key here has changed. Check that it’s them first.' : t.said!);
-      const l = await g.list(chat), next = l && to(l.all); if (!l || !next) { if (l) return; throw new CallFailed('busy'); } const { all, ...what } = next;
+      const own = odd ? await g.without(chat, odd) : null, t = own ? null : await g.toward(chat); if (t && 'why' in t) throw cannot(t.why !== 'no' ? t.why === 'who' ? 'InFlite’s list of who’s here isn’t the group’s own, so it can’t be changed. Look at who’s here first.' : t.said ? 'Someone here hasn’t set up a key for messages yet, so who’s in it can’t be changed until they have.' : 'Someone’s key here has changed. Check that it’s them first.' : t.said!);
+      const l = own ?? await g.list(chat), next = l && (own ? { all: l.all, out: [odd!] } : to(l.all)); if (!l || !next) { if (l) return; throw new CallFailed('busy'); } const { all, ...what } = next;
       try { await ask(await join(chat, newChatId('msg'), l.n + 1, all, what)); break; } catch (e) { if (failed(e).code !== 'changed_elsewhere' || i > 3) throw e; await follow.look(); await g.settled(); }
     } await look(); await g.settled();
   }
@@ -139,7 +139,7 @@ export function chatHere(d: HereDeps) {
       if (making?.for !== what) { const id = newChatId('cht'); making = { for: what, body: { id, name: name.trim(), people: others, join: await join(id, newChatId('msg'), 1, all, { add: others }) } }; } const { chat } = await call('chat.group', { body: making.body }).catch((e) => { if (!WAITS.has(failed(e).code)) making = null; throw e; }); making = null; await row(chat); return chat.id;
     },
     async add(chat: string, who: string[]) { await g.settled(); for (const p of who.map(them)) await change(chat, (all) => all.some((x) => x.account === p.account) ? null : { all: [...all, p], add: [p.account] }, (j) => call('chat.add', { params: { id: chat, account: p.account }, body: { join: j } })); },
-    takeOut: (chat: string, a: string) => change(chat, (all) => all.some((x) => x.account === a) ? { all: all.filter((x) => x.account !== a), out: [a] } : null, (j) => call('chat.out', { params: { id: chat, account: a }, body: { join: j } }).catch((e) => { /* (they're out already) */ if (failed(e).code !== 'not_found') throw e; })),
+    takeOut: (chat: string, a: string) => change(chat, (all) => all.some((x) => x.account === a) ? { all: all.filter((x) => x.account !== a), out: [a] } : null, (j) => call('chat.out', { params: { id: chat, account: a }, body: { join: j } }).catch((e) => { /* (they're out already) */ if (failed(e).code !== 'not_found') throw e; }), a),
     // (with nothing sealed, so that somebody can always leave, whatever's the matter with who's there)
     async leave(chat: string) { await call('chat.out', { params: { id: chat, account }, body: {} }); await look(); await g.settled(); },
     async rename(chat: string, name: string) { await row((await call('chat.change', { params: { id: chat }, body: { name } })).chat); },
