@@ -6,6 +6,8 @@ export interface Env extends Gen1Env {
   FILES: R2Bucket;
   /** GB of files each person has room for */
   ROOM_GB?: string;
+  /** where prices and rates come from, for tests and for staging, and `yes` once the owner has said yes to news */
+  PRICES_URL?: string; RATES_URL?: string; PRICES_NEWS?: string;
 }
 /** What the store needs of a call, so that a rule or a plan can make a change just as a person does. */
 export type Ctx = { env: Env; actor: Actor } & Pick<Context<'items.make', Env>, 'now' | 'touch' | 'tell' | 'later'>;

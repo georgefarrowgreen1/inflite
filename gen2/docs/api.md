@@ -1552,7 +1552,7 @@ The café a space meets at. `astra.base`
 Bills, subscriptions, cash and investments. `money.get`
 
 - Who: signed in, or `money:read`
-- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string })[], priced: string | null, credit: string } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[] }`
+- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null })[], priced: string | null, credit: string, stale: boolean, rates: string | null, left: string[], cost: whole number | null } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[], watching: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null })[], plan: { goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }, isa: { name: string, from: string, to: string, allowance: whole number | null, paid: whole number, cash: whole number, shares: whole number } | null }`
 
 ### POST /v2/money/import
 
@@ -1560,7 +1560,90 @@ Read a bank statement (CSV, OFX or QIF). `money.import`
 
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ account: string, text: string, save?: boolean, currency?: string }`
-- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, journal?: string }`
+- Answer: `{ found: whole number, fresh: whole number, first: string | null, last: string | null, sample: { date: string, payee: string, amount: whole number, currency: string }[], matched: whole number, passed: { title: string, days: string[] }[], skipped: whole number, marked: whole number, journal?: string }`
+
+### GET /v2/money/company
+
+One company, fund or other thing with a price. Figures only: it never advises. `money.company`
+
+- Who: signed in, or `money:read`. At most 60 a minute
+- Sent in the query: `{ symbol: string }`
+- Answer: `{ symbol: string, name: string, kind: "share" | "trust" | "fund" | "index" | "crypto" | "currency", quoted: string, where: string, price: number | null, change: number | null, percent: number | null, day: { low: number, high: number } | null, year: { low: number, high: number } | null, at: string | null, session: "open" | "shut" | "delayed", stale: boolean, credit: string, dividend: { year: number, each: number, last: string } | null, splits: { on: string, times: number }[], item: string | null }`
+- Ask’s tool: `read_company`
+
+### GET /v2/money/chart
+
+Its price over a day, a week, a month, a year or five years. `money.chart`
+
+- Who: signed in, or `money:read`. At most 60 a minute
+- Sent in the query: `{ symbol: string, range?: "day" | "week" | "month" | "year" | "five" }`
+- Answer: `{ quoted: string, points: { at: string, price: number }[], before: number | null, at: string | null, stale: boolean }`
+
+### GET /v2/money/worth
+
+What someone’s investments have been worth over time. Figures only: it never advises. `money.worth`
+
+- Who: signed in, or `money:read`. At most 30 a minute
+- Sent in the query: `{ range?: "week" | "month" | "year" | "five", with?: string }`
+- Answer: `{ points: ({ on: string, value: whole number, cost: whole number | null })[], left: { name: string, why: string }[], against: { name: string, yours: number[], theirs: number[] } | null, stale: boolean }`
+- Ask’s tool: `read_investments`
+
+### GET /v2/money/income
+
+What someone’s investments have paid them, and may. Worked out from what they held. Figures only: it never advises. `money.income`
+
+- Who: signed in, or `money:read`. At most 30 a minute
+- Sent in the query: `{ year?: whole number }`
+- Answer: `{ got: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean })[], coming: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean, sure: false })[], payers: ({ item: string, title: string, year: whole number, yield: number | null, onCost: number | null, health: { raised: whole number, held: whole number, cut: whole number | null, growth: number | null, years: whole number, paid: whole number } | null })[], year: { name: string, from: string, to: string, allowance: whole number | null, inside: whole number, outside: whole number }, years: whole number[], growth: number | null, stale: boolean, left: string[], undated: string[] }`
+- Ask’s tool: `read_dividends`
+
+### GET /v2/money/find
+
+Companies, funds and indexes by name or symbol. `money.find`
+
+- Who: signed in, or `money:read`. At most 30 a minute
+- Sent in the query: `{ q: string }`
+- Answer: `{ found: ({ symbol: string, name: string, kind: "share" | "trust" | "fund" | "index" | "crypto" | "currency", where: string, quoted?: string, item: string | null })[] }`
+
+### GET /v2/money/news
+
+Headlines about what someone holds or follows, or about one symbol. `money.news`
+
+- Who: signed in, or `money:read`. At most 20 a minute
+- Sent in the query: `{ symbol?: string }`
+- Answer: `{ stories: { title: string, url: string, by: string, at: string, about: string[], also: { by: string, url: string }[] }[], offered: boolean }`
+
+### PUT /v2/money/plan
+
+What someone has chosen for looking ahead, and whether they’re told each evening. `money.plan`
+
+- Who: signed in, or `items:write`. At most 20 a minute
+- Sent in the body: `{ goal?: whole number | null, adding?: whole number, reinvest?: boolean, growth?: number | null, evening?: boolean }`
+- Answer: `{ goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }`
+
+### GET /v2/money/regular
+
+Payments that come round and aren’t written down as a bill or a subscription. `money.regular`
+
+- Who: signed in, or `money:read`. At most 10 a minute
+- Answer: `{ found: { payee: string, amount: whole number, currency: string, repeat: Repeat, next: string, payments: string[] }[] }`
+
+### GET /v2/money/{id}/past
+
+Earlier payments of a bill that comes round: those tied to it, and those that look like it. `money.past`
+
+- Who: signed in, or `money:read`. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Answer: `{ kept: { payment: Item, on: string }[], maybe: { payment: Item, on: string, why: string }[], usual: whole number | null, every: Repeat | null }`
+
+### POST /v2/money/{id}/past
+
+Say which payments were for which days of a bill. `money.past.keep`
+
+- Who: signed in, or `items:write`. At most 20 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ payments: { id: string, on: string }[] }`
+- Answer: `{ kept: whole number, journal: string }`
 
 ## Mail
 
@@ -1570,7 +1653,7 @@ Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
 - Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[] }`
+- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 
 ### GET /v2/mail/threads/{id}
@@ -1580,17 +1663,25 @@ One conversation, oldest message first. `mail.thread`
 - Who: signed in, not a guest, or `mail:read`
 - Sent in the address: `{ id: string }`
 - Sent in the query: `{ images?: "0" | "1", older?: string }`
-- Answer: `{ thread: MailRow, messages: MailMessage[], older: string | null }`
+- Answer: `{ thread: MailRow, messages: MailMessage[], older: string | null, about?: { address: string, name: string, sort: "people" | "updates" | null, pictures: boolean, sure: boolean, stop: { way: "press" | "mail" | "page", to: string, subject?: string, href?: string, message: string, state: "can" | "asked" | "done" | "failed", said?: string } | null, opened?: { of: whole number, read: whole number } } | null }`
 - Ask’s tool: `read_mail`
 
 ### PATCH /v2/mail/threads/{id}
 
-Read, file, put off or bin. `mail.change`
+Read, file, flag, put off or bin. `mail.change`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin", later?: string | null }`
-- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null } }`
+- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin", later?: string | null, flag?: boolean, chase?: string | null }`
+- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null, flag?: boolean, chase?: string | null } }`
+
+### POST /v2/mail/read
+
+Mark all of them as read, or some as unread again. `mail.read`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the body: `{ unread?: boolean, until: string, sort?: "people" | "updates", mailbox?: string, threads?: string[] }`
+- Answer: `{ threads: string[], more: boolean }`
 
 ### POST /v2/mail/empty
 
@@ -1608,12 +1699,30 @@ Remove a conversation for good, from the Bin or Spam. `mail.erase`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### POST /v2/mail/threads/{id}/unsubscribe
+
+Ask a sender to stop, in the way their message gives. `mail.unsubscribe`
+
+- Who: signed in, not a guest. At most 20 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ message: string, archive?: boolean }`
+- Answer: `{ stop: { way: "press" | "mail" | "page", to: string, subject?: string, href?: string, message: string, state: "can" | "asked" | "done" | "failed", said?: string }, threads: string[] }`
+
+### POST /v2/mail/threads/{id}/wrong
+
+What was found in it isn’t right: take it out, and stop looking for that from them. `mail.wrong`
+
+- Who: signed in, not a guest
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ ref: string, undo?: true }`
+- Answer: `{ thread: MailRow }`
+
 ### POST /v2/mail/send
 
 Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
-- Sent in the body: `Compose`
+- Sent in the body: `{ id?: string, from?: string, to: string[], cc?: string[], bcc?: string[], subject: string, text: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
 - Answer: `{ id: string, leaves: string }`
 
 ### POST /v2/mail/messages/{id}/unsend
@@ -1641,6 +1750,14 @@ Bin a draft. `mail.draft.remove`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### GET /v2/mail/messages/{id}/original
+
+A message exactly as it came, to keep. `mail.original`
+
+- Who: signed in, not a guest, or `mail:read`
+- Sent in the address: `{ id: string }`
+- Answer: bytes
+
 ### GET /v2/mail/files/{id}
 
 An attachment. `mail.file`
@@ -1660,10 +1777,10 @@ Put a file with a message you’re writing: its id goes in `files`. `mail.attach
 
 ### GET /v2/mail/addresses
 
-Your addresses. `mail.addresses`
+Your addresses, and how each is treated. `mail.addresses`
 
 - Who: signed in, not a guest
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out" })[], domain: string }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
 
 ### POST /v2/mail/addresses
 
@@ -1672,6 +1789,61 @@ Choose your InFlite address. `mail.claim`
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ name: string }`
 - Answer: `{ address: string }`
+
+### PATCH /v2/mail/addresses
+
+How one of your addresses is treated. `mail.address.set`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string, name?: string, signature?: string, sort?: "people" | "updates" | null, notify?: "people" | "all" | "none", main?: true, mirror?: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### POST /v2/mail/addresses/home
+
+Another address at a domain that’s all yours. `mail.address.make`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ name: string }`
+- Answer: `{ address: string }`
+
+### POST /v2/mail/addresses/home/remove
+
+Stop using one of them. Its mail stays. `mail.address.remove`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### PATCH /v2/mail/settings
+
+What’s the same for every address. `mail.settings`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ signature?: string, others?: "keep" | "away", asked?: true }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+
+### PUT /v2/mail/senders
+
+Where a sender’s mail goes, and whether their pictures show. `mail.sender`
+
+- Who: signed in, not a guest
+- Sent in the body: `{ address: string, sort?: "people" | "updates" | null, pictures?: boolean, unwanted?: boolean }`
+- Answer: `{ before: { sort: "people" | "updates" | null, pictures: boolean, unwanted: boolean } }`
+
+### GET /v2/mail/senders
+
+Who you write to, those written to lately first. `mail.known`
+
+- Who: signed in, not a guest
+- Sent in the query: `{ decided?: "0" | "1" }`
+- Answer: `{ people: ({ sort: "people" | "updates" | null, pictures: boolean, unwanted: boolean, address: string, name: string })[] }`
+
+### GET /v2/mail/crossing
+
+How bringing your older mail across is going. `mail.crossing`
+
+- Who: InFlite’s owner, not a guest
+- Answer: `{ state: "none" | "copying" | "copied" | "switching" | "on" | "going back" | "back", counts: { what: string, there: whole number, here: whole number }[], same: boolean, stuck: { what: string, why: string }[], waiting: whole number, switched: string | null, direct: string | null, old: string | null, loud: whole number, told: boolean, left: string[], problem: string | null }`
 
 ## Chat
 
@@ -2340,10 +2512,13 @@ Never served by the front door: only services bound to each other can call these
 | `fitness.tick` | core | What’s due: the night’s plan, a reminder, sums to do again |
 | `astra.company` | core | Who this person rides with, and the race they’re in |
 | `astra.progress` | core | How far each has got. It only ever goes forward, so twice or late changes nothing |
+| `money.watch` | core | Price alerts and evening summaries someone is due now, and when to look again |
+| `money.tally` | core | What someone’s investments and savings come to here, by the first InFlite’s own prices, to set beside its count |
 | `item.apply` | core | What a connector read: added, changed or gone |
 | `outbox.take` | core | Changes made here that a connector should make at its source |
 | `outbox.done` | core | How that went |
 | `source.end` | core | A connection ended: delete what it gave |
+| `source.hand` | core | One source gives now what another gave: the same things, by the same names |
 | `source.move` | core | A part of someone’s life lives here from now on, if both sides agree on every record of it |
 | `source.back` | core | It lives where it came from again. Some at a time: asked until none are left |
 | `source.homes` | core | Which parts live here |
@@ -2371,6 +2546,13 @@ Never served by the front door: only services bound to each other can call these
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
 | `mail.health` | mail | How mail is |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
+| `mail.cross` | mail | Bring someone’s mail across from the first InFlite, a step at a time |
+| `mail.crossed` | mail | What bringing Day into line with it needs |
+| `mail.marks` | mail | What a connected mailbox has still to be told |
+| `mail.marked` | mail | What it’s been told |
+| `mail.seen` | mail | What was read or put away in a connected mailbox |
+| `mail.stopping` | mail | Where to ask a sender to stop; not_found once that’s settled |
+| `mail.stopped` | mail | What came of asking |
 | `live.tell` | live | Something changed: tell the streams, webhooks and devices |
 | `live.sync` | live | Someone is looking: bring their connections up to date if they’re behind |
 | `live.end` | live | Close streams whose sign-in has ended |
@@ -2436,17 +2618,17 @@ At https://status2.inflite.ai. How InFlite is, asked from outside it, and open t
 - **DayView**: `{ date: string, zone: string, weather: { place: string, hours: Hour[], say: string } | null, moments: Moment[] }`
 - **Entry**: `{ id: string, at: string, by: "you" | "member" | "rule" | "ask" | "connector" | "token", who: string, why?: string, say: string, item?: string, space: "me" | string, plan?: string, undo: "can" | "done" | "cannot", reason?: string }`
 - **Hour**: `{ time: string, at: string, temp: number, rain: boolean, mm: number, chance?: number, wind: number, gust?: number, dir?: number, feels?: number, uv?: number, sky: "sun" | "moon" | "cloud" | "part" | "rain" | "snow" | "storm" | "fog", label: string }`
-- **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
+- **Item**: `{ id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "person", data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "event", data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "task", data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "place", data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "document", data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "message", data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "activity", data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "money", data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { id: string, title: string, space: "me" | string, owner: string, source: string, ref?: string, sealed: boolean, readonly?: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], because?: Because, version: whole number, created: string, updated: string, deleted?: string, type: "trip", data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **LaterRow**: `{ id: string, chat: string, due: string, key: string, body: string, wrap: string, files: string[], stuck?: "keys" | "people" | "ended" | "back" | "missed", version: whole number }`
-- **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward" }`
-- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
+- **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward", chase?: string, sign?: boolean, came?: string, proved?: boolean, original?: boolean }`
+- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
 - **MarkRow**: `{ msg: string, chat: string, by: string, id: string, form: 1 | 2, key?: string, body: string, wrap?: string, was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, at: string }`
 - **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
 - **Moment**: `{ id: string, item?: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", slot: "timed" | "all-day" | "to-do", at?: string, until?: string, title: string, detail?: string, source: string, from?: string, space: "me" | string, sealed?: boolean, because?: Because, actions: Action[], past: boolean }`
-- **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[] } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
+- **NewItem**: `{ type: "person", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "person" | "business", emails: string[], phones: string[], birthday?: string, address?: string, notes?: string, account?: string, same?: string[] } } | { type: "event", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { zone?: string, location?: string, notes?: string, repeat?: Repeat, except?: string[], series?: string, people?: string[], leave?: string, poll?: Poll, alerts?: whole number[] } } | { type: "task", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { due?: string, done?: string, notes?: string, list?: string, repeat?: Repeat, alert?: string, from?: string } } | { type: "place", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { lat: number, lon: number, address?: string, saved: boolean, home?: boolean } } | { type: "document", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "note" | "list" | "file" | "folder" | "route", body?: string, sealed?: string, checks?: { id: string, text: string, done: boolean }[], mime?: string, size?: whole number, file?: string, folder?: string, expires?: string, distance?: number, climb?: number, line?: string, heights?: number[], by?: "road" | "quiet" | "gravel" | "mtb", through?: { lat: number, lon: number, label?: string, at?: whole number }[], ground?: anything[][], busy?: anything[][], turns?: anything[][], stops?: ({ lat: number, lon: number, kind: "cafe" | "pub" | "shop" | "water" | "toilet" | "bike" | "station" | "other", label?: string, at: whole number })[], made?: "planned" | "file" | "ridden" | "older", outside?: string } } | { type: "message", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "mail" | "chat" | "pigeon", from?: string, thread: string, preview?: string, unread?: boolean, lands?: string, miles?: number } } | { type: "activity", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", planned: boolean, minutes?: number, distance?: number, climb?: number, effort?: string, load?: number, power?: number, heart?: number, route?: string, notes?: string, indoor?: boolean, done?: boolean, outside?: string } } | { type: "money", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { kind: "bill" | "subscription" | "payment" | "income" | "holding" | "account" | "watch" | "isa", amount: whole number, currency: string, due?: string, paid?: string, payee?: string, repeat?: Repeat, from?: string, account?: string, units?: number, symbol?: string, cost?: whole number, category?: string, split?: string[], owed?: { who: string, to: string, amount: whole number, on: string }[], shares?: { id: string, amount?: whole number, parts?: number }[], pays?: { bill: string, on: string }, trades?: { id: string, on: string, units?: number, price?: number, times?: number }[], quoted?: string, each?: number, since?: string, held?: "isa" | "sipp" | "gia", order?: whole number, alerts?: { id: string, pct?: number, above?: number, below?: number }[], interest?: { rate: number, above?: { limit: whole number, rate: number }, paid?: { on: string, every: "month" | "quarter" | "year" | "once", end?: boolean } } } } | { type: "trip", id?: string, title: string, space: "me" | string, sealed: boolean, starts?: string, ends?: string, allDay?: string, allDayUntil?: string, links: string[], data: { place?: string, notes?: string, parts: ({ id: string, kind: "flight" | "train" | "ferry" | "coach" | "car" | "stay" | "activity" | "other", title: string, starts: string, ends?: string, from?: string, to?: string, reference?: string, ticket?: string, notes?: string })[], packing?: string } }`
 - **Plan**: `{ id: string, title: string, asked?: string, said?: string, steps: Step[], state: "proposed" | "done" | "part-done" | "undone" | "dismissed" | "expired", journal: string[], results: { step: string, ok: boolean, item?: string, message?: string }[], created: string, by: "ask" | "app" | "rule" }`
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`

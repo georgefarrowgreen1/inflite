@@ -2,7 +2,7 @@
 // other side of the bridge, all pretend. Importing this puts them in place, so load native.ts after it.
 import { registerHooks } from 'node:module'; import { join } from 'node:path'; import { signal } from '@preact/signals';
 
-const HERE = import.meta.url, HIVE = join(import.meta.dirname, '../../../today/public/hive/roof'), OURS = /\/app\/src\/(native|session|parts\/in-app|screens\/ask\/engine)\.ts$/;
+const HERE = import.meta.url, HIVE = join(import.meta.dirname, '../../packages/hive/roof'), OURS = /\/app\/src\/(native|session|parts\/in-app|screens\/ask\/engine)\.ts$/;
 registerHooks({ resolve: (s, c, next) => c.parentURL && OURS.test(c.parentURL) && /^(\.\.?\/)*(data|router|session)\.ts$|^@inflite\/ui$|^\.\/hive\.ts$/.test(s) ? { url: HERE, shortCircuit: true } : next(s, c) });
 Object.assign(globalThis, { location: new URL('https://2.inflite.ai/'), addEventListener: (t: string, f: (e: Event) => void) => { page.addEventListener(t, f); } }); const page = new EventTarget();
 Object.assign(globalThis, { isSecureContext: false, document: { documentElement: { dataset: {} } } });

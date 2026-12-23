@@ -1,4 +1,4 @@
-// The first generation's Hive, as it is: its own files, served from this address, fetched only when Ask is used. Without
+// Hive's own modules, as they are (packages/hive), served from this address and fetched only when Ask is used. Without
 // them (no connection yet, or a build that left them out) Ask still finds, answers and plans; it only does without sums,
 // dictation, kept conversations and the model.
 import type { Helpers } from './read.ts';

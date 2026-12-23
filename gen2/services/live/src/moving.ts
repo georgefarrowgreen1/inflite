@@ -9,11 +9,13 @@
 import { MoveId, Refused, SignedOut, TryLater, type Actor, type Api, type AnswerOf, type Connector, type Touched } from '@inflite/contract';
 import { iso, notYet, type Handlers } from '@inflite/server';
 import type { Row } from './connections.ts';
-import { chat } from './moves/chat.ts';
 import { astra } from './moves/astra.ts';
+import { chat } from './moves/chat.ts';
 import { diary } from './moves/diary.ts';
 import { files } from './moves/files.ts';
 import { fitness } from './moves/fitness.ts';
+import { mail } from './moves/mail.ts';
+import { money } from './moves/money.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
@@ -57,7 +59,7 @@ export interface Mover {
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
   /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs }>>;
 }
-export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, chat, fitness, astra };
+export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail, chat, fitness, astra };
 /** An area this version knows how to move. (One whose steps aren't built yet, or whose connectors can't do it, is as good as one it has never heard of.) */
 export const moverOf = (d: Pick<Deps, 'older'>, area: string): Mover | undefined => { const m = Object.hasOwn(movers, area) ? movers[area as MoveId] : undefined; return m && m.go !== notYet && (m !== diary || d.older) ? m : undefined; };
 
@@ -147,7 +149,10 @@ async function begin(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 
 export async function start(h: Hands, actor: Actor, area: MoveId, asked: Asked): Promise<Move> {
   const m = moverOf(h.d, area); if (!m || !mayMove(h.env, area, actor)) throw new Refused('cannot', 'That can’t be moved here yet.');
   if (!actor.gen1) throw new Refused('cannot', actor.gen1gone ? 'The older InFlite account has gone, so there’s nothing there to move.' : 'Sign in to the older InFlite first, so that InFlite can see what’s there.');
-  await begin(h, area, m, { asked }); return seen(h.env, h.d, h.account, actor, area);
+  await begin(h, area, m, { asked });
+  // (one that has moved is begun again by nothing, but may still be asked for something more: that's its step)
+  if (asked.step === 'again' || asked.step === 'spare') { await h.env.DB.prepare("UPDATE moves SET step = ?3 WHERE account = ?1 AND area = ?2 AND state = 'moved'").bind(h.account, area, asked.step).run(); stir(h, area, m.parts); }
+  return seen(h.env, h.d, h.account, actor, area);
 }
 /** Every area there is, for someone who hasn't come to do it. Nothing there is made quiet: it's still all that tells them anything. */
 export async function moveAll(h: Hands): Promise<Move[]> {

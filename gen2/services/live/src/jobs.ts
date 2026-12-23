@@ -2,8 +2,10 @@
 // holds up its neighbours; a try that fails waits longer each time, and after enough of them it's let go.
 import { Refused, TryLater, type FoundJob } from '@inflite/contract';
 import { apply } from './apply.ts';
+import { cross } from './cross.ts';
 import * as hooks from './hooks.ts';
 import { notify } from './push.ts';
+import { stop } from './stop.ts';
 import { enqueue, tellAll } from './tell.ts';
 import { actorOf, backoff, broke, inside, type Deps, type Env, type Job } from './types.ts';
 
@@ -19,6 +21,9 @@ async function one(env: Env, d: Deps, j: Job, last: boolean) {
   switch (j.do) {
     case 'found': return found(env, d, j);
     case 'send': return inside(env, j.account, 'mailOut', j.mailbox, j.id, last);
+    case 'mark': return inside(env, j.account, 'mailMark', j.mailbox, last);
+    case 'stop': return stop(env, d, j, last);
+    case 'cross': return cross(env, d, j, last);
     case 'hooks': return hooks.look(env, d, j.account, j.received);
     case 'deliver': { const again = await hooks.deliver(env, d, j); if (again !== null) await env.JOBS.send({ ...j, tries: j.tries + 1 }, { delaySeconds: again }); return; }
     case 'push': {

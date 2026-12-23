@@ -39,7 +39,9 @@ test('a stale edit is refused with the version that’s live, and changes nothin
 });
 test('an edit that changes nothing writes nothing', async () => {
   const { core } = stage(), a = await made(core, ada, dinner), b = await core.ok(ada, 'items.change', { params: { id: a.item.id }, body: { version: 1, title: 'Dinner ' } });
-  assert.equal(b.item.version, 1); assert.equal(b.journal, a.journal);
+  assert.equal(b.item.version, 1); assert.deepEqual((await core.ok(ada, 'journal.list')).entries.map((e) => e.id), [a.journal]);
+  // (and what it gives back to undo isn't the entry for something else: that one took it off altogether)
+  assert.equal(await code(core.ok(ada, 'journal.undo', { params: { id: b.journal } })), 'not_found'); assert.equal((await core.ok(ada, 'items.get', { params: { id: a.item.id } })).item.title, 'Dinner');
 });
 test('many devices writing at once: every write has its own place in the history, and one edit of each version wins', async () => {
   const { core, db } = stage(); await Promise.all(Array.from({ length: 30 }, (_, i) => made(core, ada, { ...dinner, title: `Thing ${i}` })));

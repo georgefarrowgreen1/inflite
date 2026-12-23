@@ -9,7 +9,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 1. Packages, and the accounts repository beside this one, from which Chat’s client is built in:
 
    ```sh
-   (cd .. && npm ci && npm ci --prefix email) && npm ci
+   (cd .. && npm ci) && npm ci
    ```
 
 2. Two queues and five databases:

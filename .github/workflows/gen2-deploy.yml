@@ -77,7 +77,6 @@ jobs:
         if: steps.token.outputs.there
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
           npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
       - name: What is still missing
         if: steps.token.outputs.there && inputs.what != 'go back'

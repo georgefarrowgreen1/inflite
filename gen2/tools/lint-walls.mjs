@@ -1,15 +1,17 @@
 // Keeps the parts apart: node tools/lint-walls.mjs
 // Calls go one way (web to the rest, live to core, mail, identity and chat, some of them to the first generation, nothing to web), only the front door
 // and the status page have an address, a part is used only by name, and staging never touches anything live.
-import { existsSync } from 'node:fs'; import { dirname, join } from 'node:path/posix'; import { code, files, jsonc, lineOf, report, root, uncommented } from './source.mjs';
+import { existsSync } from 'node:fs'; import { dirname, join } from 'node:path/posix'; import { code, files, jsonc, lineOf, quoted, report, root, uncommented } from './source.mjs';
 
 const all = ['@inflite/contract', '@inflite/server', '@inflite/server/service.ts'];
-/** What each part may import, besides its own files. A trailing `/` allows a package's own folders. */
+/** What each part may import, besides its own files. A trailing `/` allows a package's own folders. A part inside another comes before it. */
 export const imports = {
   'packages/contract': ['zod'],
   'packages/server': ['@inflite/contract', 'cloudflare:workers'],
   'packages/crypto': ['@inflite/contract', '@noble/hashes/', 'type zod'],
   'packages/client': ['@inflite/contract', '@preact/signals'],
+  // (served to the browser as it is, so it can ask only for its own files and for addresses. The app loads it the same way, never by name)
+  'packages/hive': ['/assets/hive-local/'],
   'packages/ui': ['preact', 'preact/', '@preact/signals'],
   // (the rain map, moved from the first generation as it was. Only what reads one point of the radar is anyone else's: core's, by name)
   'packages/radar': [],
@@ -21,6 +23,8 @@ export const imports = {
   'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', '@inflite/fit', '@inflite/fit/', 'type @inflite/astra', '@inflite/astra/rules/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/server/webauthn.ts', '@inflite/crypto', '@inflite/crypto/', 'type zod'],
+  // (takes a message apart, and knows nothing of who it's for or where it's kept)
+  'services/mail/reader': ['postal-mime'],
   'services/core': [...all, '@inflite/radar/point.ts', '@inflite/fit', '@inflite/fit/', '@inflite/astra/rules/'], 'services/mail': all, 'services/routes': [...all, '@inflite/fit/route/'],
   'services/live': [...all, '@inflite/server/webpush.ts', '@inflite/connectors', '@inflite/astra/rules/', 'cloudflare:sockets'],
   'services/chat': [...all, '@inflite/crypto', '@inflite/crypto/'],
@@ -47,8 +51,8 @@ const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'in
 const PRACTICE = 'inflite2-next-router';
 /** Names a part must never use. The first generation's readers were made for one file of the person's own, in their browser: they've no limit on what comes out of a zip, or on how long a badly made file keeps them. A Worker is everyone's. */
 const NEVER = { 'services/core': [/\b(?:unzip|readAny|readFit|activityFrom(?:Fit|Gpx|Tcx)|workoutFrom(?:Fit|Zwo|Course))\b/, 'use unpack and then work from @inflite/fit, which stop in time, and never unzip, readAny or a reader of 1.0’s'] };
-/** Outside this folder, one thing: Mail reads messages with the first generation's own readers, so that both find the same things in them. */
-const SHARED = { 'services/mail': 'email/src/' };
+/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, the other asks it for its mailbox. No other test here reaches into it. */
+const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts']);
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
 const IMPORT = /(?:^|[;\n])\s*(import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"\n]+)['"]|(\bimport)(\s*)\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 
@@ -63,7 +67,7 @@ export function lintImports(sources) {
       const what = m[3] ?? m[6], say = (why) => found.push(`${name}:${lineOf(told, m.index + m[0].indexOf(what))}: ${why}`), after = told.slice(m.index + m[0].length), type = !!m[2] || (!!m[6] && /^\s*\.\s*(?!then\b|catch\b)[A-Z]/.test(after)) || /\{\s*type\s[^}]*\}/.test(m[0]) && !/[{,]\s*(?!type\s)[\w$]+/.test(m[0]);
       if ((what.replace('@inflite/crypto/', 'packages/crypto/src/') === OLD_WAY || (name.startsWith('packages/crypto/src/') && join(dirname(name), what) === OLD_WAY)) && name !== PUTS_BACK && !type && (m[6] || TAKES_SEAL.test(m[0]))) say(`only ${PUTS_BACK} may seal the first generation's way: take only what opens from ${what}, by name`);
       if (TESTING.test(what) && !TESTING.test(name)) say(`${what} is for tests`);
-      else if (what.startsWith('.')) { const to = join(dirname(name), what); if (!to.startsWith(part + '/') && !(SHARED[part] && to.startsWith('../' + SHARED[part]))) say(`reaches out of ${part} for ${what}: import it by its package's name`); if (part !== 'packages/ui' && !/\.\w+$/.test(what)) say(`${what} needs its ending`); }
+      else if (what.startsWith('.')) { const to = join(dirname(name), what); if (!to.startsWith(part + '/')) say(`reaches out of ${part} for ${what}: import it by its package's name`); if (part !== 'packages/ui' && !/\.\w+$/.test(what)) say(`${what} needs its ending`); }
       else if (ONLY[part]?.[0].test(what) && name !== ONLY[part][1]) say(`only ${ONLY[part][1]} may use ${what}`);
       else if (what.startsWith('node:')) { if (!TESTING.test(name)) say(`${what} is Node's, and this runs in a Worker or a browser`); }
       else if (RUNTIME.test(what) && !OPEN.test(name)) say(`only src/index.ts may import ${what}, so that everything else runs in tests`);
@@ -72,6 +76,7 @@ export function lintImports(sources) {
   }
   return found;
 }
+export const lintTests = (tests) => Object.entries(tests).flatMap(([name, text]) => BOTH.has(name) ? [] : quoted(text).filter((q) => /^([\w./${}-]*\/)?\.\.\/email(\/|$)/.test(q.text)).map((q) => `${name}:${lineOf(text, q.at)}: ${q.text} is the first generation's: Mail's reader is in services/mail/reader`));
 
 const named = (c) => [...(c.d1_databases ?? []).flatMap((x) => [x.database_name, x.database_id]), ...(c.r2_buckets ?? []).map((x) => x.bucket_name), ...(c.kv_namespaces ?? []).map((x) => x.id), ...(c.ratelimits ?? []).map((x) => x.namespace_id),
   ...(c.queues?.producers ?? []).map((x) => x.queue), ...(c.queues?.consumers ?? []).flatMap((x) => [x.queue, x.dead_letter_queue]), ...(c.services ?? []).map((x) => x.service), ...(c.durable_objects?.bindings ?? []).map((x) => x.script_name), ...(c.routes ?? []).map((x) => x.pattern ?? x), c.name].filter(Boolean);
@@ -119,7 +124,8 @@ export function lintBindings(services) {
 
 if (import.meta.main) {
   // (Astra's and training's are JavaScript, as they came)
-  const sources = { ...files(['packages/fit', 'packages/astra'].filter((f) => existsSync(join(root, f))), /\.(ts|m?js)$/), ...files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.tsx?$/) }, given = {};
-  for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
-  report('Walls', [...lintImports(sources), ...lintBindings(given)]);
+  const sources = { ...files(['packages/fit', 'packages/astra'].filter((f) => existsSync(join(root, f))), /\.(ts|m?js)$/), ...files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/hive', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), 'services/mail/reader', ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.(tsx?|js)$/) }, given = {};
+  const tests = files([...[...Object.keys(imports), 'tools'].map((p) => `${p}/test`), 'tests/e2e'].filter((p) => existsSync(`${root}/${p}`)), /\.tsx?$/);
+  for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/src/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
+  report('Walls', [...lintImports(sources), ...lintTests(tests), ...lintBindings(given)]);
 }

@@ -5,7 +5,7 @@ import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync
 import { accounts, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
-export const KINDS = { release: 'Before a release can go out', open: 'Before people come in', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
+export const KINDS = { release: 'Before a release can go out', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
 export const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -32,10 +32,17 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     const jobs = [...new Set(S.live.queues.consumers.flatMap((c) => [c.queue, c.dead_letter_queue]))].filter(Boolean);
     for (const q of jobs) { const r = await run(site, 'live', ['queues', 'info', q]); r.ok ? say('done', `The queue ${q} is there.`) : notThere(r) ? say('release', `The queue ${q} isn’t there.`, `npx wrangler queues create ${q}`) : say('unsure', `The queue ${q}.`); }
 
-    const got = await run(site, 'core', ['d1', 'list', '--json']), names = got.ok ? jsonIn(got.out)?.map((d) => d.name) : null;
-    for (const s of SERVICES) for (const { database_name: db } of S[s].d1_databases ?? []) {
+    const got = await run(site, 'core', ['d1', 'list', '--json']), all = got.ok ? jsonIn(got.out) : null, names = all?.map((d) => d.name);
+    for (const s of SERVICES) for (const { binding, database_name: db, database_id: id, migrations_dir: ours } of S[s].d1_databases ?? []) {
+      // (kept by the first generation. With only a name, one that isn't found would be made, and moving from an empty one would lose what's in the real one)
+      if (!ours && site.first && !id) { say('release', `${binding} has no id, so an empty one could be made.`, `npx wrangler d1 info ${db}, then put its id in services/${s}/wrangler.jsonc as database_id.`); continue; }
       if (!names) { say('unsure', `The database ${db}.`); continue; }
+      if (!ours && site.first) {
+        const real = all.find((d) => d.name === db); real?.uuid && real.uuid !== id ? say('release', `The id ${binding} has isn’t ${db}’s.`, `npx wrangler d1 info ${db}, then put its id in services/${s}/wrangler.jsonc as database_id.`)
+          : real ? say('done', `The database ${db} is there.`) : say('release', `The database ${db} isn’t there.`, `It’s the first generation’s, so don’t make one: check its name and id in services/${s}/wrangler.jsonc.`); continue;
+      }
       if (!names.includes(db)) { say('release', `The database ${db} isn’t there.`, `npx wrangler d1 create ${db}`); continue; }
+      if (!ours) { say('done', `The database ${db} is there.`); continue; }
       const r = await run(site, s, ['d1', 'execute', db, '--remote', '--json', '--command', 'SELECT name FROM d1_migrations']), had = r.ok ? jsonIn(r.out)?.[0]?.results?.map((x) => x.name) : /no such table/i.test(r.out + r.err) ? [] : null;
       if (!had) { say('unsure', `What the database ${db} has been given.`); continue; }
       const left = migrations(s).filter((f) => !had.includes(f)); say('done', left.length ? `The database ${db} is there. The next release adds ${list(left)} to it.` : `The database ${db} is there and up to date.`);
@@ -58,14 +65,26 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     }
 
     // (only a whole domain can have a rule for every address, and this one's belongs to the first generation's Mail)
-    const domain = S.mail.vars.MAIL_DOMAIN, to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
+    const domain = S.mail.vars.MAIL_DOMAIN, home = S.mail.vars.HOME_DOMAIN, to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
     if (!r.ok) say('unsure', `Where mail for ${domain} goes.`); else {
       const rules = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ')), ours = rules.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x) && x.includes(`worker:${to}`) && /Enabled: +true/.test(x)).length;
       ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
-      if (new RegExp(`^Catch-all rule:.*worker:${to}\\b`, 'm').test(r.out)) say('open', `Every other address at ${ZONE} is sent here too, so the first generation’s Mail gets nothing.`, 'In Email Routing, send the catch-all back to the Worker inflite-email.');
+      const all = /^Catch-all rule: enabled\b.*worker:([\w-]+)/m.exec(r.out)?.[1], back = 'In Email Routing, send the catch-all to the Worker inflite-email.';
+      const q = home === ZONE ? await run(site, 'mail', ['d1', 'execute', S.mail.d1_databases[0].database_name, '--remote', '--json', '--command', "SELECT state, direct, old FROM crossings WHERE area = 'mail'"]) : null, moved = q?.ok ? jsonIn(q.out)?.[0]?.results?.find((x) => x.state === 'on') : null;
+      if (home !== ZONE) { if (all === to) say('open', `Every other address at ${ZONE} is sent here, which is only for practice.`, back); }
+      // (it's only taken here once the mailbox has moved)
+      else if (all === to) q?.ok ? moved ? say('done', `Mail at ${ZONE} comes straight here.`) : say('open', `Mail at ${ZONE} is sent here, and nothing here takes it yet, so it’s turned away.`, back) : say('unsure', `Whether mail at ${ZONE} is taken here, where it’s sent.`);
+      else if (all !== 'inflite-email') say('open', `Mail at ${ZONE} goes nowhere.`, back);
+      else say('done', `Mail at ${ZONE} goes to the first InFlite, and is fetched across.`);
+      if (moved) {
+        // (mail isn't lost either way, but only the owner can move the rule. Until it's moved, and for 30 days after the last by the old way, what's there is still being fetched)
+        if (all === 'inflite-email') say('owner', 'The catch-all has still to move.', `In Email Routing, Catch-all address: Edit, Send to a Worker, ${to}. Until then, mail comes here a minute or so later.`);
+        const until = moved.direct ? Math.max(moved.direct, moved.old ?? 0) + 30 * 864e5 : null, first = 'The first InFlite’s Mail is still needed';
+        !until ? say('later', `${first}: none has come straight here yet.`) : until > Date.now() ? say('later', `${first} until ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}: some may still come by it.`) : say('done', 'Nothing has come by the first InFlite’s Mail for 30 days, so inflite-email isn’t needed for mail any more.');
+      }
     }
     const sends = await run(site, 'mail', ['email', 'sending', 'list', ZONE]);
-    if (!sends.ok) say('unsure', `Whether mail can be sent from ${domain}.`); else sends.out.includes(domain) ? say('done', `Mail can be sent from ${domain}.`) : say('open', `Mail can’t be sent from ${domain} yet.`, `In Email Sending, add ${domain}.`);
+    for (const d of [domain, home].filter(Boolean)) if (!sends.ok) say('unsure', `Whether mail can be sent from ${d}.`); else new RegExp(`(?<![\\w.-])${d.replaceAll('.', '\\.')}(?![\\w.-])`).test(sends.out) ? say('done', `Mail can be sent from ${d}.`) : say('open', `Mail can’t be sent from ${d} yet.`, `In Email Sending, add ${d}.`);
   }
 
   /* ---- outside ---- */

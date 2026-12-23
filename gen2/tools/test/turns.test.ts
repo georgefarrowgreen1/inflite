@@ -1,5 +1,5 @@
-// The turns that keep heavy work from piling up, tried between real processes.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
+// The turns that keep heavy work from piling up, tried between real processes, and that none of the tests are left out.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import { existsSync, globSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, matchesGlob, resolve } from 'node:path';
 import { turn } from '../turns.mjs'; import { nameOf } from '../shots.mjs';
 const here = (t: { after(f: () => void): void }) => { const dir = mkdtempSync(join(tmpdir(), 'turns-')); t.after(() => rmSync(dir, { recursive: true, force: true })); return dir; }, soon = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,3 +17,9 @@ test('never more than two among several processes', { timeout: 30_000 }, async (
   const ends = await Promise.all(Array.from({ length: 6 }, () => new Promise((r) => spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: 'inherit' }).on('exit', r)))); assert.deepEqual(ends, [0, 0, 0, 0, 0, 0]); assert.deepEqual(readdirSync(dir), []);
 });
 test('a photograph is named after its address', () => { assert.deepEqual(['/', '/people', '/item/{dinner}', '/library?kind=note'].map(nameOf), ['day', 'people', 'item-dinner', 'library-kind-note']); });
+test('npm test runs every test there is, Hive’s own too', () => {
+  const root = resolve(import.meta.dirname, '../..'), { scripts } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }, run = [...`${scripts.test} ${scripts['test:e2e']}`.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+  const all = globSync(['{packages,services,connectors,tools,app,tests}/**/*.test.*'], { cwd: root, exclude: (f) => /node_modules|\/vendor/.test(String(f)) }); assert.ok(all.length > 60);
+  // (Hive's come from the first generation as they are, which is as .mjs)
+  assert.deepEqual([...all, 'packages/hive/test/hive-voice.test.mjs'].filter((f) => !run.some((g) => matchesGlob(f, g))), []);
+});

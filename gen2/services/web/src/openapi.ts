@@ -13,6 +13,8 @@ const NAMED = ['Item', 'NewItem', 'ItemPatch', 'Brief', 'Because', 'Repeat', 'Po
 const names = z.registry<{ id: string }>(); for (const n of NAMED) names.add(shapes[n], { id: n });
 /** JSON Schema of a shape as it's sent, or as it's answered, with the shared ones named once in `$defs`. What only the front door is told isn't in an answer. */
 export const schema = (s: z.ZodType, io: 'input' | 'output', shared = true): Json => { const { $schema: _, ...x } = z.toJSONSchema(s, { io, unrepresentable: 'any', ...(shared ? { metadata: names } : {}) }) as Json & { properties?: Json }; if (io === 'output' && x.properties) for (const k of OURS) delete x.properties[k]; return x; };
+/** What's sent, without what isn't built yet. */
+export const built = (s: z.ZodType | undefined, { soon }: Pick<RouteSpec, 'soon'>): z.ZodType | undefined => soon && s instanceof z.ZodObject ? z.object(Object.fromEntries(Object.entries(s.shape as Record<string, z.ZodType>).filter(([k]) => !soon.includes(k)))) : s;
 
 /** Which release this is: package.json's own number, as the test 'the site says which release it is' holds it to. It's how a release tells it has arrived, and what may be gone back to. */
 export const RELEASE = '2.1.1';
@@ -29,8 +31,8 @@ export function openapi(own: string): Json {
     const write = r.method !== 'GET', bytes = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } };
     (paths[r.path] ??= {})[r.method.toLowerCase()] = {
       operationId: name, summary: r.summary, tags: [r.path.split('/')[2]],
-      parameters: [...fields(r.params, 'path'), ...fields(r.query, 'query'), ...(write ? [{ $ref: '#/components/parameters/Once' }] : [])],
-      ...(r.raw === 'in' ? { requestBody: { required: true, content: bytes } } : r.body ? { requestBody: { required: !r.body.safeParse(undefined).success, content: { 'application/json': { schema: put(r.body, 'input') } } } } : {}),
+      parameters: [...fields(r.params, 'path'), ...fields(built(r.query, r), 'query'), ...(write ? [{ $ref: '#/components/parameters/Once' }] : [])],
+      ...(r.raw === 'in' ? { requestBody: { required: true, content: bytes } } : r.body ? { requestBody: { required: !r.body.safeParse(undefined).success, content: { 'application/json': { schema: put(built(r.body, r)!, 'input') } } } } : {}),
       responses: { '200': { description: 'Done', content: r.raw === 'out' ? bytes : { 'application/json': { schema: put(r.output, 'output') } } }, default: { $ref: '#/components/responses/Error' } },
       security: r.access === 'public' ? [{}, ...(r.scope ? [{ token: [] }, { app: [r.scope] }] : [])] : r.scope ? [{ session: [] }, { token: [] }, { app: [r.scope] }] : [{ session: [] }],
       ...(r.access === 'fresh' ? { description: 'Needs a passkey confirmed in the last ten minutes.' } : {}), ...(r.limit ? { 'x-limit': r.limit } : {}), ...(r.guests === false ? { 'x-guests': false } : {}),

@@ -1,7 +1,8 @@
-// Builds the app into services/web/public, ready for the front door to serve:  node tools/build.mjs [--out dir] [--quick]
+// Builds the app into services/web/public, ready for the front door to serve:  node tools/build.mjs [--out dir] [--quick] [--alone]
 //   Scripts are split by screen and named after what's in them. Styles come from packages/ui and nowhere else. The
 //   contract's checking library never ships: what the browser needs of it is worked out here (packages/client/src/facts.ts).
-//   --quick: for working on the app. Not minified, and without the first generation's largest files: Hive's engine and Chat's client.
+//   --quick: for working on the app. Not minified, and without the largest files: Ask's engine, and the first generation's Chat client.
+//   --alone: with nothing of the first generation's: not Fitness's frame, nor its Chat client. Never what's sent live.
 import { build } from 'esbuild'; import { gzipSync } from 'node:zlib'; import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { dirname, join, relative, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { astra } from './astra.mjs'; import { styles } from './styles.mjs';
@@ -38,21 +39,19 @@ export function gen1Frame(out, { today = resolve(root, '../today/public') } = {}
   mkdirSync(to, { recursive: true }); closure(today, ['roof/ui.js', 'roof/sheet.js', 'roof/toast.js', 'roof/modules.js'], to); for (const f of ['app.css', 'roof/roof.css', 'roof/controls.css']) cpSync(join(today, f), join(to, f));
   writeFileSync(join(to, 'glyphs.js'), `// From the first generation's app.js, by tools/build.mjs\nexport const glyphs = ${of('GLYPHS')};\nexport const also = ${of('ALSO')};\n`); cpSync(join(root, 'tools/gen1-frame/host.js'), join(to, 'host.js')); writeFileSync(join(to, 'frame.css'), BARE);
 }
-/** Hive's own modules: small, and what Ask is built on. */
-export function hiveFiles(out, { today = resolve(root, '../today/public') } = {}) { for (const d of ['roof', 'local']) cpSync(join(today, 'hive', d), join(out, 'hive', d), { recursive: true }); }
-/** Hive runs on the device from files on this address, at the addresses they expect of each other; and so does Chat's own client. */
-export async function gen1Files(out, { today = resolve(root, '../today/public'), chat = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'pigeon') } = {}) {
-  const said = [];
-  hiveFiles(out, { today });
-  const { buildLocalRuntime } = await import(pathToFileURL(resolve(root, '../tools/hive-local-assets.mjs'))); buildLocalRuntime(out);
-  for (const v of readdirSync(join(today, 'assets/hive-local'))) cpSync(join(today, 'assets/hive-local', v), join(out, 'assets/hive-local', v), { recursive: true });
-  said.push('Hive');
-  if (existsSync(chat)) { const n = closure(chat, ['roof/core.js', 'roof/service.js'], join(out, 'chats')); said.push(`Chat’s client (${n} files)`); } else said.push('not Chat’s client: its repository isn’t beside this one (set GF_ROOT)');
-  return said;
+/** Its Chat's own client, which runs from files on this address, at the addresses they expect of each other. */
+export function gen1Files(out, { chat = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'pigeon') } = {}) {
+  return existsSync(chat) ? [`Chat’s client (${closure(chat, ['roof/core.js', 'roof/service.js'], join(out, 'chats'))} files)`] : ['not Chat’s client: its repository isn’t beside this one (set GF_ROOT)'];
 }
 
+/* ---- what Ask runs on ---- */
+/** Hive's own modules, as they are: small, and what Ask is built on. */
+export function hiveFiles(out) { for (const d of ['roof', 'local']) cpSync(join(root, 'packages/hive', d), join(out, 'hive', d), { recursive: true }); }
+/** …and its engine, which runs on the device from this address. */
+export async function hiveEngine(out) { (await import('../packages/hive/build.mjs')).buildLocalRuntime(out); }
+
 /** `entry`: another way in, for tests that need to reach what the app is made of. */
-export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
+export async function run({ out = PUBLIC, quick = false, alone = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
   mkdirSync(dirname(out), { recursive: true }); const tmp = mkdtempSync(join(dirname(out), '.public-')), assets = join(tmp, 'assets'); mkdirSync(assets);
   try {
     const made = await astra({ out: tmp, quick, say });
@@ -83,7 +82,7 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
     say(`First load: ${kb(loads)} of script, ${kb(gzipSync(readFileSync(join(tmp, style)), { level: 9 }).length)} of styles, compressed. The most is ${kb(MOST)}.`);
     say(`Then: ${Object.entries(names).sort(([, a], [, b]) => b - a).map(([n, s]) => `${n} ${kb(s)}`).join(', ')}.`);
     if (!quick && loads > MOST) { const worst = Object.entries(outputs[entry].inputs).concat(...first.map((f) => Object.entries(outputs[f].inputs))).sort(([, a], [, b]) => b.bytesInOutput - a.bytesInOutput).slice(0, 8).map(([f, i]) => `  ${kb(i.bytesInOutput)}  ${f}`); throw new Error(`The first load is ${kb(loads)} of script, over the ${kb(MOST)} it may be. The largest parts, before compressing:\n${[...new Set(worst)].join('\n')}`); }
-    gen1Frame(tmp); if (quick) hiveFiles(tmp); else say(`From the first generation: ${(await gen1Files(tmp)).join(', ')}.`);
+    hiveFiles(tmp); if (!quick) await hiveEngine(tmp); if (!alone) { gen1Frame(tmp); if (!quick) say(`From the first generation: ${gen1Files(tmp).join(', ')}.`); }
     rmSync(out, { recursive: true, force: true }); renameSync(tmp, out);
     say(`Built ${version}: ${walk(out).length} files, ${(walk(out).reduce((n, f) => n + statSync(f).size, 0) / 1e6).toFixed(1)} MB, in ${relative(process.cwd(), out) || out}.`);
     return { version, loads, files, names };
@@ -91,5 +90,5 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
 }
 if (import.meta.main) {
   const a = process.argv.slice(2), i = a.indexOf('--out');
-  await run({ quick: a.includes('--quick'), ...(i < 0 ? {} : { out: resolve(a[i + 1]) }) }).catch((e) => { console.error(e.message); process.exitCode = 1; });
+  await run({ quick: a.includes('--quick'), alone: a.includes('--alone'), ...(i < 0 ? {} : { out: resolve(a[i + 1]) }) }).catch((e) => { console.error(e.message); process.exitCode = 1; });
 }

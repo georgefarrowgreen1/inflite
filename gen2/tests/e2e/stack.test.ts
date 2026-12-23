@@ -1,5 +1,5 @@
 // The Workers together, wired as their own configurations say: what one service does reaches the others.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { join as path } from 'node:path';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join as path } from 'node:path';
 import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, type Device } from './people.ts'; import { migrate, stack, statements, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
@@ -29,6 +29,12 @@ test('mail arrives, is announced, and goes out again', { timeout: 90_000 }, asyn
   assert.equal(await heard, 'mail'); const row = await until('the message is listed', () => maya.page.evaluate(async () => (await hands.data.call('mail.list', { query: {} })).threads.find((t) => t.subject === 'The allotment') ?? null)); assert.equal(row.address, 'ada@post.example');
   await maya.page.evaluate(() => hands.data.call('mail.send', { body: { to: ['ada@post.example'], subject: 'Re: The allotment', text: 'Yes, from ten.' } }));
   const out = await until('it’s sent', async () => { await s.tick('mail'); return (await s.sent()).find((m) => m.subject === 'Re: The allotment'); }); assert.match(out.text ?? '', /Yes, from ten\./);
+});
+test('a message is read by the quick reader, as the live site reads it', { timeout: 60_000 }, async () => {
+  // (the other, which stands in for it when it can't be loaded, takes that name as it's written: utf-8''☕ tables.gif)
+  const raw = readFileSync(path(import.meta.dirname, '../../services/mail/reader/mail-read/corpus/mail-parser/eml/regressions/readme-example.eml'), 'latin1'); assert.deepEqual(await s.deliver('art@post.example', 'maya@me.inflite.ai', raw), {});
+  const row = await until('the message is listed', () => maya.page.evaluate(async () => (await hands.data.call('mail.list', { query: {} })).threads.find((t) => /^Why not both/.test(t.subject)) ?? null));
+  assert.deepEqual(await maya.page.evaluate(async (id) => (await hands.data.call('mail.thread', { params: { id }, query: {} })).messages[0]!.files.map((f) => f.name), row.id), ['Book about ☕ tables.gif']);
 });
 test('a route is planned through its own service', { timeout: 60_000 }, async () => {
   const r = await maya.page.evaluate(() => hands.data.call('routes.plan', { body: { points: [{ lat: 51.5, lon: -0.1 }, { lat: 51.52, lon: -0.12 }] } })); assert.ok(r.distance > 2000 && r.distance < 3500, `${r.distance}`);

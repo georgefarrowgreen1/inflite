@@ -1,6 +1,6 @@
 // What a connector is given: its own hosts, its own sign-in, one first-generation door and the way to the mail
 // service. It never sees a token, a database or anyone else's data, and everything stops the moment it's paused.
-import { Refused, SignedOut, TryLater, type Actor, type Api, type Call, type Connector, type ServiceBinding } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, type Actor, type Api, type Call, type Connector, type Mark, type ServiceBinding } from '@inflite/contract';
 import { gen1Fetch, newId, rawCall, type Gen1Host } from '@inflite/server';
 import { TooBig, after, checkHost, listed, publicHost, reach } from './safe.ts';
 import type { Deps, Env, Tell } from './types.ts';
@@ -13,6 +13,8 @@ export interface Door {
   say(line: string): void;
   /** a message this mailbox gave, handed to mail */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }): Promise<void>;
+  /** what's read and put away here is to be so there, and the other way about. Without it, `seen` is told of nothing */
+  mirror?: boolean; seen?(changes: Mark[]): Promise<void>;
   /** the mailbox server it has just opened, whose word on who sent a message mail believes */
   reads(host: string): void;
 }
@@ -29,7 +31,7 @@ export function apiFor(o: Door): Api {
     } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${c.name} isn’t answering`); }
   };
   const api: Api = {
-    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()),
+    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()), mirror: !!o.mirror,
     async fetch(url, init = {}) {
       alive(); let token = await o.token?.(), r = await go(url, init, token); alive();
       if (r.status === 401 && o.token) {
@@ -62,6 +64,7 @@ export function apiFor(o: Door): Api {
       return { readable: s.readable, writable: s.writable, close: over, ...secure && { secure: async () => { alive(); s = await secure(); return { readable: s.readable, writable: s.writable, close: over }; } } };
     },
     async mail(raw, at) { alive(); await o.mail(raw, at); alive(); },
+    async seen(changes) { alive(); if (o.mirror && changes.length) await o.seen?.(changes); alive(); },
     log: (line) => o.say(String(line).slice(0, 200)),
   };
   return api;

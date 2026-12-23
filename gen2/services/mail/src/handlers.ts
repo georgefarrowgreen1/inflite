@@ -1,17 +1,26 @@
 // What mail answers. Every question carries an account, and only ever reaches that account's mail.
 import { Refused, type AnswerOf } from '@inflite/contract';
-import { iso, isoOr, newId, notYet, together, type Context, type Handlers } from '@inflite/server';
-import { attachmentDisposition } from '../../../../email/src/attachment-export.js';
+import { iso, isoOr, newId, together, type Context, type Handlers } from '@inflite/server';
+import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
+import { addressViews, ownOf } from './addresses.ts';
+import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
 import { healthViews } from './health.ts';
+import { markViews, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
-import { TOO_BIG, arrive, known, nameHash, plainOf } from './receive.ts';
+import { crossViews, usesGen1 } from './old/index.ts';
+import { originalViews } from './original.ts';
+import { readAllViews, splitOf } from './read-all.ts';
+import { TOO_BIG, arrive, known } from './receive.ts';
 import * as sending from './send.ts';
-import { filesOf, listed, messageOf, oneRow, owned, shown, thread, threadOf, unreadOf } from './store.ts';
-import { MB, bytesOf, broke, domainOf, holdOf, keyOf, lower, type Env, type FileRow, type Row } from './env.ts';
+import { aboutOf, senderViews } from './senders.ts';
+import { stopViews } from './stop.ts';
+import { filesOf, listed, messageOf, oneRow, shown, thread, threadOf, unreadOf, type Thread } from './store.ts';
+import { wrongViews } from './wrong.ts';
+import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type Kept, type Row } from './env.ts';
 
 /** 25 MB of files, as another mail service sends them */
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
@@ -21,30 +30,39 @@ const gone = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1
 
 /* ---- the list: this mailbox and, for the owner, Gen 1's beside it ---- */
 type At = [number, string];
-/** Where each of the two had got to: `time.id~time:id`. A dash is one with no more. */
-const cursor = { write: (a: At | null | false, b: string | null | false) => `${a ? `${a[0]}.${a[1]}` : a === false ? '-' : ''}~${b === false ? '-' : b ?? ''}`,
-  read(c: string | undefined): { a: At | null | false; b: string | null | false } { if (!c) return { a: null, b: null }; const m = /^(?:(-)|(\d{1,16})\.([\w-]{1,100}))?~(?:(-)|(-?\d{1,16}:[\w-]{1,128}))?$/.exec(c); if (!m) throw new Refused('bad_request'); return { a: m[1] ? false : m[2] ? [Number(m[2]), m[3]!] : null, b: m[4] ? false : m[5] ?? null }; } };
+/** How far down one of the two lists has been shown, and whether that's all of it. */
+interface Reach { at: At | null; done: boolean }
+/** Where each of the two had got to: `time.id~time:id`, with an x before one that has no more. (A dash is the same, from before it said where.) */
+const cursor = {
+  write: (a: Reach, b: Reach) => [a, b].map((r, i) => `${r.done ? 'x' : ''}${r.at ? r.at.join(i ? ':' : '.') : ''}`).join('~'),
+  read(c: string | undefined): { a: Reach; b: Reach } { const m = /^(-|x?)(?:(\d{1,16})\.([\w-]{1,100}))?~(?:(-)$|(x?)(?:(-?\d{1,16}):([\w-]{1,128}))?$)/.exec(c || '~'); if (!m) throw new Refused('bad_request'); return { a: { at: m[2] ? [Number(m[2]), m[3]!] : null, done: !!m[1] }, b: { at: m[6] ? [Number(m[6]), m[7]!] : null, done: !!(m[4] || m[5]) } }; },
+  /** One made while there were two lists, and used now there's one: all as far as the further of them has been shown, so it goes on from there. `up`: soonest first, and many can be for the same minute, so that whole minute comes again rather than any of it being missed. */
+  one({ a, b }: { a: Reach; b: Reach }, up: boolean): { a: Reach; b: Reach } {
+    const over = { at: null, done: true }; if (!b.at && (b.done || !up)) return { a: { at: a.at, done: false }, b: over };
+    const there: At | null = b.at && [b.at[0], `g1_${b.at[1]}`], far = (!a.at || (there && (up ? there[0] > a.at[0] : there[0] < a.at[0] || (there[0] === a.at[0] && there[1] < a.at[1]))) ? there : a.at); return { a: { at: far && up ? [far[0], ''] : far, done: false }, b: over };
+  } };
 async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>> {
-  const { env, actor, query: q } = c, first = gen1.hasGen1(env, actor), at = cursor.read(q.cursor), own = await owned(env, c.mine), missing: Missing[] = own.filter((o) => o.state === 'signed-out').map((o) => ({ source: o.mailbox, label: o.address, message: 'Sign in to it again to see new mail.' }));
+  const { env, actor, query: q } = c, [first, own] = await Promise.all([usesGen1(env, actor), ownOf(env, c.mine)]), had = cursor.read(q.cursor), at = first ? had : cursor.one(had, q.box === 'later'), missing: Missing[] = own.filter((o) => o.state === 'signed-out').map((o) => ({ source: o.mailbox, label: o.address, message: 'Sign in to it again to see new mail.' }));
   // (one address at a time: it's one of the mailboxes here, or one of Gen 1's)
   const one = lower(q.mailbox), box = one ? own.find((o) => o.address === one) : undefined, theirs = first && !box;
-  const [here, there, unread] = await Promise.all([
-    at.a === false || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a, also: first, mailbox: box?.mailbox }),
-    !theirs || at.b === false ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine),
+  const ask = { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.a.at, also: first, mailbox: box?.mailbox, address: box?.address, sort: q.sort, show: q.show };
+  const [here, there, unread, split] = await Promise.all([
+    at.a.done || (one && !box) ? { rows: [], more: false } : listed(env, c.mine, own, ask),
+    !theirs || at.b.done ? null : gen1.list(env, actor, { box: q.box, q: q.q, person: q.person, limit: q.limit, after: at.b.at ? at.b.at.join(':') : null, sort: q.sort, show: q.show }).catch((e) => { missing.unshift(gone(e)); return null; }), unreadOf(env, c.mine), q.box === 'inbox' ? splitOf(env, c.mine) : undefined,
   ]);
   // (a draft being moved here is only ever shown once)
   const drafts = there && q.box === 'drafts' ? new Set((await env.DB.prepare("SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))").bind(c.mine, JSON.stringify(there.rows.map((r) => r.row.id))).all<{ id: string }>()).results.map((r) => r.id)) : null;
   const up = q.box === 'later' ? -1 : 1, all = [...here.rows.map((r) => ({ ...r, g: false })), ...(there?.rows ?? []).map((r) => ({ ...r, g: true }))].sort((x, y) => up * (y.sort - x.sort) || Number(x.g) - Number(y.g)).slice(0, q.limit);
   const got = (g: boolean) => all.filter((r) => r.g === g), a = got(false).at(-1), b = got(true).at(-1), moreA = here.more || got(false).length < here.rows.length, moreB = !!there && (there.more || got(true).length < there.rows.length);
-  const next = moreA || moreB ? cursor.write(moreA ? a ? [a.sort, a.row.id] : at.a || null : false, moreB ? b ? `${b.sort}:${b.row.id.slice(3)}` : at.b || null : false) : null;
-  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing };
+  const next = moreA || moreB ? cursor.write({ at: a ? [a.sort, a.row.id] : at.a.at, done: !moreA }, { at: b ? [b.sort, b.row.id.slice(3)] : at.b.at, done: !moreB }) : null;
+  return { threads: all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row), next, unread: unread + (there?.unread ?? 0), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
 }
 
 /* ---- one conversation ---- */
 async function open(c: Context<'mail.thread', Env>): Promise<AnswerOf<'mail.thread'>> {
-  const { env, actor, params: { id }, query: q } = c, o = { images: !!q.images, older: q.older }, also = gen1.hasGen1(env, actor);
-  // (a draft begun in Gen 1's Mail and kept here since still goes by its old name)
-  if (!gen1.isGen1(id) || await messageOf(env.DB, c.mine, id)) return thread(env, c.mine, id, await owned(env, c.mine), { ...o, also });
+  const { env, actor, params: { id }, query: q } = c, o = { images: !!q.images, older: q.older }, also = await usesGen1(env, actor);
+  // (a draft begun in Gen 1's Mail and kept here since still goes by its old name, and so does everything that's moved here)
+  if (!gen1.isGen1(id) || await threadOf(env.DB, c.mine, id) || await messageOf(env.DB, c.mine, id)) { const [t, about] = await Promise.all([thread(env, c.mine, id, await ownOf(env, c.mine), { ...o, also }), aboutOf(env, c.mine, id)]); return { ...t, about }; }
   if (!also) throw new Refused('not_found'); const { ids, ...t } = await gen1.thread(env, actor, id, o); if (!ids.length || q.older) return t;
   // (what's just been written in answer waits here until it's gone, and is part of the conversation all the same)
   const { results } = await env.DB.prepare("SELECT * FROM messages WHERE account = ?1 AND mailbox = 'gen1' AND state IN ('sending', 'failed') AND reply IN (SELECT value FROM json_each(?2)) ORDER BY at LIMIT 20").bind(c.mine, JSON.stringify(ids)).all<Row>(), files = await filesOf(env.DB, c.mine, results.map((m) => m.id));
@@ -52,23 +70,28 @@ async function open(c: Context<'mail.thread', Env>): Promise<AnswerOf<'mail.thre
 }
 async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.change'>> {
   const { env, actor, params: { id }, body: b } = c, db = env.DB, now = +c.now, later = b.later ? Date.parse(b.later) : null; if (later !== null && later <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'later' });
-  const t = await threadOf(db, c.mine, id);
-  if (!t) { if (!gen1.isGen1(id) || !gen1.hasGen1(env, actor)) throw new Refused('not_found'); const r = await gen1.change(env, actor, id, b); c.touch(c.mine, 'mail'); return r; }
-  const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null }, ops: (D1PreparedStatement | false)[] = [];
+  const chase = b.chase ? Date.parse(b.chase) : null; if (chase !== null && chase <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'chase' });
+  const t = await threadOf(db, c.mine, id) as (Thread & Kept) | null;
+  if (!t) { if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await gen1.change(env, actor, id, b); c.touch(c.mine, 'mail'); return r; }
+  const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
   // (one of your own that's been answered by nobody was never in the inbox, and goes back to where it was)
   const box = b.box === 'archive' && !t.lead ? 'sent' : b.box;
   if (box && box !== t.box) {
     ops.push(db.prepare('UPDATE threads SET box = ?3, binned = ?4, later = NULL WHERE account = ?1 AND id = ?2').bind(c.mine, id, box, box === 'bin' ? now : null));
     // (its senders are remembered for next time, and forgotten when it's taken back out)
     const who = "SELECT DISTINCT from_address FROM messages WHERE account = ?1 AND thread = ?2 AND state = 'received' AND from_address <> ''";
-    if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
+    if (box === 'spam') ops.push(db.prepare(`INSERT INTO unwanted (account, address, at) SELECT ?1, from_address, ?3 FROM (${who}) WHERE from_address NOT IN (SELECT address FROM addresses WHERE account = ?1) AND from_address NOT IN (SELECT address FROM mailboxes WHERE account = ?1) AND from_address NOT IN (SELECT address FROM home_addresses WHERE account = ?1) ON CONFLICT DO NOTHING`).bind(c.mine, id, now), ...['bookings', 'occasions', 'parcels', 'bills'].map((x) => db.prepare(`DELETE FROM ${x} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND thread = ?2)`).bind(c.mine, id)));
     else if (t.box === 'spam' && box !== 'bin') ops.push(db.prepare(`DELETE FROM unwanted WHERE account = ?1 AND address IN (${who})`).bind(c.mine, id));
   }
   if (b.later !== undefined) ops.push(db.prepare("UPDATE threads SET later = ?3, box = CASE WHEN ?3 IS NOT NULL AND box IN ('archive', 'sent') THEN 'inbox' ELSE box END WHERE account = ?1 AND id = ?2 AND box NOT IN ('spam', 'bin')").bind(c.mine, id, later));
   if (b.unread === false) ops.push(db.prepare('UPDATE messages SET unread = 0 WHERE account = ?1 AND thread = ?2 AND unread = 1').bind(c.mine, id), db.prepare('UPDATE threads SET unread = 0 WHERE account = ?1 AND id = ?2').bind(c.mine, id));
   if (b.unread === true && !t.unread && t.lead) ops.push(db.prepare('UPDATE messages SET unread = 1 WHERE account = ?1 AND id = ?2').bind(c.mine, t.lead), db.prepare('UPDATE threads SET unread = 1 WHERE account = ?1 AND id = ?2').bind(c.mine, id));
-  if (ops.length) { await together(db, ops); c.touch(c.mine, 'mail'); if (box === 'spam' && box !== t.box) c.later(publish(env, c.mine, now).catch((e) => broke('found', e))); }
-  return { thread: await oneRow(env, c.mine, id, await owned(env, c.mine), gen1.hasGen1(env, actor)), before };
+  if (b.flag !== undefined) ops.push(db.prepare('UPDATE threads SET flag = CASE WHEN ?3 THEN coalesce(flag, ?4) END WHERE account = ?1 AND id = ?2').bind(c.mine, id, b.flag ? 1 : 0, now));
+  if (b.chase !== undefined) ops.push(...await chasing(db, c.mine, id, chase));
+  // (a mailbox elsewhere knows of the inbox and what's out of it: not of Later, Spam or the Bin)
+  const wish = { ...(b.unread === undefined ? {} : { unread: b.unread }), ...(b.box === 'inbox' || b.box === 'archive' ? { box: b.box } : {}) }, tells = Object.keys(wish).length > 0; if (tells) ops.push(...wishes(db, c.mine, [id], wish, now));
+  if (ops.length) { await together(db, ops); if (tells) c.later(wished(env, c.mine).catch((e) => broke('marks', e))); c.touch(c.mine, 'mail'); if (box === 'spam' && box !== t.box) c.later(publish(env, c.mine, now).catch((e) => broke('found', e))); }
+  return { thread: await oneRow(env, c.mine, id, await ownOf(env, c.mine), await usesGen1(env, actor)), before };
 }
 
 /* ---- files ---- */
@@ -77,7 +100,7 @@ const offered = (name: string, mime: string) => { const type = lower(mime).split
 async function file(c: Context<'mail.file', Env>): Promise<Response> {
   const { env, params: { id } } = c, range = c.headers.range, f = await env.DB.prepare('SELECT * FROM files WHERE account = ?1 AND id = ?2').bind(c.mine, id).first<FileRow>();
   if (!f) {
-    if (!gen1.isGen1(id) || !gen1.hasGen1(env, c.actor)) throw new Refused('not_found'); const r = await gen1.file(env, c.actor, id, range ? { range } : {});
+    if (!gen1.isGen1(id) || !await usesGen1(env, c.actor)) throw new Refused('not_found'); const r = await gen1.file(env, c.actor, id, range ? { range } : {});
     return new Response(r.body, { status: r.status, headers: { ...offered(flat(gen1.nameOf(r), 255) || 'attachment', r.headers.get('content-type') ?? ''), ...Object.fromEntries(['content-length', 'content-range'].flatMap((k) => { const v = r.headers.get(k); return v ? [[k, v]] : []; })) } });
   }
   const headers: Record<string, string> = offered(f.name, f.mime), m = /^bytes=(\d*)-(\d*)$/.exec(range ?? ''), whole = !m || (!m[1] && !m[2]);
@@ -96,27 +119,10 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
   return { id, size: b.length };
 }
 
-/* ---- addresses ---- */
-async function addresses(c: Context<'mail.addresses', Env>): Promise<AnswerOf<'mail.addresses'>> {
-  const own = await owned(c.env, c.mine), first = gen1.hasGen1(c.env, c.actor) ? await gen1.addresses(c.env, c.actor).catch((e) => { gone(e); return null; }) : null;
-  const all = [...(first?.all ?? []).map((address) => ({ address, main: address === first!.main, kind: 'inflite' as const, state: 'on' as const })), ...own.map((o) => ({ address: o.address, main: false, kind: o.mailbox === 'inflite' ? 'inflite' as const : 'connected' as const, state: o.state }))];
-  if (all.length && !all.some((a) => a.main)) all[0]!.main = true; return { addresses: all, domain: domainOf(c.env) };
-}
-// (names that would be taken for InFlite itself, or that mail servers and certificate makers write to)
-const RESERVED = new Set('abuse account accounts admin administrator alert alerts all anonymous api billing bounce bounces calendar contact daemon dmarc everyone feedback ftp george guest hello help helpdesk hostmaster info inflite inflitesupport it legal localhost mail mailer mailerdaemon marketing me nobody noc noreply donotreply notification notifications office official owner payments postmaster press privacy recovery reply root sales security service settings signin sso ssladmin ssladministrator sslwebmaster staff status support sysadmin system team test trust undisclosedrecipients unsubscribe usenet user uucp verify verification webmaster welcome www'.split(' '));
-async function claim(c: Context<'mail.claim', Env>): Promise<AnswerOf<'mail.claim'>> {
-  const { env, mine } = c, db = env.DB, plain = plainOf(c.body.name), address = `${c.body.name}@${domainOf(env)}`, taken = () => new Refused('cannot', 'That one’s taken. Try another.', { field: 'name' });
-  const had = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(mine).first<string>('address'); if (had === address) return { address }; if (had) throw new Refused('cannot', `You already have ${had}. An address can’t be changed once it’s yours.`);
-  if (plain.length < 3) throw new Refused('cannot', 'Use at least three letters or numbers.', { field: 'name' }); if (RESERVED.has(plain) || /^(inflite|postmaster|noreply|support)/.test(plain) || await db.prepare('SELECT 1 FROM retired WHERE hash = ?1').bind(await nameHash(plain)).first()) throw taken();
-  await known(env, c.actor); const r = await db.prepare('INSERT INTO addresses (address, plain, account, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING RETURNING address').bind(address, plain, mine, +c.now).first();
-  if (!r) { const now = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(mine).first<string>('address'); if (now === address) return { address }; throw now ? new Refused('cannot', `You already have ${now}.`) : taken(); }
-  c.touch(mine, 'mail'); return { address };
-}
-
 export const handlers: Handlers<'mail', Env> = {
-  ...noticeViews, ...healthViews, 'mail.empty': notYet, 'mail.erase': notYet,
+  ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
-  'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach, 'mail.addresses': addresses, 'mail.claim': claim,
+  'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
     const { id, leaves } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
     // (prompt, while this is still running; if it's stopped first, the timer sends it within the minute)
@@ -138,7 +144,8 @@ export const handlers: Handlers<'mail', Env> = {
   'mail.out': async (c) => new Response(await sending.out(c.env, c.mine, c.params.id, +c.now) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store' } }),
   'mail.sent': async (c) => { const r = await sending.settled(c.env, c.mine, c.params.id, c.body.ok ? { ok: true } : { ok: false, say: c.body.message ?? 'The mailbox it’s from wouldn’t send it.' }); if (r) { c.touch(c.mine, 'mail'); for (const t of r.tell ?? []) c.tell(t); } return ok; },
   'mail.box': async (c) => {
-    await c.env.DB.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host)").bind(c.mine, c.params.id, lower(c.body.address), c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now).run();
+    // (one connected from now on is kept in step from the start, since its page says so first. One that was here before is asked about)
+    await c.env.DB.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at, marks, mirror) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, coalesce(?8, 0), coalesce(?8, 0)) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host), marks = coalesce(?8, marks)").bind(c.mine, c.params.id, lower(c.body.address), c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now, c.body.marks === undefined ? null : Number(c.body.marks)).run();
     c.touch(c.mine, 'mail'); return ok;
   },
   'mail.export': async (c) => exported(c.env, c.mine, c.query.cursor, c.later),

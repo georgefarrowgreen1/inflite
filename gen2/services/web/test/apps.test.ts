@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import type { Actor, Call, Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { routes, type Actor, type Call, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { OWN, codeOf, stage, type Stage } from './fake.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const json = (o: unknown, h: Record<string, string> = {}) => ({ method: 'POST', headers: { origin: OWN, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
@@ -90,6 +90,10 @@ test('a tool that can’t says why; a mistake in the protocol is told apart', as
 });
 test('no tool changes anything but by proposing', async () => {
   const { tools } = await import('../src/mcp.ts'); assert.deepEqual([...tools].filter(([, t]) => t.spec.method !== 'GET').map(([n]) => n), ['propose_plan']);
+});
+test('an assistant isn’t offered what isn’t built yet, and one that asks for it anyway is told so, never given all of it as if it were', async () => {
+  const { s, say } = talker({ scopes: ['mail:read'], role: 'member' }), tools = (await say(call('tools/list'))).body!.result!.tools as { name: string; inputSchema: { properties: object } }[], has = Object.keys(tools.find((t) => t.name === 'list_mail')!.inputSchema.properties);
+  assert.ok(has.includes('box')); for (const k of (routes['mail.list'] as RouteSpec).soon ?? []) assert.ok(!has.includes(k), k); s.answers['mail.list'] = () => ({ threads: [], next: null, unread: 0 }); await say(call('tools/call', { name: 'list_mail', arguments: { show: 'files' } })); assert.equal((s.asked.find((a) => a.name === 'mail.list')!.call.query as { show?: string }).show, 'files', 'mail hears of it, and refuses');
 });
 test('no cookie works at /mcp, no other site’s page, and there’s no stream to open', async () => {
   const { s, say } = talker(); assert.equal((await rpc(s, null, call('ping'), s.as('good'))).status, 401); assert.equal((await say(call('ping'), { origin: 'https://evil.example' })).status, 403); assert.equal((await say(call('ping'), { origin: OWN })).status, 200);

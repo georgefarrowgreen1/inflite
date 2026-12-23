@@ -24,5 +24,11 @@ export type SendBody<N extends RouteName> = Spec<N> extends { body: infer P exte
 export interface FoundJob { do: 'found'; account: string; items: Found[]; gone?: string[]; received?: string[]; touched?: Touched[]; tell?: Telling[] }
 /** A message to send through a connected mailbox, on the same queue once it can no longer be taken back: live asks for it with mail.out and answers with mail.sent. */
 export interface SendJob { do: 'send'; account: string; mailbox: string; id: string }
+/** The rest of what mail asks of live, on the same queue. A connected mailbox has things to be told (mail.marks). */
+export interface MarkJob { do: 'mark'; account: string; mailbox: string }
+/** A sender's site is to be asked to stop. Its address is never put on the queue: live asks for it (mail.stopping). */
+export interface StopJob { do: 'stop'; account: string; id: string }
+/** Someone's mailbox has moved here, or gone back, and their Day has to follow. `at` is when, so that every try agrees on what's past. */
+export interface CrossJob { do: 'cross'; account: string; way: 'on' | 'back'; at: string }
 /** What the live stream says. It never carries content, only that something changed and where to look. */
 export type LiveNote = { t: 'hello'; at: string } | { t: 'changed'; kind: NonNullable<Touched['kind']>; space?: string; seq?: number } | { t: 'typing'; chat: string; who: string; on: boolean } | { t: 'signed-out' };

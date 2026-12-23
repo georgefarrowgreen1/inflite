@@ -1,0 +1,11 @@
+{
+  "name": "@inflite/hive", "version": "2.0.0", "private": true, "type": "module",
+  "description": "What Ask runs on, served to the browser at addresses of its own. These are only what it's made from: nothing here is imported by the rest.",
+  "devDependencies": {
+    "@wllama/wllama": "4.0.0",
+    "@wllama/wllama-compat": "4.0.0",
+    "dictionary-en-gb": "3.0.0",
+    "nspell": "2.1.5",
+    "vader-sentiment": "1.1.3"
+  }
+}

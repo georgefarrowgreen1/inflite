@@ -33,6 +33,10 @@ export const wordsAlone = (html: string): string | null => bare(html) ? wordsOf(
 export function LetterHead({ id, name, face = name, address, to, time, dateTime, end, open, onToggle, headRef, group, you }: { group?: boolean; /** yours: the colour you are everywhere */ you?: boolean; id: string; name: string; /** whose letter goes in the circle, when `name` is “You” */ face?: string; address?: string; to?: ComponentChildren; time: string; dateTime: string; end?: ComponentChildren; open?: boolean; onToggle?: () => void; headRef?: Ref<HTMLElement> }) {
   return <header class="i-mail-head" ref={headRef} tabIndex={-1}><Avatar id={id} group={group} hue={you ? 'navy' : undefined} name={face.replace(/[\u2066-\u2069]/g, '')} /><div>{onToggle ? <h3><button type="button" class="i-mail-who" aria-expanded={open} onClick={onToggle}>{name}</button></h3> : <h3>{name}</h3>}{address && <p><Address>{address}</Address></p>}{to && <p>{to}</p>}</div><time dateTime={dateTime}>{time}</time>{end}</header>;
 }
+/** What a letter asks before it's read: one quiet strip under its heading, in one sentence, with two buttons at most. There's only ever one, so whoever shows it chooses what matters most. `warn`: who sent it is in doubt. */
+export const Asks = ({ children, actions, warn }: Kids & { actions?: ComponentChildren; warn?: boolean }) => <div class="i-mail-asks" data-warn={warn || undefined} role={warn ? 'note' : undefined}>{warn && <Glyph name="alert" />}<p>{children}</p>{actions && <div>{actions}</div>}</div>;
+/** A signature exactly as it'll go, line for line, with what takes it off beside it. */
+export const Signed = ({ children, action }: { children: string; action?: ComponentChildren }) => <div class="i-mail-signed"><p><span class="i-sr">Your signature: </span>{children}</p>{action}</div>;
 /** One message among others. */
 export const Letter = ({ children }: Kids) => <section class="i-mail-letter">{children}</section>;
 /** A row's own lines: what it's about, how it begins, and what's worth knowing first. */

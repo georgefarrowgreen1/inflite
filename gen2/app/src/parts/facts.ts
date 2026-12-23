@@ -4,6 +4,7 @@ import type { AnswerOf, Brief, Item } from '@inflite/contract';
 import { onlyThis, type Around } from './draft.ts';
 import { detailOf, expiryName, hrefOf, sourceOf, type Action, type Moment, type Space } from './kinds.ts';
 import { whoSees } from './rights.ts';
+import { splitName } from '../screens/money/before.ts';
 import { DAY, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, lengthName, listOf, money, repeatName, sizeName, timeAt, whenName } from './words.ts';
 
 export interface Way { label: string; href: string; /** outside InFlite */ out?: boolean }
@@ -79,8 +80,8 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
       return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort.toLowerCase() !== item.title.trim().toLowerCase() && sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
     }
     case 'money': {
-      const d = item.data, each = d.split?.length ? Math.round(Math.abs(d.amount) / d.split.length) : 0;
-      return [...text('To', d.payee && d.payee !== item.title ? d.payee : undefined), ...text('Repeats', d.repeat && repeatName(d.repeat, d.due ?? today, today)), ...(each ? [{ name: 'Shared by', accounts: d.split!, text: `${money(each, d.currency)} each` }] : []), ...text('Account', d.account), ...text('Category', d.category), ...text('Units', d.units !== undefined && `${d.units.toLocaleString('en-GB')}${d.symbol ? ` of ${d.symbol}` : ''}`), ...way('From', named(d.from))];
+      const d = item.data, each = d.split?.length ? Math.round(Math.abs(d.amount) / d.split.length) : 0, how = splitName(d);
+      return [...text('To', d.payee && d.payee !== item.title ? d.payee : undefined), ...text('Repeats', d.repeat && repeatName(d.repeat, d.due ?? today, today)), ...(each ? [{ name: 'Shared by', accounts: d.split!, text: how === 'Split evenly' ? `${money(each, d.currency)} each` : how.replace(/^./, (x) => x.toLowerCase()) }] : []), ...text('Account', d.account), ...text('Category', d.category), ...text('Units', d.units !== undefined && `${d.units.toLocaleString('en-GB')}${d.symbol ? ` of ${d.symbol}` : ''}`), ...way('From', named(d.from))];
     }
     case 'trip': return [...text('Place', item.data.place), ...words(item.data.notes)];
   }
