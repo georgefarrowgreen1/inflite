@@ -49,8 +49,8 @@ export const ways: Way[] = [
 ];
 /** Addresses that are written down elsewhere, or that people guess. */
 export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/alerts': '/', '/add': '/new', '/items': '/library', '/settings/account': '/settings', '/mail/standalone': '/mail' };
-/** The first generation named its screens after the #. Of ours with one part, only two have anything there; and two things it may carry are read by what they open. (Its Weather called a place's name something else.) */
-const NAMED = /^\/(?!join|undo)(\w*|chats\/in)\/?(\?[^#]*)?#(?!places=|notify=)|^\/weather\/?\?.*\bname=/;
+/** The first generation named its screens after the #. (Mail had a page of two parts, and so had Chat's way in.) Of ours with one part, only two have anything there; and two things it may carry are read by what they open. (Its Weather called a place's name something else.) */
+const NAMED = /^\/(?!join|undo)(\w*|chats\/in|mail\/standalone)\/?(\?[^#]*)?#(?!places=|notify=)|^\/weather\/?\?.*\bname=/;
 /** Whether an address may be one of the first generation's: named like one, or nothing of ours. Where each of those is now is a table (old.ts), fetched only then. */
 export const isOld = (url: string) => NAMED.test(url) || !MOVED[plain(url.split(/[?#]/)[0]!)] && look(url).list.screen === 'not-found';
 /** What it is now. When that can't be found out, it's the place it was in. */

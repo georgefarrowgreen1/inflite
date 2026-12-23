@@ -9,4 +9,7 @@ test('the front door knows every place the app has, and no others', () => {
   assert.ok([...app].every((p) => !old.includes(p)));
   for (const to of Object.values(MOVED)) assert.ok(PLACES.has(to.split(/[/?]/)[1]!), to);
 });
+test('an address that moved, and was the first generation’s too, goes to one place whichever table is asked', () => {
+  let both = 0; for (const [from, to] of Object.entries(MOVED)) { const x = oldPlace('today', from, ''); if (x && 'to' in x) { both++; assert.equal(x.to, to, from); } } assert.ok(both > 5);
+});
 test('an address that’s moved goes to one the app has, in one step', () => { for (const [from, to] of Object.entries(MOVED)) { assert.notEqual(look(to).list.screen, 'not-found', to); assert.ok(!MOVED[to.split('?')[0]!], `${from} goes on to another`); } });

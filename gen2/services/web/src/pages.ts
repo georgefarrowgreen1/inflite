@@ -22,8 +22,8 @@ function wellKnown(w: World, path: string): Response | null {
     default: return null;
   }
 }
-/** The site passkeys belong to is the first generation's. One address of it comes here (wrangler.jsonc), so that iPhones let the app use
- *  them. It names the app for passkeys alone: links there go on opening what they always did. */
+/** The site passkeys belong to is the first generation's. Until inflite.ai comes here (tools/doors.mjs, `home`), only this one path of
+ *  it may be answered, so that iPhones let the app use them. It names the app for passkeys alone: links there go on opening what they always did. */
 export const PASSKEY_HOST = 'inflite.ai';
 export function passkeyHost(env: Env, r: Request): Response {
   const read = r.method === 'GET' || r.method === 'HEAD', app = env.APPLE_APP; return read && app && new URL(r.url).pathname === '/.well-known/apple-app-site-association' ? json({ webcredentials: { apps: [app] } }) : new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });

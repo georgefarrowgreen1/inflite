@@ -73,9 +73,9 @@ test('a list of addresses is read one by one: staging may have none of the live 
   for (const k of ['ORIGINS', 'ALSO', 'HOSTS']) { assert.equal(says(k, 'https://a.example,https://b.example', 'https://c.example, https://b.example').length, 1, k); assert.deepEqual(says(k, 'https://a.example', 'https://c.example'), [], k); }
   assert.match(says('HOSTS', 'chat.example=chat', '1-chat.example=chat,chat.example=mail')[0]!, /HOSTS is the live one: chat\.example/); assert.deepEqual(says('MOVES', 'diary:all', 'diary:all'), [], 'what isn’t an address may be the same');
 });
-test('the doors reach the first generation’s three Workers, and nothing of ours', () => {
+test('the doors reach the first generation’s own Workers, and nothing of ours', () => {
   const to = (...all: [string, string][]) => ({ services: all.map(([binding, service]) => ({ binding, service })) }), on = (more: Config, next: Config) => bindings({ doors: plain('doors', more, next) }).filter((x) => !x.includes('nothing uses')), own = 'inflite2-next-gen1';
-  assert.deepEqual(on(to(['APPS', 'inflite-apps'], ['EMAIL', 'inflite-email'], ['TODAY', 'inflite']), to(['APPS', own], ['EMAIL', own], ['TODAY', own])), []); assert.ok(on(to(['CORE', 'inflite2-core']), to(['CORE', 'inflite2-next-core'])).some((x) => x.includes('doors may not call inflite2-core'))); assert.ok(on({}, to(['TODAY', 'inflite'])).some((x) => x.includes('it\'s live')));
+  assert.deepEqual(on(to(['APPS', 'inflite-apps'], ['EMAIL', 'inflite-email'], ['TODAY', 'inflite'], ['NEXT', 'inflite-next']), to(['APPS', own], ['EMAIL', own], ['TODAY', own], ['NEXT', own])), []); assert.ok(on(to(['CORE', 'inflite2-core']), to(['CORE', 'inflite2-next-core'])).some((x) => x.includes('doors may not call inflite2-core'))); assert.ok(on({}, to(['TODAY', 'inflite'])).some((x) => x.includes('it\'s live')));
   assert.ok(bindings({ doors: plain('doors', { routes: [{ pattern: 'chat.inflite.ai', custom_domain: true }] }) }).some((x) => x.includes('only web may')), 'its addresses are laid, never sent');
 });
 test('no file lays a route of the zone’s: only a whole address of a Worker’s own', () => {

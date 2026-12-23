@@ -103,10 +103,11 @@ export type Rest = z.infer<typeof Rest>;
 /** How InFlite stands with the first one. `move`: inflite.ai may come here. `can`: the first one may be stopped. */
 export const FirstLook = O({ join: z.enum(['on', 'shut', 'gone']), since: Instant.optional(), quiet: Instant.optional().describe('when it will have been quiet for long enough'), can: z.boolean(), move: z.boolean(), left: z.array(Still.pick({ part: true, say: true, n: true })).describe('what stops one or both: people’s parts, and anything else by the name `Rest` has for it'), waiting: O({ found: z.int(), brought: z.int(), stuck: z.array(O({ why: S().max(300), n: z.int() })) }) });
 export type FirstLook = z.infer<typeof FirstLook>;
-const Within = z.unknown().refine((v) => (JSON.stringify(v) ?? '').length <= 65536, 'That’s too big to send.'), Hex32 = S().regex(/^[0-9a-f]{32}$/);
+/** (as much as the first InFlite took for one: a long note with a long checklist is far more than anything else here) */
+const WholeRecord = z.unknown().refine((v) => new TextEncoder().encode(JSON.stringify(v) ?? '').length <= 512 * 1024, 'That’s too big to send.'), Hex32 = S().regex(/^[0-9a-f]{32}$/);
 /** Something the first InFlite hadn't sent from a device: a change to one thing, or something to do. `key` is the name it gave it, so that it's done once however often it's sent. */
 export const LeftThing = z.discriminatedUnion('as', [
-  O({ as: z.literal('record'), key: Hex32, kind: z.enum(['notes', 'calendar', 'people']), id: Hex32, version: z.int().nullable(), value: Within, deleted: z.boolean() }),
+  O({ as: z.literal('record'), key: Hex32, kind: z.enum(['notes', 'calendar', 'people']), id: Hex32, version: z.int().nullable(), value: WholeRecord, deleted: z.boolean() }),
   O({ as: z.literal('action'), key: Hex32, make: z.boolean(), action: S().max(64).nullable(), version: z.int().nullable(), body: z.record(S(), z.unknown()).refine((v) => JSON.stringify(v).length <= 65536, 'That’s too big to send.') }),
 ]);
 export type LeftThing = z.infer<typeof LeftThing>;
@@ -349,6 +350,7 @@ export const routes = {
   'moves.start': route({ method: 'POST', path: '/v2/moves/{id}', service: 'live', access: 'fresh', guests: false, limit: 10, summary: 'Move it here', params: O({ id: MoveId }), body: O({ quiet: z.literal(true).optional().describe('though no device here can be notified'), without: z.boolean().optional().describe('files: bring the rest without what’s stuck'), step: z.enum(['copy', 'switch', 'again', 'spare']).optional().describe('mail') }).default({}), output: O({ move: Move }) }),
   'moves.answer': route({ method: 'POST', path: '/v2/moves/{id}/{part}', service: 'live', access: 'member', guests: false, limit: 30, summary: 'What to do with those the older one says have gone', params: O({ id: MoveId, part: S().min(1).max(40) }), body: O({ gone: z.enum(['keep', 'remove']) }), output: O({ move: Move }) }),
   'moves.back': route({ method: 'DELETE', path: '/v2/moves/{id}', service: 'live', access: 'fresh', guests: false, limit: 10, summary: 'Move it back to the older InFlite', params: O({ id: MoveId }), output: O({ move: Move }) }),
+  // (one that's refused here refuses all that came with it, and a whole request may be 1 MB. So whoever sends them stops at 25 or at about 900 KB, whichever is first, and a big one goes alone)
   'left.send': route({ method: 'POST', path: '/v2/left', service: 'live', access: 'member', guests: false, limit: 60, summary: 'Send what the first generation hadn’t sent from this device', body: O({ things: z.array(LeftThing).min(1).max(25) }), output: O({ done: z.array(O({ key: S(), state: z.enum(['sent', 'had', 'clash', 'refused', 'later']), say: S().max(300).optional() })) }) }),
   'left.seen': route({ method: 'PUT', path: '/v2/left/{device}', service: 'live', access: 'member', guests: false, limit: 30, summary: 'How it went on this device', params: O({ device: S().regex(/^[a-z2-7]{26}$/) }), body: O({ found: z.int().min(0), sent: z.int().min(0), kept: z.int().min(0), waiting: z.int().min(0) }), output: none }),
   'left.find': route({ method: 'GET', path: '/v2/left/find', service: 'core', access: 'member', guests: false, limit: 60, summary: 'Where something from the first generation is now', query: O({ part: z.enum(FINDS), ref: S().min(1).max(200) }), output: O({ to: S().nullable() }) }),

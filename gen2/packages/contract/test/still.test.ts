@@ -1,4 +1,5 @@
-// Whether anyone's anything is still only in the first generation: silence is never taken for "finished".
+// Whether anyone's anything is still only in the first generation: silence is never taken for "finished". (older.ts and its sentences are 2.4's,
+// with a test of theirs, older.test.ts. This one holds what the switch leans on, whatever the words are)
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { PARTS, Part, Standing, stillThere } from '../src/older.ts';
 
@@ -12,12 +13,12 @@ test('a service that didn’t answer: all its parts are left, for everyone', () 
 test('empty there, and read, isn’t left', () => assert.deepEqual(left([MAYA], all.map((p) => row(MAYA, p, 'none'))), []));
 test('left behind by choice is said, and stops nothing', () => {
   const x = stillThere([MAYA, TOM], [...every(MAYA, TOM).filter((r) => r.part !== 'files'), row(MAYA, 'files', 'here', true), row(TOM, 'files')]).find((y) => y.part === 'files')!;
-  assert.deepEqual([x.n, x.chose], [0, 1]); assert.match(x.say, /One person chose to leave some behind/);
+  assert.deepEqual([x.n, x.chose], [0, 1]); assert.match(x.say, /one person chose to leave some/i);
 });
 test('said twice and not the same: what isn’t finished is believed, whichever came first', () => { const a = row(MAYA, 'notes'), b = row(MAYA, 'notes', 'left'), rest = every(MAYA).filter((r) => r.part !== 'notes'); for (const two of [[a, b], [b, a]]) assert.deepEqual(left([MAYA], [...rest, ...two]), [['notes', 1]]); assert.deepEqual(left([MAYA, MAYA], [...rest, a, a]), []); });
 test('someone nobody asked about changes nothing, and nobody at all is nothing left', () => { assert.deepEqual(left([MAYA], [...every(MAYA), row(TOM, 'files', 'left')]), []); assert.deepEqual(left([], []), []); });
 test('every part is in the answer every time, so that one missing from what’s kept can be noticed', () => { for (const said of [[], every(MAYA)]) assert.deepEqual(stillThere([MAYA], said).map((x) => x.part), all); });
 test('it says how many, in words', () => {
-  const says = (who: string[], part: Part) => stillThere(who, []).find((x) => x.part === part)!.say; assert.equal(says([MAYA, TOM], 'files'), 'Files: 2 people’s are still only in the older InFlite.'); assert.equal(says([MAYA], 'files'), 'Files: one person’s are still only in the older InFlite.'); assert.equal(says([MAYA], 'mail'), 'Mail: one person’s is still only in the older InFlite.'); assert.equal(says([], 'chat'), 'Chats: nothing is still only in the older InFlite.');
+  const says = (who: string[], part: Part) => stillThere(who, []).find((x) => x.part === part)!.say; assert.match(says([MAYA, TOM], 'files'), /^Files: .*2 people/); assert.match(says([MAYA], 'files'), /one person/); assert.doesNotMatch(says([], 'chat'), /person|people/);
 });
 test('a row that isn’t a row isn’t taken for one', () => { assert.deepEqual(Standing.parse({ account: MAYA, part: 'files', is: 'here' }), row(MAYA, 'files')); for (const bad of [{ account: MAYA, part: 'passport', is: 'here' }, { account: MAYA, part: 'files', is: 'done' }, { part: 'files', is: 'here' }]) assert.ok(!Standing.safeParse(bad).success); });

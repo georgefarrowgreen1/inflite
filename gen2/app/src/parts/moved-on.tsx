@@ -1,5 +1,5 @@
-// "InFlite lives at inflite.ai now", for someone who's still at the address it had first. It asks whether it's time, sees that nothing's left waiting
-// here, and takes them to the same page there.
+// "InFlite lives at inflite.ai now", for someone who's still at the address it had first. It asks whether it's time (`health` says where InFlite `lives`: null until
+// then; its `at` is only the time it was asked), sees that nothing's left waiting here, and takes them to the same page there.
 import type { ComponentType } from 'preact';
 
 /** The shell draws it over whatever's open, signed in or not, and only at one of those first addresses. */

@@ -27,10 +27,10 @@ export const imports = {
 export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'inflite-apps'], live: ['core', 'mail', 'identity', 'inflite-apps'],
   identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: ['inflite-routing'],
-  doors: ['inflite-apps', 'inflite-email', 'inflite'],
+  doors: ['inflite-apps', 'inflite-email', 'inflite', 'inflite-next'],
 };
 /** On staging, one Worker of ours stands in for the first generation (tools/older), bound as what it stands in for. */
-const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email', APPS: 'inflite-apps', EMAIL: 'inflite-email', TODAY: 'inflite' };
+const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email', APPS: 'inflite-apps', EMAIL: 'inflite-email', TODAY: 'inflite', NEXT: 'inflite-next' };
 /** Outside this folder, one thing: Mail reads messages with the first generation's own readers, so that both find the same things in them. */
 const SHARED = { 'services/mail': 'email/src/' };
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;

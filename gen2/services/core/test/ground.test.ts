@@ -28,7 +28,8 @@ test('files that were here already have their rows once the tables are made, and
   assert.deepEqual({ ...await s.db.prepare('SELECT key, account, size, mime, made, gone FROM stored').first() }, { key: 'files/a', account: 'acc_ada', size: 8, mime: 'text/plain', made: 7, gone: null });
 });
 test('a file to take another’s place is refused until that can be done, and nothing is begun', async () => {
-  const s = stage(); for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message)); }
+  const s = stage(); { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', from: 'x' } }); assert.ok(!r.ok && r.error.code === 'cannot', 'nor is one sent twice from the first generation kept twice'); }
+  for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message)); }
   assert.deepEqual((await s.db.prepare('SELECT * FROM uploads').all()).results, []); await s.core.ok(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain' } });
 });
 test('the forecast is said in the units someone chose, unless it’s asked for in others', async () => {

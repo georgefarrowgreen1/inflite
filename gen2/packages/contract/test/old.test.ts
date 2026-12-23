@@ -40,19 +40,21 @@ test('each goes where its screen is now', () => {
     '/markets/#today': '/money', '/markets/#holdings': '/money/held', '/markets/#news': '/money', '/markets/#s=BRK.B': '/money/company?symbol=BRK.B', '/markets/#s=GBPUSD%3DX': '/money/company?symbol=GBPUSD%3DX', '/markets/#s=%5EFTSE': '/money/company?symbol=%5EFTSE', '/markets/#s=': '/money', '/markets/#income': '/money/income', '/markets/#isa': '/money/isa', '/markets/#vs': '/money',
     '/fitness/': '/fitness', '/fitness/#routes': '/fitness/routes', '/fitness/#plan': '/fitness/plan', '/fitness/#training': '/fitness/plan', '/fitness/#progress': '/fitness/progress', '/fitness/#activities': '/fitness/activities', '/fitness/#day=2026-12-26': '/fitness/plan?from=2026-12-26', '/fitness/#companion': '/astra', '/fitness/#social': '/fitness/friends', '/fitness/#strava=on': '/settings/connections', '/fitness/#strava=taken': '/settings/connections',
     '/mail/': '/mail', '/mail/#later': '/mail/box/later', '/mail/#done': '/mail/box/archive', '/mail/#sent': '/mail/box/sent', '/mail/#trash': '/mail/box/bin', '/mail/#drafts': '/mail/box/drafts', '/mail/#settings': '/settings/mail', '/mail/standalone/': '/mail',
-    '/chats/': '/people?show=chats', [`/chats/#open=${ID}`]: `/people/chat/${ID}`, '/chats/#open=../../settings': '/people', '/chats/#requests': '/people', '/chats/#friends': '/people', '/chats/#add=ada_example': '/people', '/chats/#settings': '/settings/chats', [`/pigeon/#open=${ID}`]: `/people/chat/${ID}`, '/pigeon/#requests': '/people', '/pigeon': '/people?show=chats',
-    '/hive/': '/ask', '/hive/#conversations': '/ask', '/hive/#new': '/ask', '/hive/#ride-watch': '/fitness/plan', '/atlas': '/ask', '/storage': '/privacy', '/os': '/', '/roof/life/x': '/',
+    '/chats/': '/people', [`/chats/#open=${ID}`]: `/people/chat/${ID}`, '/chats/#open=../../settings': '/people', '/chats/#requests': '/people', '/chats/#friends': '/people', '/chats/#add=ada_example': '/people', '/chats/#settings': '/settings/chats', [`/pigeon/#open=${ID}`]: `/people/chat/${ID}`, '/pigeon/#requests': '/people', '/pigeon': '/people',
+    '/hive/': '/ask', '/hive/#conversations': '/ask', '/hive/#new': '/ask', '/hive/#ride-watch': '/fitness/plan', '/atlas': '/ask', '/storage': '/settings/storage', '/os': '/', '/roof/life/x': '/',
   })) assert.equal(to(was), is, was);
   assert.deepEqual(now('/#files=abc'), found('folders', 'abc', '/library?kind=file')); assert.deepEqual(now('/calendar/#item=ev%201'), found('calendar', 'ev 1', '/day')); assert.deepEqual(now(`/notes/#item=${ID}`), found('notes', ID, '/library?kind=note')); assert.deepEqual(now('/people/#item=x'), found('people', 'x', '/people')); assert.deepEqual(now('/fitness/#act=s_12'), found('activities', 's_12', '/fitness/activities'));
+  assert.deepEqual(now(`/#you=action-${'0a'.repeat(16)}`), found('reminders', '0a'.repeat(16), '/day'), 'a reminder’s notice opens that reminder'); for (const [at, is] of [['/#you', '/settings'], ['/#you=phone', '/settings'], ['/#you=weather', '/settings/look'], ['/#you=action-short', '/settings'], [`/#you=action-${'0a'.repeat(16)}x`, '/settings']] as const) assert.equal(to(at), is, at);
   for (const at of ['/tracker', '/tracker/', '/chats/#flightlog', '/pigeon/#flightlog']) assert.deepEqual(now(at), { left: 'pigeons' }, at); for (const at of [`/hive/#conversations=${ID}`, '/hive/#routine-morning']) assert.deepEqual(now(at), { left: 'hive' }, at);
   for (const what of ['reset', 'verify', 'invite']) assert.deepEqual(now(`/chats/in/#${what}=${KEY}`), { away: `/auth/#${what}=${KEY}` }, 'the older InFlite still answers those'); assert.deepEqual(now(`/chats/in/#reset=${KEY}/../x`), { away: '/auth/' });
 });
 test('somewhere’s weather is still that somewhere', () => {
   assert.equal(to('/weather/?lat=50.87&lon=0.01&name=Lewes'), '/weather?lat=50.87&lon=0.01&label=Lewes'); assert.equal(to('/weather/?lat=50.87&lon=0.01#day=2026-12-26'), '/weather/day/2026-12-26?lat=50.87&lon=0.01'); assert.equal(to('/?lat=50.87&lon=0.01#radar', 'weather'), '/weather/map?lat=50.87&lon=0.01');
+  assert.equal(to('/weather?lat=50.87&lon=0.01&label=Lewes#day=2026-12-26'), '/weather/day/2026-12-26?lat=50.87&lon=0.01&label=Lewes', 'ours, with an old name after it'); assert.equal(to('/weather/?lat=1&lon=2&name=&label=Lewes'), '/weather?lat=1&lon=2&label=Lewes');
   for (const bad of ['?lat=91&lon=0', '?lat=x&lon=0', '?lat=&lon=', '?lat=1', '?name=Lewes']) assert.equal(to(`/weather/${bad}`), '/weather', bad);
 });
 test('each app’s own address opens that app, and its hashes are the same there', () => {
-  assert.deepEqual(APPS.map((a) => to('/', a)), ['/', '/people?show=chats', '/weather', '/money', '/fitness', '/mail', '/astra']);
+  assert.deepEqual(APPS.map((a) => to('/', a)), ['/', '/people', '/weather', '/money', '/fitness', '/mail', '/astra']);
   assert.equal(to('/#s=VOD.L', 'money'), '/money/company?symbol=VOD.L'); assert.equal(to('/#later', 'mail'), '/mail/box/later'); assert.equal(to(`/#open=${ID}`, 'chat'), `/people/chat/${ID}`); assert.deepEqual(now(`/in/#verify=${KEY}`, 'chat'), { away: `/auth/#verify=${KEY}` }); assert.equal(to('/#routes', 'fitness'), '/fitness/routes');
   assert.equal(to('/markets/#isa', 'weather'), '/money/isa', 'one app’s address under another’s'); assert.equal(to('/anything/at/all', 'mail'), '/mail'); assert.equal(to('/anything', 'astra'), '/astra');
 });
@@ -73,6 +75,6 @@ test('nothing in a hash can lead off this site', () => {
   }
 });
 test('an unknown hash is the app’s first page, and an address that was never 1.0’s isn’t one', () => {
-  for (const [path, is] of [['/', '/'], ['/weather/', '/weather'], ['/markets/', '/money'], ['/fitness/', '/fitness'], ['/mail/', '/mail'], ['/chats/', '/people?show=chats'], ['/notes/', '/library?kind=note'], ['/calendar/', '/day'], ['/hive/', '/ask']]) assert.equal(to(`${path}#who-knows=1`), is, path);
+  for (const [path, is] of [['/', '/'], ['/weather/', '/weather'], ['/markets/', '/money'], ['/fitness/', '/fitness'], ['/mail/', '/mail'], ['/chats/', '/people'], ['/notes/', '/library?kind=note'], ['/calendar/', '/day'], ['/hive/', '/ask']]) assert.equal(to(`${path}#who-knows=1`), is, path);
   for (const at of ['/item/itm_1', '/settings/people', '/settings', '/join', '/weather/map', '/fitness/plan', '/fitness/routes/rt_1', '/mail/box/later', '/mail/g1_abc', '/people/per_1', '/library', '/ask', '/astra', '/privacy', '/auth/', '/account/x', '/v2/me', '/weather/sw.js', '/app.js']) assert.equal(now(at), null, at);
 });

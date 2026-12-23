@@ -39,14 +39,18 @@ test('what’s for whoever runs InFlite is for nobody else', async () => {
   for (const n of theirs) { const s = stage(); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
 });
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
-  // (the front door's own aren't any one service's: each has a test of its own)
-  const here = new Set<RouteName>(['live', 'signin.gen1', 'me.export', 'me.delete', 'access.notme']);
-  for (const n of open.filter((x) => !here.has(x) && specOf(x).service !== 'web')) {
+  // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
+  const here = new Set<RouteName>(['live', 'signin.gen1', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send']);
+  for (const n of open.filter((x) => !here.has(x))) {
     const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
     const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' } })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
     const mine = s.asked.filter((a) => a.name === n); assert.equal(mine.length, 1, n); assert.equal(mine[0]!.service, specOf(n).service, n); if (write(n)) assert.equal(mine[0]!.call.key, 'key-12345678', n);
     if (!specOf(n).raw) { const want = specOf(n).output.parse(answerOf(n)); if (!['day.get', 'access.list'].includes(n)) assert.deepEqual(await r.json(), JSON.parse(JSON.stringify(want)), n); assert.equal(r.headers.get('cache-control'), 'no-store'); }
   }
+});
+test('every route that’s the front door’s own has something behind it', async () => {
+  const own = open.filter((n) => specOf(n).service === 'web'); assert.ok(own.length >= 7);
+  for (const n of own) { const s = stage({ actor: { role: 'owner' } }), r = await s.go(requestFor(n, { headers: s.as('good') })); assert.doesNotMatch(await r.text(), /isn’t ready here yet/, n); }
 });
 test('input is checked before anyone is asked, and the refusal says where but not what', async () => {
   const s = stage(), post = (body: string, type = 'application/json') => s.go('/v2/spaces', { method: 'POST', headers: { ...s.as('good'), origin: OWN, 'content-type': type }, body });

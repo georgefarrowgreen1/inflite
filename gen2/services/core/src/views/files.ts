@@ -52,8 +52,8 @@ async function sweep(env: Env, account: string, now: number) {
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
   async 'file.start'(c) {
-    // (refused rather than kept as a second file: 2.1-21 builds it)
-    if (c.body.replaces) return notYet();
+    // (refused rather than kept as a second file: 2.1-21 builds `replaces`, and 2.5-09 builds `from`)
+    if (c.body.replaces || c.body.from) return notYet();
     const { name, size, mime, folder } = c.body, db = c.env.DB, space = spaceOf(c.actor, c.body.space); if (!await canEdit(db, c.actor, space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.');
     if (folder) { const f = await find(db, c.actor, folder); if (f.type !== 'document' || dataOf<'document'>(f).kind !== 'folder') throw new Refused('bad_request', 'That isn’t a folder.', { field: 'folder' }); if (f.space !== space) throw new Refused('cannot', 'That folder is in another space.', { field: 'folder' }); }
     if ((await db.prepare('SELECT count(*) AS n FROM uploads WHERE account = ?1 AND at > ?2').bind(c.actor.account, +c.now - DAY).first<number>('n'))! >= 200) throw new Refused('slow_down', 'Too many files are part way up. Let some finish first.', { retry: 600 });
