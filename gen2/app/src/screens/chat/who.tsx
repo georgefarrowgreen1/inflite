@@ -1,16 +1,17 @@
 // Who's in a group, and what's said when InFlite's list of them isn't the group's own.
 import { useState } from 'preact/hooks';
-import { Avatar, Banner, Button, Label, Line as Beside, Menu, Option, Options, Person, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
+import { Avatar, Banner, Button, Glyph, Label, Line as Beside, Menu, Option, Options, Person, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { chats, friends, lookAgain, mine, readBy, takeOut, type Chat, type Line, type Them, type WhoIsHere } from '../../chat/index.ts';
 import { online, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
-import { aboutNow, chatHref } from '../../parts/talk.ts';
-import { ago, calledIn, cap, listOf } from '../../parts/words.ts';
+import { LOOKS, aboutNow, chatHref } from '../../parts/talk.ts';
+import { ago, calledIn } from '../../parts/words.ts';
 import { Block, Report } from './report.tsx';
 import { Safety } from './safety.tsx';
 import { Sure } from './sure.tsx';
+import { headSaid } from './words.ts';
 
 /** Someone in any chat there is, by their account. */
 export const known = (account: string): Them | undefined => (chats.value ?? []).flatMap((c) => c.people).find((p) => p.account === account);
@@ -51,8 +52,8 @@ export function Member({ chat, who, account, onClose }: { chat: Chat; who: WhoIs
   const first = firstName(p.name), shut = () => open('');
   return <><Sheet title={p.name} onClose={onClose}><Stack><Beside gap={3}><Avatar size="large" id={hue(p.account)} name={p.name} src={p.avatar ?? undefined} /><Text tone="mut">{odd ? 'Not added by anyone here' : [chat.runs === account ? 'Runs this group' : '', aboutThem(p, clock), p.keyChanged ? 'Their key has changed' : p.checked ? 'You’ve checked it’s them' : ''].filter(Boolean).join('. ') || 'In this group'}</Text></Beside>
     {odd && !runs && <Text>{asks(chat.people.find((x) => x.account === chat.runs), first)}</Text>}
-    <Options>{pal && <Option title={`Chat with ${first}`} glyph="chat" href={chatHref(pal.id)} />}{!odd && <Option title="Check it’s them" detail="Compare the numbers you both see" glyph="lock" onOpen={() => open('check')} />}
-      {runs && !chat.over && <Option title="Take out of the group" glyph="close" onOpen={() => open('out')} />}<Option title="Block" glyph="stop" onOpen={() => open('block')} /><Option title="Report" glyph="flag" onOpen={() => open('report')} /></Options></Stack></Sheet>
+    <Options>{pal && <Option title={`Chat with ${first}`} glyph="chat" href={chatHref(pal.id)} />}{!odd && <Option title="Check it’s them" detail="Compare the numbers you both see" glyph={LOOKS.check} onOpen={() => open('check')} />}
+      {runs && !chat.over && <Option title="Take out of the group" glyph="close" onOpen={() => open('out')} />}<Option title="Block" glyph={LOOKS.block} onOpen={() => open('block')} /><Option title="Report" glyph={LOOKS.report} onOpen={() => open('report')} /></Options></Stack></Sheet>
     {sheet === 'check' && <Safety account={account} onClose={shut} />}{sheet === 'out' && <TakeOut chat={chat} them={p} onClose={shut} onDone={onClose} />}{sheet === 'block' && <Block account={account} name={p.name} onClose={shut} />}{sheet === 'report' && <Report account={account} chat={chat.id} why={odd ? 'pretending' : undefined} onClose={shut} />}</>;
 }
 const TakeOut = ({ chat, them, onClose, onDone }: { chat: Chat; them: Them; onClose(): void; onDone?(): void }) => <Sure title={`Take ${firstName(them.name)} out of the group?`} yes="Take out of the group" keep="Keep them" onYes={() => takeOut(chat.id, them.account)} onDone={() => { say(`${firstName(them.name)} isn’t in ${chat.name} any more`); onDone?.(); }} onClose={onClose}>{`${firstName(them.name)} won’t get what’s said after this. What they had already stays with them. Everyone in it will see that you did, and someone can add them again.`}</Sure>;
@@ -62,7 +63,7 @@ export function WhoRead({ of, onClose }: { of: Line; onClose(): void }) {
   const r = readBy(of.id), clock = useNow(), hue = useHue(), all = [...r.read.map((x) => x.who), ...r.got, ...r.not, ...r.silent], none = !all.length, sure = useSettled(none, 400) && none, hidden = mine.value?.receipts === false;
   const part = (label: string, who: { p: Them; at?: number }[]) => who.length > 0 && <div><Label>{label}</Label><Rows>{who.map(({ p, at }) => <Person key={p.account} id={hue(p.account)} name={calledIn(all, p.account) ?? p.name} src={p.avatar ?? undefined} end={at === undefined ? undefined : ago(at, clock.now, clock.zone)} />)}</Rows></div>, plain = (l: Them[]) => l.map((p) => ({ p }));
   return <Sheet title="Who’s read it" onClose={onClose}><Stack>{part('Read', r.read.map((x) => ({ p: x.who, at: x.at })))}{part('Got it', plain(r.got))}{part('Not yet', plain(r.not))}{part('They don’t say', plain(r.silent))}
-    {r.silent.length > 0 && hidden && <Text size={2} tone="mut">You don’t let people see when you’ve read things, so you don’t see when they have. That’s in Settings.</Text>}{sure ? <Text tone="mut">There’s nobody else here to read it.</Text> : none && <Waiting lines={2} label="Opening who’s read it" />}</Stack></Sheet>;
+    {r.silent.length > 0 && hidden && <><Text size={2} tone="mut">You don’t let people see when you’ve read things, so you don’t see when they have.</Text><Beside><Button kind="plain" href="/settings/chats">Change it in Settings</Button></Beside></>}{sure ? <Text tone="mut">There’s nobody else here to read it.</Text> : none && <Waiting lines={2} label="Opening who’s read it" />}</Stack></Sheet>;
 }
-/** "You, Tom and Ada", or how many when that's too many to say. */
-export const whoSaid = (chat: Chat): string => { const all = chat.people.map((p) => calledIn(chat.people, p.account)!); return chat.over === 'left' ? all.length > 4 ? `${all.length} people` : cap(listOf(all)) : all.length > 4 ? `You and ${all.length} others` : listOf(['You', ...all]); };
+/** Under a chat's name, at the top of it. */
+export function Top({ chat, typing, who }: { chat: Chat; typing: string[]; who: WhoIsHere }) { const clock = useNow(), { sealed, said } = headSaid(chat, typing, clock, who); return sealed ? <><Glyph name="lock" />{` Sealed${said && `. ${said}`}`}</> : <>{said}</>; }

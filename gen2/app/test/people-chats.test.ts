@@ -27,7 +27,9 @@ test('a line says what matters most now', () => {
 });
 test('a line is called all that it shows', () => {
   const is = (r: t.TalkRow) => t.wholeLine(all([r])[0]!); assert.equal(is(row({ unread: 2, at: at('12:05') })), 'Tom Reyes, chat, 2 new, On my way, 12:05');
-  assert.equal(is(group({ pinned: true, quiet: 'always', draft: true, again: true, at: at('12:05') })), 'Sunday riders, group, pinned, quiet, marked as unread, with a draft, Ada: Eight, 12:05');
+  assert.equal(is(group({ pinned: true, quiet: 'always', draft: true, again: true, at: at('12:05') })), 'Sunday riders, group, pinned, quiet, marked as unread, Ada: Eight, 12:05');
+  // (what's been written and not sent, in its own words, once they're known, and never over something that matters more)
+  const writing = { draft: true, writing: 'Nine suits me better' }; assert.equal(is(row({ ...writing, at: at('12:05') })), 'Tom Reyes, chat, draft: Nine suits me better, 12:05'); assert.deepEqual([row(writing), row({ ...writing, typing: ['Tom'] }), row({ ...writing, keyChanged: true }), group({ ...writing, who: 'wrong' }), row({ ...writing, over: 'ended' })].map((r) => all([r])[0]!).map((x) => [x.detail, !!x.draft]), [['Nine suits me better', true], ['Tom is typing', false], ['Their key has changed', false], ['Nothing’s being sent: check who’s here', false], ['On my way', false]]); assert.equal(all([row(writing)], [], [], ['acc_tom'])[0]!.draft, undefined);
   assert.equal(t.wholeLine(all([], [], [mail({ unread: true })])[0]!), 'Tom, mail, 1 new, The boat');
 });
 test('someone blocked keeps their place and says so, and what was new before is still theirs to mark as read', () => {
@@ -43,8 +45,8 @@ test('what can be done with a line is what makes sense for it, a mail’s too wh
   assert.deepEqual(t.doesFor(all([], [], [mail({})])[0]!), []); const [both] = all([row({ at: at('09:00') })], [known({ account: 'acc_tom' })], [mail({})]); assert.deepEqual([both!.via, t.doesFor(both!).length], ['mail', 4]);
 });
 test('a chat’s quiet for an hour, until eight tomorrow by their own clocks, or always, and a group but for their name', () => {
-  const [hour, tomorrow, always, ...more] = t.quietFor(row(), c); assert.deepEqual([hour!.to, tomorrow!.to, always!.to, more], [{ quiet: at('14:05') }, { quiet: at('08:00', '2026-12-22') }, { quiet: 'always' }, []]);
-  assert.equal(t.quietFor(row(), { zone: 'Asia/Tokyo', now })[1]!.to.quiet, Date.parse('2026-12-21T23:00:00Z')); assert.deepEqual(t.quietFor(group({ only: 'named' }), c).slice(3).map((x) => [x.is, x.to, !!x.on]), [['named', { quiet: null, only: 'named' }, true], ['off', { quiet: null, only: null }, false]]);
+  const [hour, tomorrow, always, ...more] = t.quietFor(row(), c); assert.deepEqual([hour!.to, tomorrow!.to, always!.to, more], [{ quiet: at('14:05') }, { quiet: at('08:00', '2026-12-22') }, { quiet: 'always', only: null }, []]);
+  assert.equal(t.quietFor(row(), { zone: 'Asia/Tokyo', now })[1]!.to.quiet, Date.parse('2026-12-21T23:00:00Z')); assert.deepEqual(t.quietFor(group({ only: 'named' }), c).slice(3).map((x) => [x.is, x.to, !!x.on]), [['named', { quiet: null, only: 'named' }, true], ['off', { quiet: null, only: null }, false]]); assert.deepEqual(t.quietFor(row({ only: 'none' }), c).slice(0, 2).map((x) => x.to), [{ quiet: at('14:05'), only: null }, { quiet: at('08:00', '2026-12-22'), only: null }], 'it’s heard of again after that');
   assert.deepEqual([row({ quiet: at('14:05') }), row({ quiet: at('08:00', '2026-12-22') }), row({ quiet: 'always' }), row({ only: 'named' }), row()].map((r) => t.quietSaid(r, c)), ['It’s quiet until 14:05.', 'It’s quiet until tomorrow, 08:00.', 'It’s quiet now.', 'You only hear of it when you’re mentioned.', '']);
 });
 test('what’s found is marked where it matched, goes to its message, and says how far back it’s looked', () => {

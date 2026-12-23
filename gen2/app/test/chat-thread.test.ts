@@ -1,8 +1,8 @@
 // A conversation in words (app/src/screens/chat/words.ts): who said what without a stop, how the newest stands, what's said in place of a message,
 // links, and names in what's being written. Nobody in it is real.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Chat, Line, Them } from '../src/chat/index.ts';
-import { atSaid, bareLink, copied, couldBe, happenedSaid, headSaid, insteadSaid, itemIn, kindIn, lineSaid, moved, naming, newOf, parted, pieces, standsSaid, typingSaid } from '../src/screens/chat/words.ts';
+import type { Chat, Line, Them, WhoIsHere } from '../src/chat/index.ts';
+import { atSaid, bareLink, copied, couldBe, happenedSaid, headSaid, insteadSaid, itemIn, lineSaid, moved, naming, newOf, parted, pieces, standsSaid, whoSaid } from '../src/screens/chat/words.ts';
 
 const T = Date.parse('2026-12-23T14:00:00Z'), MIN = 60e3, clock = { zone: 'Europe/London', now: T }, them = (name: string): Them => ({ account: `acc_${name.split(' ')[0]!.toLowerCase()}`, name, avatar: null, online: false, lastSeen: null, came: true, keyChanged: false, checked: false }), [maya, tom, ada, sam] = ['Maya Okafor', 'Tom Reyes', 'Ada Lind', 'Sam Hill'].map(them) as [Them, Them, Them, Them];
 let n = 0; const line = (by: Them, at: number, o: Partial<Line> = {}): Line => ({ id: `msg_${++n}`, at, mine: by === maya, by: by.account, name: by.name, avatar: null, body: { v: 1, t: `line ${n}` }, files: [], marks: [], can: { edit: false, back: false, forward: true, mark: true }, ...o });
@@ -34,8 +34,10 @@ test('the newest of yours says how far it’s got, and never “sent” before i
 });
 test('the top says who’s typing, who’s here, or who’s in it', () => {
   const c = (o: Partial<Chat>) => ({ id: 'cht_1', kind: 'friend', name: 'Tom Reyes', people: [{ ...tom, online: true }], ...o }) as Chat;
-  assert.deepEqual([typingSaid(['Tom']), typingSaid(['Tom', 'Ada']), typingSaid(['A', 'B', 'C', 'D'])], ['Tom is typing', 'Tom and Ada are typing', '4 people are typing']);
-  assert.equal(headSaid(c({}), [], maya.account, clock), 'Here now'); assert.equal(headSaid(c({}), ['Tom'], maya.account, clock), 'Tom is typing'); assert.equal(headSaid(c({ over: 'ended' }), [], maya.account, clock), ''); assert.equal(headSaid(c({ kind: 'group', people: [tom, ada] }), [], maya.account, clock), 'You, Tom and Ada');
+  const top = (o: Partial<Chat>, typing: string[] = [], who?: WhoIsHere) => headSaid(c(o), typing, clock, who).said, group: Partial<Chat> = { kind: 'group', people: [tom, ada] };
+  assert.deepEqual([top({}), top({}, ['Tom']), top({}, ['Tom', 'Ada']), top({ over: 'ended' }), top(group), top({ ...group, over: 'left' })], ['Here now', 'Tom is typing', 'Tom and Ada are typing', '', 'You, Tom and Ada', 'Tom and Ada']);
+  // (somebody nobody here added isn't one of them, and it's sealed for nobody knows whom until that's put right)
+  const wrong: WhoIsHere = { state: 'wrong', unknown: [sam] }, all: Partial<Chat> = { kind: 'group', people: [tom, ada, sam] }; assert.equal(whoSaid(c(all), wrong), 'You, Tom and Ada'); assert.deepEqual(headSaid(c(all), [], clock, wrong), { sealed: false, said: 'Check who’s here' }); assert.deepEqual(headSaid(c({ ...all, over: 'left' }), [], clock, wrong), { sealed: true, said: 'Tom and Ada' }); assert.equal(headSaid(c(all), [], clock, { state: 'right', unknown: [] }).sealed, true);
 });
 test('a bare link shows its site first, one of ours is known, and one that pretends isn’t a link at all', () => {
   const at = (t: string) => bareLink(t, 'https://in.example'); assert.deepEqual(at(' https://www.routes.example/box-hill?day=2 '), { href: 'https://www.routes.example/box-hill?day=2', site: 'routes.example', rest: '/box-hill?day=2' }); assert.deepEqual(at('https://routes.example')?.rest, '');
@@ -49,9 +51,6 @@ test('a name after an @ is found, stays with its words as they change, and goes 
   assert.deepEqual(couldBe([tom, ada, sam], 're'), [tom]); assert.deepEqual(couldBe([tom, ada, sam], ''), [tom, ada, sam]); assert.deepEqual(couldBe([tom, ada], 'tom r'), [tom]); assert.deepEqual(couldBe([tom, ada], 'zz'), []);
   const was = 'Ask @Tom about it', at = [{ who: tom.account, from: 4, to: 8 }]; assert.deepEqual(moved(at, was, `So: ${was}`), [{ who: tom.account, from: 8, to: 12 }]); assert.deepEqual(moved(at, was, `${was}!`), at); assert.deepEqual(moved(at, was, 'Ask @Tim about it'), []); assert.deepEqual(moved(at, was, ''), []);
   assert.deepEqual(parted(was, at), [{ t: 'Ask ' }, { t: '@Tom', who: tom.account }, { t: ' about it' }]); assert.deepEqual(parted('Hi', [{ who: 'x', from: 1, to: 9 }]), [{ t: 'Hi' }]); assert.deepEqual(parted(''), []);
-});
-test('what’s chosen goes as what it is', () => {
-  assert.deepEqual([{ type: 'image/jpeg', name: 'a' }, { type: 'image/svg+xml', name: 'a.svg' }, { type: 'video/mp4', name: 'a' }, { type: '', name: 'IMG.HEIC' }, { type: 'application/pdf', name: 'a.jpg' }, { type: '', name: 'notes' }].map(kindIn), ['photo', 'file', 'video', 'photo', 'file', 'file']);
 });
 test('where the new ones begin is counted from the newest of theirs', () => {
   const [a, b, c, d, e] = [line(tom, T), line(tom, T, { happened: { is: 'left', who: [ada] }, body: undefined }), line(maya, T), line(tom, T, { not: 'back', body: undefined }), line(tom, T)], all = [a, b, c, d, e]; assert.deepEqual([newOf(all, 1), newOf(all, 2), newOf(all, 0), newOf(all, 3), newOf([], 1)], [e.id, a.id, undefined, undefined, undefined]);

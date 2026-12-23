@@ -39,7 +39,7 @@ export interface FileHere { id: string; chat: string; data: ArrayBuffer; size: n
 export const MOST_FILES = 300 * 1024 * 1024;
 /** `seq`: how far this device has followed. `back:<chat>`: how far back it has gone in one, or true once it has all of it. `bring`: what's come from the older Chat's own store here (bring.ts). `back`: what's
  *  been put back there since (back.ts). */
-export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { k: `back:${string}`; v: string | true } | { k: 'bring' | 'back'; v: unknown };
+export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { /** one to be seen once that's been asked for and hasn't been drawn yet, by its file, and when (once.ts) */ k: `once:${string}`; v: number } | { k: `back:${string}`; v: string | true } | { k: 'bring' | 'back'; v: unknown };
 export interface Rows { chats: ChatRow; people: ChatPerson; said: Said; marks: MarkRow; asks: ChatAsk; later: LaterRow; kept: Kept; out: Out; files: FileHere; meta: Meta }
 export type KeyOf<T extends Table> = T extends 'said' ? [chat: string, at: string] : T extends 'marks' ? [msg: string, by: string] : string;
 export type Write = { [T in Table]: { in: T; put: Rows[T] } | { in: T; drop: KeyOf<T> } }[Table] | { in: Table; clear: true };

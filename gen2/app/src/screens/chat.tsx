@@ -15,7 +15,7 @@ export default function Chat(p: ScreenProps) {
   const still = useContext(OnlyShown), all = chats.value, { id, kind, about } = p.params, c = all?.find((x) => x.id === id);
   if (!all) return standing.value === 'opening' || standing.value === 'ready' ? <Opening /> : <ChatPane head={<ChatHead id={id!} name="Chat" />}><ChatsAway whole /></ChatPane>;
   if (!c || (c.kind === 'group') !== (kind === 'group')) return <Elsewhere key={id} {...p} still={still} />;
-  return still ? <Shown {...p} /> : about && About ? <About {...p} /> : <Open {...p} />;
+  return still ? <Shown {...p} /> : about ? <About {...p} /> : <Open {...p} />;
 }
 const Opening = () => <Waiting lines={4} label="Opening your chat" />;
 /** An address that isn't this chat's own: from the older InFlite, or of the other kind. Or there's no such chat, or not any more. */
