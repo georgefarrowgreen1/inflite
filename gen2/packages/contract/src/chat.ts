@@ -12,6 +12,9 @@ export const ChatId = id('cht'), MsgId = id('msg'), MarkId = id('mrk'), ChatFile
 export const ChatKey = S().regex(/^[A-Za-z0-9_-]{87}$/);
 /** The most people in a group, the one who made it included. */
 export const GROUP_MOST = 50;
+/** How long anything said is kept, for everyone: this many days after it was sent it goes, from InFlite and from every device. The one place it's said: services/chat goes by it as it is, and the app by way of
+ *  packages/client/src/facts.ts. */
+export const CHAT_DAYS = 30;
 /** The key to one body, locked to each person who may open it: exactly who's in the chat now, the writer too. */
 export const Wraps = z.record(Id, locked(120)).refine((w) => { const n = Object.keys(w).length; return n > 0 && n <= GROUP_MOST; }, 'one for each person, and at most 50');
 export const SealedBody = locked(64_000), SealedMark = locked(4_000);
@@ -33,7 +36,7 @@ export const ChatRow = O({
 });
 export type ChatRow = z.infer<typeof ChatRow>;
 /** How something from the first generation is opened: what it was locked with there. */
-export const ChatWas = O({ id: S().max(80), from: S().max(80), to: S().max(80).optional(), group: S().max(80).optional(), key: S().max(2000).optional(), type: S().max(40), sentAt: z.int() });
+export const ChatWas = O({ id: S().max(80), from: S().max(80), to: S().max(80).optional(), group: S().max(80).optional(), key: S().max(2000).optional(), type: S().max(40), sentAt: z.int(), landed: z.int().optional().describe('when it arrived, if that was later: it’s kept from then') });
 export type ChatWas = z.infer<typeof ChatWas>;
 /** Something that happened in a chat rather than something said. `n`: the group's list from here on, sealed in the body if there is one. */
 export const ChatNote = O({ is: z.enum(['joined', 'left', 'out', 'key', 'named', 'fades']), who: z.array(Id).optional().describe('whom it’s about, when that isn’t who did it'), name: S().optional(), days: FadeDays.nullable().optional(), n: z.int().optional() });
@@ -85,14 +88,14 @@ export const chatRoutes = {
       out: O({ chats: z.array(ChatId), said: z.array(MsgId), asks: z.array(AskId), later: z.array(MsgId) }).describe('what isn’t there for you any more') }) }),
   'chat.older': route({ method: 'GET', path: `${C}/said`, service: chat, access: a, summary: 'What was said before, or since', params: inC, query: O({ before: Instant.optional(), after: Instant.optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }), output: O({ said: z.array(Said), marks: z.array(MarkRow), more: z.boolean() }) }),
   'chat.say': route({ method: 'PUT', path: `${C}/said/{msg}`, service: chat, access: a, limit: 120, summary: 'Say something. The device makes its id, so it may be sent again', params: onC, body: O({ ...sealed, body: SealedBody, files, named, answers: MsgId.optional().describe('what it answers, so that whoever said that is told') }), output: O({ said: Said }) }),
-  'chat.edit': route({ method: 'PATCH', path: `${C}/said/{msg}`, service: chat, access: a, limit: 30, summary: 'Change what you said, for a day', params: onC, body: O({ n: z.int().min(1), ...sealed, body: SealedBody, settle: z.literal(true).optional().describe('settling some times that were asked about, which has sixty days') }), output: O({ said: Said }) }),
+  'chat.edit': route({ method: 'PATCH', path: `${C}/said/{msg}`, service: chat, access: a, limit: 30, summary: 'Change what you said, for a day', params: onC, body: O({ n: z.int().min(1), ...sealed, body: SealedBody, settle: z.literal(true).optional().describe('settling some times that were asked about, which can be done for as long as it’s there') }), output: O({ said: Said }) }),
   'chat.back': route({ method: 'DELETE', path: `${C}/said/{msg}`, service: chat, access: a, summary: 'Take back what you said, for a day', params: onC, output: none }),
   'chat.hide': route({ method: 'POST', path: `${C}/said/{msg}/hide`, service: chat, access: a, summary: 'Delete it for yourself only', params: onC, output: none }),
   'chat.mark': route({ method: 'PUT', path: `${C}/said/{msg}/mark`, service: chat, access: a, limit: 120, summary: 'Put a mark on something, or an answer to it, or take yours off', params: onC, body: z.union([O({ none: z.literal(true) }), O({ id: MarkId, ...sealed, body: SealedMark, answer: z.literal(true).optional().describe('it answers a plan or some times, so that whoever asked is told') })]), output: none }),
   'chat.read': route({ method: 'PUT', path: `${C}/read`, service: chat, access: a, limit: 120, summary: 'You’ve read up to here, or it’s reached you', params: inC, body: O({ upto: Instant.optional(), got: Instant.optional() }), output: none }),
   'chat.here': route({ method: 'POST', path: `${C}/here`, service: chat, access: a, limit: 120, summary: 'You’re looking at it, or typing', params: inC, body: O({ open: z.boolean(), typing: z.boolean().optional() }), output: none }),
   'chat.mine': route({ method: 'PATCH', path: `${C}/mine`, service: chat, access: a, limit: 120, summary: 'Pin it, quieten it, or mark it unread', params: inC, body: O({ pinned: z.boolean(), quiet: z.union([Instant, z.literal('always')]).nullable(), only: z.enum(['named', 'none']).nullable(), again: z.boolean() }).partial(), output: none }),
-  'chat.fade': route({ method: 'PUT', path: `${C}/fade`, service: chat, access: a, limit: 30, summary: 'Whether what’s said from now on fades', params: inC, body: O({ days: FadeDays.nullable() }), output: O({ chat: ChatRow }) }),
+  'chat.fade': route({ method: 'PUT', path: `${C}/fade`, service: chat, access: a, limit: 30, summary: 'Whether what’s said from now on goes sooner than the 30 days that everything’s kept', params: inC, body: O({ days: FadeDays.nullable() }), output: O({ chat: ChatRow }) }),
   'chat.file.put': route({ method: 'PUT', path: `${C}/files/{file}`, service: chat, access: a, raw: 'in', limit: 30, summary: 'Send a file up, sealed, to go with what you say next', params: fileC, query: O({ once: z.literal('1').optional().describe('to be seen once') }), output: O({ id: ChatFileId, size: z.int() }) }),
   'chat.file.get': route({ method: 'GET', path: `${C}/files/{file}`, service: chat, access: a, raw: 'out', summary: 'A file, sealed', params: fileC, output: z.unknown() }),
   'chat.file.once': route({ method: 'POST', path: `${C}/files/{file}/open`, service: chat, access: a, raw: 'out', limit: 30, summary: 'One to be seen once: this is the once', params: fileC, output: z.unknown() }),

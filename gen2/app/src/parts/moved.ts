@@ -1,6 +1,7 @@
 // Moving here from the older InFlite, in words: one place for every area's. Nothing here reads anything, so it's tested without a
 // browser. The page is screens/settings/moved.tsx. An area that's new is one more in WORDS, and nothing else; what live says of a
 // part itself (its `note`) is shown as it's written.
+import { chatDays } from '@inflite/client';
 import type { AnswerOf, MoveId } from '@inflite/contract';
 import type { Step } from '@inflite/ui';
 import { MONEY, buysAsked, keptFor } from './moved-money.ts';
@@ -33,8 +34,8 @@ const WORDS: Partial<Record<MoveId, Words>> = {
   mail: { name: 'your mail', title: 'Bring your mail here', says: ['Your mail at inflite.ai is still kept in the older InFlite, and shown here. Copying it changes nothing there or here.'], happens: ['Everything is counted on both sides first', NOTHING, 'You can go back'], go: 'Copy my mail',
     here: 'Your mail lives here now', kept: ['The older InFlite keeps its copy as it was.'], back: ['Everything that’s come or been sent since goes there too. Half-written drafts stay here.', AGAIN] },
   // (how these stand is chatOf's, below: they come by themselves, and everyone's change over at once)
-  chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
-    back: ['Everyone goes back. What’s been said here stays here to read, and each person’s own messages are put in the older Chat when they next open InFlite.'] },
+  chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, `Each message still goes ${chatDays} days after it was sent`, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
+    back: [`Everyone goes back. What’s been said here can still be read until it’s ${chatDays} days old, and each person’s own messages are put in the older Chat when they next open InFlite.`] },
 };
 /** One that nothing's been written for yet still says what's true of them all. */
 const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });
@@ -124,7 +125,9 @@ const chatTitle = (m: Move) => m.state === 'offered' ? wordsOf('chat').title : m
 export const STILL = 35 * DAY;
 /** How many came, and whether they open: "All 212 of your messages are here, and open." `opened`: what this device found when it looked, in its own words once it has. */
 export function cameSaid(m: Move, opened?: Brought): string | undefined {
-  const p = m.parts[0], known = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined; if (known?.state === 'done' && known.said) return known.said; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
+  const p = m.parts[0], found = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined;
+  // (more may have come since this device looked: what it found then is no answer to how many there are)
+  const known = found && !found.part && !found.left && found.open === found.all && (p?.here ?? 0) > found.all ? undefined : found; if (known?.state === 'done' && known.said) return known.said; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
   if (p?.there === undefined || p.here === undefined) return known && `All ${n(known.all)} of your messages are here, and open.`; if (!p.there && !p.here) return 'You had no messages there.'; const open = known?.state === 'done' ? ', and open' : '';
   return p.here !== p.there ? `${n(p.there)} there, ${n(p.here)} here.` : p.here === 1 ? `Your one message is here${open}.` : `All ${n(p.here)} of your messages are here${open}.`;
 }

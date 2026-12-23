@@ -1386,7 +1386,7 @@ Pin it, quieten it, or mark it unread. `chat.mine`
 
 ### PUT /v2/chats/{id}/fade
 
-Whether what’s said from now on fades. `chat.fade`
+Whether what’s said from now on goes sooner than the 30 days that everything’s kept. `chat.fade`
 
 - Who: signed in. At most 30 a minute
 - Sent in the address: `{ id: string }`
@@ -1611,7 +1611,7 @@ Keep something sealed to yourself: the keys you trust, a group’s list, a draft
 What this device still had of the older Chat, sealed as it was. Up to a megabyte at a time. `chat.held`
 
 - Who: signed in. At most 30 a minute
-- Sent in the body: `{ said?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, body: string, box?: string }[], marks?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, body: string, box?: string, msg: string }[] }`
+- Sent in the body: `{ said?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, body: string, box?: string }[], marks?: { was: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, body: string, box?: string, msg: string }[] }`
 - Answer: `{ kept: whole number, had: whole number, turned: ({ id: string, why: "between" | "big" | "future" | "other" })[] }`
 
 ## Live notes, connections, notifications and webhooks
@@ -2007,7 +2007,7 @@ At https://status2.inflite.ai. How InFlite is, asked from outside it, and open t
 - **LaterRow**: `{ id: string, chat: string, due: string, key: string, body: string, wrap: string, files: string[], stuck?: "keys" | "people" | "ended" | "back" | "missed", version: whole number }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", unproved?: boolean, problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward", chase?: string, sign?: boolean, came?: string, proved?: boolean, original?: boolean }`
 - **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, was?: "inbox" | "later" | "archive" | "sent" | "spam", flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
-- **MarkRow**: `{ msg: string, chat: string, by: string, id: string, form: 1 | 2, key?: string, body: string, wrap?: string, was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, at: string }`
+- **MarkRow**: `{ msg: string, chat: string, by: string, id: string, form: 1 | 2, key?: string, body: string, wrap?: string, was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, at: string }`
 - **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`
 - **Missing**: `{ source: string, label: string, since?: string, message: string }`
@@ -2017,7 +2017,7 @@ At https://status2.inflite.ai. How InFlite is, asked from outside it, and open t
 - **Poll**: `{ options: { id: string, starts: string, ends?: string, yes: string[] }[], settled?: string }`
 - **Repeat**: `{ every: "day" | "week" | "month" | "year", interval: whole number, on?: whole number[], until?: string, count?: whole number, day?: whole number }`
 - **Rule**: `{ id: string, label: string, detail: string, mode: "do" | "suggest" | "quiet", last?: string }`
-- **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`
+- **Said**: `{ id: string, chat: string, by: string, at: string, form: 1 | 2 | 3, key?: string, n: whole number, body?: string, wrap?: string, edited?: string, back?: true, fade?: 1 | 7 | 30, readOn?: string, named?: string[], was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number, landed?: whole number }, note?: { is: "joined" | "left" | "out" | "key" | "named" | "fades", who?: string[], name?: string, days?: 1 | 7 | 30 | null, n?: whole number }, files: { id: string, size: whole number, once: boolean, opened: string[], gone: boolean }[] }`
 - **Sealed**: `{ name: "chat" | "ask" | "sign" | "box" | "was", iv: string, box: string, epoch: whole number }`
 - **Space**: `{ id: "me" | string, name: string, kind: "private" | "household" | "group", role: "owner" | "edit" | "view", members: Member[], version: whole number, created: string }`
 - **Step**: `{ id: string, do: "create" | "change" | "remove" | "draft" | "move-session" | "rsvp", when?: string, say: string, said?: string, item?: NewItem, target?: string, patch?: ItemPatch, draft?: { to: string[], subject?: string, text: string, via: "mail" | "chat" }, args?: { [name]: anything } }`
