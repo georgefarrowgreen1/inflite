@@ -14,8 +14,8 @@ test('where it is: what mail says, and what’s been asked for and not begun', (
 });
 test('after the switch, the first thing that’s wanted of them is said first, and it isn’t finished until nothing is', () => {
   const said = (x: Crossing) => wordsOf('here', x, Z, NOW).title, direct = '2027-03-09T14:32:00Z';
-  assert.equal(said(on({ loud: 1 })), 'New mail still arrives at the first InFlite'); assert.match(wordsOf('here', on(), Z, NOW).says[0]!, /Nothing has come either way since the switch\.$/); assert.doesNotMatch(wordsOf('here', on({ old: direct }), Z, NOW).says[0]!, /either way/);
-  assert.equal(said(on({ direct, loud: 1 })), 'The older Mail still notifies 1 device'); assert.equal(said(on({ direct, loud: 2, told: true })), 'The older Mail still notifies 2 devices'); assert.equal(said(on({ direct })), 'Your Day is still catching up'); assert.equal(said(on({ direct, told: true })), 'Moved on 3 March');
+  assert.equal(said(on({ loud: 1 })), 'New mail still arrives at the older InFlite'); assert.match(wordsOf('here', on(), Z, NOW).says[0]!, /Nothing has come either way since the switch\.$/); assert.doesNotMatch(wordsOf('here', on({ old: direct }), Z, NOW).says[0]!, /either way/);
+  assert.equal(said(on({ direct, loud: 1 })), 'The older InFlite still notifies 1 device'); assert.equal(said(on({ direct, loud: 2, told: true })), 'The older InFlite still notifies 2 devices'); assert.equal(said(on({ direct })), 'Your Day is still catching up'); assert.equal(said(on({ direct, told: true })), 'Moved on 3 March');
   assert.deepEqual([on({ told: true }), on({ direct }), on({ direct, told: true, loud: 1 }), on({ direct, told: true })].map(finished), [false, false, false, true]);
 });
 test('since when, and how long ago the last came by the old way', () => {
@@ -24,7 +24,7 @@ test('since when, and how long ago the last came by the old way', () => {
 });
 test('going back says how many it has read in, one or many, and nothing it doesn’t know', () => {
   const back = (state: Crossing['state'], there: number, here: number) => gone({ state, counts: [{ what: 'Messages taken back', there, here }] }), says = (x: Crossing) => wordsOf(stageOf(x), x, Z, NOW).says[0];
-  assert.equal(says(back('going back', 3, 7)), 'Taking what’s new back to the first InFlite: 3 of 7.'); assert.equal(says(c({ state: 'going back' })), 'Taking what’s new back to the first InFlite.'); assert.equal(says(back('back', 6, 7)), 'It has 6 of the 7 that came or went since.'); assert.equal(says(back('back', 7, 7)), 'It has all 7 that came or went since.'); assert.equal(says(back('back', 1, 1)), 'It has the one that came or went since.'); assert.equal(says(back('back', 0, 1)), 'It hasn’t read in what came since yet.'); assert.equal(says(gone()), undefined);
+  assert.equal(says(back('going back', 3, 7)), 'Taking what’s new back to the older InFlite: 3 of 7.'); assert.equal(says(c({ state: 'going back' })), 'Taking what’s new back to the older InFlite.'); assert.equal(says(back('back', 6, 7)), 'It has 6 of the 7 that came or went since.'); assert.equal(says(back('back', 7, 7)), 'It has all 7 that came or went since.'); assert.equal(says(back('back', 1, 1)), 'It has the one that came or went since.'); assert.equal(says(back('back', 0, 1)), 'It hasn’t read in what came since yet.'); assert.equal(says(gone()), undefined);
 });
 test('the steps: what’s done, what’s happening, and what needs them', () => {
   const states = (x: Crossing, y?: Move) => stepsOf(stageOf(x, y), x, y).map((i) => i.state ?? '-').join(' ');
@@ -33,13 +33,13 @@ test('the steps: what’s done, what’s happening, and what needs them', () => 
 });
 test('the numbers that differ are apart, and what’s stuck isn’t said twice', () => {
   const x = c({ state: 'copied', counts: [{ what: 'Conversations', there: 1204, here: 1204 }, { what: 'Files', there: 310, here: 308 }], stuck: [{ what: 'plan.pdf', why: 'It couldn’t be read there.' }] });
-  assert.deepEqual(numbersOf(x), { differ: [['Files', '310 there, 308 here']], alike: [['Conversations', '1,204 there, 1,204 here']] }); assert.equal(troubleOf(x, m('stuck', 'plan.pdf: It couldn’t be read there.')), null); assert.equal(troubleOf(x, m('waiting', 'Sign in to the older InFlite once to carry on.')), 'Sign in to the older InFlite once to carry on.'); assert.equal(troubleOf(c({ problem: 'One message is still being sent by the first InFlite. Try again in a minute.' })), 'One message is still being sent by the first InFlite. Try again in a minute.');
+  assert.deepEqual(numbersOf(x), { differ: [['Files', '310 there, 308 here']], alike: [['Conversations', '1,204 there, 1,204 here']] }); assert.equal(troubleOf(x, m('stuck', 'plan.pdf: It couldn’t be read there.')), null); assert.equal(troubleOf(x, m('waiting', 'Sign in to the older InFlite once to carry on.')), 'Sign in to the older InFlite once to carry on.'); assert.equal(troubleOf(c({ problem: 'One message is still being sent by the older InFlite. Try again in a minute.' })), 'One message is still being sent by the older InFlite. Try again in a minute.');
 });
 test('one that won’t match says when it’s being tried again by itself, and one that never does has only the button', () => {
   const says = (waiting: number) => wordsOf('differs', c({ state: 'copied', waiting }), Z, NOW).says.join(' '); assert.match(says(2), /InFlite is trying again by itself\.$/); assert.doesNotMatch(says(0), /by itself/);
 });
 test('what the older one hasn’t read in is named with why, apart from what going back couldn’t carry', () => {
-  const x = gone({ stuck: [{ what: 'Ada Lind: Dinner on Friday', why: 'being read' }, { what: 'Tom Reyes: The wheel', why: 'not read' }], left: ['Notifications: turn them on again in the older Mail, on each device you want told.'] }); assert.deepEqual(unread(x), [{ what: 'Ada Lind: Dinner on Friday', why: 'It’s still being read there.' }, { what: 'Tom Reyes: The wheel', why: 'It wasn’t read in there.' }]);
+  const x = gone({ stuck: [{ what: 'Ada Lind: Dinner on Friday', why: 'being read' }, { what: 'Tom Reyes: The wheel', why: 'not read' }], left: ['Notifications: turn them on again in the older InFlite, on each device you want told.'] }); assert.deepEqual(unread(x), [{ what: 'Ada Lind: Dinner on Friday', why: 'It’s still being read there.' }, { what: 'Tom Reyes: The wheel', why: 'It wasn’t read in there.' }]);
 });
 test('sizes that match are read as sizes, and those that don’t to the byte', () => {
   const size = (here: number) => numbersOf(c({ counts: [{ what: 'Size of the files, in bytes', there: 12_400_300, here }] })); assert.deepEqual(size(12_400_300).alike, [['Size of the files', '12 MB there, 12 MB here']]); assert.deepEqual(size(12_400_299).differ, [['Size of the files, in bytes', '12,400,300 there, 12,400,299 here']]);
@@ -48,7 +48,7 @@ test('once it has moved, only what mail itself says is wrong: the machine’s no
   const said = 'One message is still going. Try again in a minute.'; assert.equal(troubleOf(on({ problem: said }), m('moved', said)), said); assert.equal(troubleOf(on(), m('moved', said)), null);
 });
 test('the row in Settings, and when it’s worth looking again', () => {
-  const short = (x: Crossing, y?: Move) => crossingShort(x, y, Z, NOW); assert.equal(short(c(), m('offered')), 'Ready to move'); assert.equal(short(c({ state: 'copied', same: true })), 'Ready to switch'); assert.equal(short(c({ state: 'copied' })), 'Needs a look'); assert.equal(short(on()), 'New mail still arrives at the first InFlite'); assert.equal(short(on({ direct: '2027-03-09T14:32:00Z', told: true })), 'Moved on 3 March'); assert.equal(short(gone()), 'Kept by the first InFlite');
+  const short = (x: Crossing, y?: Move) => crossingShort(x, y, Z, NOW); assert.equal(short(c(), m('offered')), 'Ready to move'); assert.equal(short(c({ state: 'copied', same: true })), 'Ready to switch'); assert.equal(short(c({ state: 'copied' })), 'Needs a look'); assert.equal(short(on()), 'New mail still arrives at the older InFlite'); assert.equal(short(on({ direct: '2027-03-09T14:32:00Z', told: true })), 'Moved on 3 March'); assert.equal(short(gone()), 'Kept in the older InFlite');
   const soon = (x: Crossing, y?: Move) => underWay(stageOf(x, y), x, y); assert.deepEqual([c(), c({ state: 'copying' }), c({ state: 'copied', same: true }), c({ state: 'copied' }), on(), on({ told: true }), c({ state: 'going back' })].map((x) => soon(x)), [false, true, false, false, true, false, true]); assert.equal(soon(c({ state: 'copied' }), m('moving')), true, 'tried again by itself');
   const told = on({ told: true, loud: 1 }); assert.equal(underWay('here', told, m('moved'), 'spare'), true, 'they’ve just said that device has gone'); assert.equal(underWay('here', on({ told: true }), m('moved'), 'spare'), false);
 });

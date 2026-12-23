@@ -84,7 +84,7 @@ export function joined(there: Five, ours: Five, theirs: Said): { now: Five; ther
 }
 
 /** What was written here and the older InFlite can't be told, kept for if they come again. In `fields`, null is one that was taken off here. */
-export interface Aside { trades: { added: Trade[]; changed: Trade[]; removed: string[] }; fields: Said; there: Five }
+export interface Aside { trades: { added: Trade[]; changed: Trade[]; removed: string[] }; fields: Said; there: Five; /** what it was called and is priced in, for once the thing itself has gone */ title?: string; quoted?: string }
 /** What going back would lose, or null for nothing. `ours` has only its owner's alert in it: other people's stay where they are. */
 export function aside(there: Five, ours: Five): Aside | null {
   const had = by(there.trades), mine = by(ours.trades), all = ours.trades ?? [], added = all.filter((t) => !had.has(t.id)), changed = all.filter((t) => had.has(t.id) && !same(t, had.get(t.id))), removed = [...had.keys()].filter((id) => !mine.has(id));
@@ -93,8 +93,10 @@ export function aside(there: Five, ours: Five): Aside | null {
 }
 /** Set aside a second time: with what was already, each once and as it was last. */
 export function gathered(had: Aside | null, more: Aside | null): Aside | null {
-  if (!had || !more) return more ?? had; const join = (a: Trade[], b: Trade[]) => ordered([...new Map([...a, ...b].map((t) => [t.id, t])).values()]);
-  return { trades: { added: join(had.trades.added, more.trades.added), changed: join(had.trades.changed, more.trades.changed), removed: [...new Set([...had.trades.removed, ...more.trades.removed])] }, fields: { ...had.fields, ...more.fields }, there: more.there };
+  if (!had || !more) return more ?? had; const join = (a: Trade[], b: Trade[]) => ordered([...new Map([...a, ...b].map((t) => [t.id, t])).values()]), { title = had.title, quoted = had.quoted } = more;
+  // (what there was before the first buy: the first one is theirs. One made since only counts what the older one has, which isn't what they said was right)
+  const start = had.trades.added.find((t) => t.id === 'start'), added = join(had.trades.added, more.trades.added.filter((t) => !start || t.id !== 'start'));
+  return { ...title === undefined ? {} : { title }, ...quoted === undefined ? {} : { quoted }, trades: { added, changed: join(had.trades.changed, more.trades.changed), removed: [...new Set([...had.trades.removed, ...more.trades.removed])] }, fields: { ...had.fields, ...more.fields }, there: more.there };
 }
 /** It as the older InFlite last had it. Where that had no buys, how many and what they cost stay as they came to: it can hold those. */
 export function asThere<T extends Five>(there: Five, ours: T): T { const n = { ...ours }; for (const k of ALL) delete n[k]; Object.assign(n, kept(there)); return Object.assign(n, tidied(n)); }
@@ -113,10 +115,12 @@ export function rejoined<T extends Five & Pick<Money, 'units'>>(x: Aside, now: T
     if (!(k in x.fields) || same(now[k] ?? null, x.fields[k])) continue;
     if (same(now[k], x.there[k])) { if (x.fields[k] === null) delete n[k]; else Object.assign(n, { [k]: x.fields[k] }); } else { const [what, ours] = KEPT[k](x.fields); say.push(`Kept ${what}${ours === false ? '' : `. Here it was ${ours}`}`); }
   }
-  const fresh = added.filter((t) => !mine.has(t.id)), all = [...now.trades ?? [], ...fresh], here = pooled(added).units;
-  if (!was.size && fresh.length && use !== 'here' && (now.trades?.length || Math.abs(here - (now.units ?? 0)) > 1e-6)) { if (!use) ask = { there: now.units ?? 0, here }; }
+  // (written here while the question waited: that's neither side's of it, and is counted whichever is right)
+  const its = by(added), since = was.size ? [] : (now.trades ?? []).filter((t) => t.id !== 'start' && !t.id.startsWith('g1-') && !its.has(t.id)), own = [...added, ...since], said = since.length ? pooled((now.trades ?? []).filter((t) => !since.includes(t))).units : now.units ?? 0;
+  const fresh = added.filter((t) => !mine.has(t.id)), all = [...now.trades ?? [], ...fresh], here = pooled(own).units;
+  if (!was.size && fresh.length && use !== 'here' && (now.trades?.length || Math.abs(here - (now.units ?? 0)) > 1e-6)) { if (!use) ask = { there: said, here }; }
   else {
-    const over = by(changed.filter((t) => same(mine.get(t.id), was.get(t.id)) && mine.has(t.id))), off = new Set(removed.filter((id) => mine.has(id))), base = !was.size && use === 'here' ? added : all;
+    const over = by(changed.filter((t) => same(mine.get(t.id), was.get(t.id)) && mine.has(t.id))), off = new Set(removed.filter((id) => mine.has(id))), base = !was.size && use === 'here' ? own : all;
     // (one they've changed or taken off as well stays as they have it, and that's said: it was written here, and isn't kept after this)
     const lost = changed.filter((t) => !over.has(t.id) && !same(mine.get(t.id), t)).length; if (lost) say.push(`Kept the older InFlite’s side of ${count(lost, 'buy or sale', 'buys and sales')} changed in both`);
     put = fresh.length + over.size + off.size; if (put) Object.assign(n, { trades: ordered(base.filter((t) => !off.has(t.id)).map((t) => over.get(t.id) ?? t)) });

@@ -32,7 +32,7 @@ export function wentOf(c: Crossing): Went {
     case 'back': return went('back', 'back', null);
   }
 }
-const LOUD = 'Nothing here can tell you about new mail yet, so the older Mail goes on as it was. Turn on notifications, and InFlite tells you instead.';
+const LOUD = 'Nothing here can tell you about new mail yet, so the older InFlite goes on as it was. Turn on notifications, and InFlite tells you instead.';
 /** The older one's own notices, turned off once ours would come instead, if they weren't as it moved (../cross.ts): there may have been no device here to tell. What it can't do now is tried again at the next step. */
 async function hushed(h: Hands, actor: Actor): Promise<boolean> {
   try {

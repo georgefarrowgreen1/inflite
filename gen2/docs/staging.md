@@ -93,7 +93,7 @@ Do all of this before asking for `mail:owner` on the live site. It needs you to 
    Do that again after the switch. It should be in Mail within a minute or two, once, and tell you once.
 4. In Email Routing, send `hello@home-next.inflite.ai` to the Worker `inflite2-next-mail`. Write to it from an account somewhere else, and answer. See that the answer’s SPF, DKIM and DMARC all pass.
 5. Finish the draft that was copied, archive something, and look at Day: each booking, parcel and bill is there once.
-6. Turn that address’s rule off, and press “Go back”. The older Mail isn’t on staging, only what it keeps, so this reads in what was handed to it, as that would within five minutes:
+6. Turn that address’s rule off, and press “Go back to the older InFlite”. The older Mail isn’t on staging, only what it keeps, so this reads in what was handed to it, as that would within five minutes:
 
    ```sh
    node tools/older/seed-mail.mjs read --env next --go

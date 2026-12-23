@@ -12,7 +12,7 @@ const nameOf = (subject: string) => `${subject.replace(/[\x00-\x1f\x7f\\/:*?"<>|
 export const originalViews: Pick<Handlers<'mail', Env>, 'mail.original'> = {
   'mail.original': async (c) => {
     const { env, params: { id } } = c, m = await messageOf(env.DB, c.mine, id);
-    if (!m && isGen1(id) && await usesGen1(env, c.actor)) throw new Refused('cannot', 'That one’s still in your first InFlite Mail. Save it from there.');
+    if (!m && isGen1(id) && await usesGen1(env, c.actor)) throw new Refused('cannot', 'That one’s still in the older InFlite. Save it from there.');
     const got = m?.raw ? await env.MAIL.get(keyOf.raw(c.mine, id)) : null; if (!m || !got) throw new Refused('not_found');
     return new Response(got.body, { headers: { 'content-type': 'message/rfc822', 'content-length': String(got.size), 'content-disposition': attachmentDisposition(nameOf(m.subject), 'attachment'), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; sandbox" } });
   },

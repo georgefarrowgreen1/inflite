@@ -34,7 +34,7 @@ export function AccountForm({ item, day, onClose }: { item?: Cash; day?: string;
   const f = useForm({ form: 'account', item, day, onClose }), { d, set, wrong } = f;
   return <FormFrame of={f}><Field label="Name" value={d.name} onInput={(v) => set({ name: v })} error={wrong.name} maxLength={200} autoFocus={!item} />
     <Choice label="Whether it’s yours or owed" value={d.other ? 'owed' : 'have'} onChange={(v) => set({ other: v === 'owed' })} options={[{ value: 'have', label: 'You have it' }, { value: 'owed', label: 'You owe it' }]} /><AmountOnDay of={f} amount="How much is in it" day="On what day" />
-    {!d.other && (item?.source === 'gen1-markets' ? (item.data.interest || item.data.held) && <Text size={2} tone="mut">{`${item.data.interest ? 'Its interest and what it’s held in are' : 'What it’s held in is'} changed in the InFlite you had before, until your investments have moved here.`}</Text> : <Saving of={f} />)}</FormFrame>;
+    {!d.other && (item?.source === 'gen1-markets' ? (item.data.interest || item.data.held) && <Text size={2} tone="mut">{`${item.data.interest ? 'Its interest and what it’s held in are' : 'What it’s held in is'} changed in the older InFlite, until your investments have moved here.`}</Text> : <Saving of={f} />)}</FormFrame>;
 }
 /** What it earns, and what it's held in. */
 function Saving({ of: f }: { of: Writing }) {

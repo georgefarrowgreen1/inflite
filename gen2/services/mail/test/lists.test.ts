@@ -107,7 +107,7 @@ test('a day is where they are, not where InFlite runs', async () => {
   const w = await start(), nz: Actor = { ...w.ada, zone: 'Pacific/Auckland' }; await list(w, {}, nz); await w.t.settled(); await get(w, 'Late on Sunday there'); await get(w, 'Monday there'); await old(w, 'Late on Sunday there', '2025-06-01T11:30:00Z'); await old(w, 'Monday there', '2025-06-01T12:30:00Z');
   assert.deepEqual([await subjects(w, { q: 'after:2025-06-02 before:2025-06-03' }, nz), await subjects(w, { q: 'before:2 June 2025' }, nz)], [['Monday there'], ['Late on Sunday there']]);
 });
-test('what’s typed reaches the first InFlite’s Mail in words it knows', () => {
+test('what’s typed reaches the older InFlite’s Mail in words it knows', () => {
   const now = Date.parse('2026-07-15T10:00:00Z'), say = (q: string) => forOlder(q, 'Europe/London', now); assert.equal(say('from:priya before:1 June boiler'), 'from:"priya" before:2026-05-31T23:00:00.000Z boiler', 'when the day began where they are'); assert.equal(say('has:photos is:starred file:map "seat map" to:"tom reed"'), 'has:image is:flagged file:"map" "seat map" to:"tom reed"'); assert.equal(say('in:bin old'), 'in:trash old'); assert.equal(say('in:spam old'), null, 'it has none'); assert.equal(say('from:'), null); assert.equal(say('10:30 has:cheese'), '10:30 has:cheese');
 });
 
@@ -185,7 +185,7 @@ function older(all: There[]) {
     const from = body.before ? Number(String(body.before).split(':')[0]) : Infinity, l = all.filter((t) => t.sort < from && (!body.category || t.category === body.category) && ((body.filter !== 'unread' && !body.q) || t.unread)).sort((a, b) => b.sort - a.sort), n = Number(body.limit); return Response.json({ threads: page(l.slice(0, n)), hasMore: l.length > n });
   } };
 }
-test('until it’s moved here, the first InFlite’s mail is part of all of this', async () => {
+test('until it’s moved here, the older InFlite’s mail is part of all of this', async () => {
   const t0 = Date.now() - DAY, gen1 = older(Array.from({ length: 450 }, (_, i) => ({ id: `t${i}`, sort: t0 - i * MIN, unread: 1, category: i % 3 ? 'people' : 'updates', ...(i ? {} : { sort: t0 + 1, date: t0 }) }))), w = await start({ GEN1MAIL: gen1 }), owner: Actor = { ...w.ada, role: 'owner', gen1: { id: 'g1', cookie: 'c' } }; await get(w, 'Here');
   const l = await list(w, { sort: 'updates', limit: 50 }, owner); assert.deepEqual([l.split!.people, l.split!.updates, l.unread, l.threads.length], [301, 150, 451, 50]);
   /** As the app asks: until there's no more. */

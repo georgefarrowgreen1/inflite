@@ -3,16 +3,18 @@
 // buys and sales, interest, what it's held in, since when, and their own alert are put together line by line
 // (views/pool.ts), against what the older one last had, which `came.there` keeps. What it can't be told when they go back
 // is set aside in `homes.was`, by item, and put back over what it has if they come again.
-import type { AnswerOf, Found, ItemData } from '@inflite/contract';
+import { prefixOf, type AnswerOf, type Found, type ItemData } from '@inflite/contract';
+import { newId } from '@inflite/server';
+import { merged } from './apply.ts';
 import type { Ctx } from './env.ts';
 import type { Came } from './homes.ts';
 import { said } from './journal.ts';
 import type { Arriving } from './late.ts';
-import { ALERT_SAID, Stale, commit, contentOf, dataOf, explain, findAll, journalled, onlyAlerts, sameAlerts, settled, toItem, type Entry, type Row, type Write } from './store.ts';
+import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, onlyAlerts, sameAlerts, settled, toItem, type Entry, type Row, type Write } from './store.ts';
 import { aside, asThere, gathered, joined, pooled, rejoined, type Aside, type Five, type Said, type Trade } from './views/pool.ts';
 import { clip, count, dateName, listOf, money as pounds } from './views/say.ts';
 import { minorOf, symbolOf } from './views/worth.ts';
-import { quoted, sayChanged } from './words.ts';
+import { quoted, sayChanged, sayMade } from './words.ts';
 
 export const MARKETS = 'gen1-markets';
 type Money = ItemData['money'];
@@ -52,10 +54,11 @@ export interface Written { added: number; /** sales are among those */ sales: bo
 const written = (all: readonly Aside[]): Written => ({ added: all.reduce((n, a) => n + wrote(a.trades.added).length, 0), sales: all.some((a) => a.trades.added.some((t) => !((t.units ?? 0) > 0))), changed: all.reduce((n, a) => n + wrote(a.trades.changed).length, 0), removed: all.reduce((n, a) => n + a.trades.removed.length, 0), fields: all.reduce((n, a) => n + Object.keys(a.fields).filter((k) => k !== 'since' || !a.trades.added.some((t) => t.id === 'start')).length, 0), gone: 0 });
 
 /* ---- what the older one says once it lives here ---- */
-/** Theirs of the same thing, by its symbol, for what's new there: it may be here already. Where there's more than one, it's what they hold. */
+/** Theirs of the same thing, by its symbol, for what's new there: it may be here already. Where there's more than one, it's what they hold. One that's only followed, and that others can see, is never it: what they hold would be put on that for everyone. */
 export async function twins(db: D1Database, me: string, found: Found[]): Promise<Map<string, Row>> {
   const symbols = found.flatMap((f) => f.type === 'money' && symbolOf(f.data) ? [symbolOf(f.data)!] : []); if (!symbols.length) return new Map();
-  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND type = 'money' AND source = 'inflite' AND deleted IS NULL AND json_extract(data, '$.kind') IN ('holding', 'watch') AND upper(trim(json_extract(data, '$.symbol'))) IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(data, '$.kind') = 'holding' AND (coalesce(json_extract(data, '$.units'), 0) > 0 OR json_extract(data, '$.trades[0]') IS NOT NULL), created DESC`).bind(me, JSON.stringify(symbols)).all<Row>();
+  const HOLDS = "(json_extract(data, '$.kind') = 'holding' AND (coalesce(json_extract(data, '$.units'), 0) > 0 OR json_extract(data, '$.trades[0]') IS NOT NULL))";
+  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND type = 'money' AND source = 'inflite' AND deleted IS NULL AND json_extract(data, '$.kind') IN ('holding', 'watch') AND (space = ?1 OR ${HOLDS}) AND upper(trim(json_extract(data, '$.symbol'))) IN (SELECT value FROM json_each(?2)) ORDER BY ${HOLDS}, created DESC`).bind(me, JSON.stringify(symbols)).all<Row>();
   return new Map(results.map((r) => [symbolOf(dataOf<'money'>(r))!, r]));
 }
 /** One of theirs from there, that late.ts was about to put away. False: it's to go on, as it would with anything else. */
@@ -72,6 +75,15 @@ export function lateMoney(a: Arriving, k: Came | null, r: Row, f: Extract<Found,
     return stands(mine);
   }
   const o = dataOf<'money'>(r), was = parsed(k).is ?? isOf(r.title, o), theirs = says.trades;
+  // (only followed here, and others can see it: what they hold there is theirs alone, in a thing of its own, which it's known as from now on)
+  if (r.space !== me && !holds(o) && holds(f.data) && (r.deleted !== null ? !k.gone && r.gone !== null : mark !== k.mark && (COUNT.some((x) => !same(is[x], was[x])) || JSON.stringify(parsed(k).trades ?? []) !== JSON.stringify(theirs ?? parsed(k).trades ?? [])))) {
+    if (mine && holds(dataOf<'money'>(mine))) { a.seen.push([k.ref, k.mark, mark]); return stands(mine); }
+    const known = (i: Row, there: string) => { a.also.push(c.env.DB.prepare('UPDATE came SET item = ?4, version = ?5, there = ?6 WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(me, k.source, k.ref, i.id, i.version, there)); };
+    if (mine && mine.id !== r.id) { const d = dataOf<'money'>(mine), there = JSON.stringify({ ...fiveOf(d, me), is: { ...isOf(mine.title, d), title: is.title } }); known(mine, there); return lateMoney(a, { ...k, item: mine.id, version: mine.version, there }, mine, f, mark); }
+    const n = merged({ ...r, ...emptied('money'), id: newId(prefixOf('money')), space: me, readonly: 0, mark: null, chip: null, because: null, version: 1, seq: 0, created: now, updated: now, deleted: null, gone: null }, f, []); detachQuietly(n);
+    known(n, JSON.stringify({ ...fiveOf(f.data, me), is })); a.seen.push([k.ref, k.mark, mark]); a.sum.added++; a.sum.late.push([f.ref, n.id]);
+    const w: Write = { was: null, now: n, entry: { ...explain(c, 'made', null, n, sayMade(toItem(n, c.actor)), { by: 'connector', who: a.who, title: 'Came late from the older InFlite', text: 'It was added in the older InFlite.' }), before: null } }; a.writes.push(w); a.fresh.push(w); return true;
+  }
   // (a number they've typed here, with no buys behind it, stands as it is: buys that come to another would only be written over it)
   if (theirs?.length && o.units && !o.trades?.length && Math.abs(o.units - (was.units ?? 0)) > 1e-6 && Math.abs(o.units - pooled(theirs).units) > 1e-6) delete says.trades;
   const j = joined(parsed(k), fiveOf(o, me), says), next = JSON.stringify({ ...j.there, ...theirs?.length ? { trades: theirs } : {}, is });
@@ -102,7 +114,7 @@ export const fits = (r: Row) => { const d = dataOf<'money'>(r); return !r.sealed
 export function setAside(k: Pick<Came, 'there'> | null, r: Row, me: string): { data: string; aside: Aside | null } {
   const d = dataOf<'money'>(r), ours = fiveOf(d, me), { is: _, ...there } = k ? parsed(k) : { ...ours, trades: undefined, alerts: ours.alerts?.filter((x) => x.above === undefined && x.below === undefined) } as There, five = bare(there);
   // (with other people's alerts as they are)
-  return { data: JSON.stringify(bare(withFive({ ...asThere(five, d), alerts: d.alerts }, five, me))), aside: aside(five, ours) };
+  const kept = aside(five, ours); return { data: JSON.stringify(bare(withFive({ ...asThere(five, d), alerts: d.alerts }, five, me))), aside: kept && { ...kept, title: r.title, ...d.quoted ? { quoted: d.quoted } : {} } };
 }
 /** Said on the thing itself, so that each buy can be read for as long as it's away. */
 export const asideSaid = (c: Ctx, r: Row, a: Aside): Entry[] => wrote([...a.trades.added, ...a.trades.changed]).length ? [{ ...said(c, r.owner, `Set aside ${buys([...a.trades.added, ...a.trades.changed])} of ${quoted(toItem(r, c.actor))} written here, for if you move again`, 'you', c.actor.name), item: r.id, version: r.version, why: listed([...a.trades.added, ...a.trades.changed], dataOf<'money'>(r)) }] : [];
@@ -111,10 +123,16 @@ export const gather = (had: Aside | undefined, more: Aside | null) => gathered(h
 /** What's away since they went back, thing by thing, for them to read and to keep a copy of. */
 export async function asideOf(c: Ctx): Promise<AnswerOf<'moves.aside'>['items']> {
   const all = JSON.parse(await c.env.DB.prepare(`SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND part = '${MARKETS}' AND back IS NOT NULL`).bind(c.actor.account).first<string>('aside') ?? '{}') as Asides, rows = await findAll(c.env.DB, Object.keys(all));
-  return Object.entries(all).map(([id, { trades: t, fields, there }]) => {
-    const r = rows.get(id), of = r && r.owner === c.actor.account && r.type === 'money' ? r : null, had = new Map((there.trades ?? []).map((x) => [x.id, x])), quoted = of ? dataOf<'money'>(of).quoted : undefined;
-    return { id, title: of?.title || 'Something that’s gone', ...quoted ? { quoted } : {}, added: wrote(t.added), changed: wrote(t.changed), removed: wrote(t.removed.flatMap((x) => had.get(x) ?? [])), fields: ([...KEYS] as (typeof KEYS)[number][]).filter((k): k is 'interest' | 'held' | 'since' | 'alerts' => k in fields && (k !== 'since' || !t.added.some((x) => x.id === 'start'))) };
+  return Object.entries(all).map(([id, { trades: t, fields, there, ...x }]) => {
+    const r = rows.get(id), of = r && r.owner === c.actor.account && r.type === 'money' ? r : null, had = new Map((there.trades ?? []).map((x) => [x.id, x])), quoted = (of ? dataOf<'money'>(of).quoted : undefined) ?? x.quoted;
+    return { id, title: of?.title || x.title || 'Something that’s gone', ...quoted ? { quoted } : {}, added: wrote(t.added), changed: wrote(t.changed), removed: wrote(t.removed.flatMap((x) => had.get(x) ?? [])), fields: ([...KEYS] as (typeof KEYS)[number][]).filter((k): k is 'interest' | 'held' | 'since' | 'alerts' => k in fields && (k !== 'since' || !t.added.some((x) => x.id === 'start'))) };
   }).filter((x) => x.added.length + x.changed.length + x.removed.length + x.fields.length).sort((a, b) => a.title.localeCompare(b.title));
+}
+/** The older one wouldn't have it after all, so it stays here: what was set aside of it as it went is put back on it, and leaves the list in the batch that's to follow. */
+export async function stays(c: Ctx, r: Row): Promise<D1PreparedStatement[]> {
+  const db = c.env.DB, me = c.actor.account, key = `$.aside."${r.id}"`, x = r.type !== 'money' ? null : await db.prepare(`SELECT json_extract(was, ?2) AS aside FROM homes WHERE account = ?1 AND part = '${MARKETS}'`).bind(me, key).first<string | null>('aside'); if (!x) return [];
+  const d = dataOf<'money'>(r), { now } = rejoined(JSON.parse(x) as Aside, { ...d, alerts: fiveOf(d, me).alerts }, 'here'); r.data = JSON.stringify(bare(withFive({ ...now, alerts: d.alerts }, fiveOf(now, me), me)));
+  return [db.prepare(`UPDATE homes SET was = json_remove(was, ?2) WHERE account = ?1 AND part = '${MARKETS}'`).bind(me, key)];
 }
 /** What would be set aside if they went back now, with whatever is already. */
 export async function writtenHere(db: D1Database, me: string, had: Asides = {}, made: Row[] = []): Promise<Written> {

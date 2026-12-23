@@ -18,4 +18,4 @@ export function buysAsked(p: Pick<Part, 'id' | 'note' | 'needs' | 'held'>): { no
 /** What live says of buys that are kept while they're away: nothing to be put right first, so there's nothing to press beside it. */
 export const keptFor = (note: string | undefined) => !!note && / go(?:es)? back if you move again\.$/.test(note);
 /** What going back would leave, for the sheet that asks: live's own words for it, with the numbers. */
-export const leavesSaid = (p: Pick<Part, 'id' | 'state' | 'note' | 'needs'>): string[] => p.id === 'gen1-markets' && p.state === 'moved' && !p.needs && p.note ? [p.note] : [];
+export const leavesSaid = (p: Pick<Part, 'state' | 'leaves'>): string[] => p.state === 'moved' && p.leaves ? [p.leaves] : [];

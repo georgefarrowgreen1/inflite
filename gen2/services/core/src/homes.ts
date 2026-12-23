@@ -138,7 +138,9 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
     const [a, b] = await together(db, [db.prepare('SELECT count(*) AS n FROM came WHERE account = ?1 AND source = ?2 AND settled = 0').bind(me, part), db.prepare(`SELECT count(*) AS n ${MADE}`).bind(me, type ?? '', home.at, home.back, made)]) as D1Result<{ n: number }>[], left = a!.results[0]!.n + b!.results[0]!.n;
     if (!left) {
       const all = (was.sent ?? 0) + sent, stay = (was.kept ?? 0) + kept, aside = keptSaid({ ...was.aside, ...asides });
-      await together(db, [db.prepare("UPDATE homes SET was = json_set(was, '$.told', json('true')) WHERE account = ?1 AND part = ?2").bind(me, part), ...journalled(db, [said(c, me, `${lives(part)} in the older InFlite again.${all ? ` ${count(all, 'change')} made here ${all === 1 ? 'is' : 'are'} on the way there.` : ''}${stay ? ` ${stay.toLocaleString('en-GB')} it has no place for stayed here.` : ''}${aside}`, 'you', c.actor.name)])]); c.touch(me);
+      await together(db, [db.prepare("UPDATE homes SET was = json_set(was, '$.told', json('true')) WHERE account = ?1 AND part = ?2").bind(me, part),
+        // (one the older one has that was here already, and stood as it was: joined to nothing, it's to be read in there again like anything else)
+        ...part === MARKETS ? [db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND settled = 1 AND mark IS NULL').bind(me, part)] : [], ...journalled(db, [said(c, me, `${lives(part)} in the older InFlite again.${all ? ` ${count(all, 'change')} made here ${all === 1 ? 'is' : 'are'} on the way there.` : ''}${stay ? ` ${stay.toLocaleString('en-GB')} it has no place for stayed here.` : ''}${aside}`, 'you', c.actor.name)])]); c.touch(me);
     }
     return { left, sent, kept };
   }

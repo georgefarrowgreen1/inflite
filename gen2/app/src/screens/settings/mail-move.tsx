@@ -1,4 +1,4 @@
-// Bringing their mail across from the first InFlite: how far it's got, the numbers on both sides, and whatever's theirs to
+// Bringing their mail across from the older InFlite: how far it's got, the numbers on both sides, and whatever's theirs to
 // do next. One block on the page every move shares. Its words are in ../../parts/crossing.ts.
 import type { FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -24,7 +24,9 @@ function Block({ c, m, at, main }: { c: Crossing; m?: Move; at: number; main: bo
   const waits = unread(c), every = underWay(stage, c, m, pressed) ? 3000 : stage === 'here' && !done || stage === 'returned' && !!all && all.there < all.here ? 60_000 : 0; useEffect(() => { if (!every) return; const t = setInterval(() => { if (document.visibilityState === 'visible' && online.peek()) void look(); }, every); return () => clearInterval(t); }, [every]);
   const go = async (step: Exclude<Press, 'back'>, said?: string) => { const r = await doing.run(() => confirmThen(() => call('moves.start', { params: { id: 'mail' }, body: { step } })), step); if (!r.ok) return; press(step); await look(); if (said) say(said); }, back = async () => { const r = await doing.run(() => confirmThen(() => call('moves.back', { params: { id: 'mail' } })), 'back'); if (!r.ok) return; press('back'); leave(false); await look(); };
   const of = stage === 'copying' && all && all.there > 0 ? all : null, by = busyWith(stage);
-  return <Stack gap={4}>{steps.length ? <Checklist title={words.title} detail={words.says.join(' ')} items={steps} /> : <Stack gap={2}><Text size={4} strong as="h2">{words.title}</Text>{words.says.map((s) => <Text key={s} tone="mut">{s}</Text>)}</Stack>}
+  // (before it's begun it's a block like any other, with the steps as what will happen; and once it's going they're how far it's got)
+  const offered = stage === 'offered'; return <section aria-label={words.title}><Stack gap={4}>{(offered || !steps.length) && <Stack gap={2}><Text size={4} strong as="h2">{words.title}</Text>{words.says.map((s) => <Text key={s} tone="mut">{s}</Text>)}</Stack>}
+    {steps.length > 0 && <Checklist title={offered ? 'What happens' : words.title} detail={offered ? undefined : words.says.join(' ')} items={steps} />}
     {of && <Progress label={`Copied ${of.here.toLocaleString('en-GB')} of ${of.there.toLocaleString('en-GB')}`} value={Math.min(1, of.here / of.there)} />}
     {stage === 'returning' && all && all.here > 0 && <Progress label="Taken back" value={Math.min(1, all.there / all.here)} />}
     {trouble && <Banner tone="bad">{trouble}</Banner>}
@@ -33,16 +35,16 @@ function Block({ c, m, at, main }: { c: Crossing; m?: Move; at: number; main: bo
     {stage === 'here' && <Here c={c} now={now} zone={zone} doing={doing} go={(step, said) => { void go(step, said); }} />}
     {stage === 'returned' && <>{waits.length > 0 && <div><Label>It hasn’t read these, so they’re kept here</Label><Rows>{waits.map((x, i) => <Row key={`${x.what}${i}`} wrap title={x.what} detail={x.why} />)}</Rows></div>}{c.left.map((s) => <Text key={s} tone="mut">{s}</Text>)}</>}
     {!by && <Acts stage={stage} m={m} lime={main ? 'go' : undefined} doing={doing} go={(step) => { void go(step); }} onBack={() => { doing.clear(); leave(true); }} />}
-    {!leaving && <Trouble of={doing.error} />}<NeedsConnection>Moving your mail needs a connection.</NeedsConnection>
+    {!leaving && <Trouble of={doing.error} />}
     {at > 0 && !done && <Text size={2} tone="mut">{`Looked at ${timeAt(zone, new Date(at).toISOString())}.`}</Text>}
-    {leaving && <GoBack left={c.left.length ? c.left : m?.left ?? []} doing={doing} onGo={() => { void back(); }} onClose={() => leave(false)} />}</Stack>;
+    {leaving && <GoBack left={c.left.length ? c.left : m?.left ?? []} doing={doing} onGo={() => { void back(); }} onClose={() => leave(false)} />}</Stack></section>;
 }
 /** It's going by itself, with nothing of theirs to press. */
 const busyWith = (s: Stage) => s === 'copying' || s === 'looking' || s === 'switching' || s === 'returning';
 
 function Acts({ stage, m, lime, doing, go, onBack }: { stage: Stage; m?: Move; lime?: 'go'; doing: Doing; go: (step: 'copy' | 'switch' | 'again') => void; onBack: () => void }) {
   const off = !!doing.busy || !online.value, trying = m?.state === 'moving', copy = (label: string, kind?: 'go') => <Button kind={kind} disabled={off} onClick={() => go('copy')}>{doing.busy === 'copy' ? 'Starting' : label}</Button>;
-  return <Line gap={2}>{stage === 'offered' && copy('Copy my mail', lime)}{stage === 'stopped' && copy('Try again', lime)}{/* (what it had given up on is only tried afresh when it's asked for again) */}{stage === 'differs' && !trying && <Button kind={lime} disabled={off} onClick={() => go('again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>}{stage === 'ready' && <><Button kind={lime} disabled={off} onClick={() => go('switch')}>{doing.busy === 'switch' ? 'Switching' : 'Switch to InFlite 2'}</Button>{copy('Copy again')}</>}{stage === 'returned' && copy('Copy again')}{stage === 'here' && m?.canGoBack !== false && <Button disabled={off} onClick={onBack}>Go back</Button>}</Line>;
+  return <Line gap={2}>{stage === 'offered' && copy('Copy my mail', lime)}{stage === 'stopped' && copy('Try again', lime)}{/* (what it had given up on is only tried afresh when it's asked for again) */}{stage === 'differs' && !trying && <Button kind={lime} disabled={off} onClick={() => go('again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>}{stage === 'ready' && <><Button kind={lime} disabled={off} onClick={() => go('switch')}>{doing.busy === 'switch' ? 'Switching' : 'Switch to this InFlite'}</Button>{copy('Copy again')}</>}{stage === 'returned' && copy('Copy again')}{stage === 'here' && m?.canGoBack !== false && <Button kind="plain" disabled={!!doing.busy} label="Go back to the older InFlite with your mail" onClick={onBack}>Go back to the older InFlite</Button>}</Line>;
 }
 /** Both sides, counted. Those that differ first, with what couldn't be brought and why. */
 function Numbers({ of: c }: { of: Crossing }) {
@@ -58,7 +60,7 @@ function Here({ c, now, zone, doing, go }: { c: Crossing; now: number; zone: str
     {!c.told && (slow || !titled) && <Stack gap={2}>{!titled && <Text>Your Day is still catching up.</Text>}{slow && <Line><Button disabled={off} onClick={() => go('again', 'Trying again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button></Line>}</Stack>}</>;
 }
 function GoBack({ left, doing, onGo, onClose }: { left: string[]; doing: Doing; onGo: () => void; onClose: () => void }) {
-  const [ready, set] = useState(false); return <Sheet title="Go back to the first InFlite?" onClose={onClose} footer={<><Button onClick={onClose}>Stay here</Button><Button kind="go" disabled={!ready || !!doing.busy || !online.value} onClick={onGo}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>
+  const [ready, set] = useState(false); return <Sheet title="Go back to the older InFlite?" onClose={onClose} footer={<><Button onClick={onClose}>Stay</Button><Button kind="bad" disabled={!ready || !!doing.busy || !online.value} onClick={onGo}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>
     <Steps>{['In Cloudflare, send the catch-all back to inflite-email.', 'Press Go back.']}</Steps><Text>Everything that’s come or been sent since goes there too. Half-written drafts stay here.</Text>{left.map((s) => <Text key={s} tone="mut">{s}</Text>)}
     <WholeTick label="The catch-all is back" detail="Or you never changed it" on={ready} onChange={set} /><NeedsConnection /><Trouble of={doing.error} /></Sheet>;
 }

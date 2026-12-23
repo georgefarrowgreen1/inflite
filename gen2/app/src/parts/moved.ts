@@ -29,6 +29,8 @@ const WORDS: Partial<Record<MoveId, Words>> = {
   weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
     here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
   money: MONEY,
+  mail: { name: 'your mail', title: 'Bring your mail here', says: ['Your mail at inflite.ai is still kept in the older InFlite, and shown here. Copying it changes nothing there or here.'], happens: ['Everything is counted on both sides first', NOTHING, 'You can go back'], go: 'Copy my mail',
+    here: 'Your mail lives here now', kept: ['The older InFlite keeps its copy as it was.'], back: ['Everything that’s come or been sent since goes there too. Half-written drafts stay here.', AGAIN] },
 };
 /** One that nothing's been written for yet still says what's true of them all. */
 const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });
@@ -50,6 +52,8 @@ export function inOrder(all: Move[], was?: MoveId[]): MoveId[] { const ids = (wa
 /** What there is for them to press in one, if it's anything but going back. (Mail waits for them to switch, once it's copied.) */
 export type Act = 'go' | 'again' | 'answer' | 'notify';
 export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs === 'answer') ? 'answer' : m.parts.some((p) => p.needs === 'notify') ? 'notify' : m.state === 'stuck' ? 'again' : m.state === 'offered' || m.parts.some((p) => p.needs === 'switch') ? 'go' : null; }
+/** Nothing of it would be brought until something else is put right first: that's the thing to press, and there's no starting without it. */
+export const waitsFirst = (m: Move) => m.state === 'offered' && m.parts.length > 0 && m.parts.every((p) => p.note && !keptFor(p.note));
 /** Whose button is the page's one lime one, given them as they're on the page. */
 export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
 
@@ -59,8 +63,10 @@ export function titleOf(m: Move): string {
 /** What several parts would each say, said once over them. */
 const overOf = (m: Move) => m.parts.find((p, i) => p.note && !p.needs && p.state === 'waiting' && m.parts.some((q, j) => j > i && q.state === 'waiting' && q.note === p.note))?.note;
 export const leadOf = (m: Move): string[] => { const over = overOf(m); return over ? [over] : held(m) || m.state === 'waiting' && m.parts.some((p) => p.note && p.state === 'waiting') ? [] : ['You can close this. It carries on by itself.']; };
+/** Whether any of it lives here by now: if not, there's nothing to take back, and it's only stopped. */
+export const someHere = (m: Move) => m.parts.some((p) => p.state === 'moved');
 /** Under Try again. */
-export const safeSaid = (m: Move) => m.parts.some((p) => p.state === 'moved') ? 'What’s already moved stays moved.' : 'Everything’s still in the older InFlite.';
+export const safeSaid = (m: Move) => someHere(m) ? 'What’s already moved stays moved.' : 'Everything’s still in the older InFlite.';
 export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).stays ?? [] : [], ...m.left];
 
 /* ---- part by part ---- */
@@ -82,15 +88,15 @@ export function stepsOf(m: Move): Step[] {
   });
 }
 /** Those that the older one says have gone, and what they can say to it. A person is never "it". */
-export interface Asked { id: string; note: string; keep: string; remove: string; /** under them, and once each is pressed, where it isn't about what has gone */ under?: string; said?: { keep: string; remove: string } }
-export const asksOf = (m: Move): Asked[] => m.parts.flatMap((p): Asked[] => { if (p.needs !== 'answer') return []; const b = buysAsked(p); if (b) return [{ id: p.id, ...b }]; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
+export interface Asked { id: string; /** which question, as live has it: an answer to one is never taken for an answer to the next */ about?: string; note: string; keep: string; remove: string; /** under them, and once each is pressed, where it isn't about what has gone */ under?: string; said?: { keep: string; remove: string } }
+export const asksOf = (m: Move): Asked[] => m.parts.flatMap((p): Asked[] => { if (p.needs !== 'answer') return []; const b = buysAsked(p), which = { id: p.id, ...p.about ? { about: p.about } : {} }; if (b) return [{ ...which, ...b }]; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ ...which, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
 
 /* ---- once it's here ---- */
 export function standsOf(m: Move, now: number, zone: string): { /** the day it moved, when that was one day for them all */ when?: string; rows: { id: string; title: string; detail: string }[] } {
   const w = wordsOf(m.id), days = m.parts.map((p) => p.at && dateOf(p.at, now, zone)), one = days[0] && days.every((d) => d === days[0]) ? days[0] : undefined, links = calendarsOf(m);
   return { when: one && `${w.uncounted ? 'Since' : 'Moved'} ${one}.`, rows: m.parts.flatMap((p, i) => {
     if (p.state === 'offered') return [{ id: p.id, title: p.name, detail: 'Still kept in the older InFlite.' }];
-    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} came late, and ${p.late === 1 ? 'was' : 'were'} added.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
+    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} came late, and ${p.late === 1 ? 'was' : 'were'} added.` : '', note = p.needs === 'answer' || p.needs === 'notify' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
     const said = [counted && (p.there || p.here ? `${n(p.there!)} there, ${n(p.here!)} here.` : 'There weren’t any.'), counted && !one && days[i] && `Moved ${days[i]}.`, counted && w.checked === p.id && !!p.here && 'Every one was checked.', late, note].filter(Boolean).join(' '); return said ? [{ id: p.id, title: p.name, detail: said }] : [];
   }) };
 }

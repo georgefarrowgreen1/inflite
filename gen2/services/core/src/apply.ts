@@ -7,7 +7,7 @@ import type { Ctx, Env } from './env.ts';
 import { partsHere, remember, type Came } from './homes.ts';
 import { said } from './journal.ts';
 import { brake, copyOf, held, inOneLine, late, letGoThere, noted, ours, rejoined, tied, type Arriving } from './late.ts';
-import { MARKETS, twins } from './money-moves.ts';
+import { MARKETS, stays, twins } from './money-moves.ts';
 import { keepAlerts, onlyOwn } from './own-alerts.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
@@ -78,7 +78,7 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
     const known = new Map(rows.map((r) => [`${r.source}\n${r.ref}`, r])), waits = new Map(pending.map((o) => [o.item, o])), ids = new Map([...came.flatMap((k) => things.get(k.item)?.owner === me ? [[`${k.source}\n${k.ref}`, k.item] as const] : []), ...[...known].map(([k, r]) => [k, r.id] as const)]);
     // (made at the source a moment ago, and read back before the answer to that came: it's the same one)
     const sent = pending.filter((o) => o.tries > 0), { results: unnamed } = sent.length ? await db.prepare('SELECT * FROM items WHERE ref IS NULL AND id IN (SELECT value FROM json_each(?1))').bind(list(sent.map((o) => o.item))).all<Row>() : { results: [] as Row[] };
-    const writes: Write[] = [], also: D1PreparedStatement[] = [], entries: Entry[] = [], quiet: { id: string; mark: string }[] = [], sum = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] }, plans: Found[] = [], made: Write[] = [], a: Arriving = { c, connector: b.connector, who, here, links: b.links, rows: things, fresh: [], untold: [], there: [], ...here && b.connector === MARKETS ? { twins: await twins(db, me, all.filter((f) => { const k = wasKept(f); return !k || !!things.get(k.item)?.deleted; })) } : {}, met: [], seen: [], writes, also, entries, sum };
+    const writes: Write[] = [], also: D1PreparedStatement[] = [], entries: Entry[] = [], quiet: { id: string; mark: string }[] = [], sum = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] }, plans: Found[] = [], made: Write[] = [], a: Arriving = { c, connector: b.connector, who, here, links: b.links, rows: things, fresh: [], untold: [], there: [], ...here && b.connector === MARKETS ? { twins: await twins(db, me, all.filter((f) => { const k = wasKept(f); const r = k && things.get(k.item); return !r || r.deleted !== null || r.space !== me; })) } : {}, met: [], seen: [], writes, also, entries, sum };
     const at = (f: Found) => { const t = f.updated ? Date.parse(f.updated) : NaN; return t > 946684800000 && t < now ? t : now; };
     const fresh = (f: Found, id: string, mark: string | null, links: string[]) => merged({ id, type: f.type, title: '', space: me, owner: me, source: b.connector, ref: f.ref, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark, chip: null, version: 1, seq: 0, created: at(f), updated: at(f), deleted: null, gone: null }, f, links);
     // (kept when this was disconnected, before what it was known as was: the same thing exactly is the same one)
@@ -207,8 +207,10 @@ async function refused(c: Ctx, row: Row, o: Waiting & { connector: string; did: 
   if (o.did === 'removed' && row.title === '' && row.because === null && !o.before) { await again(86400).run(); return; }
   const before = o.before ? JSON.parse(o.before) as Row : null, next: Row = o.did === 'made' || !before ? { ...row } : { ...before, space: row.space, owner: row.owner, ref: row.ref, source: row.source, mark: null, links: row.links, seq: 0 };
   if (o.did === 'made') detachQuietly(next); Object.assign(next, { version: row.version + 1, updated: now, deleted: null, gone: null }); await keepAlerts(db, c.actor.account, row, next);
+  // (investments going back to the older InFlite left what they'd bought and sold here behind. It stays, so it has them again)
+  const more = o.did === 'made' && o.connector === MARKETS ? await stays(c, next) : [];
   const say = o.did === 'made' ? `Kept ${sayMade(toItem(next, c.actor)).slice(6)} only in InFlite` : `Put back ${sayMade(toItem(next, c.actor)).slice(6)}, because ${who} wouldn’t take the change`;
-  const entry = explain(c, 'changed', row, next, say, { by: 'connector', who, title: o.did === 'made' ? 'Only in InFlite' : 'Put back', text }); await commit(db, [{ was: row, now: next, entry }], [finished]); c.touch(next.space, 'items', next.seq);
+  const entry = explain(c, 'changed', row, next, say, { by: 'connector', who, title: o.did === 'made' ? 'Only in InFlite' : 'Put back', text }); await commit(db, [{ was: row, now: next, entry }], [finished, ...more]); c.touch(next.space, 'items', next.seq);
 }
 /** It was read back as a new item before we heard it had been made: the one the person made stands, and the other goes. */
 async function twin(c: Ctx, row: Row, ref: string, out: string) {

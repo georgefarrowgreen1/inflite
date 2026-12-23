@@ -2,7 +2,7 @@
 // and put away by core. No buy is ever lost or counted twice, whatever's written on either side meanwhile, and what can't go back is kept.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Change, Found, Item, ItemOf, Pull } from '@inflite/contract'; import { Refused, TryLater } from '@inflite/contract';
 import markets, { type There } from '../../../connectors/gen1-markets.ts'; import { fake } from '../../../connectors/test/fake.ts'; import { older } from '../../../tools/older/index.mjs'; import * as money from '../../../tools/older/money.mjs';
-import { keptHere } from '../src/homes.ts'; import { taxYearOf } from '../src/views/income.ts'; import { dayAt } from '../src/views/when.ts'; import { ada, live, stage as core, type Ref } from './older.ts'; import { shared, tom } from './scene.ts';
+import { keptHere } from '../src/homes.ts'; import { taxYearOf } from '../src/views/income.ts'; import { dayAt } from '../src/views/when.ts'; import { ada, live, stage as core, type Ref } from './older.ts'; import { shared, tom } from './scene.ts'; import { merge } from '../../../packages/client/src/clash.ts';
 
 // (nothing here asks who really gives prices: to them there's nothing by any of these names)
 globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
@@ -158,4 +158,41 @@ test('taken off here after the move: the older one keeps what it has the buys of
   const s = await stage(); await s.read(); await s.move(); const was = mine(await s.got(AAPL)), n = (await s.list('money')).length; await s.drop(await s.got(AAPL)); await s.drop(await s.got(RR)); assert.deepEqual(await s.left(), { added: 0, sales: false, changed: 0, removed: 0, fields: 0, gone: 1 });
   await s.goBack(); assert.deepEqual(await s.send(), ['The older InFlite still has what you’ve bought and sold of this. If you don’t want it there, remove it there.']); assert.deepEqual((await s.there('GET', 'me')).holdings.flatMap((h: { symbol: string; qty: number }) => h.symbol === 'AAPL' ? [h.qty] : h.symbol === 'RR.L' ? ['still'] : []), [12]);
   await s.read(true); await s.same(); assert.deepEqual(await s.come(), []); const now = mine(await s.got(AAPL)); assert.deepEqual([now.id, now.data.trades, now.data.units], [was.id, was.data.trades, was.data.units]); assert.equal((await s.list('money')).length, n - 1);
+});
+test('what they hold there is never put on something others can see that’s only followed here', async () => {
+  const tomSees = async (s: Awaited<ReturnType<typeof stage>>, id: string) => { const d = ((await s.core.ok(tom, 'items.get', { params: { id } })).item as Cash).data; return [d.kind, d.units, d.each, d.cost, d.trades, d.since]; }, none = ['watch', undefined, undefined, undefined, undefined, undefined], home = async (s: Awaited<ReturnType<typeof stage>>, i: Item) => { await s.core.ok(ada, 'items.change', { params: { id: i.id }, body: { version: i.version, space: 'spc_home' } as never }); };
+  // (followed here, shared, and then bought there)
+  const s = await stage(); await shared(s.env, 'spc_home', 'Home', [[ada, 'owner'], [tom, 'edit']]); await s.read(); await s.move(); const mineToo = await s.make({ type: 'money', title: 'Tesco', data: { kind: 'watch', amount: 0, currency: 'GBP', symbol: 'TSCO.L' } }); await home(s, mineToo);
+  await s.there('PUT', 'holding', { symbol: 'TSCO.L', qty: 40, cost: 3.1 }); await s.there('POST', 'buy', { symbol: 'TSCO.L', qty: 5, price: 3, at: noon(1) }); await s.read(); await s.read(true); assert.deepEqual(await tomSees(s, mineToo.id), none);
+  const of = async (x: string) => (await s.list('money') as Cash[]).filter((i) => i.data.symbol === x).map((i) => [i.space, i.data.kind, i.data.units]).sort(); assert.deepEqual(await of('TSCO.L'), [['me', 'holding', 45], ['spc_home', 'watch', undefined]]);
+  // (one that came across as followed, shared since, and bought there)
+  const v = (await s.list('money') as Cash[]).find((i) => i.data.kind === 'watch' && i.data.symbol === 'VWRL.L')!; assert.ok(v, 'the one they follow there'); await home(s, v); await s.there('POST', 'buy', { symbol: 'VWRL.L', qty: 7, price: 110, at: noon(1) }); await s.read(); assert.deepEqual(await tomSees(s, v.id), none); assert.deepEqual(await of('VWRL.L'), [['me', 'holding', 7], ['spc_home', 'watch', undefined]]);
+  // (and the new one is known as that from now on, there and back)
+  await s.there('POST', 'buy', { symbol: 'VWRL.L', qty: 3, price: 111, at: noon(1) }); await s.read(); await s.read(true); assert.deepEqual(await of('VWRL.L'), [['me', 'holding', 10], ['spc_home', 'watch', undefined]]); await s.goBack(); await s.send(); await s.read(true); assert.deepEqual(await tomSees(s, v.id), none); assert.deepEqual(await of('VWRL.L'), [['me', 'holding', 10], ['spc_home', 'watch', undefined]]); await s.same();
+});
+test('bought here while the question waits, it’s counted whichever is right; and by the next question too', async () => {
+  for (const [round, use, comes] of [[false, 'here', 170], [false, 'there', 140], [true, 'here', 170]] as const) {
+    const s = await stage(); await s.read(); await s.move(); await s.trade(RR, () => [{ id: 'start', on: ago(400), units: 120, price: 5.12 }, bought('mine', 40, 7)]); await s.goBack(); await s.send(); await s.there('PUT', 'holding', { symbol: 'RR.L', qty: 130, cost: 5.2 }); assert.match((await s.come())[0]!, /come to 160\.$/);
+    // (as the app writes the first one: with what there was before it)
+    await s.trade(RR, () => [{ id: 'start', on: ago(300), units: 130, price: 5.2 }, bought('since', 10, 8, 1)]); if (round) { await s.goBack(); await s.send(); await s.there('PUT', 'holding', { symbol: 'RR.L', qty: 131, cost: 5.2 }); }
+    const asks = round ? await s.come() : await s.again(), id = (await s.got(RR)).id; assert.deepEqual(asks, [`${id} ${RR}: ${round ? 131 : 130} in the older InFlite, and the buys you wrote here come to 170.`]); assert.deepEqual(await s.again([id, use]), []); assert.equal((await s.got(RR)).data.units, comes, `${use}${round ? ', round again' : ''}`);
+  }
+});
+test('what stood here beside the older one’s is no longer in its way once they’ve gone back', async () => {
+  const s = await stage(); await s.read(); await s.move(); const own = await s.make({ type: 'money', title: 'Microsoft', data: { kind: 'holding', amount: 0, currency: 'GBP', symbol: 'MSFT', units: 3 } }); await s.there('PUT', 'holding', { symbol: 'MSFT', qty: 5, cost: 400 }); await s.read(); await s.goBack(); assert.deepEqual(await s.send(), []); await s.read(true);
+  assert.deepEqual((await s.list('money') as Cash[]).filter((i) => i.data.symbol === 'MSFT').map((i) => [i.source, i.data.units]).sort(), [[M, 5], ['inflite', 3]]); await assert.rejects(s.counts(), /You have Microsoft here twice/); await s.drop(await s.core.ok(ada, 'items.get', { params: { id: own.id } }).then((x) => x.item)); await s.same(); assert.deepEqual(await s.come(), []);
+});
+test('made here and not wanted there, it has its buys and its alert again, and nothing of it is set aside', async () => {
+  const s = await stage(); await s.read(); await s.move(); const trades = [bought('n1', 4, 120), bought('n2', 2, 130)]; await s.make({ type: 'money', title: 'NVIDIA', data: { kind: 'holding', amount: 0, currency: 'GBP', symbol: 'NVDA', quoted: 'USD', trades, alerts: [{ id: ada.account, above: 200 }] } });
+  await s.goBack(); assert.equal((await s.got('NVIDIA')).data.trades, undefined); await s.there('PUT', 'holding', { symbol: 'NVDA', qty: 9, cost: 100 }); assert.match((await s.send())[0]!, /^You already have this in the older InFlite/);
+  const d = (await s.got('NVIDIA')).data; assert.deepEqual([d.units, d.trades, d.alerts], [6, trades, [{ id: ada.account, above: 200 }]]); assert.deepEqual((await s.core.ok(ada, 'moves.aside', { params: { id: 'money' } })).items, []); assert.deepEqual(await s.aside(), {});
+});
+test('what was set aside keeps its name and the money it’s in, though the thing itself has gone', async () => {
+  const s = await stage(); await s.read(); await s.move(); await s.trade(AAPL, (t) => [...t, bought('mine', 2, 230)]); const { id } = await s.got(AAPL); await s.goBack(); await s.db.prepare('DELETE FROM items WHERE id = ?1').bind(id).run();
+  const [x] = (await s.core.ok(ada, 'moves.aside', { params: { id: 'money' } })).items; assert.deepEqual([x!.title, x!.quoted, x!.added.length], [AAPL, 'USD', 1]);
+});
+test('changed on a phone that was offline as it moved, it lands all the same', async () => {
+  // (as the queue there does it: told it's changed since, it asks for how it is now, and sends what still has to be)
+  const s = await stage(); await s.read(); const r = await s.got(RR), a = await s.got(AAPL), late = async (was: Cash, data: object) => { const now = await s.got(was.title), m = merge(was, { data } as never, now); assert.ok(now.version > was.version); assert.deepEqual([m.clashes, m.over], [[], []]); await s.edit(now, m.patch as Record<string, unknown>); };
+  await s.move(); await late(r, { units: 160 }); await late(a, { trades: [...a.data.trades!, bought('mine', 2, 230)] }); assert.deepEqual([(await s.got(RR)).data.units, (await s.got(AAPL)).data.units, (await s.got(AAPL)).data.trades!.length], [160, 14, 4]);
 });

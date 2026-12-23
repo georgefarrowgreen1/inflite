@@ -43,7 +43,7 @@ The older Mail was one mailbox, for the owner, so only the owner has this. It’
 
 Usual rides aren’t mail’s. Until Fitness has moved, the older InFlite goes on adding them, and they go on arriving in Day.
 
-*To go back*, move Cloudflare’s rule back first, then press “Go back”. What came straight here is handed to the older Mail, which reads it in by itself: until it has, each is still shown, once. What was sent from here goes there too, with what’s been read, archived, flagged, put off or put in the Bin, wherever nobody has changed the same message there meanwhile. Drafts changed here stay here, and it says which. Bookings, parcels and bills are the older one’s again, and so are notices: a device that signed out of the older Mail has to turn them on again there. Moving a second time brings only what’s new.
+*To go back*, move Cloudflare’s rule back first, then press “Go back to the older InFlite”. What came straight here is handed to the older Mail, which reads it in by itself: until it has, each is still shown, once. What was sent from here goes there too, with what’s been read, archived, flagged, put off or put in the Bin, wherever nobody has changed the same message there meanwhile. Drafts changed here stay here, and it says which. Bookings, parcels and bills are the older one’s again, and so are notices: a device that signed out of the older Mail has to turn them on again there. Moving a second time brings only what’s new.
 
 What doesn’t come: messages with files that a browser still holds unsent (below), and the older Mail’s reading settings.
 

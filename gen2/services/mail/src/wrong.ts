@@ -24,7 +24,7 @@ async function marked(env: Env, w: Which, back: boolean): Promise<void> {
 }
 async function wrong(c: Context<'mail.wrong', Env>): Promise<AnswerOf<'mail.wrong'>> {
   const { env, actor, mine, params: { id }, body: { ref, undo } } = c, db = env.DB, now = +c.now, back = !!undo;
-  if (!await threadOf(db, mine, id)) { if (isGen1(id) && await usesGen1(env, actor)) throw new Refused('cannot', 'That one’s still in your first InFlite Mail. Say it isn’t right there.'); throw new Refused('not_found'); }
+  if (!await threadOf(db, mine, id)) { if (isGen1(id) && await usesGen1(env, actor)) throw new Refused('cannot', 'That one’s still in the older InFlite. Say it isn’t right there.'); throw new Refused('not_found'); }
   if (await crossing(db, mine)) throw new Refused('busy', 'Your mail’s being moved. Try again in a few minutes.');
   const { results } = await db.prepare("SELECT from_address, found FROM messages WHERE account = ?1 AND thread = ?2 AND state = 'received' AND instr(found, ?3) > 0").bind(mine, id, JSON.stringify(ref)).all<{ from_address: string; found: string }>();
   const its = results.flatMap((m) => { const f = parsed<Chip[]>(m.found, []).find((x) => x.ref === ref); return f ? [{ sender: m.from_address, kind: f.kind, so: !f.wrong === back }] : []; }), first = its[0]; if (!first) throw new Refused('not_found', 'InFlite didn’t find that in this conversation.');

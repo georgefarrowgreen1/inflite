@@ -5,7 +5,7 @@
 import { SignedOut, type Actor, type Connector, type Found, type Pull, type Tally } from '@inflite/contract';
 import { hashText } from '@inflite/server';
 import { apply } from '../apply.ts';
-import { rowOf } from '../connections.ts';
+import { going, rowOf } from '../connections.ts';
 import { quietOlder, wakeOlder } from '../hush.ts';
 import { rowIn, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system } from '../types.ts';
@@ -16,7 +16,7 @@ const MIN = 60, HOUR = 3600, ROUNDS = 5, KEY = `move:${MARKETS}`, STAY = 'Your i
 /** What was written here that the older one can't be told, as core counts it. */
 interface Written { added: number; sales: boolean; changed: number; removed: number; fields: number; gone: number }
 /** What money keeps in `was`, beside what the machine does. */
-interface Money extends Was { closed?: true; keep?: true; brake?: false; /** the item they've been asked about, once it's here */ ask?: string; /** what going back set aside */ written?: Written }
+interface Money extends Was { closed?: true; keep?: true; brake?: false; /** what going back set aside */ written?: Written }
 const was = (r: Pick<MoveRow, 'was'>) => JSON.parse(r.was) as Money;
 /** What the connector's own count has beside the contract's: the prices and rates it was made with, what each is called, and everything there by ref (connectors/gen1-markets.ts). */
 type There = Tally & { quotes: Record<string, { price: number; currency: string }>; rates: Record<string, number>; names: Record<string, string>; refs: string[] };
@@ -105,9 +105,10 @@ async function switched(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
 /* ---- once it's here ---- */
 /** What was set aside is put back, and whatever only they can say is asked. (Asked of core again, `source.move` does that: services/core/src/money-moves.ts) */
 async function after(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
-  forget(h, MARKETS); if (was(r).closed) return { step: 'done', again: null }; const { body, touched } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: MARKETS, refs: [], hurt: 0, own: [], keep: false, closed: false } }); await h.spread(touched); if (body.waiting) return { again: 0 };
+  // (disconnected, or the account there has gone: what was set aside is theirs as much as ever, and only then is it done)
+  forget(h, MARKETS); const { closed } = was(r), { body, touched } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: MARKETS, refs: [], hurt: 0, own: [], keep: false, closed: false } }); await h.spread(touched); if (body.waiting) return { again: 0 };
   // (each is the item, a space, and the question)
-  const [first] = body.differ, i = first?.indexOf(' ') ?? 0; return { step: 'hush', ...first ? { needs: 'answer' as const, note: first.slice(i + 1) } : r.held ? {} : { needs: null, note: null }, was: { ask: first ? first.slice(0, i) : null, written: null }, again: 0 };
+  const [first] = body.differ, i = first?.indexOf(' ') ?? 0; return { step: closed ? 'done' : 'hush', ...first ? { needs: 'answer' as const, note: first.slice(i + 1) } : r.held || closed ? {} : { needs: null, note: null }, was: { ask: first ? first.slice(0, i) : null, written: null }, again: closed ? null : 0 };
 }
 /** Not until something here can tell them instead; and not for someone who hasn't been here yet. A question waiting for them holds none of it up. */
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
@@ -124,6 +125,22 @@ export function leaves(w: Written): string | undefined {
 const keeps = (w: Written) => { const n = w.added + w.changed; return n || w.removed || w.fields ? `${n ? `${buys(n, w.sales)} you wrote here ${n === 1 ? 'is' : 'are'}` : 'What you changed here is'} kept, and ${n === 1 || !n ? 'goes' : 'go'} back if you move again.` : undefined; };
 /** What core says would be, or is, set aside. */
 const writtenOf = (homes: { part: string; was: Record<string, unknown> }[]) => homes.find((x) => x.part === MARKETS)?.was.written as Written | undefined;
+
+/** What has changed there since the hour's reading, before any of it goes back: whatever was changed here is written over what's there, all of it at once, so the rest of it must be as it is there by now.
+ *  What has gone there is left for the next reading, which knows how sure to be of that: its place is kept in the cursor. */
+async function lastRead(h: Hands, actor: Actor): Promise<void> {
+  const { c, row, api } = await h.open(MARKETS, actor); if (!row || !going(row)) return; const got = await c.pull!({ since: row.cursor, api });
+  const r = await apply(h.env, { connector: MARKETS, actor, reads: c.reads, alive: () => h.signal.throwIfAborted(), items: got.items, careful: true, here: true }); await h.spread(r.touched);
+  const had = JSON.parse(row.cursor ?? '{}') as Place, now = JSON.parse(got.cursor ?? '{}') as Place, left = (got.gone ?? []).filter((g) => had.marks?.[g] !== undefined), of = <T>(x: Record<string, T> | undefined) => Object.fromEntries(left.flatMap((g) => x?.[g] === undefined ? [] : [[g, x[g]] as const]));
+  await at(h, JSON.stringify({ ...now, marks: { ...now.marks, ...of(had.marks) }, was: { ...now.was, ...of(had.was) } }));
+}
+/** Once it's back there, all of it is read again: something the older one has that stood beside theirs here was never brought. What it had is still known, so what has gone is still seen to. */
+async function allAgain(h: Hands): Promise<void> {
+  const row = await rowOf(h.env, h.account, MARKETS); if (!row?.cursor) return; const { marks } = JSON.parse(row.cursor) as Place, start = JSON.parse(fromTheStart(row.cursor)!) as Place;
+  await at(h, JSON.stringify({ ...start, marks: Object.fromEntries(Object.entries(marks ?? {}).map(([ref, m]) => [ref, m.replace(/^[^.]*/, '-')])) }));
+}
+interface Place { marks?: Record<string, string>; was?: Record<string, object> }
+const at = (h: Hands, cursor: string) => h.env.DB.prepare('UPDATE connections SET cursor = ?3 WHERE account = ?1 AND id = ?2').bind(h.account, MARKETS, cursor).run();
 
 const ON = { state: 'moving', note: null, needs: null } as const;
 export const money: Mover = {
@@ -144,10 +161,10 @@ export const money: Mover = {
   async back(h, actor, r) {
     if (actor.gen1gone) return { state: 'moving', step: 'send', again: 0 }; forget(h, MARKETS);
     if (r.step !== 'give') {
-      await h.halt(MARKETS); const { homes } = (await asking(h.env.CORE, actor, 'source.homes')).body;
-      if (homes.some((x) => x.part === MARKETS)) return await wakeOlder(h.env, h.d, actor, 'money') ? { step: 'give', was: { written: writtenOf(homes) ?? null }, again: 0 } : { again: MIN };
+      await h.halt(MARKETS); const homes = async () => (await asking(h.env.CORE, actor, 'source.homes')).body.homes;
+      if ((await homes()).some((x) => x.part === MARKETS)) { if (!was(r).closed) await lastRead(h, actor); const written = writtenOf(await homes()) ?? null; return await wakeOlder(h.env, h.d, actor, 'money') ? { step: 'give', was: { written }, again: 0 } : { again: MIN }; }
     } else { const { body, touched } = await asking(h.env.CORE, actor, 'source.back', { body: { connector: MARKETS, limit: 200 } }); await h.spread(touched); if (body.left) return { again: 0 }; }
-    h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null }, again: null };
+    await allAgain(h); h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null }, again: null };
   },
   /** Either what to do with those the older one says have gone; or whether their own buys are right ('keep'), or the older one's number. */
   async answer(h, actor, r, gone) {
@@ -155,9 +172,9 @@ export const money: Mover = {
     // (and then whether there's another)
     if (ask) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.move', { body: { connector: MARKETS, refs: [[ask, gone === 'keep' ? 'here' : 'there']], hurt: 0, own: [], keep: false, closed: false } }); await h.spread(touched); } return { note: null, step: 'after', was: { ask: null } };
   },
-  async before(env, account): Promise<Record<string, { note?: string; needs?: 'resume'; since?: string }>> {
+  async before(env, account): Promise<Record<string, { note?: string; needs?: 'resume'; leaves?: string }>> {
     const [con, r] = await Promise.all([rowOf(env, account, MARKETS), rowIn(env, account, 'money', MARKETS)]);
-    if (r?.state === 'moved') { if (was(r).closed) return {}; const homes = await asking(env.CORE, system(account), 'source.homes').then((x) => x.body.homes, (e) => { broke('move:before', e); return []; }), w = writtenOf(homes), since = w && leaves(w); return since ? { [MARKETS]: { since } } : {}; }
+    if (r?.state === 'moved') { if (was(r).closed) return {}; const homes = await asking(env.CORE, system(account), 'source.homes').then((x) => x.body.homes, (e) => { broke('move:before', e); return []; }), w = writtenOf(homes), left = w && leaves(w); return left ? { [MARKETS]: { leaves: left } } : {}; }
     if (con?.state === 'off' || con?.state === 'ending') return { [MARKETS]: { note: 'Disconnected, so nothing will be brought.' } }; if (con?.paused) return { [MARKETS]: { note: 'Paused. Carry on with Investments first.', needs: 'resume' } };
     const note = r?.state === 'back' && was(r).written ? keeps(was(r).written!) : undefined; return note ? { [MARKETS]: { note } } : {};
   },

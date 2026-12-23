@@ -131,7 +131,7 @@ async function write(c: Context<'mail.unsubscribe', Env>, m: Row, o: Offer): Pro
 }
 async function unsubscribe(c: Context<'mail.unsubscribe', Env>): Promise<AnswerOf<'mail.unsubscribe'>> {
   const { env, mine, params: { id }, body: b } = c, m = await messageOf(env.DB, mine, b.message);
-  if (!m || m.thread !== id || m.state !== 'received') throw gen1.isGen1(id) && await usesGen1(env, c.actor) ? new Refused('cannot', 'That one’s still in your first InFlite Mail, so InFlite can’t ask them to stop from here yet.') : new Refused('not_found');
+  if (!m || m.thread !== id || m.state !== 'received') throw gen1.isGen1(id) && await usesGen1(env, c.actor) ? new Refused('cannot', 'That one’s still in the older InFlite, so InFlite can’t ask them to stop from here yet.') : new Refused('not_found');
   const o = await offerOf(env, mine, m); if (!o) throw new Refused('cannot', 'This message doesn’t give a way to unsubscribe that InFlite can use.');
   // (everything about where it goes and what it says is worked out again here, never taken from what was asked)
   if (o.way.way !== 'page' && ['can', 'failed'].includes(o.stop.state)) await (o.way.way === 'mail' ? write : press)(c, m, o);

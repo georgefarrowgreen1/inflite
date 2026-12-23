@@ -148,7 +148,7 @@ test('switched: what came in between is here too, every conversation is the same
   await come1('maya@lane.example', 'hello@inflite.ai', letter('Maya <maya@lane.example>', 'One before the switch', 'Just in time.')); was = await until('it’s in the older one', async () => { const l = await shown(); return count(l, 'One before the switch') === 1 && l; });
   // (once found, and then let go of there, so that neither of the two gives it now. It's over, so it's theirs)
   await there.db.prepare("DELETE FROM spots WHERE id = 'table-practice'").run(); await thereToHere();
-  await press('Switch to InFlite 2'); await state('on'); await until('Day has been told', async () => (await how()).told); await says('New mail still arrives at the first InFlite');
+  await press('Switch to this InFlite'); await state('on'); await until('Day has been told', async () => (await how()).told); await says('New mail still arrives at the older InFlite');
   now = await shown(); alike(now, was, 'once it’s switched'); assert.ok(Object.keys(now).length > 45);
   const l = await caughtUp(), at = new Set(l.map((x) => `${x.day} ${x.at}`)); once(l, 'once it’s switched'); for (const x of before1) assert.ok(at.has(`${x.day} ${x.at}`), `${JSON.stringify(x)} has gone from Day: ${named(l).join(' | ')}`);
   assert.equal(l.find((x) => x.title === 'Table at The Long Room')?.source, 'inflite', 'what neither gives now is theirs'); assert.ok(l.filter((x) => x.source === 'mail').length > 5);
@@ -186,11 +186,11 @@ test('with mail moved and Fitness not, the older one still adds a usual ride, an
   await today1('act/undo', 'POST', { id: act.id }); await today1('rules', 'PUT', { rule: 'addRide', level: 'quiet' });
 });
 test('gone back: the older Mail reads in what came and went here, once each, and everything else is as it was', { skip, timeout: 420_000 }, async () => {
-  await passkey(); await settings(); await press('Go back'); const sheet = d.page.getByRole('dialog'); await sheet.getByText('The catch-all is back').click(); await sheet.getByRole('button', { name: 'Go back', exact: true }).click(); await state('back'); await until('the older one’s notices are back', async () => await notices() === true);
+  await passkey(); await settings(); await press('Go back to the older InFlite with your mail'); const sheet = d.page.getByRole('dialog'); await sheet.getByText('The catch-all is back').click(); await sheet.getByRole('button', { name: 'Go back', exact: true }).click(); await state('back'); await until('the older one’s notices are back', async () => await notices() === true);
   await hereToThere(); assert.ok((await keys(there.files)).some((o) => o.key.startsWith('pending/')), 'left where it keeps what it hasn’t read'); for (let i = 0; i < 4 && (await keys(there.files)).some((o) => o.key.startsWith('pending/')); i++) await clock1(); assert.ok(!(await keys(there.files)).some((o) => o.key.startsWith('pending/')), 'and all of it read');
   await thereToHere(); await minute(2); const c = await how(); assert.deepEqual([c.state, c.stuck, c.waiting], ['back', [], 0], JSON.stringify(c)); const l = await shown(); for (const subject of ['By the old way', 'Straight here', 'Sent from here', 'One before the switch']) assert.equal(count(l, subject), 1, subject);
   alike(l, was, 'once it’s back', ['By the old way', 'Straight here', 'Sent from here', 'Tiles for the loft']); stands(l, 'once it’s back'); const t = await mail1('/threads/search', { q: 'Straight here', limit: 5 }) as { threads: { subject: string }[] }; assert.equal(t.threads.filter((x) => x.subject === 'Straight here').length, 1);
-  await says('The first InFlite has your mail again'); const back = await until('Day is the older one’s again', async () => { const l = await days(); return l.some((x) => x.source === 'gen1-day') && !l.some((x) => x.source === 'mail') && l; }); once(back, 'once it’s back');
+  await says('The older InFlite has your mail again'); const back = await until('Day is the older one’s again', async () => { const l = await days(); return l.some((x) => x.source === 'gen1-day') && !l.some((x) => x.source === 'mail') && l; }); once(back, 'once it’s back');
 });
 test('moved again: nothing is there twice, and Day still has each thing once', { skip, timeout: 420_000 }, async () => {
   const then = await shown(); await passkey(); await step('copy'); const c = await state('copied'); assert.deepEqual([c.same, c.stuck], [true, []], JSON.stringify(c)); await step('switch'); await state('on'); await until('Day has been told', async () => (await how()).told);

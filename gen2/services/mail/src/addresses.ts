@@ -46,9 +46,9 @@ async function addresses({ env, mine, actor }: Asker): Promise<AnswerOf<'mail.ad
 /** The domain that's all theirs. Refused for anyone else, without saying that there is one. */
 async function homeOf({ env, mine, actor }: Asker): Promise<string> {
   const domain = await env.DB.prepare('SELECT domain FROM domains WHERE account = ?1').bind(mine).first<string>('domain'); if (!domain) throw new Refused('cannot', `Only someone with a domain of their own can do that. Your InFlite address is at ${domainOf(env)}.`);
-  if (await usesGen1(env, actor)) throw new Refused('cannot', `Mail at ${domain} is still kept by your first InFlite Mail. Move your mail across first, or change it there.`); return domain;
+  if (await usesGen1(env, actor)) throw new Refused('cannot', `Mail at ${domain} is still kept in the older InFlite. Move your mail across first, or change it there.`); return domain;
 }
-const still = () => new Refused('cannot', 'That one’s still kept by your first InFlite Mail. Move your mail across first, or change it there.', { field: 'address' });
+const still = () => new Refused('cannot', 'That one’s still kept in the older InFlite. Move your mail across first, or change it there.', { field: 'address' });
 const stranger = () => new Refused('not_found', 'That isn’t one of your addresses.', { field: 'address' });
 /** A signature as it's kept: its own lines, with nothing after the last or before the first. One that's only space is none. */
 const signed = (s: string) => s.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]+/g, '').replace(/^(?:[^\S\n]*\n)+/, '').trimEnd();

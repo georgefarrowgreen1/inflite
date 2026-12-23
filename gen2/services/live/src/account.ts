@@ -120,7 +120,7 @@ export class Account {
   }
   move(actor: Actor, area: MoveId, asked: moving.Asked) { return moving.start(this.hands(), actor, area, asked); }
   moveAll() { return moving.moveAll(this.hands()); }
-  answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove') { return moving.answer(this.hands(), actor, area, part, gone); }
+  answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove', about?: string) { return moving.answer(this.hands(), actor, area, part, gone, about); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
   stir(area: MoveId) { return moving.anew(this.hands(), area, true); }
   /** The morning summary, brought here or given back: one press after another. */

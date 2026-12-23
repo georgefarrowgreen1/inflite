@@ -1,4 +1,4 @@
-// Bringing mail across from the first InFlite, in words: where it's got to, what's to be done next and who by. Pure. The
+// Bringing mail across from the older InFlite, in words: where it's got to, what's to be done next and who by. Pure. The
 // mail itself says how it stands (`mail.crossing`), and the machine every move uses says what's been asked for (`moves.list`).
 import type { AnswerOf } from '@inflite/contract';
 import type { Step } from '@inflite/ui';
@@ -33,28 +33,28 @@ const day = (at: string, zone: string, now: number) => dateName(dayAt(zone, at),
 export function sinceSaid(at: string, zone: string, now: number): string { const d = dayAt(zone, at), days = daysFrom(d, dayAt(zone, now)); return days > 6 ? day(at, zone, now) : `${timeAt(zone, at)} ${days < 1 ? 'today' : days === 1 ? 'yesterday' : `on ${weekdayName(d)}`}`; }
 /** How long it is since any came by the old way: that's how to know the rule in Cloudflare is right. */
 export function oldSaid(c: Pick<Crossing, 'old'>, zone: string, now: number): string { if (!c.old) return 'Nothing has come by the old way since the switch.'; const days = daysFrom(dayAt(zone, c.old), dayAt(zone, now)); return days < 1 ? `One came by the old way at ${timeAt(zone, c.old)}, and InFlite fetched it.` : `Nothing has come by the old way for ${count(days, 'day')}.`; }
-export const loudSaid = (loud: number) => `The older Mail still notifies ${count(loud, 'device')}`;
+export const loudSaid = (loud: number) => `The older InFlite still notifies ${count(loud, 'device')}`;
 
 /** What's said first, and under it. */
 export function wordsOf(s: Stage, c: Crossing, zone: string, now: number): { title: string; says: string[] } {
   const all = c.counts[0];
   switch (s) {
-    case 'offered': return { title: 'Bring your mail here', says: ['Your mail at inflite.ai is still kept by the first InFlite, and shown here. Copying it changes nothing there or here.'] };
+    case 'offered': return { title: 'Bring your mail here', says: ['Your mail at inflite.ai is still kept in the older InFlite, and shown here. Copying it changes nothing there or here.'] };
     case 'copying': return { title: 'Copying your mail', says: ['You can close this page. It carries on by itself.'] };
     case 'stopped': return { title: 'Copying has stopped', says: ['Nothing has changed there or here.'] };
     case 'looking': return { title: 'Looking at both sides again', says: ['It takes a moment.'] };
-    case 'ready': return { title: 'Everything matches', says: ['Switch when you’re ready: InFlite 2 will show its own copy.'] };
+    case 'ready': return { title: 'Everything matches', says: ['Switch when you’re ready: this InFlite will show its own copy.'] };
     case 'differs': return { title: 'These don’t match yet', says: ['So it can’t be switched. Nothing has changed there or here.', ...c.waiting ? ['InFlite is trying again by itself.'] : []] };
     case 'switching': return { title: 'Switching', says: ['It takes a moment.'] };
-    case 'here': return finished(c) ? { title: `Moved on ${day(c.switched ?? c.direct!, zone, now)}`, says: ['The first InFlite keeps its copy as it was.'] } : !c.direct ? { title: 'New mail still arrives at the first InFlite', says: [c.old ? 'InFlite 2 has your mail, and fetches what comes there, a minute or so later.' : 'InFlite 2 has your mail, and fetches what comes there, a minute or so later. Nothing has come either way since the switch.'] }
+    case 'here': return finished(c) ? { title: `Moved on ${day(c.switched ?? c.direct!, zone, now)}`, says: ['The older InFlite keeps its copy as it was.'] } : !c.direct ? { title: 'New mail still arrives at the older InFlite', says: [c.old ? 'This InFlite has your mail, and fetches what comes there, a minute or so later.' : 'This InFlite has your mail, and fetches what comes there, a minute or so later. Nothing has come either way since the switch.'] }
       : c.loud ? { title: loudSaid(c.loud), says: ['Your mail is here, and comes straight here.'] } : { title: 'Your Day is still catching up', says: ['Your mail is here, and comes straight here.'] };
-    case 'returning': return { title: 'Going back to the first InFlite', says: [`Taking what’s new back to the first InFlite${all?.here ? `: ${n(all.there)} of ${n(all.here)}` : ''}.`, 'You can close this page. It carries on by itself.'] };
-    case 'returned': return { title: 'The first InFlite has your mail again', says: all?.here ? [!all.there ? 'It hasn’t read in what came since yet.' : `It has ${all.there < all.here ? `${n(all.there)} of the ${n(all.here)}` : all.here === 1 ? 'the one' : `all ${n(all.here)}`} that came or went since.`] : [] };
+    case 'returning': return { title: 'Going back to the older InFlite', says: [`Taking what’s new back to the older InFlite${all?.here ? `: ${n(all.there)} of ${n(all.here)}` : ''}.`, 'You can close this page. It carries on by itself.'] };
+    case 'returned': return { title: 'The older InFlite has your mail again', says: all?.here ? [!all.there ? 'It hasn’t read in what came since yet.' : `It has ${all.there < all.here ? `${n(all.there)} of the ${n(all.here)}` : all.here === 1 ? 'the one' : `all ${n(all.here)}`} that came or went since.`] : [] };
   }
 }
 /** The same in a word or two, for a row in Settings. */
 export function crossingShort(c: Crossing, m: Move | undefined, zone: string, now: number): string {
-  const s = stageOf(c, m); return s === 'here' ? c.direct && !c.loud && !c.told ? 'Your Day is still catching up' : wordsOf(s, c, zone, now).title : { offered: 'Ready to move', copying: 'Copying your mail', stopped: 'Needs a look', looking: 'Copying your mail', ready: 'Ready to switch', differs: 'Needs a look', switching: 'Switching', returning: 'Going back', returned: 'Kept by the first InFlite' }[s];
+  const s = stageOf(c, m); return s === 'here' ? c.direct && !c.loud && !c.told ? 'Your Day is still catching up' : wordsOf(s, c, zone, now).title : { offered: 'Ready to move', copying: 'Copying your mail', stopped: 'Needs a look', looking: 'Copying your mail', ready: 'Ready to switch', differs: 'Needs a look', switching: 'Switching', returning: 'Going back', returned: 'Kept in the older InFlite' }[s];
 }
 
 /** All there is to do, and how each part of it stands. None once it's finished with, or on its way back. */
@@ -64,7 +64,7 @@ export function stepsOf(s: Stage, c: Crossing, m?: Move): Step[] {
   return [
     { id: 'copy', title: 'Copy it here', state: state(0, s === 'offered' ? undefined : s === 'stopped' ? 'stuck' : 'now') },
     { id: 'match', title: 'Count both sides, and compare them', state: state(1, s === 'differs' && m?.state !== 'moving' ? 'stuck' : 'now') },
-    { id: 'switch', title: 'Switch to InFlite 2', state: state(2, s === 'ready' ? undefined : 'now') },
+    { id: 'switch', title: 'Switch to this InFlite', state: state(2, s === 'ready' ? undefined : 'now') },
     { id: 'rule', title: 'Have new mail come straight here', state: s === 'here' ? c.direct ? 'done' : 'stuck' : undefined },
     { id: 'quiet', title: 'Be told once, not twice', state: s === 'here' ? c.loud ? 'stuck' : 'done' : undefined },
     { id: 'day', title: 'Bring your Day into line', state: s === 'here' ? c.told ? 'done' : 'now' : undefined }];

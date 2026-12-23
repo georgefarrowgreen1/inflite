@@ -105,3 +105,13 @@ test('investments have words of their own: a question about two numbers, what’
   const [kept] = w.firstOf(money('offered', { note: '2 buys you wrote here are kept, and go back if you move again.' })); assert.deepEqual([kept!.detail, kept!.act, kept!.href], ['2 buys you wrote here are kept, and go back if you move again.', undefined, undefined], 'there’s nothing to put right first'); assert.equal(w.firstOf(money('offered', { note: 'Disconnected.' }))[0]!.act, 'Connect it first');
   const mail = (state: w.Move['state'], x: Bit = {}) => move('mail', state, [part('mail', 'Mail', { state, ...x })]); assert.deepEqual([mail('offered'), mail('waiting', { needs: 'switch' }), mail('stuck'), mail('moved', { needs: 'rule' }), mail('moved', { needs: 'notify' })].map(w.actOf), ['go', 'go', 'again', null, 'notify']); assert.equal(w.mainOf([mail('moved', { needs: 'rule' }), money('offered')]), 'money', 'mail that has moved has no button of its own to be the lime one');
 });
+test('what’s said where it’s asked isn’t said again in the list, nor what going back would leave', () => {
+  const note = 'The older InFlite goes on telling you about prices until notifications are on here.', m = move('money', 'moved', [part('gen1-markets', 'Investments', done(8, { needs: 'notify', note, leaves: '1 buy was added here. It won’t be in the older InFlite, and is kept for if you move again.' }))]); assert.deepEqual(w.standsOf(m, now, L).rows.map((r) => r.detail), ['8 there, 8 here.']);
+});
+test('each question goes back with its answer, by what it’s about', () => {
+  const [a] = w.asksOf(move('money', 'moved', [part('gen1-markets', 'Investments', { state: 'moved', needs: 'answer', about: 'itm_1', note: 'Rolls-Royce: 130 in the older InFlite, and the buys you wrote here come to 160.' })])); assert.equal(a!.about, 'itm_1'); assert.equal(w.asksOf(diary('moved', done(13, { held: 2, needs: 'answer', about: 'gone' })))[0]!.about, 'gone');
+});
+test('with nothing that could be brought, what’s to be put right is the thing to press; and with nothing here yet, there’s nothing to take back', () => {
+  const off = 'Disconnected, so nothing will be brought.', all = [{ note: off }, { note: off }, { note: off }, { note: off }]; assert.equal(w.waitsFirst(diary('offered', ...all)), true); assert.equal(w.waitsFirst(diary('offered', { note: off })), false, 'the rest of it can come'); assert.equal(w.waitsFirst(diary('offered')), false); assert.equal(w.waitsFirst(move('money', 'offered', [part('gen1-markets', 'Investments', { note: '2 buys you wrote here are kept, and go back if you move again.' })])), false);
+  assert.deepEqual([diary('stuck'), diary('stuck', done(13)), diary('moved', done(13))].map(w.someHere), [false, true, true]);
+});

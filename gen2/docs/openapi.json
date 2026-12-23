@@ -18542,6 +18542,14 @@
                   "rule",
                   "quiet"
                  ]
+                },
+                "about": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "leaves": {
+                 "type": "string",
+                 "maxLength": 600
                 }
                },
                "required": [
@@ -18763,6 +18771,14 @@
                  "rule",
                  "quiet"
                 ]
+               },
+               "about": {
+                "type": "string",
+                "maxLength": 80
+               },
+               "leaves": {
+                "type": "string",
+                "maxLength": 600
                }
               },
               "required": [
@@ -18950,6 +18966,14 @@
                  "rule",
                  "quiet"
                 ]
+               },
+               "about": {
+                "type": "string",
+                "maxLength": 80
+               },
+               "leaves": {
+                "type": "string",
+                "maxLength": 600
                }
               },
               "required": [
@@ -19054,6 +19078,10 @@
            "keep",
            "remove"
           ]
+         },
+         "about": {
+          "type": "string",
+          "maxLength": 80
          }
         },
         "required": [
@@ -19172,6 +19200,14 @@
                  "rule",
                  "quiet"
                 ]
+               },
+               "about": {
+                "type": "string",
+                "maxLength": 80
+               },
+               "leaves": {
+                "type": "string",
+                "maxLength": 600
                }
               },
               "required": [

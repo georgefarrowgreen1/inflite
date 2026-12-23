@@ -170,7 +170,7 @@ For more than a few people, use a domain of InFlite’s own instead, with one ru
 3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
 4. **Release again with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
 5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
-6. **Switch.** Choose a day when you can do step 7 as well. Press “Switch to InFlite 2”. Then look through your mail in both: each conversation, a draft, the Bin, something with a file.
+6. **Switch.** Choose a day when you can do step 7 as well. Press “Switch to this InFlite”. Then look through your mail in both: each conversation, a draft, the Bin, something with a file.
 7. **Move the rule**, the same day. In Cloudflare, for `inflite.ai`: Email, Email Routing, Routing rules. By Catch-all address, press Edit, choose Send to a Worker, then `inflite2-mail`, and save. Nothing’s lost while it waits: what arrives the old way is brought here within a minute or two. InFlite reminds you each week until it’s done.
 8. **Try it from outside.**
    - Send yourself a message at `inflite.ai` from an account somewhere else. The page then says that mail comes straight here.
@@ -185,7 +185,7 @@ For more than a few people, use a domain of InFlite’s own instead, with one ru
 | 3 | Nothing. |
 | 4 or 5 | Take `mail:owner` out of `MOVES` and release, or leave it. The older Mail was only read. |
 | 6 | Press “Go back” in the same place. |
-| 7, 8 or 9 | **The rule first:** send the catch-all back to `inflite-email`. Then press “Go back”. The other way round, what arrives in between still comes here first, and reaches the older Mail some minutes later. |
+| 7, 8 or 9 | **The rule first:** send the catch-all back to `inflite-email`. Then press “Go back to the older InFlite”. The other way round, what arrives in between still comes here first, and reaches the older Mail some minutes later. |
 
 What came and what was sent since the switch goes back too. The older Mail reads in what came by itself, 25 messages every five minutes. Half-written drafts stay here. Turn its notifications on again on each device you signed out. If a message is still being sent it says so, and to try again in a minute. You can move again whenever you like, and nothing’s there twice.
 

@@ -27,7 +27,7 @@ import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type 
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
 type Missing = AnswerOf<'mail.list'>['missing'][number];
 /** Gen 1's Mail not answering, for whatever reason, never keeps what's here from being shown. */
-const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your first InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
+const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'The older InFlite', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
 
 /* ---- the list: this mailbox and, for the owner, Gen 1's beside it ---- */
 type At = [number, string];
@@ -79,7 +79,7 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
   if (!t) {
     // (while it changes over it's in neither place for a moment: what's asked for then would be lost, or not be found)
     if (gen1.isGen1(id) && (await crossedOf(db, c.mine))?.state === 'switching') throw moving();
-    if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
+    if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in the older InFlite, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
   }
   const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
   // (one of your own that's been answered by nobody was never in the inbox, and goes back to where it was)

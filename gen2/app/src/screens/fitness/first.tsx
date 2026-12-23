@@ -9,8 +9,8 @@ type Said = { t: 'hello' | 'on' | 'shut' } | { t: 'off'; why: 'unlinked' | 'down
 type Off = Extract<Said, { t: 'off' }>['why'];
 const dark = () => document.documentElement.dataset.theme === 'dark' || document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches;
 const WHY: Record<Off, (what: string) => [string, string]> = {
-  unlinked: (what) => [`${what} isn’t linked yet`, 'It’s part of the InFlite you had before. Sign in with that account once, and everything you have there opens here. Your week, routes and progress don’t need it.'],
-  down: (what) => [`${what} can’t be reached`, 'The InFlite you had before isn’t answering. Your week, routes and progress are still here. Try again in a minute.'],
+  unlinked: (what) => [`${what} isn’t linked yet`, 'It’s part of the older InFlite. Sign in with that account once, and everything you have there opens here. Your week, routes and progress don’t need it.'],
+  down: (what) => [`${what} can’t be reached`, 'The older InFlite isn’t answering. Your week, routes and progress are still here. Try again in a minute.'],
   broke: (what) => [`${what} didn’t open`, 'Part of it couldn’t be loaded. Try again, and if it keeps happening, your week, routes and progress are still here.'],
 };
 export function First({ rest, sections }: { rest: string; sections: MenuItem[] }) {
