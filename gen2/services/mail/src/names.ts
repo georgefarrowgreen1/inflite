@@ -1,6 +1,6 @@
 // InFlite addresses: who can choose one and when, and which names are nobody's to have.
 import { hashText } from '@inflite/server';
-import { domainOf, lower, type Env } from './env.ts';
+import { domainOf, lower, parsed, type Env } from './env.ts';
 
 // Nobody's to have: they'd be taken for InFlite itself, or mail servers and certificate makers write to them.
 export const RESERVED = new Set('abuse account accounts admin administrator alert alerts all anonymous api billing bounce bounces calendar contact daemon dmarc everyone feedback ftp george guest hello help helpdesk hostmaster info inflite inflitesupport it legal localhost mail mailer mailerdaemon marketing me nobody noc noreply donotreply notification notifications office official owner payments postmaster press privacy recovery reply root sales security service settings signin sso ssladmin ssladministrator sslwebmaster staff status support sysadmin system team test trust undisclosedrecipients unsubscribe usenet user uucp verify verification webmaster welcome www'.split(' '));
@@ -31,6 +31,12 @@ export async function taken(env: Env, plain: string, account: string): Promise<b
   if (!shared(env)) return false; const at = `${plain}@${plainOf(domain)}`, owner = await db.prepare(`SELECT d.account, EXISTS (SELECT 1 FROM met WHERE plain = ?2) OR EXISTS (SELECT 1 FROM home_addresses WHERE domain = ?1 AND ${flat('address')} = ?3) OR EXISTS (SELECT 1 FROM manners WHERE account = d.account AND ${flat('address')} = ?3) AS theirs FROM domains d WHERE d.domain = ?1`).bind(domain, plain, at).first<{ account: string; theirs: number }>();
   // (whoever wrote to it meant the owner, and more may come)
   return !owner || !!owner.theirs || !!await db.prepare(`SELECT 1 FROM messages WHERE account = ?1 AND (${flat('came')} = ?2 OR ${flat('from_address')} = ?2 OR instr(${flat('also')}, '"' || ?2 || '"') > 0 OR instr(${flat('people')}, ' ' || ?2 || ' ') > 0 OR instr(${flat('people')}, ' ' || ?3 || '+') > 0) LIMIT 1`).bind(owner.account, at, plain).first();
+}
+/** Keeps the names the owner had mail at, or used, as the mail that says so goes for good (called before its rows are deleted). */
+export async function remembered(env: Env, account: string, going: { came: string | null; also: string | null; from_address: string; people: string }[]): Promise<D1PreparedStatement[]> {
+  const db = env.DB, domain = domainOf(env); if (!await db.prepare('SELECT 1 FROM domains WHERE account = ?1 AND domain = ?2').bind(account, domain).first()) return [];
+  const names = new Set(going.flatMap((m) => [m.came ?? '', ...parsed<string[]>(m.also, []), m.from_address, ...m.people.split(' ')]).filter((a) => lower(a).endsWith(`@${domain}`)).map((a) => plainOf(a.slice(0, a.lastIndexOf('@')))));
+  return names.size ? [db.prepare('INSERT INTO met (plain) SELECT value FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING').bind(JSON.stringify([...names]))] : [];
 }
 /** Names someone may like, from their own: `first` is one they chose before. Not yet looked up. */
 export function ideas(name: string, first?: string | null): string[] {

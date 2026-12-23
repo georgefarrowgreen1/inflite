@@ -2,7 +2,7 @@
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
 import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
-import { hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
+import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, type Applied } from './apply.ts';
 import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
@@ -317,7 +317,7 @@ export class Account {
     const same = !going(had) || c.many || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
     if (!same) await this.clearAway(c, false);
-    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
+    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
       ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)

@@ -72,6 +72,6 @@ async function give(c: Context<'mail.give', Env>): Promise<Given> {
 /** Addresses can be chosen from now on, so whoever was given Mail before then is told. */
 export async function opened(env: Env): Promise<void> {
   if (await waits(env)) return; const { results } = await env.DB.prepare(`SELECT account FROM allowed WHERE mail = 1 AND by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM addresses a WHERE a.account = allowed.account AND ${worksAt('?1', 'a.address')})`).bind(domainOf(env)).all<{ account: string }>();
-  for (const { account } of results) await env.FOUND.send({ do: 'found', account, items: [], tell: [{ account, title: 'You can choose your address now', body: `It’s one at ${domainOf(env)}, in Mail.`, url: '/mail', tag: TAG, kind: 'account' }], touched: [{ space: account, kind: 'mail' }] });
+  for (const { account } of results) try { await env.FOUND.send({ do: 'found', account, items: [], tell: [{ account, title: 'You can choose your address now', body: `It’s one at ${domainOf(env)}, in Mail.`, url: '/mail', tag: TAG, kind: 'account' }], touched: [{ space: account, kind: 'mail' }] }); } catch (e) { broke('opened', e); }
 }
 export const allowedViews: Pick<Handlers<'mail', Env>, 'mail.access' | 'mail.give' | 'mail.given'> = { 'mail.access': async (c) => ({ on: await mayUse(c.env, c.actor, +c.now) }), 'mail.give': give, 'mail.given': given };

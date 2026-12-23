@@ -236,9 +236,9 @@ export async function changed(env: Env, account: string, zone: string, now: numb
 }
 /** Whether their mailbox is on its way here, or back. Until Day has been brought into line (./old), telling it anything would have it all there twice. */
 export async function crossing(db: D1Database, account: string): Promise<boolean> { const c = await crossedOf(db, account); return !!c && (c.state === 'going back' || ((c.state === 'switching' || c.state === 'on') && !c.told)); }
-/** Tells core what's changed, if anything has. */
-export async function publish(env: Env, account: string, now: number, turn?: Turn): Promise<void> {
-  if (await crossing(env.DB, account) || !await hasMail(env, account)) return;
+/** Tells core what's changed, if anything has. `off`: though they haven't got Mail any more, since a mailbox of theirs has just gone. */
+export async function publish(env: Env, account: string, now: number, turn?: Turn, off = false): Promise<void> {
+  if (await crossing(env.DB, account) || !off && !await hasMail(env, account)) return;
   const zone = (await env.DB.prepare('SELECT zone FROM accounts WHERE account = ?1').bind(account).first<string>('zone')) ?? 'Europe/London', { jobs, done } = await changed(env, account, okZone(zone) ? zone : 'Europe/London', now, turn);
   // (cut short, and then put back as it was, some of it may have been told all the same: so it's as if none of that had been, and it's told again)
   if (turn) await env.DB.prepare("UPDATE told SET hash = '' WHERE account = ?1 AND ref IN (SELECT value FROM json_each(?2))").bind(account, JSON.stringify(jobs.flatMap((j) => [...j.items.map((i) => i.ref), ...j.gone ?? []]))).run();

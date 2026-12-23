@@ -34,3 +34,11 @@ test('what was queued before it was turned off is dropped, but for word of their
 test('a mail from before there was such a question lets everyone on as they were; one that’s down is asked again', async () => {
   const { w, may, connect, looks, code } = await ready(); may.on = new Refused('not_found'); assert.ok((await connect()).ok); await w.pass(1000); assert.ok(looks() > 0); const n = looks(); may.on = new Refused('source_down'); await w.pass(2 * HOUR); assert.equal(looks(), n); assert.notEqual(code(await w.t.call(w.ada, 'connections.start', { params: { id: 'post' }, body: {} })), undefined); assert.ok((await w.t.ok(w.ada, 'connections.list')).connections.some((c) => c.id === 'cloud')); may.on = true; await w.pass(8 * HOUR); assert.ok(looks() > n);
 });
+test('the owner’s own mailbox is connected as the owner’s, so that mail knows without having been asked before', async () => {
+  const who: unknown[] = [], w = await world({ mail: { 'mail.box': (c) => { who.push(c.actor!.role); return { ok: true }; } } }); assert.ok((await w.t.call({ ...w.ada, role: 'owner' }, 'connections.start', BOX)).ok); assert.deepEqual(who, ['owner']);
+});
+test('mail not answering loses a webhook nothing: what changed and what came are both told when it does', async () => {
+  const { w, may } = await ready(); let seq = 1; w.core['sync.pull'] = (c) => { const at = Number(/me:(\d+)/.exec((c.query as unknown as { since: string }).since)?.[1] ?? 0); return { spaces: at < seq ? [{ space: 'me', seq, items: [], gone: at ? ['itm_1'] : [] }] : [], more: false }; };
+  await w.t.ok(w.ada, 'hooks.make', { body: { url: 'https://hooks.example/in', events: ['item.removed', 'mail.received'] } }); await w.pass(1000); seq = 2; may.on = new Refused('source_down'); await w.env.JOBS.send({ do: 'hooks', account: 'acc_ada', received: ['thr_1'] }); await w.pass(1000); may.on = true; await w.pass(HOUR);
+  assert.deepEqual(w.out.flatMap((o) => (JSON.parse(o.init.body as string) as { events: { event: string }[] }).events.map((e) => e.event)).sort(), ['item.removed', 'mail.received']);
+});

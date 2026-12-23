@@ -5,7 +5,7 @@ import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { addressViews, ownOf } from './addresses.ts';
 import { changeThere, countOf, empty, erase, looked, said, wasIn } from './bin.ts';
-import { NOT_YOURS, allowedViews, asked, hasMail, toldTo } from './allowed.ts';
+import { NOT_YOURS, allowedViews, asked, hasMail, mayUse, toldTo } from './allowed.ts';
 import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
@@ -163,10 +163,10 @@ export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
   'mail.box': async (c) => {
     // (one connected from now on is kept in step from the start, since its page says so first. One that was here before is asked about)
     // (one that's here can still be signed out, or disconnected. No other can begin)
-    if (!await hasMail(c.env, c.mine) && !await c.env.DB.prepare('SELECT 1 FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, c.params.id).first()) throw new Refused('not_allowed', NOT_YOURS);
+    if (!await mayUse(c.env, c.actor, +c.now) && !await c.env.DB.prepare('SELECT 1 FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, c.params.id).first()) throw new Refused('not_allowed', NOT_YOURS);
     const db = c.env.DB, address = lower(c.body.address); await db.batch([...replaced(db, c.mine, c.params.id, address), db.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at, marks, mirror) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, coalesce(?8, 0), coalesce(?8, 0)) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host), marks = coalesce(?8, marks)").bind(c.mine, c.params.id, address, c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now, c.body.marks === undefined ? null : Number(c.body.marks))]);
     c.touch(c.mine, 'mail'); return ok;
   },
   'mail.export': async (c) => exported(c.env, c.mine, c.query.cursor, c.later),
-  'mail.remove': async (c) => { if (c.body?.mailbox) { await unboxed(c.env, c.mine, c.body.mailbox); c.later(publish(c.env, c.mine, +c.now).catch((e) => broke('found', e))); } else await removed(c.env, c.mine); c.touch(c.mine, 'mail'); return ok; },
+  'mail.remove': async (c) => { if (c.body?.mailbox) { await unboxed(c.env, c.mine, c.body.mailbox); c.later(publish(c.env, c.mine, +c.now, undefined, true).catch((e) => broke('found', e))); } else await removed(c.env, c.mine); c.touch(c.mine, 'mail'); return ok; },
 });

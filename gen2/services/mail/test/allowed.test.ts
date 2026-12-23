@@ -25,6 +25,8 @@ async function here(o: Partial<Env> = {}) {
 }
 const compose = (more: object = {}) => ({ to: ['nan@lane.example'], subject: 'Sunday', text: 'Shall we?', ...more });
 const told = (r: { tell?: { title: string; body?: string; kind?: string; url?: string; account: string }[] }) => r.tell ?? [];
+/** What's done after answering. (A message waiting to be taken back is that too, and takes longer) */
+const done = (w: World) => Promise.race([w.t.settled(), new Promise((f) => setTimeout(f, 500))]);
 const quiet = async <T>(f: () => Promise<T>) => { const was = console.error; console.error = () => {}; try { return await f(); } finally { console.error = was; } };
 
 test('the owner has Mail without being given it; nobody else has, until it’s turned on; and a guest never does', async () => {
@@ -141,4 +143,25 @@ test('whoever has mail when this arrives keeps it, and so does anyone who began 
   db.exec("INSERT INTO addresses VALUES ('tom@me.inflite.ai', 'tom', 'acc_tom', 1); INSERT INTO mailboxes (account, id, address, state, at) VALUES ('acc_maya', 'con_1', 'maya@post.example', 'on', 1); INSERT INTO domains VALUES ('marsh.example', 'acc_ada', 'keep', 1); INSERT INTO accounts (account, name, zone) VALUES ('acc_nan', 'Nan', 'UTC')"); db.exec(readFileSync(join(dir, all[at]!), 'utf8'));
   assert.deepEqual(db.prepare('SELECT account, mail FROM allowed ORDER BY account').all().map((r) => ({ ...r })), ['acc_ada', 'acc_maya'].map((account) => ({ account, mail: 1 })));
   const { w, tom, on, gives } = await here(); await run(w, "INSERT INTO mailboxes (account, id, address, state, at) VALUES ('acc_tom', 'con_1', 'tom@post.example', 'on', 1)"); assert.equal(await on(tom), true); await gives(tom.account, false); assert.equal(await on(tom), false);
+});
+test('a name the owner has had mail at stays theirs once that mail’s been removed for good, wherever it had come from', async () => {
+  const { w, ada, maya, gives, refused, claims } = await here(), away = async (Subject: string, box = 'inbox') => { const { id } = (await w.t.ok(ada, 'mail.list', { query: { box: box as 'inbox' } })).threads.find((t) => t.subject === Subject)!; await w.t.ok(ada, 'mail.change', { params: { id }, body: { box: 'bin' } }); await w.t.ok(ada, 'mail.erase', { params: { id } }); await done(w); };
+  await w.deliver(eml({ To: `Old.Shop@${HOME}`, Subject: 'One' }), `Old.Shop@${HOME}`); await w.deliver(eml({ To: `ada@${HOME}`, Subject: 'Two' }), `ada@${HOME}`); await run(w, 'DELETE FROM met'); await run(w, `UPDATE messages SET also = '["the-club@${HOME}","ada@post.example"]' WHERE subject = 'Two'`);
+  // (what they sent from a name they had there, brought across from the older one)
+  await w.t.ok(ada, 'mail.send', { body: compose({ subject: 'Three' }) }); await tick(w.env, soon()); await run(w, `UPDATE messages SET from_address = 'was_ada@${HOME}' WHERE subject = 'Three'`); await gives(maya.account, true);
+  for (const [s, box] of [['One'], ['Two'], ['Three', 'sent']] as const) await away(s, box); assert.deepEqual(await rows(w, 'SELECT 1 FROM messages'), []); for (const n of ['oldshop', 'theclub', 'wasada', 'ada']) assert.equal((await refused(maya, n)).message, 'That one’s taken. Try another.', n); assert.ok((await claims(maya, 'post')).ok);
+  await w.t.ok({ ...ada, via: 'system' }, 'mail.remove', {}); assert.deepEqual(await rows(w, 'SELECT 1 FROM met'), [], 'and they go with the owner');
+});
+test('a mailbox disconnected while Mail’s off takes what was found in it out of their Day', async () => {
+  const { w, tom, gives } = await here(), sys = { ...tom, via: 'system' as const }, at = (h: number) => new Date(Date.now() + 9 * DAY + h * HOUR).toISOString().replace(/[-:]|\.\d+/g, ''), found = () => { const now = new Set<string>(); for (const j of w.jobs) if (j.do === 'found') { for (const i of j.items) now.add(i.ref); for (const g of j.gone ?? []) now.delete(g); } return now.size; };
+  await gives(tom.account, true); await w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body: { address: 'tom@post.example', state: 'on' } });
+  await w.ingest(tom, eml({ 'Content-Type': 'text/calendar; charset=utf-8; method=REQUEST', body: `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//x//y\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:one@lane.example\nDTSTAMP:20260101T000000Z\nSUMMARY:Lunch\nDTSTART:${at(0)}\nDTEND:${at(1)}\nEND:VEVENT\nEND:VCALENDAR` }), 'con_1', '1'); await done(w); assert.equal(found(), 1);
+  await gives(tom.account, false); await done(w); assert.equal(found(), 1, 'being off takes nothing away'); await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_1' } }); await done(w); assert.equal(found(), 0);
+});
+test('the first thing the owner ever does in Mail can be connecting a mailbox', async () => {
+  const { w, ada } = await here(); for (const t of ['allowed', 'domains', 'home_addresses', 'crossings']) await run(w, `DELETE FROM ${t}`); await w.t.ok({ ...ada, via: 'system' }, 'mail.box', { params: { id: 'con_1' }, body: { address: 'ada@post.example', state: 'on' } }); assert.equal((await w.ingest(ada, eml(), 'con_1', '1')).status, 200);
+});
+test('one who can’t be told that addresses can be chosen doesn’t keep it from the rest', async () => {
+  const { w, tom, maya, gives } = await here(); await run(w, 'UPDATE crossings SET direct = NULL'); for (const a of [tom, maya]) await gives(a.account, true); const { send } = w.env.FOUND; w.jobs.length = 0; (w.env as { FOUND: unknown }).FOUND = { send: async (j: Job) => { if ('account' in j && j.account === 'acc_maya') throw new Error('not now'); return send(j as never); } };
+  await quiet(() => w.deliver(eml({ To: `ada@${HOME}` }), `ada@${HOME}`)); assert.deepEqual(w.jobs.flatMap((j) => 'tell' in j ? j.tell ?? [] : []).filter((t) => t.tag === 'mail-access').map((t) => t.account), ['acc_tom']);
 });

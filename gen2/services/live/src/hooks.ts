@@ -57,9 +57,11 @@ export async function look(env: Env, d: Deps, account: string, received: string[
       if (!first) for (const id of done) if (!plans.includes(id)) events.push({ event: 'plan.done', id });
       plans = [...new Set([...done, ...plans])].slice(0, 100);
     }
+    // (asked before the mark moves: mail not answering has all of this tried again)
+    const came = received.length > 0 && wants(r, 'mail.received') && await mayMail(env, actor);
     // (only the one that moves the mark on sends: two jobs at once tell once)
     const moved = await env.DB.prepare('UPDATE hooks SET since = ?2, plans = ?3, checked = ?4 WHERE id = ?1 AND since IS ?5').bind(r.id, h.since, JSON.stringify(plans), now, r.since).run();
-    const out = moved.meta.changes ? events : []; if (received.length && wants(r, 'mail.received') && await mayMail(env, actor)) out.push(...received.map((id): Event => ({ event: 'mail.received', id })));
+    const out = moved.meta.changes ? events : []; if (came) out.push(...received.map((id): Event => ({ event: 'mail.received', id })));
     const jobs = []; for (let i = 0; i < out.length; i += 100) { const id = newId('dlv'); jobs.push({ body: { do: 'deliver' as const, hook: r.id, id, body: JSON.stringify({ id, at: iso(now), events: out.slice(i, i + 100) }), tries: 0 } }); }
     await enqueue(env, jobs);
   }

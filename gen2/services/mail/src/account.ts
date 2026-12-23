@@ -1,7 +1,7 @@
 // Everything mail holds about someone: written out for them, or gone for good.
 import { Refused } from '@inflite/contract';
 import { b64u, iso } from '@inflite/server';
-import { nameHash, worksAt } from './names.ts';
+import { nameHash, remembered, worksAt } from './names.ts';
 import { filesOf, rethread } from './store.ts';
 import { binned, bodyOf, broke, domainOf, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 
@@ -51,11 +51,11 @@ async function contents(o: R2ObjectBody | null, put: (s: string) => Promise<void
 /** Messages and all that's theirs, a few hundred at a time until none are left. */
 export async function dropped(env: Env, account: string, where: string, ...v: string[]) {
   const db = env.DB; for (;;) {
-    const { results } = await db.prepare(`SELECT id, thread, body, raw FROM messages WHERE account = ?1 AND ${where} LIMIT 200`).bind(account, ...v).all<Pick<Row, 'id' | 'thread' | 'body' | 'raw'>>(); if (!results.length) return;
+    const { results } = await db.prepare(`SELECT id, thread, body, raw, came, also, from_address, people FROM messages WHERE account = ?1 AND ${where} LIMIT 200`).bind(account, ...v).all<Pick<Row, 'id' | 'thread' | 'body' | 'raw' | 'came' | 'also' | 'from_address' | 'people'>>(); if (!results.length) return;
     const files = await filesOf(db, account, results.map((m) => m.id)), ids = JSON.stringify(results.map((m) => m.id)), those = '(SELECT value FROM json_each(?2))';
     // (what's stored goes first: stopped halfway, the rows are still here to say what's left)
     await binned(env, results.flatMap((m) => [m.body, m.raw ? keyOf.raw(account, m.id) : null, ...files.get(m.id)!.map((f) => f.key)]));
-    await db.batch([db.prepare(`DELETE FROM words WHERE rowid IN (SELECT word FROM messages WHERE account = ?1 AND id IN ${those})`).bind(account, ids), db.prepare(`DELETE FROM files WHERE account = ?1 AND message IN ${those}`).bind(account, ids), db.prepare(`DELETE FROM messages WHERE account = ?1 AND id IN ${those}`).bind(account, ids)]);
+    await db.batch([...await remembered(env, account, results), db.prepare(`DELETE FROM words WHERE rowid IN (SELECT word FROM messages WHERE account = ?1 AND id IN ${those})`).bind(account, ids), db.prepare(`DELETE FROM files WHERE account = ?1 AND message IN ${those}`).bind(account, ids), db.prepare(`DELETE FROM messages WHERE account = ?1 AND id IN ${those}`).bind(account, ids)]);
     const threads = [...new Set(results.map((m) => m.thread))]; for (let i = 0; i < threads.length; i += 40) await db.batch(threads.slice(i, i + 40).flatMap((t) => rethread(db, account, t)));
   }
 }
@@ -79,6 +79,11 @@ export async function unboxed(env: Env, account: string, mailbox: string): Promi
 export async function removed(env: Env, account: string): Promise<void> {
   // (first, so that nothing more comes in while the rest goes. A name that's been somebody's is never anyone else's, and one that worked is nobody's to be written to by either)
   const db = env.DB, { results } = await db.prepare(`SELECT plain, ${worksAt('?2')} AS works FROM addresses WHERE account = ?1 UNION ALL SELECT plain, 0 FROM former WHERE account = ?1`).bind(account, domainOf(env)).all<{ plain: string; works: number }>(), over = await Promise.all(results.flatMap((r) => [r.plain, ...r.works ? [`${r.plain}@${domainOf(env)}`] : []]).map(nameHash));
+  // (the owner's own names there go the same way, while it's still known whose the domain was)
+  for (;;) {
+    const names = (await db.prepare('SELECT plain FROM met WHERE EXISTS (SELECT 1 FROM domains WHERE account = ?1 AND domain = ?2) LIMIT 50').bind(account, domainOf(env)).all<{ plain: string }>()).results.map((r) => r.plain); if (!names.length) break;
+    const hashes = await Promise.all(names.map(nameHash)); await db.batch([db.prepare('INSERT INTO retired (hash, at) SELECT value, ?2 FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING').bind(JSON.stringify(hashes), Date.now()), db.prepare('DELETE FROM met WHERE plain IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(names))]);
+  }
   await db.batch([...over.map((h) => db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(h, Date.now())), ...['addresses', 'home_addresses', 'domains'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account)), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
