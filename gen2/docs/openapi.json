@@ -7516,6 +7516,14 @@
     "security": [
      {
       "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "rides:read"
+      ]
      }
     ],
     "x-guests": false
@@ -41838,6 +41846,10 @@
          },
          "sign": {
           "type": "boolean"
+         },
+         "older": {
+          "type": "string",
+          "pattern": "^[\\w-]{8,64}$"
          }
         }
        }
@@ -57387,6 +57399,9 @@
      },
      "sign": {
       "type": "boolean"
+     },
+     "older": {
+      "type": "string"
      },
      "came": {
       "type": "string"

@@ -98,6 +98,7 @@ test('all marked as read, on its way: what came since isn’t, and what’s done
 test('a draft keeps when to be told, and that it’s unsigned', () => {
   const d = { ...blank('drf_1'), to: [maya], text: 'Hello' }, fri = '2026-12-25T09:00:00Z'; assert.equal('chase' in bodyOf(d) || 'sign' in bodyOf(d), false);
   const b = bodyOf({ ...d, chase: fri, sign: false }); assert.equal(b.chase, fri); assert.equal(b.sign, false); const back = reopened(letter({ state: 'draft', chase: fri, sign: false })); assert.equal(back.chase, fri); assert.equal(back.sign, false); assert.equal('sign' in reopened(letter()), false);
+  const waited = reopened(letter({ state: 'draft', older: 'ifl-mq1abc-k2m4p6q8' })); assert.equal(waited.older, 'ifl-mq1abc-k2m4p6q8'); assert.equal('older' in bodyOf(waited), false, 'InFlite keeps that itself');
 });
 test('every key does one thing, and the sheet of them has them all', () => {
   const k = (key: string) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false }); assert.deepEqual([k('s'), k('i'), k('S')], ['flag', 'readall', 'flag']); assert.equal(new Set(KEYS.map(([x]) => x)).size, KEYS.length); for (const [key, what] of KEYS) assert.equal(k(key), what);

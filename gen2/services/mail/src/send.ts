@@ -94,16 +94,16 @@ async function gathered(env: Env, a: Actor, message: string, ids: string[], olde
 
 /* ---- keeping it ---- */
 const listed = (l: string[] | undefined): Who[] => [...new Set((l ?? []).map(lower))].map((address) => ({ name: '', address }));
-interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; chase: number | null; sign: number | null; files: FileRow[]; ops: Ops }
+interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; chase: number | null; sign: number | null; older?: string; files: FileRow[]; ops: Ops }
 async function put(env: Env, account: string, id: string, w: Write, now: number): Promise<boolean> {
   const db = env.DB, body = keyOf.body(account, id), before = await db.prepare('SELECT body, thread FROM messages WHERE account = ?1 AND id = ?2').bind(account, id).first<{ body: string | null; thread: string }>(), words = w.body.written!, people = [...w.to, ...w.cc, ...w.bcc];
   await env.MAIL.put(body, JSON.stringify(w.body));
   let kept = false; try {
     const [r] = await db.batch([
-      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, bcc_json, people, subject, preview, at, files, size, body, leaves, pass, chase, sign)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24) ON CONFLICT (account, id) DO UPDATE SET thread = ?3, mailbox = ?4, state = ?5, message_id = ?6, reply = ?7, refs = ?8, from_name = ?9, from_address = ?10, to_json = ?11, cc_json = ?12, bcc_json = ?13,
-        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, chase = ?23, sign = ?24, claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
-        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass, w.chase, w.sign),
+      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, bcc_json, people, subject, preview, at, files, size, body, leaves, pass, chase, sign, older)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) ON CONFLICT (account, id) DO UPDATE SET thread = ?3, mailbox = ?4, state = ?5, message_id = ?6, reply = ?7, refs = ?8, from_name = ?9, from_address = ?10, to_json = ?11, cc_json = ?12, bcc_json = ?13,
+        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, chase = ?23, sign = ?24, older = coalesce(?25, messages.older), claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
+        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass, w.chase, w.sign, w.older ?? null),
       ...w.ops(body),
       ...(w.state === 'draft' ? unsaid(db, account, id) : [db.prepare("INSERT INTO threads (account, id, box, at) VALUES (?1, ?2, 'sent', ?3) ON CONFLICT DO NOTHING").bind(account, w.thread, now), ...indexed(db, { account, id, thread: w.thread, people: [w.from, ...people], files: w.files.map((f) => f.name), subject: w.subject, text: words.text || inWords(words.html ?? '') })]),
       ...rethread(db, account, w.thread), ...(before && before.thread !== w.thread ? rethread(db, account, before.thread) : []),
@@ -120,12 +120,12 @@ async function moved(env: Env, a: Actor, id: string) { try { await gen1.removeDr
 
 /** When to say nobody's answered, and that there's no signature, as they're kept with it. */
 const asked = (c: Compose) => ({ chase: c.chase ? Date.parse(c.chase) : null, sign: c.sign === false ? 0 : null });
-export async function draft(env: Env, a: Actor, id: string, c: Compose, now: number): Promise<{ id: string; saved: string }> {
+export async function draft(env: Env, a: Actor, id: string, c: Compose & { older?: string }, now: number): Promise<{ id: string; saved: string }> {
   good(id); const [was, older] = await Promise.all([messageOf(env.DB, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const native = c.reply ? await messageOf(env.DB, a.account, c.reply) : null, own = await ownHere(env, a, older), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, c.files ?? [], older, now);
   const kept = await put(env, a.account, id, {
     state: 'draft', body: { text: '', html: '', written: { text: c.text ?? '', ...(c.html ? { html: c.html } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) } }, from: { name: mine?.name ?? a.name, address, mailbox: mine?.mailbox ?? '' }, to: listed(c.to), cc: listed(c.cc), bcc: listed(c.bcc), subject: flat(c.subject ?? ''),
-    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, ...asked(c), files, ops,
+    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, ...asked(c), older: c.older, files, ops,
   }, now);
   if (!kept) throw new Refused('already_done', 'That’s already been sent.'); if (from1) await moved(env, a, id); return { id, saved: iso(now) };
 }
@@ -137,8 +137,11 @@ export async function undraft(env: Env, a: Actor, id: string): Promise<void> {
 }
 
 /* ---- sending it ---- */
+const SENT_THERE = 'The older InFlite has already sent this, so it hasn’t gone again. To send it again, copy it into a new message.';
 export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number, /** only the words: no name of ours, signature or layout */ bare = false): Promise<{ id: string; leaves: number }> {
   const db = env.DB, id = good(c.id ?? newId('msg')), [was, older] = await Promise.all([messageOf(db, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no;
+  // (it waited in the older Mail too, which may have sent it since. Asked here, it's the same whichever device sends it. While that can't say, it doesn't go)
+  if (was?.older && gen1.hasGen1(env, a) && (await gen1.went(env, a, [was.older])).length) throw new Refused('cannot', SENT_THERE);
   const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const seen = new Set<string>(), once = (l: string[]) => listed(l).filter((p) => !seen.has(p.address) && seen.add(p.address)), to = once(c.to), cc = once(c.cc), bcc = once(c.bcc);
   if (!seen.size) throw new Refused('bad_request', 'Add someone to send it to.', { field: 'to' }); if (seen.size > 50) throw new Refused('cannot', 'A message can go to 50 people at most.', { field: 'to' });

@@ -35,3 +35,9 @@ test('a redirect, a page or nothing from Gen 1 isn’t passed off as an answer',
   const s = signed(), from = (r: Response) => { (s.env as { GEN1: unknown }).GEN1 = { fetch: async () => r }; return s.go('/api/fitness/me', { headers: s.as('good') }); };
   assert.equal((await from(new Response(null, { status: 302, headers: { location: 'https://account.inflite.ai/' } }))).status, 502); assert.equal((await from(new Response('<h1>', { headers: { 'content-type': 'text/html' } }))).status, 502); const r = await from(Response.json({ error: 'No.' }, { status: 409 })); assert.equal(r.status, 409); assert.deepEqual(await r.json(), { error: 'No.' });
 });
+test('once the older InFlite is stopped, nothing’s fetched from it: not there, as any file that isn’t', async () => {
+  const s = signed(), first = (join: 'on' | 'shut') => () => ({ accounts: [], rest: [], first: { join, since: null, moved: null, found: 0, brought: 0, stuck: [] } }); s.answers['identity.older'] = first('shut') as never;
+  for (const p of ['/fitness/ride.js', '/gen1/weather/radar.js', '/chats/vendor/x.js', '/markets/version']) assert.equal((await s.go(p)).status, 404, p); assert.equal(s.gen1.length, 0); assert.equal(s.names().filter((n) => n === 'identity.older').length, 1, 'asked once for all of them'); assert.equal((await s.go('/chats/roof/core.js')).status, 200, 'this site’s own is still here');
+  // (in use, or while identity can't say, they're fetched as before)
+  for (const answer of [first('on'), () => { throw new Error('down'); }]) { const t = signed(); t.answers['identity.older'] = answer as never; assert.equal((await t.go('/fitness/ride.js')).status, 200); assert.equal(t.gen1.length, 1); }
+});
