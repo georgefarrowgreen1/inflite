@@ -18,13 +18,15 @@ export function dayIn(zone: string, at: string | number): string {
 }
 const hourIn = (zone: string, at: string) => { const o = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const; try { return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(new Date(at)); } catch { return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' }).format(new Date(at)); } };
 const between = (day: string, from: string, to: string) => day >= from && day <= to;
+/** How many whole days something's on for. */
+const longOf = (i: Item | undefined) => i?.allDay ? Math.round((Date.parse(i.allDayUntil ?? i.allDay) - Date.parse(i.allDay)) / 864e5) + 1 : 0;
 /** The line an item makes on a day, or null when it isn't on it. */
 function momentOf(i: Item, day: string, zone: string): MomentLike & Any | null {
   const line = (x: Partial<MomentLike>) => ({ id: i.id, item: i.id, type: i.type, slot: 'timed' as const, title: i.title, source: i.source, space: i.space, sealed: i.sealed || undefined, detail: i.type === 'event' ? i.data.location : undefined, actions: [], past: false, ...x });
   if (i.type === 'task') { if (i.data.done || !i.data.due) return null; const timed = i.data.due.length > 10; return (timed ? dayIn(zone, i.data.due) : i.data.due) === day ? line({ slot: 'to-do', at: timed ? i.data.due : undefined, detail: undefined } as Partial<MomentLike>) : null; }
   if (i.type === 'money') return !i.data.paid && i.data.due === day ? line({ slot: 'to-do' }) : null;
   if (i.type !== 'event' && i.type !== 'activity' && i.type !== 'trip') return null;
-  if (i.allDay) return between(day, i.allDay, i.allDayUntil ?? i.allDay) ? line({ slot: 'all-day' }) : null;
+  if (i.allDay) return between(day, i.allDay, i.allDayUntil ?? i.allDay) ? line({ slot: 'all-day', ...(longOf(i) > 1 ? { detail: `Day ${Math.round((Date.parse(day) - Date.parse(i.allDay)) / 864e5) + 1} of ${longOf(i)}` } : {}) }) : null;
   if (!i.starts) return null;
   // (ending at midnight isn't being on the next day)
   const first = dayIn(zone, i.starts), last = i.ends && Date.parse(i.ends) > Date.parse(i.starts) ? dayIn(zone, Date.parse(i.ends) - 1) : first;
@@ -46,7 +48,9 @@ function days(all: DayLike[], changes: Changes): DayLike[] {
       if (repeats(c.item) || repeats(c.was)) return [{ ...m, title: c.item.title }];
       // (what's late is on today by core's say-so, and stays there until it's done or has another day)
       const now = momentOf(c.item, d.date, d.zone); if (!now && m.slot === 'to-do' && stillDue(c)) return [{ ...m, title: c.item.title, space: c.item.space }]; if (!now) return c.item.type === 'message' || c.item.type === 'document' ? [{ ...m, title: c.item.title }] : [];
-      return [{ ...m, title: now.title, slot: now.slot, at: now.at, until: now.until, space: now.space, ...'detail' in now && now.detail !== undefined ? { detail: now.detail } : {} }];
+      // (days away that are as they were keep core's own words, which may have a reason in them)
+      const asWas = longOf(c.item) > 1 && c.item.allDay === c.was?.allDay && c.item.allDayUntil === c.was?.allDayUntil;
+      return [{ ...m, title: now.title, slot: now.slot, at: now.at, until: now.until, space: now.space, ...!asWas && 'detail' in now && now.detail !== undefined ? { detail: now.detail } : {} }];
     });
     for (const [id, c] of changes) { if (seen.has(id) || !c.item || (repeats(c.item) && !c.made)) continue; const m = momentOf(c.item, d.date, d.zone); if (m) { moments.push(m); touched = true; } }
     // (core's own order stands unless something here moved)

@@ -10,7 +10,7 @@ import { addDays, cap, count, dayShort, dateName, money, monthName } from '../pa
 import { ageSaid, axis, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, isCash, monthSaid, monthShort, monthsOf, outBy, owedAfter, shared, signed, sumsSaid, totals, unitsSaid, type Answer, type Cash } from './money/sums.ts';
 import { BetweenSheet, FormSheet, HeldSheet, LineSheet, StatementSheet, useNames, type Open } from './money/sheets.tsx';
 
-const PARTS = { '': 'Everything', bills: 'Bills', subscriptions: 'Subscriptions', payments: 'In and out', held: 'Accounts and investments' } as const; type Part = keyof typeof PARTS;
+const PARTS = { '': 'Everything', bills: 'Bills', subscriptions: 'Subscriptions', payments: 'In and out', held: 'Accounts and investments' } as const, BIN: MenuItem = { label: 'Bin', glyph: 'bin', href: '/bin?kind=money', aside: true }; type Part = keyof typeof PARTS;
 /** What a line says under its name: when, and whose it is. */
 const under = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join('. ');
 
@@ -19,7 +19,7 @@ export default function Money({ params, pane }: ScreenProps) {
   const add = (form: 'bill' | 'subscription' | 'payment' | 'account' | 'holding'): MenuItem['onPick'] => () => set({ is: 'add', form });
   const more: MenuItem[] = [{ label: 'A bill', glyph: 'money', onPick: add('bill') }, { label: 'A subscription', glyph: 'repeat', onPick: add('subscription') }, { label: 'A payment', glyph: 'plus', onPick: add('payment') }, { label: 'An account', glyph: 'library', onPick: add('account') }, { label: 'An investment', glyph: 'money', onPick: add('holding') }, ...(guest ? [] : [{ label: 'Payments from a statement', glyph: 'file' as const, onPick: () => set({ is: 'statement' }) }])];
   const statement = guest ? null : <Button kind="plain" onClick={() => set({ is: 'statement' })}>Read a statement</Button>;
-  return <Stack gap={4}>{!pane && <Title title="Money" part={part && PARTS[part]} sections={(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/money/${p}` : '/money', on: p === part }))} end={<><Menu label="Add to Money" glyph="plus" items={more} /><Me /></>} />}
+  return <Stack gap={4}>{!pane && <Title title="Money" part={part && PARTS[part]} sections={[...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/money/${p}` : '/money', on: p === part })), BIN]} end={<><Menu label="Add to Money" glyph="plus" items={more} /><Me /></>} />}
     <Ready of={all} what="Money" lines={6} empty={nothing} none={<Empty title="Nothing in Money yet" action={statement ?? <Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}Bills in your mail come here by themselves.`}</Empty>}>{(m) => <><Older of={all} /><Body m={m} part={part} open={set} statement={statement} /></>}</Ready>
     {open && <Opened open={open} m={all.data} set={set} />}</Stack>;
 }
