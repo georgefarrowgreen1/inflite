@@ -26,3 +26,4 @@ test('however long the page that comes back is, it isn’t read, and a yes is a 
 test('one that’s settled, or whose account has gone, is let go of; mail being down only waits', async () => {
   const a = await asked(); a.w.mail['mail.stopping'] = () => { throw new Refused('not_found'); }; await a.go(DAY); assert.deepEqual([a.w.out.length, a.said, a.w.queue.length], [0, [], 0]); let n = 0; a.w.mail['mail.stopping'] = () => { if (!n++) throw new Refused('busy'); return { url: URL }; }; await a.go(HOUR); assert.deepEqual([a.w.out.length, a.said], [1, [{ ok: true }]]);
 });
+test('once they’ve answered they aren’t asked again, though mail can’t be told for a moment', async () => { const a = await asked(), tell = a.w.mail['mail.stopped']!; let n = 0; a.w.mail['mail.stopped'] = (c) => { if (n++ < 2) throw new Refused('busy'); return tell(c); }; await a.go(HOUR); assert.deepEqual([a.w.out.length, a.said, a.w.queue.length], [1, [{ ok: true }], 0]); });

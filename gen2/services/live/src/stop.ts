@@ -23,5 +23,6 @@ export async function stop(env: Env, d: Deps, j: StopJob, last: boolean): Promis
   // (settled already, or whoever asked has gone)
   try { url = (await asking(mail, me, 'mail.stopping', { params })).body.url; } catch (e) { if (e instanceof Refused && e.code === 'not_found') return; throw e; }
   const how = await ask(d, url); if ('wait' in how && !last) throw new TryLater(how.wait, 'their site isn’t answering');
-  const { touched, tell } = await asking(mail, me, 'mail.stopped', { params, body: 'wait' in how ? { ok: false } : how }); await tellAll(env, touched, tell, { now: d.now() });
+  // (tried a few times over here: trying the whole job again would ask them again)
+  const said = () => asking(mail, me, 'mail.stopped', { params, body: 'wait' in how ? { ok: false } : how }), { touched, tell } = await said().catch(said).catch(said); await tellAll(env, touched, tell, { now: d.now() });
 }

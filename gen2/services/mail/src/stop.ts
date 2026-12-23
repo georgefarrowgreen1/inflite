@@ -3,7 +3,7 @@
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { hashText, newId, together, type Context, type Handlers } from '@inflite/server';
 import { sameSender, siteOf } from '../reader/parcels.js';
-import { ownOf, type Held } from './addresses.ts';
+import { ownOf } from './addresses.ts';
 import * as gen1 from './gen1box.ts';
 import { wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
@@ -12,7 +12,7 @@ import { proof } from './read.ts';
 import { send } from './send.ts';
 import { writesTo } from './senders.ts';
 import { messageOf, threadOf } from './store.ts';
-import { DAY, broke, domainOf, keyOf, lower, parsed, type Env, type Row, type Who } from './env.ts';
+import { DAY, broke, domainOf, keyOf, lower, parsed, type Env, type Row } from './env.ts';
 
 export type MailStop = AnswerOf<'mail.unsubscribe'>['stop'];
 /** How a message says to stop, as it's kept with it (`messages.stop`). `list`: its List-Id and the site that stops it, or its sender. `url`: for press and page, and for mail the page to fall back on. */
@@ -40,9 +40,11 @@ function letter(s: string): { to: string; subject: string } | null {
     return { to, subject: flat((subjects[0]?.[1] ?? '').replace(/\p{Cf}/gu, ''), 120).trim() || 'Unsubscribe' };
   } catch { return null; }
 }
-/** The same sender's by its domain. Where that may be a country's own ending that anyone can have a name under (me.uk, edu.au), only at that very domain, or above or below it. */
+/** Where anyone can have an address, besides those the reader knows of. */
+const SHARED = new Set('fastmail.com gmx.de gmx.net hey.com mail.com ntlworld.com rocketmail.com sky.com talktalk.net tuta.com tutanota.com virginmedia.com web.de ymail.com zoho.com'.split(' '));
+/** The same sender's by its domain. Where that may be a country's own ending that anyone can have a name under (me.uk, edu.au), only at that very domain, or above or below it; and at a mail service, only the very same address. */
 function theirs(from: string, to: string): boolean {
-  const a = from.split('@')[1] ?? '', b = to.split('@')[1] ?? ''; return sameSender(from, to) && (!/^[a-z]{2,3}\.[a-z]{2}$/.test(siteOf(to)) || a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`));
+  const a = from.split('@')[1] ?? '', b = to.split('@')[1] ?? ''; return from === to || (sameSender(from, to) && !SHARED.has(b) && (!/^[a-z]{2,3}\.[a-z]{2}$/.test(siteOf(to)) || a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`)));
 }
 /** The best way there is. Null: none that's safe to offer. */
 export function wayOf(a: Asked): Way | null {
@@ -79,10 +81,11 @@ export async function looked(env: Env, account: string, m: Row): Promise<Row> {
 const LONG = 10 * DAY, WORDS = 'Please unsubscribe me.', YOURSELF = 'Their site needs you to do it yourself.', SILENT = 'Their site didn’t answer. Try again later.', STILL = 'They’re still writing.';
 interface Stop { id: string; way: 'press' | 'mail'; url: string | null; state: 'asked' | 'done' | 'failed'; said: string | null; at: number; /** how the message that asks is getting on */ went: Row['state'] | null; problem: string | null }
 interface Offer { way: Way; stop: MailStop; had: Stop | null; /** mail only: which of theirs it's from */ from?: string }
-/** Which of theirs a request to stop by mail goes from: the one it came to. Null when it may not be sent: nobody but the sender gets to choose who's written to, and never someone this person knows. */
+/** Which of theirs a request to stop by mail goes from: the one it came to, and never another, which would tell the sender of it. Null when it may not be sent: nobody but the sender gets to choose who's written to, and never someone this person knows. */
 async function sender(env: Env, account: string, m: Row, to: string): Promise<string | null> {
-  const own = await ownOf(env, account), at = to.split('@')[1]!, here = own.filter((o) => o.mailbox === m.mailbox), named = new Set([...parsed<Who[]>(m.to_json, []), ...parsed<Who[]>(m.cc_json, [])].map((p) => lower(p.address)));
-  const from: Held | undefined = own.find((o) => o.address === lower(m.came)) ?? here.find((o) => named.has(o.address)) ?? here[0], under = (d: string) => at === d || at.endsWith(`.${d}`);
+  const own = await ownOf(env, account), at = to.split('@')[1]!, under = (d: string) => at === d || at.endsWith(`.${d}`);
+  // (before it was kept which one that was, each mailbox had only one)
+  const from = own.find((o) => m.came ? o.address === lower(m.came) : o.mailbox === m.mailbox && !o.home);
   if (!from || !theirs(m.from_address, to) || own.some((o) => o.address === to) || under(domainOf(env)) || (env.HOME_DOMAIN && under(env.HOME_DOMAIN))) return null;
   if (await env.DB.prepare("SELECT 1 FROM domains WHERE domain = ?1 OR substr(?1, -length(domain) - 1) = '.' || domain").bind(at).first() || await writesTo(env.DB, account, to)) return null;
   return from.address;
@@ -107,9 +110,9 @@ export const stopFor = async (env: Env, account: string, m: Row): Promise<MailSt
 /* ---- asking ---- */
 /** What that list has sent, out of the inbox. Not a conversation anyone else has written in, or one that's been put off. */
 async function archived(env: Env, account: string, m: Row, list: string, now: number): Promise<string[]> {
-  // (one that's never been looked at goes by who it's from)
-  const its = "m.account = ?1 AND m.thread = t.id AND m.state <> 'draft'", same = "(m.state = 'received' AND CASE WHEN m.stop IS NULL THEN m.from_address = ?2 AND m.bulk = 1 ELSE coalesce(json_extract(nullif(m.stop, ''), '$.list') = ?3, 0) END)";
-  const { results } = await env.DB.prepare(`SELECT t.id FROM threads t WHERE t.account = ?1 AND t.box = 'inbox' AND (t.later IS NULL OR t.later <= ?4) AND EXISTS (SELECT 1 FROM messages m WHERE ${its}) AND NOT EXISTS (SELECT 1 FROM messages m WHERE ${its} AND NOT ${same}) ORDER BY t.at DESC LIMIT 1000`).bind(account, m.from_address, list, now).all<{ id: string }>();
+  // (one that's never been looked at goes by who it's from. The index is named, or this database reads all of a person's messages for each conversation)
+  const its = "messages m INDEXED BY messages_thread WHERE m.account = ?1 AND m.thread = t.id AND m.state <> 'draft'", same = "(m.state = 'received' AND CASE WHEN m.stop IS NULL THEN m.from_address = ?2 AND m.bulk = 1 ELSE coalesce(json_extract(nullif(m.stop, ''), '$.list') = ?3, 0) END)";
+  const { results } = await env.DB.prepare(`SELECT t.id FROM threads t WHERE t.account = ?1 AND t.box = 'inbox' AND (t.later IS NULL OR t.later <= ?4) AND EXISTS (SELECT 1 FROM ${its}) AND NOT EXISTS (SELECT 1 FROM ${its} AND NOT ${same}) ORDER BY t.at DESC`).bind(account, m.from_address, list, now).all<{ id: string }>();
   const ids = results.map((r) => r.id); if (!ids.length) return ids;
   await together(env.DB, [env.DB.prepare("UPDATE threads SET box = 'archive', later = NULL WHERE account = ?1 AND box = 'inbox' AND id IN (SELECT value FROM json_each(?2))").bind(account, JSON.stringify(ids)), ...wishes(env.DB, account, ids, { box: 'archive' }, now)]); return ids;
 }
@@ -129,10 +132,10 @@ async function write(c: Context<'mail.unsubscribe', Env>, m: Row, o: Offer): Pro
 async function unsubscribe(c: Context<'mail.unsubscribe', Env>): Promise<AnswerOf<'mail.unsubscribe'>> {
   const { env, mine, params: { id }, body: b } = c, m = await messageOf(env.DB, mine, b.message);
   if (!m || m.thread !== id || m.state !== 'received') throw gen1.isGen1(id) && await usesGen1(env, c.actor) ? new Refused('cannot', 'That one’s still in your first InFlite Mail, so InFlite can’t ask them to stop from here yet.') : new Refused('not_found');
-  const none = () => new Refused('cannot', 'This message doesn’t give a way to unsubscribe that InFlite can use.'), o = await offerOf(env, mine, m); if (!o) throw none();
+  const o = await offerOf(env, mine, m); if (!o) throw new Refused('cannot', 'This message doesn’t give a way to unsubscribe that InFlite can use.');
   // (everything about where it goes and what it says is worked out again here, never taken from what was asked)
   if (o.way.way !== 'page' && ['can', 'failed'].includes(o.stop.state)) await (o.way.way === 'mail' ? write : press)(c, m, o);
-  const threads = b.archive ? await archived(env, mine, m, o.way.list, +c.now) : [], now = await offerOf(env, mine, m); if (!now) throw none();
+  const threads = b.archive ? await archived(env, mine, m, o.way.list, +c.now) : [], now = await offerOf(env, mine, m) ?? o;
   if (threads.length) c.later(wished(env, mine).catch((e) => broke('marks', e))); c.touch(mine, 'mail'); return { stop: now.stop, threads };
 }
 
