@@ -206,7 +206,7 @@ test('why this went out before anything wrote them: a shape without the new fiel
 });
 test('what’s still to be built says so, and a holding nobody has a price for is named and not counted', async () => {
   const env = envWith(), c = all(env), sys = background(ada, 'system'); await add(env, ada, share({ units: 2 }));
-  for (const r of [await c.call(sys, 'money.watch', {}), await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
+  const r = await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } }); assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
   for (const symbol of ['', '../x', 'A B', 'x'.repeat(21), '.L']) assert.equal(routes['money.company'].query.safeParse({ symbol }).success, false, symbol); for (const r of [await c.call(ada, 'money.watch', {}), await c.call(ada, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'not_found');
   const m = await c.ok(ada, 'money.get', {}); assert.deepEqual([m.watching, m.isa, m.plan, m.investments!.stale, m.investments!.left, m.investments!.cost, m.investments!.holdings[0]!.price], [[], null, { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, true, ['Rolls-Royce'], null, null]);
 });

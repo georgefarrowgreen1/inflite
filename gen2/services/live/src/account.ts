@@ -13,7 +13,7 @@ import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { bring, giveBack } from './moves/morning.ts';
-import { bringChoices, release } from './notices.ts';
+import { bringChoices, release, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
 import { Stopped, apiFor, bytes } from './runtime.ts';
 import { publicUrl } from './safe.ts';
@@ -77,7 +77,7 @@ export class Account {
     try {
       if (!this.account || this.removing) return;
       const now = this.d.now(), due = this.sql<{ name: string }>('SELECT name FROM timers WHERE at <= ?', now).map((t) => t.name);
-      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse() };
+      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse() };
       // (one that a later version left behind would be due for ever. When that one's back it starts its own again: ./going-on.ts)
       for (const n of due) if (!(n in tasks) && !/^(sync|end|move):/.test(n)) this.timer(n, null);
       // (reminders first; a slow service must never hold one up)
@@ -171,7 +171,7 @@ export class Account {
     const now = this.d.now(), lines = notes.map((n) => JSON.stringify(n));
     // (one open for half a day is closed, so that who's behind it is asked again when it comes back)
     for (const s of this.ctx.getWebSockets()) { if (now - seat(s).since > STREAM) { shut(s, 4000, 'again'); continue; } for (const l of lines) try { s.send(l); } catch { break; } }
-    if (notes.some((n) => n.t === 'changed' && n.kind === 'items') && this.recall('devices')) this.sooner('alerts', now + 3000);
+    if (notes.some((n) => n.t === 'changed' && n.kind === 'items') && this.recall('devices')) { this.sooner('alerts', now + 3000); this.sooner('prices', now + 3000); }
   }
   private noteConnections() { this.send([{ t: 'changed', kind: 'connections', space: 'me' }]); }
   /** Something of this account's changed, somewhere else. */
@@ -189,12 +189,12 @@ export class Account {
     await this.devices();
   }
 
-  /* ---- reminders, the morning, rules ---- */
+  /* ---- reminders, the morning, prices, rules ---- */
   /** A device started or stopped wanting notifications. (`weather` is let go of here and never set yet: 2.0 would ring a timer it doesn't know for ever, and it's what the first 2.1 goes back to) */
   async devices() {
     // (one that stopped by itself counts for a while: they still want to be told, and what didn't reach them is kept to show them)
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
-    if (n) { this.remember('devices', String(n)); this.sooner('alerts', now); this.sooner('morning', now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'weather']) this.timer(t, null); }
+    if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
   }
   // (asked as the person: core says times as their clocks do)
   private async alerts(): Promise<number | null> {
@@ -220,6 +220,18 @@ export class Account {
     const next = me.morning ? nextAt(me.morning, me.zone, now) : null;
     if (next) this.remember('morning', String(next)); else this.forget('morning');
     return next;
+  }
+  /** Price alerts and the evening summary: core says what's due and when to look again, and each is told once. Whether it comes now is for ./notices.ts. */
+  private async prices(): Promise<number | null> {
+    if (!this.recall('devices')) return null;
+    const actor = await actorOf(this.env, this.account, 'system'); if (!actor) return null;
+    const { notes, next } = (await asking(this.env.CORE, actor, 'money.watch')).body;
+    for (const { id, title, body, url, until } of notes) {
+      const k = `money:${id}`; if (this.wasDone(k)) continue;
+      // (its tag is what it's about without the day, so today's takes the place of one that's still there from yesterday)
+      await tell(this.env, this.d, this.account, { title, body: body || undefined, url, tag: id.replace(/:[\d-]{10}$/, '').slice(0, 80) }, { kind: 'money', until }); this.markDone(k);
+    }
+    return next ? Math.max(ms(next), this.d.now() + MIN) : null;
   }
   private async rules(): Promise<number | null> {
     const actor = await actorOf(this.env, this.account, 'system'); if (!actor) { this.rest(); return null; }
@@ -261,7 +273,7 @@ export class Account {
       const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
     }
     this.sooner('rules', now + 30e3); if (this.due('tidy') === undefined) this.timer('tidy', now + DAY * this.d.random());
-    if (this.recall('devices')) { if (this.due('alerts') === undefined) this.timer('alerts', now); if (this.due('morning') === undefined) this.timer('morning', now); }
+    if (this.recall('devices')) for (const t of ['alerts', 'morning', 'prices']) if (this.due(t) === undefined) this.timer(t, now);
     for (const n of await goingOn(this.env, this.account, actor)) if (this.due(n) === undefined) this.timer(n, now);
     try { await moving.visit(this.hands(), actor); if (actor.gen1 && this.recall('roused') && !this.removing) await this.told((h) => quietAgain(h, actor)); } catch (e) { broke('visit', e); }
     if (actor.gen1 && !this.recall('chosen')) try { if (await bringChoices(this.env, this.d, actor)) this.remember('chosen', '1'); } catch (e) { broke('choices', e); }
