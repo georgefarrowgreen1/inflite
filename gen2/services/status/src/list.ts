@@ -34,3 +34,5 @@ const AMONG: Partial<Record<StatusPart, string>> = { 'open': 'opening InFlite', 
 export const among = (parts: readonly StatusPart[]) => listed(parts.map((p) => AMONG[p] ?? partOf(p).name));
 /** What planned work says it's of, on the page and before it's planned. */
 export const touches = (parts: readonly StatusPart[]) => parts.length ? `It touches ${among(parts)}.` : 'It touches all of InFlite.';
+/** Said of a part only because InFlite itself won't open. */
+export const SHUT = 'InFlite doesn’t open';

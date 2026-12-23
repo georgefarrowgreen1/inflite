@@ -57,6 +57,10 @@ export function ago(at: string | number, now: number, zone: string): string {
 }
 
 /* ---- names ---- */
+/** What someone's called among those in a chat: their first name, or their whole name when somebody else there has the same first one. (In a space, names.ts tells them apart.) */
+export function calledIn(all: { account: string; name: string }[], account: string): string | undefined {
+  const name = all.find((m) => m.account === account)?.name; if (!name) return undefined; const first = (n: string) => n.split(' ')[0]!; return all.some((m) => m.account !== account && sameName(first(m.name)) === sameName(first(name))) ? name : first(name);
+}
 /** A name as it's matched, never as it's shown: capitals, accents, apostrophes and dashes make no difference. (The accounts themselves are matched the same way, in services/identity/src/store.ts.) */
 export function sameName(s: string): string {
   const low = s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');

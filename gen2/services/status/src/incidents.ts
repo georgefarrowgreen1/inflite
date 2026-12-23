@@ -2,7 +2,7 @@
 // say what it means for whoever's reading, and never why, or who it's happened to.
 import type { StatusPart } from '@inflite/contract';
 import { MIN } from './env.ts';
-import { among, partOf, shown } from './list.ts';
+import { among, partOf, SHUT, shown } from './list.ts';
 import { covered, type Incident, type Look, type Seen, type Work } from './save.ts';
 import type { Note } from './tell.ts';
 import { lasted } from './words.ts';
@@ -14,8 +14,9 @@ export interface Outcome { seen: Seen[]; looked: (Seen & { spared: boolean })[];
 /** `open`: all that isn't over. Those the owner began are theirs to end, and what planned work covers begins nothing. */
 export function reckon(was: readonly Seen[], looks: readonly Look[], open: readonly Incident[], planned: readonly Work[], now: number): Outcome {
   const had = new Map(was.map((s) => [s.part, s])), auto = open.filter((x) => x.kind === 'auto'), held = new Set(auto.flatMap((x) => x.parts));
+  // (a part it couldn't tell of already isn't called down because InFlite won't open: with nothing to say it's well again, that would never be over)
   // (what it couldn't tell is neither good nor bad, and breaks neither row. spared: not fine during planned work, which counts for nothing)
-  const looked = looks.map((l) => { const { bad, good } = had.get(l.part) ?? { bad: 0, good: 0 }, down = l.state === 'down', blind = l.state === 'unknown', spared = (down || l.state === 'slow') && covered(planned, l.part, now); return { ...l, at: now, bad: blind ? bad : down && !spared ? bad + 1 : 0, good: blind ? good : down ? 0 : good + 1, spared }; });
+  const looked = looks.map((one) => { const { bad, good, state } = had.get(one.part) ?? { bad: 0, good: 0, state: 'unknown' }, l = one.why === SHUT && state === 'unknown' ? { ...one, state } : one, down = l.state === 'down', blind = l.state === 'unknown', spared = (down || l.state === 'slow') && covered(planned, l.part, now); return { ...l, at: now, bad: blind ? bad : down && !spared ? bad + 1 : 0, good: blind ? good : down ? 0 : good + 1, spared }; });
   for (const { spared: _, ...s } of looked) had.set(s.part, s);
   const wrong = looked.filter((s) => s.state === 'down' && s.bad >= 2 && !held.has(s.part)).map((s) => s.part), to = wrong.length ? auto.filter((x) => x.real && now - x.started < TOGETHER).sort((a, b) => b.started - a.started)[0] ?? null : null;
   // (one that's no longer looked at isn't waited for)

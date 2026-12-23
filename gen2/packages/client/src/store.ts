@@ -217,7 +217,7 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (n, s) => s === 'identity' || n === 'weather.choices' || n === 'weather.more' || n === 'mail.people', chat: () => false, photos: (n) => n === 'photo.list' };
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (n, s) => s === 'identity' || n === 'weather.choices' || n === 'weather.more' || n === 'mail.people' || n === 'chat.reports', chat: () => false, photos: (n) => n === 'photo.list' };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */
   function changed(kind: Kind) {

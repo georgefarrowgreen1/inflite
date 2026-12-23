@@ -25,7 +25,7 @@ export interface SendDeps {
 export interface Sender {
   /** Those going at this moment, by `turn`, and how much of their files is up, 0 to 1. */ going: ReadonlySignal<ReadonlyMap<string, number>>;
   start(): Promise<void>; stop(): void; /** Something's changed that may let what's stopped go: a key agreed to, a list put right. */ told(): void;
-  /** Each settles once it's on this device. */ say(chat: string, what: Draft): Promise<string | null>; /** something that's made already: one that's forwarded */ put(chat: string, body: Body, files: OutFile[]): Promise<string>;
+  /** Each settles once it's on this device. */ say(chat: string, what: Draft): Promise<string | null>; /** What's made already, in one go: all of it's to be sent, or none. */ putAll(all: { chat: string; body: Body; files: OutFile[] }[]): Promise<void>;
   edit(id: string, what: Draft): Promise<void>; takeBack(id: string): Promise<void>; hide(ids: string[]): Promise<void>; mark(id: string, m: Mark | null): Promise<void>;
   later(chat: string, what: Draft, due: number): Promise<void>; changeLater(id: string, to: { what?: Draft; due?: number | 'now' }): Promise<void>; dropLater(id: string): Promise<void>;
   /** One that's stopped: another go, or none. */ retry(id: string): Promise<void>; drop(id: string): Promise<void>; /** Up to a place in it. */ read(chat: string, upto: string): Promise<void>; mine(chat: string, set: Mine): Promise<void>;
@@ -257,6 +257,15 @@ export function sender(d: SendDeps): Sender {
     const x = await sealSaid((await d.me())[0]!, { kind: 'later', chat: l.chat, id: l.id, n: 0 }, { ...what, ...(to.list ? { list: to.list } : {}) }, to.to);
     const { later } = await call('chat.later.put', { params: { id: l.chat, msg: l.id }, body: { due: l.due, ...x, ...(to.n === undefined ? {} : { list: to.n }), files: l.files, ...named(what.at?.map((a) => a.who), to), version: l.version } }); const at = await db.get('later', l.id); if (at && at.version < later.version) await write([{ in: 'later', put: later }]);
   }
+  /** Something to go later, thrown away. */
+  async function dropLater(id: string): Promise<void> {
+    // (it's been sent now instead, and may have got there: it's taken back, and what waits there is put away)
+    const now_ = (await of(id)).find((o) => o.do === 'say'); if (now_ && !still(now_)) { await takeAway(id, 'back'); await quick(() => db.write([{ in: 'out', put: row(now_.chat, id, { do: 'drop' }) }])); return; }
+    const l = await db.get('later', id), left = await quick(async () => { const rows = await of(id), o = rows.find((x): x is Row<'later'> => x.do === 'later'), chat = l?.chat ?? o?.chat; if (!chat) return []; const never = !l && !!o && o.tries === 0;
+      // (one that's set off may still be on its way, and would come after what deletes it: it stays until it can't be)
+      const sent = o && !still(o) ? o : null; await db.write([...drops(rows.filter((x) => x !== sent)), ...(never ? [] : [{ in: 'out', put: row(chat, id, { do: 'drop' }) } satisfies Write])]); return sent ? [] : o?.files.filter((f) => !l?.files.includes(f.id)) ?? []; });
+    if (left.length) await d.media.drop(left.map((f) => f.id));
+  }
   let stops: (() => void)[] = [], was = false;
   return {
     going, stop() { over = true; for (const f of stops) f(); }, told() { void all(false).catch(() => {}); tend(); },
@@ -264,7 +273,9 @@ export function sender(d: SendDeps): Sender {
       begun = true; was = d.online.peek(); stops = [db.heard((w) => { if (ours) return; const chats = new Set<string>(); let later = false; for (const x of w) if (x.in === 'out' && 'put' in x) chats.add(x.put.chat); else if (x.in === 'out') { if ('drop' in x) later = true; } else if (x.in === 'later' && 'put' in x) later = true; else if (x.in === 'said' && 'put' in x && x.put.by === account) chats.add(x.put.chat); for (const c of chats) go(c); if (later) tend(); }),
         d.online.subscribe((on) => { if (on && !was) { void all(true).catch(() => {}); tend(); } was = on; })]; await all(false); tend();
     },
-    say: (chat, what) => inTurn(chat, async () => { const m = await made(chat, what); return nothing(m.body) ? null : put(chat, m.body, m.files, m); }), put: (chat, body, files) => inTurn(chat, () => put(chat, body, files)),
+    say: (chat, what) => inTurn(chat, async () => { const m = await made(chat, what); return nothing(m.body) ? null : put(chat, m.body, m.files, m); }),
+    // (each chat's own turn is waited for, always in the same order, so that two of these can't wait for each other)
+    putAll: (all) => [...new Set(all.map((x) => x.chat))].sort().reduceRight((go, chat) => () => inTurn(chat, go), async () => { const w: Write[] = []; for (const { chat, body, files } of all) { const id = newChatId('msg'); w.push({ in: 'out', put: row(chat, id, { do: 'say', box: await box(body, id), files }) }); } await db.write(w); })(),
     edit: (id, what) => inTurn(id, async () => {
       const s = await db.said(id), had = (await of(id)).findLast((o) => o.do === 'say' || o.do === 'edit'), was_ = had ? await d.open.waiting(had) as Body | null : s ? await d.open.said(s).then((x) => 'body' in x ? x.body : null) : null, chat = s?.chat ?? had?.chat; if (!chat || !was_) throw new CallFailed('not_found', GONE);
       const m = await made(chat, s ? { ...what, files: undefined, re: undefined } : what, was_); if (nothing(m.body)) throw bad('There’s nothing in it. Delete it instead.'); const { t, at } = m.body, body: Body = { ...m.body, ...(t ? {} : { t: undefined }), ...(at ? {} : { at: undefined }) }, set = body.card?.is === 'times' && body.card.settled && !(was_.card?.is === 'times' && was_.card.settled), sealed_ = await box(body, id);
@@ -285,15 +296,10 @@ export function sender(d: SendDeps): Sender {
       const { list: _, ...body } = m.body, sizes = new Map(body.files?.map((f) => [f.id, f.size])), files: OutFile[] = what?.files ? m.files : o?.files ?? l!.files.map((f) => ({ id: f, size: sizes.get(f) ?? 0, up: true as const })), box_ = await box(body, id), n = m.named ? { named: m.named } : {}, version = l?.version ?? o?.version;
       await quick(async () => { await db.write([...drops((await of(id)).filter((x) => x.do === 'later' || x.do === 'say')), { in: 'out', put: { ...row(chat, id, at === null ? { do: 'say', box: box_, files, ...n, ...(m.answers ? { answers: m.answers } : {}) } : { do: 'later', box: box_, files, due: at, ...n, ...(version ? { version } : {}) }), ...(at === null ? {} : { tries: o?.tries ?? 0 }) } }]); });
     }),
-    dropLater: (id) => inTurn(id, async () => {
-      const l = await db.get('later', id), left = await quick(async () => { const rows = await of(id), o = rows.find((x): x is Row<'later'> => x.do === 'later'), chat = l?.chat ?? o?.chat; if (!chat) return []; const never = !l && !!o && o.tries === 0;
-        // (one that's set off may still be on its way, and would come after what deletes it: it stays until it can't be)
-        const sent = o && !still(o) ? o : null; await db.write([...drops(rows.filter((x) => x !== sent)), ...(never ? [] : [{ in: 'out', put: row(chat, id, { do: 'drop' }) } satisfies Write])]); return sent ? [] : o?.files.filter((f) => !l?.files.includes(f.id)) ?? []; });
-      if (left.length) await d.media.drop(left.map((f) => f.id));
-    }),
+    dropLater: (id) => inTurn(id, () => dropLater(id)),
     retry: (id) => inTurn(id, async () => { const l = await db.get('later', id); await quick(async () => { for (const o of await of(id)) if (o.trouble || o.next) { again.delete(o.turn); const { trouble: _, next: __, ...x } = o; await db.write([{ in: 'out', put: { ...x, ...(o.trouble?.why === 'no' ? { tries: 0 } : {}), ...(o.do === 'later' && o.version && l ? { version: l.version } : {}) } as Out }]); } }); }),
     drop: (id) => inTurn(id, async () => {
-      const rows = await of(id); if (rows.some((o) => o.do === 'say')) { const l = await db.get('later', id); if (!l) return takeAway(id, 'back'); } const left = await quick(async () => { const those = (await of(id)).filter((o) => o.do !== 'back' && o.do !== 'hide' && o.do !== 'drop'); await db.write(drops(those)); return those.flatMap((o) => 'files' in o ? o.files.filter((f) => !f.up) : []); }); if (left.length) await d.media.drop(left.map((f) => f.id));
+      const rows = await of(id); if (rows.some((o) => o.do === 'say')) return await db.get('later', id) ? dropLater(id) : takeAway(id, 'back'); const left = await quick(async () => { const those = (await of(id)).filter((o) => o.do !== 'back' && o.do !== 'hide' && o.do !== 'drop'); await db.write(drops(those)); return those.flatMap((o) => 'files' in o ? o.files.filter((f) => !f.up) : []); }); if (left.length) await d.media.drop(left.map((f) => f.id));
     }),
     async read(chat, upto) { await quick(async () => { const rows = (await of(chat)).filter((o): o is Row<'read'> => o.do === 'read'), c = await db.get('chats', chat); if (rows.some((o) => o.upto >= upto) || !rows.length && c && c.mine.read >= upto && !c.mine.again) return; await db.write([...drops(rows), { in: 'out', put: row(chat, chat, { do: 'read', upto }) }]); }); },
     async mine(chat, set) { await quick(async () => { const rows = (await of(chat)).filter((o): o is Row<'mine'> => o.do === 'mine'); await db.write([...drops(rows), { in: 'out', put: row(chat, chat, { do: 'mine', set: Object.assign({}, ...rows.map((o) => o.set), set) }) }]); }); },

@@ -66,7 +66,7 @@ export const TalkGroup = ({ mine, who, avatar, time, foot, onFoot, children }: K
   {avatar && who && <span class="i-talk-who" aria-hidden="true">{who}</span>}<div class="i-talk-row">{avatar && <span class="i-talk-av" aria-hidden="true">{avatar}</span>}<div class="i-talk-said">{children}</div></div>
   {(time || foot) && <small class="i-talk-foot">{time && <span aria-hidden="true">{time}</span>}{foot && (onFoot ? <button type="button" onClick={onFoot}>{foot}</button> : <span>{foot}</span>)}</small>}</div></Run.Provider>;
 /** They're writing. It goes last in the thread, and the head of the chat says so in words. */
-export const TalkTyping = ({ who }: { who: string }) => <div class="i-talk-typing" role="img" aria-label={`${who} is typing`}><i /><i /><i /></div>;
+export const TalkTyping = ({ who, many }: { who: string; /** it's more than one person */ many?: boolean }) => <div class="i-talk-typing" role="img" aria-label={`${who} ${many ? 'are' : 'is'} typing`}><i /><i /><i /></div>;
 
 /* ---- one message ---- */
 export interface TalkMark { emoji: string; /** "Love": what it says, for someone who can't see it */ name?: string; n: number; mine?: boolean }
@@ -85,7 +85,7 @@ const cap = (key: string) => key.length === 1 ? key.toUpperCase() : key === 'Del
 export function TalkMsg({ id, state, done, over, quote, edited, quiet, big, media, below, marks = [], six = [], onMark, menu = [], onReply, pick, children }: TalkMsgProps) {
   const { mine, who, time } = useContext(Run), uid = useId(), narrow = useNarrow(), box = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [open, set] = useState<null | 'do' | 'marks'>(null), [said, say] = useState(''), at = useRef<Spot | null>(null);
   const kind = useRef(''), swallow = useRef(false), down = useRef<{ x: number; y: number; id: number; held?: ReturnType<typeof setTimeout>; by: number | null } | null>(null), can = !pick && (menu.length > 0 || (!!onMark && six.length > 0)), had = marks.find((m) => m.mine)?.emoji, words = children !== undefined && children !== null && children !== false && children !== '';
-  const show = (spot: Spot | null = null) => { if (!can) return; at.current = spot; say(body.current?.querySelector('.i-talk-words')?.textContent?.trim() || body.current?.querySelector('[aria-label]')?.getAttribute('aria-label') || ''); set('do'); }, shut = () => set(null), by = () => at.current ?? box.current?.querySelector('.i-talk-body')?.getBoundingClientRect();
+  const show = (spot: Spot | null = null) => { if (!can) return; /* (a finger that's held it hasn't given it the cursor, which has to have somewhere to come back to) */ if (!box.current!.contains(document.activeElement)) box.current!.focus({ preventScroll: true }); at.current = spot; say(body.current?.querySelector('.i-talk-words')?.textContent?.trim() || body.current?.querySelector('[aria-label]')?.getAttribute('aria-label') || ''); set('do'); }, shut = () => set(null), by = () => at.current ?? box.current?.querySelector('.i-talk-body')?.getBoundingClientRect();
   const mark = (e: string) => { shut(); onMark?.(e === had ? null : e); }, run = (m: TalkDo) => { shut(); m.onPick?.(); };
 
   /* ---- by finger, mouse and key ---- */

@@ -16,6 +16,8 @@ const listed = (at) => { try { return jsonc(readFileSync(at, 'utf8')).vars.HUB_O
 const quiet = async (p) => { try { return await p; } catch { return null; } };
 const asker = (get) => (url, o) => quiet(get(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000), ...o }));
 const inShell = (site) => site.env ? ` --env ${site.env}` : ' --env=""';
+/** Whether Email Sending's list has this very name, and turned on. */
+const canSend = (list, domain) => list.split('\n').some((l) => { const [, name, on] = l.split('│').map((x) => x.trim()); return name === domain && on === 'yes'; });
 /** Whether someone's signed in to Cloudflare here. */
 const signedIn = async (site, run, say) => { if (jsonIn((await run(site, 'web', ['whoami', '--json'])).out)?.loggedIn) return true; say('release', 'You aren’t signed in to Cloudflare here.', 'npx wrangler login, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'); return false; };
 /** The databases of these services. Returns those that the next release gives something new. */
@@ -140,7 +142,7 @@ export async function lookAlone(site, { run = wrangler, fetch: get = fetch } = {
   if (!had) say('unsure', 'The secrets of status.'); else for (const n of S.secrets.required) had.includes(n) ? say('done', `${n} is set for status.`) : say('release', `${n} isn’t set for status.`, `In services/status: ${n === 'KEEP_KEY' ? 'openssl rand -base64 48 | ' : ''}npx wrangler secret put ${n}${env}${n === 'OWNER_EMAIL' ? ', and give it the address that’s told when something breaks' : ''}`);
   const page = await ask(`${site.status}/now.json`), ours = page?.ok ? Array.isArray((await quiet(page.json()))?.parts) : false;
   if (ours) say('done', `${site.status} answers.`); else if (page && there === false) say('open', `Something else answers at ${at}.`, `If ${at} has a record of its own in Cloudflare’s DNS, take it away first. Sending the page makes the right one.`); else say('open', `${site.status} doesn’t answer yet.`, there ? 'It was sent, so its address or certificate may still be on the way.' : 'Sending it makes the address.');
-  const sends = await run(site, 'status', ['email', 'sending', 'list', ZONE]); if (!sends.ok) say('unsure', `Whether it can send email from ${domain}.`); else new RegExp(`(^|[^\\w.-])${domain.replaceAll('.', '\\.')}(?![\\w.-])`, 'm').test(sends.out) ? say('done', `It can send email from ${from}.`) : say('open', `It can’t send email from ${domain} yet, so the owner wouldn’t hear by email.`, `In Email Sending, add ${domain}.`);
+  const sends = await run(site, 'status', ['email', 'sending', 'list', ZONE]); if (!sends.ok) say('unsure', `Whether it can send email from ${domain}.`); else canSend(sends.out, domain) ? say('done', `It can send email from ${from}.`) : say('open', `It can’t send email from ${domain} yet, so the owner wouldn’t hear by email.`, `In Email Sending, add ${domain}.`);
   // (what's sent from it would look like theirs, and answers would go to them)
   const taken = await number(site, 'mail', `SELECT count(*) AS n FROM addresses WHERE lower(address) = '${from}'`, run); taken === null ? say('unsure', `Whether anyone has the address ${from}.`) : taken ? say('release', `Someone has the address ${from}, which its emails come from.`, 'Give FROM another name in services/status/wrangler.jsonc, and add that name to RESERVED in services/mail/src/handlers.ts.') : say('done', `Nobody has the address ${from}.`);
   // (counted, and never named)

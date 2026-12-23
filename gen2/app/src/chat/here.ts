@@ -4,13 +4,14 @@ import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
 import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
-import type { Body, Draft, Found, Put, ReadBy, Report, Sent } from './index.ts';
+import type { Body, Draft, Found, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
-import { inShort, linksIn } from './body.ts';
+import { cut, inShort, linksIn } from './body.ts';
+import { listOf } from '../parts/words.ts';
 import { keeping } from './kept.ts';
 import { media, type Draw, type Media } from './media.ts';
-import { seeOnce } from './once.ts';
+import { drawnOnce, seeOnce } from './once.ts';
 import { opener } from './open.ts';
 import { searcher } from './search.ts';
 import { WAITS, sender, wordsFit } from './send.ts';
@@ -21,7 +22,7 @@ import { shown } from './words.ts';
 
 export interface HereDeps {
   db: ChatDb; account: string; call: Call; /** one at a time, across tabs */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Mine[]>; /** looks at them again, in case another device has brought an older one across */ renew?(): Promise<unknown>;
-  homeIs(h: Home): void; live(f: (n: LiveNote) => void): () => void; missed(f: () => void): () => void; online: ReadonlySignal<boolean>; seen: ReadonlySignal<boolean>; sparing?(): boolean; ended?(): void; face(account: string): string | null | undefined;
+  homeIs(h: Home): void; live(f: (n: LiveNote) => void): () => void; missed(f: () => void): () => void; online: ReadonlySignal<boolean>; seen: ReadonlySignal<boolean>; sparing?(): boolean; ended?(): void; /** everyone's gone back to the older Chat: what's here is read, and nothing's sent */ reads?: true; face(account: string): string | null | undefined;
   now?(): number; pause?(ms: number): Promise<unknown>; draw?: Draw;
 }
 export type Here = ReturnType<typeof chatHere>;
@@ -41,7 +42,7 @@ export function chatHere(d: HereDeps) {
     if (!ok && d.renew && sure !== m.v.key) { sure = m.v.key ?? ''; await d.renew().catch(() => { sure = ''; }); ok = await is(); if (ok) told(); } right.value = ok;
   };
   const offs = [db.heard((w) => { if (w.some((x) => x.in === 'meta' && 'put' in x && x.put.k === 'me')) void mineIs().catch(() => {}); })];
-  const start = (async () => { await g.start(); await mineIs(); await send.start(); })(); start.catch(() => {});
+  const start = (async () => { await g.start(); await mineIs(); if (!d.reads) await send.start(); })(); start.catch(() => {});
   const look = () => follow.look().catch(() => {}), row = async (c: ChatRow | undefined) => { if (c) await db.write([{ in: 'chats', put: c }]); await look(); await g.settled(); };
 
   /* ---- who's in a group ---- */
@@ -52,10 +53,10 @@ export function chatHere(d: HereDeps) {
   }
   const join = async (chat: string, id: string, n: number, all: InIt[], what: { add?: string[]; out?: string[] }): Promise<ChatJoin> => ({ id, n, ...await sealSaid((await me())[0]!, { kind: 'join', chat, id, n }, { v: 1, n, ...what, all }, Object.fromEntries(all.map((p) => [p.account, p.key]))) });
   /** The next list, made of the one there is. If somebody else's change came first, it's made again of theirs. */
-  async function change(chat: string, to: (all: InIt[]) => { all: InIt[]; add?: string[]; out?: string[] } | null, ask: (j: ChatJoin) => Promise<unknown>): Promise<void> {
+  async function change(chat: string, to: (all: InIt[]) => { all: InIt[]; add?: string[]; out?: string[] } | null, ask: (j: ChatJoin) => Promise<unknown>, /** somebody nobody added, who's to go */ odd?: string): Promise<void> {
     for (let i = 0; ; i++) {
-      const t = await g.toward(chat); if ('why' in t) throw cannot(t.why !== 'no' ? t.why === 'who' ? 'InFlite’s list of who’s here isn’t the group’s own, so it can’t be changed. Look at who’s here first.' : t.said ? 'Someone here hasn’t set up a key for messages yet, so who’s in it can’t be changed until they have.' : 'Someone’s key here has changed. Check that it’s them first.' : t.said!);
-      const l = await g.list(chat), next = l && to(l.all); if (!l || !next) { if (l) return; throw new CallFailed('busy'); } const { all, ...what } = next;
+      const own = odd ? await g.without(chat, odd) : null, t = own ? null : await g.toward(chat); if (t && 'why' in t) throw cannot(t.why !== 'no' ? t.why === 'who' ? 'InFlite’s list of who’s here isn’t the group’s own, so it can’t be changed. Look at who’s here first.' : t.said ? 'Someone here hasn’t set up a key for messages yet, so who’s in it can’t be changed until they have.' : 'Someone’s key here has changed. Check that it’s them first.' : t.said!);
+      const l = own ?? await g.list(chat), next = l && (own ? { all: l.all, out: [odd!] } : to(l.all)); if (!l || !next) { if (l) return; throw new CallFailed('busy'); } const { all, ...what } = next;
       try { await ask(await join(chat, newChatId('msg'), l.n + 1, all, what)); break; } catch (e) { if (failed(e).code !== 'changed_elsewhere' || i > 3) throw e; await follow.look(); await g.settled(); }
     } await look(); await g.settled();
   }
@@ -95,8 +96,9 @@ export function chatHere(d: HereDeps) {
     right: right as ReadonlySignal<boolean>, warned: g.warned, readBy, photo,
     /** Whatever can go goes, for a while: before signing out, when what's left would be lost. */
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },
-    async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what); },
-    async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what); },
+    // (it's said by now, whether or not what was being written can be put away: told that it wasn't, they'd say it again)
+    async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what).catch(() => {}); },
+    async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what).catch(() => {}); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)
       const all: { body: Body; files: Omit<Put, 'id'>[]; ids: string[] }[] = []; for (const id of ids) {
@@ -110,11 +112,11 @@ export function chatHere(d: HereDeps) {
           const sent: Sent[] = [], out: OutFile[] = []; for (const [i, p] of f.entries()) { const r = await files.ready(chat, { ...p, id: `${of[i]} ${newChatId('cfl')}` }); sent.push(r.sent); out.push(r.out); ready.push(r.out.id); }
           going.push({ chat, body: { v: 1, ...(t ? { t } : {}), ...(sent.length ? { files: sent } : {}), ...(card ? { card } : {}), fwd: true }, out });
         }
+        await send.putAll(chats.flatMap((chat) => [...going.filter((x) => x.chat === chat).map((x) => ({ chat, body: x.body, files: x.out })), ...(words?.trim() ? [{ chat, body: { v: 1 as const, t: words.replaceAll('\u0000', '') }, files: [] }] : [])]));
       } catch (e) { await files.drop(ready).catch(() => {}); throw e; }
-      for (const chat of chats) { for (const g of going) if (g.chat === chat) await send.put(chat, g.body, g.out); if (words?.trim()) await send.say(chat, { t: words }); }
     },
     fileOf: async (line: string, file: string) => { const { s, f } = await fileIn(line, file); return files.file(s, f); }, 
-    /** This is the once (once.ts). */ async openOnce(line: string, file: string) { const { f } = await fileIn(line, file), s = await db.said(line); if (!s) throw cannot('That hasn’t been sent yet.'); return seeOnce({ db, call, account, ...(now ? { now } : {}), ...(pause ? { pause } : {}) }, s, f); },
+    drawnOnce: (file: string) => drawnOnce(db, file), /** This is the once (once.ts). */ async openOnce(line: string, file: string) { const { f } = await fileIn(line, file), s = await db.said(line); if (!s) throw cannot('That hasn’t been sent yet.'); return seeOnce({ db, call, account, ...(now ? { now } : {}), ...(pause ? { pause } : {}) }, s, f); },
 
     /* ---- whether it's them ---- */
     // (what's agreed to is the key whose numbers they were shown: InFlite may give another before they press)
@@ -137,7 +139,7 @@ export function chatHere(d: HereDeps) {
       if (making?.for !== what) { const id = newChatId('cht'); making = { for: what, body: { id, name: name.trim(), people: others, join: await join(id, newChatId('msg'), 1, all, { add: others }) } }; } const { chat } = await call('chat.group', { body: making.body }).catch((e) => { if (!WAITS.has(failed(e).code)) making = null; throw e; }); making = null; await row(chat); return chat.id;
     },
     async add(chat: string, who: string[]) { await g.settled(); for (const p of who.map(them)) await change(chat, (all) => all.some((x) => x.account === p.account) ? null : { all: [...all, p], add: [p.account] }, (j) => call('chat.add', { params: { id: chat, account: p.account }, body: { join: j } })); },
-    takeOut: (chat: string, a: string) => change(chat, (all) => all.some((x) => x.account === a) ? { all: all.filter((x) => x.account !== a), out: [a] } : null, (j) => call('chat.out', { params: { id: chat, account: a }, body: { join: j } }).catch((e) => { /* (they're out already) */ if (failed(e).code !== 'not_found') throw e; })),
+    takeOut: (chat: string, a: string) => change(chat, (all) => all.some((x) => x.account === a) ? { all: all.filter((x) => x.account !== a), out: [a] } : null, (j) => call('chat.out', { params: { id: chat, account: a }, body: { join: j } }).catch((e) => { /* (they're out already) */ if (failed(e).code !== 'not_found') throw e; }), a),
     // (with nothing sealed, so that somebody can always leave, whatever's the matter with who's there)
     async leave(chat: string) { await call('chat.out', { params: { id: chat, account }, body: {} }); await look(); await g.settled(); },
     async rename(chat: string, name: string) { await row((await call('chat.change', { params: { id: chat }, body: { name } })).chat); },
@@ -146,9 +148,18 @@ export function chatHere(d: HereDeps) {
     async end(chat: string) { await call('chat.end', { params: { id: chat } }); const c = await db.get('chats', chat); await row(c && { ...c, ended: true }); },
     async block(a: string, on: boolean) { await call(on ? 'chat.block' : 'chat.unblock', { params: { account: a } }); await look(); }, blocked: async () => (await call('chat.blocks')).blocked,
     // (all that was ticked or nothing: whoever's told of it, and whoever tells, would each think there was no more)
-    async report(a: string, what: Report, lines: string[]) {
-      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const id of lines) { const x = await said(id); if (!x?.s.at || !x.s.by) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); const k = await open.key(x.s as Said); all.push({ msg: id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); }
-      await call('chat.report', { body: { ...what, about: a, said: all } });
+    async report(a: string, what: Report, lines: Ticked[]) {
+      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const l of lines) {
+        const x = await said(l.id); if (x?.s.at && x.s.by) { const k = await open.key(x.s as Said); all.push({ msg: l.id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); continue; }
+        // (taken back since they ticked it: there's no key to it any more, so it goes as they had it, and whoever reads it is told that)
+        const s = await db.said(l.id); if (s && !s.back) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); all.push({ msg: l.id, at: new Date(l.at).toISOString(), by: l.by, t: l.t.slice(0, 2000) });
+      }
+      try { await call('chat.report', { body: { ...what, about: a, said: all } }); }
+      catch (e) {
+        // (InFlite hasn't got one of them at all by now: which, so that the rest can go)
+        if (failed(e).code !== 'not_found' || !lines.length) throw e; await look(); const gone: Ticked[] = []; for (const l of lines) if (!await db.said(l.id)) gone.push(l); if (!gone.length) throw e;
+        throw cannot(`${listOf(gone.map((l) => `“${cut(l.t.replace(/\s+/g, ' ').trim(), 40)}”`))} ${gone.length > 1 ? 'have' : 'has'} gone from InFlite, so ${gone.length > 1 ? 'they' : 'it'} can’t be sent. Untick ${gone.length > 1 ? 'them' : 'it'}, then send again.`);
+      }
     },
     async setMe(to: SendBody<'chat.set'>) { const v: ChatMe = await call('chat.set', { body: to }); await db.write([{ in: 'meta', put: { k: 'me', v } }]); await look(); },
     async onDevice() { const [all, n] = await Promise.all([db.all('said'), files.size()]); return { messages: all.filter((s) => !s.note && !s.back).length, files: n }; },

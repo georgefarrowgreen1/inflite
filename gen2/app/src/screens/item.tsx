@@ -12,7 +12,7 @@ import { mondayOf, strip } from '../parts/days.ts';
 import { addKindOf, onlyThis } from '../parts/draft.ts';
 import { useEventOut } from '../parts/event-out.tsx';
 import { actionsFor, dayOf, factsOf, footOf, leadOf, votesOf, weatherSaid, webOf, type Fact, type Way } from '../parts/facts.ts';
-import { ItemRow, useOwnScreen } from '../parts/item.tsx';
+import { ItemRow, useOwnScreen, useSendChat } from '../parts/item.tsx';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
 import { useNames, withName } from '../parts/names.ts';
@@ -41,7 +41,7 @@ function useLine(item: Item, on?: string): Moment | undefined {
   return data?.days.find((d) => d.date === day)?.moments.find((m) => m.item === item.id && !m.id.includes('#'));
 }
 function Whole({ item, linked, weather, history, on }: { item: Item; linked: Brief[]; weather: Asked['weather']; history: Asked['history']; on?: string }) {
-  const { zone, now } = useNow(), { spaces } = useSpaces(), who = me.value?.account ?? '', fixed = useWhyNot(item), line = useLine(item, on), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now }, out = useEventOut(item, on);
+  const { zone, now } = useNow(), { spaces } = useSpaces(), who = me.value?.account ?? '', fixed = useWhyNot(item), line = useLine(item, on), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now }, out = useEventOut(item, on), chat = useSendChat(item, { on });
   const kind = addKindOf(item), file = item.type === 'document' && item.data.kind === 'file' ? item : null, folder = useItem(file?.data.folder ?? null).item, known = factsOf(item, a, { on, linked }), acts = fixed ? [] : actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, who, dayAt(zone, now)) })), again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
   // (a space that can only be looked at has said so itself, when this is only shown beside it)
   const saidSo = useContext(OnlyShown) && at.value.under.startsWith(`/space/${item.space}`);
@@ -54,8 +54,8 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   // (what's most wanted is in front: two things, or one and Change. The rest are in its menu, Remove last)
   const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', changes = !fixed && !!(kind || changesHere(item)), settles = item.type === 'event' && !!item.data.poll && !item.data.poll.settled, there = item.type === 'activity' && webOf(item.data.outside), ways = f ? f.main : there ? [<Out key="there" href={there} glyph="link">Open it where it was recorded</Out>] : [];
   const first = acts.slice(0, 2 - Math.min(ways.length, 1)), near = changes && first.length + ways.length < 2, main = (first.length > 0 || ways.length > 0 || near) && <><Acts actions={first} title={item.title} main={!settles && !file} />{ways}{near && <Button onClick={() => set('change')}>Change</Button>}</>;
-  const more: MenuItem[] = [...f?.more ?? [], ...(fixed ? out.menu : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('move') }] : []),
-    ...(item.type !== 'message' ? [{ label: 'Link something', glyph: 'link' as const, onPick: () => set('link') }] : []), ...out.menu, { label: 'Remove', glyph: 'bin' as const, onPick: () => again ? set('remove') : remove() }])];
+  const more: MenuItem[] = [...f?.more ?? [], ...(fixed ? [...out.menu, ...chat.entry] : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('move') }] : []),
+    ...(item.type !== 'message' ? [{ label: 'Link something', glyph: 'link' as const, onPick: () => set('link') }] : []), ...out.menu, ...chat.entry, { label: 'Remove', glyph: 'bin' as const, onPick: () => again ? set('remove') : remove() }])];
   // (a to-do with no day would lead with its notes, which are here in full)
   const lead = item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told });
   return <Detail title={item.title || 'Untitled'} lead={lead || undefined} from={footOf(item, spaces, who)}
@@ -66,7 +66,7 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
     {others.length > 0 && <div><Label>Linked</Label><Rows>{others.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
-    {out.sheet}{open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
+    {out.sheet}{open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}{chat.sheet}</Detail>;
   };
   return file ? <WithFile item={file} folder={folder} fixed={!!fixed} onShare={() => set('move')}>{page}</WithFile> : page(null);
 }
