@@ -8,8 +8,7 @@ import type { Asked, Body, Chat, Draft, Going, Had, Happened, Later, Line, Mark,
 import type { Outgoing } from '../parts/talk.ts';
 import type { ChatDb, Kept, Out, Write } from './store.ts';
 import type { Keeping } from './kept.ts';
-import { 
-UNDRAWN } from './once.ts';
+import { UNDRAWN } from './once.ts';
 import { KEEPS, goesBy, isPast, isStale, isWhole, sooner } from './days.ts';
 import { goesAt, type Wire } from './wire.ts';
 
