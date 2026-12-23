@@ -22,7 +22,7 @@ export const KEPT = 30 * 864e5;
  *  A statement's is in `after`. Any other is in `before`: 2.1.2 takes every `after` here for a statement, would find nothing to take back, and count the line as undone. */
 export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
-const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null;
+const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null && !movedIn(e);
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
 function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number, me: string): string | null {
   if (!many(e) && !movedIn(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
