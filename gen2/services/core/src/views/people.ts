@@ -2,9 +2,9 @@
 // here as they're read, and nothing is joined at its source, so nothing is lost and joining two can be undone.
 // What someone else wrote in a shared space is theirs to say, not yours: it never says which account a person of yours has,
 // unless the account itself goes by that name in a space you share; and a way to reach them it gives is shown with where it's from.
-import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type ItemOf } from '@inflite/contract';
-import { gen1Json, iso, type Handlers } from '@inflite/server';
-import type { Env } from '../env.ts';
+import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type ItemOf, type NewItem } from '@inflite/contract';
+import { gen1Json, hashText, iso, type Handlers } from '@inflite/server';
+import type { Ctx, Env } from '../env.ts';
 import { brief, change, make, mayRead, toItem, typesFor, visible, type Row } from '../store.ts';
 import { cap, dayName, km } from './say.ts';
 import { around, sharedRow, shelved, tripDays } from './library.ts';
@@ -41,9 +41,10 @@ const friendId = (f: Friend) => `per_gen1-${f.id}`;
 const worth = (r: Row) => (r.space.startsWith('spc_') ? 0 : 4) + (r.readonly ? 0 : 2) + (r.source === 'inflite' || r.source === 'gen1-people' ? 1 : 0);
 export async function everyone(env: Env, actor: Actor, now: number): Promise<Someone[]> {
   const db = env.DB, spaces = JSON.stringify(await visible(db, actor));
-  const [people, joined, friends] = await Promise.all([
+  const [people, joined, friends, met] = await Promise.all([
     db.prepare("SELECT * FROM items WHERE deleted IS NULL AND type = 'person' AND space IN (SELECT value FROM json_each(?1)) ORDER BY created, id").bind(spaces).all<Row>(),
-    db.prepare('SELECT account, name, space FROM members WHERE space IN (SELECT value FROM json_each(?1)) AND account <> ?2 ORDER BY joined, account').bind(spaces, actor.account).all<{ account: string; name: string; space: string }>(), friendsOf(env, actor, now)]);
+    db.prepare('SELECT account, name, space FROM members WHERE space IN (SELECT value FROM json_each(?1)) AND account <> ?2 ORDER BY joined, account').bind(spaces, actor.account).all<{ account: string; name: string; space: string }>(), friendsOf(env, actor, now),
+    db.prepare('SELECT other FROM ties WHERE account = ?1 AND friends = 1').bind(actor.account).all<{ other: string }>()]);
   const members = new Map<string, { account: string; name: string; spaces: string[] }>(); for (const m of joined.results) { const had = members.get(m.account); if (had) had.spaces.push(m.space); else members.set(m.account, { account: m.account, name: m.name, spaces: [m.space] }); }
   const own = (r: Row) => r.space === actor.account, all = people.results.map((r) => ({ r, d: JSON.parse(r.data) as Person })), at = new Map(all.map(({ r }) => [r.id, r.space]));
   /** Whether a record may say this account, or this other record, is the same person. */
@@ -81,8 +82,21 @@ export async function everyone(env: Env, actor: Actor, now: number): Promise<Som
   for (const m of members.values()) { let g = groups.get(top(m.account)); if (!g || (g.account && g.account !== m.account)) { g = { id: m.account, name: m.name, kind: 'person', rows: [], data: { kind: 'person', emails: [], phones: [] }, shares: [], elsewhere: [], ids: [] }; groups.set(groups.has(top(m.account)) ? `${m.account} ` : top(m.account), g); } Object.assign(g, { account: m.account, goesBy: m.name, shares: m.spaces }); if (!g.ids.includes(m.account)) g.ids.push(m.account); }
   // (anyone can give their account any name, so whether it's one of your people is only asked)
   for (const g of groups.values()) if (g.goesBy && !g.rows.length) { const o = named(g.goesBy, (s) => !s.account && s.rows.length > 0); if (o && !o.like) { o.like = g; g.like = o; } }
-  for (const f of friends) { const g = groups.get(top(friendId(f))) ?? named(f.name, (s) => !s.friend) ?? into(friendId(f), f.name, 'person'); g.friend ??= f; if (!g.ids.includes(friendId(f))) g.ids.push(friendId(f)); }
+  // (someone who's a friend in both Chats is one: of two with that name, whoever has met them here)
+  const pals = new Set(met.results.map((t) => t.other)); for (const f of friends) { const g = groups.get(top(friendId(f))) ?? named(f.name, (s) => !s.friend && !!s.account && pals.has(s.account)) ?? named(f.name, (s) => !s.friend) ?? into(friendId(f), f.name, 'person'); g.friend ??= f; if (!g.ids.includes(friendId(f))) g.ids.push(friendId(f)); }
   return [...groups.values()];
+}
+/** Two are friends in Chat now, so there's one person here with that account: whoever has it already, or the only one here with that
+ *  name, as for a friend in the first generation. Otherwise a new one, of your own. `again`: they're only let back in, so if you've removed them they stay removed. */
+export async function befriended(c: Ctx, other: string, called: string, at: number, again: boolean): Promise<void> {
+  const db = c.env.DB, me = c.actor.account, name = called.trim().slice(0, 200) || 'Someone', all = await everyone(c.env, c.actor, +c.now), say = `You and ${name} are friends in Chat`, own = (s: Someone) => s.rows.filter((r) => r.space === me), says = (r: Row) => JSON.parse(r.data) as Person;
+  if (all.some((s) => own(s).some((r) => says(r).account === other))) return; if (again && await db.prepare("SELECT 1 FROM items WHERE space = ?1 AND type = 'person' AND deleted IS NOT NULL AND json_extract(data, '$.account') = ?2").bind(me, other).first()) return;
+  // (what the first generation calls them, if it's only one: called something else here, they're still found by that)
+  const old = await db.prepare('SELECT value FROM cache WHERE key = ?1').bind(`flock:${me}`).first<string>('value'), pals = old ? (JSON.parse(old) as Friend[]).filter((f) => plain(f.name) === plain(name)) : [], was = pals.length === 1 ? [friendId(pals[0]!)] : [];
+  const free = all.filter((s) => s.kind === 'person' && !s.account && s.rows.length && [s.name, ...s.rows.map((r) => r.title)].some((n) => plain(n) === plain(name))), is = all.find((s) => own(s).some((r) => says(r).same?.includes(other))) ?? (free.length === 1 ? free[0] : undefined), same = (r?: Row) => [...new Set([...(r ? says(r).same ?? [] : []), ...was])].slice(0, 20);
+  for (const r of is ? own(is) : []) try { await change(c, r.id, { version: r.version, data: { account: other, ...(was.length ? { same: same(r) } : {}) } }, { say }); return; } catch (e) { if (!(e instanceof Refused) || (e.code !== 'cannot' && e.code !== 'not_allowed')) throw e; }
+  // (one that only others wrote, or that can't be changed, is named in a record of your own. The same news twice is the same record)
+  const more = [...(is?.rows.map((r) => r.id) ?? []), ...was].slice(0, 20); await make(c, { id: `per_${(await hashText(`met ${me} ${other} ${at}`)).slice(0, 20)}`, type: 'person', title: name, data: { account: other, ...(more.length ? { same: more } : {}) } } as NewItem, { source: 'inflite', say });
 }
 /** Someone as an item: their own record with what the others add, or one made up for someone who only has an account here. */
 function itemOf(s: Someone, actor: Actor, now: number): ItemOf<'person'> {

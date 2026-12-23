@@ -1,6 +1,6 @@
 // The rules several routes keep: who may see what, that two people have one chat however it's made, and that room and counts are right.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { ADA, all, as, group, MAYA, NOW, person, say, TOM, world } from './fakes.ts';
-import { tester } from '@inflite/server/testing.ts'; import { iso } from '@inflite/server'; import { MarkRow, ChatRow, Said, ChatPerson, ChatAsk, LaterRow } from '@inflite/contract';
+import { tester } from '@inflite/server/testing.ts'; import { iso, notYet } from '@inflite/server'; import { MarkRow, ChatRow, Said, ChatPerson, ChatAsk, LaterRow } from '@inflite/contract';
 import { tie, ALWAYS_QUIET, asksFor, befriend, chatFor, chatsFor, counted, DAILY, dayOf, filled, fits, goHome, gated, hadChat, here, homeOf, inChat, laterFor, leave, marksOn, must, note, owe, pairKey, peopleAround, peopleFor, put, recount, saidFor, saidTo, sure, unsaid, whyFull, MARK_SIZE } from '../src/store.ts';
 import { handlers } from '../src/handlers.ts'; import { DAY, MIN } from '../src/env.ts'; import { changes } from '../src/feed.ts';
 
@@ -135,5 +135,5 @@ test('a group of fifty is said something, and told of it, within what the databa
   const many = Array.from({ length: 50 }, (_, i) => `acc_p${i}`), { DB } = await world({ people: many }), c = await group(DB, many); const m = await say(DB, c, many[0]!, many.slice(1), NOW + 1); assert.equal((await all(DB, 'SELECT 1 FROM feed WHERE id = ?1', m)).length, 50); assert.equal((await chatFor(DB, many[49]!, c)).people.length, 50); assert.equal((await peopleFor(DB, many[0]!, many)).length, 50);
 });
 test('what isn’t built yet says so, and before chats have moved says that', async () => {
-  const w = await world(), t = tester('chat', handlers, w.env), r = await t.call(as(MAYA), 'chat.room'); assert.equal(r.ok, false); assert.doesNotMatch(r.ok ? '' : r.error.message, /haven’t moved/); await w.DB.batch(goHome(w.DB, 'gen1')); await w.DB.prepare("UPDATE facts SET v = '0' WHERE k = 'been'").run(); const b = await t.call(as(MAYA), 'chat.room'); assert.match(b.ok ? '' : b.error.message, /haven’t moved/);
+  const w = await world(), t = tester('chat', gated({ ...handlers, 'chat.room': notYet }), w.env), r = await t.call(as(MAYA), 'chat.room'); assert.equal(r.ok, false); assert.doesNotMatch(r.ok ? '' : r.error.message, /haven’t moved/); await w.DB.batch(goHome(w.DB, 'gen1')); await w.DB.prepare("UPDATE facts SET v = '0' WHERE k = 'been'").run(); const b = await t.call(as(MAYA), 'chat.room'); assert.match(b.ok ? '' : b.error.message, /haven’t moved/);
 });

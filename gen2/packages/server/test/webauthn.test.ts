@@ -1,7 +1,7 @@
 // The passkey checks, one lie at a time: each must be caught by itself, with everything else right.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { b64, bytes, cborOf, Authenticator, type Lie } from './support/authenticator.ts';
-import { cbor, checkMade, checkUsed, toMake, toUse, type Passkey } from '../src/webauthn.ts';
+import { b64, bytes, cborOf, Authenticator, type Lie } from '../../../services/identity/test/support/authenticator.ts'; import * as identity from '../../../services/identity/src/webauthn.ts'; import { lintImports } from '../../../tools/lint-walls.mjs'; import { files, uncommented } from '../../../tools/source.mjs';
+import * as shared from '../src/webauthn.ts'; import { cbor, checkMade, checkUsed, toMake, toProve, toUse, type Passkey } from '../src/webauthn.ts';
 const x = { challenge: b64(crypto.getRandomValues(new Uint8Array(32))), rp: 'inflite.ai', origins: ['https://2.inflite.ai'] };
 const making = toMake({ challenge: x.challenge, rp: x.rp, user: 'acc_1', name: 'Maya', not: [] }), using = toUse({ challenge: x.challenge, rp: x.rp });
 const code = async (p: Promise<unknown>) => p.then(() => 'fine', (e: { name: string; code: string }) => { assert.equal(e.name, 'Refused', String(e)); return e.code; });
@@ -38,4 +38,20 @@ test('CBOR: what isn’t whole, or is deeper than it should be, is refused and n
   // (every way of cutting a real one short, and every byte changed: refused or fine, never a crash)
   const on = new Authenticator(), c = await on.make(making) as { id: string; response: { attestationObject: string } }, whole = bytes(c.response.attestationObject);
   for (let i = 0; i < whole.length; i++) { const cut = { ...c, response: { ...c.response, attestationObject: b64(whole.slice(0, i)) } }, flip = whole.slice(); flip[i]! ^= 0xff; assert.equal(await code(checkMade(cut, x)), 'bad_request'); await code(checkMade({ ...c, response: { ...c.response, attestationObject: b64(flip) } }, x)); }
+});
+
+test('identity and the status page check a passkey with the same code, and nobody else has it', () => {
+  assert.deepEqual({ ...identity }, { ...shared }); const uses = (part: string) => lintImports({ [`services/${part}/src/a.ts`]: "import { checkUsed } from '@inflite/server/webauthn.ts';" }).length;
+  assert.deepEqual(['identity', 'status', 'web', 'core', 'mail', 'live', 'chat', 'routes'].map(uses), [0, 0, 1, 1, 1, 1, 1, 1]);
+});
+test('a page where nothing’s opened never asks for what opens the account key', async () => {
+  const prove = toProve({ challenge: x.challenge, rp: x.rp, only: ['a'] }), use = toUse({ challenge: x.challenge, rp: x.rp, only: ['a'] }); assert.equal('extensions' in prove, false); assert.deepEqual({ ...prove, extensions: use.extensions }, use); assert.equal(prove.userVerification, 'required');
+  for (const [name, text] of Object.entries(files(['services/status'], /\.tsx?$/))) assert.doesNotMatch(uncommented(text), /\b(toUse|toMake|prf)\b/, name);
+  const on = new Authenticator(), p = await checkMade(await on.make(making), x), at = { ...x, origins: ['https://status2.inflite.ai'] }; on.origin = at.origins[0]!; const c = await on.use(toProve({ challenge: x.challenge, rp: x.rp, only: [p.id] }));
+  assert.equal((await checkUsed(p, c, at)).count, 0, 'the owner’s, used at the status page’s own address'); assert.equal(await code(checkUsed(p, c, x)), 'bad_request', 'and good for nothing at InFlite’s');
+});
+test('used here and there in turn, one that counts is only ever behind if it was copied', async () => {
+  const on = new Authenticator({ counts: true }), p = await checkMade(await on.make(making), x), seen = { here: p.count, there: p.count };
+  for (const where of ['here', 'there', 'there', 'here', 'there'] as const) seen[where] = (await checkUsed({ ...p, count: seen[where] }, await on.use(using), x)).count; assert.deepEqual(seen, { here: 5, there: 6 }, 'each keeps its own, and neither needs the other’s');
+  assert.equal(await code(checkUsed({ ...p, count: seen.here }, await on.use(using, { count: 5 }), x)), 'cannot');
 });

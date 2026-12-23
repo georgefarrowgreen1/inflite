@@ -53,10 +53,13 @@ export const asSystem = (a: Actor) => background(a, 'system');
 export const ours = (lines: string[]) => lines.filter((l) => /^__Host-[\w-]+=/.test(l) && !/;\s*domain=/i.test(l));
 
 type Tell = NonNullable<Extract<Reply, { ok: true }>['tell']>;
+/** The most of each that live takes at once. One change can be more people's than that: everyone who chats with somebody hears of their new name. */
+const TOUCHED = 50, TELL = 200;
 /** Tells the streams, webhooks and devices, after the answer has gone. */
 export function after(w: World, touched: Touched[] = [], tell: Tell = []) {
-  if (!touched.length && !tell.length) return;
-  const body = { touched: touched.slice(0, 50), tell: tell.slice(0, 200).map((t) => ({ ...t, title: t.title.slice(0, 200), body: t.body?.slice(0, 500) })) };
+  for (let i = 0; i * TOUCHED < touched.length || i * TELL < tell.length; i++) pass(w, { touched: touched.slice(i * TOUCHED, (i + 1) * TOUCHED), tell: tell.slice(i * TELL, (i + 1) * TELL).map((t) => ({ ...t, title: t.title.slice(0, 200), body: t.body?.slice(0, 500) })) });
+}
+function pass(w: World, body: { touched: Touched[]; tell: Tell }) {
   w.wait((async () => { for (let i = 0; ; i++) try { const r = await serviceOf(w.env, 'live').call(callOf(w, 'live.tell', itself('acc_inflite'), { body: body as BodyOf<'live.tell'> })); if (r.ok) return; throw new Refused(r.error.code); } catch (e) { if (i === 2) { trouble(w, 'live', 'untold', 'Open screens, devices and webhooks weren’t told that something had changed.'); return say('live wasn’t told', { request: w.request, ...faultOf(e) }); } await new Promise((r) => setTimeout(r, 200 * 4 ** i)); } })());
 }
 /** What a raw answer asks to be told, taken off it. */

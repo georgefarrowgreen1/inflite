@@ -21,7 +21,7 @@ import { enqueue, tellAll } from './tell.ts';
 import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'mornings', 'depart', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'stir', 'mornings', 'depart', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -121,6 +121,7 @@ export class Account {
   moveAll() { return moving.moveAll(this.hands()); }
   answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove') { return moving.answer(this.hands(), actor, area, part, gone); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
+  stir(area: MoveId) { return moving.anew(this.hands(), area, true); }
   /** The morning summary, brought here or given back: one press after another. */
   mornings(actor: Actor, how: 'bring' | 'leave'): Promise<string | null> {
     const go = async () => {

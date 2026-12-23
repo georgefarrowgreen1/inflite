@@ -265,6 +265,8 @@ ul, ol { list-style: none; }
 .i-pane .i-say { background: var(--ground); }
 .i-say[data-over] { outline: 3px solid var(--focus); outline-offset: 2px; }
 .i-say textarea { flex: 1; border: 0; background: none; resize: none; min-height: var(--tap); max-height: 160px; padding: 11px var(--s3); field-sizing: content; font-size: max(16px, var(--t3)); }
+/* (what it's for is one line, however long the name in it) */
+.i-say textarea:placeholder-shown { white-space: nowrap; overflow: hidden; }
 .i-say textarea:focus { outline: none; }
 .i-say:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .i-say-dock { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); margin-top: var(--s4); z-index: 6; }

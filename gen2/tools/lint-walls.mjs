@@ -18,13 +18,14 @@ export const imports = {
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
   'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
-  'services/identity': [...all, '@inflite/crypto', '@inflite/crypto/', 'type zod'],
+  'services/identity': [...all, '@inflite/server/webauthn.ts', '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   // (takes a message apart, and knows nothing of who it's for or where it's kept)
   'services/mail/reader': ['postal-mime'],
   'services/core': [...all, '@inflite/radar/point.ts'], 'services/mail': all, 'services/routes': all,
-  'services/live': [...all, '@inflite/connectors', 'cloudflare:sockets'],
+  'services/live': [...all, '@inflite/server/webpush.ts', '@inflite/connectors', 'cloudflare:sockets'],
   'services/chat': [...all, '@inflite/crypto', '@inflite/crypto/'],
-  'services/status': [...all, '@inflite/ui', 'preact', 'preact/', 'preact-render-to-string'],
+  // (it has to know the owner and tell browsers by itself, with the same checks and locks as the two that do so for InFlite)
+  'services/status': [...all, '@inflite/server/webauthn.ts', '@inflite/server/webpush.ts', '@inflite/ui', 'preact', 'preact/', 'preact-render-to-string'],
 };
 /** What only one file of a part may use, though the part may. Chat opens nothing but a message whose own key came with a report of it. */
 const ONLY = { 'services/chat': [/^@inflite\/crypto/, 'services/chat/src/reports.ts'] };
@@ -42,7 +43,7 @@ const OPENS = ['web', 'status'];
 const INSIDE = { status: 'Inside' };
 /** On staging, one Worker of ours stands in for the first generation (tools/older), bound as what it stands in for. */
 const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email' };
-/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, the other asks it for its mailbox. No other test here reaches into it. */
+/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, the others ask it for its mailbox. No other test here reaches into it. */
 const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts', 'services/mail/test/bin.test.ts']);
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
 const IMPORT = /(?:^|[;\n])\s*(import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"\n]+)['"]|(\bimport)(\s*)\(\s*['"]([^'"\n]+)['"]\s*\)/g;

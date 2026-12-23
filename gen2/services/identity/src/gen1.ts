@@ -61,7 +61,7 @@ const dropPasskeys = (db: D1Database, account: string, left: string[]) => {
   ]);
 };
 /** The public half of the Chat key: the one brought across, or kept when the account key was replaced, and `box` otherwise. */
-const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
+export const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
 
 /** Whether an account has a way in that doesn't rest on the first generation: a passkey for this address, `rp`, or a recovery key that still works. */
 export const ownWay = (account: string, rp: string) => `(EXISTS (SELECT 1 FROM passkeys o WHERE o.account = ${account} AND o.rp = ${rp}) OR EXISTS (SELECT 1 FROM wraps o WHERE o.account = ${account} AND o.kind = 'recovery' AND o.proof IS NOT NULL))`;

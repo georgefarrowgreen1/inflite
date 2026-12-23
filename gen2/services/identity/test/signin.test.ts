@@ -70,6 +70,10 @@ test('carries on from the first generation: the account, its passkeys, and servi
   const h = w.gen1.add({ name: 'Tom', authAt: Date.now() - MIN }); assert.deepEqual((await did<{ me: { fresh: boolean; role: string } }>(carryOn(w, h).then((x) => x.r))).me.fresh, true, 'as fresh as it was there');
   assert.equal(code((await carryOn(w, h, 'nobody-has-this-cookie')).r), 'signed_out'); assert.equal(code((await carryOn(w, h, '')).r), 'signed_out'); assert.equal(code((await carryOn(world({ gen1: false }), h)).r), 'source_down');
 });
+test('carrying on again brings the address up to date, but never over one proved here', async () => {
+  const w = world(), g = w.gen1.add(), email = async () => (await w.row<{ email: string }>('SELECT email FROM accounts'))!.email; await carryOn(w, g); g.email = 'maya@work.example'; await did(carryOn(w, g).then((x) => x.r)); assert.equal(await email(), 'maya@work.example');
+  await w.db.prepare("UPDATE accounts SET email = 'maya@new.example', email_own = 1").run(); await did(carryOn(w, g).then((x) => x.r)); assert.equal(await email(), 'maya@new.example');
+});
 test('an owner whose id was given wrongly becomes the owner by carrying on again, and nobody else does', async () => {
   const w = world({ owner: 'mistyped' }), g = w.gen1.add(), h = w.gen1.add({ name: 'Tom' }), role = async (x: typeof g) => (await did<{ me: { role: string } }>(carryOn(w, x).then((o) => o.r))).me.role;
   assert.deepEqual([await role(g), await role(h)], ['member', 'member']); w.env.OWNER_GEN1 = g.id; assert.deepEqual([await role(g), await role(h)], ['owner', 'member']);

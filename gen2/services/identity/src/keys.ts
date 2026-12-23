@@ -1,10 +1,9 @@
 // Passkeys, and the locked copies of the account key. Nothing here can open one.
 import { Refused } from '@inflite/contract';
-import { notYet, type Handlers } from '@inflite/server';
 import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
 import type { C, Env } from './env.ts';
-import { handleOf, oldKeys, ownWay } from './gen1.ts';
+import { chatPub, handleOf, oldKeys, ownWay } from './gen1.ts';
 import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
@@ -79,10 +78,9 @@ export const drop = (db: D1Database, account: string, id: string, wrap = true) =
 
 const pair = (a: Account) => a.box && a.sign ? { box: a.box, sign: a.sign } : null;
 const WHO = { passkey: 'A passkey can open your account key', device: 'A device can open your account key', recovery: 'A new recovery key was made', trusted: 'You chose someone to help you back in' } as const;
-/** Someone's Chat key, for the front door to give to Chat. */
-const forChat: Pick<Handlers<'identity', Env>, 'keys.chat'> = { 'keys.chat': notYet };
+/** How long Chat waits to hear what someone goes by in the older one. They can open their chats without it, and it's asked again the next time. */
+const HANDLE = 2000;
 export const keys = {
-  ...forChat,
   async 'keys.get'(c: C<'keys.get'>) {
     const a = await accountOf(c.env.DB, c.actor.account), { wraps, sealed } = await lockedOf(c.env.DB, a.id);
     const old = c.actor.fresh && c.actor.via === 'session' && (c.query.old || !sealed.some((s) => s.name === 'chat')) ? await oldKeys(c.env, a).catch((e: unknown) => {
@@ -171,6 +169,13 @@ export const keys = {
     const a = await c.env.DB.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(c.params.account).first<Account>(), k = a && pair(a);
     if (!k) throw new Refused('not_found', 'They haven’t set up InFlite 2 yet.');
     const chat = c.query.chat ? await handleOf(c.env, a) : null; return { account: a.id, name: a.name, keys: k, ...(chat ? { chat } : {}) };
+  },
+  /** Who someone is, for the front door to give to Chat: so the key that's locked to there is the account's, and never one a page has named. */
+  async 'keys.chat'(c: C<'keys.chat'>) {
+    const db = c.env.DB, id = c.params.account; let late: ReturnType<typeof setTimeout> | undefined;
+    const handle = await Promise.race([handleOf(c.env, await accountOf(db, id)).catch(() => null), new Promise<null>((ok) => { late = setTimeout(ok, HANDLE, null); })]).finally(() => clearTimeout(late));
+    // (looked at last: a key brought or a name changed while the older one was asked has been given to Chat by now, and mustn't be put back)
+    const a = await accountOf(db, id); return { key: await chatPub(c.env, a), name: a.name, ...(handle ? { handle } : {}), ...(a.gen1 && !a.gen1_wanted ? { gen1: a.gen1 } : {}) };
   },
 };
 /** Someone else may have the account key: they're asked to replace it. */

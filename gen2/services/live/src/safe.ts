@@ -89,8 +89,5 @@ export async function reach(d: Pick<Deps, 'fetch'>, url: string, init: RequestIn
     u = next;
   }
 }
-/** Retry-After, in seconds or as a date. */
-export function after(r: Response, now: number, otherwise = 300): number {
-  const v = r.headers.get('retry-after'), s = v === null ? NaN : /^\d+$/.test(v.trim()) ? Number(v) : (Date.parse(v) - now) / 1000;
-  return Number.isFinite(s) ? Math.min(86400, Math.max(10, Math.ceil(s))) : otherwise;
-}
+/** Retry-After: here as well, for whatever is reached this way. */
+export { after } from '@inflite/server/webpush.ts';

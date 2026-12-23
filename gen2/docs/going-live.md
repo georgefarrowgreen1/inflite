@@ -37,8 +37,10 @@ InFlite 2 reads the first generation’s data through one small file there, `fun
 ```sh
 npx wrangler queues create inflite2-jobs
 npx wrangler queues create inflite2-jobs-dead
-for d in identity core mail live; do npx wrangler d1 create inflite2-$d; done
+for d in identity core mail chat live; do npx wrangler d1 create inflite2-$d; done
 ```
+
+Where InFlite 2 was put live before 2.2, only `chat` is new: `npx wrangler d1 create inflite2-chat`, before 2.2 is sent.
 
 Then the secrets, each with `npx wrangler secret put NAME --env=""` in the service’s folder. A Worker can’t first be sent without the ones it needs, and the command offers to make the Worker: say yes.
 

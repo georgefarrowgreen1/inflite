@@ -25,7 +25,7 @@ async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolea
 }
 
 /* ---- invitations ---- */
-interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; expires: number; used: number | null }
+interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; friend: number; expires: number; used: number | null }
 const NO_INVITE = 'That invitation has been used, taken back or run out. Ask for a new one.', OPEN = 'used IS NULL AND expires > ?2';
 /** Nor one from somebody who's leaving, or has left. (It works again if they stay) */
 const HERE = 'NOT EXISTS (SELECT 1 FROM accounts f WHERE f.id = invites.by AND (f.leaves IS NOT NULL OR f.gone IS NOT NULL))';
@@ -34,8 +34,8 @@ async function openInvite(c: Any, code: string) {
   if (!i) throw new Refused('not_found', NO_INVITE); return i;
 }
 const spaceIn = (i: InviteRow) => i.space ? { name: i.space_name ?? 'A shared space', kind: i.space_kind ?? 'group' } : null;
-/** For the front door to let them in to the space it's for. */
-const entering = (i: InviteRow) => i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {};
+/** For the front door to let them in to the space it's for, and make them friends with whoever asked. */
+const entering = (i: InviteRow) => ({ ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}), ...(i.friend && i.by ? { pal: i.by } : {}) });
 export const invites = {
   /** An invitation, used by someone who has an account: they're let in to its space, and a guest can become a member. Nobody's lowered by one, and
    *  one with nothing in it for them is left for whoever it was meant for. */
@@ -45,12 +45,12 @@ export const invites = {
     const again = async () => { const i = await db.prepare('SELECT * FROM invites WHERE hash = ? AND used_by = ?').bind(hash, me.id).first<InviteRow>(); return i && { space: spaceIn(i), already: true, ...(i.used! > now - 10 * MIN ? entering(i) : {}) }; };
     let i: Awaited<ReturnType<typeof openInvite>>; try { i = await openInvite(c, c.body.code); } catch (e) { const mine = await again(); if (mine) return mine; throw e; }
     if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.');
-    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised) return { space: null, already: true };
+    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised && !(i.friend && i.by)) return { space: null, already: true };
     if (!await sure(db, [
       must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', me.id), db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, me.id, i.id),
       raised && db.prepare("UPDATE accounts SET role = 'member' WHERE id = ? AND role = 'guest'").bind(me.id), noted(db, me.id, `Accepted an invitation${i.from_name ? ` from ${i.from_name}` : ''}`, c.place, now),
     ])) { const mine = await again(); if (mine) return mine; throw new Refused('not_found', NO_INVITE); }
-    if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : 'They have all of InFlite now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
+    if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : raised ? 'They have all of InFlite now.' : 'You can chat now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
     c.touch(me.id, 'account'); return { space: spaceIn(i), already: false, ...entering(i) };
   },
   async 'invite.look'(c: C<'invite.look'>) {
@@ -60,9 +60,9 @@ export const invites = {
   async 'invite.make'(c: C<'invite.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('inv'), code = secret(24), expires = now + 14 * DAY;
     if (b.space === 'me') throw new Refused('bad_request', 'Your own space is only yours. Choose one you share.', { field: 'space' });
-    const r = await db.prepare(`INSERT INTO invites (id, hash, by, name, email, role, space, space_name, space_kind, space_role, created, expires)
-      SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12 WHERE (SELECT COUNT(*) FROM invites WHERE by = ?4 AND ${OPEN}) < 20`)
-      .bind(id, now, await hashText(code), c.actor.account, b.name ? plain(b.name) || null : null, b.email ?? null, b.role, b.space ?? null, b.space && b.spaceName ? plain(b.spaceName) : null, b.space ? b.spaceKind ?? null : null, b.space ? b.spaceRole : null, expires).run();
+    const r = await db.prepare(`INSERT INTO invites (id, hash, by, name, email, role, space, space_name, space_kind, space_role, created, expires, friend)
+      SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12, ?13 WHERE (SELECT COUNT(*) FROM invites WHERE by = ?4 AND ${OPEN}) < 20`)
+      .bind(id, now, await hashText(code), c.actor.account, b.name ? plain(b.name) || null : null, b.email ?? null, b.role, b.space ?? null, b.space && b.spaceName ? plain(b.spaceName) : null, b.space ? b.spaceKind ?? null : null, b.space ? b.spaceRole : null, expires, Number(!!b.friend)).run();
     if (!r.meta.changes) throw new Refused('cannot', 'You have 20 invitations waiting. Take one back first.');
     c.touch(c.actor.account, 'account'); return { id, code, url: `${homeOf(c.env, c.origin)}/join#${code}`, expires: iso(expires) };
   },

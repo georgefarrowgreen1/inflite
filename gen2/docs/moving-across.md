@@ -12,9 +12,24 @@ It’s on the first generation’s servers, and InFlite 2 reads it there and wri
 - Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2
 - Weather: home and saved places, once they’re saved to an account
 - Money: holdings and cash
-- Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password
+- Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below)
 - The owner’s mailbox
 - The account, and passkeys made at `inflite.ai`. One made at `georgefarrowgreen.com` can’t be used here: people sign in there once and carry on, then make a new one
+
+## How Chat moves
+
+A conversation has two ends, so Chat moves for everyone at once. Until it does, Chat in InFlite 2 is the older one’s.
+
+1. **Copied.** Each person’s chats are brought here as them, by the sign-in they already have there, a little at a time. It can stop anywhere and carry on, and doing it twice changes nothing. Messages stay locked as they were: only people’s own devices open them. A photo to be seen once is never asked for, since asking opens it, and nobody’s marked as having seen anything. What each has chosen to show there (when they’ve read something, when they were last there, that they’re typing) is what’s shown here until everyone moves. For someone who comes later, whatever they’d turned off there starts off here.
+2. **Counted.** Friends, groups, messages, marks, files and what’s unread are counted on both sides. Each person’s says *all here* only when every number agrees, or there’s a name for why it doesn’t: still on its way, a photo that had gone, one to be seen once, faded or deleted here, more than the older Chat gives at once (its newest 300 in a chat), or from someone who isn’t in the group here. If something here and there has the same number and different words, it stops, and both are kept. `node services/chat/tools/move.mjs --next` or `--live` prints the numbers, and no names.
+3. **Switched.** The owner moves everyone, in Settings. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come waits for them.
+4. **In step for 35 days.** What’s said in the older Chat afterwards still comes, every ten minutes, and tells whoever it’s for once. What’s said here doesn’t go back to it. Blocking someone or ending a chat here does the same there, and what’s been read there is read here. What someone’s deleted here isn’t brought back.
+
+*To go back*, the owner says so in the same place, or, if the app itself is the trouble, `node services/chat/tools/move.mjs back --live`. The older Chat has everything up to the switch, untouched. What was said since stays here to be read, and each person’s own device puts it back there. Go back before putting an older version of InFlite 2 out.
+
+What a device still has that the older Chat has let go of is brought by that device. It’s there for that person alone, until the other person’s device brings the very same.
+
+To practise all of it on staging, with invented people: `node tools/practice.mjs chat --env next`.
 
 ## What doesn’t, though it’s on a server
 
@@ -81,7 +96,7 @@ Each address is moved only when the one before has been quiet for a month.
 4. Weather, once signed-out places can be handed over.
 5. Fitness, with Astra last, as Astra for Mac needs a release of its own.
 6. Mail.
-7. Chat, only when everyone who uses it can open their old messages here.
+7. Chat, only when everyone’s chats have lived here for the 35 days, and everyone who uses it can open their old messages here.
 8. `inflite.ai` itself, last. InFlite 2 could then have that address. Passkeys already belong to it, so they’d go on working.
 
 *To go back* from any of these, put the old pages back at that address. Nothing on the device was deleted by moving, only by a hand-over that was answered.

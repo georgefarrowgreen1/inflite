@@ -1,14 +1,14 @@
 // Work that spans services. A service never calls another, so what needs several is done here.
-import { Refused, type Access, type Actor, type BodyOf, type Connection, type Missing, type Space } from '@inflite/contract';
+import { Refused, type Access, type Actor, type AnswerOf, type BodyOf, type Connection, type Missing, type RouteName, type Space } from '@inflite/contract';
 import type { z } from 'zod';
 import { endApp, endApps } from './apps.ts';
 import { asSystem, callOf, itself, letter, post, say, send, serviceOf, sendRaw, trouble as troubled, within } from './calls.ts';
-import type { Special, World } from './env.ts';
+import type { Special, SpecialBytes, World } from './env.ts';
 type Conn = z.infer<typeof Connection>; type Gone = z.infer<typeof Missing>; type Way = z.infer<typeof Access>;
 
-/** Tries now, before the answer, and if it can't, twice more after it. */
-async function surely(w: World, what: string, go: () => Promise<unknown>) {
-  try { await go(); } catch {
+/** Tries now, before the answer, and if it can't, twice more after it. `most`: how long the answer waits on it. */
+async function surely(w: World, what: string, go: () => Promise<unknown>, most = 30e3) {
+  try { await within(go(), most); } catch {
     w.wait((async () => { for (let i = 0; i < 2; i++) { await new Promise((r) => setTimeout(r, 500 * 6 ** i)); try { await go(); return; } catch (e) { if (i) say(what, { request: w.request, code: (e as Refused).code }); } } })());
   }
 }
@@ -32,9 +32,58 @@ async function enter(w: World, who: { account: string; name: string }, to: { spa
   await send(w, 'spaces.enter', by, { params: { id: to.space }, body: { account: who.account, name: who.name, role: to.role } });
 }
 
+/* ---- chat ---- */
+/** How long someone who's joining, or has just been blocked, waits on Chat: it's done after that all the same. */
+const PATIENCE = 5000;
+/** When each was last given to Chat: it's asked for as often as the app's opened, which is oftener than anyone changes. */
+const given = new Map<string, number>();
+/** Chat hears who someone is from identity: their name, and the key others lock to. Never from a page, or one could give a key that isn't the account's. */
+async function known(w: World, account: string) {
+  // (what Chat doesn't hear now is given again the next time they open it, however soon that is)
+  given.delete(account);
+  const it = itself(account), who = await send(w, 'keys.chat', it, { params: { account } }), { changed } = await send(w, 'chat.enter', { ...it, name: who.name }, { body: who });
+  // (someone with no key yet is looked at again each time: it's how others will write to them)
+  if (given.size > 5000) given.clear(); if (who.key) given.set(account, Date.now()); return changed;
+}
+/** What core has still to hear of who's met and who's parted, in Chat: it's what decides whose photo, ride or outing someone may be in. Chat
+ *  keeps each until core has it, so what can't be told now is told at the next ten minutes, and `by` hears first what they've just done. */
+export async function ties(w: World, by: Actor = itself('acc_inflite')) {
+  let failed: unknown;
+  for (let page = 0; page < 20; page++) {
+    const { ties: all } = await send(w, 'chat.ties', by), told: BodyOf<'chat.ties.told'>['told'] = [], busy = () => failed instanceof Refused && failed.code === 'busy'; failed = undefined;
+    // (one that core won't have doesn't keep the rest from it, and a core that isn't answering isn't asked a hundred times)
+    for (let i = 0; i < all.length && !busy(); i += 10) await Promise.all(all.slice(i, i + 10).map(async ({ account, other, name, friends, blocked, at }) => {
+      try { await (friends && !blocked ? send(w, 'people.met', itself(account), { body: { account, other, name, at } }) : send(w, 'people.parted', itself(account), { body: { account, other, blocked, at } })); told.push({ account, other, at }); } catch (e) { failed = e; }
+    }));
+    if (told.length) await send(w, 'chat.ties.told', by, { body: { told } });
+    if (all.length < 100 || !told.length || busy()) break;
+  }
+  if (failed) throw failed;
+}
+const telling = (w: World, a: Actor) => surely(w, 'core hasn’t heard who’s met and who’s parted', () => ties(w, asSystem(a)), PATIENCE);
+/** What starts or ends a friendship or a block, and core told of it before the answer: so a block holds everywhere by their next tap. */
+const tying = <N extends 'chat.answer' | 'chat.ask' | 'chat.end' | 'chat.block' | 'chat.unblock'>(n: N, did: (r: AnswerOf<N>) => boolean = () => true) => async (w: World, a: Actor, i: { params: unknown; body: unknown }): Promise<AnswerOf<N>> => {
+  const r = await send(w, n, a, { params: i.params, body: i.body, key: w.key } as Parameters<typeof send<N>>[3]); if (did(r)) await telling(w, a); return r;
+};
+/** Someone new, or their new key or name. `pal`: who asked them here as a friend, so the two can chat at once, though neither has opened Chat. */
+const inChat = (w: World, account: string, pal?: string) => surely(w, pal ? 'two friends can’t chat yet' : 'chat hasn’t heard who someone is', async () => {
+  await known(w, account); if (!pal) return;
+  // (whoever asked them may have left since, or be someone they can't chat with)
+  try { await known(w, pal); await send(w, 'chat.pair', itself(account), { body: { other: pal } }); } catch (e) { if (e instanceof Refused && (e.code === 'not_found' || e.code === 'cannot')) return; throw e; }
+  await telling(w, itself(account));
+}, PATIENCE);
+/** Everyone whose photo someone may see because of Chat. Only for the person themselves: Chat has no permission a key or an app could be given. */
+async function photosOfFriends(w: World, a: Actor): Promise<AnswerOf<'photo.list'>['photos']> {
+  if (a.via !== 'session') return [];
+  const { accounts } = await send(w, 'chat.known', asSystem(a)), all: AnswerOf<'photo.list'>['photos'] = [];
+  for (let i = 0; i < accounts.length; i += 500) all.push(...(await send(w, 'photo.some', asSystem(a), { body: { accounts: accounts.slice(i, i + 500) } })).photos); return all;
+}
+
 /* ---- everything about someone ---- */
-const PARTS = [['identity.export', 'account'], ['core.export', 'items'], ['mail.export', 'mail'], ['live.export', 'connections']] as const;
-const WORDS = { account: 'your account', items: 'your items', mail: 'your mail', connections: 'your connections' };
+const PARTS = [['identity.export', 'account'], ['core.export', 'items'], ['mail.export', 'mail'], ['chat.export', 'chats'], ['live.export', 'connections']] as const;
+const WORDS = { account: 'your account', items: 'your items', mail: 'your mail', chats: 'your chats', connections: 'your connections' };
+/** Those that can be too long for one answer, and come in parts. */
+const LONG = { mail: 'mail.export', chats: 'chat.export' } as const, longOf = (name: string) => LONG[name as keyof typeof LONG] as (typeof LONG)[keyof typeof LONG] | undefined;
 /** Lets bytes through, and remembers the last few. */
 function ending() { let tail = new Uint8Array(); return Object.assign(new TransformStream<Uint8Array, Uint8Array>({ transform(x, c) { const all = new Uint8Array(tail.length + x.length); all.set(tail); all.set(x, tail.length); tail = all.slice(-500); c.enqueue(x); } }), { said: () => new TextDecoder().decode(tail) }); }
 /** One file, written as it arrives. All of it or none: half an export would look like all of it. */
@@ -53,11 +102,11 @@ async function exported(w: World, a: Actor): Promise<Response> {
     try {
       await put(`{"inflite":2,"made":${JSON.stringify(at)}`);
       for (const g of got) {
-        await put(`,"${g.name}":`); if (g.name !== 'mail') { await g.body!.pipeTo(writable, { preventClose: true }); continue; }
-        // (a large mailbox comes in parts, each saying at its end where the next begins)
+        const long = longOf(g.name); await put(`,"${g.name}":`); if (!long) { await g.body!.pipeTo(writable, { preventClose: true }); continue; }
+        // (a large mailbox, or years of chats, comes in parts, each saying at its end where the next begins)
         await put('['); for (let body = g.body!, n = 0; ; n++) {
           const end = ending(); await body.pipeThrough(end).pipeTo(writable, { preventClose: true }); const next = /"next":"([\w-]{1,400})"\}\s*$/.exec(end.said())?.[1]; if (!next) break;
-          const r = n < 1000 ? await ask('mail.export', next) : null; if (!r?.ok || !r.body) { await r?.body?.cancel().catch(() => {}); throw new Refused('source_down'); } body = r.body; await put(',');
+          const r = n < 1000 ? await ask(long, next) : null; if (!r?.ok || !r.body) { await r?.body?.cancel().catch(() => {}); throw new Refused('source_down'); } body = r.body; await put(',');
         }
         await put(']');
       }
@@ -68,7 +117,12 @@ async function exported(w: World, a: Actor): Promise<Response> {
 }
 /** The account itself goes last: if a service can't do its part, the person is still signed in and can try again. */
 async function removeFrom(w: World, a: Actor) {
-  for (const n of ['live.remove', 'mail.remove', 'core.remove'] as const) await send(w, n, asSystem(a), {});
+  for (const n of ['live.remove', 'mail.remove'] as const) await send(w, n, asSystem(a), {});
+  // (years of chats may be more than one go can delete. Each goes on from where the last stopped)
+  for (let i = 0; ; i++) try { await send(w, 'chat.remove', asSystem(a), {}); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }
+  given.delete(a.account);
+  // (core hears who they've parted from first, and then forgets them. Told any later it would keep somebody who's gone, so nothing's left to be tried after)
+  const parted = () => ties(w, asSystem(a)); await parted().catch(parted).catch(() => {}); await send(w, 'core.remove', asSystem(a), {});
   await endApps(w, a.account);
 }
 
@@ -99,7 +153,7 @@ function looking(w: World, a: Actor) {
   if (looked.size > 5000) looked.clear(); looked.set(a.account, now);
   w.wait(send(w, 'live.sync', asSystem(a)).catch(() => {}));
 }
-export const forgetLooked = () => looked.clear();
+export const forgetLooked = () => { looked.clear(); given.clear(); };
 
 export const across: Special = {
   'me.get': (w, a) => { looking(w, a); return send(w, 'me.get', a); },
@@ -113,13 +167,15 @@ export const across: Special = {
     const s = await runs(w, a, b.space); return send(w, 'invite.make', a, { body: { ...b, spaceName: s.name, spaceKind: s.kind as 'household' | 'group' }, key: w.key });
   },
   'join.finish': async (w, a, i) => {
-    const { enter: to, ...r } = await send(w, 'join.finish', a, { body: i.body, key: w.key });
-    if (to) await surely(w, 'someone who joined isn’t in their space', () => enter(w, r.me, to));
+    const { enter: to, pal, ...r } = await send(w, 'join.finish', a, { body: i.body, key: w.key });
+    // (they're in, whether or not the rest can be done just now)
+    await Promise.all([to && surely(w, 'someone who joined isn’t in their space', () => enter(w, r.me, to)), inChat(w, r.me.account, pal)]);
     return r;
   },
   'invite.accept': async (w, a, i) => {
-    const r = await send(w, 'invite.accept', a, { body: i.body, key: w.key });
-    if (r.enter) { const to = r.enter; await surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)); } return r;
+    const { enter: to, pal, ...r } = await send(w, 'invite.accept', a, { body: i.body, key: w.key });
+    await Promise.all([to && surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)), pal && inChat(w, a.account, pal)]);
+    return r;
   },
   // (someone locked out checks whose account it is before they go on, and its spaces say that best)
   'recover.wait': async (w, a, i) => {
@@ -129,7 +185,20 @@ export const across: Special = {
   'me.change': async (w, a, i) => {
     const r = await send(w, 'me.change', a, { body: i.body, key: w.key });
     // (core keeps a name beside each membership, and takes the one it's asked with)
-    if (i.body.name !== undefined && r.name !== a.name) await surely(w, 'a new name isn’t in their spaces yet', () => send(w, 'spaces.list', { ...a, name: r.name })); return r;
+    if (i.body.name !== undefined && r.name !== a.name) await Promise.all([surely(w, 'a new name isn’t in their spaces yet', () => send(w, 'spaces.list', { ...a, name: r.name })), inChat(w, a.account)]); return r;
+  },
+  // (the account's own key is their Chat key, until an older one is brought)
+  'keys.start': async (w, a, i) => { const r = await send(w, 'keys.start', a, { body: i.body, key: w.key }); await inChat(w, a.account); return r; },
+  'keys.seal': async (w, a, i) => { const r = await send(w, 'keys.seal', a, { params: i.params, body: i.body, key: w.key }); if (i.params.name === 'chat') await inChat(w, a.account); return r; },
+  'chat.start': async (w, a) => {
+    // (someone whose chats were waiting under their older account has friends core hasn't heard of)
+    if (Date.now() - (given.get(a.account) ?? 0) > 10 * 60e3 && await known(w, a.account)) w.wait(telling(w, a));
+    return send(w, 'chat.start', a, { key: w.key });
+  },
+  'chat.answer': tying('chat.answer', (r) => !!r.chat), 'chat.ask': tying('chat.ask', (r) => r.state === 'friends'), 'chat.end': tying('chat.end'), 'chat.block': tying('chat.block'), 'chat.unblock': tying('chat.unblock'),
+  'photo.list': async (w, a) => {
+    const [{ photos }, more] = await Promise.all([send(w, 'photo.list', a), within(photosOfFriends(w, a), 3000).catch(() => [])]), had = new Set(photos.map((p) => p.account));
+    return { photos: [...photos, ...more.filter((p) => !had.has(p.account))] };
   },
   // (the one letter that's waited for, since without it there's nothing they can do next)
   'email.change': async (w, a, i) => {
@@ -178,6 +247,16 @@ export const across: Special = {
   'me.keep': async (w, a) => {
     const r = await send(w, 'me.keep', a, { key: w.key }), { leaving: _, ...back } = a;
     await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', asSystem(back))); return r;
+  },
+};
+
+/** The same for what's answered in bytes. */
+export const acrossBytes: SpecialBytes = {
+  // (core knows who shares a space with them. Whether they chat is Chat's to say, and then it's given as its owner would have it)
+  'photo.get': async (w, a, i, go) => {
+    const r = await go(a), { account } = i.params; if (r.status !== 404 || a.via !== 'session') return r;
+    if (!await within(send(w, 'chat.knows', asSystem(a), { params: { account } }), 3000).then((x) => x.yes, () => false)) return r;
+    await r.body?.cancel().catch(() => {}); return go(itself(account));
   },
 };
 
