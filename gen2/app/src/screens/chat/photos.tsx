@@ -48,10 +48,10 @@ function AFile({ line, file: f }: { line: string; file: Had }) {
   const [busy, set] = useState(false), name = f.name ?? 'File', here = useRef(true); useEffect(() => () => { here.current = false; }, []);
   return <TalkCard glyph="file" title={name} detail={f.gone ? GONE : [sortOf(f.mime, name), f.size ? sizeName(f.size) : ''].filter(Boolean).join(', ')} actions={<Button label={`Save ${name}`} onClick={() => { if (busy) return; set(true); void save(line, f.id).then(() => { if (here.current) set(false); }); }}>{busy ? 'Getting it' : 'Save'}</Button>} />;
 }
-/** Puts a file from a message with the person's own, as a browser does. It says for itself what went wrong. */
-export async function save(line: string, file: string): Promise<void> {
-  try { const f = await fileOf(line, file), url = URL.createObjectURL(f), a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3); }
-  catch (e) { const f = failed(e); say(f.code === 'offline' ? 'That hasn’t been opened on this device, so it needs a connection.' : f.message); }
+/** Puts a file from a message with the person's own, as a browser does. It says for itself what went wrong, and gives false. */
+export async function save(line: string, file: string): Promise<boolean> {
+  try { const f = await fileOf(line, file), url = URL.createObjectURL(f), a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3); return true; }
+  catch (e) { const f = failed(e); say(f.code === 'offline' ? 'That hasn’t been opened on this device, so it needs a connection.' : f.message); return false; }
 }
 
 /* ---- large ---- */

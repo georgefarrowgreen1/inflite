@@ -77,7 +77,7 @@ export interface Line {
   /** what it was called in the older InFlite, for a link from there */ was?: string;
 }
 /** Who's read something of yours. `silent` are those who don't say, or all of them when you don't. */
-export interface ReadBy { read: { who: Them; at: number }[]; got: Them[]; not: Them[]; silent: Them[] }
+export interface ReadBy { /** `at`: when, where InFlite says. In a group it only says how far each has read */ read: { who: Them; at?: number }[]; got: Them[]; not: Them[]; silent: Them[] }
 
 /* ---- what's being written ---- */
 /** A file on its way into a message, as it was chosen. A photo's made smaller, and where it was taken is left out, before it's shown here. */

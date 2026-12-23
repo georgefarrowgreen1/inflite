@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, ChatHead, ChatPane, DayMark, Empty, Glyph, JumpDown, Line as Side, Menu, NewLine, RoundButton, Sheet, TalkGroup, TalkThread, TalkTyping, Text, Waiting, say, type MenuItem, type TalkHold } from '@inflite/ui';
 import { chats, forward, here, hide, mine, read, readBy, takeBack, useTalk, type Chat, type Line, type Report as Told } from '../../chat/index.ts';
-import { failed, seen, useRoute } from '../../data.ts';
+import { seen, useRoute } from '../../data.ts';
 import { AddToGroup, ChatsAway } from '../../parts/chats.tsx';
 import { useNow } from '../../parts/now.ts';
 import { chatHref, markOf } from '../../parts/talk.ts';
@@ -18,7 +18,8 @@ import { ChatPick } from './pick.tsx';
 import { Block, Report } from './report.tsx';
 import { Safety } from './safety.tsx';
 import { SearchChat } from './search.tsx';
-import { Everyone, NotMatching, WhoRead } from './who.tsx';
+import { Sure } from './sure.tsx';
+import { Everyone, NotMatching, WhoRead, useHue } from './who.tsx';
 import { copied, first, happenedSaid, headSaid, isOut, lineSaid, newOf, pieces, standsSaid } from './words.ts';
 
 /** What's open over it. */
@@ -32,7 +33,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   const id = chat.id, group = chat.kind === 'group', path = chatHref(id, group), clock = useNow(), me = mine.value?.account, at = query.at;
   // (the box follows the newest of it whatever's being looked at, and going back there is at once)
   const base = useTalk(id), talk = useTalk(id, at), { lines, who } = talk, { data } = useRoute('people.list', {}, { fresh: 60e3 }), them = chat.people[0], changed = chat.over ? [] : chat.people.filter((p) => p.keyChanged);
-  const idOf = (account: string) => data?.people.find((p) => p.account === account)?.id ?? account, person = group || !them ? undefined : data?.people.find((p) => p.account === them.account), called = first(chat.name);
+  const hue = useHue(), person = group || !them ? undefined : data?.people.find((p) => p.account === them.account), called = first(chat.name);
   const [foot, setFoot] = useState({ at: false, far: false }), hold = useRef<TalkHold | null>(null), [re, setRe] = useState(chat.draft ? base.draft.re : undefined), [changing, change] = useState<Changing>(), [doing, set] = useState<Doing>(null), [picked, pick] = useState<string[] | null>(null), [searching, search] = useState(false);
   useTitle(chat.name);
 
@@ -80,7 +81,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     ...(about ? [{ label: 'Details', glyph: 'list' as const, href: about }] : []), ...(person ? [{ label: `${called}’s page`, glyph: 'people' as const, href: `/people/${encodeURIComponent(person.id)}` }] : []),
     ...(group ? [{ label: 'Who’s here', glyph: 'people' as const, onPick: () => set({ is: 'everyone' }) }, ...(chat.over ? [] : [{ label: 'Add people', glyph: 'plus' as const, onPick: () => set({ is: 'add' }) }])] : them ? [{ label: 'Check it’s them', glyph: 'key' as const, onPick: () => set({ is: 'safety', account: them.account }) }] : []),
     { label: 'Pick several', glyph: 'check', onPick: () => { change(undefined); pick([]); } }, ...(!group && them ? [{ label: 'Report', glyph: 'alert' as const, onPick: () => set({ is: 'report', account: them.account }) }, { label: `Block ${called}`, glyph: 'lock' as const, onPick: () => set({ is: 'block', account: them.account }) }] : [])];
-  const head = <ChatHead id={group ? id : them ? idOf(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Glyph name="lock" />{` Sealed${look && `. ${look}`}`}</>}
+  const head = <ChatHead id={group ? id : them ? hue(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Glyph name="lock" />{` Sealed${look && `. ${look}`}`}</>}
     end={<><RoundButton glyph="search" kind="plain" label="Search this chat" onClick={() => search(!searching)} /><Menu label="More for this chat" items={items} /></>} />;
 
   /* ---- the thread ---- */
@@ -88,7 +89,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   const bare = !talk.older && !lines.some((l) => !l.happened), all: ComponentChildren[] = bare && chat.fresh?.by && group ? [] : pieces(lines, clock.zone, newFrom).map((p) => {
     if (p.is === 'day') return <DayMark key={p.key}>{markOf(p.day, clock)}</DayMark>; if (p.is === 'new') return <NewLine key="new" />; if (p.is === 'note') return <DayMark key={p.key}>{happenedSaid(p.of, me)}</DayMark>;
     const a = p.lines[0]!, z = p.lines.at(-1)!, own = p.lines.find((l) => l.id === newestMine), stands = own && standsSaid(own, group, readBy(own.id), clock);
-    return <TalkGroup key={p.key} mine={a.mine} who={a.mine ? undefined : group ? a.name : first(a.name)} avatar={group && !a.mine ? <Avatar id={idOf(a.by)} name={a.name} src={a.avatar ?? undefined} size="small" /> : undefined} time={isOut(z) ? undefined : timeAt(clock.zone, p.at)} foot={stands || undefined} onFoot={group && own?.got ? () => set({ is: 'read', of: own }) : undefined}>
+    return <TalkGroup key={p.key} mine={a.mine} who={a.mine ? undefined : group ? a.name : first(a.name)} avatar={group && !a.mine ? <Avatar id={hue(a.by)} name={a.name} src={a.avatar ?? undefined} size="small" /> : undefined} time={isOut(z) ? undefined : timeAt(clock.zone, p.at)} foot={stands || undefined} onFoot={group && own?.got ? () => set({ is: 'read', of: own }) : undefined}>
       {p.lines.map((l) => <Message key={l.id} of={l} chat={chat} answers={l.body?.re && nameOf(l.body.re.by)} shut={cannot} pick={picked ? { on: picked.includes(l.id), onChange: on.onPick } : undefined} onDo={on.onDo} onTo={on.onTo} onFile={on.onFile} />)}</TalkGroup>; });
 
   /* ---- the box, and what may be in its place ---- */
@@ -100,9 +101,9 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     : who.state === 'wrong' || waits ? <NotMatching chat={chat} who={who} onReport={(account) => set({ is: 'report', account, why: 'pretending' })} /> : undefined;
 
   const shut = () => set(null), over = () => { if (!doing) return null; switch (doing.is) {
-    case 'back': return <Sure title="Take this back?" yes="Take it back" onYes={() => takeBack(doing.of.id)} onClose={shut}>It goes from everyone’s chat. They may have seen it already.</Sure>;
-    case 'hide': return <Sure title="Delete this for you?" yes="Delete it" onYes={() => hide([doing.of.id])} onClose={shut}>{`It goes from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has it.`}</Sure>;
-    case 'hideAll': return <Sure title={`Delete ${doing.ids.length === 1 ? 'this' : `these ${doing.ids.length}`} for you?`} yes={doing.ids.length === 1 ? 'Delete it' : 'Delete them'} no={doing.ids.length === 1 ? 'Keep it' : 'Keep them'} onYes={async () => { await hide(doing.ids); pick(null); }} onClose={shut}>{`${doing.ids.length === 1 ? 'It goes' : 'They go'} from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has ${doing.ids.length === 1 ? 'it' : 'them'}.`}</Sure>;
+    case 'back': return <Sure here title="Take this back?" yes="Take it back" keep="Keep it" onYes={() => takeBack(doing.of.id)} onClose={shut}>It goes from everyone’s chat. They may have seen it already.</Sure>;
+    case 'hide': return <Sure here title="Delete this for you?" yes="Delete it" keep="Keep it" onYes={() => hide([doing.of.id])} onClose={shut}>{`It goes from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has it.`}</Sure>;
+    case 'hideAll': return <Sure here title={`Delete ${doing.ids.length === 1 ? 'this' : `these ${doing.ids.length}`} for you?`} yes={doing.ids.length === 1 ? 'Delete it' : 'Delete them'} keep={doing.ids.length === 1 ? 'Keep it' : 'Keep them'} onYes={async () => { await hide(doing.ids); pick(null); }} onClose={shut}>{`${doing.ids.length === 1 ? 'It goes' : 'They go'} from your devices, and can’t be brought back. ${group ? 'Everyone else' : called} still has ${doing.ids.length === 1 ? 'it' : 'them'}.`}</Sure>;
     case 'details': return <Details of={lines.find((l) => l.id === doing.of.id) ?? doing.of} chat={chat} onClose={shut} />;
     case 'why': return <Sheet title="Why can’t it be opened?" onClose={shut}><Text>{`It was locked for a key this device hasn’t got. That happens to what was said before your account key was made, or before you put a new one in its place. Nothing’s wrong with the chat, and what’s said from now on opens here. ${doing.of.mine ? '' : `If it matters, ask ${first(doing.of.name)} to send it again.`}`.trim()}</Text></Sheet>;
     case 'read': return <WhoRead of={doing.of} onClose={shut} />; case 'safety': return <Safety account={doing.account} onClose={shut} />; case 'block': return <Block account={doing.account} name={chat.name} onClose={shut} />; case 'report': return <Report account={doing.account} chat={id} why={doing.why} line={doing.line} onClose={shut} />;
@@ -116,12 +117,7 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     {opening ? <Waiting lines={4} label="Opening your chat" /> : <>
       {bare && <Empty title="Nothing’s been said yet">{group && chat.fresh?.by ? `${first(nameOf(chat.fresh.by))} added you. You can read what’s said from now on.` : `What you write is sealed on this device. Only ${group ? 'the people in this group' : `you and ${called}`} can read it.`}</Empty>}
       <TalkThread key={view} label={`Messages with ${chat.name}`} count={lines.length} first={lines[0]?.id ?? ''} at={aim} place={at ? undefined : id} hold={hold} onFoot={(is, far) => setFoot({ at: is, far })} onOlder={talk.older?.get} older={talk.older && { waiting: talk.older.waiting, said: talk.older.error ? 'The rest can’t be reached just now.' : undefined }} onNewer={talk.newer?.get} newer={talk.newer && { waiting: talk.newer.waiting, said: talk.newer.error ? 'The rest can’t be reached just now.' : undefined }}>
-        {all}{talk.typing.length > 0 && !chat.over && !talk.newer && <TalkTyping key="typing" who={listOf(talk.typing)} />}</TalkThread></>}</ChatPane>{over()}</>;
+        {all}{talk.typing.length > 0 && !chat.over && !talk.newer && <TalkTyping key="typing" who={listOf(talk.typing)} many={talk.typing.length > 1} />}</TalkThread></>}</ChatPane>{over()}</>;
 }
 /** True once something's been so for a while: what's only a moment isn't worth taking the box away for. */
 function useLate(is: boolean, ms: number): boolean { const [on, set] = useState(false); useEffect(() => { if (!is) return set(false); const t = setTimeout(() => set(true), ms); return () => clearTimeout(t); }, [is]); return is && on; }
-/** Asks once, for what can't be put back. */
-function Sure({ title, yes, no = 'Keep it', children, onYes, onClose }: { title: string; yes: string; no?: string; children: string; onYes(): Promise<unknown>; onClose(): void }) {
-  const [busy, wait] = useState(false), [error, lost] = useState(''); const go = async () => { wait(true); try { await onYes(); onClose(); } catch (e) { lost(failed(e).message); wait(false); } };
-  return <Sheet title={title} onClose={onClose} footer={<>{error && <Text size={2} tone="bad" live>{error}</Text>}<Button onClick={onClose}>{no}</Button><Button kind="bad" disabled={busy} onClick={() => { void go(); }}>{yes}</Button></>}><Text>{children}</Text></Sheet>;
-}

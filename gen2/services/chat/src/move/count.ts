@@ -1,7 +1,8 @@
 // What there is on each side, counted, and why any of it differs. Only numbers and states, and for the owner, who isn't here yet.
 import { DAY, HOUR, type Views } from '../env.ts';
-import { homeOf, isOld } from '../store.ts';
-import { movedOf } from './place.ts';
+import { iso } from '@inflite/server';
+import { isOld } from '../store.ts';
+import { factsOf, movedOf } from './place.ts';
 
 /** Counted within the last day, near enough: someone who's away for months is looked at once a day, and not to the minute. */
 export const LATELY = 26 * HOUR; const USED = 30 * DAY;
@@ -22,7 +23,7 @@ export async function everyone(db: D1Database, me: string, now: number): Promise
 
 export const countViews: Views<'chat.moving'> = {
   'chat.moving': async (c) => {
-    const { DB: db } = c.env, me = c.actor.account, [{ home }, m] = await Promise.all([homeOf(db), movedOf(db, me)]), all = c.actor.role === 'owner' ? await everyone(db, me, +c.now) : null;
-    return { home, state: m?.state ?? 'new', there: m?.there ?? null, here: m?.here ?? null, apart: Object.entries(m?.apart ?? {}).map(([why, n]) => ({ why: why as 'air', n })), ...(m?.trouble ? { trouble: m.trouble } : {}), ...(all ? { everyone: { ready: all.ready, missing: all.missing.map((x) => x.name) } } : {}) };
+    const { DB: db } = c.env, me = c.actor.account, [{ home, since }, m] = await Promise.all([factsOf(db), movedOf(db, me)]), all = c.actor.role === 'owner' ? await everyone(db, me, +c.now) : null;
+    return { home, ...(home === 'here' && since !== null ? { since: iso(since) } : {}), state: m?.state ?? 'new', there: m?.there ?? null, here: m?.here ?? null, apart: Object.entries(m?.apart ?? {}).map(([why, n]) => ({ why: why as 'air', n })), ...(m?.trouble ? { trouble: m.trouble } : {}), ...(all ? { everyone: { ready: all.ready, missing: all.missing.map((x) => x.name) } } : {}) };
   },
 };
