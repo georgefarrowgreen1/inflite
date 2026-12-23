@@ -5,7 +5,7 @@ import { call, me, online, refresh, useRoute } from '../../data.ts';
 import { go } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { until } from '../../parts/getting-in.ts';
-import { Invite } from '../../parts/invite.tsx';
+import { Invite, TakeBack } from '../../parts/invite.tsx';
 import { Members, ROLE, whoIsIn } from '../../parts/members.tsx';
 import { useNow } from '../../parts/now.ts';
 import { Gone, NeedsConnection, Ready } from '../../parts/state.tsx';
@@ -35,12 +35,11 @@ function Make({ onClose }: { onClose: () => void }) {
 /* ---- invitations ---- */
 const STATE = { open: 'Waiting', used: 'Joined', expired: 'Ran out' };
 export function Invitations({ query }: Query) {
-  const guest = me.value?.role === 'guest', all = useRoute('invite.list', guest ? null : {}), { now, zone } = useNow(), [asking, ask] = useState(!!query.space && !guest), [back, take] = useState<{ id: string; name?: string } | null>(null), doing = useDoing(), { spaces } = useSpaces();
+  const guest = me.value?.role === 'guest', all = useRoute('invite.list', guest ? null : {}), { now, zone } = useNow(), [asking, ask] = useState(!!query.space && !guest), [back, take] = useState<{ id: string; name?: string; expires: string } | null>(null), doing = useDoing(), { spaces } = useSpaces();
   if (guest) return <Empty title="Guests can’t invite people">Ask whoever invited you to ask someone else in.</Empty>;
-  const cancel = async (id: string, name: string) => { if ((await doing.run(() => call('invite.cancel', { params: { id } }))).ok) { take(null); await refresh((n) => n === 'invite.list'); say(`${name} is taken back`); } };
   const shut = () => { ask(false); if (query.space) go('/settings/invitations', { replace: true }); };
   return <Stack><Button kind="go" wide onClick={() => ask(true)}>Invite someone</Button>
-    <Ready of={all} what="Your invitations" empty={(d) => !d.invites.length} none={<Text tone="mut" size={2}>The ones you send show here until they’re used.</Text>}>{({ invites }) => <Rows>{invites.map((i) => { const name = i.name ?? 'An invitation'; return <Row key={i.id} title={name} detail={`${i.role === 'guest' ? 'Guest. ' : ''}${i.state === 'open' ? until(i.expires, now, zone) : STATE[i.state]}`} end={i.state === 'open' ? <Button disabled={!!doing.busy} label={`Take back: ${name}`} onClick={() => { doing.clear(); take({ id: i.id, name: i.name ?? undefined }); }}>Take back</Button> : undefined} />; })}</Rows>}</Ready>
-    {back && <Sheet title="Take the invitation back?" onClose={() => take(null)} footer={<><Button onClick={() => take(null)}>Leave it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void cancel(back.id, `The invitation${back.name ? ` for ${back.name}` : ''}`); }}>{doing.busy ? 'Taking it back' : 'Take it back'}</Button></>}><Text>{`The link stops working at once, and can’t be used again. You can send ${back.name ?? 'them'} another.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Sheet>}
+    <Ready of={all} what="Your invitations" empty={(d) => !d.invites.length} none={<Text tone="mut" size={2}>The ones you send show here until they’re used.</Text>}>{({ invites }) => <Rows>{invites.map((i) => { const name = i.name ?? 'An invitation'; return <Row key={i.id} title={name} detail={`${i.role === 'guest' ? 'Guest. ' : ''}${i.state === 'open' ? until(i.expires, now, zone) : STATE[i.state]}`} end={i.state === 'open' ? <Button disabled={!!doing.busy} label={`Take back: ${name}`} onClick={() => { doing.clear(); take({ id: i.id, name: i.name ?? undefined, expires: i.expires }); }}>Take back</Button> : undefined} />; })}</Rows>}</Ready>
+    {back && <TakeBack of={back} doing={doing} onClose={() => take(null)} />}
     {asking && <Invite space={query.space} spaces={spaces} onClose={shut} />}</Stack>;
 }

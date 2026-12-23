@@ -60,12 +60,12 @@ test('typing makes one change, not one for every letter', async () => {
   const { server, t } = await signed(), i = (await t.items.make(note('')).saved).id; server.net = 'down'; for (const x of ['H', 'He', 'Hel', 'Hell', 'Hello']) t.items.change(i, { data: { body: x } }); await rest(); assert.equal(t.waiting.value, 1); server.log.length = 0; server.net = 'up'; await t.flush(); assert.equal(server.log.length, 1);
 });
 test('changed here, removed there: it asks, and can be kept as a new one', async () => {
-  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.net = 'down'; t.items.change(i, { title: 'Dinner, seven o’clock' }); await rest(); server.thereGone(i); server.net = 'up'; await t.catchUp(); await until(() => t.problems.value[0]?.kind === 'gone');
+  const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.net = 'down'; t.items.change(i, { title: 'Dinner, seven o’clock' }); await rest(); server.thereGone(i); server.net = 'up'; await t.catchUp(); await until(() => t.problems.value[0]?.kind === 'gone'); assert.equal(t.problems.value[0]!.loses, 'change');
   await t.problems.value[0]!.answer('again'); await until(() => server.items.size === 1 && !t.waiting.value); const now = [...server.items.values()][0]!; assert.equal(now.title, 'Dinner, seven o’clock'); assert.notEqual(now.id, i); assert.equal(t.problems.value.length, 0);
 });
 test('a change that’s refused goes back, says why, and doesn’t hold up the rest', async () => {
   const { server, t } = await signed(), i = (await t.items.make(dinner).saved).id; server.refuse = (n) => n === 'items.change' ? new CallFailed('cannot', 'It comes from somewhere that doesn’t take changes.') : undefined;
-  const ch = t.items.change(i, { title: 'Supper' }); await assert.rejects(ch.saved, /doesn’t take changes/); assert.equal(t.item(i).item.value?.title, 'Dinner'); assert.match(t.problems.value[0]!.message, /“Supper” couldn’t be saved. It comes from/);
+  const ch = t.items.change(i, { title: 'Supper' }); await assert.rejects(ch.saved, /doesn’t take changes/); assert.equal(t.item(i).item.value?.title, 'Dinner'); assert.match(t.problems.value[0]!.message, /“Supper” couldn’t be saved. It comes from/); assert.equal(t.problems.value[0]!.loses, 'change');
   await t.items.make({ ...dinner, title: 'Tea' }).saved; server.refuse = null; await t.problems.value[0]!.answer('again'); await until(() => server.items.get(i)?.title === 'Supper'); assert.equal(t.problems.value.length, 0);
 });
 test('undo: before it’s sent, after it’s sent, and while there’s no connection', async () => {

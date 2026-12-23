@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Chart, Choice, Facts, Field, Figure, Figures, Label, Progress, ReadChart, RouteLine, Select, Sheet, Stack, Text, say } from '@inflite/ui';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { call, did, failed, items, me, online, refresh, useItem, useRoute, type CallFailed } from '../../data.ts';
-import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { PlacePick, type Found } from '../../parts/pick.tsx'; import { removedSaid } from '../../parts/removed.ts'; import { Gone, NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
+import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { PlacePick, type Found } from '../../parts/pick.tsx'; import { goesSaid, removedSaid } from '../../parts/removed.ts'; import { Gone, NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
 import { addDays, cap, dayAt, dayShort, distance, height, instantOn, lengthName, longWay, whenName } from '../../parts/words.ts';
 import { badStart, besideOf, betterTime, daysFor, firstSlot, load, MEASURES, outThen, paceOf, sportName, takenIn, toFive, type Session } from './week.ts';
 import { decode, drawn, evenly, guessMinutes, keepable, lineSaid, longest, metresFrom, type Line } from './route.ts';
@@ -69,7 +69,7 @@ function Kept1({ item }: { item: Item }) {
 export function RouteSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { item } = useItem(id), fixed = useWhyNot(item), [sure, set] = useState(false), remove = () => { try { did(removedSaid(`“${item!.title}”`), items.remove(id)); } catch (e) { say(failed(e).message); } onClose(); };
   if (item === null) return <Sheet title="Not here" onClose={onClose}><Gone what="This route" href="/fitness" back="Your week" /></Sheet>; if (!item) return <Sheet title="Opening" onClose={onClose}><Progress label="Finding it" /></Sheet>;
-  return <Sheet title={item.title} onClose={onClose} footer={fixed ? undefined : sure ? <><Button onClick={() => set(false)}>Keep it</Button><Button kind="bad" onClick={remove}>Remove it</Button></> : <Button glyph="bin" onClick={() => set(true)}>Remove</Button>}><Stack>{sure ? <Text>{`“${item.title}” goes in the Bin for 30 days. You can put it back until then.`}</Text> : <><Kept1 item={item} /><LookOnly item={item} /><Kept item={item} /><Button kind="plain" href={`/item/${encodeURIComponent(item.id)}`}>Its history and what it’s linked to</Button></>}</Stack></Sheet>;
+  return <Sheet title={item.title} onClose={onClose} footer={fixed ? undefined : sure ? <><Button onClick={() => set(false)}>Keep it</Button><Button kind="bad" onClick={remove}>Remove it</Button></> : <Button glyph="bin" onClick={() => set(true)}>Remove</Button>}><Stack>{sure ? <Text>{goesSaid(item)}</Text> : <><Kept1 item={item} /><LookOnly item={item} /><Kept item={item} /><Button kind="plain" href={`/item/${encodeURIComponent(item.id)}`}>Its history and what it’s linked to</Button></>}</Stack></Sheet>;
 }
 
 type By = 'road' | 'quiet' | 'gravel';

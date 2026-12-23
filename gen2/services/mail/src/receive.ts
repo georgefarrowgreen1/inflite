@@ -52,7 +52,8 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   // (a connected mailbox gives its Sent folder too. Only where it was says so, never who it says it's from)
   const state: State = a.sent && !toMe ? 'sent' : 'received';
   const unwanted = state === 'received' && !own && !!(await db.prepare('SELECT 1 FROM unwanted WHERE account = ?1 AND address = ?2').bind(account, l.from.address).first()), junk = state === 'received' && (l.proof.junk || unwanted);
-  const same = `account = ?1 AND message_id = ?2 AND from_address = ?3 AND subject = ?4 AND state ${state === 'sent' ? "<> 'draft'" : "= 'received'"}`;
+  // (one that failed its sender's check may be a stranger's copy, sent first: it doesn't stand for the real one)
+  const same = `account = ?1 AND message_id = ?2 AND from_address = ?3 AND subject = ?4 AND state ${state === 'sent' ? "<> 'draft'" : `= 'received'${l.proof.from === 'false' ? '' : ' AND doubt = 0'}`}`;
   const had = l.ownId ? await db.prepare(`SELECT id, thread FROM messages WHERE ${same} LIMIT 1`).bind(account, l.messageId, l.from.address, l.subject).first<{ id: string; thread: string }>() : null;
   if (had) return { ...had, fresh: false, tell: null };
 

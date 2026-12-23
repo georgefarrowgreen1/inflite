@@ -15,7 +15,9 @@ test('one that’s kept on another device, or whose date has moved, is so here t
   server.who = going('2027-01-19T09:00:00.000Z'); await t.catchUp(); await until(() => t.me.value?.leaves?.startsWith('2027-01-19')); server.who = person(); server.refuse = null; await t.catchUp(); await until(() => t.me.value && !t.me.value.leaves); await until(() => server.items.size === 1);
 });
 test('anything else that isn’t allowed is still something to decide', async () => {
-  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); server.refuse = (n) => n === 'items.make' ? new CallFailed('not_allowed') : undefined; void t.items.make(dinner).saved.catch(() => {}); await until(async () => t.problems.value.length === 1);
+  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); server.refuse = (n) => n === 'items.make' ? new CallFailed('not_allowed') : undefined; void t.items.make(dinner).saved.catch(() => {}); await until(async () => t.problems.value.length === 1); assert.equal(t.problems.value[0]!.loses, 'it');
+  // (something that couldn't be removed is still there, so nothing's lost with that)
+  await t.problems.value[0]!.answer('drop'); server.refuse = null; const { id } = await t.items.make(dinner).saved; server.refuse = (n) => n === 'items.remove' ? new CallFailed('not_allowed') : undefined; void t.items.remove(id).saved.catch(() => {}); await until(() => t.problems.value.length === 1); assert.equal(t.problems.value[0]!.loses, null);
 });
 test('what someone chose on another device while this one was away is here when it’s back', async () => {
   const server = core(), t = browser(server, memoryDb()).tab(), units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' } as const; server.who = person(); await t.signedIn(server.who); assert.equal(t.me.value?.units ?? null, null);

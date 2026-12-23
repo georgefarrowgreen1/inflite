@@ -36,6 +36,7 @@ export interface Problem {
   /** both-edited: which field, and each side's words */
   clashes: Clash[]; mine?: Item; theirs?: Item; /** how it was before either */ was?: Item;
   /** its space can't be changed from here any more: `own` keeps the words in the person's own space */ own: boolean; /** gone: its words can be kept as a new one. A file stays where it is, so only the change can be let go */ again: boolean;
+  /** what's lost for good if it's let go: all of `it`, or only the `change`. Null: nothing that was made or written */ loses: 'it' | 'change' | null;
   /** both-edited: keep `mine`, keep `theirs`, or `both` (this device's words go in a copy); or a patch that puts them together.
    *  gone and refused: `again` (gone: as a new one), `own` or `drop` */
   answer(how: 'mine' | 'theirs' | 'both' | 'again' | 'own' | 'drop' | Patch): Promise<void>;
@@ -314,7 +315,7 @@ export function queue(d: QueueDeps) {
   const problems: ReadonlySignal<Problem[]> = computed(() => ops.value.filter((o) => o.state !== 'waiting').map((o): Problem => {
     const item = whole(o, ops.value) ?? o.to ?? undefined, name = nameOf(item), lost = o.why === 'space', file = isFile(item), data = item?.data as Record<string, unknown> | undefined;
     return { n: o.n, id: o.id, title: item?.title ?? '', kind: o.state === 'refused' ? 'refused' : o.why === 'both' ? 'both-edited' : 'gone', clashes: o.clashes?.map((c) => ({ ...c, mine: data?.[c.field] })) ?? [], mine: item, theirs: o.theirs, was: o.from, answer: (how) => settle(o, how),
-      again: !file, own: !file && (o.did === 'make' || o.did === 'change') && o.from!.space !== 'me' && !o.patch?.space && (lost || o.code === 'not_allowed'),
+      again: !file, loses: o.did === 'make' ? 'it' : o.did === 'change' && !o.undoes ? 'change' : null, own: !file && (o.did === 'make' || o.did === 'change') && o.from!.space !== 'me' && !o.patch?.space && (lost || o.code === 'not_allowed'),
       message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' || o.undoes ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : lost ? file ? `You can’t get to that space any more. The file is still in it, but your changes to ${name} couldn’t be saved.` : `You can’t get to that space any more, so what you wrote in ${name} couldn’t be saved there.` : o.why === 'gone' ? `${file ? 'The file ' : ''}${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
   }));
   async function settle(o: Op, how: Parameters<Problem['answer']>[0]) {
