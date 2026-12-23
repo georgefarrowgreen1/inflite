@@ -1,0 +1,14 @@
+/* how something stands: a shape and a word, and the answer a page opens with */
+.i-state { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--t2); color: var(--mut); }
+.i-state .i-glyph { width: 16px; height: 16px; align-self: center; }
+.i-state[data-state="fine"] .i-glyph { color: var(--good); }
+.i-state[data-state="slow"] { color: var(--warn); font-weight: 600; } .i-state[data-state="down"] { color: var(--bad); font-weight: 600; }
+/* (with words so large that one wouldn’t fit beside its mark, the mark is above them) */
+.i-verdict { color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.i-verdict > span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
+.i-verdict[data-state="fine"] > span { background: var(--lime-tint); }
+.i-verdict:is([data-state="trouble"], [data-state="down"]) > span { background: var(--bad-tint); color: var(--bad); }
+.i-verdict[data-state="some"] > span { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); color: var(--warn); }
+.i-verdict > div { flex: 1 1 9rem; min-width: 0; }
+.i-verdict h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }
+.i-verdict p { margin-top: 2px; color: var(--mut); font-size: var(--t2); }

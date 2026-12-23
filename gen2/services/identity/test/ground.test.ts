@@ -10,9 +10,6 @@ test('units, quiet hours, kinds turned off and rides: nothing until chosen, kept
   assert.deepEqual((await change({ quiet: '' })).quiet, '', 'none is a choice too'); const back = await change({ units: null, quiet: null, off: [], setup: { shut: false } }); assert.deepEqual([back.units, back.quiet, back.off, back.ride, back.setup], [null, null, [], 'apps', { shut: false }]);
   for (const bad of [{ quiet: '22-07' }, { quiet: '25:00-07:00' }, { off: ['reminder'] }, { off: ['account'] }, { ride: 'some' }, { units: { temp: 'k' } }]) await assert.rejects(change(bad), JSON.stringify(bad));
 });
-test('what isn’t here yet says so, and changes nothing', async () => {
-  const w = world(), a = await who(w, await join(w)); for (const n of ['me.keep'] as const) { const r = await w.t.call(a, n, {}); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), n); }
-});
 test('an address counts as proved once it was proved here, or by the first generation; never for having come with an invitation', async () => {
   const w = world(), p = await join(w), a = await who(w, p), proved = async () => (await w.t.ok(a, 'me.get')).emailProved, set = (sql: string) => w.db.prepare(`UPDATE accounts SET ${sql} WHERE id = ?`).bind(p.id).run(); assert.equal(await proved(), false, 'there’s none');
   await set("email = 'maya@home.example', gen1_made = 1"); assert.equal(await proved(), false, 'only written down'); await set('gen1 = NULL'); assert.equal(await proved(), false); await set('email_own = 1'); assert.equal(await proved(), true); await set('email = NULL'); assert.equal(await proved(), false);
@@ -22,9 +19,9 @@ test('every service hears that someone is leaving, and only while they are', asy
   const w = world(), p = await join(w), set = (at: number | null) => w.db.prepare('UPDATE accounts SET leaves = ? WHERE id = ?').bind(at, p.id).run(); assert.equal((await who(w, p)).leaving, undefined); await set(Date.now() + 14 * 864e5); assert.equal((await who(w, p)).leaving, true); await set(null); assert.equal((await who(w, p)).leaving, undefined);
 });
 test('deleting an account is described as what it does', async () => {
-  // (2.1-18 makes it wait fourteen days: these words and this test change in the same commit)
-  const w = world(), a = await who(w, await join(w)), r = await w.t.ok(a, 'me.delete', { body: { sure: 'delete my account' } }); assert.equal(r.leaves ?? null, null); assert.equal(await w.row('SELECT 1 FROM accounts WHERE id = ?', a.account), null); assert.match(routes['me.delete'].summary, /, at once$/);
-  assert.doesNotMatch(`${routes['me.delete'].summary} ${routes['me.delete'].body.shape.now.description} ${routes['identity.gone'].summary}`, /fourteen/);
+  // (what it does without `now` is in leaving.test.ts)
+  const w = world(), a = await who(w, await join(w)), r = await w.t.ok(a, 'me.delete', { body: { sure: 'delete my account', now: true } }); assert.equal(r.leaves ?? null, null); assert.equal(await w.row('SELECT 1 FROM accounts WHERE id = ?', a.account), null); assert.match(routes['me.delete'].body.shape.now.description!, /^at once/);
+  for (const n of ['me.delete', 'identity.gone'] as const) assert.match(routes[n].summary, /fourteen days/);
 });
 test('once the older account is gone, nothing is asked of it as them, though its sign-in is still kept', async () => {
   const w = world(), p = await join(w); assert.ok((await who(w, p)).gen1); await w.db.prepare('UPDATE accounts SET gen1_gone = 1 WHERE id = ?').bind(p.id).run();

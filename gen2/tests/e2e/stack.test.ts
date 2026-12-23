@@ -34,7 +34,7 @@ test('a route is planned through its own service', { timeout: 60_000 }, async ()
   const r = await maya.page.evaluate(() => hands.data.call('routes.plan', { body: { points: [{ lat: 51.5, lon: -0.1 }, { lat: 51.52, lon: -0.12 }] } })); assert.ok(r.distance > 2000 && r.distance < 3500, `${r.distance}`);
 });
 test('leaving takes everything with it, from every service', { timeout: 60_000 }, async () => {
-  const account = await maya.page.evaluate(() => hands.data.me.value!.account); await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('me.delete', { body: { sure: 'delete my account' } })));
+  const account = await maya.page.evaluate(() => hands.data.me.value!.account); await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('me.delete', { body: { sure: 'delete my account', now: true } })));
   const left = async () => (await Promise.all([['identity', 'SELECT COUNT(*) n FROM accounts WHERE id = ?'], ['core', 'SELECT COUNT(*) n FROM items WHERE owner = ? AND deleted IS NULL'], ['mail', 'SELECT COUNT(*) n FROM messages WHERE account = ?']].map(async ([d, sql]) => (await (await s.db(d as 'core')).prepare(sql!).bind(account).first<{ n: number }>())!.n))).reduce((a, x) => a + x, 0);
   await until('it’s all gone', async () => await left() === 0 && true); await maya.page.waitForFunction(() => hands.data.state.value === 'out'); assert.deepEqual([...maya.errors, ...tom.errors], []);
 });

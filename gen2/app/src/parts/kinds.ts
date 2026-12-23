@@ -22,7 +22,9 @@ export function kindOf(x: Thing): Kind {
 const NAMES: Record<Kind, string> = { person: 'Person', business: 'Business', event: 'Event', task: 'To-do', place: 'Place', note: 'Note', list: 'List', file: 'File', folder: 'Folder', route: 'Route', document: 'Document', mail: 'Mail', chat: 'Chat', pigeon: 'Pigeon', activity: 'Activity', bill: 'Bill', subscription: 'Subscription', payment: 'Payment', holding: 'Investment', money: 'Money', trip: 'Trip' };
 export const kindName = (x: Thing) => NAMES[kindOf(x)];
 const GLYPHS: Record<Kind, GlyphName> = { person: 'people', business: 'people', event: 'day', task: 'check', place: 'pin', note: 'note', list: 'list', file: 'file', folder: 'folder', route: 'route', document: 'file', mail: 'mail', chat: 'chat', pigeon: 'bird', activity: 'fitness', bill: 'money', subscription: 'repeat', payment: 'money', holding: 'money', money: 'money', trip: 'trip' };
-export const glyphOf = (x: Thing): GlyphName => GLYPHS[kindOf(x)];
+/** A picture says so: by its type where that's known, and by its name in a list, which hasn't got it. */
+const pictured = (x: Thing) => { const mime = (x.data as { mime?: string } | undefined)?.mime; return mime ? mime.startsWith('image/') : /\.(jpe?g|png|gif|webp|avif|heic|heif|svg)$/i.test(x.title ?? ''); };
+export const glyphOf = (x: Thing): GlyphName => { const kind = kindOf(x); return kind === 'file' && pictured(x) ? 'image' : GLYPHS[kind]; };
 /** The address it opens at. A line of a day for one time of a repeat says which: /item/itm_1?on=2026-12-26 */
 export function hrefOf(x: Thing): string {
   const id = encodeURIComponent(x.item ?? x.id), kind = kindOf(x), on = x.item ? /@(\d{4}-\d\d-\d\d)$/.exec(x.id)?.[1] : undefined, thread = (x.data as { thread?: string } | undefined)?.thread;
@@ -35,11 +37,12 @@ export function hrefOf(x: Thing): string {
 }
 
 /* ---- where it came from ---- */
+/** By connector: one there can be several of has a `~` and which it is after its name. */
 const SOURCES: Record<string, string> = { mail: 'From Mail', statement: 'Bank statement', 'gen1-calendar': 'Calendar', 'gen1-reminders': 'Reminders', 'gen1-fitness': 'Fitness', 'gen1-notes': 'Notes', 'gen1-people': 'People', 'gen1-markets': 'Money', 'gen1-day': 'InFlite', 'calendar-link': 'Calendar', icloud: 'iCloud', 'apple-health': 'Apple Health' };
 /** The chip on it: "Home calendar", "Fitness", "From Mail". Nothing for what someone made here for themselves. */
 export function sourceOf(x: Pick<Item, 'type' | 'source' | 'space'> & { because?: Item['because']; data?: unknown }, spaces: Pick<Space, 'id' | 'name'>[] = []): string | undefined {
   if (x.because?.by === 'ask') return 'Ask'; const space = x.space === 'me' ? '' : spaces.find((s) => s.id === x.space)?.name; if (space) return x.type === 'event' ? `${space} calendar` : space;
-  if (x.source !== 'inflite') return SOURCES[x.source] ?? cap(x.source.replace(/^gen1-/, '').replaceAll('-', ' '));
+  if (x.source !== 'inflite') { const from = x.source.split('~')[0]!; return SOURCES[from] ?? cap(from.replace(/^gen1-/, '').replaceAll('-', ' ')); }
   return x.type === 'activity' ? 'Fitness' : x.type === 'money' && (x.data as { from?: string } | undefined)?.from ? 'From Mail' : undefined;
 }
 

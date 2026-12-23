@@ -5,6 +5,7 @@ import { appleReady } from './apns.ts';
 import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
+import { quietThere } from './hush.ts';
 import { leftViews } from './left.ts';
 import { morningViews } from './moves/morning.ts';
 import { moveViews } from './moving.ts';
@@ -15,7 +16,7 @@ import { remember, vapid, type Sub } from './push.ts';
 import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
 import { tellAll } from './tell.ts';
-import { broke, inside, type Deps, type Env } from './types.ts';
+import { actorOf, broke, inside, type Deps, type Env } from './types.ts';
 
 const ok = { ok: true } as const, SENT = 10 * 1024 * 1024;
 /** Back on the Connections page, which says how it went: `on` or `not`, and which. */
@@ -32,7 +33,7 @@ async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
 }
 
 export const handlers = (d: Deps): Handlers<'live', Env> => ({
-  ...moveViews(d), ...morningViews(d), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...leftViews(d), ...olderViews(d),
+  ...moveViews(d), ...morningViews(), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...leftViews(d), ...olderViews(d),
   'live': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
     const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));
@@ -66,12 +67,22 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
 
   'push.key': async (c) => ({ key: (await vapid(c.env)).pub, ...(appleReady(c.env) ? { apple: true } : {}) }),
   'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return { ...ok, id: await hashText(c.body.endpoint) }; },
-  'push.off': async (c) => { await c.env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(await hashText(c.body.endpoint), c.mine).run(); await inside(c.env, c.mine, 'devices'); return ok; },
+  // (or another of their devices, by its id in push.list. Whoever turns off the last one has chosen none: those that stopped by themselves aren't said to be missing any more)
+  'push.off': async (c) => {
+    const db = c.env.DB, ids = JSON.stringify([await hashText(c.body.endpoint), c.body.endpoint]), one = (sql: string) => db.prepare(sql).bind(c.mine, ids);
+    const [off] = await db.batch([one('DELETE FROM devices WHERE account = ?1 AND hash IN (SELECT value FROM json_each(?2))'), one('DELETE FROM lost WHERE account = ?1 AND hash IN (SELECT value FROM json_each(?2))')]);
+    if (off!.meta.changes) await db.prepare('DELETE FROM lost WHERE account = ?1 AND NOT EXISTS (SELECT 1 FROM devices WHERE account = ?1)').bind(c.mine).run();
+    await inside(c.env, c.mine, 'devices'); return ok;
+  },
 
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
-  'live.end': async (c) => { await inside(c.env, c.mine, 'end', c.body.access, c.body.keep); return ok; },
-  'live.remove': async (c) => { await inside(c.env, c.mine, 'remove'); return ok; },
+  'live.end': async (c) => {
+    await inside(c.env, c.mine, 'end', c.body.access, c.body.keep);
+    // (all but this one, and nobody to do anything as: they've asked for their account to go)
+    if (c.body.keep && c.actor.gen1 && await quietThere(c.env, c.mine) && !await actorOf(c.env, c.mine, 'system')) await inside(c.env, c.mine, 'depart', c.actor); return ok;
+  },
+  'live.remove': async (c) => { await inside(c.env, c.mine, 'remove', c.actor); return ok; },
   'live.export': async (c) => {
     const { results: devices } = await c.env.DB.prepare('SELECT name, sub, made FROM devices WHERE account = ?1').bind(c.mine).all<{ name: string; sub: string; made: number }>(), connections = (await list(c.env, d, c.actor)).filter((x) => x.state !== 'off' && x.state !== 'soon');
     const all = async <T>(sql: string) => (await c.env.DB.prepare(sql).bind(c.mine).all<T>()).results;

@@ -2,7 +2,7 @@
 // service sees that something was sent and never what; and signed (RFC 8292) with a key made here on first use. The iPhone app's
 // go the same way with another signature: ./apns.ts.
 import { Refused } from '@inflite/contract';
-import { b64u, hashText, keep, reveal, unb64u } from '@inflite/server';
+import { b64u, hashText, keep, ms, reveal, unb64u } from '@inflite/server';
 import { appleReady, atApple, isApple, sendApple } from './apns.ts';
 import { after, reach } from './safe.ts';
 import { broke, type Deps, type Env, type Note } from './types.ts';
@@ -59,14 +59,19 @@ export async function remember(env: Env, account: string, access: string, s: Sub
   if (!ok) throw new Refused('bad_request', 'Those notification keys aren’t right.');
   const hash = await hashText(s.endpoint), sub = await keep(env.KEEP_KEY, 'push', account, JSON.stringify(s));
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6').bind(hash, account, access, name, sub, now),
+    // (an app says this each time it opens, so how it has been doing is kept: turning it off and on begins again)
+    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6').bind(hash, account, access, name, sub, now),
     env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND hash NOT IN (SELECT hash FROM devices WHERE account = ?1 ORDER BY made DESC LIMIT 20)').bind(account),
+    // (the one that stopped is this one, back under another address)
+    env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3)').bind(account, hash, name),
   ]);
 }
+/** When a note stops being worth bringing: a day on, or sooner if it says so. */
+export const endsAt = (n: Pick<Note, 'until'>, at: number) => Math.min(at + 864e5, n.until ? ms(n.until) : Infinity);
 export type Sent = 'sent' | 'gone' | 'refused' | { again: number };
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
-  const contact = env.ORIGIN ?? 'https://2.inflite.ai', headers: Record<string, string> = { authorization: await authorization(await vapid(env), sub.endpoint, contact, d.now()), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(0, Math.round((at + 864e5 - d.now()) / 1000))), urgency: 'high' };
+  const contact = env.ORIGIN ?? 'https://2.inflite.ai', headers: Record<string, string> = { authorization: await authorization(await vapid(env), sub.endpoint, contact, d.now()), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(Math.max(0, Math.round((endsAt(n, at) - d.now()) / 1000))), urgency: 'high' };
   // (a newer note with the same tag takes the place of one still waiting; the service sees only a hash, different for each device)
   if (n.tag) headers.topic = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);
   let r: Response; try { r = await reach(d, sub.endpoint, { method: 'POST', headers, body: await lock(sub, pack(n)), redirect: 'manual' }, { check: (u) => { if (!pushable(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 }); } catch { return { again: 60 }; }
@@ -75,13 +80,22 @@ export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): 
   if (r.status === 429 || r.status >= 500) return { again: after(r, d.now(), 60) };
   broke('push', { name: 'refused', status: r.status }); return 'refused';
 }
-/** Sends a note to an account's devices; answers with those worth another go, and in how long. */
-export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, only?: string): Promise<{ sent: number; again: { hash: string; seconds: number }[] }> {
-  const { results } = await env.DB.prepare(`SELECT hash, sub FROM devices WHERE account = ?1${only ? ' AND hash = ?2' : ''}`).bind(...only ? [account, only] : [account]).all<{ hash: string; sub: string }>();
-  const again: { hash: string; seconds: number }[] = []; let sent = 0;
-  await Promise.all(results.map(async (row) => {
-    let s: Sent; try { s = await sendTo(env, d, JSON.parse(await reveal(env.KEEP_KEY, 'push', account, row.sub)) as Sub, n, at); } catch (e) { broke('push', e); return; }
-    if (s === 'sent') sent++; else if (s === 'gone') await env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(row.hash, account).run(); else if (s !== 'refused') again.push({ hash: row.hash, seconds: s.again });
+/** How it went with one device. `later`: its service asked to wait, or didn't answer, and says how many seconds. */
+export interface Went { hash: string; name: string; went: 'sent' | 'refused' | 'gone' | 'later'; seconds?: number }
+/** Writes down how a device is doing. `later` is for one that has been tried enough. One that has gone is kept as lost, so that they can be told it stopped. */
+export async function stands(env: Env, account: string, { hash, name, went }: Went, now: number): Promise<void> {
+  const db = env.DB, one = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(account, hash, now, ...v);
+  try {
+    if (went === 'gone') await db.batch([one('INSERT INTO lost (account, hash, name, at) VALUES (?1, ?2, ?4, ?3) ON CONFLICT (account, hash) DO UPDATE SET name = ?4, at = ?3', name), db.prepare('DELETE FROM devices WHERE account = ?1 AND hash = ?2').bind(account, hash)]);
+    else if (went === 'sent') await one('UPDATE devices SET sent = ?3, failing = NULL, why = NULL WHERE account = ?1 AND hash = ?2').run();
+    else await one('UPDATE devices SET failing = coalesce(failing, ?3), why = ?4 WHERE account = ?1 AND hash = ?2', went === 'refused' ? 'refused' : 'unreachable').run();
+  } catch (e) { broke('push:device', e); }
+}
+/** Sends a note to an account's devices, all at once, and says how it went with each. (Whether it should go is ./notices.ts's to say, and nothing else calls this) */
+export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, only?: string): Promise<Went[]> {
+  const { results } = await env.DB.prepare(`SELECT hash, name, sub FROM devices WHERE account = ?1${only ? ' AND hash = ?2' : ''}`).bind(...only ? [account, only] : [account]).all<{ hash: string; name: string; sub: string }>();
+  return Promise.all(results.map(async ({ hash, name, sub }) => {
+    let s: Sent = 'refused'; try { s = await sendTo(env, d, JSON.parse(await reveal(env.KEEP_KEY, 'push', account, sub)) as Sub, n, at); } catch (e) { broke('push', e); }
+    if (typeof s !== 'string') return { hash, name, went: 'later', seconds: s.again }; const went = { hash, name, went: s }; await stands(env, account, went, d.now()); return went;
   }));
-  return { sent, again };
 }

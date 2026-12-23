@@ -98,6 +98,9 @@ test('the same thing from two calendars is one line', async () => {
   const env = envWith(); await add(env, ada, event('Dentist', T, '09:30', '10:00'), { source: 'google', ref: 'g1', chip: 'Work' }); await add(env, ada, event('dentist ', T, '09:30', '10:00', { location: 'High Street' }), { source: 'icloud', ref: 'i1' }); await addAll(env, ada, [event('Walk', T, '11:00'), event('Walk', T, '11:00')]);
   assert.deepEqual(await lines(env), ['09:30 / dentist / High Street / iCloud', '11:00 / Walk', '11:00 / Walk']);
 });
+test('a calendar that’s one of several is named as a calendar, never by its id', async () => {
+  const env = envWith(); await add(env, ada, event('Quiz night', T, '19:30', '22:00'), { source: 'calendar-link~0a1b2c3d', ref: 'q1' }); assert.deepEqual(await lines(env), ['19:30 / Quiz night / Calendar']);
+});
 test('nothing on a line is said twice: where it’s from, or when to leave', async () => {
   const env = envWith(), table = await add(env, ada, event('Table at The Mill', T, '13:00', '14:00', { location: 'Mill Lane' }), { source: 'mail', ref: 'm1', chip: 'From your mail' }), choir = await add(env, ada, event('Choir', T, '19:30', '21:00'));
   await alter(env, ada, table.id, { version: 1, data: { notes: 'For two' } }, { by: 'rule', title: 'From your mail' }); await alter(env, ada, choir.id, { version: 1, data: { leave: at(T, '19:05') } }, { by: 'rule', title: 'Set off at 19:05', text: 'It’s about 25 min from home.' });

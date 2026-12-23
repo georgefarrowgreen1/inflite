@@ -1,6 +1,6 @@
 // The photographer notices what it's there to notice: a page made wrong on purpose, and the same page made right.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs';
+import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { look, lookAt, sizesOf } from '../../tools/shots.mjs';
 let b: Browser; const out = mkdtempSync(join(tmpdir(), 'shots-')); before(async () => { b = await launch(); }); after(async () => { await b.close(); rmSync(out, { recursive: true, force: true }); });
 const page = (body: string, css = '') => `<!DOCTYPE html><html lang="en-GB"><title>A page</title><meta name="viewport" content="width=device-width"><style>body{margin:0;background:#fff;color:#111}button{min-width:44px;min-height:44px}${css}</style><main><h1>Fences</h1>${body}</main></html>`;
 test('what’s wrong is named, with the size it’s wrong at', { timeout: 40_000 }, async () => {
@@ -8,3 +8,9 @@ test('what’s wrong is named, with the size it’s wrong at', { timeout: 40_000
   has(/^phone: under 44px: “Save” \d+×20$/); has(/^320px: sticks out sideways: the page, by 40px$/); has(/^wide light: button-name/); assert.ok(!wrong.some((w) => /^(phone|middle|wide): sticks out/.test(w))); assert.equal(readdirSync(out).length, 6);
 });
 test('nothing is said of a page with nothing wrong', { timeout: 40_000 }, async () => { const p = await b.newPage(); await p.setContent(page('<button>Save</button><p>Six panels, and <a href="#x">a link in a sentence</a>.</p>')); assert.deepEqual(await look(p, 'good', out), []); });
+
+test('words twice the size are photographed on the narrowest phone, and what they push out is named', { timeout: 40_000 }, async () => {
+  const p = await b.newPage(), mine = mkdtempSync(join(tmpdir(), 'shots-big-')); await p.setContent(page('<button>Save</button><p class="sum">£1,204.00</p>', '.sum{font-size:4rem;white-space:nowrap}')); const wrong = await look(p, 'big', mine, { big: true }); assert.deepEqual(wrong.filter((w) => !/^320px, words twice the size: sticks out/.test(w)), []); assert.equal(wrong.length > 0, true); assert.ok(readdirSync(mine).includes('big-big.png')); assert.equal(await p.evaluate(() => document.documentElement.style.fontSize), '', 'and they’re put back');
+  assert.deepEqual((await lookAt(p, 'large', 'big', mine)).wrong, []); assert.ok(readdirSync(mine).includes('big-large-dark.png')); rmSync(mine, { recursive: true, force: true });
+});
+test('only what uses a large screen differently is photographed on one, unless it’s asked for', () => { for (const x of ['/item/itm_1', '/week', '/week/2026-12-21', '/people/chat/c1', '/people/group/g1', '/fitness']) assert.equal(sizesOf(x).at(-1), 'large', x); for (const x of ['/', '/library', '/people', '/settings', '/mail/t1']) assert.deepEqual(sizesOf(x), ['phone', 'middle', 'wide'], x); assert.equal(sizesOf('/', true).length, 4); });

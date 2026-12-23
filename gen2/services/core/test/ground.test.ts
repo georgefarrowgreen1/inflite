@@ -21,15 +21,15 @@ test('one that was being written as notes moved isn’t: it’s stopped, and mad
 test('copying across is only asked for by InFlite itself, and an area nobody has built says so', async () => {
   const s = stage(), r = await s.core.call(ada, 'carry.run', { body: { area: 'files', to: 'copy' } }); assert.ok(!r.ok && r.error.code === 'not_found'); for (const area of ['files', 'fitness'] as const) { const x = await s.core.call(background(ada, 'system'), 'carry.run', { body: { area, to: 'copy' } }); assert.ok(!x.ok && x.error.code === 'cannot', area); }
 });
-test('how much each person may keep is the environment’s to say', () => { assert.equal(roomIn({ ...envWith(), ROOM_GB: '1' }), 2 ** 30); assert.equal(roomIn(envWith()), 2 ** 30); });
+test('how much each person may keep is the environment’s to say', () => { assert.equal(roomIn({ ...envWith(), ROOM_GB: '1' }), 1e9); assert.equal(roomIn(envWith()), 1e9); });
 test('files that were here already have their rows once the tables are made, and one bad record elsewhere stops nothing', async () => {
   const s = stage(), sql = (await import('node:fs')).readFileSync(new URL('../migrations/0003_files.sql', import.meta.url), 'utf8'); const put = s.db.prepare("INSERT INTO items (id, type, title, space, owner, source, data, seq, created, updated) VALUES (?1, ?2, 'x', 'acc_ada', 'acc_ada', 'inflite', ?3, 1, 7, 7)");
   await put.bind('itm_f', 'document', '{"kind":"file","file":"files/a","mime":"text/plain","size":8}').run(); await put.bind('itm_b', 'event', '{"repeat":').run(); await s.db.prepare(/INSERT OR IGNORE INTO stored[^;]+/.exec(sql)![0]).run();
   assert.deepEqual({ ...await s.db.prepare('SELECT key, account, size, mime, made, gone FROM stored').first() }, { key: 'files/a', account: 'acc_ada', size: 8, mime: 'text/plain', made: 7, gone: null });
 });
-test('a file to take another’s place is refused until that can be done, and nothing is begun', async () => {
+test('only a file’s place can be taken by another, and nothing is begun for anything else', async () => {
   const s = stage(); { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', from: 'x' } }); assert.ok(!r.ok && r.error.code === 'cannot', 'nor is one sent twice from the first generation kept twice'); }
-  for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message)); }
+  for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'not_found'); }
   assert.deepEqual((await s.db.prepare('SELECT * FROM uploads').all()).results, []); await s.core.ok(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain' } });
 });
 test('the forecast is said in the units someone chose, unless it’s asked for in others', async () => {

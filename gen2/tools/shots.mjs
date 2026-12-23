@@ -1,10 +1,14 @@
 // Photographs screens as someone in the scene (tests/e2e/scene.ts) sees them, and says what's wrong with each:
 //
-//   node tools/shots.mjs --port 4400 --out <folder> [--as maya|tom|ada] [--long] [--twice] [--stay] [--new] / '/item/{dinner}' /library …
+//   node tools/shots.mjs --port 4400 --out <folder> [--as maya|tom|ada] [--long] [--big] [--offline] [--large] [--twice] [--stay] [--new] / '/item/{dinner}' /library …
 //
 //   Each path is opened at 390×844, 820×1180 and 1366×860, and photographed in light and dark: item-dinner-phone-light.png…
+//   An open item, the week, a chat and Fitness are photographed at 1920×1080 as well, being those that use a large screen differently
 //   {dinner}   a name from the scene's ids (its whole list is in <tmp>/inflite2-scene-<port>/scene.json)
 //   --long     also the whole of a page that's longer than the phone, in light
+//   --big      also the narrowest phone there is, 320 across, with words twice the size
+//   --offline  also with no connection, once it's been seen with one: item-dinner-offline-phone-light.png…
+//   --large    every one of them at 1920×1080 too
 //   --twice    at double resolution (SHOTS_SCALE=2 does the same for the tests' own)
 //   --stay     leaves it running, signed in as nobody, with everyone's cookie in scene.json, until it's stopped
 //   --new      makes the scene again. Otherwise it's made once for each port and day, and later runs open it with today's code in 3 seconds
@@ -16,7 +20,11 @@ import { device } from '../tests/e2e/people.ts'; import { ZONE, outside, scene }
 import { dayAt } from '../app/src/parts/words.ts';
 
 const root = resolve(import.meta.dirname, '..'), AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-export const SIZES = { phone: { width: 390, height: 844 }, middle: { width: 820, height: 1180 }, wide: { width: 1366, height: 860 } }, THEMES = ['light', 'dark'];
+export const SIZES = { phone: { width: 390, height: 844 }, middle: { width: 820, height: 1180 }, wide: { width: 1366, height: 860 }, large: { width: 1920, height: 1080 } }, THEMES = ['light', 'dark'];
+
+/** Those that are something else on a large screen, and so are photographed there. Any other is only the same with more round it. */
+const LARGE = /^\/(item|note|list|file|trip|week|fitness|people\/(chat|group))(\/|$)/;
+export const sizesOf = (path, large = false) => Object.keys(SIZES).filter((s) => s !== 'large' || large || LARGE.test(path));
 
 /* ---- looking at one page ---- */
 /** Waits until nothing on a page is moving. */
@@ -32,7 +40,9 @@ export async function still(page) {
 const sideways = () => {
   const out = [], w = document.documentElement.clientWidth, say = (e) => `${e.tagName.toLowerCase()}${e.className && typeof e.className === 'string' ? `.${e.className.split(' ')[0]}` : ''} “${(e.textContent ?? '').trim().slice(0, 30)}”`, over = document.documentElement.scrollWidth - w; if (over > 0) out.push(`the page, by ${over}px`);
   const rolls = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth && getComputedStyle(x).overflowY !== 'scroll') return true; return false; };
-  for (const e of document.querySelectorAll('main *, #pane *, dialog[open] *, .i-dock *')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('.i-sr, svg') || !(r.right > w + 1 || r.left < -1) || !e.checkVisibility({ visibilityProperty: true }) || rolls(e)) continue; out.push(say(e)); if (out.length > 3) break; }
+  // (a picture that's cut by the box it's directly in is cropped on purpose. The box is looked at itself)
+  const cropped = (e) => e.tagName === 'IMG' && /hidden|clip/.test(getComputedStyle(e.parentElement).overflowX);
+  for (const e of document.querySelectorAll('main *, #pane *, dialog[open] *, .i-dock *')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('.i-sr, svg') || !(r.right > w + 1 || r.left < -1) || !e.checkVisibility({ visibilityProperty: true }) || rolls(e) || cropped(e)) continue; out.push(say(e)); if (out.length > 3) break; }
   return out;
 };
 /** Controls a thumb can't reliably hit: under 44px either way, counting what a control's label or a pseudo-element adds. A link in a sentence is let off. */
@@ -56,8 +66,8 @@ const navigation = () => { const rows = new Set(); for (const e of document.quer
 const axe = async (page) => { await page.evaluate((s) => { if (!globalThis.axe) (0, eval)(s); }, AXE).catch(async () => { await page.addScriptTag({ content: AXE }); }); return page.evaluate(async () => (await globalThis.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}${v.id === 'color-contrast' ? `. ${v.nodes[0].any[0]?.message ?? ''}` : ''})`)); };
 
 /** Photographs a page as it now is, at one size and in both themes, and says what's wrong: a list of sentences, empty when nothing is. */
-export async function lookAt(page, size, name, out, { long = false } = {}) {
-  const wrong = [], note = {}, cdp = await page.context().newCDPSession(page), touch = (on) => cdp.send('Emulation.setTouchEmulationEnabled', { enabled: on, maxTouchPoints: on ? 5 : undefined }); await touch(size !== 'wide'); await page.setViewportSize(SIZES[size]); await still(page); if (await page.evaluate(loading)) wrong.push(`${size}: still loading after 6 seconds`);
+export async function lookAt(page, size, name, out, { long = false, big = false } = {}) {
+  const wrong = [], note = { taken: 2 }, cdp = await page.context().newCDPSession(page), touch = (on) => cdp.send('Emulation.setTouchEmulationEnabled', { enabled: on, maxTouchPoints: on ? 5 : undefined }); await touch(!/wide|large/.test(size)); await page.setViewportSize(SIZES[size]); await still(page); if (await page.evaluate(loading)) wrong.push(`${size}: still loading after 6 seconds`);
   for (const theme of THEMES) {
     await page.emulateMedia({ colorScheme: theme }); await calm(page); if (await page.evaluate(loading)) await still(page); /* (a map is drawn again for the other theme) */ await page.screenshot({ path: join(out, `${name}-${size}-${theme}.png`) });
     // (words that fade in as they change are faint for a moment, so what's wrong is what still is when nothing's moving)
@@ -65,10 +75,12 @@ export async function lookAt(page, size, name, out, { long = false } = {}) {
   }
   await page.emulateMedia({ colorScheme: 'light' }); wrong.push(...(await page.evaluate(sideways)).map((x) => `${size}: sticks out sideways: ${x}`)); const lime = await page.evaluate(limes); if (lime.length) wrong.push(`${size}: more than one lime button: ${lime.join(', ')}`); if (size !== 'phone') { await touch(false); return { wrong, note }; }
   note.navigation = await page.evaluate(navigation); wrong.push(...(await page.evaluate(small)).map((x) => `phone: under 44px: ${x}`));
-  if (long) { const tall = await page.evaluate(() => document.documentElement.scrollHeight); if (tall > SIZES.phone.height) { await page.setViewportSize({ width: 390, height: Math.min(tall, 6000) }); await calm(page); await page.screenshot({ path: join(out, `${name}-phone-long.png`) }); } }
-  await page.setViewportSize({ width: 320, height: 640 }); await calm(page); wrong.push(...(await page.evaluate(sideways)).map((x) => `320px: sticks out sideways: ${x}`)); await page.setViewportSize(SIZES.phone); await touch(false); return { wrong, note };
+  if (long) { const tall = await page.evaluate(() => document.documentElement.scrollHeight); if (tall > SIZES.phone.height) { await page.setViewportSize({ width: 390, height: Math.min(tall, 6000) }); await calm(page); await page.screenshot({ path: join(out, `${name}-phone-long.png`) }); note.taken++; } }
+  await page.setViewportSize({ width: 320, height: 640 }); await calm(page); wrong.push(...(await page.evaluate(sideways)).map((x) => `320px: sticks out sideways: ${x}`));
+  if (big) { const letters = (n) => page.evaluate((x) => { document.documentElement.style.fontSize = x; }, n); await letters('200%'); await calm(page); await page.screenshot({ path: join(out, `${name}-big.png`) }); note.taken++; wrong.push(...(await page.evaluate(sideways)).map((x) => `320px, words twice the size: sticks out sideways: ${x}`)); await letters(''); }
+  await page.setViewportSize(SIZES.phone); await touch(false); return { wrong, note };
 }
-/** The same at all three sizes, for a test that has got a page to where it wants it: assert.deepEqual(await look(page, 'add', out), []). */
+/** The same at the three sizes everything has, for a test that has got a page to where it wants it: assert.deepEqual(await look(page, 'add', out), []). */
 export async function look(page, name, out, o) { mkdirSync(out, { recursive: true }); const wrong = []; for (const s of ['wide', 'middle', 'phone']) wrong.push(...(await lookAt(page, s, name, out, o)).wrong); return wrong; }
 
 /* ---- the scene, kept for each port ---- */
@@ -95,31 +107,38 @@ async function signedIn(b, { url, kept }, who, twice) {
   await d.page.evaluate((code) => hands.session.openWith(code), p.recovery); return d;
 }
 
+/** What `see` finds of a page that has lost its connection. Only this page has: the others beside it haven't. */
+async function alone(page, see) {
+  const cdp = await page.context().newCDPSession(page), to = (offline) => cdp.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await cdp.send('Network.enable'); await to(true);
+  try { await page.waitForFunction(() => !globalThis.hands.data.online.value); return await see(); } finally { await to(false); await cdp.detach(); }
+}
+
 /* ---- all of them ---- */
 export const nameOf = (path) => path.replace(/[{}]/g, '').replace(/^\/|\/$/g, '').replace(/[^\w]+/g, '-').replace(/-$/, '') || 'day';
-export async function shots({ port, out, as = 'maya', paths, long = false, stay = false, fresh = false, twice = false, say = console.log }) {
+export async function shots({ port, out, as = 'maya', paths, long = false, big = false, offline = false, large = false, stay = false, fresh = false, twice = false, say = console.log }) {
   if (!people.includes(as)) throw new Error('--as is maya, tom or ada.'); out = resolve(out); mkdirSync(out, { recursive: true }); const t = Date.now(), secs = () => `${((Date.now() - t) / 1000).toFixed(0)} s`;
-  const back = await turn({ waiting: () => say('Waiting for a turn: two others are taking photographs.') }); let s, b, bad = 0;
+  const back = await turn({ waiting: () => say('Waiting for a turn: two others are taking photographs.') }); let s, b, bad = 0, taken = 0;
   try {
-    s = await ready({ port, fresh, say }); say(`The scene is ready (${secs()}).`); b = await launch(); const d = await signedIn(b, s, as, twice), tabs = Object.fromEntries(await Promise.all(Object.keys(SIZES).map(async (n, i) => [n, i ? await d.tab('/about') : d.page])));
+    s = await ready({ port, fresh, say }); say(`The scene is ready (${secs()}).`); b = await launch(); const d = await signedIn(b, s, as, twice), tabs = Object.fromEntries(await Promise.all([...new Set(paths.flatMap((p) => sizesOf(p, large)))].map(async (n, i) => [n, i ? await d.tab('/about') : d.page])));
     for (const path of paths) {
       const to = path.replace(/\{(\w+)\}/g, (_, k) => s.kept.ids[k] ?? (() => { throw new Error(`The scene has no “${k}”. It has ${Object.keys(s.kept.ids).join(', ')}.`); })()), wrong = [], note = {};
-      await Promise.all(Object.entries(tabs).map(async ([size, page]) => {
-        const err = (e) => wrong.push(`${size}: page error: ${e.message}`), con = (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) wrong.push(`${size}: console error: ${m.text().slice(0, 300)}`); }, res = (r) => { if (r.status() >= 400) wrong.push(`${size}: ${r.status()} from ${new URL(r.url()).pathname}`); };
+      await Promise.all(sizesOf(path, large).map(async (size) => {
+        const page = tabs[size], err = (e) => wrong.push(`${size}: page error: ${e.message}`), con = (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) wrong.push(`${size}: console error: ${m.text().slice(0, 300)}`); }, res = (r) => { if (r.status() >= 400) wrong.push(`${size}: ${r.status()} from ${new URL(r.url()).pathname}`); };
         page.on('pageerror', err); page.on('console', con); page.on('response', res);
-        try { await page.setViewportSize(SIZES[size]); await page.goto(s.url + to); await page.waitForFunction(() => globalThis.hands?.data.state.value !== 'opening'); const r = await lookAt(page, size, nameOf(path), out, { long }); wrong.push(...r.wrong); Object.assign(note, r.note); }
+        try { await page.setViewportSize(SIZES[size]); await page.goto(s.url + to); await page.waitForFunction(() => globalThis.hands?.data.state.value !== 'opening'); const r = await lookAt(page, size, nameOf(path), out, { long, big }); wrong.push(...r.wrong); Object.assign(note, r.note); taken += r.note.taken;
+          if (offline) { const o = await alone(page, () => lookAt(page, size, `${nameOf(path)}-offline`, out)); wrong.push(...o.wrong.map((x) => `with no connection, ${x}`)); taken += o.note.taken; } }
         catch (e) { wrong.push(`${size}: couldn’t be photographed: ${e.message.split('\n')[0]}`); } finally { page.off('pageerror', err); page.off('console', con); page.off('response', res); }
       }));
       const all = [...new Set(wrong)]; bad += all.length; say(`\n${path}  navigation is ${note.navigation ?? '?'}% of a phone${all.length ? `\n  ${all.join('\n  ')}` : ', and nothing’s wrong'}`);
     }
-    say(`\n${paths.length * 6} photographs in ${out} (${secs()}).`);
+    say(`\n${taken} photographs in ${out} (${secs()}).`);
   } catch (e) { await s?.stop(); throw e; } finally { await b?.close(); back(); }
   if (stay) { say(`Still running at ${s.url} until you stop this. Everyone’s cookie is in ${join(tmpdir(), `inflite2-scene-${port}`, 'scene.json')}.`); await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r); }); }
   await s.stop(); return bad;
 }
 if (import.meta.main) {
   const a = process.argv.slice(2), take = (n) => { const i = a.indexOf(`--${n}`); return i < 0 ? undefined : a.splice(i, 2)[1]; }, flag = (n) => { const i = a.indexOf(`--${n}`); return i >= 0 && !!a.splice(i, 1); };
-  const port = Number(take('port')), out = take('out'), as = take('as'), long = flag('long'), twice = flag('twice'), stay = flag('stay'), fresh = flag('new'), paths = a.filter((x) => x.startsWith('/'));
-  if (!Number.isInteger(port) || port < 1024 || port > 65534 || !out || (!paths.length && !stay) || paths.length !== a.length) { console.error('node tools/shots.mjs --port N --out folder [--as maya|tom|ada] [--long] [--twice] [--stay] [--new] /path …'); process.exit(2); }
-  try { process.exitCode = await shots({ port, out, as, paths, long, stay, fresh, twice }) ? 1 : 0; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  const port = Number(take('port')), out = take('out'), as = take('as'), long = flag('long'), big = flag('big'), offline = flag('offline'), large = flag('large'), twice = flag('twice'), stay = flag('stay'), fresh = flag('new'), paths = a.filter((x) => x.startsWith('/'));
+  if (!Number.isInteger(port) || port < 1024 || port > 65534 || !out || (!paths.length && !stay) || paths.length !== a.length) { console.error('node tools/shots.mjs --port N --out folder [--as maya|tom|ada] [--long] [--big] [--offline] [--large] [--twice] [--stay] [--new] /path …'); process.exit(2); }
+  try { process.exitCode = await shots({ port, out, as, paths, long, big, offline, large, stay, fresh, twice }) ? 1 : 0; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

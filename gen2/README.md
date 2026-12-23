@@ -26,6 +26,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
+| `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
 | `services/web` | The front door, and the only one with an address: the API, the app, outside apps and assistants. |
@@ -44,6 +45,8 @@ Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, 
 A screen is `app/src/screens/<name>.tsx`: a default export given `{ params, query, pane }` (see `app/src/router.ts` for the addresses). It's drawn only with `packages/ui`, and reads and changes everything through [`app/src/data.ts`](app/src/data.ts), which says how at the top. If a control is missing, add it to `packages/ui`: `tools/lint-design.mjs` refuses a colour, a size or a raw control anywhere else.
 
 On a wide screen the open item is beside its list. A list with nothing open names what's worth seeing there with `useBeside(href)`, and may say what it named stays while it's still in the list. That screen is then drawn inside `OnlyShown`: it isn't an address, so it must not take the cursor, mark anything as read or listen for keys until someone uses it, when it becomes the open item.
+
+A part of the app that isn't in the first load is fetched with `load(() => import('./x.ts'))`, from `data.ts`, never with a bare `import()`: some browsers never ask twice for a file that didn't come, and this gives whoever's waiting a way on. `data.ts` says when it's `load.quietly` or `load.later` instead, and `tools/lint-walls.mjs` holds the app to it. If leaving the page would lose something that's being done, say so with `useInHand(on)` (`app/src/parts/in-hand.ts`).
 
 What several screens share, such as dates in words, an item as a row, the sheet that adds things, and what to show when there's nothing to show, is in [`app/src/parts`](app/src/parts/README.md). A control only one screen needs is two files of its own in `packages/ui/src/more`. To see a screen with something in it:
 
@@ -77,9 +80,10 @@ There are two of everything: the live site at `2.inflite.ai`, and staging at `2-
 npm run ready -- next         # what's still missing, in words; it only reads (or: live)
 npm run release -- next       # what a release would do
 npm run release -- next --go  # does it
+npm run ready -- live --count # how many accounts and devices there are, to compare before and after a release; keep it somewhere private
 ```
 
-A release builds every service first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds every service first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

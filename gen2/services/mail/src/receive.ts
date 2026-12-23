@@ -63,14 +63,14 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   try {
     await together(db, [
       db.prepare(`INSERT INTO messages (account, id, thread, mailbox, uid, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, reply_to, people, subject, preview, at, unread, files, size, bulk, doubt, found, body, raw)
-        SELECT ?1, ?5, ?6, ?7, ?8, ?9, ?2, ?10, ?11, ?12, ?3, ?13, ?14, ?15, ?16, ?4, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1 WHERE NOT (?26 AND EXISTS (SELECT 1 FROM messages WHERE ${same})) ON CONFLICT DO NOTHING`)
+        SELECT ?1, ?5, ?6, ?7, ?8, ?9, ?2, ?10, ?11, ?12, ?3, ?13, ?14, ?15, ?16, ?4, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, 1 WHERE NOT (?26 AND EXISTS (SELECT 1 FROM messages WHERE ${same})) AND NOT EXISTS (SELECT 1 FROM threads WHERE account = ?1 AND id = ?6 AND box IN ('spam', 'bin')) ON CONFLICT DO NOTHING`)
         .bind(account, l.messageId, l.from.address, l.subject, id, thread, a.mailbox, a.uid, state, l.reply, l.refs.join(' ') || null, l.from.name, JSON.stringify(l.to), JSON.stringify(l.cc), l.replyTo, peopleIn([l.from], l.to, l.cc), l.preview, l.at, Number(unread), shownFiles, a.raw.length, Number(l.bulk), Number(l.proof.from === 'false'), time ? JSON.stringify([time]) : null, body, Number(l.ownId)),
       ...files.map((f) => db.prepare(`INSERT INTO files (account, id, message, name, mime, size, cid, pos, key, at) SELECT ?1, ?3, ?2, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE ${isIn}`).bind(account, id, f.id, f.name, f.mime, f.bytes.length, f.cid, f.pos, keyOf.file(account, f.id), now)),
       ...indexed(db, { account, id, thread, people: [l.from, ...l.to, ...l.cc], files: l.files.map((f) => f.name), subject: l.subject, text: wordsOf(l) }),
       // (something new brings its conversation back to the inbox, wherever it had been put. Something old, read in from a connected mailbox, doesn't)
-      db.prepare(`INSERT INTO threads (account, id, box, at) SELECT ?1, ?3, ?4, ?5 WHERE ${isIn} ON CONFLICT (account, id) DO UPDATE SET
+      db.prepare(`INSERT INTO threads (account, id, box, at, binned) SELECT ?1, ?3, ?4, ?5, ?7 WHERE ${isIn} ON CONFLICT (account, id) DO UPDATE SET
         later = CASE WHEN ?6 AND ?5 >= threads.at THEN NULL ELSE later END, woke = CASE WHEN ?6 AND ?5 >= threads.at THEN NULL ELSE woke END, box = CASE WHEN ?6 AND (box = 'sent' OR (box = 'archive' AND ?5 >= threads.at)) THEN 'inbox' ELSE box END`)
-        .bind(account, id, thread, state === 'sent' ? 'sent' : junk ? 'spam' : 'inbox', l.at, Number(state === 'received')),
+        .bind(account, id, thread, state === 'sent' ? 'sent' : junk ? 'spam' : 'inbox', l.at, Number(state === 'received'), junk ? now : null),
       ...rethread(db, account, thread),
     ]);
   } catch (e) {
@@ -79,7 +79,8 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
   }
   if (!(await db.prepare('SELECT 1 FROM messages WHERE account = ?1 AND id = ?2').bind(account, id).first())) {
     await binned(env, keys); const other = await db.prepare(`SELECT id, thread FROM messages WHERE (${same}) OR (account = ?1 AND mailbox = ?5 AND uid = ?6) LIMIT 1`).bind(account, l.messageId, l.from.address, l.subject, a.mailbox, a.uid).first<{ id: string; thread: string }>();
-    if (!other) throw new Error('not kept'); return { ...other, fresh: false, tell: null };
+    // (its conversation was binned while this was being read: it starts one of its own, or it would go with the rest)
+    if (!other) { if (thread !== id) return arrive(env, a); throw new Error('not kept'); } return { ...other, fresh: false, tell: null };
   }
   // (it's kept by now, so nothing after this may fail it)
   if (state === 'received' && !junk) try {

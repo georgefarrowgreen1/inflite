@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
 import { Button, Detail, Label, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { call, confirmThen, refresh, useRoute } from '../data.ts';
+import { call, confirmThen, load, refresh, useRoute } from '../data.ts';
 import { useTitle, type ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { Ender } from '../parts/ender.tsx';
@@ -20,7 +20,7 @@ const again = () => refresh((n, s) => n === 'access.list' || n === 'me.get' || s
 export default function Access(_: ScreenProps) {
   useTitle('What can get in'); const all = useRoute('access.list', {}), { now, zone } = useNow(), [open, set] = useState<Way | null>(null), [not, notMe] = useState(false), [few, less] = useState(true), doing = useDoing(), which = useWhich();
   const others = async () => { const r = await doing.run(() => confirmThen(() => call('signout.others'))); if (r.ok) { await again(); say(`${count(r.got.ended, 'device')} signed out`); } };
-  return <Detail title="What can get in" lead={<Text tone="mut" as="span">Everything that can reach your account. If you don’t know what something is, end it.</Text>}>
+  return <Detail title="What can get in" lead="Everything that can reach your account. If you don’t know what something is, end it.">
     <HelpAsked /><LiveOnly of={all} what="This list" lines={5}>{({ access, recent, held }) => <Stack><LettingIn of={held} />
       {groupsOf(access).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[which(w).replace(/\. $/, ''), w.detail !== 'Passkey' && w.detail, w.id !== 'gen1' && usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
       <Trouble of={doing.error} /><NeedsConnection>Ending something needs a connection.</NeedsConnection>
@@ -31,9 +31,9 @@ export default function Access(_: ScreenProps) {
 /** With a passkey, everything else goes. Without one no key does: this device might not be theirs. */
 function NotMe({ onClose }: { onClose: () => void }) {
   const doing = useDoing(), [r, set] = useState<AnswerOf<'access.notme'> | null>(null), [locked, shut] = useState(false), [elsewhere, seeElsewhere] = useState(false), stuck = doing.error?.field === 'passkey';
-  const go = (sure: boolean) => void doing.run(async () => { const session = await import('../session.ts'); if (sure) await session.confirm(); const did = await call('access.notme'); shut((!!did.trusted || !!did.recovery || !!did.passkey) && await session.lookForKey().catch(() => 'locked') === 'locked'); set(did); await again(); }), kept = r?.keys === 'kept';
+  const go = (sure: boolean) => void doing.run(async () => { const session = await load(() => import('../session.ts')); if (sure) await session.confirm(); const did = await call('access.notme'); shut((!!did.trusted || !!did.recovery || !!did.passkey) && await session.lookForKey().catch(() => 'locked') === 'locked'); set(did); await again(); }), kept = r?.keys === 'kept';
   // (said first, while whatever opens the account key can still get in)
-  useEffect(() => { void (async () => { const s = await import('../session.ts'); if (await s.lookForKey() !== 'locked') return; const other = await s.otherWays(); seeElsewhere(other.passkey === 'on' && !other.recovery && !other.trusted); })().catch(() => {}); }, []);
+  useEffect(() => { void (async () => { const s = await load.quietly(() => import('../session.ts')); if (await s.lookForKey() !== 'locked') return; const other = await s.otherWays(); seeElsewhere(other.passkey === 'on' && !other.recovery && !other.trusted); })().catch(() => {}); }, []);
   if (r) return <Sheet title={kept ? 'Everything else is signed out' : r.older === 'open' || r.trusted ? 'Nearly everything has ended' : 'Only this device can get in'} onClose={onClose} footer={kept ? <Button kind="go" disabled={!!doing.busy} onClick={() => go(true)}>Confirm with your passkey</Button> : locked && !r.recovery ? <Button kind="go" onClick={onClose}>Done</Button> : <Button kind="go" href="/settings/key">Replace your account key</Button>}>
     <Text live>{`${r.ended ? `${count(r.ended, 'thing')} ended.` : 'Nothing else was signed in.'} ${kept ? 'Passkeys, your recovery key and the people you trust are as they were. Confirm with your passkey to remove those as well.' : r.trusted ? `Your other passkeys and ways back in have gone too, apart from ${r.trusted}.` : r.recovery ? 'Your other passkeys and the people you trust have gone too.' : 'Your other passkeys, your recovery key and the people you trust have gone too.'}`}</Text>
     {r.recovery && <Text>{`Keep your written recovery key. It can’t let anyone in now, but ${locked ? 'it’s the only thing you have that opens' : 'it still opens'} your notes until you replace your account key.`}</Text>}

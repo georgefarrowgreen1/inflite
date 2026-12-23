@@ -13,10 +13,15 @@ test('the switch says who an area may move for, and says nobody unless it’s sp
   const on = { MOVES: 'diary:owner, files:ask,weather:all,money:everyone,photo' }; assert.deepEqual((['diary', 'files', 'weather', 'money', 'photo', 'mail'] as const).map((a) => allows(on, a)), ['owner', 'ask', 'all', null, null, null]);
   for (const MOVES of [undefined, '']) assert.equal(allows({ MOVES }, 'diary'), null); assert.equal(mayMove(on, 'diary', { role: 'member' }), false); assert.equal(mayMove(on, 'diary', { role: 'owner' }), true); assert.equal(mayMove(on, 'files', { role: 'member' }), true); assert.equal(mayMove(on, 'mail', { role: 'owner' }), false);
 });
+test('nothing moves on the live site, and on staging the diary does as soon as core can take the rules too', () => {
+  // (whoever fills rules.move puts diary:all on staging in the same commit, or the practice would have nothing to move)
+  const said = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as { vars: { MOVES: string }; env: { next: { vars: { MOVES: string } } } }, built = !/'rules\.move': notYet\b/.test(readFileSync(new URL('../../core/src/rules.ts', import.meta.url), 'utf8'));
+  assert.equal(said.vars.MOVES, ''); assert.equal(said.env.next.vars.MOVES, built ? 'diary:all' : '');
+});
 test('with nothing switched on, someone from the first generation is as they were: nothing moves, and nothing is asked of it', async () => {
   const w = await world(); w.actors.acc_ada = { ...w.ada, gen1: { id: 'g1', cookie: 'c' } }; await w.t.ok({ ...w.actors.acc_ada!, via: 'system' }, 'live.sync'); await w.pass(2 * DAY);
   assert.deepEqual(await rows(w, 'SELECT * FROM moves'), []); assert.equal((await w.state('gen1-notes')).state, 'on'); for (const n of ['move:diary', 'held', 'weather', 'carry']) assert.equal(clock(w).due(n), undefined, n);
-  const r = await w.t.call(w.ada, 'moves.list'); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message));
+  assert.deepEqual(await w.t.ok(w.ada, 'moves.list'), { moves: [] });
 });
 test('a timer this version knows nothing of is let go of, not rung for ever', async () => {
   const w = await world(); await w.cloud(); const t = clock(w); for (const n of ['tides', 'move:tides']) t.timer(n, w.now()); await t.plan(); await w.pass(HOUR); assert.deepEqual([t.due('tides'), t.due('move:tides')], [undefined, undefined]);
@@ -45,7 +50,7 @@ test('every notice has a kind by the time it’s sent, and the device isn’t to
   const w = await world(), said: Job[] = [], real = w.env.JOBS.sendBatch.bind(w.env.JOBS); w.env.JOBS.sendBatch = (async (all: { body: Job }[]) => { said.push(...all.map((m) => m.body)); return real(all as never); }) as never;
   await w.t.ok(sys(w), 'live.tell', { body: { touched: [], tell: [{ account: 'acc_ada', title: 'A', url: '/' }, { account: 'acc_ada', title: 'B', url: '/', kind: 'space', urgent: true }] } });
   assert.deepEqual(said.flatMap((j) => j.do === 'push' ? [[j.note.title, j.note.kind, j.note.urgent]] : []), [['A', 'account', undefined], ['B', 'space', true]]);
-  assert.equal(judge({ kind: 'mail' }, { zone: 'UTC', quiet: '22:00-07:00', off: ['mail'], ride: 'all', riding: null }, w.now()), 'go', 'nothing is held back until that’s built');
+  assert.equal(judge({ kind: 'mail' }, { zone: 'UTC', quiet: '22:00-07:00', off: ['mail'], ride: 'all', riding: null }, w.now()), 'drop', 'and what they’ve turned off isn’t sent');
 });
 test('a device goes by the same name to whoever turned it on as it does here', async () => {
   const w = await world(), { sub } = await browser(), { id } = await w.t.ok(w.ada, 'push.on', { body: sub }); assert.equal(id, await hashText(sub.endpoint)); assert.deepEqual(await rows(w, 'SELECT hash FROM devices'), [{ hash: id }]);
@@ -76,6 +81,6 @@ test('it goes after thirty days, and with the account it was for', async () => {
   for (const who of ['acc_ada', 'acc_tom']) { await w.env.DB.prepare("INSERT INTO lost (account, hash, name, at) VALUES (?1, 'h', 'Phone', 1)").bind(who).run(); await w.env.DB.prepare("INSERT INTO missed (account, at, note) VALUES (?1, 1, 'x')").bind(who).run(); }
   await w.t.ok(sys(w), 'live.remove'); assert.deepEqual(await rows(w, 'SELECT id FROM given_up'), []); for (const t of ['moves', 'lost', 'missed']) assert.deepEqual((await rows(w, `SELECT account FROM ${t}`)).map((r) => r.account), ['acc_tom'], t);
 });
-test('only one file sends to a device, and only jobs.ts and notices.ts may ask it to', () => {
-  const by = readdirSync(src).filter((f) => f.endsWith('.ts') && /import \{[^}]*\bnotify\b[^}]*\} from '\.\/push\.ts'/.test(readFileSync(new URL(f, src), 'utf8'))); assert.deepEqual(by.filter((f) => f !== 'jobs.ts' && f !== 'notices.ts'), []);
+test('only one file sends to a device, and only notices.ts may ask it to', () => {
+  const by = readdirSync(src).filter((f) => f.endsWith('.ts') && /import \{[^}]*\bnotify\b[^}]*\} from '\.\/push\.ts'/.test(readFileSync(new URL(f, src), 'utf8'))); assert.deepEqual(by, ['notices.ts']);
 });

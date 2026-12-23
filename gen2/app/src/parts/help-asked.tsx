@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Field, Stack, Text, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
-import { call, confirmThen, refresh, useRoute } from '../data.ts';
+import { call, confirmThen, load, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { useNow } from './now.ts';
 import { whenSaid } from './said.ts';
@@ -12,14 +12,14 @@ import { useAccounts } from './ways-back.tsx';
 /** "from 14:05", "from tomorrow at 14:05" */
 export const fromSaid = (at: string, zone: string, now: number) => `from ${whenSaid(at, zone, now).replace(/^at |^on /, '')}`;
 type Ask = AnswerOf<'recover.asks'>['asks'][number];
-const session = () => import('../session.ts');
+const session = () => load(() => import('../session.ts'));
 /** The name they gave, which may be the one they had until lately. */
 const nameOf = (a: Ask) => a.was ?? a.name;
 /** Nothing at all when nobody's asking. Asks again now and then, since someone may be on the phone waiting. */
 export function HelpAsked() {
   const { data } = useRoute('recover.asks', {}, { keep: false, every: 10e3 }), asks = data?.asks ?? [], [on, talking] = useState<string | null>(null), which = asks.flatMap((a) => a.requests.map((r) => r.id)).join();
   // (they may have begun, and looked at something else since)
-  useEffect(() => { let here = true; if (which) void session().then((s) => s.helpingNow(asks)).then((a) => { if (here) talking(a); }, () => {}); return () => { here = false; }; }, [which]);
+  useEffect(() => { let here = true; if (which) void load.quietly(() => import('../session.ts')).then((s) => s.helpingNow(asks)).then((a) => { if (here) talking(a); }, () => {}); return () => { here = false; }; }, [which]);
   return <>{asks.map((a) => <One key={a.account} of={a} alike={asks.some((x) => x !== a && sameName(nameOf(x)) === sameName(nameOf(a)))} on={on === a.account} onTalking={talking} />)}</>;
 }
 /** Two steps, in this order: they're on the phone, and only then do their two words show there, for them to read out. */

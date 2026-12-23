@@ -1,7 +1,7 @@
 // Keeps the parts apart: node tools/lint-walls.mjs
 // Calls go one way (web to the rest, live to core, mail and identity, some of them to the first generation, nothing to web), only the front door has an
 // address, no file lays a route of the zone's (tools/switch.mjs does), a part is used only by name, and staging never touches anything live.
-import { dirname, join } from 'node:path/posix'; import { files, jsonc, lineOf, report, uncommented } from './source.mjs';
+import { dirname, join } from 'node:path/posix'; import { code, files, jsonc, lineOf, report, uncommented } from './source.mjs';
 
 const all = ['@inflite/contract', '@inflite/server', '@inflite/server/service.ts'];
 /** What each part may import, besides its own files. A trailing `/` allows a package's own folders. */
@@ -48,6 +48,22 @@ export function lintImports(sources) {
       else if (what.startsWith('node:')) { if (!TESTING.test(name)) say(`${what} is Node's, and this runs in a Worker or a browser`); }
       else if (RUNTIME.test(what) && !OPEN.test(name)) say(`only src/index.ts may import ${what}, so that everything else runs in tests`);
       else if (!imports[part].some((a) => { const only = a.startsWith('type '), n = only ? a.slice(5) : a; return (!only || type) && (n.endsWith('/') ? what.startsWith(n) : what === n || (RUNTIME.test(what) && part.startsWith('services/') && what === 'cloudflare:workers')); })) say(imports[part].includes(`type ${what}`) ? `${part} may use ${what} for types only` : `${part} may not use ${what}`);
+    }
+  }
+  return found;
+}
+
+/** The app loads its parts one way, load() in app/src/data.ts: some browsers never ask twice for a file that didn't come, so a bare import() can leave a button dead. */
+const LOAD = /\bload(?:\.(?:quietly|later))?\(\s*\(\)\s*=>\s*$/, SCREEN = /[\w'-]+:\s*\(\)\s*=>\s*$/, OF_SCREEN = /^import\(\s*'\.\/screens\//;
+export function lintLoads(sources) {
+  const found = [];
+  for (const [name, text] of Object.entries(sources)) if (name.startsWith('app/src/') && !name.endsWith('.d.ts')) {
+    const only = code(text), told = uncommented(text);
+    for (const m of only.matchAll(/(\btypeof\s+)?(?<![\w$.])import\s*\(/g)) {
+      const at = m.index + (m[1]?.length ?? 0), before = only.slice(0, at), type = !!m[1] || /^import\s*\(\s*['"][^'"]*['"]\s*\)\s*\.\s*(?!then\b|catch\b|finally\b)[A-Z]/.test(told.slice(at));
+      // (the shell's list of screens is loaded by its fetchScreen)
+      if (type || LOAD.test(before) || (name === 'app/src/shell.tsx' && SCREEN.test(before) && OF_SCREEN.test(told.slice(at)))) continue;
+      found.push(`${name}:${lineOf(only, at)}: a bare import(). Some browsers never ask twice for a file that didn’t come, so what needs it would be dead until InFlite was opened again. Use load(() => import('./x.ts')) from app/src/data.ts (or load.ts, for a file that tests read without a browser) when someone’s waiting for it, load.quietly(() => import('./x.ts')) when what asked says so itself, or load.later(() => import('./x.ts')) when nobody’s asked for it yet`);
     }
   }
   return found;
@@ -110,5 +126,5 @@ export function lintRoutes(sources) {
 if (import.meta.main) {
   const sources = files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`)], /\.tsx?$/), given = {};
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
-  report('Walls', [...lintImports(sources), ...lintBindings(given), ...lintRoutes(files(['services', 'tools'], /^wrangler\.jsonc?$/))]);
+  report('Walls', [...lintImports(sources), ...lintLoads(sources), ...lintBindings(given), ...lintRoutes(files(['services', 'tools'], /^wrangler\.jsonc?$/))]);
 }

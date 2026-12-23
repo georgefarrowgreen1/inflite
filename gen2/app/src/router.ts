@@ -10,6 +10,7 @@ import { createContext } from 'preact';
 import { signal } from '@preact/signals';
 import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
+import { load } from './load.ts';
 
 export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
@@ -54,7 +55,7 @@ const NAMED = /^\/(?!join|undo)(\w*|chats\/in|mail\/standalone)\/?(\?[^#]*)?#(?!
 /** Whether an address may be one of the first generation's: named like one, or nothing of ours. Where each of those is now is a table (old.ts), fetched only then. */
 export const isOld = (url: string) => NAMED.test(url) || !MOVED[plain(url.split(/[?#]/)[0]!)] && look(url).list.screen === 'not-found';
 /** What it is now. When that can't be found out, it's the place it was in. */
-const nowAt = (url: string, wanted?: () => boolean) => import('./old.ts').then((m) => m.nowAt(url, wanted)).catch(() => /^\/\w*/.exec(url)![0]);
+const nowAt = (url: string, wanted?: () => boolean) => load.quietly(() => import('./old.ts')).then((m) => m.nowAt(url, wanted)).catch(() => /^\/\w*/.exec(url)![0]);
 // (two slashes at the front would be another site)
 const one = (path: string) => path.replace(/^\/+/, '/'); export const plain = (path: string) => one(path).replace(/(.)\/+$/, '$1');
 // (auth and account are the first generation's pages, at the address the two share)

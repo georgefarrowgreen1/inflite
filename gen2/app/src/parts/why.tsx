@@ -1,18 +1,18 @@
 // Why something is where it is, and everything that's happened to it, each with the way back.
 import { useState } from 'preact/hooks';
-import { Button, Label, Row, Rows, Why } from '@inflite/ui';
+import { Button, Changed, Label, Row, Rows } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { putBack } from './acts.tsx';
 import type { Entry } from './kinds.ts';
 import { useNow } from './now.ts';
-import { becauseSaid, entrySaid, worthSaying } from './said.ts';
+import { changedSaid, entrySaid, stillNews } from './said.ts';
 import { useWhyNot } from './where.tsx';
 
-/** The card on an item that a rule, Ask, another person or a connection put where it is. Nothing when it was you. */
+/** The line on an item that a rule, Ask, another person or a connection put where it is, for a week: after that it's only in its History. Nothing when it was you. */
 export function Because({ item, onUndone }: { item: Pick<Item, 'because' | 'space' | 'readonly'>; onUndone?: () => void }) {
-  const { zone, now } = useNow(), b = item.because, fixed = useWhyNot(b?.by === 'rule' ? { space: item.space } : item), [busy, set] = useState(false); if (!worthSaying(b)) return null;
+  const { zone, now } = useNow(), b = item.because, fixed = useWhyNot(b?.by === 'rule' ? { space: item.space } : item), [busy, set] = useState(false); if (!stillNews(b, now)) return null;
   const undo = async () => { if (busy) return; set(true); if (await putBack(b.journal!)) onUndone?.(); set(false); };
-  return <Why title={b.title} onUndo={b.undo && b.journal && !fixed ? () => { void undo(); } : undefined}>{becauseSaid(b, zone, now)}</Why>;
+  return <Changed onUndo={b.undo && b.journal && !fixed ? () => { void undo(); } : undefined}>{changedSaid(b, zone, now)}</Changed>;
 }
 /** Every change, newest first: who, when and why, with Undo where there's a way back. `few` shows that many to begin with. */
 export function History({ entries, label = 'History', few = 4, onUndone }: { entries: Entry[]; label?: string | null; few?: number; onUndone?: () => void }) {

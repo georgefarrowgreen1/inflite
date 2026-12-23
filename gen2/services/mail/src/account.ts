@@ -69,5 +69,5 @@ export async function removed(env: Env, account: string): Promise<void> {
   await db.batch([...(address ? [db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(await nameHash(plainOf(address.split('@')[0]!)), Date.now())] : []), db.prepare('DELETE FROM addresses WHERE account = ?1').bind(account), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
-  await db.batch([...orphans(db, account), ...['threads', 'files', 'unwanted', 'told', 'accounts', 'once'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
+  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
 }

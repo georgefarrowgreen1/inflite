@@ -20,7 +20,7 @@
 //   again()           has another go, after `away` or `none`
 import { useEffect, useState } from 'preact/hooks';
 import { effect, signal, type Signal } from '@preact/signals';
-import { CallFailed, call, kept, me, online, refresh } from './data.ts';
+import { CallFailed, call, kept, load, me, online, refresh, writing } from './data.ts';
 import type { Air, ChatView, Friend, Group, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow } from './parts/talk.ts';
 
 export const standing = signal<Standing>('opening');
@@ -100,7 +100,7 @@ async function start(anew = false): Promise<void> {
     if (had && was?.priv && was.me?.id === had.id) return await begin(still);
     // (an account that isn't connected to the first generation has no chats: it's only asked again when someone presses for it)
     const found = anew || who.has.gen1 ? await whose() : 'none'; if (!still()) return; if (typeof found === 'string') return settle(found);
-    const session = await import('./session.ts'), key = await session.lookForKey(); if (!still()) return;
+    const session = await load.quietly(() => import('./session.ts')), key = await session.lookForKey(); if (!still()) return;
     if (key !== 'open') { settle(key === 'none' ? 'unset' : 'locked'); const off = session.keyState.subscribe((k) => { if (!still()) queueMicrotask(() => off()); else if (k === 'open') { queueMicrotask(() => off()); void start(true); } }); return; }
     const { chat, chatJwk: { kty, crv, x, y } } = await session.account(), theirs = point(found.me.pub); if (!still()) return; if (theirs.x !== x || theirs.y !== y) return settle('other');
     // (the front door puts the real sign-in on every request and drops this one, which says only that there is one)
@@ -115,10 +115,10 @@ async function begin(still: () => boolean) {
 }
 function settle(s: Standing) { core?.end(); core = null; live.value = false; standing.value = s; clearTimeout(later); if (s === 'away') later = setTimeout(() => { void start(); }, Math.min(300, 20 * 2 ** tries++) * 1000); }
 const seen = () => document.visibilityState === 'visible';
-/** Has another go. */
-export const again = () => start(true);
+/** Has another go, for someone who's pressed for it. (What opens the key may be what didn't come.) */
+export const again = (): Promise<void> => { const go = () => start(true); return load(() => import('./session.ts')).then(go, go); };
 /** Older conversations, opened with the password they were locked with. */
-export async function bring(password: string): Promise<void> { await (await import('./session.ts')).bringChat(password); await start(true); }
+export async function bring(password: string): Promise<void> { await (await load(() => import('./session.ts'))).bringChat(password); await start(true); }
 
 effect(() => { const who = me.value; if (who) void start(); else { stop(); forget(); standing.value = 'opening'; } });
 document.addEventListener('visibilitychange', () => { if (core && live.peek()) void core.ask('start', [{ visible: seen(), locked: false, screen: true }]).catch(() => {}); else if (seen() && (standing.peek() === 'away' || standing.peek() === 'none')) void start(); });
@@ -149,13 +149,13 @@ export function useMedia(ref: string | undefined, type?: string): string | null 
   useEffect(() => { if (!ref) return; let made = '', on = true; void ask<Blob | null>('photo', ref).then((b) => { if (on) set(b ? made = URL.createObjectURL(type ? new Blob([b], { type }) : b) : null); }, () => { if (on) set(null); }); return () => { on = false; if (made) URL.revokeObjectURL(made); }; }, [ref, type]);
   return url;
 }
-/** Sends now, never by pigeon: what's typed here is instant, as it is everywhere in InFlite 2. */
-export const sendText = (id: string, text: string, replyTo?: string) => ask<{ id: string }>('sendText', id, text, { way: 'instant', ...(replyTo ? { replyTo } : {}) });
+/** Sends now, never by pigeon: what's typed here is instant, as it is everywhere in InFlite 2. (Until it's gone, or waits in the client's own list, the page doesn't go, whatever screen is open by then.) */
+export const sendText = (id: string, text: string, replyTo?: string) => writing(ask<{ id: string }>('sendText', id, text, { way: 'instant', ...(replyTo ? { replyTo } : {}) }));
 const instant = new Set<string>();
 export async function sendMedia(id: string, kind: 'chat' | 'group', blob: Blob, as: 'photo' | 'voice' | 'file'): Promise<void> {
   // (a photo or a recording goes the way the chat's set to, and can't say otherwise: so someone whose chats start by pigeon has this one set to instant first)
   if (mine.peek()?.pigeons && !instant.has(id)) { await ask('meta', 'way', { [kind === 'group' ? 'group' : 'with']: id, way: 'instant' }); await caughtUp(); instant.add(id); }
-  await ask('sendBlob', id, blob, as);
+  await writing(ask('sendBlob', id, blob, as));
 }
 /** A photo as it's sent: no bigger than it needs to be, and with nothing in it about where it was taken. */
 export async function shrunk(file: Blob, most = 1600): Promise<Blob> {

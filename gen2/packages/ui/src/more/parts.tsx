@@ -1,8 +1,8 @@
 // What the app's shared parts (app/src/parts) needed.
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useId, useRef } from 'preact/hooks';
 import { Button } from '../base.tsx';
-import type { GlyphName } from '../glyphs.tsx';
+import { Glyph, type GlyphName } from '../glyphs.tsx';
 
 /** Chooses files from this device. The same one can be chosen twice running. */
 export function FileButton({ children, onPick, accept, multiple, kind, glyph = 'attach', disabled, wide }: { children: ComponentChildren; onPick: (files: File[]) => void; accept?: string; multiple?: boolean; kind?: 'go' | 'plain'; glyph?: GlyphName; disabled?: boolean; wide?: boolean }) {
@@ -12,6 +12,24 @@ export function FileButton({ children, onPick, accept, multiple, kind, glyph = '
 }
 /** How much of something is done, 0 to 1. Without `value`, it's going and no one knows how far. */
 export const Progress = ({ label, value, said }: { label: string; value?: number; /** how much that is, at the other end of its line */ said?: string }) => <div class="i-progress">{said ? <p><b>{label}</b><span>{said}</span></p> : <span>{label}</span>}<progress aria-label={label} aria-valuetext={said} max={1} value={value} /></div>;
-/** Something that opens and shuts under its own button, with what's inside kept as it was. */
+/** Something that opens and shuts under its own name, with an arrow that turns. (A plus only ever adds.) */
 export const Fold = ({ label, open, onToggle, children }: { label: string; open: boolean; onToggle: (open: boolean) => void; children?: ComponentChildren }) =>
-  <div class="i-fold"><Button kind="plain" glyph={open ? 'close' : 'plus'} expanded={open} onClick={() => onToggle(!open)}>{label}</Button>{open && <div class="i-fold-in">{children}</div>}</div>;
+  <div class="i-fold"><button type="button" class="i-fold-b" aria-expanded={open} onClick={() => onToggle(!open)}><Glyph name="down" />{label}</button>{open && <div class="i-fold-in">{children}</div>}</div>;
+
+/** One step or to-do. `state` is how it stands when that isn't theirs to say, and `tick` when it is; with neither, it's only somewhere to go. */
+export interface Step { id: string; title: string; detail?: string; href?: string; onOpen?: () => void; /** it's the one that's open */ on?: boolean; state?: keyof typeof STANDS; tick?: { on: boolean; onChange: (on: boolean) => void }; end?: ComponentChildren }
+const STANDS = { done: ['check', 'Done'], now: ['record', 'Now'], waiting: ['clock', 'Waiting'], stuck: ['alert', 'Needs you'] } as const satisfies Record<string, readonly [GlyphName, string]>;
+/** A short set of steps or to-dos, in one card: seven at most, which whoever gives them sees to. `left` says how many there are to do when some of them
+ *  aren't here, and `action` is at the foot: "Not now", "4 more". Nothing at all with nothing in it. */
+export function Checklist({ title, detail, items, left, action }: { title: string; detail?: string; items: Step[]; left?: number; action?: ComponentChildren }) {
+  const id = useId(), n = left ?? items.filter((i) => i.state !== 'done' && !i.tick?.on).length; if (!items.length) return null;
+  return <section class="i-card i-checks"><h2 id={id} aria-label={`${title}, ${n ? `${n} thing${n === 1 ? '' : 's'}` : 'nothing'} left`}>{title}</h2>{detail && <p>{detail}</p>}
+    <ul role="list" aria-labelledby={id}>{items.map((i) => <StepLine key={i.id} of={i} />)}</ul>{action && <div class="i-acts">{action}</div>}</section>;
+}
+/* (with nothing to open, a line's ticked wherever it's pressed) */
+function StepLine({ of: { title, detail, href, onOpen, on, state, tick, end } }: { of: Step }) {
+  const id = useId(), opens = !!(href || onOpen), Whole = tick && !opens ? 'label' : 'div', is = state && STANDS[state];
+  return <li data-on={on || undefined} data-done={tick?.on || state === 'done' || undefined}><Whole class="i-checks-in">{tick && <input type="checkbox" class="i-check" aria-label={title} aria-describedby={detail ? id : undefined} checked={tick.on} onChange={(e) => tick.onChange(e.currentTarget.checked)} />}
+    <span class="i-checks-b">{href ? <a class="i-open" href={href} onClick={onOpen}>{title}</a> : onOpen ? <button type="button" class="i-open" onClick={onOpen}>{title}</button> : <b>{title}</b>}{detail && <small id={id}>{detail}</small>}</span>
+    {is && <span class="i-checks-is" data-state={state}><Glyph name={is[0]} />{is[1]}</span>}</Whole>{end && <div class="i-checks-end">{end}</div>}</li>;
+}

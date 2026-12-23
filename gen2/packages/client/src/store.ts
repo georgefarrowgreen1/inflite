@@ -16,6 +16,7 @@ type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
 export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' };
 export interface StoreDeps {
   db: Db; call: Call; /** a sealed note's words, locked again with the account key in use, for this id */ reseal?(sealed: string, from: string, to: string): Promise<string>;
+  /** loads a part of this that isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
   lock<T>(name: string, go: () => Promise<T>): Promise<T>;
   tabs: { post(m: TabNote): void; hear(f: (m: TabNote) => void): void };
   say(text: string, undo?: () => void): void;
@@ -69,7 +70,7 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- answers ---- */
-  const q = queue({ db: d.db, call: d.call, now, account, lock: d.lock, reachable, later, held, seen, settled, reseal: d.reseal, tell: (m) => d.tabs.post(m), say: d.say, signedOut: () => { void check(); } });
+  const q = queue({ db: d.db, call: d.call, now, account, lock: d.lock, reachable, later, held, seen, settled, reseal: d.reseal, part: d.part, tell: (m) => d.tabs.post(m), say: d.say, signedOut: () => { void check(); } });
   function entry(name: RouteName, ask: Ask<RouteName>, o: RouteOptions): Entry {
     const key = keyOf(name, ask), had = entries.get(key); if (had) { had.used = now(); return had; }
     if (entries.size > MOST) for (const [k, e] of [...entries].sort(([, a], [, b]) => a.used - b.used).slice(0, 50)) if (!e.users) entries.delete(k);

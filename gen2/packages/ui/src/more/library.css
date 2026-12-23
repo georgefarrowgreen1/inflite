@@ -79,3 +79,7 @@ body:has(.i-library-bar) .i-toast { bottom: calc(92px + clamp(5rem, (380px - 100
   .i-library-tool[aria-pressed="true"], .i-library-tool[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .i-library-tick:has(textarea:focus-visible) { outline: 2px solid Highlight; }
 }
+
+/* the facts of an open thing: a name that opens something is glanced at, so it's in a column like the rest, unless it's long */
+.i-dl > :not([data-long]):has(> dd > .i-day-links) { grid-column: auto; }
+.i-dl > :not([data-long]) > dd:has(> .i-day-links) { font-weight: var(--bold); }

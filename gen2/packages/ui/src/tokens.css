@@ -30,13 +30,17 @@
   --bad-tint: light-dark(#fbe9e7, #4a1f22);
   --good: light-dark(#1f7a3a, #8fdc9f);
   --warn: light-dark(#8a5a00, #f3c969);
+  /* how hard: training zones, the shape of a session, a climb on a map. Harder stands out more in either theme. The first two are quiet, so a
+     level always has its number or its name beside it. Five grades take 1, 2, 3, 5 and 7 */
+  --effort-1: light-dark(#eb9b8c, #77463f); --effort-2: light-dark(#e87a67, #9f4a41); --effort-3: light-dark(#de5a46, #c54e43); --effort-4: light-dark(#cc3f2c, #e25c50);
+  --effort-5: light-dark(#ad301f, #ec7c6f); --effort-6: light-dark(#8d2618, #f19f94); --effort-7: light-dark(#6b1f15, #f6beb6);
   --scrim: #0a0c1899;
   --shade: 0 8px 24px -12px #00000055;
   --lift: 0 24px 60px -24px #00000080;
 
-  /* people and apps: white text and glyphs pass 3:1 on every one at 14px bold or larger */
-  --hue-navy: #2e3a70; --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
-  --hue-violet: #5a4fe0; --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
+  /* people and apps: white passes 4.5:1 on every one, and each stands out from a card 3:1 or better, in both themes (test/look-tokens.test.ts) */
+  --hue-navy: light-dark(#2e3a70, #5f6fc1); --hue-red: #d1453a; --hue-blue: #2b69de; --hue-teal: #0f827e;
+  --hue-violet: light-dark(#5a4fe0, #6b61ec); --hue-amber: #9d6700; --hue-slate: #6b7180; --hue-green: #177f47;
   --app-weather: linear-gradient(#5aa9ff, #2b69de);
   --app-fitness: linear-gradient(#ff8f62, #ef5236);
   --app-money: linear-gradient(#4bd487, #199a55);

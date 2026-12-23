@@ -6,7 +6,7 @@ import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
 import { AddButton } from '../parts/add.tsx';
 import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days.tsx';
-import { ahead, nextOf, over } from '../parts/days.ts';
+import { ahead, isToDo, nextOf, over } from '../parts/days.ts';
 import { ItemRows } from '../parts/item.tsx';
 import { hrefOf, type Space as Shared } from '../parts/kinds.ts';
 import { Members, whoIsIn } from '../parts/members.tsx';
@@ -43,8 +43,8 @@ function useNext(space: string, day: string): { href: string | null | undefined;
 function Soon({ of: s, href, may }: { of: Shared; href: string; may: boolean }) {
   const { today, now } = useNow(), [week, next] = ahead(today, 0), a = useDays(week!, s.id), b = useDays(next!, s.id);
   return <div><Label end={<Button kind="plain" href={href}>Open the calendar</Button>}>Coming up</Label><Ready of={a} what="Its calendar">{(d) => {
-    let left = 5; const days = [...d.days, ...b.data?.days ?? []].filter((x) => x.date >= today).flatMap((x) => { const moments = x.moments.filter((m) => !over(m, now)).slice(0, left); left -= moments.length; return moments.length ? [{ ...x, moments }] : []; });
-    return days.length ? <>{days.map((x) => <div key={x.date}><DayNote>{dayName(x.date, today)}</DayNote><Moments of={x} plain within={s.name} /></div>)}</> : <Text tone="mut">{may ? 'Nothing in the next two weeks. Add something with the button at the top, and everyone here will see it.' : 'Nothing in the next two weeks.'}</Text>; }}</Ready></div>;
+    let left = 5; const days = [...d.days, ...b.data?.days ?? []].filter((x) => x.date >= today).flatMap((x) => { const moments = x.moments.filter((m) => !over(m, now)).slice(0, left); left -= moments.length; return moments.length ? [{ ...x, moments }] : []; }), soon = nextOf(days, today, today, now, (m) => !isToDo(m))?.id;
+    return days.length ? <>{days.map((x) => <div key={x.date}><DayNote>{dayName(x.date, today)}</DayNote><Moments of={x} plain within={s.name} next={soon} /></div>)}</> : <Text tone="mut">{may ? 'Nothing in the next two weeks. Add something with the button at the top, and everyone here will see it.' : 'Nothing in the next two weeks.'}</Text>; }}</Ready></div>;
 }
 /** Its notes, lists, trips and files. A few to begin with; all of them, by kind, in its own section. */
 function Kept({ of: s, may, href }: { of: Shared; may: boolean; href?: string }) {

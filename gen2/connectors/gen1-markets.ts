@@ -30,8 +30,10 @@ export default connector({
     const d = await differing(had, items); return { items: d.items, gone: d.gone.filter((r) => !kept[r]), cursor: JSON.stringify({ marks: { ...d.marks, ...kept } }) };
   },
   async push({ change: c, api }) {
-    const i = c.item as Money, ref = i.ref ?? ''; if (i.type !== 'money' || !['holding', 'account'].includes(i.data.kind)) throw new Refused('cannot', 'That’s kept in InFlite only.');
-    return i.data.kind === 'holding' ? { ref: await holding(api, c, i, ref.replace(/^holding:/, '')) } : { ref: await cash(api, c, i, ref.replace(/^cash:/, '')) };
+    const i = c.item as Money, ref = i.ref ?? '';
+    // (one that's been emptied since it was removed says nothing of what it was, but its ref does)
+    const kind = c.did === 'removed' && ref ? ref.startsWith('holding:') ? 'holding' : 'account' : i.data.kind; if (i.type !== 'money' || !['holding', 'account'].includes(kind)) throw new Refused('cannot', 'That’s kept in InFlite only.');
+    return kind === 'holding' ? { ref: await holding(api, c, i, ref.replace(/^holding:/, '')) } : { ref: await cash(api, c, i, ref.replace(/^cash:/, '')) };
   },
 });
 

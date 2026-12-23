@@ -4,6 +4,7 @@ import type { Handlers } from '@inflite/server'; import { tester } from '@inflit
 import type { Env } from '../src/env.ts';
 import { agree, airOf, sayHours, seaOf, shape, weatherViews } from '../src/views/weather.ts';
 import { addDays, dayAt, startOf } from '../src/views/when.ts';
+import { alert, box, feeds, flood } from './feeds.ts';
 import { ada, add, envWith, gen1, maya, meteo, online } from './scene.ts';
 const ZONE = 'Europe/London', core = (env: Env) => tester('core', weatherViews as unknown as Handlers<'core', Env>, env), today = () => dayAt(ZONE, Date.now()), HOUR = 36e5, iso = (t: number) => new Date(t).toISOString();
 const sky = () => ({ ...meteo(ZONE, addDays(today(), -1), 17), minutely_15: { time: Array.from({ length: 20 }, (_, i) => Math.floor(Date.now() / 9e5) * 900 + i * 900), precipitation: Array.from({ length: 20 }, (_, i) => i === 3 ? .4 : 0), weather_code: Array.from({ length: 20 }, () => 61) } });
@@ -27,13 +28,13 @@ test('the sentences in the units someone reads, and the numbers always metric', 
   const h = shape(meteo(ZONE, '2026-12-17', 2, { gust: 72, temp: () => 10 }), Date.parse('2026-12-17T08:10:00Z')).hours.slice(8, 20); assert.equal(sayHours(h, true, { temp: 'f', speed: 'mph' }), 'Dry all day. High 50°. Gusts of 45 mph.'); assert.equal(sayHours(h, true), 'Dry all day. High 10°. Gusts of 72 km/h.');
 });
 test('weather.get gives what’s beside the forecast, one day’s hours when it’s asked, and names what’s missing', async () => {
-  const env = envWith({ GEN1: gen1({ '/api/weather/warnings': { warnings: [
-    { event: 'Yellow wind warning', level: 2, onset: iso(Date.now()), expires: iso(Date.now() + HOUR), text: 'Gusts of 60 mph', instruction: 'Tie things down', issuer: 'Met Office', area: 'South East', url: 'https://weather.example/w' },
-    { event: 'Flooding is expected', level: 3, onset: '2020-01-01T00:00:00Z', expires: null, open: true, text: 'Act now', url: 'javascript:alert(1)' }], missing: ['floods'] } }) }), c = core(env); let marine = 400;
-  await online((u) => u.hostname.startsWith('air-') ? air(18) : u.hostname.startsWith('marine-') ? new Response('{}', { status: marine }) : u.searchParams.has('models') ? said([[[10, 0], [10, 0], [10, 0], [10, 0]]]) : sky(), async (asked) => {
+  const t = Date.now(), wind = alert('w', t, { expires: t + HOUR, description: 'Gusts of 60 mph', instruction: 'Tie things down', area: 'South East', web: 'http://weather.example/w', polygon: box(50.7, -.3, 51, .3) });
+  // (two floods: where one of them is can't be read)
+  const official = feeds(t, { uk: { warnings: [wind] }, floods: { items: [flood('HERE', 2, t, { message: 'Act now', description: 'The Ouse' }), flood('SOMEWHERE', 1, t)] }, outline: (id) => id === 'HERE' ? { type: 'Polygon', coordinates: [[[0, 50.8], [.1, 50.8], [.1, 50.9], [0, 50.9], [0, 50.8]]] } : undefined }), env = envWith(), c = core(env); let marine = 400;
+  await online((u) => u.hostname.startsWith('air-') ? air(18) : u.hostname.startsWith('marine-') ? new Response('{}', { status: marine }) : u.searchParams.has('models') ? said([[[10, 0], [10, 0], [10, 0], [10, 0]]]) : official(u) ?? (u.hostname === 'api.open-meteo.com' ? sky() : undefined), async (asked) => {
     const a = await c.ok(ada, 'weather.get'); assert.equal(a.days[0]!.sure!.level, 'high'); assert.equal(a.air!.index, 18); assert.equal(a.sea, null); assert.deepEqual(a.missing, [], 'a 400 is only “no sea here”'); assert.equal(a.hours[0]!.dir, 220);
     assert.ok(a.soon.length >= 15); assert.deepEqual(a.soon.filter((x) => x.mm > 0).map((x) => x.mm), [.4]); assert.equal(Date.parse(a.soon.find((x) => x.mm > 0)!.at), Math.floor(Date.now() / 9e5) * 9e5 + 2 * 9e5, 'the rain is in the quarter it falls in');
-    assert.deepEqual([a.checked, a.covered], [false, true]); assert.deepEqual(a.warnings.map((w) => [w.title, w.level, w.issuer, w.advice, w.url, !!w.to]), [['Wind warning', 'yellow', 'Met Office', 'Tie things down', 'https://weather.example/w', true], ['Flooding is expected', 'amber', undefined, undefined, undefined, false]]);
+    assert.deepEqual([a.checked, a.covered], [false, true]); assert.deepEqual(a.warnings.map((w) => [w.title, w.level, w.issuer, w.advice, w.url, !!w.to]), [['Flood warning', 'amber', 'Environment Agency', undefined, 'https://check-for-flooding.service.gov.uk/target-area/HERE', false], ['Wind warning', 'yellow', 'Met Office', 'Tie things down', undefined, true]]); assert.deepEqual(a.warnings.map((w) => [w.id, w.text, w.area]), [['ea-HERE-2', 'Act now', 'The Ouse'], ['w', 'Gusts of 60 mph', 'South East']]);
     assert.ok(asked.every((u) => !/Lewes|Ada|acc_/.test(u))); const day = addDays(today(), 9), b = await c.ok(ada, 'weather.get', { query: { day } }); assert.equal(b.hours.length, 24); assert.ok(b.hours.every((h) => dayAt(ZONE, Date.parse(h.at)) === day)); assert.deepEqual((await c.ok(ada, 'weather.get', { query: { day: addDays(today(), 40) } })).hours, []);
   });
   marine = 503; await online((u) => u.hostname === 'api.open-meteo.com' && !u.searchParams.has('models') ? sky() : undefined, async () => { const a = await core(envWith()).ok(ada, 'weather.get'); assert.deepEqual(a.missing, ['models', 'air', 'sea']); assert.equal(a.days[0]!.sure, undefined); assert.ok(a.hours.length); });

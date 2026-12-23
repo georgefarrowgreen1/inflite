@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, DropArea, Editor, Field, FileButton, Line, Progress, Row, Rows, Select, Stack, Switch, Text, Tokens, WriteFoot, type TokenOption, type Writer } from '@inflite/ui';
 import { failed, items, newId, online } from '../../data.ts';
+import { useInHand } from '../../parts/in-hand.ts';
 import { useLinkSheet } from '../../parts/link-to.tsx';
 import { check, isAddress, once, people, plain, room, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
 import { attach, binDraft, flush, keepDraft, post, send } from '../../parts/post.ts';
 import { count, sizeName } from '../../parts/words.ts';
-import { BinSheet } from './list.tsx';
+import { DeleteSheet } from './list.tsx';
 import { useOwn } from './shared.tsx';
 
 /** Everyone on this device with an email address, to be picked as they're typed. */
@@ -24,9 +25,11 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   /* kept as it's typed, and once more on leaving */
   const keep = () => { if (over.current || now.current === begun.current) return; begun.current = now.current; if (untouched(now.current) && !now.current.to.length && !now.current.subject.trim()) return; void keepDraft(now.current).then(() => flush()); };
   useEffect(() => { if (d === begun.current) return; const t = setTimeout(keep, 1200); return () => clearTimeout(t); }, [d]);
-  useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); return () => { document.removeEventListener('visibilitychange', away); keep(); }; }, []);
+  useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); addEventListener('beforeunload', keep); return () => { document.removeEventListener('visibilitychange', away); removeEventListener('beforeunload', keep); keep(); }; }, []);
   useEffect(() => { if (answering || start.to.length) writer.current?.focus(); }, []);
   const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept on this device until you’re online' : 'Saved in Drafts';
+
+  useInHand(going.some((g) => !g.error));
 
   /* people */
   const add = (k: Kind, s: string) => { set({ [k]: once([...now.current[k], ...people(s)]) }); setTyped((t) => ({ ...t, [k]: '' })); setWrong((w) => ({ ...w, to: undefined })); };
@@ -52,14 +55,14 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
     {error && <Banner tone="bad">{error}</Banner>}
     {from.length > 1 && <Select label="From" value={main} options={from} onChange={(v) => set({ from: v })} />}
     {field('to')}{copies && <>{field('cc')}{field('bcc')}</>}
-    {!(inline && answering) && <Field label="Subject" value={d.subject} onInput={(subject) => set({ subject })} maxLength={500} autoComplete="off" onEnter={() => writer.current?.focus()} />}
+    {!(inline && answering) && <Field label="Subject" data-kept value={d.subject} onInput={(subject) => set({ subject })} maxLength={500} autoComplete="off" onEnter={() => writer.current?.focus()} />}
     <Editor label="Message" html={start.html || (start.text ? asParagraphs(start.text) : '')} writer={writer} onLink={links.ask} onInput={(html, text) => set({ html, text })} onFiles={files} onSend={() => { void go(); }} />
     {d.reply && (d.quote === 'forward' ? <Text size={2} tone="mut">The message you’re forwarding goes underneath.</Text> : <Line gap={3}><Switch label="Put their message underneath" on={d.quote !== 'none'} onChange={(on) => set({ quote: on ? 'reply' : 'none' })} /><Text size={2} tone="mut" as="span">Put their message underneath</Text></Line>)}
     {(d.files.length > 0 || going.length > 0) && <Rows>{d.files.map((f) => <Row key={f.id} wrap title={plain(f.name)} detail={sizeName(f.size)} end={<Button label={`Take out ${plain(f.name)}`} onClick={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>Take out</Button>} />)}
       {going.map((g) => <Row key={g.key} wrap title={plain(g.name)} detail={g.error ?? <Progress label={g.done >= 1 ? 'Nearly there' : `${Math.round(g.done * 100)}% of ${sizeName(g.file.size)}`} value={g.done} />} end={<>{g.error && <Button onClick={() => { const again = { ...g, error: undefined, done: 0, stop: new AbortController() }; setGoing((x) => x.map((y) => y.key === g.key ? again : y)); put(again); }}>Try again</Button>}<Button label={`Stop adding ${plain(g.name)}`} onClick={() => { g.stop.abort(); setGoing((x) => x.filter((y) => y.key !== g.key)); }}>{g.error ? 'Leave out' : 'Stop'}</Button></>} />)}</Rows>}
     {wrong.files ? <Banner tone="bad">{wrong.files}</Banner> : total > 0 && <Text size={2} tone="mut">{`${count(d.files.length + going.length, 'file')}, ${sizeName(total)} of 18 MB`}</Text>}
-    <WriteFoot note={note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button kind="plain" glyph="bin" onClick={bin}>Bin</Button></WriteFoot>
-    {binning && <BinSheet n={1} onClose={() => setBinning(false)} onBin={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id); onClose(); }} />}{links.sheet}</Stack></DropArea>;
+    <WriteFoot note={note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button kind="plain" glyph="bin" onClick={bin}>Delete</Button></WriteFoot>
+    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id); onClose(); }} />}{links.sheet}</Stack></DropArea>;
   return inline ? <Stack gap={3}><Text size={4} strong as="h3">{title}</Text>{body}</Stack> : <Detail title={title}>{body}</Detail>;
 }
 const asParagraphs = (text: string) => text.split('\n').map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!) || '<br>'}</p>`).join('');

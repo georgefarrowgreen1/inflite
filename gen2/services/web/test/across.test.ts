@@ -8,12 +8,29 @@ const connection = (o: object) => ({ ...(answerOf('connections.set') as { connec
 const maya = (account: string) => testActor({ account, name: 'Maya' });
 const quiet = async (f: () => Promise<void>) => { const old = console.error; console.error = () => {}; try { await f(); } finally { console.error = old; } };
 
-test('deleting an account: everywhere else first, the account last, then its streams', async () => {
-  const s = stage(); assert.equal((await go(s, 'me.delete')).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'core.remove', 'me.delete', 'live.end']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
+/** Deleting it, as the page asks: now, or in a fortnight. */
+const SURE = 'delete my account', leaves = '2027-01-05T10:00:00Z', goes = (s: Stage, more: object = {}) => go(s, 'me.delete', { sure: SURE, ...more });
+const letters = (s: Stage) => s.asked.filter((a) => a.name === 'mail.notice').map((a) => a.call.body as unknown as { to: string; kind: string; values: object });
+test('deleting an account now: everywhere else first, the account last, then its streams', async () => {
+  const s = stage(); assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'core.remove', 'me.delete', 'live.end']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
 });
 test('if one part can’t be deleted, the person is still here to try again', () => quiet(async () => {
-  const s = stage(); s.answers['mail.remove'] = no('busy'); assert.equal(await codeOf(await go(s, 'me.delete')), 'busy'); await s.settle(); assert.ok(!s.names().includes('me.delete')); assert.ok(!s.names().includes('core.remove'));
+  const s = stage(); s.answers['mail.remove'] = no('busy'); assert.equal(await codeOf(await goes(s, { now: true })), 'busy'); await s.settle(); assert.ok(!s.names().includes('me.delete')); assert.ok(!s.names().includes('core.remove'));
 }));
+test('asked to delete it, nothing goes yet: the other streams and apps end, this device stays in, and a letter says when', async () => {
+  const s = stage(), post = { to: 'maya@home.example', kind: 'leaving', values: { leaves, zone: 'Europe/London' } }; let ended: string[] = []; const api = s.oauth.api.bind(s.oauth);
+  s.oauth.api = (env) => ({ ...api(env), listUserGrants: async () => ({ items: [{ id: 'g1', clientId: 'c', metadata: { access: 'app_1' } }] }), revokeGrant: async (id: string) => { ended.push(id); } }) as never;
+  s.answers['me.delete'] = () => ({ ok: true, leaves, post }); const r = await goes(s); assert.deepEqual(await r.json(), { ok: true, leaves }); await s.settle();
+  assert.deepEqual(s.names().filter((n) => n.endsWith('.remove')), []); assert.deepEqual(s.asked.find((a) => a.name === 'live.end')!.call.body, { keep: 'ses_1' }); assert.deepEqual(ended, ['g1']); assert.deepEqual(letters(s), [post]); assert.equal(s.asked.find((a) => a.name === 'mail.notice')!.call.actor!.via, 'system');
+});
+test('an identity from before there was a date has deleted it by the time it answers, so nothing of theirs is left behind', async () => {
+  const s = stage(); s.answers['me.delete'] = () => ({ ok: true }); assert.equal((await goes(s)).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.delete', 'live.remove', 'mail.remove', 'core.remove', 'live.end']); assert.equal(s.asked.at(-1)!.call.body && 'keep' in (s.asked.at(-1)!.call.body as unknown as object), false, 'and this device is signed out with the rest');
+});
+test('kept, what had stopped is started again, as someone who isn’t leaving', async () => {
+  const s = stage({ actor: { leaving: true } }); assert.equal((await go(s, 'me.keep')).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.keep', 'live.sync']); const { actor } = s.asked[1]!.call; assert.deepEqual([actor!.account, actor!.via, 'leaving' in actor!], ['acc_test1', 'system', false]);
+  s.answers['me.keep'] = no('cannot'); s.asked.length = 0; assert.equal(await codeOf(await go(s, 'me.keep')), 'cannot'); await s.settle(); assert.deepEqual(s.names(), ['me.keep'], 'too late, nothing starts');
+});
+test('while they’re leaving, looking brings nothing up to date', async () => { const s = stage({ actor: { leaving: true } }); assert.equal((await go(s, 'me.get')).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.get']); });
 test('an export is one file of everything, as it arrives', async () => {
   const s = stage(); for (const [n, b] of [['identity.export', { me: 'Ada “A”' }], ['core.export', { items: [1, 2] }], ['mail.export', { messages: [], next: null }], ['live.export', null]] as const) s.answers[n] = () => Response.json(b);
   const r = await go(s, 'me.export'); assert.match(r.headers.get('content-disposition')!, /attachment; filename="inflite-\d{4}-\d\d-\d\d\.json"/); const x = await r.json() as Record<string, unknown>; assert.deepEqual([x.account, x.items, x.mail, x.connections], [{ me: 'Ada “A”' }, { items: [1, 2] }, [{ messages: [], next: null }], null]);
@@ -34,6 +51,33 @@ test('an invitation from someone who no longer runs the space gets them in to In
   const s = stage(); s.answers['join.finish'] = () => ({ ...answerOf('join.finish') as object, enter: { space: 'spc_home', role: 'edit', by: 'acc_maya' } }); s.answers['spaces.list'] = () => ({ spaces: [space({ role: 'edit' })] }); s.answers['actor.of'] = () => ({ actor: maya('acc_maya') });
   const joins = async () => { assert.equal((await s.go(requestFor('join.finish'))).status, 200); await s.settle(); assert.ok(!s.names().includes('spaces.enter')); };
   await joins(); assert.ok(s.names().includes('spaces.list')); s.answers['actor.of'] = () => ({ actor: null }); s.asked.length = 0; await joins(); assert.ok(!s.names().includes('spaces.list'), 'or who has gone');
+});
+test('an invitation taken by someone already here puts them in the space as themselves, and one with nothing in it for them asks nobody', async () => {
+  const s = stage({ actor: { name: 'Tom' } }), accept = async () => { s.asked.length = 0; const r = await go(s, 'invite.accept'); assert.equal(r.status, 200, await r.clone().text()); await s.settle(); return r.json(); }; s.answers['spaces.list'] = () => ({ spaces: [space({})] }); s.answers['actor.of'] = (c) => ({ actor: maya(c.actor!.account) });
+  s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: false, enter: { space: 'spc_home', role: 'edit', by: 'acc_maya' } }); assert.deepEqual(await accept(), { space: { name: 'Home', kind: 'household' }, already: false });
+  const e = s.asked.find((a) => a.name === 'spaces.enter')!.call; assert.equal(e.actor!.account, 'acc_maya'); assert.deepEqual([e.params, e.body], [{ id: 'spc_home' }, { account: 'acc_test1', name: 'Tom', role: 'edit' }]);
+  // (identity asks for it again for a few minutes, in case the first time stopped before they were let in)
+  const again = (members: object[]) => { s.answers['spaces.list'] = () => ({ spaces: [space({ members })] }); s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: true, enter: { space: 'spc_home', role: 'edit', by: 'acc_maya' } }); return accept(); };
+  await again([]); assert.ok(s.names().includes('spaces.enter'), 'taken twice, and not in yet'); await again([{ account: 'acc_test1', name: 'Tom', role: 'view' }]); assert.ok(!s.names().includes('spaces.enter'), 'in already, and may only look since then');
+  s.answers['invite.accept'] = () => ({ space: null, already: true }); await accept(); assert.deepEqual(s.names(), ['invite.accept']);
+});
+test('opening an invitation answers the same, and as soon, when a letter goes to whoever it was for', () => quiet(async () => {
+  const s = stage(), plain = answerOf('join.start') as object, start = async (o: object) => { s.asked.length = 0; s.answers['join.start'] = () => ({ ...plain, ...o }); const r = await s.go(requestFor('join.start')); return [r.status, await r.text(), [...r.headers.keys()]]; }, post = { to: 'maya@home.example', kind: 'invited', values: {} };
+  const without = await start({}); await s.settle(); assert.deepEqual(letters(s), []); let done = () => {}; s.answers['mail.notice'] = () => new Promise((y) => { done = () => y({ ok: true }); });
+  assert.deepEqual(await start({ post }), without, 'answered while the letter’s still going'); assert.deepEqual(letters(s), [post]); done(); await s.settle(); s.answers['mail.notice'] = no('source_down'); assert.deepEqual(await start({ post }), without, 'and when it can’t go'); await s.settle();
+}));
+test('any letter identity gives goes, though the contract doesn’t mention it', async () => {
+  const s = stage(), post = { to: 'maya@home.example', kind: 'security', values: { title: 'A passkey was added' } }; s.answers['passkey.finish'] = () => ({ id: 'pk1', post }); assert.deepEqual(await (await go(s, 'passkey.finish')).json(), { id: 'pk1' }); await s.settle(); assert.deepEqual(letters(s), [post]);
+  s.answers['email.confirm'] = () => ({ ...answerOf('me.get') as object, post: { ...post, kind: 'email-changed' } }); assert.equal((await go(s, 'email.confirm')).status, 200); await s.settle(); assert.deepEqual(letters(s).map((l) => l.kind), ['security', 'email-changed']);
+});
+test('a new address waits for its code to go, and says so when it can’t', () => quiet(async () => {
+  const s = stage(), to = 'maya@new.example', post = { to, kind: 'email-code', values: { code: '123456' } }; s.answers['email.change'] = () => ({ to, expires: at, post }); const change = async () => { const r = await go(s, 'email.change', { email: to }), t = await r.text(); assert.doesNotMatch(t, /123456/); return [r.status, JSON.parse(t)] as [number, { error?: { code: string; message: string; field?: string } }]; };
+  assert.deepEqual(await change(), [200, { to, expires: at }]); await s.settle(); assert.equal(letters(s).length, 1, 'once'); const refuse = async (code: string, message: string, field?: string) => { s.answers['mail.notice'] = () => ({ ok: false, error: { code, message, field } }); const [, { error }] = await change(); await s.settle(); return [error!.code, error!.message, error!.field]; };
+  assert.deepEqual(await refuse('source_down', 'InFlite can’t send email yet.'), ['source_down', 'InFlite can’t send email yet, so your address can’t be changed.', undefined]); assert.deepEqual(await refuse('cannot', 'Email can’t reach that address.', 'to'), ['cannot', 'Email can’t reach that address.', 'email']); assert.deepEqual(await refuse('slow_down', 'InFlite can’t send any more email today.'), ['slow_down', 'InFlite can’t send any more email today.', undefined]);
+}));
+test('an old address put back signs every device and app out, for whoever’s it was, and nobody’s told who', async () => {
+  const s = stage(); s.answers['email.undo'] = () => ({ email: 'maya@home.example', signedOut: 'acc_maya' }); const r = await s.go(requestFor('email.undo')); assert.deepEqual(await r.json(), { email: 'maya@home.example' }); await s.settle(); const e = s.asked.find((a) => a.name === 'live.end')!.call; assert.deepEqual([e.actor!.account, e.body], ['acc_maya', {}]);
+  s.asked.length = 0; s.answers['email.undo'] = () => ({ email: null }); await s.go(requestFor('email.undo')); await s.settle(); assert.deepEqual(s.names(), ['email.undo'], 'a link that’s been used ends nothing');
 });
 test('only whoever runs a space can invite people to it, and its name comes from core', async () => {
   const s = stage(), invite = (o: object) => go(s, 'invite.make', { role: 'guest', space: 'spc_home', spaceName: 'Bank', ...o }); s.answers['spaces.list'] = () => ({ spaces: [space({})] });
@@ -76,4 +120,11 @@ test('looking brings connections up to date once a minute, not on every request'
 test('the sweep removes who has gone, account last, and one failing doesn’t stop the next', () => quiet(async () => {
   const s = stage(); s.answers['identity.gone'] = () => ({ accounts: ['acc_a', 'acc_b'] }); s.answers['core.remove'] = (c) => c.actor!.account === 'acc_a' ? no('busy')() : { ok: true };
   assert.deepEqual(await sweep(world(s.env, { waitUntil() {} }, OWN, s.oauth)), { removed: 1, failed: 1 }); assert.deepEqual(s.asked.filter((a) => a.name === 'identity.remove').map((a) => a.call.actor!.account), ['acc_b']);
+}));
+test('the sweep: only those whose time is up, told by a letter once they’ve gone, and stopping halfway is finished next day', () => quiet(async () => {
+  const s = stage(), here = new Map([['acc_a', 'maya@home.example'], ['acc_b', null], ['acc_c', 'tom@home.example']]); let stuck = true; const night = async () => { s.asked.length = 0; const r = await sweep(world(s.env, { waitUntil(p: Promise<unknown>) { waits.push(p); } }, OWN, s.oauth)); await Promise.all(waits.splice(0)); return r; }, waits: Promise<unknown>[] = [];
+  s.answers['identity.gone'] = () => ({ accounts: [...here.keys()].filter((id) => id !== 'acc_c') }); s.answers['identity.reach'] = (c) => ({ name: 'Maya', email: here.get(c.actor!.account), owner: null, zone: 'UTC', quiet: null, off: [], ride: null }); s.answers['identity.remove'] = (c) => { here.delete(c.actor!.account); return { ok: true }; };
+  s.answers['core.remove'] = (c) => stuck && c.actor!.account === 'acc_a' ? no('busy')() : { ok: true }; assert.deepEqual(await night(), { removed: 1, failed: 1 }); assert.deepEqual([...here.keys()], ['acc_a', 'acc_c']); assert.deepEqual(letters(s), [], 'nothing’s said of one that isn’t finished, or that has no address');
+  stuck = false; assert.deepEqual(await night(), { removed: 1, failed: 0 }); assert.deepEqual([...here.keys()], ['acc_c']); assert.deepEqual(letters(s), [{ to: 'maya@home.example', kind: 'left', values: {} }]); const n = s.names(); assert.ok(n.indexOf('identity.reach') < n.indexOf('live.remove') && n.indexOf('mail.notice') > n.indexOf('identity.remove')); assert.ok(!s.asked.some((a) => a.call.actor!.account === 'acc_c'));
+  here.set('acc_a', 'maya@home.example'); s.answers['identity.reach'] = no('cannot'); assert.deepEqual(await night(), { removed: 1, failed: 0 }, 'an address that can’t be read keeps nobody');
 }));

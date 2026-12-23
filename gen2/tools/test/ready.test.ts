@@ -1,8 +1,8 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { look, migrations, words, type Found } from '../ready.mjs';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
+import { jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, migrations, table, words, type Found } from '../ready.mjs';
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
-const APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
+const STAND = 'The stand-in for InFlite 1.0', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
 /** A Cloudflare with everything in place, and the first generation answering. `over`: what's different, by the start of the command. */
 const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) => {
   const asked: string[] = [], run: Run = async (_site, service, args) => {
@@ -12,6 +12,7 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     if (line === 'd1 list --json') return json(SERVICES.flatMap((s) => (site.services[s]!.d1_databases ?? []).map((d) => ({ name: d.database_name }))));
     if (line.startsWith('d1 execute')) return json([{ results: migrations(service).map((name) => ({ name })) }]);
     if (line.startsWith('secret list')) return json([...site.services[service]!.secrets?.required ?? [], ...['GOOGLE', 'MICROSOFT', 'STRAVA', 'WAHOO'].flatMap((k) => [`${k}_ID`, `${k}_SECRET`]), 'APNS_KEY_ID', 'APNS_KEY'].map((name) => ({ name, type: 'secret_text' })));
+    if (line === 'versions list --json' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': STAND } }, { id: 'b', annotations: {} }]);
     if (line.startsWith('email routing')) return said(`Rule: 1\n  Name:     (none)\n  Enabled:  true\n  Matchers: to:maya@${site.services.mail!.vars.MAIL_DOMAIN}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n\nCatch-all rule: enabled, action: worker:inflite-email`);
     if (line.startsWith('email sending')) return said(`│ ${site.services.mail!.vars.MAIL_DOMAIN} │ enabled │`);
     throw new Error(`Nothing should ask for: ${line}`);
@@ -27,7 +28,7 @@ test('with everything in place, nothing is missing', async () => {
   for (const name of ['live', 'next']) { const site = named(name), { found } = await seen(site); assert.deepEqual([...of(found, 'release'), ...of(found, 'open'), ...of(found, 'later')], [], name); assert.match(words(site, found), /Nothing’s missing/); }
 });
 test('it only ever reads', async () => {
-  const { asked } = await seen(named()); for (const a of asked) assert.match(a, /^(whoami|queues info|d1 list|secret list|email routing rules list|email sending list|d1 execute \S+ --remote --json --command SELECT )/, a);
+  for (const name of ['live', 'next']) for (const a of (await seen(named(name))).asked) assert.match(a, /^(whoami|versions list --json|queues info|d1 list|secret list|email routing rules list|email sending list|d1 execute \S+ --remote --json --command SELECT )/, a);
 });
 test('a first look says what to make, and how, before a release can go out', async () => {
   const site = siteOf('next'), { found } = await seen(site, { over: { 'queues info': said('Queue "x" does not exist.', false), 'd1 list': json([]), 'secret list': gone } }), stops = found.filter((f) => f.kind === 'release');
@@ -35,6 +36,13 @@ test('a first look says what to make, and how, before a release can go out', asy
   assert.equal(stops.filter((f) => /database/.test(f.what)).length, 5); assert.deepEqual(stops.filter((f) => /KEEP_KEY/.test(f.what)).map((f) => f.how), ['identity', 'mail', 'live'].map((s) => `In services/${s}: npx wrangler secret put KEEP_KEY --env next`));
   assert.deepEqual(stops.filter((f) => /GEN2_KEY/.test(f.what)).map((f) => /for (\w+)\./.exec(f.what)![1]).sort(), ['core', 'identity', 'live', 'web']); assert.ok(stops.filter((f) => /GEN2_KEY/.test(f.what)).every((f) => /practice\.mjs send/.test(f.how!)), 'shared with the stand-in, so never one for a service by itself');
   assert.match(words(site, found), /14 things to do before a release can go out\.$/);
+});
+test('staging says when what stands in for the first generation isn’t there, and the live site never asks', async () => {
+  const at = '../tools/older versions list', none = await seen(named('next'), { over: { [at]: gone } }), odd = await seen(named('next'), { over: { [at]: said('fetch failed', false) } });
+  assert.deepEqual(none.found.filter((f) => f.kind === 'release').map((f) => [/stand-in .* isn’t on staging/.test(f.what), f.how]), [[true, 'node tools/practice.mjs send --env next says how to put it there.']]); assert.deepEqual(of(odd.found, 'unsure'), ['Whether the stand-in for the first generation is on staging.']);
+  const key = await seen(named('next'), { over: { [at]: json([{ id: 'b', annotations: { 'workers/triggered_by': 'secret' } }]) } }); assert.equal(of(key.found, 'release').length, 1, 'its key makes an empty Worker of that name, and comes first');
+  let how = ''; await send(siteOf('next'), { say: (l) => { how += l; } }); assert.ok(how.includes(`deploy --message "${STAND}"`), 'and that’s what it’s sent as');
+  const live = await seen(named()); assert.ok(!live.asked.some((a) => a.startsWith('versions'))); assert.ok(!live.found.some((f) => /stand-in/.test(f.what)));
 });
 test('one secret missing is named, with where it goes', async () => {
   const { found } = await seen(named(), { over: { 'web secret list': json([]) } }); assert.deepEqual(found.filter((f) => f.kind === 'release'), [{ kind: 'release', what: 'GEN2_KEY isn’t set for web.', how: 'In services/web: npx wrangler secret put GEN2_KEY --env=""' }]);
@@ -75,3 +83,19 @@ test('the app’s name is the same in both places, and looks like one', async ()
 test('what wrangler says is read past its first words, and missing is told from broken', () => {
   assert.deepEqual(jsonIn('▲ [WARNING] careful\n[{"a":1}]\n'), [{ a: 1 }]); assert.equal(jsonIn('nothing'), null); assert.ok(notThere(gone)); assert.ok(!notThere(said('fetch failed', false))); assert.throws(() => siteOf('production'), /live, or next/);
 });
+
+/** The real tables, as each release of 2 left them, asked as Cloudflare would be. */
+const kept = (upto: string) => {
+  const dbs = Object.fromEntries(['identity', 'live'].map((s) => { const db = new DatabaseSync(':memory:'); for (const f of migrations(s).filter((f) => f < upto)) db.exec(readFileSync(join(import.meta.dirname, `../../services/${s}/migrations`, f), 'utf8')); return [s, db]; })), asked: string[] = [];
+  const run: Run = async (_site, service, args) => { asked.push(args.at(-1)!); try { return json([{ results: dbs[service]!.prepare(args.at(-1)!).all() }]); } catch (e) { return said(JSON.stringify({ error: { text: String(e) } }), false); } };
+  return { run, asked, db: (s: string) => dbs[s]! };
+};
+const person = (db: DatabaseSync, id: string, more: Record<string, string | number> = {}) => { const v = { id, name: id, known: id, role: 'member', zone: 'Europe/London', created: 1, ...more }; db.prepare(`INSERT INTO accounts (${Object.keys(v).join(', ')}) VALUES (${Object.keys(v).map(() => '?').join(', ')})`).run(...Object.values(v)); };
+test('the counts are right on both sides of 2.1, and only ever read', async () => {
+  const site = siteOf('live'), before = kept('0006'), after = kept('9'), n = async (k: typeof before) => (await counts(site, { run: k.run })).map((c) => c.n);
+  person(before.db('identity'), 'maya', { gen1: 'm' }); person(before.db('identity'), 'tom', { gen1: 't', gone: 5 }); before.db('live').exec("INSERT INTO devices (hash, account, access, name, sub, made) VALUES ('h', 'maya', 'a', 'Phone', '{}', 1)");
+  assert.deepEqual(await n(before), [2, 2, 0, 1, 1, 1], 'where nobody could ask to go and wait');
+  person(after.db('identity'), 'maya', { gen1: 'm' }); person(after.db('identity'), 'tom', { leaves: 9 }); person(after.db('identity'), 'ada', { leaves: 3, gone: 5 }); assert.deepEqual(await n(after), [3, 1, 2, 1, 0, 0]);
+  person(after.db('identity'), 'nobody', { gone: 5 }); const all = await counts(site, { run: after.run }); assert.match(table(all), /without having asked +1 +After 2\.1’s first night, this has to be 0/); for (const q of [...before.asked, ...after.asked]) assert.match(q, /^SELECT [^;]+$/);
+});
+test('what couldn’t be counted isn’t called none', async () => { const all = await counts(siteOf('live'), { run: async () => said('timed out', false) }); assert.ok(all.every((c) => c.n === null)); assert.match(table(all), /Accounts +\? /); });

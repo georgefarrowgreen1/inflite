@@ -3,6 +3,7 @@ import * as library from '@cloudflare/workers-oauth-provider';
 import { provider, type OAuth } from './apps.ts';
 import { itself, say, send } from './calls.ts';
 import { sweep } from './across.ts';
+import { check } from './checkup.ts';
 import type { Env } from './env.ts';
 import { keepOlder } from './older.ts';
 import { front, world } from './router.ts';
@@ -20,7 +21,7 @@ export default {
     if (at.cron === '*/10 * * * *') {
       const w = world(env, ctx, own, o), alone = (what: string, p: Promise<unknown>) => p.catch((e: unknown) => say(what, { code: (e as { code?: string }).code ?? 'broken' }));
       // (each by itself. What was still only in the first generation is kept for the tools, which take an old answer for a bad one)
-      await Promise.all([alone('due', send(w, 'identity.due', itself('acc_inflite'))), alone('older', keepOlder(w))]); return;
+      await Promise.all([alone('due', send(w, 'identity.due', itself('acc_inflite'))), alone('check', check(w)), alone('older', keepOlder(w))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
     const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);

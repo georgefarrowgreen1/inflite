@@ -32,7 +32,7 @@ describe('people, with no first generation beside them', () => {
   });
   test('someone added, changed, joined to another record of them, and put back', { timeout: 60_000 }, async () => {
     await at(p, '/people'); await pick(p, 'Start something', 'Someone new'); const sheet = p.getByRole('dialog'); await sheet.getByLabel('Name', { exact: true }).fill('Nana Joan'); await sheet.getByRole('button', { name: 'Add', exact: true }).click(); await pane().getByRole('heading', { name: 'Nana Joan' }).waitFor(); await pane().getByText('There’s only Nana’s name here so far', { exact: false }).waitFor();
-    await pick(p, 'More about Nana Joan', 'They’re also someone else here'); await sheet.getByLabel('Find them').fill('nan'); await sheet.getByRole('button', { name: 'Nan', exact: true }).click(); await sheet.getByRole('button', { name: 'They’re the same person' }).click(); await says(p, 'are one person now');
+    await pick(p, 'More', 'They’re also someone else here'); await sheet.getByLabel('Find them').fill('nan'); await sheet.getByRole('button', { name: 'Nan', exact: true }).click(); await sheet.getByRole('button', { name: 'They’re the same person' }).click(); await says(p, 'are one person now');
     await pane().getByText('0118 496 0000').first().waitFor(); const names = async () => (await c.maya.ok('people.list', '/v2/people')).people.map((x) => x.name).filter((n) => /^Nan/.test(n)); assert.equal((await names()).length, 1); await p.locator('.i-toast').getByRole('button', { name: 'Undo' }).click(); await until('they’re two again', async () => (await names()).length === 2); await main().getByRole('link', { name: 'Nan', exact: true }).first().waitFor();
   });
   test('a guest sees who they share with and isn’t offered mail', { timeout: 40_000 }, async () => {
@@ -81,6 +81,12 @@ describe('chats, with a real first generation beside it', { skip: folder ? false
   test('a draft is there after going away, and in the next visit', { timeout: 60_000 }, async () => {
     await at(m, `/people/chat/${tom}`); await pane(m).getByLabel('Message Tom').fill('Half a thought'); await at(m, '/people'); await at(m, `/people/chat/${tom}`); assert.equal(await pane(m).getByLabel('Message Tom').inputValue(), 'Half a thought');
     await m.reload(); await ready(m); await still(m); assert.equal(await pane(m).getByLabel('Message Tom').inputValue(), 'Half a thought', 'the chat opens again by itself, with nothing to unlock'); await pane(m).getByLabel('Message Tom').fill('');
+  });
+  test('what’s being typed is there when InFlite is opened again that moment, and one that can’t be kept stops it', { timeout: 60_000 }, async () => {
+    const box = pane(m).getByLabel('Message Tom'), same = () => m.evaluate(() => !!(globalThis as { same?: boolean }).same); await at(m, `/people/chat/${tom}`); await m.evaluate(() => { (globalThis as { same?: boolean }).same = true; });
+    // (longer than a draft can be, so the end of it is only here)
+    await box.fill('a'.repeat(4001)); await m.evaluate(() => hands.data.afresh()); await says(m, /^What you’ve typed here isn’t saved/); assert.ok(await same());
+    await box.fill('Half a thought more'); await m.evaluate(() => { void hands.data.afresh(); }); await m.waitForFunction(() => !(globalThis as { same?: boolean }).same && globalThis.hands?.data.state.value === 'in'); await ready(m); await still(m); assert.equal(await box.inputValue(), 'Half a thought more'); await box.fill('');
   });
   test('with no connection it can be read, and what’s written waits and then goes', { timeout: 60_000 }, async () => {
     await c.maya.device.context.setOffline(true); await pane(m).getByLabel('Message Tom').fill('From the tunnel'); await m.keyboard.press('Enter'); await pane(m).getByText('Waiting to send').waitFor(); await pane(m).getByText('Yes, on the shelf').first().waitFor();

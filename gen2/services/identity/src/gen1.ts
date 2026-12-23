@@ -4,7 +4,7 @@ import { Refused } from '@inflite/contract';
 import { gen1Fetch, keep, newId, reveal, together } from '@inflite/server';
 import { toJwk } from '@inflite/crypto/pairs.ts';
 import { MIN, type Env } from './env.ts';
-import { knownAs, lastUsed, noted, OPENS, plain, type Account } from './store.ts';
+import { endSessions, knownAs, lastUsed, noted, OPENS, plain, type Account } from './store.ts';
 
 export interface Adopted {
   signedIn: true; id: string; name: string; handle: string; email: string | null; authAt: number; pub?: { x?: string; y?: string }; made: boolean; password: boolean; salt: string | null; vault: string | null;
@@ -30,14 +30,14 @@ export async function adoptable(env: Env, by: { cookie: string } | { passkey: st
   const r = 'cookie' in by ? await ask<Adopted | { signedIn: false }>(env, 'adopt', { vaults }, by.cookie) : await ask<Adopted | { signedIn: false }>(env, 'adopt', { passkey: by.passkey });
   return r.signedIn ? r : null;
 }
-/** The account here for one there: made the first time, and its passkeys brought up to date every time. OWNER_GEN1 put right
+/** The account here for one there: made the first time, and its passkeys brought up to date every time, and its address too, unless they've proved one here. OWNER_GEN1 put right
  *  later still makes its account the owner's. */
 export async function carry(env: Env, from: Adopted, zone: string, place: string | null): Promise<{ id: string; first: boolean }> {
   if (from.made) throw new Refused('cannot', 'Sign in with your passkey instead.');
   const db = env.DB, now = Date.now(), name = plain(from.name.replaceAll('@', ' ')) || 'You', id = newId('acc');
   if (await db.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_shut = 1').bind(from.id).first()) throw new Refused('cannot', 'The way in from the older InFlite is shut for this account. Sign in with your passkey, or get back in with your recovery key.', { field: 'passkey' });
   const [made] = await db.batch([
-    db.prepare(`INSERT INTO accounts (id, name, known, role, email, zone, password, gen1, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (gen1) DO UPDATE SET email = excluded.email, password = excluded.password, role = CASE excluded.role WHEN 'owner' THEN 'owner' ELSE role END RETURNING id, gone`)
+    db.prepare(`INSERT INTO accounts (id, name, known, role, email, zone, password, gen1, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (gen1) DO UPDATE SET email = CASE WHEN email_own = 1 THEN email ELSE excluded.email END, password = excluded.password, role = CASE excluded.role WHEN 'owner' THEN 'owner' ELSE role END RETURNING id, gone`)
       .bind(id, name, knownAs(name), from.id === env.OWNER_GEN1 ? 'owner' : 'member', from.email, zone, Number(from.password), from.id, now),
     db.prepare(`INSERT INTO passkeys (id, account, key, alg, count, rp, label, carried, created) SELECT p.value ->> 'id', a.id, p.value ->> 'publicKey', p.value ->> 'alg', p.value ->> 'count', p.value ->> 'rp', p.value ->> 'label', 1, p.value ->> 'createdAt'
       FROM json_each(?1) p JOIN accounts a ON a.gen1 = ?2 AND a.gen1_shut = 0 WHERE NOT EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id = p.value ->> 'id') ON CONFLICT DO NOTHING`)
@@ -63,15 +63,18 @@ const dropPasskeys = (db: D1Database, account: string, left: string[]) => {
 /** The public half of the Chat key: the one brought across, or kept when the account key was replaced, and `box` otherwise. */
 const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
 
+/** Whether an account has a way in that doesn't rest on the first generation: a passkey for this address, `rp`, or a recovery key that still works. */
+export const ownWay = (account: string, rp: string) => `(EXISTS (SELECT 1 FROM passkeys o WHERE o.account = ${account} AND o.rp = ${rp}) OR EXISTS (SELECT 1 FROM wraps o WHERE o.account = ${account} AND o.kind = 'recovery' AND o.proof IS NOT NULL))`;
+
 const EVERY = 10 * MIN, SOON = MIN;
-export const due = (env: Env, a: Account, now = Date.now()) => connected(env) && !!a.gen1 && now - a.gen1_checked > EVERY;
+export const due = (env: Env, a: Account, now = Date.now()) => connected(env) && !!a.gen1 && !a.gen1_gone && now - a.gen1_checked > EVERY;
 /** Keeps this account's sign-in there alive, and does what was done to it there: ended from there, whoever is in here on
- *  the strength of it alone is signed out too. `proved`: they've just shown it's them with a passkey. `entering`: they're
+ *  the strength of it alone is signed out too, unless they've no other way in and the account there is gone. `proved`: they've just shown it's them with a passkey. `entering`: they're
  *  being signed in as soon as this is done, so it's made again though nobody's in. */
 export async function checkGen1(env: Env, id: string, o: { proved?: boolean; now?: boolean; entering?: boolean } = {}): Promise<void> {
   const db = env.DB, now = Date.now(); if (!connected(env)) return;
   // (one at a time: a second check would end the sign-in the first has just made)
-  const a = await db.prepare('UPDATE accounts SET gen1_checked = ?2 WHERE id = ?1 AND gen1 IS NOT NULL AND gone IS NULL AND gen1_checked < ?3 RETURNING *').bind(id, now, now - (o.now ? 5000 : EVERY)).first<Account>();
+  const a = await db.prepare('UPDATE accounts SET gen1_checked = ?2 WHERE id = ?1 AND gen1 IS NOT NULL AND gen1_gone IS NULL AND gone IS NULL AND gen1_checked < ?3 RETURNING *').bind(id, now, now - (o.now ? 5000 : EVERY)).first<Account>();
   if (!a) return;
   try {
     if (a.gen1_wanted) { await ask(env, 'create', { id: a.gen1, name: a.name, pub: toJwk((await chatPub(env, a))!) }); await db.prepare('UPDATE accounts SET gen1_wanted = 0 WHERE id = ?').bind(id).run(); }
@@ -85,7 +88,8 @@ export async function checkGen1(env: Env, id: string, o: { proved?: boolean; now
     if (r.cookie && r.bearer) await db.prepare('UPDATE accounts SET gen1_kept = ?2 WHERE id = ?1').bind(id, await keep(env.KEEP_KEY, 'gen1', id, JSON.stringify({ cookie: r.cookie, bearer: r.bearer } satisfies Kept))).run();
     if (!a.gen1_made && !a.gen1_shut) await dropPasskeys(db, id, r.passkeys);
   } catch (e) {
-    if (e instanceof NotThere) { await together(db, [lastUsed(db, id, 'lone = 1'), db.prepare('DELETE FROM sessions WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]); return; }
+    // (deleted there, or being deleted: what rests on it ends if they have another way in. If they haven't, that would shut them out for good, so it stands by itself)
+    if (e instanceof NotThere) { await together(db, [...endSessions(db, id, `lone = 1 AND ${ownWay('?1', '?2')}`, env.RP_ID), db.prepare('UPDATE sessions SET lone = 0 WHERE account = ? AND lone = 1').bind(id), db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?').bind(id)]); return; }
     // (not answering: again in a minute, and what's kept may still be good)
     await db.prepare('UPDATE accounts SET gen1_checked = ?2 WHERE id = ?1').bind(id, now - EVERY + SOON).run();
     if (!(e instanceof Refused)) throw e;
@@ -93,7 +97,7 @@ export async function checkGen1(env: Env, id: string, o: { proved?: boolean; now
 }
 /** Its locked Chat key there, for a device to open and bring across. */
 export async function oldKeys(env: Env, a: Account): Promise<{ vault: string | null; salt: string | null; passkeys: { id: string; vault: string | null }[] } | null> {
-  if (!connected(env) || !a.gen1 || a.gen1_made) return null;
+  if (!connected(env) || !a.gen1 || a.gen1_made || a.gen1_gone) return null;
   if (!a.gen1_kept) { await checkGen1(env, a.id, { now: true }); a = (await env.DB.prepare('SELECT * FROM accounts WHERE id = ?').bind(a.id).first<Account>())!; if (!a.gen1_kept) throw new Refused('source_down'); }
   const kept = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', a.id, a.gen1_kept)) as Kept, r = await adoptable(env, { cookie: kept.cookie }, true);
   if (!r || r.id !== a.gen1) return null;
@@ -104,7 +108,7 @@ export async function oldKeys(env: Env, a: Account): Promise<{ vault: string | n
 
 /** The name someone goes by in Chat, which is how they're asked there. It isn't kept here: they can change it. */
 export async function handleOf(env: Env, a: Account): Promise<string | null> {
-  if (!connected(env) || !a.gen1) return null;
+  if (!connected(env) || !a.gen1 || a.gen1_gone) return null;
   // (asked again with the same id and key, an account made for them says who it is)
   if (a.gen1_made) return a.box ? ask<{ handle?: string }>(env, 'create', { id: a.gen1, name: a.name, pub: toJwk((await chatPub(env, a))!) }).then((r) => r.handle ?? null, (e) => { if (e instanceof NotThere) return null; throw e; }) : null;
   const { results } = await env.DB.prepare('SELECT id FROM passkeys WHERE account = ? ORDER BY carried DESC, created LIMIT 5').bind(a.id).all<{ id: string }>();

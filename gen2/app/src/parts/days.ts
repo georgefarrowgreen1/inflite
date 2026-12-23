@@ -1,5 +1,5 @@
 // How days are laid out: which to ask for, where now falls in one, what's worth saying about a week or a month. Pure.
-import type { AnswerOf } from '@inflite/contract';
+import type { AnswerOf, Item } from '@inflite/contract';
 import type { Moment } from './kinds.ts';
 import { addDays, count, dayName, dateName, daysFrom, listOf, monthName, timeAt, weekday, weekdayName } from './words.ts';
 
@@ -32,8 +32,10 @@ export function runName(from: string, to: string, today: string): string {
 
 /** What's written where a line's time would be. One that began on an earlier day has no time of its own here, and it isn't "All day": it may be over by one in the morning. */
 export const slotName = (m: Pick<Moment, 'slot' | 'at'>) => m.slot === 'to-do' ? 'To do' : m.at ? 'Goes on' : 'All day';
-/** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. */
-export const over = (m: Pick<Moment, 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now);
+const gone = (m: Pick<Moment, 'slot' | 'at' | 'until'>, now: number) => m.slot === 'timed' && !!m.at && Date.parse(m.until ?? m.at) <= now;
+/** Whether a line is behind us. The time moves on while a day is on the screen, so it isn't left to when it was fetched. A to-do is only behind us once
+ *  it's done, however late it is: core says so too, the next time it's asked. */
+export const over = (m: Pick<Moment, 'type' | 'past' | 'slot' | 'at' | 'until'>, now: number) => m.past || (m.type !== 'task' && gone(m, now));
 /** Where the mark for now goes among today's lines: after the last thing that's over, and before what's on. */
 export function nowAt(all: Moment[], now: number): number { const last = all.findLastIndex((m) => m.slot === 'timed' && over(m, now)); return last >= 0 ? last + 1 : all.findIndex((m) => m.slot !== 'all-day') < 0 ? all.length : all.findIndex((m) => m.slot !== 'all-day'); }
 /** How far into a stretch there's nothing on (none, if its first day has something), and whether it ends with nothing on. A stretch with no days left in it has neither. */
@@ -46,10 +48,28 @@ export function freeOf(days: View[], s: Pick<Span, 'first' | 'last'>): Free {
 export const weekName = (from: string, today: string) => { const to = addDays(from, 6); return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dateName(from, today)} to ${dateName(to, today)}`; };
 /** Today's lines either side of now. What's still to do, or still on, is never behind us, whatever the time. */
 export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' ? !m.past : m.slot === 'timed' && !over(m, now)); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
+/** How many of a day's to-dos show before the rest are asked for. (One more is shown: a button for it would take the same room) */
+const FEW = 5;
+export const fewOf = (n: number) => n > FEW + 1 ? FEW : n;
+/** Still to do, with no time of its own, so it's in the day's list of those and not a line of the day. */
+export const isToDo = (m: Pick<Moment, 'slot' | 'past'>) => m.slot === 'to-do' && !m.past;
+/** What's late comes first, then what has a day (a bill, a vote, what's due), so that none of it is among those left out. By core's own words: a line doesn't carry its date. */
+const pressing = (m: Pick<Moment, 'type' | 'detail'>) => /\bWas due\b/.test(m.detail ?? '') ? 0 : m.type !== 'task' || /\bDue\b/.test(m.detail ?? '') ? 1 : 2;
+/** A day's lines, and then all of its to-dos together: they're for no time of it, so a card among its hours would look as if it were. */
+export function gathered(all: Moment[]): (Moment | Moment[])[] { const todo = all.filter(isToDo).sort((a, b) => pressing(a) - pressing(b)); return [...all.filter((m) => !isToDo(m)), ...todo.length ? [todo] : []]; }
+/** What a line's own buttons are: everything, for `next`, the one that's on now or next. Any other is opened for what can be done with it, but a to-do
+ *  with a time keeps Done, late or not. */
+export const buttonsOf = (m: Pick<Moment, 'id' | 'type' | 'actions'>, next?: string): Moment['actions'] => m.id === next ? m.actions : m.type === 'task' ? m.actions.filter((a) => a.kind === 'done') : [];
+/** What ticking a to-do does. Nothing, for one that only leads somewhere: a vote, or what's been suggested and isn't theirs yet. */
+export const tickOf = (m: Pick<Moment, 'actions'>) => m.actions.find((a) => a.kind === 'done' || a.kind === 'pay');
+/** Whether this device has ticked it already. One that repeats keeps its line until core says which day it's on next, which with no connection is a while. */
+export function tickedHere(a: Moment['actions'][number], held: Item | null | undefined): boolean {
+  const to = (a.body as { data?: Record<string, unknown> } | undefined)?.data, is = held?.data as Record<string, unknown> | undefined; if (!to || !is) return false; return a.kind === 'done' ? !!is.done : to.due ? is.due === to.due : !!to.paid && is.paid === to.paid;
+}
 /** What's on now, or else next, from the day someone's looking at: something with a time that day or the next, or else whatever
  *  comes first. A day that isn't today begins with its first. `counts`: the lines that could be it. */
 export function nextOf(days: View[], focus: string, today: string, now: number, counts: (m: Moment) => boolean): Moment | undefined {
-  const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed', own = from.find((d) => d.date === focus)?.all ?? [];
+  const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed' && (focus !== today || !gone(m, now)), own = from.find((d) => d.date === focus)?.all ?? [];
   return own.find(timed) ?? (focus === today ? from.find((d) => d.date === addDays(focus, 1))?.all.find(timed) : undefined) ?? own[0] ?? from.flatMap((d) => d.all)[0];
 }
 /** Six hours that say how a day will be: every other one from now, or from morning to night on any other day. */

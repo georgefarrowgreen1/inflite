@@ -1,0 +1,61 @@
+/* one picture looked at closely. It's navy in either theme, so all of what's on it is as in the dark one */
+.i-view { color-scheme: dark; position: fixed; inset: 0; border: 0; padding: 0; margin: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; overflow: hidden; color: var(--on-navy); background: color-mix(in srgb, var(--navy) calc(100% - var(--pull, 0%)), transparent); }
+.i-view[open] { animation: i-view-in var(--quick) var(--ease); }
+.i-view::backdrop { background: none; }
+/* (what's under it stays where it was, wherever on this a wheel or a finger is) */
+html:has(> body .i-view[open]) { overflow: hidden; }
+@keyframes i-view-in { from { opacity: 0; } }
+.i-view-all { position: relative; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-block-end: var(--keys, 0px); outline: none; }
+/* (with words so large that there's no room beside the buttons, they're above the name instead, and Close is where it always is) */
+.i-view-h { position: relative; z-index: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-end; gap: var(--s2); padding: calc(env(safe-area-inset-top) + var(--s2)) max(var(--s3), env(safe-area-inset-right)) var(--s2) max(var(--s4), env(safe-area-inset-left)); }
+.i-view-h > div:first-child { flex: 1 1 7rem; min-width: 0; min-height: var(--tap); align-content: center; }
+.i-view-h h2 { font-size: var(--t4); font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.i-view-h p { margin-top: 1px; font-size: var(--t2); color: var(--on-navy-mut); font-variant-numeric: tabular-nums; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.i-view :is(.i-view-h, .i-view-do, .i-view-none) :is(.i-round, .i-btn) { color: var(--on-navy); background: color-mix(in srgb, var(--on-navy) 14%, var(--navy)); }
+.i-view .i-pop { color: var(--ink); max-height: calc(100dvh - 80px); overflow-y: auto; }
+/* (whatever's round the picture steps back while it's being pulled away) */
+.i-view-all > :is(header, footer) { transition: opacity var(--quick); } .i-view-all[data-pulled] > :is(header, footer) { opacity: 0; }
+
+.i-view-stage { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+.i-view-stage:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.i-view-stage[data-large] { cursor: grab; } .i-view-stage[data-large][data-held] { cursor: grabbing; }
+/* (each is in its own place, a screen's width from the next, and they all move together. Only the one shown can be seen once they're still) */
+.i-view-one { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; visibility: hidden; translate: calc((100% + var(--s5)) * var(--side) + var(--dx)) var(--dy); transition: translate var(--calm) var(--ease), visibility var(--calm); }
+.i-view-one[data-on], .i-view-stage[data-held] .i-view-one { visibility: visible; }
+.i-view-stage[data-held] :is(.i-view-one, img) { transition: none; }
+.i-view-one > * { grid-area: 1 / 1; }
+.i-view-one > :is(img, video) { max-width: 100%; max-height: 100%; }
+.i-view-one > img { translate: var(--x) var(--y); scale: var(--z); transition: translate var(--quick) var(--ease), scale var(--quick) var(--ease), opacity var(--quick); }
+.i-view-one > :is(img, video)[data-is="coming"] { opacity: 0; }
+.i-view-block { width: min(100%, 60dvh * var(--shape)); aspect-ratio: var(--shape); background: color-mix(in srgb, var(--on-navy) 9%, transparent); }
+.i-view-none { display: grid; justify-items: center; gap: var(--s3); padding: var(--s5); text-align: center; color: var(--on-navy-mut); }
+.i-view-none .i-glyph { width: 40px; height: 40px; stroke-width: 1.4; }
+/* (the box has the place, not what's in it, which a frame round this would put over one of its columns) */
+.i-view-stage > .i-live { position: absolute; inset-inline: var(--s3); bottom: var(--s3); } .i-view-stage .i-toast { position: static; }
+
+.i-view-foot { position: relative; z-index: 1; display: grid; gap: var(--s2); padding: var(--s2) max(var(--s3), env(safe-area-inset-right)) calc(var(--s3) + env(safe-area-inset-bottom)) max(var(--s3), env(safe-area-inset-left)); }
+.i-view-do { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: var(--tap); }
+.i-view-do > span { flex: 1; display: flex; align-items: center; justify-content: center; gap: var(--s2); }
+.i-view-do > span[data-off] { visibility: hidden; }
+.i-view-do .i-round[aria-disabled="true"] { opacity: .4; cursor: default; }
+.i-view-say { width: 100%; max-width: 34rem; margin-inline: auto; }
+@media not (min-width: 700px) { .i-view-foot:has(.i-view-say :is(textarea, input):focus) > .i-view-do { display: none; } }
+/* (with room beside the picture, that's where the way to the next one is) */
+@media (min-width: 700px) { .i-view-do > [data-to] { position: absolute; bottom: calc(50dvh - 22px); } .i-view-do > [data-to="before"] { inset-inline-start: max(var(--s3), env(safe-area-inset-left)); } .i-view-do > [data-to="next"] { inset-inline-end: max(var(--s3), env(safe-area-inset-right)); } }
+
+/* the part of one to keep, in a round window. The picture is drawn from the window's own width, so the small ones are the same thing again */
+.i-crop-all { display: grid; grid-template-columns: minmax(0, 300px) auto; gap: var(--s4); align-items: center; justify-content: start; }
+.i-crop, .i-crop-small { position: relative; display: block; aspect-ratio: 1; overflow: hidden; container-type: inline-size; background: var(--navy); }
+.i-crop { border-radius: var(--r-field); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.i-crop-all[data-held] .i-crop { cursor: grabbing; }
+.i-crop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200px var(--scrim); outline: 2px solid var(--on-navy); outline-offset: -2px; pointer-events: none; }
+.i-crop-seen { display: grid; justify-items: center; gap: var(--s3); }
+.i-crop-small { width: 38px; border-radius: 50%; } .i-crop-small[data-size="large"] { width: 72px; }
+.i-crop-all img { position: absolute; left: 50%; top: 50%; max-width: none; width: calc(var(--w) * 100cqw); height: calc(var(--h) * 100cqw); translate: calc(-50% + var(--x) * 100cqw) calc(-50% + var(--y) * 100cqw); rotate: var(--turn); scale: var(--z); transition: translate var(--quick), rotate var(--quick), scale var(--quick); }
+.i-crop-all img:not([data-here]) { opacity: 0; } .i-crop-all[data-held] img { transition: none; }
+.i-crop-do { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.i-crop-do > label { font-size: var(--t2); font-weight: 600; }
+.i-crop-do > input { flex: 1 1 8rem; min-height: var(--tap); accent-color: var(--ink); touch-action: pan-y; }
+/* (it's as red in a card as anywhere) */
+.i-err.i-crop-lost { color: var(--bad); }
+@media (forced-colors: active) { .i-view-h, .i-view-foot { background: Canvas; } }

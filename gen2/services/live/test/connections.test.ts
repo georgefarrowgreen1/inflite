@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { Refused, SignedOut, TryLater, type Item, type Pull } from '@inflite/contract'; import { hashText } from '@inflite/server';
+import { Refused, SignedOut, TryLater, connector, fields, type Item, type Pull } from '@inflite/contract'; import { gen1Keyed, hashText } from '@inflite/server';
 import { challenge } from '../src/oauth.ts'; import { event, tokens, world } from './stand.ts';
 const quiet = async (f: () => Promise<unknown>) => { const old = console.error, said: string[] = []; console.error = (x: unknown) => { said.push(String(x)); }; try { await f(); } finally { console.error = old; } return said; };
 const code = (r: { ok: boolean; error?: { code: string } } | { ok: true }) => 'error' in r && r.error ? r.error.code : 'ok';
@@ -191,4 +191,40 @@ test('an odd calendar holds nobody up, and one that’s too big says so', async 
   const { default: link } = await import('../../../connectors/calendar-link.ts'), w = await world(); (w.deps.connectors as unknown[]).push(link); const file = (n: number, more = '') => `BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Odd\r\n${Array.from({ length: 40 }, (_, i) => `BEGIN:STANDARD\r\nDTSTART:19700101T00${String(i).padStart(2, '0')}00\r\nTZOFFSETFROM:+0${i % 9}07\r\nTZOFFSETTO:+0${(i + 1) % 9}07\r\nRRULE:FREQ=DAILY\r\nEND:STANDARD\r\n`).join('')}END:VTIMEZONE\r\n${Array.from({ length: n }, (_, i) => `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART;TZID=Odd:20261224T090000\r\n${more}END:VEVENT\r\n`).join('')}END:VCALENDAR\r\n`;
   let body = file(400); w.web.answer = () => new Response(body); const t = process.cpuUsage(); await w.t.ok(w.ada, 'connections.start', { params: { id: 'calendar-link' }, body: { fields: { url: 'https://club.example/fixtures.ics' } } }); await w.pass(5000); assert.ok(process.cpuUsage(t).user < 2e6, `${process.cpuUsage(t).user / 1000} ms`); assert.equal(w.kept.size, 400);
   body = file(10, `X:${'x'.repeat(900_000)}\r\n`); await quiet(async () => { for (let i = 0; i < 4; i++) { await w.t.ok(w.ada, 'connections.set', { params: { id: 'calendar-link' }, body: { sync: true } }); await w.pass(1000); } }); const s = await w.state('calendar-link'); assert.equal(s.state, 'failing'); assert.match(s.note!, /up to 8 MB/); assert.equal(w.kept.size, 400, 'and what it gave before is still here');
+});
+
+/* ---- several of one kind ---- */
+async function calendars(o: { before?: boolean } = {}) {
+  const w = await world(), ids = new Map<string, string>(), at = w.deps.connectors.findIndex((c) => c.id === 'link'), one = w.deps.connectors[at]!; w.does.who = async ({ api }) => `cal ${new URL(api.fields.url!).pathname.slice(1, 5)}`; w.does.pull = async () => ({ items: [], cursor: '1' });
+  const many = () => { w.deps.connectors[at] = connector({ ...one, signIn: fields({ id: 'url', label: 'Link', type: 'url' }), many: true }); w.deps.older = { linkId: (url: string) => { const k = url.replace(/^webcal:/, 'https:'); if (!ids.has(k)) ids.set(k, `link~${String(ids.size + 1).padStart(8, '0')}`); return ids.get(k)!; } } as unknown as typeof w.deps.older; }; if (!o.before) many();
+  const add = (url: string) => w.t.ok(w.ada, 'connections.start', { params: { id: 'link' }, body: { fields: { url } } }), list = async () => (await w.t.ok(w.ada, 'connections.list')).connections.filter((c) => c.id.startsWith('link')); return { w, many, add, list };
+}
+test('two calendar links are two connections, and the same one twice is one', async () => {
+  const { w, add, list } = await calendars(); await add('https://cal.example/work.ics'); await add('https://cal.example/home.ics'); await add('webcal://cal.example/work.ics'); await w.pass(5 * MIN);
+  const all = await list(); assert.deepEqual(all.map((c) => [c.id, c.name, c.state]), [['link~00000001', 'cal work', 'on'], ['link~00000002', 'cal home', 'on'], ['link', 'Calendar link', 'off']], 'and there’s always one more to add');
+  // (each is read, paused, told of and ended by itself)
+  await w.t.ok(w.ada, 'connections.set', { params: { id: 'link~00000001' }, body: { paused: true } }); assert.deepEqual((await list()).map((c) => c.state), ['paused', 'on', 'off']); assert.ok((await w.t.ok(w.ada, 'connections.log', { params: { id: 'link~00000002' } })).log.length);
+  await w.t.ok(w.ada, 'connections.end', { params: { id: 'link~00000001' }, query: { keep: '0' } }); assert.deepEqual((await list()).map((c) => c.id), ['link~00000002', 'link']); assert.deepEqual(w.asked('source.end').map((c) => (c.body as unknown as { connector: string }).connector), ['link~00000001']);
+  for (const id of ['link~1', 'link~zzzzzzzz', 'cloud~00000001', 'nothing~00000001']) assert.equal(code(await w.t.call(w.ada, 'connections.set', { params: { id }, body: { paused: true } })), 'not_found', id);
+});
+test('a calendar link connected before there could be several still works, and is still the same one', async () => {
+  const { w, many, add, list } = await calendars({ before: true }); await add('https://cal.example/work.ics'); await w.pass(5 * MIN); let n = 0; w.does.pull = async () => { n++; return { items: [], cursor: '1' }; }; many(); await w.pass(24 * HOUR); assert.deepEqual((await list()).map((c) => [c.id, c.state]), [['link', 'on']]); assert.ok(n > 0, 'and is still read');
+  await add('https://cal.example/work.ics'); assert.deepEqual((await list()).map((c) => c.id), ['link'], 'typed again, it’s that one'); await add('https://cal.example/home.ics'); assert.deepEqual((await list()).filter((c) => c.state === 'on').map((c) => c.id).sort(), ['link', 'link~00000002']);
+});
+test('the same calendar under its old name and its new one becomes one again when it’s typed again', async () => {
+  const { w, add, list } = await calendars(), url = 'https://cal.example/work.ics'; await add(url); const [one] = await list(), at = w.deps.connectors.findIndex((c) => c.id === 'link'), now = w.deps.connectors[at]!;
+  // (as the version before connected it, which knew of only one)
+  w.deps.connectors[at] = { ...now, many: undefined }; await add(url); w.deps.connectors[at] = now; await w.pass(5 * MIN); const on = async () => (await list()).filter((c) => c.state === 'on').map((c) => c.id); assert.deepEqual(await on(), [one!.id, 'link']);
+  await add(url); assert.deepEqual(await on(), [one!.id]); assert.deepEqual(w.asked('source.end').map((c) => c.body), [{ connector: 'link', keep: false }], 'and only what came twice goes');
+});
+test('twelve calendars are as many as InFlite follows', async () => { const { add, list } = await calendars(); for (let i = 0; i < 12; i++) await add(`https://cal.example/c${i}.ics`); await assert.rejects(add('https://cal.example/more.ics'), /as many calendars as InFlite can follow\. Stop one first/); await add('https://cal.example/c3.ics'); assert.equal((await list()).filter((c) => c.state === 'on').length, 12); });
+test('stopped as the last page of everything was given, it’s all read again: by itself that page would look as though the rest had gone', async () => {
+  const w = await world(); w.does.pull = async ({ since }): Promise<Pull> => since ? { items: [event('c')], cursor: null, whole: true } : { items: [event('a'), event('b')], cursor: 'p2', more: true, whole: true }; const real = w.core['item.apply']!; let once = true;
+  w.core['item.apply'] = async (c) => { const r = await real(c); const b = c.body as unknown as { last: boolean; whole: boolean; batch: string }; if (once && b.whole && b.last) { once = false; for (const [k, v] of w.kept) w.kept.set(k, { ...(v as object), batch: 'forgotten' }); throw new TryLater(60); } return r; };
+  await quiet(async () => { await w.t.ok(w.ada, 'connections.start', { params: { id: 'link' }, body: { fields: { url: 'https://cal.example/a.ics' } } }); await w.pass(HOUR); }); assert.equal(once, false); assert.deepEqual([...w.kept.keys()].sort(), ['a', 'b', 'c']);
+});
+test('what only InFlite may ask the first generation: with its key, null if it hasn’t been taught, and never a guess', async () => {
+  const sent: Request[] = []; let r = Response.json({ calendars: [] }); const GEN1 = { fetch: async (q: RequestInfo, init?: RequestInit) => { sent.push(new Request(q, init)); return r; } } as never, ask = (key?: string) => gen1Keyed<{ calendars: unknown[] }>({ GEN1, ...key ? { GEN2_KEY: key } : {} } as never, 'calendars', { id: 'g1' });
+  assert.equal(await ask(), null); assert.equal(sent.length, 0); assert.deepEqual(await ask('k'.repeat(40)), { calendars: [] }); assert.equal(new URL(sent[0]!.url).pathname, '/api/account/gen2/calendars'); assert.equal(sent[0]!.headers.get('x-gen2-key'), 'k'.repeat(40)); assert.deepEqual(await sent[0]!.json(), { id: 'g1' });
+  for (const [status, then] of [[404, null], [405, null], [429, 'slow_down'], [500, 'source_down'], [403, 'source_down']] as const) { r = new Response('<p>no', { status }); if (then === null) assert.equal(await ask('k'), null); else await assert.rejects(ask('k'), (e) => e instanceof Refused && e.code === then); } r = new Response('hello'); await assert.rejects(ask('k'), (e) => e instanceof Refused && e.code === 'source_down');
 });
