@@ -17,6 +17,7 @@
 //   const c = items.make({ type: 'task', title, data: {} });       // c.id is there straight away
 //   items.change(id, { title });  items.change(id, { data: { done } });   // only what changed; null takes a field away
 //   items.change(id, patch, from)                                  // `from`: the item as the person was looking at it, when it may have moved on since
+//   items.remove(id, { all: true })                                // a folder and all that's in it, from every screen at once
 //   items.remove(id);  items.undo(c);  items.undo(entry.id)        // a change you've just made, or one from the history
 //   did('Moved to Thursday', c)                                    // a receipt that passes, with Undo
 //   await c.saved                                                  // once InFlite has it, which may be days from now. Only wait
@@ -30,7 +31,7 @@
 //   await confirmThen(() => call('invite.make', { body }));        // for routes marked `fresh`: asks for the passkey if it has to
 //   refresh((name) => name.startsWith('mail.'))                    // ask again for what's on the screen, after a call that changed it
 //   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size; gives its item. Waits out a lost connection
-//   addressOf('file.get', { params: { id } })                      // the address of a file, for a link or a picture
+//   addressOf('file.get', { params: { id } })                      // the address of a file. To show one use srcOf in parts/kept-files.ts, which knows what's on this device
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
 //   For Chat's own client (./chat/), which keeps a store of its own: `lock` is one at a time across tabs; onMissed(f), when the stream may have missed
 //   something; onFlush(f), what else is to be sent before signing out; `seen`, whether the page is looked at; check(), who's signed in, asked again
@@ -47,6 +48,7 @@ import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
 import { say, typedHere } from '@inflite/ui';
 import { load, loadWith } from './load.ts';
+import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
 /* ---- one store, with this browser's own database, locks and tabs ---- */
@@ -64,7 +66,7 @@ export const state = signal<'opening' | 'in' | 'out'>('opening');
 shop = store({
   db: await openDb(), call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false,
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
-  out() { state.value = 'out'; stream.stop(); void emptied(); },
+  out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
@@ -78,7 +80,20 @@ async function emptied() {
   void load.quietly(() => import('./parts/fit/kept.ts')).then((m) => m.forgetTraces()).catch(() => {});
 }
 
+/* ---- files on this device, in a database of their own (parts/files-db.ts) ---- */
+/** Whether anything's in it, so that nothing of it is loaded, or the database made, before there is. */
+export const filed = { has: (what: 'kept' | 'going') => { try { return localStorage.getItem(`ifl2:${what}`) === '1'; } catch { return false; } }, set: (what: 'kept' | 'going', on: boolean) => { if (on) localStorage.setItem(`ifl2:${what}`, '1'); else try { localStorage.removeItem(`ifl2:${what}`); } catch { /* storage is off, so it wasn't there */ } } };
+const anyFiled = () => filed.has('kept') || filed.has('going'), unfiled = () => { filed.set('kept', false); filed.set('going', false); };
+/** (one tab at a time: another may take the same signing out for a sign-in that ran out, and would write back what's to stay after that) */
+const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:files-left', async () => {
+  if (!anyFiled()) return; try { const f = await load.quietly(() => import('./parts/files-db.ts')); f.files.open(); if (!await f.left(f.files, whose, how)) unfiled(); }
+  // (what can't be sorted through goes, rather than stay to be read)
+  catch { unfiled(); try { indexedDB.deleteDatabase('inflite2-files'); } catch { /* none, or not allowed one */ } }
+});
+
 export const { me, online, waiting, problems, onLive, refresh } = shop;
+/** Goes up whenever an item here may have changed, for what follows them all. And whether this browser is still this person's. */
+export const { stirred, same, changes } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
 export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
@@ -90,7 +105,9 @@ export const flush = async (): Promise<void> => { await Promise.all([shop.flush(
 /* ---- Chat's own store: a database for each account ---- */
 const CHATS = 'inflite2-chat-', chatStore = async () => (await load.quietly(() => import('./chat/store.ts'))).chatsHere; let was: string | undefined, leaving = false;
 /** How many things signing out would lose, whatever they're waiting for. */
-export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent(); return who ? n + await (await chatStore()).unsent(who) : n; };
+export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (filed.has('going') ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await (await chatStore()).unsent(who) : n; };
+/** (parts/uploads.ts says how many are still to go up, once it's loaded) */
+let uploading: (() => Promise<number>) | null = null; export const countUploads = (left: () => Promise<number>) => { uploading = left; };
 /** Signs this device out for good, once the server has. */
 export async function signedOut(): Promise<void> {
   const who = me.peek()?.account ?? was; leaving = true;
@@ -136,7 +153,11 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('online', () => { shop.reached(true); void shop.flush(); stream.start(); });
 addEventListener('offline', () => { shop.reached(false); stream.stop(); });
 /** Signed in, here or in another tab: `me` says who. */
-me.subscribe((who) => { if (who && state.peek() !== 'in') { state.value = 'in'; stream.start(); } });
+me.subscribe((who) => {
+  if (!who || state.peek() === 'in') return; state.value = 'in'; stream.start();
+  // (what was on its way up goes on, and what's kept here is put right)
+  if (filed.has('going')) void load.later(() => import('./parts/uploads.ts')).catch(() => {}); if (anyFiled()) void load.later(() => import('./parts/kept-files.ts')).catch(() => {});
+});
 
 /** Opens what this device has, then asks InFlite who this is. Settles as soon as there's something to show. */
 export async function open(): Promise<void> {
@@ -167,6 +188,8 @@ export function useItem(id: string | null): { item: Item | null | undefined; wai
 /* ---- changing ---- */
 export const items = {
   make: shop.items.make, change: shop.items.change, remove: shop.items.remove,
+  /** Takes back a removal InFlite hasn't had yet. False: it has, so it's `bin.restore` that puts it back. */
+  unremove: shop.items.unremove,
   /** An item as it is at this moment, this device's own changes in it. Doesn't follow it: that's useItem. Undefined the first
    *  time, for one that hasn't been on the screen: it's then on its way from this device's own copy. */
   now: (id: string): Item | null | undefined => shop.item(id).item.peek(),
@@ -193,18 +216,29 @@ const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
   const was = online.peek(), end = () => { clearTimeout(t); stop(); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, was ? 3000 : 15e3), stop = online.subscribe((on) => { if (on && !was) end(); }); signal?.addEventListener('abort', end);
 });
 /** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
- *  waiting for a connection: it stays where it was, and carries on by itself. */
-export async function upload(file: File, to: { space?: string; folder?: string } = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal): Promise<Item> {
-  let next = 0, sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
+ *  waiting for a connection: it stays where it was, and carries on by itself. `far`: where it had got to before InFlite was closed,
+ *  whose `note` is told each step as it's done. */
+export async function upload(file: File, to: To = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal, far?: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item> {
+  let sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
   const send = async <T>(go: () => Promise<T>): Promise<T> => {
     for (let tries = 0; ;) try { const r = await go(); if (paused) say(false); return r; }
     catch (e) { const f = failed(e); if (signal?.aborted) throw e; if (f.code === 'offline') { say(true); await reconnected(signal); if (signal?.aborted) throw e; continue; } if (tries >= 4 || !['busy', 'slow_down', 'broken'].includes(f.code)) throw e; await new Promise((r) => setTimeout(r, (f.retry ?? 2 ** tries++) * 1000)); }
   };
-  const up = await send(() => call('file.start', { body: { name: file.name.slice(0, 255) || 'File', size: file.size, mime: file.type || 'application/octet-stream', ...to }, signal })), etags: string[] = new Array(up.parts);
+  const start = (t: To, key?: string) => send(async () => {
+    // (a folder made here goes first)
+    if (t.folder && shop.changes.peek().get(t.folder)?.made) { await shop.flush(); if (shop.changes.peek().get(t.folder)?.made) throw new CallFailed('offline'); }
+    return call('file.start', { body: { name: file.name.slice(0, 255) || 'File', size: file.size, mime: file.type || 'application/octet-stream', ...t }, signal, key });
+  });
+  // (its folder may have gone since, or the file it's to replace: it isn't lost for that)
+  const up = far?.up ?? await start(to, far?.key).catch((e: unknown) => { const f = failed(e); if (signal?.aborted || !(to.folder || to.replaces) || (f.code !== 'not_found' && f.field !== 'folder')) throw e; const { folder: _, replaces: __, ...t } = to; return start(t); }), etags: (string | null)[] = far?.etags?.slice() ?? new Array<null>(up.parts).fill(null), sizeOf = (n: number) => Math.min(up.part, file.size - n * up.part);
+  if (!far?.up) await far?.note({ up, etags }); sent = etags.reduce((n, e, i) => n + (e ? sizeOf(i) : 0), 0); if (sent) say(); const left = etags.flatMap((e, n) => e ? [] : [n]);
   const one = async () => {
-    while (next < up.parts) { const n = next++, part = file.slice(n * up.part, (n + 1) * up.part); etags[n] = (await send(() => call('file.part', { params: { id: up.upload, n: n + 1 }, body: part, signal }))).etag; sent += part.size; say(); }
+    for (let n = left.shift(); n !== undefined; n = left.shift()) { const at = n, part = file.slice(at * up.part, (at + 1) * up.part); etags[at] = (await send(() => call('file.part', { params: { id: up.upload, n: at + 1 }, body: part, signal }))).etag; void far?.note({ etags: etags.slice() }); sent += part.size; say(); }
   };
-  await Promise.all(Array.from({ length: Math.min(4, up.parts) }, one));
-  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags }, signal })); void shop.pull(); return item;
+  await Promise.all(Array.from({ length: Math.min(4, left.length) }, one)); let maybe = !!far?.tried; if (!maybe) await far?.note({ tried: Date.now() });
+  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags: etags as string[] }, signal }).catch(async (e: unknown) => {
+    // (whether it may have landed, its answer lost. Refused, it hasn't: one that's then gone from there has to be sent again, not taken for one that's been removed)
+    const { code } = failed(e); if (['offline', 'busy', 'slow_down', 'broken'].includes(code)) maybe = true; else if (code !== 'signed_out' && !(maybe && code === 'not_found')) await far?.note({ tried: undefined }); throw e;
+  })); void shop.pull(); return item;
 }
 export type { Args };

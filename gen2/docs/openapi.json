@@ -11111,13 +11111,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {
@@ -11362,13 +11366,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {
@@ -11558,13 +11566,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {

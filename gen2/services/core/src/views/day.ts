@@ -11,7 +11,7 @@ import { textOf } from '../html.ts';
 import { findAll, toItem, type Row } from '../store.ts';
 import { typesFor, visible } from '../spaces.ts';
 import { onceEach } from './fitness.ts';
-import { cap, clip, count, dayName, firstLine, km, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
+import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
 import { atNow, forecast, homeOf, outdoors, strip, type Forecast } from './weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, happens, instantOn, nextBirthday, nextDay, shortOf, timeAt, touches, windowOf, zoneOr, type Once, type Repeat, type Short, type Window } from './when.ts';
@@ -112,7 +112,7 @@ function eventLine(r: Row, i: ItemOf<'event'>, once: Once, day: string, w: Windo
 const OUTSIDE = new Set(['ride', 'run', 'walk', 'other']);
 function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w: Window, look: Look): Moment {
   const d = i.data, done = !d.planned || !!d.done, why = reason(r, i), ends = once.starts === undefined ? undefined : once.ends ?? (d.minutes ? once.starts + d.minutes * MIN : undefined), { span, ...where } = place({ ...once, ends }, day, w, look), b = base(r, i, look, day, !r.repeats && !span);
-  if (done) { const detail = lines([[d.distance ? km(d.distance) : '', d.climb ? `${Math.round(d.climb).toLocaleString('en-GB')} m climbing` : '', d.minutes ? lengthOf(d.minutes) : ''].filter(Boolean).join(', ')]); return { ...b, ...where, past: where.past || d.done === true, title: i.title, ...(detail ? { detail } : {}) }; }
+  if (done) { const detail = lines([[d.distance ? distanceOf(d.distance, look.actor.units) : '', d.climb ? `${heightOf(d.climb, look.actor.units)} climbing` : '', d.minutes ? lengthOf(d.minutes) : ''].filter(Boolean).join(', ')]); return { ...b, ...where, past: where.past || d.done === true, title: i.title, ...(detail ? { detail } : {}) }; }
   const long = d.minutes ? lengthOf(d.minutes) : '', told = /\d\s?(min|h|hours?)\b/i.test(i.title), hours = d.indoor || !OUTSIDE.has(d.sport) || where.past ? [] : look.hours;
   const wx = why.strong ? null : once.starts !== undefined ? outdoors(hours, once.starts, ends ?? once.starts + HOUR, look.actor.units) : dryPart(hours, day, look);
   const detail = lines([span, why.strong, wx?.say, !why.strong && !wx && (d.effort && !i.title.toLowerCase().includes(d.effort.toLowerCase()) ? d.effort : why.weak)]);
@@ -165,7 +165,8 @@ function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment 
 const repeatsOn = (i: ItemOf<'money'>, due: string, day: string, r: Row) => !!i.data.repeat && day > due && nextDay(i.data.repeat, i.data.due!, addDays(day, -1), shortOf(r)) === day;
 function pigeonLine(r: Row, i: ItemOf<'message'>, day: string, look: Look): Moment | null {
   const lands = i.data.lands ? at(i.data.lands) : NaN; if (Number.isNaN(lands) || dayAt(look.zone, lands) !== day) return null;
-  const from = i.data.from?.split(' ')[0], miles = i.data.miles ? count(Math.round(i.data.miles), 'mile') : '', detail = lines([[miles, i.data.preview].filter(Boolean).join(', ')]);
+  // (a pigeon's are miles for anyone who's never chosen, as they are in the first generation)
+  const from = i.data.from?.split(' ')[0], far = !i.data.miles ? '' : look.actor.units ? distanceOf(i.data.miles * 1609.344, look.actor.units) : count(Math.round(i.data.miles), 'mile'), detail = lines([[far, i.data.preview].filter(Boolean).join(', ')]);
   return { ...base(r, i, look, day, true), slot: 'timed', at: iso(lands), title: from ? `${possessive(from)} pigeon ${lands <= look.now ? 'landed' : 'lands'}` : i.title, ...(detail ? { detail } : {}), past: lands <= look.now };
 }
 const GOING = { flight: 'Flight', train: 'Train', ferry: 'Ferry', coach: 'Coach', car: 'Car' } as Partial<Record<string, string>>;

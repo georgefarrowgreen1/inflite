@@ -54,8 +54,12 @@ self.addEventListener('fetch', (e) => {
 const inside = (url) => { try { const u = new URL(url ?? '/', location.origin); return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/'; } catch { return '/'; } };
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
-  // (a browser wants something shown for every push)
-  e.waitUntil(self.registration.showNotification(String(m.title || 'InFlite'), { body: m.body ? String(m.body) : undefined, tag: m.tag ? String(m.tag) : undefined, icon: '/icon-192.png', data: { url: inside(m.url) } }));
+  // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
+  e.waitUntil((async () => {
+    await self.registration.showNotification(String(m.title || 'InFlite'), { body: m.body ? String(m.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url) } });
+    // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
+    if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const url = inside(e.notification.data?.url);
@@ -64,8 +68,18 @@ self.addEventListener('notificationclick', (e) => {
     if (!page) return self.clients.openWindow(url); page.postMessage({ t: 'go', url }); return page.focus().catch(() => self.clients.openWindow(url));
   })());
 });
+const told = (method, body) => fetch('/v2/push', { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+/** The browser has changed this device's address, or ended it: InFlite is given the new one. Some browsers don't say what the old one was. If this can't be
+ *  done now, the app does it when it's next opened (app/src/notices.ts). */
 self.addEventListener('pushsubscriptionchange', (e) => e.waitUntil((async () => {
-  const options = e.oldSubscription?.options; if (!options) return;
-  const s = (e.newSubscription ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey })).toJSON();
-  await fetch('/v2/push', { method: 'PUT', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, device: 'A device that changed its address' }) });
+  const push = self.registration.pushManager, was = e.oldSubscription; let s = e.newSubscription ?? await push.getSubscription();
+  if (!s) {
+    let key = was?.options?.applicationServerKey; if (!key) { const r = await fetch('/v2/push/key', { credentials: 'same-origin' }); key = r.ok ? (await r.json()).key : null; } if (!key) return;
+    s = await push.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  }
+  // (what it's called, as the app last said it: see `subscribe` there)
+  const name = await (await caches.match('/device', { cacheName: 'inflite2-device' }))?.text(), { endpoint, keys: { p256dh, auth } } = s.toJSON();
+  const r = await told('PUT', { endpoint, keys: { p256dh, auth }, device: name || 'A device that changed its address' });
+  // (nobody's signed in here any more. And once it's known by the new one, the old one isn't said to have stopped)
+  if (r.status === 401) await s.unsubscribe(); else if (r.ok && was && was.endpoint !== endpoint) await told('DELETE', { endpoint: was.endpoint });
 })()));

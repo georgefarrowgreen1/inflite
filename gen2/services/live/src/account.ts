@@ -79,7 +79,7 @@ export class Account {
     try {
       if (!this.account || this.removing) return;
       const now = this.d.now(), due = this.sql<{ name: string }>('SELECT name FROM timers WHERE at <= ?', now).map((t) => t.name);
-      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse(), fitness: () => this.fitness(), rides: () => rides({ env: this.env, d: this.d, account: this.account, lend: (id, work) => this.lend(id, work), spread: (t, s) => this.spread(t, s) }) };
+      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account, { recall: (k) => this.recall(k), remember: (k, v) => this.remember(k, v), wasDone: (k) => this.wasDone(k), markDone: (k) => this.markDone(k) }), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse(), fitness: () => this.fitness(), rides: () => rides({ env: this.env, d: this.d, account: this.account, lend: (id, work) => this.lend(id, work), spread: (t, s) => this.spread(t, s) }) };
       // (one that a later version left behind would be due for ever. When that one's back it starts its own again: ./going-on.ts)
       for (const n of due) if (!(n in tasks) && !/^(sync|end|move):/.test(n)) this.timer(n, null);
       // (reminders first; a slow service must never hold one up)
@@ -182,7 +182,7 @@ export class Account {
     if (of('items')) this.sooner('out', now + 1000);
     if (of('fitness')) this.sooner('fitness', now + 5000);
     if (of('astra')) void heedRiding(this.env, this.account).catch((e) => broke('heed:riding', e));
-    if (of('account')) this.sooner('morning', now + 2000);
+    if (of('account')) { this.sooner('morning', now + 2000); if (this.recall('devices')) this.sooner('weather', now + 2000); }
   }
   /** Sign-ins have ended: their streams close now, and their notifications stop. With no list it's all of them but `keep`,
    *  which has to be said: one that's marked as ended here never gets a stream again. */
@@ -195,11 +195,11 @@ export class Account {
   }
 
   /* ---- reminders, the morning, prices, rules ---- */
-  /** A device started or stopped wanting notifications. (`weather` is let go of here and never set yet: 2.0 would ring a timer it doesn't know for ever, and it's what the first 2.1 goes back to) */
+  /** A device started or stopped wanting notifications. */
   async devices() {
     // (one that stopped by itself counts for a while: they still want to be told, and what didn't reach them is kept to show them)
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
-    if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
+    if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
   }
   // (asked as the person: core says times as their clocks do)
   private async alerts(): Promise<number | null> {

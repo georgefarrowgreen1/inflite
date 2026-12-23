@@ -1,30 +1,39 @@
 // Changing what InFlite knows about the person themselves, and whether this device is notified. For joining and settings.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Field, Line, Row, Rows, Stack, Switch, Text } from '@inflite/ui';
+import { Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
-import { call, load, me, signedIn } from '../data.ts';
+import { call, kept, load, me, online, refresh, signedIn, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
-import type { Notifying } from '../session.ts';
+import type { Notifying } from '../notices.ts';
 import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
 
 /** Saves a change to the account, and shows it everywhere at once. */
 export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await signedIn(await call('me.change', { body })); }
 
-const session = () => load(() => import('../session.ts'));
-/** How notifications stand on this device; null until that's known. */
-export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<void> } {
-  const [state, set] = useState<Notifying | null>(null), look = async () => set(await (await load.quietly(() => import('../session.ts'))).notifying()); useEffect(() => { const again = () => { look().catch(() => {}); }; again(); if (!inApp()) return; addEventListener('inflite:native', again); return () => removeEventListener('inflite:native', again); }, []);
-  return { state, async turn(on) { const s = await session(); if (on) set(await s.notify()); else { await s.stopNotifying(); await look(); } } };
+const notices = () => load(() => import('../notices.ts'));
+/** How notifications stand on this device; null until that's known. `turn` gives how they stand then; turned on where they're on already, it begins again. */
+export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<Notifying> } {
+  const [state, set] = useState<Notifying | null>(null), look = async () => { const now = await (await load.quietly(() => import('../notices.ts'))).notifying(); set(now); return now; };
+  // (they may have been to the browser's own settings, or the phone's, and come back)
+  useEffect(() => { const again = () => { if (document.visibilityState !== 'hidden') look().catch(() => {}); }, app = inApp(); again(); document.addEventListener('visibilitychange', again); if (app) addEventListener('inflite:native', again); return () => { document.removeEventListener('visibilitychange', again); if (app) removeEventListener('inflite:native', again); }; }, []);
+  return { state, async turn(on) { const n = await notices(); let now: Notifying; if (on) set(now = await n.notify(state === 'on')); else { await n.stopNotifying(); now = await look(); } void refresh((name) => name === 'push.list'); return now; } };
 }
 const NOTIFYING: Record<Notifying, string> = {
-  on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.',
+  on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.', lost: 'Off. This browser stopped them by itself. Turn them on again.',
   blocked: 'Turned off in this browser’s settings. Allow notifications for this address there, then come back.', install: 'On an iPhone or iPad, add InFlite to your Home Screen first: choose Share, then Add to Home Screen, and open it from there.', cannot: 'This browser can’t show notifications. Try your phone.',
   refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.',
 };
+export const notifyingSaid = (state: Notifying): string => state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state];
+const HERE = 'Notifications on this device';
 export function ThisDevice({ of }: { of: ReturnType<typeof useNotifying> }) {
-  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (!state) return null;
-  return <Stack gap={2}><Rows><Row wrap title="Notifications on this device" detail={state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state]} end={state === 'on' || state === 'off' ? <Switch label="Notifications on this device" on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows>{state === 'refused' && phone && <phone.PhoneSettings />}<Trouble of={doing.error} /></Stack>;
+  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (!state) return <Rows><Row title={HERE} detail="Looking at this device" /></Rows>;
+  return <Stack gap={2}><Rows><Row wrap title={HERE} detail={notifyingSaid(state)} end={state === 'on' || state === 'off' || state === 'lost' ? <Switch label={HERE} on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows>{state === 'refused' && phone && <phone.PhoneSettings />}<Trouble of={doing.error} /></Stack>;
+}
+/** One of this device's own small things (`kept`), and changing it. Undefined until it's known. */
+export function useKept<T>(name: string): [T | null | undefined, (v: T | null) => void] {
+  const [v, set] = useState<T | null | undefined>(undefined); useEffect(() => { let on = true; kept.get<T>(name).catch(() => null).then((x) => { if (on) set(x ?? null); }); return () => { on = false; }; }, [name]);
+  return [v, (x) => { set(x); void kept.set(name, x).catch(() => {}); }];
 }
 // (switches show what's been chosen while it's being saved, and go back if it couldn't be)
 /** The morning summary: whether there is one, and when. */
@@ -32,11 +41,27 @@ export function Morning({ notifying }: { notifying: ReturnType<typeof useNotifyi
   const on = me.value?.morning ?? null, [time, set] = useState(on ?? '07:15'), doing = useDoing(); useEffect(() => { if (on) set(on); }, [on]);
   const save = (to: string | null) => doing.run(async () => {
     // (asked from the same tap, or a browser won't show its question)
-    if (to && !on && notifying.state === 'off') await notifying.turn(true).catch(() => {}); await changeYou({ morning: to });
+    if (to && !on) await wanting(notifying); await changeYou({ morning: to });
   }, to ? 'on' : 'off');
   return <Stack gap={3}><Rows><Row wrap title="Morning summary" detail="Your day in a few lines: the weather, what’s on, and what’s waiting for you." end={<Switch label="Morning summary" on={doing.busy ? doing.busy === 'on' : !!on} onChange={(v) => { void save(v ? time || '07:15' : null); }} />} /></Rows>
     {on && <Field label="Send it at" type="time" data-kept={time === on || undefined} value={time} onInput={set} error={doing.error?.field === 'morning' ? doing.error.message : undefined} onEnter={() => { if (time && time !== on) void save(time); }} />}
     {on && time && time !== on && <Line><Button disabled={!!doing.busy} onClick={() => { void save(time); }}>{`Change it to ${time}`}</Button></Line>}
     {on && notifying.state && notifying.state !== 'on' && <Text size={2} tone="mut">It comes as a notification, so it needs notifications on at least one of your devices.</Text>}
-    <Trouble of={doing.error} but={on ? ['morning'] : []} /><NeedsConnection /></Stack>;
+    <Trouble of={doing.error} but={on ? ['morning'] : []} /><OlderMorning on={!!on} notifying={notifying} /><NeedsConnection /></Stack>;
+}
+/** Turned on here first, when what's being asked for comes as a notification. Whether or not that works, what was asked for goes on. */
+const wanting = async (n: ReturnType<typeof useNotifying>) => { if (n.state === 'off' || n.state === 'lost') await n.turn(true).catch(() => {}); };
+const THEIRS = { today: 'a morning summary', weather: 'its weather briefing', fitness: 'its training reminder' };
+/** The one the older InFlite sends, so that there are never two by surprise: having it from here, or from there again. */
+function OlderMorning({ on, notifying }: { on: boolean; notifying: ReturnType<typeof useNotifying> }) {
+  const who = me.value, has = !!who?.has.gen1 && who.role !== 'guest' && who.has.older !== 'gone', { data, error } = useRoute('notices.older', has ? {} : null, { fresh: 60e3 }), doing = useDoing(), [both, keepBoth] = useKept<boolean>('notices.both'), it = data?.morning;
+  // (looked at again even when it couldn't be done: ours may be on by then, with theirs not known to be off)
+  const change = (bring: boolean) => void doing.run(async () => { if (bring) await wanting(notifying); try { await call(bring ? 'morning.bring' : 'morning.leave'); keepBoth(null); } finally { await call('me.get').then(signedIn).catch(() => {}); await refresh((n) => n === 'notices.older'); } }).then((r) => { if (r.ok) say(bring ? 'Your morning summary comes from here now' : 'Your morning summary comes from the older InFlite again'); });
+  if (!has || both === undefined) return null; if (!it) return error && error.code !== 'offline' ? <Text size={2} tone="mut">The older InFlite didn’t answer. If it sends you a morning summary as well, that can’t be shown just now.</Text> : null;
+  const shut = !!doing.busy || !online.value, trouble = <Trouble of={doing.error} />;
+  if (it.brought) return <Stack gap={2}><Text size={2} tone="mut">{on ? 'Your morning summary comes from here now, and not from the older InFlite.' : 'The older InFlite’s is off too, so you have no morning summary.'}</Text><Line><Button kind="plain" disabled={shut} onClick={() => change(false)}>{doing.busy ? 'Going back' : 'Go back to the older one'}</Button></Line>{trouble}</Stack>;
+  const said = !on && it.from === 'today' ? `Your morning summary comes from the older InFlite, at ${it.at}` : `The older InFlite sends you ${THEIRS[it.from]}${on ? ' as well,' : ''} at ${it.at}`, more = [!on && it.from !== 'today' && 'Here, it’s part of your morning summary.', it.email && 'If you bring it here, its email stops as well.'].filter(Boolean).join(' ');
+  const bring = <Button disabled={shut} onClick={() => change(true)}>{doing.busy ? 'Bringing it' : 'Bring it here'}</Button>;
+  return on && both ? <Stack gap={2}><Text size={2} tone="mut">{`${said}.`}</Text><Line>{bring}</Line>{trouble}</Stack>
+    : <Card title={said} actions={<>{bring}{on && <Button kind="plain" onClick={() => keepBoth(true)}>Keep both</Button>}</>}>{(more || doing.error) && <Stack gap={2}>{more && <Text size={2}>{more}</Text>}{trouble}</Stack>}</Card>;
 }

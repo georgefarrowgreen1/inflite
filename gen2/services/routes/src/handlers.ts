@@ -1,6 +1,6 @@
 // The route planner's front: a ride through places in order, or a loop of about a length, on InFlite's own router.
 import { Refused, type BodyOf, type OutputOf } from '@inflite/contract';
-import type { Handlers } from '@inflite/server';
+import { notYet, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { healthViews } from './health.ts';
 

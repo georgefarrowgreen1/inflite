@@ -8,7 +8,7 @@ import type { Ctx, Env } from '../env.ts';
 import { said as line } from '../journal.ts';
 import { change, dataOf, findAll, journalled, toItem } from '../store.ts';
 import { quoted } from '../words.ts';
-import { km, lengthOf } from '../views/say.ts';
+import { distanceOf, lengthOf } from '../views/say.ts';
 import { alone, aloneOf, outside, unsaid } from './alone.ts';
 import { RIDE_ID, follow, fromSession, toSessions } from './arrive.ts';
 import { openStreams } from './bytes.ts';
@@ -70,7 +70,7 @@ async function likeIt(db: D1Database, me: string, f: Fit, who: Actor): Promise<F
 
 /* ---- one of them ---- */
 /** What a place says of it, in a line: "Morning Ride, 62 km in 2 h 24 min". */
-function saidWords(s: Src): string { const d = saidOf(s), of = d.rec ?? d, title = d.own?.title ?? d.title ?? d.rec?.title ?? d.name, secs = of.moving ?? of.secs, far = of.metres ? km(of.metres) : '', long = secs ? lengthOf(Math.round(secs / 60)) : '', what = [far, long].filter(Boolean).join(' in '), all = [title, what].filter(Boolean).join(', '); return s.gone !== null ? `No longer on ${fromWords(s)}` : all || (s.source === 'strava' ? 'Sent there from here' : 'It’s there too'); }
+function saidWords(s: Src, units?: Actor['units']): string { const d = saidOf(s), of = d.rec ?? d, title = d.own?.title ?? d.title ?? d.rec?.title ?? d.name, secs = of.moving ?? of.secs, far = of.metres ? distanceOf(of.metres, units) : '', long = secs ? lengthOf(Math.round(secs / 60)) : '', what = [far, long].filter(Boolean).join(' in '), all = [title, what].filter(Boolean).join(', '); return s.gone !== null ? `No longer on ${fromWords(s)}` : all || (s.source === 'strava' ? 'Sent there from here' : 'It’s there too'); }
 /** Beside what was asked of them, stretch by stretch. */
 async function reviewed(env: Env, f: Fit, workout: string | null): Promise<Review | null> {
   const s = workout && f.streams ? await openStreams(env, f.streams) : null; if (!s) return null; const { by } = JSON.parse(f.sums) as Sum, speed = f.sport === 'swim' ? by?.swim && 100 / by.swim : by?.run && 1000 / by.run;
@@ -83,7 +83,7 @@ async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
     sharesOf(db, me, f.item), sentOf(db, f.item), likeIt(db, me, f, c.actor),
     db.prepare(`SELECT b.kind, b.at, b.value, 1 + (SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND ${BEATS('o', 'b')} AND ${ALIVE('o')}) AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
   const d = dataOf<'activity'>(row), asked = session?.given ?? session?.workout ?? null;
-  return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device ?? undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
+  return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device ?? undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x, c.actor.units), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
     session: session ? { id: session.id, name: (JSON.parse(asked!) as Workout).name ?? '', state: session.state, went: session.went ? JSON.parse(session.went) as NonNullable<FitActivity['session']>['went'] : null, revision: session.revision, review: await reviewed(c.env, f, asked) } : null, shares, sent, alone: aloneOf(sources), same, places: places.results.map((p) => ({ ...p })) };
 }
 

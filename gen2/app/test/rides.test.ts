@@ -30,7 +30,7 @@ function device(db: RideDb = memoryRides()) {
   /** Until all that can happen by itself has. (A hash is made on another thread, so the ones asked for before these are done too, however busy the machine.) */
   const settle = async () => { for (let i = 0; i < 8; i++) { await Promise.all([1, 2, 3, 4].map(() => crypto.subtle.digest('SHA-256', new Uint8Array(1)))); for (let n = 0; n < 12; n++) await turn(); } };
   const tab = (account: string | null = 'acc_maya', wrap: (db: RideDb) => RideDb = (x) => x, whose?: () => Promise<string>) => {
-    const me = signal(account ? { account } : null), online = signal(true), page = { hear: (_: Note) => {}, gone: false }, never = new Promise<never>(() => {}), done: Done[] = [], reach = { able: true }; let shut = () => {}; const left = new Promise<void>((ok) => { shut = ok; }); tabs.add(page); const kept = wrap(db);
+    const me = signal<{ account: string; leaves?: string } | null>(account ? { account } : null), online = signal(true), page = { hear: (_: Note) => {}, gone: false }, never = new Promise<never>(() => {}), done: Done[] = [], reach = { able: true }; let shut = () => {}; const left = new Promise<void>((ok) => { shut = ok; }); tabs.add(page); const kept = wrap(db);
     const alive = <T>(p: Promise<T>) => p.then((x) => page.gone ? never : x, (e) => { if (page.gone) return never; throw e; });
     const q = rideQueue({ open: async () => kept, call: ((n: never, a: never) => alive((there.call as (n: never, a: never) => Promise<unknown>)(n, a))) as unknown as Call, me, whose, online, reachable: () => reach.able, now: () => clock.now, done: (d) => done.push(d),
       later: (go, ms) => { const t = { at: clock.now + ms, go, of: page }; timers.add(t); return () => timers.delete(t); },
@@ -63,6 +63,10 @@ test('it’s kept until size and hash both match, and a wrong one of either keep
 test('no connection keeps it, and one sends it at once', async () => {
   const d = device(), t = d.tab(); t.online.value = false; t.reach.able = false; await t.saveRide(morning()); await d.pass(3 * 60 * MIN); assert.deepEqual([d.there.asked.length, t.saving.value.length], [0, 1], 'nothing’s even tried while the device says there’s none');
   t.reach.able = true; t.online.value = true; await d.settle(); assert.deepEqual([d.there.acts.size, t.saving.value.length], [1, 0]);
+});
+test('while the account’s to be deleted it waits, with nothing said of it, and goes at once when that’s kept', async () => {
+  const d = device(), t = d.tab(); t.me.value = { account: 'acc_maya', leaves: '2026-07-15T09:00:00Z' }; d.there.before = Array.from({ length: 50 }, () => refused('not_allowed', undefined, undefined, 'leaving')); await t.saveRide(morning()); await d.pass(3 * 60 * MIN); assert.deepEqual([t.saving.value.map((x) => x.say), t.done, (await d.db.sending('acc_maya')).length], [[null], [], 1]);
+  d.there.before = []; t.me.value = { account: 'acc_maya' }; await d.settle(); assert.deepEqual([d.there.acts.size, t.saving.value.length], [1, 0]);
 });
 test('it tries again after 1, 5 and 30 minutes, then each 30', async () => {
   const d = device(), t = d.tab(), when: number[] = [], from = d.clock.now; d.there.before = Array.from({ length: 5 }, lost); await t.saveRide(morning()); await d.settle(); let n = d.there.asked.length; when.push(0);

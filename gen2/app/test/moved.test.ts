@@ -1,0 +1,100 @@
+// Moving here from the older InFlite, in words: how each area stands, part by part, what's asked, and which one thing comes first;
+// and calendars by their links, of which there can be several.
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { MoveId } from '@inflite/contract';
+import * as w from '../src/parts/moved.ts'; import * as g from '../src/parts/getting-in.ts';
+
+const L = 'Europe/London', now = Date.parse('2027-01-12T10:00:00Z'), AT = '2027-01-03T09:00:00.000Z', NAMES = { 'gen1-people': 'People', 'gen1-calendar': 'Calendar', 'gen1-notes': 'Notes', 'gen1-reminders': 'Reminders' } as const;
+type Bit = Partial<w.Part>; const part = (id: string, name: string, x: Bit = {}): w.Part => ({ id, name, state: 'offered', late: 0, held: 0, ...x });
+const move = (id: MoveId, state: w.Move['state'], parts: w.Part[], x: Partial<w.Move> = {}): w.Move => ({ id, state, canGoBack: state !== 'offered', parts, left: [], ...state === 'moved' ? { at: AT } : {}, ...x });
+/** The four of a diary, in order. */
+const diary = (state: w.Move['state'], ...of: Bit[]) => move('diary', state, Object.entries(NAMES).map(([id, name], i) => part(id, name, { state, ...of[i] })));
+const files = (state: w.Move['state'], ...of: Bit[]) => move('files', state, ['Files', 'Folders', 'Earlier versions'].map((name, i) => part(name.toLowerCase().split(' ').at(-1)!, name, { state, ...of[i] })));
+const steps = (m: w.Move) => w.stepsOf(m).map((s) => [s.title, s.detail ?? '', s.state]);
+const done = (n: number, x: Bit = {}): Bit => ({ state: 'moved', there: n, here: n, at: AT, ...x });
+
+test('Settings says how it all stands, and there’s no row for someone with nothing there', () => {
+  const said = (...all: w.Move[]) => w.movedSaid(all, now, L); assert.equal(said(), null);
+  assert.equal(said(diary('offered')), 'Ready to move'); assert.equal(said(diary('moving')), 'Moving'); assert.equal(said(diary('waiting')), 'Moving', 'it’s waiting by itself, and nothing’s theirs to do'); assert.equal(said(diary('returning')), 'Going back'); assert.equal(said(diary('stuck')), 'Needs a look'); assert.equal(said(diary('moved')), 'Moved on 3 January');
+  assert.equal(said(diary('moved'), files('offered')), 'Ready to move'); assert.equal(said(diary('moved'), files('moved')), 'Moved on 3 January'); assert.equal(said(move('files', 'moved', [], { at: '2026-05-09T09:00:00Z' }), diary('moved')), 'Moved on 3 January', 'the last of them');
+  assert.equal(said(files('moving'), diary('moved', {}, done(4, { needs: 'calendars' }))), 'Needs a look', 'what needs them comes first, moved or not'); for (const needs of ['answer', 'notify', 'resume'] as const) assert.equal(said(diary('waiting', {}, { needs })), 'Needs a look', needs);
+  assert.equal(said(move('photo', 'moved', [], { at: undefined })), 'Moved');
+});
+test('what needs them is first when the page opens, and nothing changes places after that', () => {
+  const all = [diary('moved'), files('offered'), move('weather', 'stuck', [])]; assert.deepEqual(w.inOrder(all), ['weather', 'diary', 'files']);
+  assert.deepEqual(w.inOrder([diary('moved'), files('stuck'), move('weather', 'moving', [])], ['weather', 'diary', 'files']), ['weather', 'diary', 'files']); assert.deepEqual(w.inOrder([diary('moved'), move('photo', 'offered', [])], ['weather', 'diary']), ['diary', 'photo'], 'one that’s gone goes, and a new one is last');
+});
+test('one thing on the page is the thing to do', () => {
+  const main = (...all: w.Move[]) => w.mainOf(all); assert.equal(main(diary('moving'), files('offered'), move('photo', 'offered', [])), 'files'); assert.equal(main(diary('moved')), undefined); assert.equal(main(diary('moved', { held: 2, needs: 'answer' }), files('offered')), 'diary'); assert.equal(main(files('stuck'), diary('offered')), 'files', 'the first on the page, whatever order live gives them in');
+  assert.deepEqual([diary('offered'), diary('moving'), diary('waiting'), diary('waiting', {}, {}, {}, { needs: 'notify' }), diary('stuck'), diary('stuck', { state: 'stuck', needs: 'answer', held: 3 }, { state: 'moved' }, { state: 'moved' }, { state: 'moved' }), diary('moved'), diary('returning')].map(w.actOf), ['go', null, null, 'notify', 'again', 'answer', null, null]);
+});
+
+test('the diary, before it’s begun: what will happen, and that a part they’d disconnected won’t be brought', () => {
+  const m = diary('offered', {}, { note: 'Disconnected, so nothing will be brought.' }, { note: 'Paused. Carry on with Notes first.', needs: 'resume' }), x = w.wordsOf('diary');
+  assert.equal(w.titleOf(m), 'Move your diary here'); assert.deepEqual(x.says, ['Your calendar, notes, people and reminders show here, but they’re still kept in the older InFlite. Moving them makes this their home.']); assert.deepEqual(x.happens, ['Everything is counted on both sides first', 'Nothing in the older InFlite is deleted', 'You can go back']); assert.equal(x.go, 'Move my diary');
+  assert.deepEqual(w.firstOf(m), [{ id: 'gen1-calendar', title: 'Calendar', detail: 'Disconnected, so nothing will be brought.', act: 'Connect it first', href: '/settings/connections/gen1-calendar' }, { id: 'gen1-notes', title: 'Notes', detail: 'Paused. Carry on with Notes first.', act: 'Open its connection', href: '/settings/connections/gen1-notes' }]); assert.deepEqual(w.firstOf(diary('offered')), []);
+  assert.deepEqual(w.staysOf(m), []); assert.deepEqual(w.staysOf({ ...m, left: ['One link'] }), ['One link']); assert.deepEqual(w.staysOf(files('offered')), ['What’s in its Trash. Put anything you want back there first.']);
+});
+test('while it moves: how far each part has got, and only what’s being read is now', () => {
+  const m = diary('moving', done(13), { here: 0 }); assert.equal(w.titleOf(m), 'Moving your diary here'); assert.deepEqual(w.leadOf(m), ['You can close this. It carries on by itself.']);
+  assert.deepEqual(steps(m), [['People', '13 of 13', 'done'], ['Calendar', 'Reading', 'now'], ['Notes', '', 'waiting'], ['Reminders', '', 'waiting']]);
+  assert.deepEqual(steps(diary('moving', done(13), { here: 1200 }, { there: 214, here: 41 })), [['People', '13 of 13', 'done'], ['Calendar', '1,200 so far', 'now'], ['Notes', '41 of 214', 'now'], ['Reminders', '', 'waiting']]);
+  assert.deepEqual(steps(files('moving', { there: 3, here: 2 }, done(1))), [['Files', '2 of 3', 'now'], ['Folders', '1 of 1', 'done'], ['Earlier versions', '', 'waiting']]);
+  assert.deepEqual(steps(diary('moving', { state: 'moved', note: 'You disconnected this, so nothing was brought.' })).at(0), ['People', 'You disconnected this, so nothing was brought.', 'done']);
+});
+test('while it waits: why, said once however many wait for it, and what’s theirs to do opens where it’s done', () => {
+  const down = 'The older InFlite isn’t answering. This carries on when it does.', all = diary('waiting', done(13), { note: down }, { note: down }, { note: down }); assert.deepEqual(w.leadOf(all), [down], 'it says that it carries on already'); assert.deepEqual(steps(all).slice(1), [['Calendar', '', 'waiting'], ['Notes', '', 'waiting'], ['Reminders', '', 'waiting']]);
+  const one = 'One change made here hasn’t reached the older InFlite yet. This carries on when it has.'; assert.deepEqual(steps(diary('waiting', done(13), done(4), { note: one }))[2], ['Notes', one, 'waiting']); assert.deepEqual(w.leadOf(diary('waiting', done(13), done(4), { note: one })), [], 'its own words say whether it carries on by itself: one that waits to be signed in to doesn’t');
+  const paused = diary('waiting', done(13), { note: 'Paused. Carry on with Calendar first.', needs: 'resume' }, done(2), done(3)), s = w.stepsOf(paused)[1]!; assert.deepEqual([s.detail, s.state, s.href], ['Paused. Carry on with Calendar first.', 'stuck', '/settings/connections/gen1-calendar']); assert.deepEqual(w.leadOf(paused), []); assert.equal(w.titleOf(paused), 'Moving your diary needs a look');
+});
+test('stuck: which part, why, and that the rest is safe', () => {
+  const why = '2 notes in the older InFlite couldn’t be read, so notes stay there for now.', m = diary('stuck', done(13), done(40), { state: 'stuck', note: why }, done(9)); assert.deepEqual(steps(m)[2], ['Notes', why, 'stuck']); assert.equal(w.titleOf(m), 'Moving your diary needs a look'); assert.deepEqual(w.leadOf(m), []); assert.equal(w.safeSaid(m), 'What’s already moved stays moved.'); assert.equal(w.safeSaid(diary('stuck')), 'Everything’s still in the older InFlite.');
+  assert.ok(w.wordsOf('files').without); assert.ok(!w.wordsOf('diary').without);
+  // (what core copies stops all at once, and only its first part is told why: ../../services/live/src/carry.ts)
+  assert.deepEqual(steps(files('stuck', { there: 3, here: 2, note: 'One couldn’t be brought.' }, { there: 1, here: 1 }, { there: 0, here: 0 })), [['Files', 'One couldn’t be brought.', 'stuck'], ['Folders', '1 of 1', 'waiting'], ['Earlier versions', 'None there', 'waiting']], 'one thing needs them, not three'); assert.deepEqual(steps(files('stuck')).map((s) => s[2]), ['stuck', 'stuck', 'stuck'], 'with no word from any, all of them do');
+});
+test('a calendar to connect again doesn’t hold up what’s still moving, nor say that it does', () => {
+  const m = diary('moving', done(13), done(4, { needs: 'calendars', note: 'Connect “A” again by its own address. Until then it still arrives through the older InFlite.' }), {}, {}); assert.equal(w.titleOf(m), 'Moving your diary here'); assert.deepEqual(w.leadOf(m), ['You can close this. It carries on by itself.']); assert.deepEqual(w.calendarsOf(m)!.all, [{ name: 'A' }]); assert.equal(w.movedSaid([m], now, L), 'Needs a look');
+});
+test('a part that didn’t come is said to be there still, beside those that did', () => { assert.deepEqual(w.standsOf(diary('moved', done(13), done(4), { state: 'offered' }, done(2)), now, L).rows.map((r) => `${r.title}: ${r.detail}`)[2], 'Notes: Still kept in the older InFlite.'); });
+test('some that have gone from there: the question is asked in full, once, with an answer that fits how many', () => {
+  const note = 'The older InFlite says 12 people have gone. They’ve been kept here.', m = diary('moved', done(13, { held: 12, needs: 'answer', note }), done(4), done(2), done(3)); assert.deepEqual(w.asksOf(m).map((a) => [a.id, a.note, a.keep, a.remove]), [['gen1-people', note, 'Keep them', 'Remove them here too']]); assert.equal(w.standsOf(m, now, L).rows[0]!.detail, '13 there, 13 here.', 'and the row doesn’t ask it again');
+  const one = w.asksOf(diary('stuck', {}, {}, { held: 1, needs: 'answer', note: 'x' }))[0]!; assert.deepEqual([one.keep, one.remove], ['Keep it', 'Remove it here too']); const who = w.asksOf(diary('stuck', { held: 1, needs: 'answer', note: 'x' }))[0]!; assert.equal(who.keep, 'Keep them', 'a person is never “it”');
+  assert.deepEqual(steps(diary('stuck', { held: 12, needs: 'answer', note }))[0], ['People', '', 'stuck'], 'nor does its step'); assert.match(w.asksOf(diary('stuck', { held: 2, needs: 'answer' }))[0]!.note, /^Some people have gone from the older InFlite\./);
+});
+test('once it’s here: both sides counted, the day it moved said once, and what came late', () => {
+  const m = diary('moved', done(13), done(1204), done(214, { late: 4 }), done(1, { late: 1 })), s = w.standsOf(m, now, L); assert.equal(w.titleOf(m), 'Your diary lives here now'); assert.equal(s.when, 'Moved 3 January.'); assert.deepEqual(s.rows.map((r) => `${r.title}. ${r.detail}`), ['People. 13 there, 13 here.', 'Calendar. 1,204 there, 1,204 here.', 'Notes. 214 there, 214 here. 4 came late, and were added.', 'Reminders. 1 there, 1 here. 1 came late, and was added.']);
+  const two = w.standsOf(diary('moved', done(13), done(4, { at: '2027-01-05T09:00:00Z' }), { state: 'moved', at: AT, note: 'You disconnected this, so nothing was brought.' }, done(2)), now, L); assert.equal(two.when, undefined); assert.deepEqual(two.rows.map((r) => r.detail), ['13 there, 13 here. Moved 3 January.', '4 there, 4 here. Moved 5 January.', 'You disconnected this, so nothing was brought.', '2 there, 2 here. Moved 3 January.']);
+  assert.deepEqual(w.wordsOf('diary').kept, ['The older InFlite keeps its copy as it was that day. Changes you make here don’t go back to it.']); assert.equal(w.standsOf(files('moved', done(3), done(1), done(2)), now, L).rows[0]!.detail, '3 there, 3 here. Every one was checked.'); assert.equal(w.standsOf(files('moved', done(0), done(0), done(0)), now, L).rows[0]!.detail, 'There weren’t any.');
+  const photo = w.standsOf(move('photo', 'moved', [part('photo', 'Your photo', done(1))]), now, L); assert.deepEqual([photo.when, photo.rows], ['Since 3 January.', []], 'one photo isn’t counted');
+});
+test('calendars to connect again are named, and what else was said about them is still said', () => {
+  const of = (note: string | undefined) => w.calendarsOf(diary('moved', {}, done(4, { needs: 'calendars', note })));
+  assert.deepEqual(of('Connect “School terms” again by its own address. Until then it still arrives through the older InFlite.'), { all: [{ name: 'School terms' }], until: 'Until then it still arrives through the older InFlite.', rest: '' });
+  assert.deepEqual(of('“Club fixtures” couldn’t be read directly. It still arrives through the older InFlite. Connect “A”, “B and C” and “D” again by their own address. Until then they still arrive through the older InFlite. One thing you’d added to “Tides” couldn’t be matched.'), { all: [{ name: 'Club fixtures', again: true }, { name: 'A' }, { name: 'B and C' }, { name: 'D' }], until: 'Until then they still arrive through the older InFlite.', rest: 'One thing you’d added to “Tides” couldn’t be matched.' });
+  assert.deepEqual(of(`“${"x".repeat(20)}`), { all: [{ name: '' }], until: 'Until then it still arrives through the older InFlite.', rest: `“${'x'.repeat(20)}` }, 'one that was cut short still has somewhere to go'); assert.deepEqual(of('Connect “A” and “B” again by their own address.')?.all, [{ name: 'A' }, { name: 'B' }], 'and so has one that was cut at the end of a sentence'); assert.equal(w.calendarsOf(diary('moved', {}, done(4))), null);
+  assert.equal(w.standsOf(diary('moved', done(1), done(4, { needs: 'calendars', note: 'Connect “A” again by its own address. Until then it still arrives through the older InFlite. “Tides” is here up to 26 January 2028.' }), done(1), done(1)), now, L).rows[1]!.detail, '4 there, 4 here. “Tides” is here up to 26 January 2028.');
+});
+test('on the way back: what has gone back, what’s going, and what went wrong', () => {
+  const m = diary('returning', { state: 'offered' }, {}, { note: 'Something went wrong on the way back. InFlite will keep trying.' }); assert.equal(w.titleOf(m), 'Taking your diary back'); assert.deepEqual(steps(m), [['People', 'Kept in the older InFlite', 'done'], ['Calendar', 'Going back', 'now'], ['Notes', 'Something went wrong on the way back. InFlite will keep trying.', 'waiting'], ['Reminders', '', 'waiting']]);
+  assert.deepEqual(w.wordsOf('diary').back, ['Your diary will be kept in the older InFlite again. What you’ve changed here since is sent there first.', 'A few things it can’t hold, like events that repeat, stay only here. Changes will say if any did.']);
+});
+test('every area has all its words, one that’s new has some that make sense, and none of them breaks the house rules', () => {
+  for (const id of MoveId.options) {
+    const x = w.wordsOf(id), all = [x.title, ...x.says, ...x.happens, ...x.stays ?? [], x.go, x.here, ...x.kept, ...x.back, ...(['offered', 'moving', 'waiting', 'stuck', 'moved', 'returning'] as const).map((s) => w.titleOf(move(id, s, [])))];
+    assert.ok(x.says.length && x.happens.length && x.back.length, id); for (const s of all) { assert.ok(s.length > 3, `${id}: ${s}`); assert.doesNotMatch(s, /['"]|\.\.\.|successfully|undefined|gen1|migrat/i, `${id}: ${s}`); } for (const s of [x.title, x.go, x.here, ...x.happens]) assert.doesNotMatch(s, /\.$/, s); for (const s of [...x.says, ...x.kept, ...x.back]) assert.match(s, /\.$/, s);
+  }
+  assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files');
+});
+
+/* ---- calendars by their links ---- */
+const link = (x: object = {}) => ({ id: 'calendar-link~0123abcd', name: 'School terms', account: 'School terms', kind: 'calendar', gives: 'Any calendar with a link, to read', reads: ['event'], writes: [], signIn: 'fields', state: 'on', read: 4, changed: 0, many: true, lastSync: new Date(now - 4 * 60e3).toISOString(), ...x }) as unknown as g.Connection;
+test('each calendar by its link goes by its own name, and says what it is', () => {
+  const rows = (...all: g.Connection[]) => g.saidOnce(all, now, L).rows.map((r) => r.detail); assert.deepEqual(rows(link(), link({ id: 'calendar-link~89abcdef', name: 'Club fixtures', account: 'Club fixtures' })), ['Calendar by link', 'Calendar by link']); assert.deepEqual(rows(link()), ['Calendar by link, read 4 min ago']);
+  assert.deepEqual(rows(link({ state: 'paused' })), ['Calendar by link, paused']); assert.deepEqual(rows(link({ lastSync: undefined })), ['Calendar by link, reading for the first time']); assert.deepEqual(rows(link({ state: 'signed-out' })), ['Needs you to sign in again']); assert.deepEqual(rows(link({ state: 'failing', note: 'Its address has stopped working.' })), ['Its address has stopped working.'], 'what’s wrong is said by itself');
+  assert.deepEqual(rows(link({ id: 'calendar-link', name: 'Calendar link', account: undefined, state: 'off' })), ['Any calendar with a link, to read'], 'the way to add one says what it’s for');
+});
+test('its own page says what it is too', () => { assert.equal(g.byLink(link()), 'Calendar by link'); assert.equal(g.byLink(link({ state: 'off' })), undefined); assert.equal(g.byLink(link({ id: 'google', many: undefined })), undefined); });
+test('the one to add another with is found from any of them, and by whoever has none', () => {
+  const base = link({ id: 'calendar-link', name: 'Calendar link', account: undefined, state: 'off' }); assert.equal(g.kindOf(link(), [base, link()])?.id, 'calendar-link'); assert.equal(g.kindOf({ id: 'calendar-link~ffffffff' }, []), undefined); const old = link({ id: 'calendar-link' }); assert.equal(g.kindOf(old, [old]), old, 'one from before there could be several');
+});

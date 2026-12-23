@@ -438,11 +438,12 @@ export function driftOf(older, newer, mins, w = AROUND) {
 }
 // The rain about a place in words, from the latest radar (codes, w × w about the place) and where it sees (cover, the
 // same square: 0 where it sees): the nearest rain and how heavy, how far and which way, and with its track (drift: zoom
-// 7's pixels a minute), which way it's going and when it might be here. "" where the radar doesn't see the place.
+// 7's pixels a minute), which way it's going and when it might be here, in km or in miles. "" where the radar doesn't see
+// the place.
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const toward = (dx, dy) => COMPASS[Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) / 45) % 8];
-export function rainSaid(codes, cover, lat, drift = null, w = AROUND) {
-  const c0 = w / 2, at = (x, y) => Math.round(y) * w + Math.round(x), kmPx = (40075 / 2 ** 15) * Math.cos((lat * Math.PI) / 180);
+export function rainSaid(codes, cover, lat, drift = null, miles = false, w = AROUND) {
+  const c0 = w / 2, at = (x, y) => Math.round(y) * w + Math.round(x), kmPx = (40075 / 2 ** 15) * Math.cos((lat * Math.PI) / 180), per = miles ? 1.609344 : 1, long = miles ? "miles" : "km";
   if (!codes || !cover || cover[at(c0, c0)]) return "";
   // (every other pixel: the nearest rain of 15 dBZ or more, and the nearest place the radar doesn't see)
   let best = null, blind = Infinity;
@@ -455,15 +456,16 @@ export function rainSaid(codes, cover, lat, drift = null, w = AROUND) {
   }
   if (!best || best.d > blind) {
     const km = Math.min(c0, blind) * kmPx;
-    return km < 20 ? "" : `No rain within about ${Math.round(km / 10) * 10} km.`;
+    return km < 20 ? "" : `No rain within about ${Math.round(km / per / 10) * 10} ${long}.`;
   }
   const band = [...LEGEND].reverse().find((l) => best.dbz >= l.dbz)?.label || "Drizzle";
   const what = band === "Drizzle" ? (best.snow ? "Light snow" : "Drizzle") : `${band} ${best.snow ? "snow" : "rain"}`, km = best.d * kmPx;
   if (km < 3) return `${what} here now.`;
-  let text = `${what} about ${km < 7.5 ? Math.round(km) : Math.round(km / 5) * 5} km to the ${toward(best.x, best.y)}`;
+  const away = km / per;
+  let text = `${what} about ${away < 7.5 ? Math.round(away) : Math.round(away / 5) * 5} ${long} to the ${toward(best.x, best.y)}`;
   const v = drift ? Math.hypot(drift.vx, drift.vy) : 0, kmh = v * kmPx * 60;
   if (kmh >= 5) {
-    text += `, moving ${toward(drift.vx, drift.vy)} at about ${Math.round(kmh / 5) * 5} km/h`;
+    text += `, moving ${toward(drift.vx, drift.vy)} at about ${Math.round(kmh / per / 5) * 5} ${miles ? "mph" : "km/h"}`;
     // (how much of that is toward here: coming more or less this way, when it would be here at that pace)
     const closing = -(best.x * drift.vx + best.y * drift.vy) / (best.d * v);
     if (closing > 0.5) {

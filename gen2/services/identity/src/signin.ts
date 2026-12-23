@@ -143,7 +143,7 @@ export const signin = {
     const { results } = await c.env.DB.prepare('SELECT id, rp FROM passkeys WHERE account = ? ORDER BY created').bind(a.account).all<PasskeyRow>();
     // (one made at the first generation's old address still shows it's them, though it can't sign in here)
     if (!results.some((p) => p.rp === rp)) rp = LEGACY_RP; const only = results.filter((p) => p.rp === rp).map((p) => p.id);
-    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey yet. Sign in to your InFlite account again, then come back.', { field: 'gen1' });
+    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey here yet.', { field: 'gen1' });
     const { id, challenge } = await begin(c, 'confirm', { rp }, { account: a.account, session: a.access }); return { ceremony: id, options: toUse({ challenge, rp, only }) };
   },
   async 'signin.finish'(c: C<'signin.finish'>) {
