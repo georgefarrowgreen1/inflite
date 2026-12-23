@@ -51,6 +51,13 @@ test('at home: what matters first, then the hours, the days, what’s official a
   await p.getByRole('button', { name: /^Read all of it/ }).click(); const sheet = p.getByRole('dialog'); await sheet.getByText('Tie down anything loose').waitFor(); await sheet.getByText('Met Office', { exact: true }).waitFor(); assert.deepEqual(await look(p, 'warning', out), []); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
   assert.deepEqual(await look(p, 'home', out, { long: true }), []);
 });
+test('what’s opened while the forecast’s on its way stays open as it comes', { timeout: 60_000 }, async () => {
+  const d: Device = await device(b, s, { path: '/about' }), q = d.page, more = q.getByRole('menuitem', { name: 'Units' }); d.context.setDefaultTimeout(8000);
+  for (const what of ['menu', 'sheet']) {
+    let come = () => {}; const wait = new Promise<void>((ok) => { come = ok; }); await d.context.route(/\/v2\/weather(\?|$)/, async (r) => { await wait; await r.continue(); }); await q.goto(`${s.url}/weather?lat=51.45&lon=-0.97&label=${what}`); await q.getByRole('status', { name: 'Opening the weather' }).waitFor();
+    await q.locator('#main .i-title').getByRole('button', { name: 'More' }).click(); await more.waitFor(); const it = what === 'menu' ? more : q.getByRole('dialog').getByLabel('Temperature', { exact: true }); if (what === 'sheet') await more.click(); await it.waitFor(); const was = await it.elementHandle(); come(); await q.waitForFunction((x) => document.title.startsWith(`Weather in ${x}`), what); assert.ok(await was!.isVisible(), what); await d.context.unroute(/\/v2\/weather(\?|$)/);
+  } await d.close();
+});
 test('a chart is read exactly by key and by finger, and as a table', { timeout: 60_000 }, async () => {
   await p.setViewportSize({ width: 1366, height: 860 }); await open(p, '/weather'); const chart = p.getByRole('slider', { name: 'Temperature by the hour' }); await chart.focus(); const was = await chart.getAttribute('aria-valuetext'); assert.match(was!, /^Today, \d\d:00: .*°.*\.$/); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); const now = await chart.getAttribute('aria-valuetext'); assert.notEqual(now, was); await p.locator('#main .i-chart-read', { hasText: now!.split(': ')[0]! }).waitFor();
   await p.keyboard.press('End'); assert.equal(await chart.inputValue(), '47'); const at = async (n: number) => { const box = (await p.locator('.i-chart-plot').last().boundingBox())!; await p.mouse.move(box.x + box.width * n, box.y + box.height / 2); }; await at(.5); assert.equal(await chart.inputValue(), '24', 'pointing at it is enough with a mouse');

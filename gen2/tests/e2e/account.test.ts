@@ -37,7 +37,9 @@ test('put away with nothing that matters left, it stays away, with no connection
   await p.waitForTimeout(1500); await d.context.setOffline(false); await until('InFlite hears of it once it can', () => p.evaluate(async () => (await hands.data.call('me.get')).setup.shut)); assert.deepEqual(d.errors, []); await d.close();
 });
 test('Day opens with who they are as an older InFlite left it on this device', { timeout: 60_000 }, async () => {
-  const d = await device(b, s), p = d.page; await join(d, await s.invite(), 'Cleo'); await open(p, '/'); await p.getByRole('heading', { name: /^Finish setting up/ }).waitFor(); await d.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
+  const d = await device(b, s), p = d.page; await join(d, await s.invite(), 'Cleo'); await open(p, '/'); await p.getByRole('heading', { name: /^Finish setting up/ }).waitFor();
+  // (opened with no connection, it comes from what's kept here, which takes a moment to be)
+  await p.evaluate(async () => { await navigator.serviceWorker.ready; }); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await d.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
   await p.evaluate(() => { const { setup: _, ...was } = hands.data.me.value!; return hands.data.signedIn(was as never); }); await p.reload(); await says(p, 'Your day starts here'); await p.getByRole('heading', { name: /^Finish setting up/ }).waitFor(); assert.equal(await p.getByText('This screen stopped working').count(), 0); assert.deepEqual(d.errors, []); await d.close();
 });
 test('an address is theirs once its code comes back, and the old one is told', { timeout: 90_000 }, async () => {
