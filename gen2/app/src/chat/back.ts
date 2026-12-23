@@ -16,6 +16,7 @@ import { inShort } from './body.ts';
 import { UUID, keptOf, keyOf, there, type Ask, type OldNow } from './bring.ts';
 import type { Out, Write } from './store.ts';
 import { isStale, sooner } from './days.ts';
+import { GONE } from './words.ts';
 import type { InIt } from './trust.ts';
 import { dateName, dayAt, timeAt, weekdayName, zoneOr } from '../parts/words.ts';
 
@@ -69,7 +70,7 @@ export function backing(d: BackDeps) {
       for (;;) { if (!going()) return []; try { if (await wire.older(c.id)) break; } catch (e) { if (failed(e).code !== 'not_found') throw e; break; } }
       for (const s of await db.page(c.id, { most: Infinity })) if (s.by === d.account && s.form !== 1 && !s.note && !s.back) items.push({ id: s.id, chat: c.id, at: Date.parse(s.at), said: s, ...((e) => e ? { edit: e } : {})(out.findLast((o) => o.id === s.id && o.do === 'edit' && !asks(o))) });
     }
-    const has = new Set(items.map((x) => x.id)); for (const o of out) if ((o.do === 'say' || o.do === 'later') && !isStale(o, now()) && !has.has(o.id) && !await db.said(o.id)) { has.add(o.id); items.push({ id: o.id, chat: o.chat, at: o.at, out: o, ...(o.do === 'later' ? { due: Date.parse(o.due) } : {}) }); }
+    const has = new Set(items.map((x) => x.id)); for (const o of out) if ((o.do === 'say' || o.do === 'later') && !has.has(o.id) && !await db.said(o.id)) { has.add(o.id); items.push({ id: o.id, chat: o.chat, at: o.at, out: o, ...(o.do === 'later' ? { due: Date.parse(o.due) } : {}) }); }
     for (const l of await db.all('later')) if (!has.has(l.id)) items.push({ id: l.id, chat: l.chat, at: Date.parse(l.due), due: Date.parse(l.due), later: l }); else { const x = items.find((y) => y.id === l.id); if (x?.out) x.later = l; }
     return items.filter((x) => !off.has(x.id)).sort((a, b) => Number(!!a.due) - Number(!!b.due) || a.at - b.at);
   }
@@ -98,10 +99,11 @@ export function backing(d: BackDeps) {
     const said = ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? ''; if (r.status === 409) { if (/already sent/.test(said)) return null; throw new CallFailed('changed_elsewhere'); }
     if (r.status === 429) throw new CallFailed('slow_down', undefined, { retry: Number(r.headers.get('retry-after')) || 60 }); if (r.status === 401 || r.status === 408 || r.status >= 500) throw new CallFailed('source_down'); return r.status === 413 ? TOO_BIG : said ? `The older Chat wouldn’t have it: “${said}”` : 'The older Chat wouldn’t have it.';
   }
+  /** What somebody answered is still there. (When it's gone, the words of it in their answer have too, as they have on the screen: words.ts) */ const quoted = async (id: string) => !!await db.said(id) || (await db.all('out')).some((o) => o.id === id);
   /** Puts one back, whatever of it can be. What can't, and why. */
   async function put(x: Item, place: Place | string): Promise<{ id: string; words: string; why: string }[]> {
     const body = await bodyOf(x); if (!body) return [{ id: x.id, words: '', why: 'It can’t be opened on this device.' }]; const words = [body.t, body.card && cardWords(body.card, now())].filter(Boolean).join('\n\n'), no = (why: string) => [{ id: x.id, words: words || inShort(body), why }]; if (typeof place === 'string') return no(place);
-    if (x.out && asks(x.out)) return no('It hadn’t gone from here, so it hasn’t been sent there either.');
+    if (x.out && isStale(x.out, now())) return no('You wrote this more than 30 days ago and it hadn’t gone, so it hasn’t been sent there either.'); if (x.out && asks(x.out)) return no('It hadn’t gone from here, so it hasn’t been sent there either.');
     const fade = sooner(x.said ? x.said.fade : groups.row(x.chat)?.fade); if (fade && !(place.fades && place.fades <= fade * DAY)) return no(`It was to go after it’s read, and in the older Chat it would stay${place.fades ? ' for longer' : ''}.`);
     // (whoever's joined, or come back, since it was said here never had it)
     if (place.group && x.said) for (const p of place.who) if (!await groups.was(x.chat, x.said.at, p)) return no('Someone who’s in this group now wasn’t when you said it, so it isn’t shown to them.');
@@ -118,7 +120,7 @@ export function backing(d: BackDeps) {
       const why = await post(place, part, bytes, x.due); if (why) not.push({ id: part.id === id ? x.id : `${x.id} ${f?.id}`, words: part.t || (f ? called(f) : ''), why });
     };
     // (there, a message has one file: the first goes with the words, and each of the others by itself, under its own id)
-    const id = await idThere(x.id), [first, ...rest] = files; if (words || first) await send({ id, t: words, ...(body.re && who ? { q: { id: await idThere(body.re.id), from: who, t: body.re.t } } : {}), ...(first ? { file: first } : {}) }); for (const f of rest) await send({ id: await idThere(f.id), t: '', file: f }); return not;
+    const id = await idThere(x.id), [first, ...rest] = files; if (words || first) await send({ id, t: words, ...(body.re && who ? { q: { id: await idThere(body.re.id), from: who, t: await quoted(body.re.id) ? body.re.t : GONE } } : {}), ...(first ? { file: first } : {}) }); for (const f of rest) await send({ id: await idThere(f.id), t: '', file: f }); return not;
   }
   /** It's there, so nothing here is still to send it. (One that wasn't sent yet, with a file that can't go, stays as it was: that file's nowhere else.) */
   async function settled(x: Item, not: { id: string; why: string }[]): Promise<void> {
