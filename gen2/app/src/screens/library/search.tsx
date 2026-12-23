@@ -2,7 +2,7 @@
 // here and never sent. With no connection it's whatever this device has.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting } from '@inflite/ui';
+import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting, say } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { items, kept, load, me, online, useRoute } from '../../data.ts';
 import { faceOf } from '../../parts/faces.ts';
@@ -40,7 +40,7 @@ export default function Search({ query, pane }: ScreenProps) {
   const all: (Brief & { snippet?: string } | Item)[] = away ? mine : on ? found.data?.results ?? [] : [], groups = grouped(all), snippets = new Map(all.map((x) => [x.id, lineIn('data' in x ? x : own.get(x.id), s) || ('snippet' in x ? x.snippet : undefined)]));
   const sealed = on ? [...words].filter(([, w]) => test([w.title, plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'))) : [], threads = on && !away && mails ? mail.data?.threads ?? [] : [], hits = on ? said : [], total = all.length + sealed.length + threads.length + hits.length, busy = on && (s !== q.trim() || (!away && (found.waiting || found.stale)));
   const [recent, setRecent] = useState<string[]>([]), asked = useRef(false); useEffect(() => { void kept.get<string[]>(NAME).then((x) => setRecent(x ?? []), () => {}); }, []);
-  const remember = () => { const next = recentWith(recent, q); if (next === recent) return; setRecent(next); void kept.set(NAME, next); }, forget = () => { setRecent([]); void kept.set(NAME, undefined); };
+  const remember = () => { const next = recentWith(recent, q); if (next === recent) return; setRecent(next); void kept.set(NAME, next); }, forget = () => { const was = recent, put = (to: string[]) => { setRecent(to); void kept.set(NAME, to.length ? to : undefined); }; put([]); say('Forgotten', () => put(was)); };
   // (it's worth keeping once something's opened from it, or it's been looked at for a while)
   useEffect(() => { asked.current = false; if (!on || !total) return; const t = setTimeout(remember, 4000); return () => clearTimeout(t); }, [s, on, !!total]);
   return <Arrows onEscape={() => set('')}><Stack>{!pane && <Title title="Search" detail="Everything you keep" end=<Me /> />}

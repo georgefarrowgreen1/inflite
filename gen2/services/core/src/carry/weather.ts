@@ -17,9 +17,9 @@ type Said = AnswerOf<'carry.run'>;
 interface Crossing { state: 'copying' | 'checked' | 'on' | 'back'; revision: number | null; tries: number; switched: number | null }
 /** `kind`: a place to be made here; or `same`, one that's here already; or `home`, which is no item as well, or it would be listed twice. */
 type Kind = 'place' | 'same' | 'home';
-interface Row { ref: string; kind: Kind; item: string | null; raw: string; more: string; state: 'copied' | 'here' | 'stuck'; /** its item, or the one it's the same as: 1 it's here, 0 it's been removed since, null there's none */ live: number | null }
+interface Row { ref: string; kind: Kind; item: string | null; raw: string; more: string; state: 'copied' | 'here' | 'stuck'; /** its item, or the one it's the same as: 1 it's here, 0 it's been removed since, or taken off, null there's none */ live: number | null }
 const ME = "account = ?1 AND area = 'weather'", crossing = (db: D1Database, me: string) => db.prepare(`SELECT state, revision, tries, switched FROM crossings WHERE ${ME}`).bind(me).first<Crossing>();
-const rowsOf = async (db: D1Database, me: string) => (await db.prepare(`SELECT c.ref, c.kind, c.item, c.raw, c.more, c.state, i.deleted IS NULL AS live, i.id FROM carried c LEFT JOIN items i ON i.id = coalesce(c.item, json_extract(c.more, '$.item')) WHERE c.account = ?1 AND c.area = 'weather'`).bind(me).all<Row & { id: string | null }>()).results.map(({ id, ...r }): Row => ({ ...r, live: id ? r.live : null }));
+const rowsOf = async (db: D1Database, me: string) => (await db.prepare(`SELECT c.ref, c.kind, c.item, c.raw, c.more, c.state, i.deleted IS NULL AND json_extract(i.data, '$.saved') IS NOT 0 AS live, i.id FROM carried c LEFT JOIN items i ON i.id = coalesce(c.item, json_extract(c.more, '$.item')) WHERE c.account = ?1 AND c.area = 'weather'`).bind(me).all<Row & { id: string | null }>()).results.map(({ id, ...r }): Row => ({ ...r, live: id ? r.live : null }));
 const isHere = (r: Row) => r.state === 'here' && (r.kind === 'place' ? r.live === 1 : r.live !== 0);
 
 /* ---- as it is there ---- */
@@ -84,7 +84,8 @@ export const weather: Mover = async (c) => {
   if (news.length || away.length) rows = await rowsOf(db, me);
   /** Both sides of what can come, less what they've removed here since. `yes`: whether one counts as here. */
   const counted = (yes: (r: Row) => boolean) => { const its = new Map(rows.map((r) => [r.ref, r])), can = all.filter((f) => f.ok && its.get(f.ref)?.live !== 0), n = can.filter((f) => { const r = its.get(f.ref); return r && yes(r); }).length; return { there: can.length, here: n }; };
-  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there), next, ...account ? { account } : {} });
+  // (once they're here, one that has been removed there since is still here, and counts as that)
+  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here + (state === 'on' ? rows.filter((r) => isHere(r) && !all.some((f) => f.ref === r.ref)).length : 0)), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there), next, ...account ? { account } : {} });
 
   if (!on) {
     // Home, and units, are the account's, which is live's to change; and home counts only once the account has it.
