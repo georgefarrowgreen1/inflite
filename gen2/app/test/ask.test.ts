@@ -357,6 +357,10 @@ test('what’s written in someone’s things is only ever words', async () => {
   const { insightPrompt } = await import(join(HIVE, 'local-data.js')) as { insightPrompt(s: object, q: string): string | undefined }, rows = evidence(hostile.slice(0, 2).map((i) => ({ id: i.id, title: i.title, href: '/' }))); for (const f of rows) assert.equal(insightPrompt({ topic: 'library', facts: f, combined: [f] }, 'What’s on Monday?'), undefined, f);
 });
 
+test('new mail is what people have written, with the newest of theirs, however much else there is', async () => {
+  const r = records(), one = (await r.unread()).threads[0]!, of = (people: number, updates: number) => comes('any unread mail?', { ...r, unread: async () => ({ threads: Array.from({ length: people }, (_, i) => ({ ...one, id: `t${i}`, from: i ? 'Tom Reyes' : 'Ada Lind' })), people, updates }), mail: async () => assert.fail('the newest twenty of everything') });
+  assert.deepEqual([await of(2, 12), await of(1, 1), await of(2, 0), await of(0, 12), await of(0, 0)], ['2 unread messages, and 12 updates. The newest is from Ada Lind.', '1 unread message, and 1 update. The newest is from Ada Lind.', '2 unread messages. The newest is from Ada Lind.', 'Nothing unread from people, and 12 updates.', 'No unread mail.']);
+});
 test('a question goes nowhere it needn’t', async () => {
   const log: string[] = [], q = async (s: string) => { log.length = 0; await comes(s, records({ log })); return [...log]; };
   assert.deepEqual(await q('what’s on tomorrow?'), ['days']); assert.ok(!(await q('what’s Tom’s phone number')).some((x) => x.startsWith('search'))); assert.deepEqual((await q('boiler warranty')), ['search:boiler warranty']); assert.deepEqual(await q('what’s 12 x 14'), []); assert.deepEqual(await q('remember that I ride on Sundays'), []);

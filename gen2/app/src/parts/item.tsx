@@ -2,11 +2,11 @@
 // whether it's sealed or shared, and is marked while it's the open one.
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { Moment as Line, Person, Rows } from '@inflite/ui';
+import { Moment as Line, Person, Rows, Thing } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
-import { detailOf, hrefOf, kindName, type Moment } from './kinds.ts';
+import { detailOf, glyphOf, hrefOf, kindName, kindOf, type Moment } from './kinds.ts';
 import { slotName } from './days.ts';
 import { useNow } from './now.ts';
 import { timeAt } from './words.ts';
@@ -16,10 +16,11 @@ export const isOpen = (href: string) => { const w = at.value; return w.pane ? w.
 /** For the screen at /item/…: a note, a trip or a person opened there goes on to its own screen. True while it's going. */
 export function useOwnScreen(item: Item | null | undefined): boolean { const to = item ? hrefOf(item) : '', moves = !!to && !to.startsWith('/item/') && !to.startsWith('/file/') && at.value.path.startsWith('/item/'); useEffect(() => { if (moves) go(to, { replace: true }); }, [moves, to]); return moves; }
 const isItem = (x: Item | Brief): x is Item => 'data' in x;
-/** One thing in a list. An Item and a Brief look the same; `detail` and `end` say something else instead. */
+/** One thing in a list: a tile with what it is, or a circle for a person or a business. An Item and a Brief look the same; `detail` and `end` say something else instead. */
 export function ItemRow({ of, detail, end }: { of: Item | Brief; detail?: ComponentChildren; end?: ComponentChildren }) {
-  const { zone, now } = useNow(), href = hrefOf(of), said = detail ?? (isItem(of) ? detailOf(of, zone, now) : of.detail), kind = kindName(of);
-  return <Person id={of.id} name={of.title || 'Untitled'} detail={said || undefined} end={end ?? (isItem(of) ? kind : of.end ?? (kind === 'Document' ? undefined : kind))} href={href} on={isOpen(href)} sealed={of.sealed} />;
+  const { zone, now } = useNow(), href = hrefOf(of), said = detail ?? (isItem(of) ? detailOf(of, zone, now) : of.detail), kind = kindOf(of), name = kindName(of), title = of.title || 'Untitled';
+  const row = { detail: said || undefined, end: end ?? (isItem(of) ? name : of.end ?? (kind === 'document' ? undefined : name)), href, on: isOpen(href), sealed: of.sealed };
+  return kind === 'person' || kind === 'business' ? <Person {...row} id={of.id} name={title} group={kind === 'business'} /> : <Thing {...row} glyph={glyphOf(of)} title={title} />;
 }
 export const ItemRows = ({ all }: { all: (Item | Brief)[] }) => <Rows>{all.map((x) => <ItemRow key={x.id} of={x} />)}</Rows>;
 /** One line of a day, as core gives it, with what can be done about it. `quiet` leaves the buttons out. */

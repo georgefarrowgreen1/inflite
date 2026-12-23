@@ -21,6 +21,8 @@ interface Was { here?: number; closed?: boolean; made?: number; sent?: number; k
 
 /** The parts of this person's that live here now. */
 export async function partsHere(db: D1Database, account: string): Promise<Set<string>> { return new Set((await db.prepare('SELECT part FROM homes WHERE account = ?1 AND back IS NULL').bind(account).all<{ part: string }>()).results.map((r) => r.part)); }
+/** Whether they've disconnected this and kept what it gave: some of that's here, known by what it was there, and nothing's still joined to it. (After a part goes back there again, its things are.) */
+export const keptHere = async (db: D1Database, account: string, source: string) => !!await db.prepare("SELECT 1 FROM came c JOIN items i ON i.id = c.item WHERE c.account = ?1 AND c.source = ?2 AND i.source = 'inflite' AND NOT EXISTS (SELECT 1 FROM items x WHERE x.owner = ?1 AND x.source = ?2 AND x.ref IS NOT NULL AND x.deleted IS NULL) LIMIT 1").bind(account, source).first();
 /** For the guard in `commit`: true of a write (`w`) that would put something new at a source it has just moved from. `account` and `part` say where in it each is. */
 export const crossed = (account: string, part: string) => `EXISTS (SELECT 1 FROM homes h WHERE h.account = json_extract(w.value, '${account}') AND h.part = json_extract(w.value, '${part}') AND h.back IS NULL)`;
 /** Writes that moving made, and nobody did: `came` follows them, so that an item nobody has touched still counts as that. For `commit`'s `also`. */

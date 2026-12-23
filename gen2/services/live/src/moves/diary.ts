@@ -284,14 +284,16 @@ const stillThere = async (h: Hands) => !!(await asking(h.env.IDENTITY, system(h.
 export const silence = (h: Hands, actor: Actor) => tolled(h, actor, false);
 /** Turns back on those that are still to come. */
 const wake = (h: Hands, actor: Actor) => tolled(h, actor, true);
-async function tolled(h: Hands, actor: Actor, on: boolean): Promise<boolean> {
+/** The same though they live here, for someone who's leaving: nothing here reminds them any more. */
+export const ringThere = (h: Hands, actor: Actor) => tolled(h, actor, true, true);
+async function tolled(h: Hands, actor: Actor, on: boolean, leaving = false): Promise<boolean> {
   const id = 'gen1-reminders', { older } = h.d, { api } = await h.open(id, actor), { bells = [] } = await older!.there(api, id), by = new Map(bells.map((b) => [b.ref, b])), had = was((await part(h, id))!).silenced ?? {};
   // (one with no `to` was begun and never finished: asked again for the version it was asked for, it's done once)
   const begun = Object.entries(had).filter(([, s]) => on ? s.waking : !s.to && !s.waking).map(([ref, s]) => ({ ref, v: s.v, updated: s.from })), known = new Set(begun.map((b) => b.ref));
   const fresh = (on ? older!.toWake(bells, new Map(Object.entries(had)), new Date(h.d.now())) : older!.toHush(bells)).filter((b) => !known.has(b.ref)); const turn: Pick<Bell, 'ref' | 'v' | 'updated'>[] = [...begun, ...fresh], tries = new Map<string, number>(); let all = true;
   while (turn.length) {
     const now = turn.splice(0, AT_A_TIME), r = (await part(h, id))!, again: typeof turn = [];
-    if (on ? r.state !== 'returning' && r.state !== 'back' : r.state !== 'moved') return false;
+    if (!leaving && (on ? r.state !== 'returning' && r.state !== 'back' : r.state !== 'moved')) return false;
     // 1. Written down, 2. asked, 3. its new time taken: ours, so that it isn't read as a change of theirs.
     await h.put(r, { was: { silenced: Object.fromEntries(now.map((b) => [b.ref, { v: b.v, from: b.updated, at: null, to: null, waking: on ? true : null }])) } });
     const marks: [string, string, string][] = [], done: Record<string, unknown> = {};

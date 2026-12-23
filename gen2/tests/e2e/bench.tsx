@@ -1,5 +1,6 @@
 // The shared parts (app/src/parts) laid out as a screen would lay them out, so that they can be tried and photographed on their
-// own. It's hands.ts with one thing more: bench('item', { id }). It never ships.
+// own. It's hands.ts with two things more: bench('item', { id }), and gallery('view/pictures') for any view of any part in packages/ui/gallery, as the
+// app's own page would have it. It never ships.
 import './hands.ts';
 import { render, type ComponentType } from 'preact'; import { useState } from 'preact/hooks';
 import { Button, Detail, Facts, FileButton, Frame, Label, Rows, Stack, Text, Title, say } from '@inflite/ui';
@@ -9,6 +10,7 @@ import { ItemRow, ItemRows, MomentLine } from '../../app/src/parts/item.tsx'; im
 import { FilePick, PeoplePick, PlacePick, TickRow, Uploads, useUploads } from '../../app/src/parts/pick.tsx';
 import { Failed, Gone, MissingSources, More, NeedsConnection, Older, Ready } from '../../app/src/parts/state.tsx';
 import { Kept, LookOnly, MoveSheet, SpacePick, useWhyNot } from '../../app/src/parts/where.tsx'; import { Because, History } from '../../app/src/parts/why.tsx'; import { dayName } from '../../app/src/parts/words.ts';
+import { Show, views as shown } from '../../packages/ui/gallery/show.tsx';
 
 interface Props { id?: string; day?: string; space?: string; on?: string; kind?: AddProps['kind'] }
 const views = {
@@ -40,5 +42,7 @@ const views = {
 };
 export type View = keyof typeof views;
 function bench(view: View, props: Props = {}) { const V: ComponentType<Props> = views[view]; const it = <V key={JSON.stringify([view, props])} {...props} />, open = view === 'item'; render(<Frame place={view === 'library' ? 'library' : 'day'} pane={open && it} paneOpen={open} onClosePane={() => bench('day')} paneTitle="Details">{open ? <views.day /> : it}</Frame>, document.querySelector('#app')!); }
-declare global { var bench: (view: View, props?: Props) => void; var act: typeof import('../../app/src/parts/acts.tsx').act; var say: typeof import('@inflite/ui').say }
-globalThis.bench = bench; globalThis.act = act; globalThis.say = say;
+/** Draws one view of the gallery. `gallery.views` is every one there is. */
+const gallery = Object.assign((at: string) => { render(<Show key={at} at={at} />, document.querySelector('#app')!); }, { views: shown });
+declare global { var bench: (view: View, props?: Props) => void; var gallery: ((at: string) => void) & { views: string[] }; var act: typeof import('../../app/src/parts/acts.tsx').act; var say: typeof import('@inflite/ui').say }
+globalThis.bench = bench; globalThis.gallery = gallery; globalThis.act = act; globalThis.say = say;

@@ -3,6 +3,7 @@ import type { Handlers } from '@inflite/server'; import { tester } from '@inflit
 import type { Env } from '../src/env.ts';
 import { atNow, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
 import { addDays, dayAt } from '../src/views/when.ts';
+import { alert, box, feeds } from './feeds.ts';
 import { forecast } from './purse.ts';
 import { ada, add, at, envWith, gen1, home, maya, meteo, online } from './scene.ts';
 const D = '2026-12-17', now = Date.parse('2026-12-17T08:10:00Z');
@@ -88,11 +89,11 @@ test('rain has a time wherever in the hour it starts or stops, and whenever it�
   }
 });
 test('weather.get: at home, somewhere given, a saved place, and for someone not signed in', async () => {
-  const warnings = { warnings: [{ event: 'Wind', level: 3, onset: new Date(Date.now() - 36e5).toISOString(), expires: new Date(Date.now() + 36e5).toISOString(), text: '<b>Gusts</b>' }, { event: 'Old', level: 4, onset: '2020-01-01T00:00:00Z', expires: '2020-01-02T00:00:00Z' }, { event: 'Minor', level: 1 }], missing: [] };
-  const env = envWith({ GEN1: gen1({ '/api/weather/warnings': warnings, '/api/weather/me': { data: { places: [{ name: 'Whitby', lat: 54.49, lon: -.61 }] } } }) }), c = core(env);
-  await online((u) => u.pathname === '/v1/search' ? { results: [{ name: 'York', admin1: 'England', country: 'United Kingdom', latitude: 53.96, longitude: -1.08 }, { name: 7 }] } : sky()(u), async () => {
+  const t = Date.now(), polygon = box(50.7, -.3, 51, .3), uk = { warnings: [alert('a', t, { event: 'Wind', level: '3; orange', onset: t - 36e5, expires: t + 36e5, description: '<b>Gusts</b>', polygon }), alert('b', t, { event: 'Old', level: '4; red', onset: t - 9 * 36e5, expires: t - 36e5, polygon }), alert('c', t, { event: 'Minor', level: '1; green', polygon })] }, official = feeds(t, { uk });
+  const env = envWith({ GEN1: gen1({ '/api/weather/me': { data: { places: [{ name: 'Whitby', lat: 54.49, lon: -.61 }] } } }) }), c = core(env);
+  await online((u) => u.pathname === '/v1/search' ? { results: [{ name: 'York', admin1: 'England', country: 'United Kingdom', latitude: 53.96, longitude: -1.08 }, { name: 7 }] } : sky()(u) ?? official(u), async () => {
     const a = await c.ok(ada, 'weather.get'); assert.equal(a.place, 'Lewes'); assert.equal(a.credit, 'Weather by Open-Meteo.com'); assert.equal(a.hours.length, 48); assert.equal(a.days[0]!.date, today()); assert.equal(a.days.length, 16);
-    assert.deepEqual(a.warnings.map((w) => [w.title, w.level, w.text]), [['Wind', 'amber', '<b>Gusts</b>']]); assert.equal(a.checked, true); assert.match(a.why!, /Pressure is falling/); assert.ok(Date.parse(a.hours[0]!.at) > Date.now() - 36e5);
+    assert.deepEqual(a.warnings.map((w) => [w.id, w.title, w.level, w.text]), [['a', 'Wind', 'amber', '<b>Gusts</b>']]); assert.equal(a.checked, true); assert.match(a.why!, /Pressure is falling/); assert.ok(Date.parse(a.hours[0]!.at) > Date.now() - 36e5);
     assert.equal((await c.ok(null, 'weather.get', { query: { lat: 1, lon: 2, label: 'There' } })).place, 'There'); assert.equal((await c.ok({ ...maya, gen1: { id: 'x', cookie: 'y' } }, 'weather.get')).place, 'Whitby'); assert.equal((await c.ok(null, 'weather.get', { place: 'York, GB' })).place, 'York');
     const spot = await add(env, ada, { type: 'place', title: 'Allotment', data: { lat: 50.9, lon: .1 } }); assert.equal((await c.ok(ada, 'weather.get', { query: { place: spot.id } })).place, 'Allotment');
     await assert.rejects(c.ok(maya, 'weather.get', { query: { place: spot.id } }), /not_found/); await assert.rejects(c.ok(null, 'weather.get', { query: { place: spot.id } }), /not_found/); await assert.rejects(c.ok(maya, 'weather.get'), /cannot: Choose a place/); await assert.rejects(c.ok(ada, 'weather.get', { query: { lat: 1 } }), /bad_request/);
@@ -102,7 +103,8 @@ test('weather.get: at home, somewhere given, a saved place, and for someone not 
 });
 test('warnings that can’t be read are said to be unread, never none', async () => {
   await online(sky(), async () => { const a = await core(envWith()).ok(ada, 'weather.get'); assert.deepEqual(a.warnings, []); assert.equal(a.checked, false); });
-  await online(sky(), async () => { const a = await core(envWith({ GEN1: gen1({ '/api/weather/warnings': { warnings: [], uncovered: true } }) })).ok(ada, 'weather.get'); assert.equal(a.checked, false); });
+  const get = (zone: string, floods: unknown = { items: [] }) => online((u) => sky(zone)(u) ?? feeds(Date.now(), { floods })(u), async () => { const { warnings, checked, covered } = await core(envWith()).ok(ada, 'weather.get'); return { warnings: warnings.length, checked, covered }; });
+  assert.deepEqual(await get('Europe/London'), { warnings: 0, checked: true, covered: true }); assert.deepEqual(await get('Europe/London', new Response('', { status: 503 })), { warnings: 0, checked: false, covered: true }); assert.deepEqual(await get('Europe/Dublin'), { warnings: 0, checked: false, covered: false }, 'the box round the UK has Ireland in it, which isn’t the Met Office’s to warn');
   await online(() => undefined, async () => { await assert.rejects(core(envWith()).ok(ada, 'weather.get'), /source_down: The forecast isn’t answering/); });
   assert.equal(hourAt(made([]), now)!.time, '08:00');
 });

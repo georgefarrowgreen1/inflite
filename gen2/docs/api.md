@@ -204,7 +204,7 @@ Everything InFlite holds about you. `me.export`
 
 ### DELETE /v2/me
 
-Delete your account and everything in it, at once. `me.delete`
+Delete your account and everything in it, in fourteen days. Until then it can be kept. `me.delete`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 3 a minute
 - Sent in the body: `{ sure: "delete my account", now?: true }`
@@ -682,6 +682,14 @@ How much room your files take, and what takes most. `files.room`
 
 - Who: signed in, or `items:read`
 - Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[] }`
+
+### POST /v2/versions/empty
+
+Remove for good what your files were before, up to a time: all of them, or one file’s. `versions.empty`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ before: string, item?: string }`
+- Answer: `{ count: whole number }`
 
 ### GET /v2/bin
 
@@ -1594,7 +1602,7 @@ What someone’s investments have paid them, and may. Worked out from what they 
 
 - Who: signed in, or `money:read`. At most 30 a minute
 - Sent in the query: `{ year?: whole number }`
-- Answer: `{ got: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean })[], coming: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean, sure: false })[], payers: ({ item: string, title: string, year: whole number, yield: number | null, onCost: number | null, health: { raised: whole number, held: whole number, cut: whole number | null, growth: number | null, years: whole number, paid: whole number } | null })[], year: { name: string, from: string, to: string, allowance: whole number | null, inside: whole number, outside: whole number }, years: whole number[], growth: number | null, stale: boolean, left: string[], undated: string[] }`
+- Answer: `{ got: ({ item: string, title: string, own: boolean, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean })[], coming: ({ item: string, title: string, own: boolean, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean, sure: false })[], payers: ({ item: string, title: string, own: boolean, year: whole number, yield: number | null, onCost: number | null, health: { raised: whole number, held: whole number, cut: whole number | null, growth: number | null, years: whole number, paid: whole number } | null })[], year: { name: string, from: string, to: string, allowance: whole number | null, inside: whole number, outside: whole number }, years: whole number[], growth: number | null, stale: boolean, left: string[], undated: string[] }`
 - Ask’s tool: `read_dividends`
 
 ### GET /v2/money/find
@@ -1652,8 +1660,8 @@ Say which payments were for which days of a bill. `money.past.keep`
 Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
-- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
+- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, sort?: "people" | "updates", show?: "unread" | "flagged" | "files", cursor?: string, limit?: whole number }`
+- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 
 ### GET /v2/mail/threads/{id}
@@ -1672,8 +1680,8 @@ Read, file, flag, put off or bin. `mail.change`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin", later?: string | null, flag?: boolean, chase?: string | null }`
-- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null, flag?: boolean, chase?: string | null } }`
+- Sent in the body: `{ unread?: boolean, box?: "inbox" | "archive" | "spam" | "bin" | "back", later?: string | null, flag?: boolean, chase?: string | null }`
+- Answer: `{ thread: MailRow, before: { unread: boolean, box: string, later: string | null, flag?: boolean, chase?: string | null }, box?: string }`
 
 ### POST /v2/mail/read
 
@@ -1689,7 +1697,7 @@ Remove for good what was in the Bin, or in Spam, at a time. `mail.empty`
 
 - Who: signed in, not a guest. At most 10 a minute
 - Sent in the body: `{ box: "bin" | "spam", until: string }`
-- Answer: `{ count: whole number, more: boolean }`
+- Answer: `{ count: whole number, more: boolean, missing: Missing[] }`
 
 ### DELETE /v2/mail/threads/{id}
 
@@ -1722,7 +1730,7 @@ What was found in it isn’t right: take it out, and stop looking for that from 
 Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
-- Sent in the body: `{ id?: string, from?: string, to: string[], cc?: string[], bcc?: string[], subject: string, text: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `Compose`
 - Answer: `{ id: string, leaves: string }`
 
 ### POST /v2/mail/messages/{id}/unsend
@@ -1739,12 +1747,12 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean }`
 - Answer: `{ id: string, saved: string }`
 
 ### DELETE /v2/mail/drafts/{id}
 
-Bin a draft. `mail.draft.remove`
+Delete a draft. `mail.draft.remove`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
@@ -2327,7 +2335,7 @@ Notify this device. `push.on`
 
 ### DELETE /v2/push
 
-Stop notifying this device. `push.off`
+Stop notifying a device. `push.off`
 
 - Who: signed in
 - Sent in the body: `{ endpoint: string }`
@@ -2345,7 +2353,7 @@ The key push subscriptions are made for. `push.key`
 The devices InFlite notifies, how each is doing, and what didn’t reach you. `push.list`
 
 - Who: signed in
-- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
 
 ### POST /v2/push/test
 
@@ -2359,6 +2367,7 @@ Send one to each of your devices, to see that it comes. `push.test`
 You’ve seen what you missed. `push.seen`
 
 - Who: signed in
+- Sent in the body: `{ ids: string[] }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/push/older
@@ -2501,7 +2510,7 @@ Never served by the front door: only services bound to each other can call these
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
-| `identity.gone` | identity | Accounts for the front door to remove everywhere |
+| `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
 | `fitness.wanted` | core | Recordings to fetch from a service, and ones to send it |
@@ -2622,7 +2631,7 @@ At https://status2.inflite.ai. How InFlite is, asked from outside it, and open t
 - **ItemPatch**: `{ version: whole number, title?: string, space?: "me" | string, starts?: string | null, ends?: string | null, allDay?: string | null, allDayUntil?: string | null, links?: string[], data?: { [name]: anything } }`
 - **LaterRow**: `{ id: string, chat: string, due: string, key: string, body: string, wrap: string, files: string[], stuck?: "keys" | "people" | "ended" | "back" | "missed", version: whole number }`
 - **MailMessage**: `{ id: string, from: { name: string, address: string }, to: { name: string, address: string }[], cc: { name: string, address: string }[], at: string, html: string | null, text: string, images: "none" | "blocked" | "shown", files: { id: string, name: string, mime: string, size: whole number }[], state: "received" | "sending" | "sent" | "failed" | "draft", problem?: string, leaves?: string, subject?: string, bcc?: { name: string, address: string }[], replyTo?: string, reply?: string, quote?: "none" | "reply" | "forward", chase?: string, sign?: boolean, came?: string, proved?: boolean, original?: boolean }`
-- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
+- **MailRow**: `{ id: string, subject: string, from: string, address: string, preview: string, at: string, unread: boolean, count: whole number, labels: string[], later?: string, binned?: string, was?: "inbox" | "later" | "archive" | "sent" | "spam", flag?: boolean, news?: boolean, waits?: string, files: whole number, found: ({ kind: "bill" | "parcel" | "booking" | "time", say: string, item?: string, ref?: string })[] }`
 - **MarkRow**: `{ msg: string, chat: string, by: string, id: string, form: 1 | 2, key?: string, body: string, wrap?: string, was?: { id: string, from: string, to?: string, group?: string, key?: string, type: string, sentAt: whole number }, at: string }`
 - **Me**: `{ account: string, name: string, role: "owner" | "member" | "guest", email: string | null, zone: string, home: { label: string, lat: number, lon: number } | null, theme: "auto" | "light" | "dark", morning: string | null, pinned: string[], has: { password: boolean, passkeys: whole number, recovery: boolean, trusted: whole number, gen1: boolean, older?: "here" | "gone", renew?: boolean }, epoch?: whole number, fresh: boolean, created: string, units: { temp: "c" | "f", speed: "kmh" | "mph" | "ms" | "kn", rain: "mm" | "in", distance: "km" | "mi", pressure: "hpa" | "inhg" | "mmhg" } | null, quiet: string | null, off: ("reminder" | "morning" | "weather" | "mail" | "chat" | "money" | "fitness" | "space" | "account")[], ride: "all" | "apps" | "none" | null, leaves?: string, setup: { shut: boolean }, emailProved: boolean }`
 - **Member**: `{ account: string, name: string, role: "owner" | "edit" | "view", joined: string }`

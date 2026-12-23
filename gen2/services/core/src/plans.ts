@@ -6,7 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { gone, type Step } from './gone.ts';
 import { undo } from './journal.ts';
 import { vote } from './items.ts';
-import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, settled, toItem, type Row, type Why } from './store.ts';
+import { canEdit, change, dataOf, find, findAll, laid, make, patched, remove, sensible, settled, toItem, type Row, type Why } from './store.ts';
 import { changedSaid, draftSaid, madeSaid, plainly, removedSaid, shortSaid, voteSaid, type Place } from './told.ts';
 import { count } from './views/say.ts';
 type Core = Handlers<'core', Env>;
@@ -65,7 +65,7 @@ async function told(c: Ctx, p: { title: string; said?: string; steps: Step[] }):
     whose(was.type, s.patch?.data); const from = await place(was.space), version = s.do === 'change' ? s.patch!.version : was.version; if (version !== was.version) throw new Refused('changed_elsewhere', undefined, { current: was.version });
     if (s.do === 'remove') { rows.set(id, null); put(removedSaid(item(was), from), shortSaid.removed(item(was)), { target: id, args: { version } }); continue; }
     if (s.do === 'rsvp') { const o = was.type === 'event' ? dataOf<'event'>(was).poll?.options.find((x) => x.id === s.args!.option) : undefined, yes = s.args!.yes !== false; if (!o) return wrong('That time isn’t one of the choices.', 'args.option'); rows.set(id, { ...was, version: was.version + 1 }); put(voteSaid(item(was), o.starts, yes, clock), shortSaid.vote(item(was)), { target: id, args: { option: o.id, yes, starts: o.starts } }); continue; }
-    const starts = s.args?.starts as string, now: Row = { ...settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c)), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space'); const to = await place(now.space); rows.set(id, now);
+    const starts = s.args?.starts as string, now: Row = { ...sensible(c, was, settled(patched(was, s.do === 'change' ? s.patch! : { starts }, c))), version: was.version + 1 }; if (now.space !== was.space && !await canEdit(db, c.actor, now.space)) return wrong('That step moves something to a space you can’t change.', 'patch.space'); const to = await place(now.space); rows.set(id, now);
     put(changedSaid(item(was), item(now), from, to, clock), shortSaid.changed(item(was), item(now), to), { target: id, ...(s.do === 'change' ? { patch: s.patch } : { args: { starts, version } }) });
   }
   return { title: `${short[0]}${short.length > 1 ? ` and ${count(short.length - 1, 'other thing')}` : ''}`, said: plainly(p.said ?? p.title, 200), steps };

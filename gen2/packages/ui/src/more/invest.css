@@ -1,0 +1,18 @@
+/* what it's worth, over how it has moved */
+.i-invest-end { display: grid; justify-items: end; text-align: end; }
+.i-invest-end > b { font-size: var(--t3); color: var(--ink); font-variant-numeric: tabular-nums; }
+.i-invest-end > b[data-quiet] { font-size: var(--t2); font-weight: 400; color: var(--mut); }
+
+/* a list put in order by hand: the handle's before its line, and the line that's held is over the others */
+.i-invest-line { position: relative; display: flex; align-items: center; background: var(--surface); border-radius: inherit; }
+.i-invest-line:first-child { border-start-start-radius: var(--r-card); border-start-end-radius: var(--r-card); }
+.i-invest-line:nth-last-child(2) { border-end-start-radius: var(--r-card); border-end-end-radius: var(--r-card); }
+.i-invest-line:nth-last-child(2) > .i-li { border-bottom: 0; }
+.i-invest-line > .i-li { flex: 1; min-width: 0; border-start-start-radius: 0; border-end-start-radius: 0; }
+.i-invest-line[data-held] { z-index: 2; box-shadow: var(--lift); border-radius: var(--r-field); }
+.i-invest-grip { flex: none; margin-inline: var(--s1) calc(-1 * var(--s2)); touch-action: none; }
+.i-invest-grip:has(.i-pop) { position: relative; z-index: 30; }
+.i-invest-grip .i-round { color: var(--mut); cursor: grab; background: none; }
+.i-invest-line[data-held] .i-round { cursor: grabbing; }
+/* (it's at the start of its line, so its menu opens from there) */
+.i-invest-grip .i-pop { translate: calc(100% - var(--tap)); }

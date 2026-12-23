@@ -1,6 +1,6 @@
 // The front door as it's really run: its own index.ts, bundled, in the Workers runtime, with a Worker standing in for the
 // services. What Node can't show: calls between Workers, the OAuth library's own imports, WebSockets and streaming.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto'; import { request } from 'node:http'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild'; import { Miniflare, Response as Said, convertV4MiniflareOptions } from 'miniflare'; import type { Browser } from 'playwright';
 const { launch } = await import(new URL('../../../tools/browser.mjs', import.meta.url).href) as { launch(): Promise<Browser> };
 const OWN = 'https://2.inflite.ai', src = fileURLToPath(new URL('../src/index.ts', import.meta.url));
@@ -15,7 +15,9 @@ export class Fake extends WorkerEntrypoint {
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
     if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });
     if (c.route === 'chat.ties') return ok({ ties: [{ account: 'acc_maya', other: 'acc_tom', name: 'Tom', friends: false, blocked: true, at: 7 }] }); if (/^people\\.(met|parted)$|^chat\\.ties\\.told$/.test(c.route)) { told.push([c.route, c.actor.account, c.body]); return ok({ ok: true }); }
+    if (c.route.endsWith('.health')) return ok({ ok: true, unsure: 0, jobs: [], numbers: [], troubles: [], gave: [], checks: [], telling: 0 }); if (c.route === 'check.note') { told.push(['check.note', c.body]); return ok({ ok: true }); }
     if (c.route === 'spaces.list') return ok({ spaces: [] }); if (c.route === 'identity.gone') return ok({ accounts: ['acc_gone'] });
+    if (c.route === 'me.keep') { told.push(['me.keep']); await scheduler.wait(400); return ok({ ok: true }); } if (c.route === 'live.sync') { told.push(['live.sync', c.actor.account]); return ok({ ok: true }); }
     if (c.route.endsWith('.remove')) { told.push([c.route, c.actor.account]); return ok({ ok: true }); }
     return { ok: false, error: { code: 'not_found', message: 'Not here.' } }; }
   async fetch(r) { const c = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-call')));
@@ -24,12 +26,14 @@ export class Fake extends WorkerEntrypoint {
     if (c.route.endsWith('.export')) { const e = new TextEncoder(); let i = 0; return new Response(new ReadableStream({ pull(s) { if (i === 0) s.enqueue(e.encode('{"n":[0')); else if (i <= 300) s.enqueue(e.encode((',' + i).repeat(500))); else { s.enqueue(e.encode(']}')); s.close(); } i++; } })); }
     return Response.json({ error: { code: 'not_found', message: 'Not here.' } }, { status: 404 }); }
 }`;
+/** The site's own address, asked from inside it. Nothing else out there is there. */
+const out: string[] = [], outside = async (r: { method: string; url: string }) => { out.push(`${r.method} ${r.url}`); return r.url.startsWith(`${OWN}/`) ? new Said('<script crossorigin type="module" src="/a.js"></script>') : new Said('', { status: 503 }); };
 let mf: Miniflare;
 before(async () => {
-  const out = await build({ entryPoints: [src], bundle: true, format: 'esm', target: 'es2024', write: false, external: ['cloudflare:workers', 'node:*'], conditions: ['workerd', 'worker', 'browser'], logLevel: 'error' }), fake = { name: 'fake', entrypoint: 'Fake' };
+  const made = await build({ entryPoints: [src], bundle: true, format: 'esm', target: 'es2024', write: false, external: ['cloudflare:workers', 'node:*'], conditions: ['workerd', 'worker', 'browser'], logLevel: 'error' }), fake = { name: 'fake', entrypoint: 'Fake' };
   const compatibilityDate = '2026-06-01';
   mf = new Miniflare(convertV4MiniflareOptions({ workers: [
-    { name: 'web', modules: [{ type: 'ESModule', path: 'index.js', contents: out.outputFiles[0]!.text }], compatibilityDate, compatibilityFlags: ['global_fetch_strictly_public'], kvNamespaces: ['OAUTH_KV'], bindings: { STRICT: '1', ORIGIN: OWN, APPLE_APP: 'TEAM.example' },
+    { name: 'web', modules: [{ type: 'ESModule', path: 'index.js', contents: made.outputFiles[0]!.text }], compatibilityDate, compatibilityFlags: ['global_fetch_strictly_public'], unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }], kvNamespaces: ['OAUTH_KV'], bindings: { STRICT: '1', ORIGIN: OWN, APPLE_APP: 'TEAM.example' }, outboundService: outside,
       serviceBindings: { IDENTITY: fake, CORE: fake, MAIL: fake, CHAT: fake, LIVE: fake, ROUTES: fake, ASSETS: (r: { url: string }) => new URL(r.url).pathname === '/index.html' ? new Said('<!DOCTYPE html><title>InFlite</title><p>Here</p>', { headers: { 'content-type': 'text/html' } }) : new Said('', { status: 404 }) } },
     { name: 'fake', modules: [{ type: 'ESModule', path: 'fake.js', contents: FAKE }], compatibilityDate },
   ] }));
@@ -44,6 +48,11 @@ const until = async (f: () => Promise<boolean>) => { for (let i = 0; i < 40; i++
 test('a call goes to its service and back, and what changed is told after', async () => {
   const r = await go('/v2/spaces', { headers: me }); assert.equal(r.status, 200, await r.clone().text()); assert.deepEqual(await r.json(), { spaces: [] }); assert.equal((await go('/v2/spaces')).status, 401);
   const d = await go('/v2/plans/pln_1/dismiss', { method: 'POST', headers: me, body: '{}' }); assert.equal(d.status, 200, await d.clone().text()); assert.match(d.headers.get('set-cookie')!, /^__Host-inflite=next/); assert.ok(await until(async () => JSON.stringify(await told()).includes('"acc_maya","seq":3')));
+});
+test('what somebody’s begun is finished, though their connection has gone', async () => {
+  // (dropped, as when a phone loses its signal: only a socket of the Worker's own shows it)
+  const at = await mf.unsafeGetDirectURL('web'), r = request({ host: at.hostname, port: at.port, method: 'POST', path: '/v2/me/keep', headers: { ...me, 'content-length': 2 } }); r.on('error', () => {}); r.end('{}'); assert.ok(await until(async () => JSON.stringify(await told()).includes('["me.keep"]'))); r.socket!.resetAndDestroy();
+  assert.ok(await until(async () => JSON.stringify(await told()).includes('["live.sync","acc_maya"]')), 'kept, but what had stopped hasn’t started again');
 });
 test('asked for without a lock, it only says where the locked one is', async () => {
   for (const [method, path] of [['GET', '/day?x=1'], ['POST', '/v2/signin/start'], ['GET', '//elsewhere.example/x']] as const) { const r = await go(OWN.replace('https:', 'http:') + path, { method, redirect: 'manual', headers: me, ...(method === 'POST' ? { body: '{}' } : {}) }); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), OWN + path); assert.equal(r.headers.get('set-cookie'), null); }
@@ -70,6 +79,7 @@ test('an outside app gets in and uses a tool', async () => {
 });
 test('every ten minutes, what identity has to say by now goes to their devices, and nobody’s removed', async () => {
   await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('"title":"In an hour"'))); assert.ok(!JSON.stringify(await told()).includes('acc_gone'));
+  assert.ok(await until(async () => (await told()).some((t) => Array.isArray(t) && t[0] === 'check.note')), 'and how it is gets kept'); assert.deepEqual((await told()).filter((t) => Array.isArray(t) && t[0] === 'check.note').map((t) => (t as [string, { ok: boolean; say?: string }])[1]).map((c) => [c.ok, c.say]), [[true, undefined]]); assert.deepEqual(out.sort(), [`GET ${OWN}/`, `GET ${OWN}/sw.js`, `POST ${OWN}/v2/signin/start`]);
 });
 test('and core hears then of any block it wasn’t there to hear of', async () => {
   await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('["chat.ties.told","acc_inflite",{"told":[{"account":"acc_maya","other":"acc_tom","at":7}]}]'))); assert.ok(JSON.stringify(await told()).includes('["people.parted","acc_maya",{"account":"acc_maya","other":"acc_tom","blocked":true,"at":7}]'));

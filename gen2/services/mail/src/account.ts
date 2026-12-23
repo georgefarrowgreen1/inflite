@@ -61,11 +61,18 @@ export async function dropped(env: Env, account: string, where: string, ...v: st
 }
 /** What was found in messages that have gone goes too. */
 const orphans = (db: D1Database, account: string, ids?: string) => ['bookings', 'occasions', 'parcels', 'bills'].map((t) => ids ? db.prepare(`DELETE FROM ${t} WHERE account = ?1 AND message IN (SELECT id FROM messages WHERE account = ?1 AND mailbox = ?2)`).bind(account, ids) : db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account));
-/** A connected mailbox, and what came by it. What was being written stays, to be sent from another address. */
+/** Which of theirs an address is once a mailbox (?2) has gone: 'inflite', the id of another they've connected, or null when it's no longer theirs. A domain counts, but not for what the first generation has read in for itself: it shows that. */
+const boxOf = (x: string, id: string) => `coalesce((SELECT 'inflite' FROM addresses WHERE account = ?1 AND address = ${x}), (SELECT 'inflite' FROM home_addresses WHERE account = ?1 AND address = ${x}), (SELECT id FROM mailboxes WHERE account = ?1 AND address = ${x} AND id <> ?2 ORDER BY at, id LIMIT 1),
+  (SELECT 'inflite' FROM domains WHERE account = ?1 AND ${x} LIKE '%@' || domain AND NOT EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND kind = 'returned' AND ref = ${id} AND state = 'read back')))`;
+/** What came by a mailbox and to another of their addresses too is that one's from now on, with its files, its conversation and what was found in it. */
+const rehomed = (db: D1Database, account: string, mailbox: string) => { const all = "(SELECT -1 AS n, m.came AS a UNION ALL SELECT key, value FROM json_each(coalesce(m.also, '[]')))"; return db.prepare(`WITH named AS (SELECT m.id, m.came AS a, -1 AS n FROM messages m WHERE m.account = ?1 AND m.mailbox = ?2 AND m.state = 'received' AND m.came IS NOT NULL UNION ALL SELECT m.id, j.value, j.key FROM messages m, json_each(m.also) j WHERE m.account = ?1 AND m.mailbox = ?2 AND m.state = 'received'),
+  to_be AS (SELECT id, a, box, min(n) FROM (SELECT id, a, n, ${boxOf('named.a', 'named.id')} AS box FROM named) WHERE box IS NOT NULL GROUP BY id)
+  UPDATE messages AS m SET mailbox = t.box, uid = NULL, came = t.a, also = (SELECT CASE WHEN count(*) THEN json_group_array(a) END FROM (SELECT o.a FROM ${all} o WHERE o.a <> t.a AND (o.a NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) OR ${boxOf('o.a', 'm.id')} IS NOT NULL) ORDER BY o.n)) FROM to_be t WHERE m.account = ?1 AND m.id = t.id`).bind(account, mailbox); };
+/** A connected mailbox, and what came by it alone. What was being written stays, to be sent from another address. */
 export async function unboxed(env: Env, account: string, mailbox: string): Promise<void> {
   const db = env.DB; if (mailbox === 'inflite' || mailbox === 'gen1') throw new Refused('not_found');
   // (how its address was treated goes too, unless that address is also theirs here)
-  await db.batch([db.prepare('DELETE FROM manners WHERE account = ?1 AND address IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) AND address NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id <> ?2 UNION SELECT address FROM addresses WHERE account = ?1 UNION SELECT address FROM home_addresses WHERE account = ?1)').bind(account, mailbox),
+  await db.batch([rehomed(db, account, mailbox), db.prepare('DELETE FROM manners WHERE account = ?1 AND address IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) AND address NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id <> ?2 UNION SELECT address FROM addresses WHERE account = ?1 UNION SELECT address FROM home_addresses WHERE account = ?1)').bind(account, mailbox),
     db.prepare('DELETE FROM marks WHERE account = ?1 AND mailbox = ?2').bind(account, mailbox), db.prepare('DELETE FROM mailboxes WHERE account = ?1 AND id = ?2').bind(account, mailbox), ...orphans(db, account, mailbox), db.prepare("UPDATE messages SET state = 'failed', problem = 'That mailbox isn’t connected any more.', leaves = NULL WHERE account = ?1 AND mailbox = ?2 AND state = 'sending'").bind(account, mailbox), db.prepare("UPDATE messages SET mailbox = '', from_address = '' WHERE account = ?1 AND mailbox = ?2 AND state IN ('draft', 'failed')").bind(account, mailbox)]);
   await dropped(env, account, 'mailbox = ?2', mailbox);
 }
@@ -75,5 +82,5 @@ export async function removed(env: Env, account: string): Promise<void> {
   await db.batch([...(address ? [db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(await nameHash(plainOf(address.split('@')[0]!)), Date.now())] : []), ...['addresses', 'home_addresses', 'domains'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account)), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
-  await db.batch([...orphans(db, account), ...['threads', 'files', 'unwanted', 'told', 'accounts', 'once', ...HOME].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
+  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once', ...HOME].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
 }

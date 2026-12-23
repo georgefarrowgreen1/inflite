@@ -24,6 +24,9 @@ async function fresher(cache, had) { try { const r = await fetch('/', { cache: '
 /** Hive's own files, as they are now or as they were last used: what someone has downloaded for this device has to work with no connection too. */
 const HIVE = /^\/(hive\/(roof|local)|assets\/hive-local)\//;
 async function hive(r) { const cache = await caches.open('inflite2-hive'); try { const got = await fetch(r); if (got.status === 200) await cache.put(r.url, got.clone()).catch(() => {}); return got; } catch (e) { const had = await cache.match(r.url); if (had) return had; throw e; } }
+/** One of the app's own files that isn't kept here. Some browsers remember for as long as a page is open that one didn't come, so when that may only be
+ *  a lost moment it's asked for once more before the page is told. */
+async function fetched(r) { try { const got = await fetch(r); if (got.status < 500) return got; } catch (e) { if (self.navigator.onLine === false) throw e; } await new Promise((ok) => { setTimeout(ok, 600); }); return fetch(r); }
 /** Astra's own files: too large for every device, so they're kept once it's been opened, in a cache no new version clears. Older ones are only let go of
  *  when all of the new are here, so that it's never a mix of two. */
 const ASTRA = /^\/assets\/astra\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*$/, ASTRAS = 'inflite2-astra';
@@ -44,7 +47,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => { const cache = await caches.open(NAME), had = await cache.match('/'); if (!had) return fetch(r); e.waitUntil(fresher(cache, had.clone())); return had; })()); return;
   }
   if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
-  if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetch(r))());
+  if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetched(r))());
 });
 
 /** Only ever somewhere in InFlite, whatever a notification says. */

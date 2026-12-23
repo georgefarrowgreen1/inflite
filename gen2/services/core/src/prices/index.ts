@@ -2,6 +2,7 @@
 // Whoever gives them is one file behind `Source` (source.ts), so that another can take its place. It's sent symbols and
 // search words, and never a name, an account or an amount. `pricesFor` is the only way to it: what's kept, who may ask, and when
 // it's left alone are all behind that.
+import { MARKETS } from '@inflite/contract';
 import type { Ctx } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { DAY, HOUR, MIN, dayAt } from '../views/when.ts';
@@ -64,8 +65,8 @@ export interface Prices {
 }
 /** How many different things each person may have kept up to date before the rest are only looked at. */
 const HELD = 100;
-/** What they've written down or follow: their own first, and what they've sold last. */
-async function heldBy(c: Pick<Ctx, 'env' | 'actor'>): Promise<Set<string>> {
+/** What they've written down or follow, as many as are kept up to date: their own first, and what they've sold last. */
+export async function heldBy(c: Pick<Ctx, 'env' | 'actor'>): Promise<Set<string>> {
   const db = c.env.DB, { results } = await db.prepare(`SELECT upper(trim(json_extract(data, '$.symbol'))) AS symbol FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('holding', 'watch')
     AND length(symbol) <= 20 AND symbol GLOB '[A-Z0-9^]*' AND symbol NOT GLOB '*[^A-Z0-9.=^-]*' GROUP BY symbol ORDER BY min(owner <> ?2), min(CASE WHEN json_extract(data, '$.kind') = 'watch' THEN 1 WHEN json_extract(data, '$.units') = 0 THEN 2 ELSE 0 END), min(created), symbol LIMIT ${HELD}`)
     .bind(JSON.stringify(await visible(db, c.actor)), c.actor.account).all<{ symbol: string }>(); return new Set(results.map((r) => r.symbol));
@@ -74,7 +75,7 @@ const LASTS: Record<Exclude<Range, 'day'>, number> = { week: 5 * MIN, month: 30 
 /** An index, a currency or a coin never pays anything or splits, so it isn't asked. */
 const PAYS = (symbol: string) => !/^\^|=X$|-(USD|GBP|EUR)$/.test(symbol);
 /** What anybody may set their own beside: the markets, and what a currency was worth. They're few, the same for everyone, and say nothing of anyone. */
-const MARKETS = new Set(['ISF.L', 'VWRL.L', 'SPY', '^FTSE', '^GSPC']), everyones = (symbol: string) => MARKETS.has(symbol) || isPair(symbol);
+const COMMON = new Set([...Object.keys(MARKETS), '^FTSE', '^GSPC']), everyones = (symbol: string) => COMMON.has(symbol) || isPair(symbol);
 const said = (symbol: string) => symbol.trim().toUpperCase(), quoteOf = ({ range: _, points: __, ...q }: Chart): Quote => q;
 
 export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Prices {

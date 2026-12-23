@@ -13,6 +13,8 @@ export function snippetOf(text: string, q: string, most = 120): string {
   const all = wordsIn(q), line = text.split('\n').find((l) => { const there = wordsIn(l); return all.some((w) => there.some((x) => x.startsWith(w))); }); if (!line) return ''; if (line.length <= most) return line;
   const at = Math.max(0, plain(line).search(new RegExp(`(?<![\\p{L}\\p{N}])${all[0]!.replace(/[^\p{L}\p{N}]/gu, '')}`, 'u'))), from = Math.max(0, Math.min(at - 30, line.length - most)); return `${from ? '…' : ''}${line.slice(from, from + most).trim()}${from + most < line.length ? '…' : ''}`;
 }
+/** Its line in a list, for one this device hasn't got. Several rides may have one name, so theirs has the day. */
+export const lineOf = (b: Brief): string | undefined => b.type === 'activity' && b.end ? [b.end, b.detail].filter(Boolean).join(' · ') : b.detail;
 /** What an item says, for looking through with no connection. */
 export function saidBy(i: Item): string {
   if (i.sealed) return ''; const d = i.data as Record<string, unknown>, some = [i.title, ...['notes', 'location', 'address', 'place', 'preview'].map((k) => typeof d[k] === 'string' ? d[k] as string : '')];

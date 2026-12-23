@@ -22,7 +22,7 @@ test('every address there was is still there, no others, and what’s copied or 
   const said = readFileSync(join(built, ENGINE, 'licenses.txt'), 'utf8'); for (const who of ['ggml authors', 'Paul Miller', 'Titus Wormer', 'Feross', 'SCOWL', 'Comcast']) assert.ok(said.includes(who), `the licences leave out ${who}`);
 });
 test('every module one of these asks for is here, and none that nothing asks for', () => {
-  const src = readdirSync(join(root, 'app/src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(join(root, 'app/src', f), 'utf8')).join('\n'), ask = [...new Set([...src.matchAll(/\bhive\('(\w+)'\)/g)].map((m) => `/hive/roof/local-${m[1]}.js`))]; assert.ok(ask.length >= 9, 'what Ask asks for by name');
+  const src = readdirSync(join(root, 'app/src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(join(root, 'app/src', f), 'utf8')).join('\n'), ask = [...new Set([...src.matchAll(/\bhive\('(\w+)'[,)]/g)].map((m) => `/hive/roof/local-${m[1]}.js`))]; assert.ok(ask.length >= 9, 'what Ask asks for by name');
   const seen = new Set<string>(), engine = new Set<string>(), visit = (at: string, by: string) => {
     if (seen.has(at)) return; seen.add(at); assert.ok(MODULES.includes(at), `${by} asks for ${at}, which isn’t in packages/hive`);
     for (const [, to] of readFileSync(join(HIVE, at.slice(6)), 'utf8').matchAll(/["'`]((?:\.{1,2}\/|\/)[\w./-]+\.\w+)["'`]/g)) { const { pathname } = new URL(to!, `https://in.example${at}`); if (pathname.startsWith(ENGINE)) engine.add(pathname.slice(ENGINE.length)); else visit(pathname, at); }

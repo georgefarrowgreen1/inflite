@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { follow, held, home } from './chat/home.ts';
-import { call, kept, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { afresh, call, failed, kept, load, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
@@ -27,12 +27,12 @@ const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => nam
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 async function fetchScreen(name: ScreenName) {
   if (here.has(name)) return;
-  try { here.set(name, (await screens[name]()).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
+  try { here.set(name, (await load.quietly(screens[name])).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
 }
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
 const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) await fetchScreen(n); quiet.value = true; await (await import('./notices.ts')).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
+export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
@@ -47,13 +47,13 @@ class Safe extends Component<{ children?: ComponentChildren; of: string; title?:
   override render() { return this.state.broke !== null ? this.props.or ?? <Broken title={this.props.title} what={this.state.broke} onAgain={() => this.setState({ broke: null })} /> : this.props.children; }
 }
 function Broken({ title, what, onAgain }: { title?: string; what: string; onAgain: () => void }) {
-  const [Report, got] = useState<ReportSheet | null>(null), [open, set] = useState(false); useEffect(() => { void import('./parts/report.tsx').then((m) => got(() => m.default), () => {}); }, []);
+  const [Report, got] = useState<ReportSheet | null>(null), [open, set] = useState(false); useEffect(() => { void load.later(() => import('./parts/report.tsx')).then((m) => got(() => m.default), () => {}); }, []);
   return <Instead title={title}><Empty title="This screen stopped working" action={<Line><Button onClick={onAgain}>Open it again</Button>{Report && <Button kind="plain" onClick={() => set(true)}>Report it</Button>}<WayOut /></Line>}>Nothing you’ve saved is lost.</Empty>{Report && open && <Safe of="report" or={<Text live>The report couldn’t be opened.</Text>}><Report of={{ kind: 'problem', broke: what }} onClose={() => set(false)} /></Safe>}</Instead>;
 }
 function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by), fetchIt = () => { if (by) void fetchScreen(by); }; useEffect(fetchIt, [by]);
-  // (a browser may remember for as long as a page is open that a file didn't come, and after an update it may be gone: opening the page afresh is what's left. Not while there's something in hand)
-  const again = () => { if (by) void fetchScreen(by).then(() => { if (!here.has(by) && online.value && !held.value) void written().then(() => location.reload()); }); };
+  // (a browser may not ask for it again, or an update may have taken it away: then the page is opened again, if nothing would be lost)
+  const again = () => { if (by) void fetchScreen(by).then(() => { if (!here.has(by)) void afresh(); }); };
   if (Inner) return <Safe of={`${by} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
   if (Inner === null) return <Show of={{ ...of, screen: 'not-found' }} pane={pane} />;
   if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={again}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
@@ -67,7 +67,7 @@ function Notices() {
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
   // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
-  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void import('./parts/sealed.ts').then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
+  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void load.later(() => import('./parts/sealed.ts')).then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
   return <>{!online.value ? <Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
     {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
     {open && Settle && <Settle onClose={() => set(false)} />}</>;
@@ -78,18 +78,18 @@ const rideOpen = () => { try { return localStorage.getItem('inflite:ride'); } ca
 function RideOn({ who }: { who: string }) {
   const [id, set] = useState(rideOpen), [{ Bar }, draw] = useState<{ Bar: ComponentType | null }>({ Bar: null });
   useEffect(() => { const hear = (e: StorageEvent) => { if (e.key === 'inflite:ride' || e.key === null) set(rideOpen()); }; addEventListener('storage', hear); return () => removeEventListener('storage', hear); }, []);
-  useEffect(() => { let on = true; if (id) void Promise.all([import('./parts/ride/bar.tsx'), import('./parts/rides.ts').then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
+  useEffect(() => { let on = true; if (id) void Promise.all([load.later(() => import('./parts/ride/bar.tsx')), load.later(() => import('./parts/rides.ts')).then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
   return Bar && <Bar />;
 }
 let Settle: ComponentType<{ onClose: () => void }> | null = null;
-const loadSettle = async () => { try { Settle = (await import('./settle.tsx')).default; return true; } catch { say('That couldn’t be opened. Check your connection.'); return false; } };
+const loadSettle = async () => { try { Settle = (await load(() => import('./settle.tsx'))).default; return true; } catch (e) { say(failed(e).message); return false; } };
 
 /* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
 let Older: OlderSheet | null = null;
 /** Over whatever page it was asked from, and still there if that page changes underneath. */
 function AskOlder() {
   const ask = older.value, [, draw] = useState(0);
-  useEffect(() => { if (ask && !Older) void import('./parts/older.tsx').then((m) => { Older = m.default; if (Older) draw((n) => n + 1); else ask.no(); }, () => ask.no()); }, [ask]);
+  useEffect(() => { if (ask && !Older) void load(() => import('./parts/older.tsx')).then((m) => { Older = m.default; if (Older) draw((n) => n + 1); else ask.no(); }, (e) => { say(failed(e).message); ask.no(); }); }, [ask]);
   return ask && Older ? <Older onDone={ask.done} onClose={ask.no} /> : null;
 }
 
@@ -111,8 +111,8 @@ const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your 
 /** What's on this device beside its own store of things, each only fetched when there's some of it. */
 async function lookRound(account: string) {
   // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
-  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await import('./parts/map/kept.ts')).mapsFor(account); }).catch(() => {});
-  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await import('./parts/rides.ts');
+  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await load.later(() => import('./parts/map/kept.ts'))).mapsFor(account); }).catch(() => {});
+  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await load.later(() => import('./parts/rides.ts'));
 }
 export const Shell = () => <><Page /><AskOlder /></>;
 function Page() {
@@ -121,7 +121,7 @@ function Page() {
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
-  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? import('./parts/post.ts') : null).catch(() => {}); }, [now]);
+  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? load.later(() => import('./parts/post.ts')) : null).catch(() => {}); }, [now]);
   // (so do rides. And maps that were kept here are only for whoever kept them)
   const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;

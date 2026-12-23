@@ -30,7 +30,7 @@ async function use(w: World, a: Actor, params: Record<string, unknown>) {
   try {
     const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined });
     return { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body };
-  } catch (e) { const r = refused(e, w.request); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
+  } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
 }
 async function answer(w: World, a: Actor, m: Ask) {
   const id = m.id!, ok = (result: unknown) => ({ jsonrpc: '2.0' as const, id, result });

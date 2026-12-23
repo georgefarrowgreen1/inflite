@@ -6,6 +6,7 @@ import type { Check, FitSettings, Fitness, NumberName, Workout, WorkoutStep } fr
 import { CallFailed, failed, type Call } from '@inflite/client';
 import { dayOf, oldDay, toWall } from '@inflite/fit/wall.ts';
 import type { LiveRide } from '@inflite/fit';
+import { load } from '../../load.ts';
 import type { SaveRide } from '../rides.ts';
 import { addDays, dateName, listOf } from '../words.ts';
 
@@ -94,7 +95,7 @@ export function named(a: Across): string[] {
 /* ---- a paused ride ---- */
 /** A finished ride of it, exactly as the older one would have made it, and always the same bytes from the same readings. */
 export async function rideOf({ ride, name }: Paused): Promise<SaveRide> {
-  const { asActivity, fitFromActivity, summarise } = await import('@inflite/fit'), n = ride.s.t.length, had = ride.s as Partial<LiveRide['s']>, none = (): null[] => Array.from({ length: n }, () => null), s = { t: ride.s.t, ...Object.fromEntries((['dist', 'lat', 'lon', 'ele', 'spd', 'cad', 'pwr', 'hr'] as const).map((k) => [k, Array.isArray(had[k]) ? had[k] : none()])) } as LiveRide['s'];
+  const { asActivity, fitFromActivity, summarise } = await load.quietly(() => import('@inflite/fit')), n = ride.s.t.length, had = ride.s as Partial<LiveRide['s']>, none = (): null[] => Array.from({ length: n }, () => null), s = { t: ride.s.t, ...Object.fromEntries((['dist', 'lat', 'lon', 'ele', 'spd', 'cad', 'pwr', 'hr'] as const).map((k) => [k, Array.isArray(had[k]) ? had[k] : none()])) } as LiveRide['s'];
   const a = asActivity({ ...ride, s, laps: Array.isArray(ride.laps) ? ride.laps : [], distance: num(ride.distance) ? ride.distance : 0, indoor: !!ride.indoor }, name ?? ''), sum = summarise(a);
   // (how hard it was isn't in the file: InFlite works that out, from their FTP on the day)
   const file = fitFromActivity(a, { ...sum, ftp: undefined, tss: undefined, iF: undefined }); return { by: 'recorder', start: ride.start, name: a.name, sport: 'ride', indoor: a.indoor, minutes: Math.max(1, Math.round(ride.s.t.at(-1)! / 60)), ...(sum.dist > 0 ? { distance: Math.round(sum.dist) } : {}), ...(sum.ascent > 0 ? { climb: sum.ascent } : {}), file: file.slice().buffer };
@@ -161,7 +162,7 @@ export function olderOf(d: OlderDeps) {
   /** The session that's in the plan for a day, made into the one they'd chosen. One they've moved or chosen here is left as it is. Each is looked at when its turn comes,
    *  as the plan's made again after the one before. */
   async function swap(call: Call, b: Box, { day, to }: Across['swaps'][number], one: (what: string | null, go: () => Promise<unknown>) => Promise<void>): Promise<void> {
-    const { workoutById, workoutFromId, workoutOf } = await import('@inflite/fit'), own = b.data.workouts?.find((w) => w?.id === to), theirs = own ?? workoutById(to) ?? workoutOf(to) ?? workoutFromId(to), workout = theirs && workoutFrom(theirs as OldWorkout, own ? mine(own.id) : theirs.id);
+    const { workoutById, workoutFromId, workoutOf } = await load.quietly(() => import('@inflite/fit')), own = b.data.workouts?.find((w) => w?.id === to), theirs = own ?? workoutById(to) ?? workoutOf(to) ?? workoutFromId(to), workout = theirs && workoutFrom(theirs as OldWorkout, own ? mine(own.id) : theirs.id);
     await one(to === null ? 'a rest day' : workout ? `“${workout.name}”` : null, () => afresh(async () => {
       const its = (await call('plan.get', { query: { from: day, to: addDays(day, 1) } })).sessions.filter((x) => x.day === day), is = its.find((x) => x.state === 'planned' && !x.held); if (its.length && !is) return;
       if (to === null) { if (is) await call('items.remove', { params: { id: is.id }, query: { version: is.version } }); return; } if (is && (is.workout.id === workout?.id || is.workout.id === to)) return;
@@ -212,8 +213,8 @@ export async function browserStore(name = 'fitness'): Promise<OldStore | null> {
 }
 type Older = ReturnType<typeof olderOf>; let made: Promise<Older> | null = null;
 const page = (): Promise<Older> => made ??= (async () => {
-  const { answer, call, kept, me } = await import('../../data.ts'), locks = navigator.locks as LockManager | undefined;
-  return olderOf({ store: browserStore, call, fitness: async () => (await answer('fitness.get', {})).data, me: () => me.peek(), kept, now: Date.now, save: async (ride) => (await import('../rides.ts')).saveRide(ride), lock: async (name, go) => locks ? locks.request(name, go) : go(),
+  const { answer, call, kept, me } = await load.quietly(() => import('../../data.ts')), locks = navigator.locks as LockManager | undefined;
+  return olderOf({ store: browserStore, call, fitness: async () => (await answer('fitness.get', {})).data, me: () => me.peek(), kept, now: Date.now, save: async (ride) => (await load.quietly(() => import('../rides.ts'))).saveRide(ride), lock: async (name, go) => locks ? locks.request(name, go) : go(),
     // (a browser with no locks has none in the older recorder either: one that's still going is only longer when it's next looked at)
     recorder: { trying: async (name, go) => locks ? locks.request(name, { ifAvailable: true }, (l) => go(!!l)) : go(true), held: async (name) => !!(await locks?.query())?.held?.some((l) => l.name === name) } });
 })().catch((e: unknown) => { made = null; throw e; });

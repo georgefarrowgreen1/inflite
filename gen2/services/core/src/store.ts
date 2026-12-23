@@ -11,12 +11,12 @@ import { notATwin } from './fitness/home.ts';
 import { fits, removeAll } from './folders.ts';
 import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
-import { wordsInside } from './inside.ts';
+import { forgotten, readInside, wordsInside } from './inside.ts';
 import { alertsOf, keepAlerts, onlyOwn } from './own-alerts.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
 import { swapped, taken } from './stored.ts';
 import { tidied } from './views/pool.ts';
-import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
+import { addDays, dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
 export { visible, canEdit, mayRead, mayWrite, typesFor } from './spaces.ts';
@@ -31,7 +31,7 @@ export interface Row {
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
 export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string }
-export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
+export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number };
 
 /* ---- reading ---- */
@@ -99,6 +99,15 @@ export const onlyAlerts = (was: Row, now: Row) => contentOf(was) === contentOf(n
 export const ALERT_SAID = 'Changed a price alert';
 export function sorted(v: unknown): unknown { return Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v; }
 
+/** What a person or an app writes of what they hold has to be able to be so. (What's here already, or comes from where it's kept, is left as it is.) */
+export function sensible(c: Ctx, was: Row | null, now: Row): Row {
+  if (now.type !== 'money') return now; const d = dataOf<'money'>(now), b = was?.type === 'money' ? dataOf<'money'>(was) : null;
+  if (d.units !== undefined && d.units < 0 && d.units !== b?.units) throw new Refused('bad_request', 'There can’t be fewer than none.', { field: 'data.units' });
+  // (a day's grace: it's tomorrow already somewhere)
+  const last = addDays(dayAt('Europe/London', +c.now), 1), had = new Set((b?.trades ?? []).map((t) => `${t.id} ${t.on}`)), ahead = d.since && d.since > last && d.since !== b?.since ? 'since' : d.trades?.some((t) => t.on > last && !had.has(`${t.id} ${t.on}`)) ? 'trades' : null;
+  if (ahead) throw new Refused('bad_request', 'That day hasn’t come yet.', { field: `data.${ahead}` }); return now;
+}
+
 /* ---- writing ---- */
 export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null }
 export interface Write {
@@ -163,7 +172,7 @@ export function journalled(db: D1Database, entries: Entry[]): D1PreparedStatemen
 
 /* ---- making, changing, removing ---- */
 /** Something that was done or planned is Fitness's too. The change stands whatever becomes of that. */
-const rode = async (c: Ctx, ...rows: Row[]) => { const ids = rows.flatMap((r) => r.type === 'activity' ? [r.id] : []); if (ids.length) await follow(c, ids).catch((e) => broke('follow', e)); };
+export const rode = async (c: Ctx, ...rows: Row[]) => { const ids = rows.flatMap((r) => r.type === 'activity' ? [r.id] : []); if (ids.length) await follow(c, ids).catch((e) => broke('follow', e)); };
 const blank = (id: string, type: ItemType, c: Ctx): Row => ({ id, type, title: '', space: c.actor.account, owner: c.actor.account, source: 'inflite', ref: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark: null, chip: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: null, gone: null });
 const isShared = (space: string) => space.startsWith('spc_');
 export const byOf = (a: Actor): By => a.via === 'rule' ? 'rule' : a.via === 'ask' ? 'ask' : a.via === 'connector' ? 'connector' : a.via === 'token' || a.via === 'app' ? 'token' : 'you';
@@ -188,6 +197,8 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
   if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && (!!d.units || !!(d.trades as unknown[] | undefined)?.length)) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
   return null;
 }
+/** A holding of something with a price, with none left: one that's there already goes on there as followed. Only a new one has no place there. */
+const noneLeft = (r: Row) => { if (r.type !== 'money') return false; const d = dataOf<'money'>(r); return d.kind === 'holding' && !!d.symbol; };
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */
 export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed', 'order', 'shares', 'pays'], trip: ['packing'] };
 const STORED = ['file', 'mime', 'size'];
@@ -236,12 +247,12 @@ function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
 
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
 /** The row a new item would be, checked as it will be when it's made. */
-export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
-async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>): Promise<Row> {
+export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => sensible(c, null, settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) }));
+async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>, edits: Map<string, boolean>): Promise<Row> {
   if (!mayWrite(c.actor, input.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const id = input.id ?? newId(prefixOf(input.type)), space = spaceOf(c.actor, input.space ?? 'me'), given = { ...(input.data as Record<string, unknown>) };
   if (!id.startsWith(`${prefixOf(input.type)}_`)) throw new Refused('bad_request', `That id should start with ${prefixOf(input.type)}_.`, { field: 'id' });
-  if (!await canEdit(c.env.DB, c.actor, space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.');
+  if (!edits.has(space)) edits.set(space, await canEdit(c.env.DB, c.actor, space)); if (!edits.get(space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.');
   if (!x.file && STORED.some((k) => given[k] !== undefined)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   if (input.sealed && given.sealed === undefined) throw new Refused('bad_request', 'A sealed note has to be locked on your device first.', { field: 'data.sealed' });
   if (given.poll) given.poll = votesOnly(given.poll as Poll, null);
@@ -258,16 +269,16 @@ export async function make(c: Ctx, input: SendItem, x: Extra = {}): Promise<Done
 export async function makeAll(c: Ctx, inputs: SendItem[], x: Extra = {}): Promise<Done[]> {
   const named = inputs.flatMap((i) => i.id ? [i.id] : []); if (new Set(named).size !== named.length) throw new Refused('bad_request', 'Two of those have the same id.', { field: 'id' });
   for (let turn = 0; ; turn++) {
-    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [], also: D1PreparedStatement[] = [];
+    const had = await findAll(c.env.DB, named), spaces = had.size ? await visible(c.env.DB, c.actor) : [], here = c.actor.gen1 ? await partsHere(c.env.DB, c.actor.account) : new Set<string>(), out: Done[] = [], writes: Write[] = [], also: D1PreparedStatement[] = [], edits = new Map<string, boolean>();
     for (const input of inputs) {
       const old = input.id ? had.get(input.id) : undefined;
       if (old) {
         if (x.fresh || old.owner !== c.actor.account || old.type !== input.type || !spaces.includes(old.space)) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
         out.push({ item: toItem(old, c.actor), row: old, journal: await lastEntry(c.env.DB, old.id) ?? newId('jrn') }); continue;
       }
-      const now = await drafted(c, input as Sent, x, here), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
+      const now = await drafted(c, input as Sent, x, here, edits), entry = explain(c, 'made', null, now, '', x); entry.say = x.say ?? sayMade(toItem(now, c.actor));
       if (now.type === 'document') { const d = dataOf<'document'>(now); if (d.kind === 'folder' && d.folder) also.push(...await fits(c, now, now)); }
-      writes.push({ was: null, now, entry, push: now.ref === null }); out.push({ item: undefined as never, journal: entry.id, row: now });
+      writes.push({ was: null, now, ...(x.one && writes.length ? {} : { entry }), push: now.ref === null }); out.push({ item: undefined as never, journal: entry.id, row: now });
     }
     try { await commit(c.env.DB, writes, also); } catch (e) { if (e instanceof Stale && turn < 3) continue; if (e instanceof Stale) throw new Refused('busy'); throw e; }
     for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); await rode(c, ...writes.map((w) => w.now));
@@ -316,7 +327,7 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
-  const now = settled(next);
+  const now = sensible(c, was, settled(next));
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
   await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
   return write(c, was, now, because, again ? `Finished “${was.title}”, which comes round again` : undefined);
@@ -334,20 +345,20 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
   if (now.space !== was.space) { await staysWith(c, was, now, undoes !== null); if (now.type === 'activity' && now.space !== now.owner && await onlyTheirs(c.env.DB, now.id)) throw new Refused('cannot', STRAVA, { field: 'space' }); }
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
-  const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
+  let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null && !noneLeft(now);
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');
   // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
   if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); if (s.say) still = `. ${s.say}`; }
-  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) also.push(...await swapped(c, was, now)); if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
+  if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) { also.push(...await swapped(c, was, now), ...forgotten(c.env.DB, now)); other = true; } if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names); entry.say += still;
   // (and it's no reason the thing is as it is: what was says so still)
   if (onlyAlerts(was, now)) { const b = was.because && JSON.parse(was.because) as Told; Object.assign(entry, { why: null }, undoes === null ? { say: ALERT_SAID } : {}); now.because = b ? JSON.stringify({ ...b, v: b.v === was.version ? now.version : b.v }) : null; }
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
   writes.unshift({ was, now, entry, push: push && !away });
-  await put(c, writes, also); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
+  await put(c, writes, also); await rode(c, now); if (other) c.later(readInside(c.env, now)); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
 /** Which of someone's account keys a sealed note takes: it says so itself (packages/crypto/docs/keys.md). 0 for one that doesn't. */
 const keyOf = (r: Row) => { try { const b = atob((dataOf<'document'>(r).sealed ?? '').slice(0, 8).replaceAll('-', '+').replaceAll('_', '/')); return b.charCodeAt(0) === 1 && b.length === 6 ? new DataView(Uint8Array.from(b, (x) => x.charCodeAt(0)).buffer).getUint32(1) : 0; } catch { return 0; } };
@@ -365,15 +376,6 @@ export async function remove(c: Ctx, id: string, version: number, because: Why =
 }
 export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string | null = null): Promise<Done> {
   const now: Row = { ...was, version: was.version + 1, updated: +c.now, deleted: +c.now, gone: null }, entry = explain(c, 'removed', was, now, sayRemoved(toItem(was, c.actor)), because, undoes); now.because = null;
-  await put(c, [{ was, now, entry, push: true }]); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
-}
-/** Puts a removed item back. If its source has already lost it, it's made there again. `undoes` is the entry it undoes, if it's from the history. */
-export async function restore(c: Ctx, now: Row, was: Row, undoes: string | null): Promise<Done> {
-  await notATwin(c, was);
-  const waiting = !HERE.has(was.source) && !!await c.env.DB.prepare('SELECT 1 FROM outbox WHERE item = ?1 AND connector = ?2 AND held IS NULL AND tries = 0').bind(was.id, was.source).first();
-  Object.assign(now, { version: was.version + 1, updated: +c.now, deleted: null, gone: null, source: was.source, ref: waiting || HERE.has(was.source) ? was.ref : null, mark: waiting ? was.mark : null, chip: was.chip });
-  await keepAlerts(c.env.DB, c.actor.account, was, now);
-  const entry = explain(c, 'changed', was, now, '', { say: `Put back ${quoted(toItem(now, c.actor))}` }, undoes);
   await put(c, [{ was, now, entry, push: true }]); await rode(c, now); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
 /** Lets go of a whole source, or of everything someone had: every item that matches is kept as InFlite's own, or emptied and gone.

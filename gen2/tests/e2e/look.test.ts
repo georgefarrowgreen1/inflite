@@ -88,7 +88,7 @@ test('a time is always one line, and a ring is whole', { timeout: 60_000 }, asyn
 test('what’s said is over the column it’s about', { timeout: 60_000 }, async () => {
   const over = async () => { const t = await box('.i-toast'), list = await box('.i-list'), pane = await box('#pane, #beside'); return t.x >= list.x && t.x + t.width <= list.x + list.width ? 'list' : t.x >= pane.x && t.x + t.width <= 1366 ? 'pane' : 'both'; };
   await open(`/item/${c.ids.passport}`); await p.locator('#pane').getByRole('button', { name: /^Done/ }).first().click(); await p.locator('.i-toast').waitFor(); assert.equal(await over(), 'pane'); await p.locator('.i-toast').getByRole('button', { name: 'Undo' }).click(); await p.locator('.i-toast').waitFor({ state: 'detached' });
-  await p.locator('#main .i-moment', { hasText: 'Renew the passport' }).getByRole('button', { name: /^Done/ }).click(); await p.locator('.i-toast').waitFor(); assert.equal(await over(), 'list'); await p.locator('.i-toast').getByRole('button', { name: 'Undo' }).click();
+  await p.locator('#main').getByRole('checkbox', { name: 'Renew the passport' }).click(); await p.locator('.i-toast').waitFor(); assert.equal(await over(), 'list'); await p.locator('.i-toast').getByRole('button', { name: 'Undo' }).click();
 });
 test('what’s sealed has a lock on it in every list', { timeout: 60_000 }, async () => {
   await open('/library'); await p.getByRole('link', { name: 'Present ideas' }).waitFor(); const locks = () => p.locator('#main .i-li').filter({ has: p.getByRole('img', { name: 'Sealed' }) }).allInnerTexts(); assert.equal((await locks()).length, 1); assert.match((await locks())[0]!, /Present ideas/);
@@ -125,7 +125,7 @@ test('going between a place’s parts moves neither its name nor the row of them
 test('at 820 and 1366 every one of a screen’s own actions is reached by pointer and by key, in Ask, Day and Mail', { timeout: 90_000 }, async () => {
   // (what's been asked is only kept while InFlite's open, so nothing here opens it again)
   const go = async (to: string) => { await p.evaluate((x) => hands.router.go(x), to); await still(p); }; await open('/ask'); await p.locator('.i-say textarea').first().fill('what’s on tomorrow'); await p.keyboard.press('Enter'); await p.locator('.i-ask-turn').first().waitFor();
-  for (const size of [SIZES.middle, SIZES.wide]) for (const [to, has] of [['/ask', 1], ['/', 2], ['/mail', 0]] as const) {
+  for (const size of [SIZES.middle, SIZES.wide]) for (const [to, has] of [['/ask', 1], ['/', 2], ['/mail', 3]] as const) {
     // (all there is, as a phone has it, is in the row or in the menu beside it, and neither has any of the other's)
     await p.setViewportSize(SIZES.phone); await go(to); await p.locator('.i-title .i-menu-title').click(); await p.getByRole('menu').waitFor(); const all = (await p.getByRole('menuitem').allInnerTexts()).sort(); await p.keyboard.press('Escape'); if (to === '/ask') assert.ok(all.includes('New conversation'));
     await p.setViewportSize(size); await still(p); const more = p.locator('.i-title-end').getByRole('button', { name: /^More for / }), row = await p.locator('.i-parts a').allInnerTexts(); assert.notEqual(row.length, 1); if (has) { await more.click(); await p.getByRole('menu').waitFor(); } const rest = await p.getByRole('menuitem').allInnerTexts(); assert.equal(rest.length, has, to); assert.deepEqual([...row, ...rest].sort(), all, `${to} at ${size.width}`); if (!has) { assert.equal(await more.count(), 0, 'no menu with nothing in it'); continue; } await p.keyboard.press('Escape');

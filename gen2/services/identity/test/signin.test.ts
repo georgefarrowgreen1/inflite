@@ -1,6 +1,7 @@
 // Signing in, confirming it's you, carrying on from the first generation, and with a phone.
 import assert from 'node:assert/strict'; import { mock, test } from 'node:test';
 import { oneTimePair, openTo, wrapTo, type NewWrap } from '@inflite/crypto';
+import type { Actor } from '@inflite/contract'; import { handle } from '@inflite/server'; import { handlers } from '../src/handlers.ts';
 import { Authenticator, b64 } from './support/authenticator.ts';
 import { carryOn, confirm, cookieOf, did, join, refused, resolved, signIn, who, world, type Person, type World } from './support/people.ts';
 const later = async (w: World, ms: number) => { await w.db.batch(['sessions SET proved = proved - ?1, seen = seen - ?1, created = created - ?1', 'accounts SET gen1_checked = gen1_checked - ?1', 'qr SET expires = expires - ?1'].map((s) => w.db.prepare(`UPDATE ${s}`).bind(ms))); };
@@ -136,4 +137,17 @@ test('the first generation’s asked about an account once in a while, however m
 test('it says nothing private in the log when the first generation’s down', async () => {
   const said: string[] = [], m = mock.method(console, 'error', (s: string) => { said.push(s); }); try { const w = world(); await join(w); w.gen1.fetch = async () => Response.json({ error: 'maya@home.example is broken' }, { status: 500 }); w.env.GEN1 = w.gen1; const g = w.gen1.add(); assert.equal(code((await carryOn(w, g)).r), 'source_down'); } finally { m.mock.restore(); }
   assert.ok(said.length); assert.doesNotMatch(said.join(), /home\.example|cookie-/);
+});
+
+/* ---- looking at whose the older InFlite's sign-in is ---- */
+const looks = (w: World, cookie?: string, as: Actor | null = null) => handle('identity', handlers, w.env, { route: 'signin.gen1.look', actor: as, params: {}, query: {}, body: undefined, request: 'req_1', origin: 'https://2.inflite.ai', agent: 'Test', headers: cookie ? { gen1: cookie } : {} } as never), NOBODY = { name: null, known: false, same: false, at: null };
+test('whoever’s cookie it is, looking signs nobody in and sets nothing', async () => {
+  const w = world(), at = Date.now() - 5 * MIN, g = w.gen1.add({ authAt: at }), tables = ['accounts', 'sessions', 'passkeys', 'events', 'notices', 'owed'], all = async () => JSON.stringify(await Promise.all(tables.map(async (x) => (await w.db.prepare(`SELECT * FROM ${x}`).all()).results))), before = await all();
+  const r = await looks(w, g.cookie); assert.deepEqual(r, { ok: true, status: 200, body: { name: 'Maya', known: false, same: false, at: new Date(at).toISOString() }, touched: [], cookie: [], tell: [] }); assert.equal(await all(), before); assert.deepEqual(w.gen1.asked.map((x) => x.path), ['adopt'], 'and nothing’s done there'); assert.ok(!JSON.stringify(r).includes(g.email!));
+  const mine = await who(w, await carryOn(w, g)), tom = await who(w, await join(w, 'Tom')), had = await all(), say = async (as: Actor | null) => { const x = await looks(w, g.cookie, as) as { body: { known: boolean; same: boolean } }; return [x.body.known, x.body.same]; }; assert.deepEqual([await say(null), await say(mine), await say(tom)], [[true, false], [true, true], [true, false]]); assert.equal(await all(), had);
+});
+test('looking never fails: with no older InFlite, no cookie, one that’s no good, or no answer, it’s nobody', async () => {
+  const w = world(), g = w.gen1.add(), said = async (x: World, cookie?: string) => { const r = await looks(x, cookie); assert.ok(r.ok); return r.body; }; for (const cookie of [undefined, 'short', 'x'.repeat(200), 'a-cookie-nobody-was-ever-given', `${g.cookie}; other=1`]) assert.deepEqual(await said(w, cookie), NOBODY);
+  assert.deepEqual(await said(world({ gen1: false }), g.cookie), NOBODY); const m = mock.method(console, 'error', () => {}); try { w.gen1.down = true; assert.deepEqual(await said(w, g.cookie), NOBODY); w.gen1.down = false; w.gen1.fetch = async () => new Response('<html>', { status: 502 }); assert.deepEqual(await said(w, g.cookie), NOBODY); } finally { m.mock.restore(); }
+  const v = world(), a = await who(v, await join(v, 'Tom')), made = v.gen1.all.get(a.gen1!.id)!; made.cookies.add(g.cookie); assert.deepEqual(await said(v, g.cookie), NOBODY, 'one made from here isn’t anybody’s own');
 });

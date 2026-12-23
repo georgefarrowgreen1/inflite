@@ -52,7 +52,7 @@ export const ways: Way[] = [
   { at: '/fitness/*rest', screen: 'fitness', title: 'Fitness', wide: true },
   { at: '/astra', screen: 'astra', title: 'Astra', wide: true }, ...([['ride', 'Ride'], ['garage', 'Garage']] as const).map(([is, title]): Way => ({ at: `/astra/${is}`, screen: 'astra', title, whole: true, params: { is } })),
   ...([['events', 'Events'], ['times', 'Times'], ['phone', 'Second screen'], ['mac', 'Astra for Mac']] as const).map(([is, title]): Way => ({ at: `/astra/${is}`, screen: 'astra', title, wide: true, params: { is } })), { at: '/astra/event/:id', screen: 'astra', title: 'Event', beside: '/astra/events', own: true, params: { is: 'event' } },
-  { at: '/money', screen: 'money', title: 'Money', wide: true }, { at: '/money/*rest', screen: 'money', title: 'Money', wide: true },
+  { at: '/money', screen: 'money', title: 'Money', wide: true }, { at: '/money/held/:id', screen: 'money', title: 'Investment', beside: '/money/held', own: true }, { at: '/money/company', screen: 'money', title: 'Investment', beside: '/money/held', own: true }, { at: '/money/*rest', screen: 'money', title: 'Money', wide: true },
   { at: '/mail', screen: 'mail', title: 'Mail' }, { at: '/mail/box/:box', screen: 'mail', title: 'Mail' }, { at: '/mail/new', screen: 'mail', title: 'New message', beside: '/mail', own: true, params: { new: 'yes' } }, { at: '/mail/:thread', screen: 'mail', title: 'Mail', beside: '/mail', own: true },
   { at: '/settings', screen: 'settings', title: 'Settings' }, { at: '/settings/access', screen: 'access', title: 'What can get in', beside: '/settings', own: true }, { at: '/settings/connections', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/connections/:id', screen: 'connections', title: 'Connections', beside: '/settings', own: true }, { at: '/settings/:section', screen: 'settings', title: 'Settings', beside: '/settings', own: true },
   { at: '/apps/allow', screen: 'allow', title: 'Let an app in', bare: true }, { at: '/qr/:qr', screen: 'allow', title: 'Sign in another device', bare: true },
@@ -100,8 +100,8 @@ function scrollBack(to: Scroll, n: number, tries = 60) {
   const b = boxes(); if (Math.abs(scrollY - to.page) > 1) scrollTo(0, to.page); if (b.list && b.list.scrollTop !== to.list) b.list.scrollTop = to.list; if (b.pane && b.pane.scrollTop !== to.pane) b.pane.scrollTop = to.pane;
   const there = Math.abs(scrollY - to.page) <= 1 && (!b.list || Math.abs(b.list.scrollTop - to.list) <= 1); if (!there && tries && trail().n === n) requestAnimationFrame(() => scrollBack(to, n, tries - 1));
 }
-/** Shows an address, and puts focus and scrolling where someone would expect them. */
-function show(next: Where, back?: Scroll) {
+/** Shows an address, and puts focus and scrolling where someone would expect them. `still`: the cursor is left in the list. */
+function show(next: Where, back?: Scroll, still?: boolean) {
   const was = at.peek(); at.value = next; document.title = titled((next.pane ?? next.list).title); const n = trail().n;
   const list = was.under !== next.under, pane = was.pane && was.path !== next.path && !next.pane ? 'shut' : next.pane && (was.path !== next.path) ? 'new' : '';
   // (before the new item is drawn: a chat then puts itself at its newest, and is left there)
@@ -110,7 +110,7 @@ function show(next: Where, back?: Scroll) {
     if (trail().n !== n) return; const b = boxes();
     if (back) scrollBack(back, n); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } }
     // (a screen that has put the cursor somewhere itself knows best)
-    const on = document.activeElement; if (on && on !== document.body && on.matches('input, textarea, select, [contenteditable], dialog *')) return;
+    const on = document.activeElement; if (still || on && on !== document.body && on.matches('input, textarea, select, [contenteditable], dialog *')) return;
     if (pane === 'new') b.pane?.focus({ preventScroll: true });
     else if (pane === 'shut') (document.querySelector<HTMLElement>(`#main a[href="${CSS.escape(was.path)}"]`) ?? document.querySelector<HTMLElement>('#main'))?.focus({ preventScroll: true });
     else if (list) document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
@@ -157,7 +157,7 @@ export function openBeside(): void {
   soon(() => { if (document.activeElement === document.body) boxes().pane?.focus({ preventScroll: true }); });
 }
 
-export function go(to: string, o: { replace?: boolean } = {}): void {
+export function go(to: string, o: { replace?: boolean; /** what's open beside a list follows the cursor through it, which stays where it is */ still?: boolean } = {}): void {
   const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u.href); return; }
   const moved = MOVED[u.pathname]; if (moved) return go(moved, { replace: o.replace });
   const url = u.pathname + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
@@ -165,7 +165,7 @@ export function go(to: string, o: { replace?: boolean } = {}): void {
   if (url === here() && u.hash === location.hash && !o.replace) { again.value++; const calm = ['day', 'space'].includes(next.list.screen) || matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
   const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, over = !!next.inside && (o.replace ? !!now.over && was.inside === next.inside : was.path.split('?')[0] === next.inside), state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath, ...(over ? { over } : {}) };
   if (o.replace) history.replaceState(state, '', url + u.hash); else { for (const k of scrolls.keys()) if (k > now.n) scrolls.delete(k); history.pushState(state, '', url + u.hash); }
-  show(next);
+  show(next, undefined, o.still);
 }
 export const back = (): void => { if (trail().n > 0) history.back(); else go('/', { replace: true }); };
 /** Closes the open item: back to its list, the way it was, or to the list it belongs beside when this was the first thing opened. From a page about

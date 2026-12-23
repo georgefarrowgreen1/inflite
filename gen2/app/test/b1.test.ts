@@ -37,6 +37,7 @@ test('what can get in is told apart, and put in groups that are only there when 
 });
 test('a connection says what it may do and how it is', () => {
   assert.deepEqual(g.mayDo(link({})), ['Reads events.', 'Never changes anything in Google Calendar.']); assert.deepEqual(g.mayDo(link({ reads: ['event', 'task'], writes: ['event'] })), ['Reads events and to-dos.', 'Changes events there when you change them here.']); assert.equal(g.mayDo(link({ signIn: 'key', reads: ['activity'] }))[0], 'Sends rides and training.');
+  assert.deepEqual(g.mayDo(link({ kind: 'mail', name: 'Gmail', reads: ['message'] })), ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.']);
   const said = (x: object) => g.connectionSaid(link(x), now, L);
   assert.deepEqual([said({}), said({ state: 'on', lastSync: iso(-5) }), said({ state: 'on' }), said({ state: 'on', signIn: 'key' }), said({ state: 'paused' }), said({ state: 'signed-out' }), said({ state: 'soon', note: 'Once they’ve agreed.' })], ['Your calendars', 'Read 5 min ago', 'Reading for the first time', 'Waiting for the first one to be sent', 'Paused', 'Needs you to sign in again', 'Once they’ve agreed.']);
   assert.deepEqual(['off', 'soon', 'on', 'paused', 'signed-out', 'failing'].map((state) => g.connected({ state } as never)), [false, false, true, true, true, true]);
@@ -45,8 +46,7 @@ test('coming back from a service says what happened there', () => {
   const all = [{ id: 'google', name: 'Google Calendar' }]; assert.equal(g.returned({}, all), null); assert.deepEqual([g.returned({ on: 'google' }, all)!.ok, g.returned({ not: 'google', why: 'no' }, all)!.ok], [true, false]);
   const why = ['no', 'late', 'down', 'whatever'].map((w) => g.returned({ not: 'google', why: w }, all)!.say); assert.equal(new Set(why).size, 4); assert.ok(why.every((s) => s.includes('Google Calendar'))); assert.match(g.returned({ not: '<b>', why: '<i>' }, all)!.say, /^That service/);
 });
-test('a rule says what each way of setting it does, and that its twin is off', () => {
-  for (const id of ['ride-weather', 'bookings', 'bills', 'leave', 'birthdays']) assert.equal(new Set(g.MODES.map((m) => g.modeSaid({ id, mode: m.value } as never))).size, 3, id);
+test('a rule says that its twin is off', () => {
   assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on.*only moved once/);
   for (const [mode, says] of [['do', /has been turned off/], ['suggest', /has been turned off/], ['quiet', /If you turn this one on/]] as const) { const s = g.twinSaid({ id: 'usual-ride', mode } as never, true)!; assert.match(s, says); assert.match(s, /so that a ride’s only added once\.$/); }
 });

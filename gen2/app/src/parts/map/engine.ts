@@ -1,6 +1,7 @@
 // What draws a map, and where its land comes from: the only place that knows their addresses. The engine is MapLibre, the one copy that's kept with
 // the rain map (packages/radar), and comes the first time a map's wanted. The land is OpenFreeMap's, or what this device has kept of it.
 import type { Engine, Land } from '@inflite/ui/map/map.tsx';
+import { load } from '../../load.ts';
 
 declare const INFLITE_RADAR: string | undefined;
 /** (until 2.1's build says where its own copy is, it's the first generation's, as it is for the rain map) */
@@ -31,5 +32,5 @@ let had: Promise<Engine> | undefined;
 const styled = () => new Promise<void>((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `${FROM}vendor/maplibre-gl.css`; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('The map’s styles didn’t come.')); }; document.head.appendChild(l); });
 /** Once: every map shares it. When it can't be had it's asked for afresh the next time. */
 export function engine(): Promise<Engine> {
-  return had ??= (async () => { const from = `${FROM}vendor/maplibre-gl.mjs`, [m] = await Promise.all([import(from) as Promise<Module>, styled()]); m.setWorkerUrl(new URL(`${FROM}vendor/maplibre-gl-worker.mjs`, location.href).href); m.addProtocol('land', answer); return { Map: m.Map, land }; })().catch((e) => { had = undefined; throw e; });
+  return had ??= (async () => { const from = `${FROM}vendor/maplibre-gl.mjs`, [m] = await Promise.all([load.quietly(() => import(from) as Promise<Module>), styled()]); m.setWorkerUrl(new URL(`${FROM}vendor/maplibre-gl-worker.mjs`, location.href).href); m.addProtocol('land', answer); return { Map: m.Map, land }; })().catch((e) => { had = undefined; throw e; });
 }

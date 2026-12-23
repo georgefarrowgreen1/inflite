@@ -14,6 +14,12 @@ function priced(i: Item): { detail?: string; end?: undefined } {
   if (i.type !== 'money' || !(i.data.kind === 'watch' || i.data.kind === 'holding' && i.data.symbol)) return {}; const n = i.data.units;
   return { detail: i.data.kind === 'watch' ? 'Following' : n === undefined ? undefined : `${n.toLocaleString('en-GB', { maximumFractionDigits: 8 })} ${n === 1 ? 'share' : 'shares'}`, end: undefined };
 }
+const bare = (s: string) => s.normalize('NFC').replace(/\P{ASCII}/gu, (c) => c.length > 1 ? c : c.normalize('NFD')[0]!).toLowerCase();
+/** Where in someone's notes a word was found. What else is kept of an activity to find it by is its kind (“ride tempo”), as a bill's is its payee and category: nothing to read, and its own line says more. */
+function near(notes: string | undefined, q: string): string {
+  const all = (notes ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(), words = bare(q).match(/[\p{L}\p{N}]+/gu) ?? [], at = words.length ? bare(all).search(new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join('|')})`, 'u')) : -1; if (at < 0) return '';
+  const from = at < 60 ? 0 : all.lastIndexOf(' ', at - 30) + 1; return `${from ? '…' : ''}${all.slice(from)}`;
+}
 export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
   async search(c) {
     const { q, type, limit } = c.query, types = typesFor(c.actor).filter((t) => !type || t === type), words = wordsFor(q); if (!words.length || !types.length) return { results: [] };
@@ -21,6 +27,6 @@ export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
     // (a name counts for more than a mention, and of two that match as well, the one touched last comes first)
     const look = async (match: string) => (await c.env.DB.prepare(`SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3))${unsaid(c.actor, 'i.id')} ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4`).bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
     let rows = await look(words.join(' ')); if (!rows.length && words.length > 1) rows = await look(words.join(' OR '));
-    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
+    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(i.type === 'activity' ? near(i.data.notes, q) : i.type === 'money' ? '' : r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
   },
 };

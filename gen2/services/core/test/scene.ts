@@ -12,7 +12,7 @@ export const at = (day: string, time: string, zone = 'Europe/London') => new Dat
 export const envWith = (o: Partial<Env> = {}): Env => { const FILES = (o.FILES ?? {}) as R2Bucket; FILES.list ??= (async () => ({ objects: [], truncated: false })) as never; return { DB: testDb(new URL('../migrations', import.meta.url).pathname), ...o, FILES }; };
 export function ctx(env: Env, actor: Actor, now: number | string): Ctx & { touched: string[] } { const touched: string[] = []; return { env, actor, now: new Date(now), touched, touch: (s) => { touched.push(s); }, tell: () => {}, later: (p) => { p.catch(() => {}); } }; }
 export const add = async (env: Env, actor: Actor, item: NewItem, x: Extra = {}, now: number | string = '2026-12-01T09:00:00Z') => (await make(ctx(env, actor, now), item, { source: 'inflite', ...x })).item;
-export const addAll = async (env: Env, actor: Actor, all: NewItem[], x: Extra = {}) => (await makeAll(ctx(env, actor, '2026-12-01T09:00:00Z'), all, { source: 'inflite', ...x })).map((d) => d.item);
+export const addAll = async (env: Env, actor: Actor, all: NewItem[], x: Extra = {}, now: number | string = '2026-12-01T09:00:00Z') => (await makeAll(ctx(env, actor, now), all, { source: 'inflite', ...x })).map((d) => d.item);
 export const alter = async (env: Env, actor: Actor, id: string, p: ItemPatch, why: Why = {}, now: number | string = '2026-12-01T10:00:00Z') => (await change(ctx(env, actor, now), id, p, why)).item;
 export async function shared(env: Env, id: string, name: string, members: [Actor, 'owner' | 'edit' | 'view'][]) {
   await env.DB.prepare("INSERT INTO spaces (id, name, kind, created) VALUES (?1, ?2, 'household', 1)").bind(id, name).run();

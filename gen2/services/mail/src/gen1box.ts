@@ -7,6 +7,7 @@ import { MB, MIN, broke, lower, type Chip, type Env, type FileRow, type Who } fr
 import { flat } from './mime.ts';
 import { subjectOf, type Box, type MailMessage, type MailRow } from './store.ts';
 import { inWords } from './plainer.ts';
+import { forOlder } from './search.ts';
 
 const SITE = 'https://email.inflite.ai', PRE = 'g1_', NAME = 'your first InFlite Mail';
 export const isGen1 = (id: string) => id.startsWith(PRE);
@@ -16,7 +17,7 @@ export const hasGen1 = (env: Env, a: Actor) => !!env.GEN1MAIL && a.role === 'own
 
 interface P { name?: string; email?: string }
 interface Brief { id: string; folder: string; threadId?: string; mailbox?: string | null; from?: P | null; to?: P[]; cc?: P[]; subject?: string; snippet?: string; date: number; unread?: boolean; hasAttachments?: boolean; category?: string }
-interface Thread { id: string; subject?: string; latest?: Brief | null; from?: P | null; count?: number; unread?: number; hasAttachments?: boolean; category?: string; done?: boolean; trashed?: boolean; snoozeUntil?: number | null; mailbox?: string | null; date: number; sort: number; messages?: Brief[]; nextAfter?: string | null; timeChange?: { time?: string; messageId?: string } | null; spots?: Spot[] }
+interface Thread { id: string; subject?: string; latest?: Brief | null; from?: P | null; count?: number; unread?: number; starred?: boolean; hasAttachments?: boolean; category?: string; done?: boolean; trashed?: boolean; people?: { me?: boolean }[]; snoozeUntil?: number | null; mailbox?: string | null; date: number; sort: number; messages?: Brief[]; nextAfter?: string | null; timeChange?: { time?: string; messageId?: string } | null; spots?: Spot[] }
 interface Spot { kind?: string; title?: string; shop?: string; sender?: string; amount?: number | null; due?: number | null; start?: number | null; stage?: number; status?: string; hidden?: boolean }
 interface Full extends Brief { bcc?: P[]; replyTo?: string | null; messageId?: string | null; inReplyTo?: string | null; references?: string | null; text?: string; html?: string; compose?: Compose | null; attachments?: { id: string; filename?: string; type?: string; size?: number }[] }
 interface Compose { from?: string; to?: P[]; cc?: P[]; bcc?: P[]; subject?: string; text?: string; html?: string; quote?: { of?: string; forward?: boolean } | null; attachments?: unknown[] }
@@ -40,18 +41,19 @@ const VIEW: Partial<Record<Box, string>> = { inbox: 'all', later: 'later', sent:
 const to = (l: P[] | undefined) => { const all = whos(l), one = all[0]; return one ? `To ${one.name || one.address}${all.length > 1 ? ` and ${all.length - 1} more` : ''}` : 'To nobody yet'; };
 function rowOf(t: Thread, sent: boolean, found: Chip[] = []): MailRow {
   const mine = sent || t.latest?.folder === 'sent' && !t.from?.email, from = who(t.from), first = whos(t.latest?.to)[0];
-  return { id: here(t.id), subject: subjectOf(t.subject ?? ''), from: mine ? to(t.latest?.to) : from.name || from.address || 'Unknown sender', address: mine ? first?.address ?? '' : from.address, preview: flat(t.latest?.snippet ?? '', 240), at: iso(t.date), unread: (t.unread ?? 0) > 0, count: t.count ?? 1, labels: [...(t.category === 'updates' ? ['Updates'] : []), ...(t.mailbox ? [t.mailbox] : [])], ...(t.snoozeUntil ? { later: iso(t.snoozeUntil) } : {}), files: t.hasAttachments ? 1 : 0, found };
+  return { id: here(t.id), subject: subjectOf(t.subject ?? ''), from: mine ? to(t.latest?.to) : from.name || from.address || 'Unknown sender', address: mine ? first?.address ?? '' : from.address, preview: flat(t.latest?.snippet ?? '', 240), at: iso(t.date), unread: (t.unread ?? 0) > 0, count: t.count ?? 1, labels: [...(t.category === 'updates' ? ['Updates'] : []), ...(t.mailbox ? [t.mailbox] : [])], ...(t.snoozeUntil ? { later: iso(t.snoozeUntil) } : {}), ...(t.starred ? { flag: true } : {}), ...(t.category === 'updates' ? { news: true } : {}), files: t.hasAttachments ? 1 : 0, found };
 }
 const draftRow = (d: Brief): MailRow => ({ id: here(d.id), subject: subjectOf(d.subject ?? ''), from: to(d.to), address: whos(d.to)[0]?.address ?? '', preview: flat(d.snippet ?? '', 240), at: iso(d.date), unread: false, count: 1, labels: ['Draft'], files: d.hasAttachments ? 1 : 0, found: [] });
-export interface Theirs { rows: { sort: number; row: MailRow }[]; more: boolean; unread: number; /** how much of it is in each part of the inbox */ split: { people: number; updates: number } }
+export interface Theirs { rows: { sort: number; row: MailRow }[]; more: boolean; unread: number; /** how much of it is in each part of the inbox */ split: { people: number; updates: number }; /** how many conversations are in its Trash */ bin: number }
 const SHOW = { unread: 'unread', flagged: 'flagged', files: 'attachments' };
 export async function list(env: Env, a: Actor, o: { box: Box; q?: string; person?: string; limit: number; after: string | null; sort?: 'people' | 'updates'; show?: keyof typeof SHOW }): Promise<Theirs> {
-  const view = VIEW[o.box], counts = json<{ people?: { unread?: number }; updates?: { unread?: number } }>(env, a, '/api/counts').then((c) => { const split = { people: c.people?.unread ?? 0, updates: c.updates?.unread ?? 0 }; return { unread: split.people + split.updates, split }; });
+  const view = VIEW[o.box], counts = json<{ people?: { unread?: number }; updates?: { unread?: number }; trash?: number }>(env, a, '/api/counts').then((c) => { const split = { people: c.people?.unread ?? 0, updates: c.updates?.unread ?? 0 }; return { unread: split.people + split.updates, split, bin: c.trash ?? 0 }; });
   if (!view) return { rows: [], more: false, ...await counts };
-  const q = [o.person ? lower(o.person) : '', o.q?.trim() ?? ''].filter(Boolean).join(' ').slice(0, 300);
+  const typed = o.q?.trim() ? forOlder(o.q, a.zone, Date.now()) : ''; if (typed === null) return { rows: [], more: false, ...await counts };
+  const q = [o.person ? lower(o.person) : '', typed].filter(Boolean).join(' ').slice(0, 300);
   // (it keeps the inbox apart, and shows only some of it, as this does; nothing else)
   const inbox = o.box === 'inbox' ? { ...(o.sort ? { category: o.sort } : {}), ...(o.show ? { view: 'inbox', filter: SHOW[o.show] } : {}) } : {};
-  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}), ...inbox } }), counts]);
+  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' && !/(^|\s)in:trash(?=\s|$)/.test(q) ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}), ...inbox } }), counts]);
   const rows = o.box === 'drafts' ? (r.drafts ?? []).map((d) => ({ sort: d.date, row: draftRow(d) })) : (r.threads ?? []).map((t) => ({ sort: o.box === 'later' ? t.snoozeUntil ?? t.sort : o.box === 'sent' ? t.date : t.sort, row: rowOf(t, o.box === 'sent') }));
   return { rows, more: !!r.hasMore, ...n };
 }
@@ -88,27 +90,45 @@ async function shown(env: Env, a: Actor, m: Full, images: boolean, room: { left:
 }
 export const full = (env: Env, a: Actor, id: string) => json<Full>(env, a, `/api/messages/${there(id)}`);
 async function some<T, U>(all: T[], n: number, f: (x: T) => Promise<U>): Promise<U[]> { const out: U[] = []; for (let i = 0; i < all.length; i += n) out.push(...await Promise.all(all.slice(i, i + n).map(f))); return out; }
-const asked = (env: Env, a: Actor, id: string, older?: string) => json<Thread>(env, a, `/api/threads/${there(id)}?${older ? `after=${encodeURIComponent(older)}` : 'paged=1'}`);
-/** `message_ids` are the messages' own, for finding what's on its way out in answer to them. */
-export async function thread(env: Env, a: Actor, id: string, o: { images: boolean; older?: string }): Promise<AnswerOf<'mail.thread'> & { ids: string[] }> {
+export const asked = (env: Env, a: Actor, id: string, older?: string) => json<Thread>(env, a, `/api/threads/${there(id)}?${older ? `after=${encodeURIComponent(older)}` : 'paged=1'}`);
+/** `ids` are the messages' own, for finding what's on its way out in answer to them. */
+export async function thread(env: Env, a: Actor, id: string, o: { images: boolean; older?: string }): Promise<AnswerOf<'mail.thread'> & { ids: string[]; trashed: boolean }> {
   const room = { left: 4 * MB }; let t: Thread, page: Thread | null = null;
   if (o.older && !/^[01]:\d{1,16}:[\w-]{1,128}$/.test(o.older)) throw new Refused('bad_request');
   try { [t, page] = await Promise.all([asked(env, a, id), o.older ? asked(env, a, id, o.older) : null]); } catch (e) {
     if (!(e instanceof Refused) || e.code !== 'not_found' || o.older) throw e;
-    const d = await full(env, a, id); if (d.folder !== 'drafts') throw e; return { thread: draftRow(d), messages: [await shown(env, a, d, o.images, room)], older: null, ids: [] };
+    const d = await full(env, a, id); if (d.folder !== 'drafts') throw e; return { thread: draftRow(d), messages: [await shown(env, a, d, o.images, room)], older: null, ids: [], trashed: false };
   }
   const p = page ?? t, all = await some(p.messages ?? [], 6, async (m) => { const x = await full(env, a, here(m.id)); return { own: x.messageId, m: await shown(env, a, x, o.images, room) }; });
-  return { thread: rowOf(t, false, chips(t, a.zone)), messages: all.map((x) => x.m).reverse(), older: p.nextAfter ?? null, ids: all.flatMap((x) => x.own ? [x.own] : []) };
+  return { thread: rowOf(t, false, chips(t, a.zone)), messages: all.map((x) => x.m).reverse(), older: p.nextAfter ?? null, ids: all.flatMap((x) => x.own ? [x.own] : []), trashed: !!t.trashed };
 }
-export async function change(env: Env, a: Actor, id: string, b: BodyOf<'mail.change'>): Promise<AnswerOf<'mail.change'>> {
+/** Which of the boxes here it would be in. (One that's all yours is `done` there, with no box of its own.) */
+const placeOf = (t: Thread) => t.trashed ? 'bin' as const : t.people?.length && t.people.every((p) => p.me) ? 'sent' as const : t.done ? 'archive' as const : t.snoozeUntil ? 'later' as const : 'inbox' as const;
+export type Place = ReturnType<typeof placeOf>;
+export async function change(env: Env, a: Actor, id: string, b: BodyOf<'mail.change'>): Promise<Omit<AnswerOf<'mail.change'>, 'box'> & { was: Place; box: Place }> {
   if (b.box === 'spam') throw new Refused('cannot', 'There’s no Spam in your first InFlite Mail. Put it in the bin instead.');
-  const was = await asked(env, a, id), before = { unread: (was.unread ?? 0) > 0, box: was.trashed ? 'bin' : was.done ? 'archive' : 'inbox', later: isoOr(was.snoozeUntil) ?? null };
-  if (b.box === 'bin') { if (!was.trashed) await act(env, a, id, { action: 'trash' }); }
+  const was = await asked(env, a, id), from = placeOf(was), before = { unread: (was.unread ?? 0) > 0, box: was.trashed ? 'bin' : was.done ? 'archive' : 'inbox', later: isoOr(was.snoozeUntil) ?? null };
+  // (it knows where each message was. One that's been answered since is only partly in the Trash)
+  if (b.box === 'back') await act(env, a, id, { action: 'restore' });
+  else if (b.box === 'bin') { if (!was.trashed) await act(env, a, id, { action: 'trash' }); }
   else if (b.box) { if (was.trashed) await act(env, a, id, { action: 'restore' }); await act(env, a, id, { action: b.box === 'archive' ? 'done' : 'inbox' }); }
   if (b.later) await act(env, a, id, { action: 'snooze', until: Date.parse(b.later) }); else if (b.later === null) await act(env, a, id, { action: 'unsnooze' });
   if (b.unread !== undefined) await act(env, a, id, { action: b.unread ? 'unread' : 'read' });
-  return { thread: rowOf(await asked(env, a, id), false), before };
+  const t = await asked(env, a, id); return { thread: rowOf(t, false), before, was: from, box: placeOf(t) };
 }
+/** Every message in its Trash. `whole` is false when there were too many to look at. */
+export async function trash(env: Env, a: Actor): Promise<{ all: { id: string; thread: string }[]; whole: boolean }> {
+  const all = new Map<string, { id: string; thread: string }>(); let before = 0, whole = true;
+  for (let i = 0; i < 30; i++) {
+    const r = await json<{ messages?: Brief[]; hasMore?: boolean }>(env, a, `/api/messages?folder=trash&limit=100${before ? `&before=${before}` : ''}`), page = (r.messages ?? []).filter((m) => m.folder === 'trash'), had = all.size;
+    for (const m of page) all.set(m.id, { id: m.id, thread: here(m.threadId ?? m.id) }); if (!r.hasMore) return { all: [...all.values()], whole };
+    // (it goes on from before a time, so others from that very time are asked for again. More of them than a page holds can't be)
+    const last = page.at(-1)?.date; if (last === undefined) break; if (all.size === had) whole = false; before = all.size === had ? last : last + 1;
+  }
+  return { all: [...all.values()], whole: false };
+}
+/** These messages, for good: by name, since its own "empty" takes whatever is there by then. */
+export async function erase(env: Env, a: Actor, ids: string[]): Promise<void> { for (let i = 0; i < ids.length; i += 100) await json(env, a, '/api/messages/batch', { method: 'POST', body: { ids: ids.slice(i, i + 100), delete: true } }); }
 
 /* ---- files and addresses ---- */
 export async function file(env: Env, a: Actor, id: string, headers: Record<string, string> = {}): Promise<Response> {
@@ -134,13 +154,13 @@ export async function movable(env: Env, a: Actor, id: string) {
   if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in your first InFlite Mail.');
 }
 export interface Quote { header: string; html: string; text: string; forward: boolean }
-export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; files: { row: FileRow; bytes: Uint8Array }[] }
+export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; /** when to say nobody has answered, which it keeps itself */ chase: number | null; files: { row: FileRow; bytes: Uint8Array }[] }
 export type Sent = { ok: true } | { ok: false; say: string };
 /** Sends through Gen 1, which keeps its own copy. The key makes it once, however often it's asked. */
 export async function send(env: Env, who1: { id: string; cookie: string }, o: Out): Promise<Sent> {
   const p = (w: Who) => ({ name: w.name, email: w.address }), NOT = 'InFlite couldn’t confirm it was sent. Look in Sent before you send it again.'; let r: Response;
   try {
-    r = await call(env, who1.cookie, '/api/send', { method: 'POST', body: { key: o.key, draftId: o.key, accountOwner: who1.id, from: o.from, to: o.to.map(p), cc: o.cc.map(p), bcc: o.bcc.map(p), subject: o.subject, text: o.text, ...(o.html ? { html: o.html } : {}), ...(o.reply ? { inReplyTo: o.reply, references: o.refs.join(' ') } : {}), ...(o.quote ? { quote: o.quote } : {}),
+    r = await call(env, who1.cookie, '/api/send', { method: 'POST', body: { key: o.key, draftId: o.key, accountOwner: who1.id, from: o.from, to: o.to.map(p), cc: o.cc.map(p), bcc: o.bcc.map(p), subject: o.subject, text: o.text, ...(o.html ? { html: o.html } : {}), ...(o.reply ? { inReplyTo: o.reply, references: o.refs.join(' ') } : {}), ...(o.quote ? { quote: o.quote } : {}), ...(o.chase ? { followUpAt: o.chase } : {}),
       attachments: o.files.map(({ row, bytes }) => { const s = b64u(bytes).replaceAll('-', '+').replaceAll('_', '/'); return { filename: row.name, type: row.mime, size: row.size, content: s + '='.repeat((4 - s.length % 4) % 4) }; }) } }, 45_000);
   } catch { return { ok: false, say: NOT }; }
   const b = await r.json<{ ok?: boolean; error?: string }>().catch(() => null); if (r.ok && b?.ok) return { ok: true };

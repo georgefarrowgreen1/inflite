@@ -56,7 +56,7 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
   },
   async 'items.make'(c) { const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
   async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },
-  async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count }; },
+  async 'items.remove'(c) { const { journal, count } = await remove(c, c.params.id, c.query.version, {}, c.query.all); return { journal, count: count ?? 1 }; },
   async 'items.vote'(c) { return { item: (await vote(c, c.params.id, c.body.option, c.body.yes)).item }; },
   async 'items.settle'(c) {
     const db = c.env.DB, row = await find(db, c.actor, c.params.id), poll = eventOf(row), o = picked(poll, c.body.option);

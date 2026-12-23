@@ -32,12 +32,19 @@
 //   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size; gives its item. Waits out a lost connection
 //   addressOf('file.get', { params: { id } })                      // the address of a file, for a link or a picture
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
-//   Signing in, keys, sealed notes, the recovery key and notifications are in ./session.ts: import() it when it's needed.
+//   Signing in, keys, sealed notes, the recovery key and notifications are in ./session.ts, loaded when it's needed.
+//
+// A PART OF THE APP that isn't in the first load. Never a bare import(), after which one lost connection can leave a button dead:
+//   const s = await load(() => import('./session.ts'));            // somebody's waiting. It throws CallFailed, and offers to open InFlite again
+//   await load.quietly(() => import('./chat.ts'))                  // the same, offering nothing: what asked says so itself, or does without
+//   void load.later(() => import('./native.ts')).then(…, () => {}) // nobody's asked: it waits for a connection. Don't make anyone wait for it
+//   await afresh()                                                 // the way on, for a button: opens the page again, once nothing would be lost
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
-import { say } from '@inflite/ui';
+import { say, typedHere } from '@inflite/ui';
+import { load, loadWith } from './load.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
 /* ---- one store, with this browser's own database, locks and tabs ---- */
@@ -53,7 +60,7 @@ export const call = caller({ fetch: (u, i) => fetch(u, i), reached: (yes) => sho
 /** 'opening' until this device's own copy has been read. 'out': nobody is signed in here. */
 export const state = signal<'opening' | 'in' | 'out'>('opening');
 shop = store({
-  db: await openDb(), call, lock, say, reseal: async (sealed, from, to) => (await import('./session.ts')).reseal(sealed, from, to), reachable: () => navigator.onLine !== false,
+  db: await openDb(), call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false,
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   out() { state.value = 'out'; stream.stop(); void emptied(); },
 });
@@ -66,7 +73,7 @@ async function emptied() {
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
   for (const n of all) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
   // (and the samples of rides they've looked at)
-  void import('./parts/fit/kept.ts').then((m) => m.forgetTraces()).catch(() => {});
+  void load.quietly(() => import('./parts/fit/kept.ts')).then((m) => m.forgetTraces()).catch(() => {});
 }
 
 export const { me, online, waiting, problems, onLive, refresh } = shop;
@@ -86,6 +93,15 @@ const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); };
 shop.unwritten.subscribe((n) => { if (n) addEventListener('beforeunload', stay); else removeEventListener('beforeunload', stay); });
 /** Once everything done here is on this device, so that the page can go. */
 export const written = () => new Promise<void>((ok) => { let stop = () => {}; stop = shop.unwritten.subscribe((n) => { if (!n) { ok(); queueMicrotask(() => stop()); } }); });
+
+/* ---- the parts of the app ---- */
+/** Everything that would lose something says so as it does to the browser itself: by stopping `beforeunload`. */
+const inHand = () => !dispatchEvent(new Event('beforeunload', { cancelable: true })) ? 'Something here isn’t finished yet. When it is, open InFlite again.' : typedHere() ? 'What you’ve typed here isn’t saved, and would go. Finish it, or copy it and close it, then open InFlite again.' : null;
+export { afresh, load } from './load.ts';
+loadWith({
+  online, unwritten: shop.unwritten, written, say, inHand, kept: () => !!navigator.serviceWorker?.controller, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), reload: () => location.reload(),
+  there: () => fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10e3) }).then((r) => r.ok, () => false),
+});
 
 /* ---- the stream ---- */
 const stream = live({
@@ -151,7 +167,7 @@ export const did = (text: string, c?: Change) => say(text, c && (() => { void it
 
 /** Does it, and when InFlite wants to know it's really you, asks for the passkey and does it once more. */
 export async function confirmThen<T>(go: () => Promise<T>): Promise<T> {
-  try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; await (await import('./session.ts')).confirm(); return go(); }
+  try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; await (await load(() => import('./session.ts'))).confirm(); return go(); }
 }
 
 /** Until there's a connection again, or a moment has passed in case nobody noticed there is. */

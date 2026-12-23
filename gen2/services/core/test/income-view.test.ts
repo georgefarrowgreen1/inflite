@@ -32,7 +32,7 @@ test('nobody with nothing is asked about, and nothing is an answer', async () =>
 test('what’s been paid, what’s coming, and what each pays on what it’s worth and on what it cost', async () => {
   const env = envWith(), { id } = await add(env, ada, holding('Acme', { symbol: 'acme.l ', trades: [buy('2025-06-01', 100)] })), r = await income(env, ada, pretend({ 'ACME.L': { divs: HALVES } }));
   assert.deepEqual(r.got.map((g) => [g.on, g.each, g.units, g.amount, g.special]), [['2026-09-10', .2, 100, 2000, false], ['2026-03-10', .1, 100, 1000, false], ['2025-09-10', .2, 100, 2000, false]], 'the newest first, and none from before it was theirs');
-  assert.deepEqual(r.coming, [{ item: id, title: 'Acme', on: '2027-03-10', each: .1, units: 100, amount: 1000, special: false, sure: false }, { item: id, title: 'Acme', on: '2027-09-10', each: .2, units: 100, amount: 2000, special: false, sure: false }]);
+  assert.deepEqual(r.coming, [{ item: id, title: 'Acme', own: true, on: '2027-03-10', each: .1, units: 100, amount: 1000, special: false, sure: false }, { item: id, title: 'Acme', own: true, on: '2027-09-10', each: .2, units: 100, amount: 2000, special: false, sure: false }]);
   assert.deepEqual(r.payers.map((p) => [p.item, p.year, p.yield, p.onCost]), [[id, 3000, 3, 6]]); assert.deepEqual([r.years, r.stale, r.left], [[2026, 2025], false, []]); assert.equal(r.year.outside, 2000, '10 March was last year’s');
 });
 test('inside an ISA or a pension is one thing, and outside is another; nothing said is outside', async () => {
@@ -86,6 +86,8 @@ test('everyone sees what they may, their own first, and nobody’s tax is anyone
   const env = envWith(), one = { since: '2026-05-01', units: 10 }, guest = testActor({ account: 'acc_maya', name: 'Maya', role: 'guest' }); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [tom, 'edit'], [maya, 'view']]);
   await add(env, tom, holding('A shared one', { symbol: 'SHARED.L', ...one }, { space: 'spc_home' })); await add(env, tom, holding('Tom’s own', { symbol: 'TOMS.L', ...one })); await add(env, ada, holding('Mine', { symbol: 'MINE.L', ...one }));
   const all = { 'SHARED.L': { divs: HALVES }, 'TOMS.L': { divs: HALVES }, 'MINE.L': { divs: HALVES } }, p = pretend(all), r = await income(env, ada, p); assert.deepEqual(r.got.map((g) => g.title).sort(), ['A shared one', 'Mine']); assert.deepEqual(p.asked[0], ['MINE.L', 'SHARED.L']); assert.deepEqual([r.year.outside, r.payers.length], [200, 2]);
+  await add(env, ada, holding('In hers', { symbol: 'MINE.L', held: 'isa', ...one })); const of = await income(env, ada, pretend(all)), inYear = of.got.filter((g) => g.own && g.on >= of.year.from && g.on <= of.year.to); assert.deepEqual([of.year.inside, of.year.outside], [200, 200]); assert.equal(inYear.reduce((n, g) => n + g.amount, 0), of.year.inside + of.year.outside, 'which are hers is said, so that what’s listed can be added up');
+  for (const rows of [of.got, of.coming, of.payers]) assert.deepEqual([...new Set(rows.map((x) => `${x.title}: ${x.own}`))].sort(), ['A shared one: false', 'In hers: true', 'Mine: true']);
   assert.equal((await income(env, tom, pretend(all))).year.outside, 400); assert.deepEqual((await income(env, guest, pretend(all))).got.map((g) => g.title), ['A shared one']); assert.deepEqual((await income(env, testActor({ account: 'acc_zed' }), pretend(all))).got, []);
 });
 test('what it cost comes from the buys when there are any, and from nothing older: a buy with no price is a cost nobody knows', async () => {
@@ -115,6 +117,9 @@ test('all of it waits six seconds and no more: rates have what’s left of them'
 test('growth is what theirs have grown by, from those that have paid long enough to say', async () => {
   const env = envWith(); await add(env, ada, holding('Acme', { symbol: 'ACME.L', units: 10 })); await add(env, ada, holding('Bolt', { symbol: 'BOLT.L', units: 10 })); const r = await income(env, ada, pretend({ 'ACME.L': { divs: Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]) }, 'BOLT.L': { divs: HALVES } }));
   assert.equal(r.growth, 5); assert.deepEqual(r.payers[0]!.health, { raised: 7, held: 7, cut: null, growth: 5, years: 8, paid: 8 }); assert.equal(r.payers[1]!.health!.growth, null);
+  // (what somebody else has shared is no part of how theirs have grown)
+  await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [tom, 'edit']]); await add(env, tom, holding('Tom’s', { symbol: 'TOMS.L', units: 9000 }, { space: 'spc_home' })); const steep = Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]);
+  assert.equal((await income(env, ada, pretend({ 'ACME.L': { divs: steep }, 'BOLT.L': { divs: HALVES }, 'TOMS.L': { divs: steep.map(([on]) => [on, 1]) } }))).growth, 5);
 });
 test('asked for as the front door does, of whoever really gives the prices: pence are pounds, and it’s asked once', async () => {
   const env = envWith(), core = tester('core', handlers, env), m = market({ open: true }), web = (u: URL) => { const a = m.answer(u); return a ? new Response(a.text, { status: a.status, headers: { 'content-type': a.type } }) : undefined; }, one = { units: 100, since: '2015-01-01' }, year = new Date().getUTCFullYear();

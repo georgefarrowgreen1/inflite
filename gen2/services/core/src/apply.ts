@@ -60,7 +60,8 @@ function reconciled(base: Row, ours: Row, theirs: Row): Row {
   n.data = JSON.stringify(d); n.links = JSON.stringify([...new Set([...linksOf(ours), ...linksOf(theirs)])].slice(0, 200)); n.chip = theirs.chip; return settled(n);
 }
 interface Waiting { id: string; item: string; before: string | null; held: number | null; tries: number }
-const RULED: Partial<Record<ItemType, RuleId>> = { event: 'bookings', trip: 'bookings', money: 'bills' };
+// (the one to-do mail finds is the last day to send a parcel back, which goes with the parcel)
+const RULED: Partial<Record<ItemType, RuleId>> = { event: 'bookings', trip: 'bookings', task: 'bookings', money: 'bills' };
 
 const NOTHING = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] };
 async function apply(c: Ctx, b: { connector: string; items: Record<string, unknown>[]; gone: string[]; whole: boolean; batch?: string; last: boolean; links: boolean; careful: boolean }): Promise<{ added: number; changed: number; removed: number; held: number; late: [string, string][] }> {

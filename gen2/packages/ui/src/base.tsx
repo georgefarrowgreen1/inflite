@@ -60,14 +60,19 @@ export const Label = ({ children, end }: Kids & { end?: ComponentChildren }) => 
 export const Prose = ({ html, children }: Kids & { html?: string }) => html === undefined ? <div class="i-prose">{children}</div> : <div class="i-prose" dangerouslySetInnerHTML={{ __html: html }} />;
 
 /* fields */
+/** Fields someone has typed in. (What was in one already isn't theirs to lose.) */
+const typed = new WeakSet<Element>();
+export const typedIn = (e: { currentTarget: Element }): void => { typed.add(e.currentTarget); };
+/** Whether what someone's typed here would go with the page. A field that's written down as it's typed has `data-kept`. */
+export const typedHere = (): boolean => [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type="search"], [data-kept]), textarea:not([data-kept])')].some((x) => typed.has(x) && !!x.value.trim());
 interface FieldBase { label: string; hint?: string; error?: string; hideLabel?: boolean }
 export interface FieldProps extends FieldBase { value: string; onInput: (v: string) => void; type?: 'text' | 'email' | 'url' | 'search' | 'date' | 'time' | 'datetime-local' | 'number' | 'password' | 'tel'; placeholder?: string; rows?: number; autoComplete?: string; required?: boolean; maxLength?: number; inputMode?: 'text' | 'numeric' | 'decimal' | 'email' | 'url' | 'search'; min?: string; max?: string; step?: string; autoFocus?: boolean; onEnter?: () => void; disabled?: boolean; name?: string }
 export function Field({ label, hint, error, hideLabel, value, onInput, rows, onEnter, type = 'text', ...rest }: FieldProps) {
   const id = useId(), more = [error && `${id}e`, hint && `${id}h`].filter(Boolean).join(' ') || undefined;
   const common = { id, class: 'i-in', value, 'aria-invalid': error ? true as const : undefined, 'aria-describedby': more };
   return <div class="i-field"><label for={id} class={hideLabel ? 'i-sr' : undefined}>{label}</label>
-    {rows ? <textarea {...common} {...(rest as object)} rows={rows} onInput={(e) => onInput(e.currentTarget.value)} />
-      : <input {...common} {...(rest as object)} type={type as 'text'} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} />}
+    {rows ? <textarea {...common} {...(rest as object)} rows={rows} onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} />
+      : <input {...common} {...(rest as object)} type={type as 'text'} onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} />}
     {error && <p class="i-err" id={`${id}e`} role="alert">{error}</p>}{hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
 export function Select<T extends string>({ label, hint, error, value, onChange, options, hideLabel }: FieldBase & { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {

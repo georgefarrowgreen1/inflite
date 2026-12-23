@@ -12,6 +12,10 @@ export const FLOORS = [
   { version: '2.1.1', why: 'Someone follows a calendar by its link in a way an older version can’t read, show or disconnect.', when: { db: 'live', sql: "SELECT count(*) AS n FROM connections WHERE id LIKE '%~%' AND state <> 'off'" } },
   { version: '2.1.1', why: 'Files can share what’s stored now, and an older version would delete some that are still wanted.', once: '2.1.2' },
   { version: '2.2.1', why: 'Chats live here, and an older version would send people to the old Chat. Go back to it first, in Settings.', when: { db: 'chat', sql: "SELECT count(*) AS n FROM facts WHERE k = 'home' AND v = 'here'" } },
+  // (an older one keeps only the parts of a thing it knows, so whatever it next changed would lose the rest)
+  { version: '2.3.1', why: 'Buys, sales, interest, price alerts or uneven shares are written down in Money, and an older version would lose them the next time anything about them was changed.', when: { db: 'core', sql: "SELECT count(*) AS n FROM items WHERE type = 'money' AND (json_extract(data, '$.kind') IN ('watch', 'isa') OR EXISTS (SELECT 1 FROM json_each(items.data) WHERE key IN ('shares', 'pays', 'trades', 'quoted', 'each', 'since', 'held', 'order', 'alerts', 'interest')))" } },
+  // (gone back, the domain stays theirs here for as long as anything sent to it may still come)
+  { version: '2.3.1', why: 'The first InFlite’s mail lives here now, and an older version would turn away what’s sent to it and show the rest twice. Go back to it first, in Settings.', when: { db: 'mail', sql: "SELECT count(*) AS n FROM crossings WHERE state IN ('switching', 'on', 'going back') OR (state = 'back' AND EXISTS (SELECT 1 FROM domains d WHERE d.account = crossings.account))" } },
   { version: '2.4.1', why: 'Someone’s training lives here now, and an older version would look for it in the older InFlite, and add their rides to neither.', when: { db: 'core', sql: "SELECT count(*) AS n FROM homes WHERE part = 'gen1-fitness' AND back IS NULL" } },
 ];
 

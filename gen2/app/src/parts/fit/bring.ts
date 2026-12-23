@@ -10,16 +10,16 @@
 //   await fileOf(id)                           one that's a route or a workout, for whoever takes those
 //
 // When the last has landed with no sheet open, this says how it ended, once. With one open, the sheet does.
-import { items, me, call, writing } from '../../data.ts';
+import { items, load, me, call, writing } from '../../data.ts';
 import { say } from '@inflite/ui';
 import { bringer, type Recorded } from './list.ts'; import { readFiles, takeFiles } from './read.ts';
 export { endSaid, listSaid, type Doing, type Row } from './list.ts';
 
 const day = (ms: number, more = 0) => new Date(ms + more * 864e5).toISOString().slice(0, 10);
 export const { bringing, doing, bring, change, leave, add, clear, watch, fileOf } = bringer({
-  read: readFiles, take: takeFiles, me, hold: writing, say: (text) => { say(text); }, bytesOf: async (i, s) => (await import('../kept-files.ts')).bytesOf(i, s), send: async (f) => (await import('../rides.ts')).sendFile(f),
+  read: readFiles, take: takeFiles, me, hold: writing, say: (text) => { say(text); }, bytesOf: async (i, s) => (await load(() => import('../kept-files.ts'))).bytesOf(i, s), send: async (f) => (await load(() => import('../rides.ts'))).sendFile(f),
   // (without their files, which may be 25 MB each. One InFlite refused isn't on its way, and choosing it again is another go)
-  async waiting(account) { const db = await (await import('../ride/db.ts')).openRides(); return (await db.waiting(account)).filter((s) => s.state !== 'stopped').map((s) => s.sha256); },
+  async waiting(account) { const db = await (await load.quietly(() => import('../ride/db.ts'))).openRides(); return (await db.waiting(account)).filter((s) => s.state !== 'stopped').map((s) => s.sha256); },
   // (a connection that's there and does nothing isn't waited for: what this device knows will do)
   async known() { await Promise.race([items.fetch().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]); return (await items.all((i) => i.type === 'activity' && !!i.starts && !(i.data.planned && !i.data.done))).flatMap((i) => i.type === 'activity' ? [{ id: i.id, sport: i.data.sport, start: Date.parse(i.starts!), secs: (i.data.minutes ?? 0) * 60, from: [] }] : []); },
   // (a day either side, and `to` is the one after the last: which day it was there isn't known here. Two thousand are enough to look through)

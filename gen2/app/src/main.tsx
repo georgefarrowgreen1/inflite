@@ -1,6 +1,6 @@
 // The way in: shows the shell straight away, then what this device already has, then what InFlite says.
 import { render } from 'preact';
-import { me, open } from './data.ts';
+import { load, me, open } from './data.ts';
 import { inApp } from './parts/in-app.ts';
 import { start } from './router.ts';
 import { Shell, offline } from './shell.tsx';
@@ -13,4 +13,4 @@ me.subscribe((who) => {
 });
 render(<Shell />, document.querySelector('#app')!);
 void open(); void offline();
-if (inApp()) void import('./native.ts').then((n) => n.begin(), () => {});
+if (inApp()) void load.later(() => import('./native.ts')).then((n) => n.begin(), () => {});

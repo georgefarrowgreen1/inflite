@@ -8,6 +8,7 @@ import { journalled, type By } from './store.ts';
 import { said } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
+import { blanks } from './stored.ts';
 import { count } from './views/say.ts';
 type Core = Handlers<'core', Env>;
 type Space = Awaited<ReturnType<Core['spaces.list']>>['spaces'][number];
@@ -75,8 +76,8 @@ async function close(c: Ctx, space: string): Promise<void> {
     entries.push({ ...said(c, m.account, n ? `“${name}” closed, and ${count(n, 'thing')} you added came back to you` : `“${name}” closed`, 'you' as By, c.actor.name), account: m.account });
   }
   await together(db, [...work, db.prepare('DELETE FROM journal WHERE space = ?1').bind(space), 
-    // (an item removed here stays known by its ref, so its source can't bring it back, a file until it's been cleared away, and a ride for both)
-    astraShut(db, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR json_extract(data, '$.file') IS NOT NULL OR ${training()})`).bind(space), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
+    // (what was removed here is in its owner's Bin. Emptied, it stays known by its ref, so that its source can't bring it back, and a ride for what's known of it)
+    astraShut(db, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
   for (const m of all) c.touch(m.account);
 }
@@ -124,6 +125,8 @@ export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.chan
     await shared(c, id, 'owner');
     const r = await db.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (space, account) DO NOTHING RETURNING account').bind(id, account, name, role, +c.now).first();
     if (r) { await together(db, [db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(id), ...journalled(db, [{ ...said(c, id, `${name} joined`, 'you', name), account }])]); c.touch(id); c.touch(account); }
+    // (one that lets them do more than they could counts, and nobody's lowered by one)
+    else if (role === 'edit') { const [up] = await db.batch([db.prepare("UPDATE members SET role = 'edit' WHERE space = ?1 AND account = ?2 AND role = 'view'").bind(id, account), db.prepare('UPDATE spaces SET version = version + changes() WHERE id = ?1').bind(id)]); if (up!.meta.changes) { c.touch(id); c.touch(account); } }
     return { ok: true };
   },
 };

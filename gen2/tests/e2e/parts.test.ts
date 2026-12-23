@@ -1,6 +1,7 @@
 // The parts every screen shares (app/src/parts), in a real browser against the six real Workers and the household in scene.ts:
-// adding and changing each kind of thing, doing what a line offers, the way back, who may, what's sealed, and no connection.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+// adding and changing each kind of thing, doing what a line offers, the way back, who may, what's sealed, and no connection. Then every view of every
+// part in packages/ui/gallery is photographed, a file at a time: PART=view/film photographs only that, and SHOTS=<folder> keeps the photographs.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readdirSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
 import type { Browser, Page } from 'playwright'; import type { Item } from '@inflite/contract'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs';
 import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { SATURDAY, ZONE, outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type { View } from './bench.tsx';
 
@@ -85,9 +86,18 @@ test('with no connection, adding still works, and it’s sent once', { timeout: 
   await open(p, 'day'); await c.maya.device.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value); await open(p, 'add', { kind: 'todo' }); await field('What is there to do?').fill('Feed the cat'); await press('Add'); await gone(); await p.getByText('“Feed the cat” is added').waitFor();
   await open(p, 'add', { kind: 'place' }); await sheet().getByText('Finding a place needs a connection.').waitFor(); await c.maya.device.context.setOffline(false); await p.waitForFunction(() => hands.data.waiting.value === 0 && hands.data.online.value); await until(() => named('task', 'Feed the cat'), (x) => x.length === 1);
 });
-test('every part is right to look at, touch and hear, at every size and in both themes', { timeout: 110_000 }, async () => {
-  for (const [name, view, props] of [['day', 'day', {}], ['library', 'library', {}], ['item', 'item', { id: c.ids.dental }], ['add', 'add', {}], ['add-event', 'add', { kind: 'event' }], ['add-note', 'add', { kind: 'note' }], ['add-bill', 'add', { kind: 'bill' }], ['add-person', 'add', { kind: 'person' }], ['pick', 'pick', {}], ['states', 'states', {}]] as [string, View, object][]) {
-    await open(p, view, props); const more = p.getByRole('dialog').getByRole('button', { name: 'More', exact: true }); if (await more.count()) await more.click(); assert.deepEqual(await look(p, name, out), [], name);
-  }
-  assert.deepEqual([...c.maya.device.errors, ...c.ada.device.errors], []);
+for (const [name, view, props] of [['day', 'day'], ['library', 'library'], ['item', 'item', () => ({ id: c.ids.dental })], ['add', 'add'], ['add-event', 'add', () => ({ kind: 'event' })], ['add-note', 'add', () => ({ kind: 'note' })], ['add-bill', 'add', () => ({ kind: 'bill' })], ['add-person', 'add', () => ({ kind: 'person' })], ['pick', 'pick'], ['states', 'states']] as [string, View, (() => object)?][])
+  test(`${name} is right to look at, touch and hear, at every size and in both themes`, { timeout: 60_000 }, async () => { await open(p, view, props?.()); const more = p.getByRole('dialog').getByRole('button', { name: 'More', exact: true }); if (await more.count()) await more.click(); assert.deepEqual(await look(p, name, out), []); });
+
+test('a page that’s turned as it’s drawn has what it has at the width it ends at', { timeout: 30_000 }, async () => {
+  await p.setViewportSize({ width: 1366, height: 860 }); await p.evaluate(() => { const real = matchMedia; window.matchMedia = (q) => /max-width: 699/.test(q) ? Object.defineProperty(real(q), 'matches', { value: true }) : real(q); try { gallery('talk/screen-back'); } finally { window.matchMedia = real; } });
+  await p.getByRole('navigation', { name: 'Places' }).first().waitFor(); await p.waitForFunction(() => !document.querySelector('.i-list')!.hasAttribute('inert')); assert.equal(await p.getByRole('heading', { name: 'People', level: 1 }).count(), 1);
 });
+// (whoever fills one of these files needs no test of their own to have it photographed. ground.tsx has one: look-parts.test.ts)
+const files = readdirSync(resolve(import.meta.dirname, '../../packages/ui/gallery')).filter((f) => /^(?!index|show|ground)\w+\.tsx$/.test(f)).map((f) => f.slice(0, -4)), only = process.env.PART;
+test('every file of parts is in the gallery', async () => { const all = await p.evaluate(() => gallery.views); assert.deepEqual(all.filter((x) => !['ground', ...files].includes(x.split('/')[0]!)), []); assert.ok(all.some((x) => x.startsWith('view/')) && all.some((x) => x.startsWith('status/'))); });
+for (const file of files) test(`every view of ${file} is right to look at, touch and hear, at every size, in both themes and in words twice the size`, { timeout: 480_000 }, async () => {
+  const wrong: string[] = []; for (const at of (await p.evaluate(() => gallery.views)).filter((x) => only ? x === only && x.startsWith(`${file}/`) : x.startsWith(`${file}/`))) { await p.evaluate((x) => gallery(x), at); wrong.push(...(await look(p, at.replace('/', '-'), out, { big: true })).map((x) => `${at} ${x}`)); }
+  assert.deepEqual(wrong, []);
+});
+test('nothing went wrong on anybody’s page', () => { assert.deepEqual([...c.maya.device.errors, ...c.ada.device.errors], []); });

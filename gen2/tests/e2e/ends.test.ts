@@ -29,7 +29,7 @@ test('the others are signed out, and stay out', { timeout: 60_000 }, async () =>
 test('signing out with something still to send is asked about first', { timeout: 60_000 }, async () => {
   await open('/'); await p.context().setOffline(true);
   try {
-    await button(/^Done: Renew the passport/).click(); await p.getByText('1 change will be sent when you’re back.', { exact: false }).waitFor(); await p.evaluate(() => hands.router.go('/settings')); await button('Sign out').focus(); await p.keyboard.press('Enter');
+    await p.locator('#main').getByRole('checkbox', { name: 'Renew the passport' }).click(); await p.getByText('1 change will be sent when you’re back.', { exact: false }).waitFor(); await p.evaluate(() => hands.router.go('/settings')); await button('Sign out').focus(); await p.keyboard.press('Enter');
     await sheet().getByText('1 thing on this device hasn’t been sent yet.', { exact: false }).waitFor(); await fine('sign-out-waiting'); await button('Stay signed in').click(); await sheet().waitFor({ state: 'detached' });
   } finally { await p.context().setOffline(false); }
   await p.waitForFunction(() => hands.data.waiting.value === 0); assert.equal(await p.evaluate(() => hands.data.state.value), 'in');

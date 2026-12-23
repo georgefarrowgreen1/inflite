@@ -3,14 +3,18 @@
 // first one. Each leaves once: it's claimed before it's handed over, and one whose fate isn't known is never sent again
 // by itself.
 import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contract';
-import { hashText, iso, keep, marks, newId, reveal } from '@inflite/server';
+import { hashText, iso, keep, marks, newId, reveal, together } from '@inflite/server';
 import { personalMessage, withQuote } from '../reader/quote.js';
 import { snippet } from '../reader/read.js';
+import { ownOf, type Held } from './addresses.ts';
+import { dueAt, waits } from './chase.ts';
 import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
 import { flat, idOf, letterId, write } from './mime.ts';
+import { usesGen1 } from './old/index.ts';
 import { indexed, peopleIn } from './receive.ts';
-import { filesOf, messageOf, owned, rethread, type Own } from './store.ts';
+import { wrote } from './senders.ts';
+import { filesOf, messageOf, rethread, threadOf, type Own } from './store.ts';
 import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who } from './env.ts';
 import { inWords } from './plainer.ts';
 
@@ -21,36 +25,50 @@ const good = (id: string) => { if (!/^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(id))
 
 /* ---- what it's made from ---- */
 type Quoting = NonNullable<Compose['quote']>;
-interface Answered { reply: string | null; refs: string[]; thread: string | null; mailbox: string; quote: gen1.Quote; of: string | null }
+interface Answered { reply: string | null; refs: string[]; thread: string | null; mailbox: string; /** which of their addresses it was to, or from */ at: string | null; quote: gen1.Quote; of: string | null }
 const named = (w: Who) => w.name ? `${w.name} <${w.address}>` : w.address, dated = (at: number, zone: string) => { const d = new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at), p = (t: string) => d.find((x) => x.type === t)?.value ?? ''; return `${p('day')} ${p('month')} ${p('year')} at ${p('hour')}:${p('minute')}`; };
 const said = (at: number, zone: string, from: Who) => `On ${dated(at, zone)}, ${named(from)} wrote:`, passed = (at: number, zone: string, from: Who, subject: string, to: string[]) => `Begin forwarded message:\n\nFrom: ${named(from)}\nSubject: ${subject}\nDate: ${dated(at, zone)}\nTo: ${to.join(', ')}`;
 const quotable = (html: string, text: string) => html.trim() ? clean(html, { images: false, picture: () => null }).html : laidOut(text);
 /** The message being answered; null when it's gone since, and what was written still goes. Its pictures from the web are left behind: they'd tell its sender whenever the answer was opened. */
-async function answered(env: Env, a: Actor, id: string, forward = false): Promise<Answered | null> {
-  if (gen1.isGen1(id)) {
-    if (!gen1.hasGen1(env, a)) return null; const m = await gen1.full(env, a, id).catch((e) => { if (e instanceof Refused && e.code === 'not_found') return null; throw e; }); if (!m) return null; const from = { name: m.from?.name ?? '', address: lower(m.from?.email) }, own = idOf(m.messageId ?? '') || null;
-    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : inWords(m.html ?? ''), forward }, of: m.id };
+async function answered(env: Env, a: Actor, id: string, older: boolean, forward = false): Promise<Answered | null> {
+  // (one from the first generation is looked for here first: it goes by the same name once it's moved)
+  const it = await messageOf(env.DB, a.account, id);
+  if (!it && gen1.isGen1(id)) {
+    if (!older) return null; const m = await gen1.full(env, a, id).catch((e) => { if (e instanceof Refused && e.code === 'not_found') return null; throw e; }); if (!m) return null; const from = { name: m.from?.name ?? '', address: lower(m.from?.email) }, own = idOf(m.messageId ?? '') || null;
+    return { reply: own, refs: refsOf(m.references, own), thread: null, mailbox: 'gen1', at: lower(m.mailbox) || null, quote: { header: forward ? passed(m.date, a.zone, from, flat(m.subject ?? ''), (m.to ?? []).map((p) => lower(p.email))) : said(m.date, a.zone, from), html: quotable(m.html ?? '', m.text ?? ''), text: m.text?.trim() ? m.text : inWords(m.html ?? ''), forward }, of: m.id };
   }
-  const m = await messageOf(env.DB, a.account, id); if (!m || m.state === 'draft') return null;
-  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: m.thread, mailbox: m.mailbox, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : inWords(b.html), forward }, of: null };
+  const m = it; if (!m || m.state === 'draft') return null;
+  // (its conversation being removed for good as this is written would take the answer too, so that starts one of its own)
+  const b = await bodyOf(env, m); return { reply: m.message_id, refs: refsOf(m.refs, m.message_id), thread: await threadOf(env.DB, a.account, m.thread) ? m.thread : null, mailbox: m.mailbox, at: m.state === 'received' ? m.came : m.from_address, quote: { header: forward ? passed(m.at, a.zone, { name: m.from_name, address: m.from_address }, m.subject, parsed<Who[]>(m.to_json, []).map((p) => p.address)) : said(m.at, a.zone, { name: m.from_name, address: m.from_address }), html: quotable(b.html, b.text), text: b.text.trim() ? b.text : inWords(b.html), forward }, of: null };
 }
 /** The first and the latest few: a long conversation's whole list would be too big a header. */
 function refsOf(refs: string | null | undefined, own: string | null) { const all = [...new Set([...(refs ?? '').split(/\s+/), own ?? ''].map(idOf).filter(Boolean))]; return all.length > 20 ? [all[0]!, ...all.slice(-19)] : all; }
 
-interface From extends Own { gen1?: boolean }
-/** Which of this person's addresses it's from: the one asked for, or the one the message being answered came to, or their main one. */
-async function from(env: Env, a: Actor, asked: string | undefined, reply: Answered | null): Promise<From> {
-  const own = await owned(env, a.account), want = lower(asked), first = gen1.hasGen1(env, a), g = (address: string): From => ({ address, name: null, mailbox: 'gen1', state: 'on', gen1: true });
-  const hit = want ? own.find((o) => o.address === want) : reply && reply.mailbox !== 'gen1' ? own.find((o) => o.mailbox === reply.mailbox) : undefined; if (hit) return hit;
-  if (first && (want || !reply || reply.mailbox === 'gen1')) { const t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || t.main); }
+interface From extends Own { gen1?: boolean; signature: string }
+/** Their addresses that mail can be sent from here. Until their mail has moved, the first generation still has those on their own domain. */
+const ownHere = async (env: Env, a: Actor, older: boolean): Promise<Held[]> => { const all = await ownOf(env, a.account); return older ? all.filter((o) => !o.home) : all; };
+/** Which of this person's addresses it's from: the one asked for, or the one the message being answered came to, or that mailbox's, or their main one. */
+async function from(env: Env, a: Actor, asked: string | undefined, reply: Answered | null, older: boolean): Promise<From> {
+  const own = await ownHere(env, a, older), want = lower(asked), g = (address: string): From => ({ address, name: null, mailbox: 'gen1', state: 'on', gen1: true, signature: '' }), by = (address: string) => own.find((o) => o.address === address);
+  const of = reply && reply.mailbox !== 'gen1' ? reply : null, near = own.filter((o) => o.mailbox === of?.mailbox);
+  // (one kept before it was known where each came to: at InFlite's own domain, as that's all there was)
+  const hit = want ? by(want) : of ? by(of.at ?? '') ?? (of.at ? undefined : near.find((o) => !o.home)) ?? near[0] : undefined; if (hit) return hit;
+  if (older) {
+    const main = want || reply ? undefined : by(await env.DB.prepare('SELECT address FROM manners WHERE account = ?1 AND main = 1').bind(a.account).first<string>('address') ?? ''); if (main) return main;
+    if (want || !of) { const t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || (reply?.at && t.all.includes(reply.at) ? reply.at : t.main)); }
+  }
   if (want) throw new Refused('cannot', 'That isn’t one of your addresses.', { field: 'from' });
   if (own[0]) return own[0]; throw new Refused('cannot', 'Choose your InFlite address first, in Settings under Mail.', { field: 'from' });
 }
+/** The address's own signature, or the one for all of them, unless it's to be left off. */
+const signatureFor = async (env: Env, account: string, f: From, sign: boolean | undefined) => sign === false ? '' : (f.signature.trim() ? f.signature : await env.DB.prepare('SELECT signature FROM settings WHERE account = ?1').bind(account).first<string>('signature') ?? '').replace(/\r\n?/g, '\n').trimEnd();
+/** The words with it under them, on lines of its own. Once: some have it there already. */
+const signed = (text: string, signature: string) => { const words = text.replace(/\r\n?/g, '\n').trimEnd(); return !signature || words === signature || words.endsWith(`\n${signature}`) ? text : words ? `${words}\n\n${signature}` : signature; };
 
 /* ---- files ---- */
 type Ops = (body: string) => D1PreparedStatement[];
 /** The files a message should have, by the ids asked for. One from another message is copied; one no longer wanted waits a day, in case it was a mistake. */
-async function gathered(env: Env, a: Actor, message: string, ids: string[], now: number): Promise<{ files: FileRow[]; ops: Ops }> {
+async function gathered(env: Env, a: Actor, message: string, ids: string[], older: boolean, now: number): Promise<{ files: FileRow[]; ops: Ops }> {
   const db = env.DB, had = (await filesOf(db, a.account, [message])).get(message)!, files: FileRow[] = [], lost = () => new Refused('not_found', 'One of the files isn’t here any more. Add it again.', { field: 'files' });
   const other = ids.filter((id) => !had.some((f) => f.id === id || f.origin === id)), rows = other.length ? (await db.prepare(`SELECT * FROM files WHERE account = ?1 AND id IN (${marks(other.length, 2)})`).bind(a.account, ...other).all<FileRow>()).results : [];
   const total = () => { if (files.reduce((n, f) => n + f.size, 0) > FILES) throw new Refused('too_big', 'The files come to more than 18 MB. Take one out, or share it from Files.', { field: 'files' }); };
@@ -59,7 +77,7 @@ async function gathered(env: Env, a: Actor, message: string, ids: string[], now:
     const mine = had.find((f) => f.id === id || f.origin === id), row = rows.find((f) => f.id === id); if (mine) { files.push(mine); total(); continue; }
     if (row && row.message === null) { files.push(row); total(); continue; }
     if (row) { const got = await env.MAIL.get(row.key); if (!got) throw lost(); files.push(await copied(id, row.name, row.mime, new Uint8Array(await got.arrayBuffer()))); total(); continue; }
-    if (!gen1.isGen1(id) || !gen1.hasGen1(env, a)) throw lost();
+    if (!gen1.isGen1(id) || !older) throw lost();
     const r = await gen1.file(env, a, id); if (Number(r.headers.get('content-length') ?? 0) > FILES) { await r.body?.cancel(); throw new Refused('too_big', undefined, { field: 'files' }); }
     files.push(await copied(id, flat(gen1.nameOf(r), 255) || 'attachment', lower(r.headers.get('content-type')?.split(';')[0]) || 'application/octet-stream', new Uint8Array(await r.arrayBuffer()))); total();
   }
@@ -73,16 +91,16 @@ async function gathered(env: Env, a: Actor, message: string, ids: string[], now:
 
 /* ---- keeping it ---- */
 const listed = (l: string[] | undefined): Who[] => [...new Set((l ?? []).map(lower))].map((address) => ({ name: '', address }));
-interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; files: FileRow[]; ops: Ops }
+interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; chase: number | null; sign: number | null; files: FileRow[]; ops: Ops }
 async function put(env: Env, account: string, id: string, w: Write, now: number): Promise<boolean> {
   const db = env.DB, body = keyOf.body(account, id), before = await db.prepare('SELECT body, thread FROM messages WHERE account = ?1 AND id = ?2').bind(account, id).first<{ body: string | null; thread: string }>(), words = w.body.written!, people = [...w.to, ...w.cc, ...w.bcc];
   await env.MAIL.put(body, JSON.stringify(w.body));
   let kept = false; try {
     const [r] = await db.batch([
-      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, bcc_json, people, subject, preview, at, files, size, body, leaves, pass)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) ON CONFLICT (account, id) DO UPDATE SET thread = ?3, mailbox = ?4, state = ?5, message_id = ?6, reply = ?7, refs = ?8, from_name = ?9, from_address = ?10, to_json = ?11, cc_json = ?12, bcc_json = ?13,
-        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
-        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass),
+      db.prepare(`INSERT INTO messages (account, id, thread, mailbox, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, bcc_json, people, subject, preview, at, files, size, body, leaves, pass, chase, sign)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24) ON CONFLICT (account, id) DO UPDATE SET thread = ?3, mailbox = ?4, state = ?5, message_id = ?6, reply = ?7, refs = ?8, from_name = ?9, from_address = ?10, to_json = ?11, cc_json = ?12, bcc_json = ?13,
+        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, chase = ?23, sign = ?24, claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
+        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass, w.chase, w.sign),
       ...w.ops(body),
       ...(w.state === 'draft' ? unsaid(db, account, id) : [db.prepare("INSERT INTO threads (account, id, box, at) VALUES (?1, ?2, 'sent', ?3) ON CONFLICT DO NOTHING").bind(account, w.thread, now), ...indexed(db, { account, id, thread: w.thread, people: [w.from, ...people], files: w.files.map((f) => f.name), subject: w.subject, text: words.text || inWords(words.html ?? '') })]),
       ...rethread(db, account, w.thread), ...(before && before.thread !== w.thread ? rethread(db, account, before.thread) : []),
@@ -97,15 +115,14 @@ const gone = (m: Row | null) => m && (m.state === 'sent' || m.state === 'sending
 /** A draft begun in Gen 1's Mail, once it's kept here, goes from there. */
 async function moved(env: Env, a: Actor, id: string) { try { await gen1.removeDraft(env, a, id); } catch (e) { broke('gen1:draft', e); } }
 
-/** (refused until each is built, before anything's kept: someone told that they'd hear if nobody answers has to) */
-function yet(c: Compose) { const field = c.chase !== undefined ? 'chase' : c.sign === false ? 'sign' : null; if (field) throw new Refused('cannot', 'InFlite can’t do that yet.', { field }); }
+/** When to say nobody's answered, and that there's no signature, as they're kept with it. */
+const asked = (c: Compose) => ({ chase: c.chase ? Date.parse(c.chase) : null, sign: c.sign === false ? 0 : null });
 export async function draft(env: Env, a: Actor, id: string, c: Compose, now: number): Promise<{ id: string; saved: string }> {
-  yet(c);
-  good(id); const was = await messageOf(env.DB, a.account, id), no = gone(was); if (no) throw no; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!gen1.hasGen1(env, a)) throw new Refused('not_found'); await gen1.movable(env, a, id); }
-  const native = c.reply && !gen1.isGen1(c.reply) ? await messageOf(env.DB, a.account, c.reply) : null, own = await owned(env, a.account), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, c.files ?? [], now);
+  good(id); const [was, older] = await Promise.all([messageOf(env.DB, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
+  const native = c.reply ? await messageOf(env.DB, a.account, c.reply) : null, own = await ownHere(env, a, older), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, c.files ?? [], older, now);
   const kept = await put(env, a.account, id, {
     state: 'draft', body: { text: '', html: '', written: { text: c.text ?? '', ...(c.html ? { html: c.html } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) } }, from: { name: mine?.name ?? a.name, address, mailbox: mine?.mailbox ?? '' }, to: listed(c.to), cc: listed(c.cc), bcc: listed(c.bcc), subject: flat(c.subject ?? ''),
-    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, files, ops,
+    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, ...asked(c), files, ops,
   }, now);
   if (!kept) throw new Refused('already_done', 'That’s already been sent.'); if (from1) await moved(env, a, id); return { id, saved: iso(now) };
 }
@@ -113,29 +130,29 @@ export async function undraft(env: Env, a: Actor, id: string): Promise<void> {
   const db = env.DB, files = (await filesOf(db, a.account, [id])).get(id)!, r = await db.prepare("DELETE FROM messages WHERE account = ?1 AND id = ?2 AND state IN ('draft', 'failed') RETURNING body, thread, word").bind(a.account, id).first<{ body: string | null; thread: string; word: number | null }>();
   if (r) { await db.batch([db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(a.account, id), db.prepare('DELETE FROM words WHERE rowid = ?1').bind(r.word), ...rethread(db, a.account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); return; }
   const no = gone(await messageOf(db, a.account, id)); if (no) throw no;
-  if (gen1.isGen1(id) && gen1.hasGen1(env, a)) await gen1.removeDraft(env, a, id).catch((e) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; });
+  if (gen1.isGen1(id) && await usesGen1(env, a)) await gen1.removeDraft(env, a, id).catch((e) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; });
 }
 
 /* ---- sending it ---- */
-export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number): Promise<{ id: string; leaves: number }> {
-  yet(c);
-  const db = env.DB, id = good(c.id ?? newId('msg')), was = await messageOf(db, a.account, id), no = gone(was); if (no) throw no;
-  const from1 = gen1.isGen1(id) && !was; if (from1) { if (!gen1.hasGen1(env, a)) throw new Refused('not_found'); await gen1.movable(env, a, id); }
+export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number, /** only the words: no name of ours, signature or layout */ bare = false): Promise<{ id: string; leaves: number }> {
+  const db = env.DB, id = good(c.id ?? newId('msg')), [was, older] = await Promise.all([messageOf(db, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no;
+  const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const seen = new Set<string>(), once = (l: string[]) => listed(l).filter((p) => !seen.has(p.address) && seen.add(p.address)), to = once(c.to), cc = once(c.cc), bcc = once(c.bcc);
   if (!seen.size) throw new Refused('bad_request', 'Add someone to send it to.', { field: 'to' }); if (seen.size > 50) throw new Refused('cannot', 'A message can go to 50 people at most.', { field: 'to' });
-  const forward = c.quote === 'forward', of = c.reply ? await answered(env, a, c.reply, forward) : null; if (forward && !of) throw new Refused('cannot', 'The message you’re forwarding isn’t here any more.');
+  const forward = c.quote === 'forward', of = c.reply ? await answered(env, a, c.reply, older, forward) : null; if (forward && !of) throw new Refused('cannot', 'The message you’re forwarding isn’t here any more.');
   // (something passed on starts a conversation of its own)
-  const reply = forward ? null : of, f = await from(env, a, c.from, of), name = flat(f.name || a.name, 200);
+  const reply = forward ? null : of, f = await from(env, a, c.from, of, older), name = flat(f.name || (bare ? '' : a.name), 200);
   if (f.state === 'signed-out') throw new Refused('source_signed_out', `Sign in to ${f.address} again, then send it.`);
   if (f.mailbox === 'inflite' && ((await db.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state IN ('sending', 'sent') AND at > ?2 AND mailbox = 'inflite'").bind(a.account, now - DAY).first<number>('n')) ?? 0) >= TODAY) throw new Refused('slow_down', 'You’ve sent 200 messages since yesterday, which is as many as InFlite sends in a day.', { retry: 3600 });
-  const { files, ops } = await gathered(env, a, id, c.files, now), subject = flat(c.subject), rich = c.html?.trim() ? clean(c.html, { images: true, picture: () => null }).html : '';
+  const { files, ops } = await gathered(env, a, id, c.files, older, now), subject = flat(c.subject), rich = c.html?.trim() ? clean(c.html, { images: true, picture: () => null }).html : '';
   // (Gen 1's Mail puts the name and the message it answers in itself, so it's given the parts)
-  const text = c.text.trim() ? c.text : inWords(rich), under: Quoting = c.quote ?? (rich ? 'none' : 'reply'), quote = of && under !== 'none' ? of.quote : null;
+  const signature = await signatureFor(env, a.account, f, bare ? false : c.sign), typed = c.text.trim() ? c.text : inWords(rich), text = signed(typed, signature), under: Quoting = c.quote ?? (rich ? 'none' : 'reply'), quote = of && under !== 'none' ? of.quote : null;
   // (words with their own formatting have the original put under them here; plain ones, by whatever lays them out)
-  const whole = rich && quote ? withQuote(text, quote, rich) : { text, html: rich }, who = { name, from: f.address }, cooked = f.gen1 ? whole : rich ? { text: whole.text, html: personalMessage('', who, { richHtml: whole.html }).html } : personalMessage(text, who, { quote });
+  const page = rich && text !== typed ? `${rich}<p style="margin:16px 0 0">${laidOut(signature)}</p>` : rich, whole = rich && quote ? withQuote(text, quote, page) : { text, html: page }, who = { name, from: f.address, signature };
+  const cooked = bare ? { text: typed, html: laidOut(typed) } : f.gen1 ? whole : rich ? { text: whole.text, html: personalMessage('', who, { richHtml: whole.html }).html } : personalMessage(text, who, { quote });
   const thread = reply?.thread ?? id, leaves = now + holdOf(env), kept = await put(env, a.account, id, {
     state: 'sending', body: { ...cooked, written: { text: c.text, ...(rich ? { html: rich } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) }, ...(f.gen1 && quote && !rich ? { quote: of!.of ? { of: of!.of, mode: under } : quote } : {}) }, from: { name, address: f.address, mailbox: f.mailbox }, to, cc, bcc, subject,
-    reply: reply?.reply ?? null, refs: reply?.refs ?? [], thread, messageId: f.mailbox === 'inflite' || f.gen1 ? null : letterId(f.address), leaves, files, ops, pass: f.gen1 ? await keep(env.KEEP_KEY, 'gen1', `${a.account} ${id}`, JSON.stringify({ id: a.gen1!.id, cookie: a.gen1!.cookie })) : null,
+    reply: reply?.reply ?? null, refs: reply?.refs ?? [], thread, messageId: f.mailbox === 'inflite' || f.gen1 ? null : letterId(f.address), leaves, files, ops, ...asked(c), pass: f.gen1 ? await keep(env.KEEP_KEY, 'gen1', `${a.account} ${id}`, JSON.stringify({ id: a.gen1!.id, cookie: a.gen1!.cookie })) : null,
   }, now);
   if (!kept) throw new Refused('already_done', 'That’s already been sent.'); if (from1) await moved(env, a, id); return { id, leaves };
 }
@@ -149,12 +166,12 @@ export async function unsend(env: Env, account: string, id: string): Promise<Row
 /* ---- its going ---- */
 type After = Pick<FoundJob, 'touched' | 'tell'>;
 /** How it went. A message that's already been settled stays as it was. */
-export async function settled(env: Env, account: string, id: string, how: { ok: true; messageId?: string } | { ok: false; say: string; /** only if live never came for it */ unfetched?: boolean }): Promise<After | null> {
-  const db = env.DB, r = await db.prepare("UPDATE messages SET state = ?3, message_id = coalesce(?4, message_id), problem = ?5, leaves = NULL, pass = NULL WHERE account = ?1 AND id = ?2 AND state = 'sending' AND claimed IS NOT NULL AND (NOT ?6 OR fetched IS NULL) RETURNING thread, subject, mailbox, body").bind(account, id, how.ok ? 'sent' : 'failed', how.ok ? how.messageId ?? null : null, how.ok ? null : flat(how.say, 300), Number(!how.ok && !!how.unfetched)).first<Pick<Row, 'thread' | 'subject' | 'mailbox' | 'body'>>();
-  if (!r) return null;
+export async function settled(env: Env, account: string, id: string, how: { ok: true; messageId?: string } | { ok: false; say: string; /** only if live never came for it */ unfetched?: boolean }, now = Date.now()): Promise<After | null> {
+  const db = env.DB, went = db.prepare("UPDATE messages SET state = ?3, message_id = coalesce(?4, message_id), problem = ?5, leaves = NULL, pass = NULL WHERE account = ?1 AND id = ?2 AND state = 'sending' AND claimed IS NOT NULL AND (NOT ?6 OR fetched IS NULL) RETURNING thread, subject, mailbox, body").bind(account, id, how.ok ? 'sent' : 'failed', how.ok ? how.messageId ?? null : null, how.ok ? null : flat(how.say, 300), Number(!how.ok && !!how.unfetched));
+  const r = (await together(db, [how.ok && waits(db, account, id, now), went])).at(-1)!.results[0] as Pick<Row, 'thread' | 'subject' | 'mailbox' | 'body'> | undefined; if (!r) return null;
   // (Gen 1's Mail has its own copy of what it sent)
-  if (how.ok && r.mailbox === 'gen1') { const files = (await filesOf(db, account, [id])).get(id)!; await db.batch([db.prepare('DELETE FROM words WHERE rowid = (SELECT word FROM messages WHERE account = ?1 AND id = ?2)').bind(account, id), db.prepare('DELETE FROM messages WHERE account = ?1 AND id = ?2').bind(account, id), db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(account, id), ...rethread(db, account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); }
-  else await db.batch(rethread(db, account, r.thread));
+  if (how.ok && r.mailbox === 'gen1') { const files = (await filesOf(db, account, [id])).get(id)!; await db.batch([wrote(db, account, id), db.prepare('DELETE FROM words WHERE rowid = (SELECT word FROM messages WHERE account = ?1 AND id = ?2)').bind(account, id), db.prepare('DELETE FROM messages WHERE account = ?1 AND id = ?2').bind(account, id), db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(account, id), ...rethread(db, account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); }
+  else await db.batch([...(how.ok ? [wrote(db, account, id)] : []), ...rethread(db, account, r.thread)]);
   return { touched: [{ space: account, kind: 'mail' }], ...(how.ok ? {} : { tell: [{ account, title: 'Your message wasn’t sent', body: how.say, url: `/people/mail/${r.thread}`, tag: id, kind: 'mail' as const }] }) };
 }
 const spread = async (env: Env, account: string, x: After | null) => { if (x) await env.FOUND.send({ do: 'found', account, items: [], ...x }).catch((e) => broke('tell', e)); };
@@ -169,14 +186,14 @@ const plain = (w: Who) => w.name ? { email: w.address, name: w.name } : w.addres
 export async function leave(env: Env, account: string, id: string, now: number): Promise<void> {
   const db = env.DB, m = await db.prepare("UPDATE messages SET claimed = ?3 WHERE account = ?1 AND id = ?2 AND state = 'sending' AND claimed IS NULL AND leaves <= ?3 RETURNING *").bind(account, id, now).first<Row>(); if (!m) return;
   const back = (wait: number) => db.prepare("UPDATE messages SET claimed = NULL, tries = tries + 1, leaves = ?3 WHERE account = ?1 AND id = ?2 AND state = 'sending'").bind(account, id, now + wait).run();
-  const end = async (how: Parameters<typeof settled>[3]) => spread(env, account, await settled(env, account, id, how)), people = (s: string) => parsed<Who[]>(s, []);
+  const end = async (how: Parameters<typeof settled>[3]) => spread(env, account, await settled(env, account, id, how, now)), people = (s: string) => parsed<Who[]>(s, []);
   if (m.mailbox !== 'inflite' && m.mailbox !== 'gen1') { try { await env.FOUND.send({ do: 'send', account, mailbox: m.mailbox, id }); } catch (e) { broke('send:queue', e); await back(MIN); } return; }
   // (until it's handed over nothing has left, so anything that goes wrong is only worth another go)
   let b: Body, files: Awaited<ReturnType<typeof filesFor>>; try { [b, files] = await Promise.all([bodyOf(env, m), filesFor(env, account, id)]); } catch (e) { broke('send:read', e); await (m.tries < 5 ? back(MIN) : end({ ok: false, say: 'One of its files couldn’t be read. Take it out and try again.' })); return; }
   const refs = m.refs?.split(' ') ?? [], to = people(m.to_json), cc = people(m.cc_json), bcc = people(m.bcc_json);
   if (m.mailbox === 'gen1') {
     let who: { id: string; cookie: string }; try { who = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', `${account} ${id}`, m.pass ?? '')) as typeof who; } catch { return end({ ok: false, say: 'Sign in to your first InFlite Mail again, then send it.' }); }
-    const r = await gen1.send(env, who, { key: (await hashText(`${account} ${id}`)).slice(0, 43), from: m.from_address, to, cc, bcc, subject: m.subject, text: b.text, html: b.html || undefined, reply: m.reply, refs, quote: (b.quote ?? null) as gen1.Out['quote'], files });
+    const r = await gen1.send(env, who, { key: (await hashText(`${account} ${id}`)).slice(0, 43), from: m.from_address, to, cc, bcc, subject: m.subject, text: b.text, html: b.html || undefined, reply: m.reply, refs, quote: (b.quote ?? null) as gen1.Out['quote'], files, chase: m.chase && Math.min(dueAt(m.chase, now), now + 366 * DAY) });
     return end(r.ok ? { ok: true } : { ok: false, say: r.say });
   }
   let sent: { messageId?: string } | void;

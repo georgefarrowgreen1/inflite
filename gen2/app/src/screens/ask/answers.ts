@@ -3,6 +3,7 @@
 import type { Item, ItemOf } from '@inflite/contract';
 import { HOUR, addDays, ago, birthdayName, cap, count, dateName, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, lengthName, listOf, money, timeAt, weekdayName } from '../../parts/words.ts';
 import { slotName } from '../../parts/days.ts';
+import { lineOf } from '../../parts/find.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
 import type { Ask } from './read.ts';
 import type { Clock, When } from './when.ts';
@@ -171,7 +172,8 @@ async function travel(r: Records, a: Ask): Promise<Answer> {
 async function letters(r: Records, a: Ask, t: Told): Promise<Answer> {
   const c = r.clock, next = { label: 'Open Mail', href: '/mail' }, show = (x: { id: string; subject: string; from: string; at: string }): Used => ({ id: x.id, title: x.subject || 'No subject', detail: `${x.from}, ${ago(x.at, c.now, c.zone).toLowerCase()}`, href: `/mail/${encodeURIComponent(x.id)}` });
   if (a.q) { const { all, no } = await calledBy(r, a.q, knownAs(a.q, t.facts), t.typed), d = all.length === 1 ? recordOf(all[0]!, await r.things())?.data : undefined; if (no) return no; const got = await r.mail(d?.emails[0] ? { person: d.emails[0] } : { q: a.q }); return got.length ? say(`The latest from ${all[0]?.name ?? cap(a.q)} is ${titled(got[0]!.subject || 'No subject')}, ${ago(got[0]!.at, c.now, c.zone).toLowerCase()}.`, got.slice(0, 5).map(show), { next }) : say(`No mail from ${all[0]?.name ?? cap(a.q)}.`, [], { next }); }
-  const got = (await r.mail({})).filter((x) => x.unread); return got.length ? say(`${count(got.length, 'unread message')}. The newest is from ${got[0]!.from}.`, got.slice(0, 5).map(show), { next }) : say('No unread mail.', [], { next });
+  // (as Mail itself has it: what people wrote, newest first, and how much there is of everything else)
+  const { threads: got, people: n, updates: m } = await r.unread(), rest = m ? count(m, 'update') : ''; return got.length && n ? say(`${count(n, 'unread message')}${rest && `, and ${rest}`}. The newest is from ${got[0]!.from}.`, got.slice(0, 5).map(show), { next }) : say(rest ? `Nothing unread from people, and ${rest}.` : 'No unread mail.', [], { next });
 }
 async function waiting(r: Records): Promise<Answer> { const all = (await r.plans()).filter((p) => p.state === 'proposed'); return all.length ? say(`${count(all.length, 'plan is', 'plans are')} waiting for you.`, all.slice(0, few).map((p) => ({ id: p.id, title: p.title, detail: count(p.steps.length, 'step'), href: `/ask/plan/${encodeURIComponent(p.id)}` }))) : say('Nothing’s waiting for you to approve.'); }
 async function why(r: Records, a: Ask): Promise<Answer> {
@@ -184,7 +186,7 @@ async function until(r: Records, a: Ask): Promise<Answer> {
   if (!day) return nothing(r, a.q ?? ''); const n = daysFrom(c.today, day); return say(n === 0 ? `${name} is today.` : n < 0 ? `${name} was ${count(-n, 'day')} ago.` : `${count(n, 'day')} until ${name}${n > 13 ? `, which is ${count(Math.floor(n / 7), 'week')}${n % 7 ? ` and ${count(n % 7, 'day')}` : ''}` : ''}.`, used);
 }
 /** When there's nothing by that name, what there is that's near it. */
-async function nothing(r: Records, q: string, when = ''): Promise<Answer> { const words = q.trim(), got = r.offline || !words ? [] : await r.search(words.slice(0, 200)).catch(() => []), near = got.filter((b) => fits(q, `${b.title} ${b.detail ?? ''} ${b.snippet ?? ''}`) > 0); return near.length ? say(`Nothing’s called ${titled(q)}${when}, but this mentions it.`, near.slice(0, 5).map((b) => ({ id: b.id, title: b.title, detail: b.snippet ?? b.detail, href: hrefOf(b) }))) : say(`Nothing about ${titled(q)} was found${when}${r.offline ? ' on this device' : ''}.`); }
+async function nothing(r: Records, q: string, when = ''): Promise<Answer> { const words = q.trim(), got = r.offline || !words ? [] : await r.search(words.slice(0, 200)).catch(() => []), near = got.filter((b) => fits(q, `${b.title} ${b.detail ?? ''} ${b.snippet ?? ''}`) > 0); return near.length ? say(`Nothing’s called ${titled(q)}${when}, but this mentions it.`, near.slice(0, 5).map((b) => ({ id: b.id, title: b.title, detail: b.snippet ?? lineOf(b), href: hrefOf(b) }))) : say(`Nothing about ${titled(q)} was found${when}${r.offline ? ' on this device' : ''}.`); }
 
 /** Answers one question. Throws only what a read throws. */
 export async function answer(a: Ask, r: Records, t: Told): Promise<Answer> {
@@ -196,5 +198,5 @@ export async function answer(a: Ask, r: Records, t: Told): Promise<Answer> {
 /** Looks for words in everything, and says how it did. */
 export async function find(q: string, r: Records): Promise<Answer> {
   const c = r.clock, words = q.trim(); if (!words) return say('What would you like to find?'); if (r.offline) { const all = best(q, (await r.things()).filter((i) => i.title), (i) => i.title); return all.length ? say(`${count(all.length, 'thing')} on this device match${all.length === 1 ? 'es' : ''} ${titled(q)}.`, all.slice(0, few).map((i) => usedOf(i, c))) : say(`Nothing on this device matches ${titled(q)}. Ask can look through everything when you’re online.`); }
-  const got = await r.search(words.slice(0, 200)); return got.length ? say(`${count(got.length, 'thing')} match${got.length === 1 ? 'es' : ''} ${titled(q)}.`, got.slice(0, few).map((b) => ({ id: b.id, title: b.title || 'Untitled', detail: b.snippet ?? b.detail, href: hrefOf(b) })), got.length > few ? { next: { label: 'See them all', href: `/search?q=${encodeURIComponent(words)}` } } : {}) : say(`Nothing matches ${titled(q)}.`);
+  const got = await r.search(words.slice(0, 200)); return got.length ? say(`${count(got.length, 'thing')} match${got.length === 1 ? 'es' : ''} ${titled(q)}.`, got.slice(0, few).map((b) => ({ id: b.id, title: b.title || 'Untitled', detail: b.snippet ?? lineOf(b), href: hrefOf(b) })), got.length > few ? { next: { label: 'See them all', href: `/search?q=${encodeURIComponent(words)}` } } : {}) : say(`Nothing matches ${titled(q)}.`);
 }

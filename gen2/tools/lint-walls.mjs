@@ -51,8 +51,8 @@ const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'in
 const PRACTICE = 'inflite2-next-router';
 /** Names a part must never use. The first generation's readers were made for one file of the person's own, in their browser: they've no limit on what comes out of a zip, or on how long a badly made file keeps them. A Worker is everyone's. */
 const NEVER = { 'services/core': [/\b(?:unzip|readAny|readFit|activityFrom(?:Fit|Gpx|Tcx)|workoutFrom(?:Fit|Zwo|Course))\b/, 'use unpack and then work from @inflite/fit, which stop in time, and never unzip, readAny or a reader of 1.0’s'] };
-/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, the other asks it for its mailbox. No other test here reaches into it. */
-const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts']);
+/** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, the others ask it for its mailbox. No other test here reaches into it. */
+const BOTH = new Set(['services/mail/test/same.test.ts', 'services/mail/test/gen1box.test.ts', 'services/mail/test/bin.test.ts']);
 const RUNTIME = /^cloudflare:/, OPEN = /^packages\/server\/src\/service\.ts$|^services\/\w+\/src\/index\.ts$/, TESTING = /(^|\/)testing\.ts$/;
 const IMPORT = /(?:^|[;\n])\s*(import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"\n]+)['"]|(\bimport)(\s*)\(\s*['"]([^'"\n]+)['"]\s*\)/g;
 
@@ -77,6 +77,22 @@ export function lintImports(sources) {
   return found;
 }
 export const lintTests = (tests) => Object.entries(tests).flatMap(([name, text]) => BOTH.has(name) ? [] : quoted(text).filter((q) => /^([\w./${}-]*\/)?\.\.\/email(\/|$)/.test(q.text)).map((q) => `${name}:${lineOf(text, q.at)}: ${q.text} is the first generation's: Mail's reader is in services/mail/reader`));
+
+/** The app loads its parts one way, load() in app/src/data.ts: some browsers never ask twice for a file that didn't come, so a bare import() can leave a button dead. */
+const LOAD = /\bload(?:\.(?:quietly|later))?\(\s*\(\)\s*=>\s*$/, SCREEN = /[\w'-]+:\s*\(\)\s*=>\s*$/, OF_SCREEN = /^import\(\s*'\.\/screens\//;
+export function lintLoads(sources) {
+  const found = [];
+  for (const [name, text] of Object.entries(sources)) if (name.startsWith('app/src/') && !name.endsWith('.d.ts')) {
+    const only = code(text), told = uncommented(text);
+    for (const m of only.matchAll(/(\btypeof\s+)?(?<![\w$.])import\s*\(/g)) {
+      const at = m.index + (m[1]?.length ?? 0), before = only.slice(0, at), type = !!m[1] || /^import\s*\(\s*['"][^'"]*['"]\s*\)\s*\.\s*(?!then\b|catch\b|finally\b)[A-Z]/.test(told.slice(at));
+      // (the shell's list of screens is loaded by its fetchScreen)
+      if (type || LOAD.test(before) || (name === 'app/src/shell.tsx' && SCREEN.test(before) && OF_SCREEN.test(told.slice(at)))) continue;
+      found.push(`${name}:${lineOf(only, at)}: a bare import(). Some browsers never ask twice for a file that didn’t come, so what needs it would be dead until InFlite was opened again. Use load(() => import('./x.ts')) from app/src/data.ts (or load.ts, for a file that tests read without a browser) when someone’s waiting for it, load.quietly(() => import('./x.ts')) when what asked says so itself, or load.later(() => import('./x.ts')) when nobody’s asked for it yet`);
+    }
+  }
+  return found;
+}
 
 const named = (c) => [...(c.d1_databases ?? []).flatMap((x) => [x.database_name, x.database_id]), ...(c.r2_buckets ?? []).map((x) => x.bucket_name), ...(c.kv_namespaces ?? []).map((x) => x.id), ...(c.ratelimits ?? []).map((x) => x.namespace_id),
   ...(c.queues?.producers ?? []).map((x) => x.queue), ...(c.queues?.consumers ?? []).flatMap((x) => [x.queue, x.dead_letter_queue]), ...(c.services ?? []).map((x) => x.service), ...(c.durable_objects?.bindings ?? []).map((x) => x.script_name), ...(c.routes ?? []).map((x) => x.pattern ?? x), c.name].filter(Boolean);
@@ -127,5 +143,5 @@ if (import.meta.main) {
   const sources = { ...files(['packages/fit', 'packages/astra'].filter((f) => existsSync(join(root, f))), /\.(ts|m?js)$/), ...files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/hive', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), 'services/mail/reader', ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.(tsx?|js)$/) }, given = {};
   const tests = files([...[...Object.keys(imports), 'tools'].map((p) => `${p}/test`), 'tests/e2e'].filter((p) => existsSync(`${root}/${p}`)), /\.tsx?$/);
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/src/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
-  report('Walls', [...lintImports(sources), ...lintTests(tests), ...lintBindings(given)]);
+  report('Walls', [...lintImports(sources), ...lintLoads(sources), ...lintTests(tests), ...lintBindings(given)]);
 }

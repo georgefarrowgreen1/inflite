@@ -1,10 +1,13 @@
 // Who can see something and who may change it, worked out before anyone's shown a button that would be refused. Pure.
 import type { Item, NewItem } from '@inflite/contract';
+import { tellApart, withName } from './apart.ts';
 import type { Space } from './kinds.ts';
 import { count, listOf } from './words.ts';
 
 type Placed = Pick<Item, 'space'> & { readonly?: boolean; sealed?: boolean };
 const of = (id: string, spaces: Space[]) => spaces.find((s) => s.id === id);
+/** What each person in a space is called there: by their first name, if that's theirs alone. */
+const named = (s: Space) => { const all = tellApart(s.members); return (account: string) => all.get(account) ?? 'Someone'; };
 export const mine = (space: string, spaces: Space[] = []) => space === 'me' || of(space, spaces)?.kind === 'private';
 /** Whether this person may change what's in a space. A space not heard of yet is taken as one they can only look at. */
 export const mayEditIn = (space: string, spaces: Space[]) => space === 'me' || ['owner', 'edit'].includes(of(space, spaces)?.role ?? '');
@@ -18,7 +21,7 @@ export function whyNot(x: Placed, spaces: Space[]): string | null {
 export function staysWith(x: Pick<Item, 'space' | 'owner'>, to: string, spaces: Space[], me: string): string | null {
   const from = of(x.space, spaces); if (x.space === to || mine(x.space, spaces) || !from) return null;
   const who = from.members.find((m) => m.account === x.owner) ?? from.members.find((m) => m.role === 'owner'), there = of(to, spaces); if (!who || (mine(to, spaces) ? who.account === me : there?.members.some((m) => m.account === who.account))) return null;
-  const name = who.name.split(' ')[0]!; return who.account === me ? `You added this, and you’re not in ${there?.name ?? 'that space'}.` : mine(to, spaces) ? `${name} added this, so only they can take it out of ${from.name}.` : `${name} added this and isn’t in ${there?.name ?? 'that space'}, so it stays in ${from.name}.`;
+  const name = named(from)(who.account); return who.account === me ? `You added this, and you’re not in ${there?.name ?? 'that space'}.` : mine(to, spaces) ? `${withName(name, 'added this')}, so only they can take it out of ${from.name}.` : `${withName(name, 'added this')} and isn’t in ${there?.name ?? 'that space'}, so it stays in ${from.name}.`;
 }
 const TIES = new Set(['list', 'from', 'folder', 'series', 'poll', 'same', 'split', 'owed', 'packing']);
 /** The same thing again, for somewhere else: what it says, without what ties it to where it was. Null for what can't be made here, as a file can't. */
@@ -32,10 +35,12 @@ export const writable = (spaces: Space[]) => spaces.filter((s) => s.kind !== 'pr
 /** "Only you", "You, Tom and Ada", "You and 6 others in Ride club" */
 export function whoSees(space: string, spaces: Space[], me: string): string {
   if (mine(space, spaces)) return 'Only you'; const s = of(space, spaces); if (!s) return 'People in a shared space';
-  const others = s.members.filter((m) => m.account !== me).map((m) => m.name.split(' ')[0]!); return !others.length ? `Only you so far, in ${s.name}` : others.length > 3 ? `You and ${count(others.length, 'other')} in ${s.name}` : listOf(['You', ...others]);
+  const name = named(s), others = s.members.filter((m) => m.account !== me).map((m) => name(m.account)); return !others.length ? `Only you so far, in ${s.name}` : others.length > 3 ? `You and ${count(others.length, 'other')} in ${s.name}` : listOf(['You', ...others]);
 }
+/** "Household. You and Tom" */
+export function whoIsIn(s: Space, me: string): string { const name = named(s), others = s.members.filter((m) => m.account !== me).map((m) => name(m.account)); return `${s.kind === 'household' ? 'Household' : 'Group'}. ${!others.length ? 'Only you so far' : others.length > 4 ? `You and ${count(others.length, 'other')}` : listOf(['You', ...others])}`; }
 /** How something's kept, in a sentence that says who can read it. */
 export function keptAs(x: Placed, spaces: Space[], me: string): string {
   if (x.sealed) return 'Sealed. Only your devices can open it, and InFlite can’t.'; if (mine(x.space, spaces)) return 'Private. Only you can see it.';
-  const who = whoSees(x.space, spaces, me); return `Shared. ${who} can see it.`;
+  const who = whoSees(x.space, spaces, me); return `Shared. ${withName(who, 'can see it')}.`;
 }

@@ -1,7 +1,7 @@
 // Notifications: whose devices there are, and how a note gets to each. A browser's is locked and signed by packages/server/src/webpush.ts,
 // as the status page's are. The iPhone app's go the same way with another signature: ./apns.ts.
 import { Refused } from '@inflite/contract';
-import { hashText, keep, reveal } from '@inflite/server';
+import { hashText, keep, ms, reveal } from '@inflite/server';
 import { fit, keysLoad, push, pushable as browsers, vapid as keyOf, type Sent, type Sub } from '@inflite/server/webpush.ts';
 import { appleReady, isApple, sendApple } from './apns.ts';
 import { reach } from './safe.ts';
@@ -22,24 +22,36 @@ export async function remember(env: Env, account: string, access: string, s: Sub
   if (!await keysLoad(s)) throw new Refused('bad_request', 'Those notification keys aren’t right.');
   const hash = await hashText(s.endpoint), sub = await keep(env.KEEP_KEY, 'push', account, JSON.stringify(s));
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6').bind(hash, account, access, name, sub, now),
+    // (an app says this each time it opens, so how it has been doing is kept: turning it off and on begins again)
+    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6').bind(hash, account, access, name, sub, now),
     env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND hash NOT IN (SELECT hash FROM devices WHERE account = ?1 ORDER BY made DESC LIMIT 20)').bind(account),
+    // (the one that stopped is this one, back under another address)
+    env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3)').bind(account, hash, name),
   ]);
 }
-/** When the service may stop trying a device it can't reach: a day after it was said, or as soon as whoever said it asked. */
-export const lapses = (n: Pick<Note, 'ttl'>, at: number) => at + Math.min(n.ttl ?? 86400, 86400) * 1000;
+/** When a note stops being worth bringing: a day on, or sooner if it says so, as a time or as so many seconds from when it was said. */
+export const endsAt = (n: Pick<Note, 'until' | 'ttl'>, at: number) => Math.min(at + Math.min(n.ttl ?? 86400, 86400) * 1000, n.until ? ms(n.until) : Infinity);
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
   const post = (url: string, init: RequestInit) => reach(d, url, init, { check: (u) => { if (!pushable(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 });
-  return push(sub, pack(n), { key: await vapid(env), contact: env.ORIGIN ?? 'https://2.inflite.ai', now: d.now(), until: lapses(n, at), tag: n.tag, post, refused: (status) => broke('push', { name: 'refused', status }) });
+  return push(sub, pack(n), { key: await vapid(env), contact: env.ORIGIN ?? 'https://2.inflite.ai', now: d.now(), until: endsAt(n, at), tag: n.tag, post, refused: (status) => broke('push', { name: 'refused', status }) });
 }
-/** Sends a note to an account's devices; answers with those worth another go, and in how long. */
-export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, only?: string): Promise<{ sent: number; again: { hash: string; seconds: number }[] }> {
-  const { results } = await env.DB.prepare(`SELECT hash, sub FROM devices WHERE account = ?1${only ? ' AND hash = ?2' : ''}`).bind(...only ? [account, only] : [account]).all<{ hash: string; sub: string }>();
-  const again: { hash: string; seconds: number }[] = []; let sent = 0;
-  await Promise.all(results.map(async (row) => {
-    let s: Sent; try { s = await sendTo(env, d, JSON.parse(await reveal(env.KEEP_KEY, 'push', account, row.sub)) as Sub, n, at); } catch (e) { broke('push', e); return; }
-    if (s === 'sent') sent++; else if (s === 'gone') await env.DB.prepare('DELETE FROM devices WHERE hash = ?1 AND account = ?2').bind(row.hash, account).run(); else if (s !== 'refused') again.push({ hash: row.hash, seconds: s.again });
+/** How it went with one device. `later`: its service asked to wait, or didn't answer, and says how many seconds. */
+export interface Went { hash: string; name: string; went: 'sent' | 'refused' | 'gone' | 'later'; seconds?: number }
+/** Writes down how a device is doing. `later` is for one that has been tried enough. One that has gone is kept as lost, so that they can be told it stopped. */
+export async function stands(env: Env, account: string, { hash, name, went }: Went, now: number): Promise<void> {
+  const db = env.DB, one = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(account, hash, now, ...v);
+  try {
+    if (went === 'gone') await db.batch([one('INSERT INTO lost (account, hash, name, at) VALUES (?1, ?2, ?4, ?3) ON CONFLICT (account, hash) DO UPDATE SET name = ?4, at = ?3', name), db.prepare('DELETE FROM devices WHERE account = ?1 AND hash = ?2').bind(account, hash)]);
+    else if (went === 'sent') await one('UPDATE devices SET sent = ?3, failing = NULL, why = NULL WHERE account = ?1 AND hash = ?2').run();
+    else await one('UPDATE devices SET failing = coalesce(failing, ?3), why = ?4 WHERE account = ?1 AND hash = ?2', went === 'refused' ? 'refused' : 'unreachable').run();
+  } catch (e) { broke('push:device', e); }
+}
+/** Sends a note to an account's devices, all at once, and says how it went with each. (Whether it should go is ./notices.ts's to say, and nothing else calls this) */
+export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, only?: string): Promise<Went[]> {
+  const { results } = await env.DB.prepare(`SELECT hash, name, sub FROM devices WHERE account = ?1${only ? ' AND hash = ?2' : ''}`).bind(...only ? [account, only] : [account]).all<{ hash: string; name: string; sub: string }>();
+  return Promise.all(results.map(async ({ hash, name, sub }) => {
+    let s: Sent = 'refused'; try { s = await sendTo(env, d, JSON.parse(await reveal(env.KEEP_KEY, 'push', account, sub)) as Sub, n, at); } catch (e) { broke('push', e); }
+    if (typeof s !== 'string') return { hash, name, went: 'later', seconds: s.again }; const went = { hash, name, went: s }; await stands(env, account, went, d.now()); return went;
   }));
-  return { sent, again };
 }

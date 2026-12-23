@@ -40,6 +40,6 @@ export function Carry({ id, day, label, children }: { id: string; day: string; l
  * ready, `inner` is given the element once and clears up after itself, and `onPage` fills the whole screen.
  */
 export function PageFrame({ src, title, shown, whole, inner }: { src: string; title: string; shown: boolean; whole?: boolean; inner: (el: HTMLIFrameElement) => void | (() => void) }) {
-  const ref = useRef<HTMLIFrameElement>(null); useEffect(() => inner(ref.current!), [src]);
+  const ref = useRef<HTMLIFrameElement>(null); useLayoutEffect(() => inner(ref.current!), [src]);
   return <iframe class="i-fitness-page" ref={ref} src={src} title={title} data-shown={shown || undefined} data-whole={whole || undefined} allow="bluetooth; fullscreen; screen-wake-lock" />;
 }

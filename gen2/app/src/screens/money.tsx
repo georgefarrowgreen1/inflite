@@ -3,41 +3,42 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Beside, Button, Card, Empty, Figure, Figures, Label, Menu, ReadChart, Row, Rows, Select, Stack, Text, Title, say, type MenuItem } from '@inflite/ui';
 import type { ComponentChildren } from 'preact';
-import { items, did, failed, me, useRoute, type Patch } from '../data.ts'; import { go, type ScreenProps } from '../router.ts';
+import { items, did, failed, me, useRoute, type Patch, type Read } from '../data.ts'; import { go, type ScreenProps } from '../router.ts';
 import { Acts } from '../parts/acts.tsx'; import { AddSheet } from '../parts/add.tsx'; import { sourceOf, type Action } from '../parts/kinds.ts'; import { useNow } from '../parts/now.ts'; import { Older, Ready } from '../parts/state.tsx'; import { useSpaces } from '../parts/where.tsx';
 import { Me } from '../parts/me.tsx'; import { useNames } from '../parts/names.ts';
 import { addDays, cap, count, dayShort, dateName, money, monthName } from '../parts/words.ts';
-import { axis, between, costAll, costOf, currenciesOf, dueNow, holdingsOf, isCash, monthSaid, monthShort, monthsOf, outBy, owedAfter, shared, sumsSaid, totals, under, type Answer, type Cash } from './money/sums.ts';
-import { FormSheet, HeldSheet, LineSheet, StatementSheet, type Open } from './money/sheets.tsx'; import { BetweenSheet, standing } from './money/split.tsx'; import { offerPast } from './money/past.tsx';
-import { Accounts } from './money/accounts.tsx'; import { Investments } from './money/invest.tsx'; import Ahead from './money/ahead.tsx'; import Company from './money/company.tsx'; import Income from './money/income.tsx'; import Isa from './money/isa.tsx';
+import { axis, between, costAll, costOf, currenciesOf, dueNow, holdingsOf, isCash, monthSaid, monthShort, monthsOf, outBy, owedAfter, shared, sumsSaid, totals, under, watchingOf, type Answer, type Cash } from './money/sums.ts';
+import { FormSheet, LineSheet, StatementSheet, type Open } from './money/sheets.tsx'; import { BetweenSheet, standing } from './money/split.tsx'; import { offerPast } from './money/past.tsx';
+import { Accounts } from './money/accounts.tsx'; import { FindSheet, HoldingSheet, follow, type Pick } from './money/add.tsx'; import { Coming } from './money/coming.tsx'; import { Everything, Investments, actionsHere } from './money/invest.tsx'; import Ahead from './money/ahead.tsx'; import Company from './money/company.tsx'; import Income from './money/income.tsx'; import Isa from './money/isa.tsx';
 
-const PARTS = { '': 'Everything', bills: 'Bills', subscriptions: 'Subscriptions', payments: 'In and out', held: 'Accounts and investments' } as const; type Part = keyof typeof PARTS;
-/** Screens of their own, by the first word after /money. (/money/held is everything that's held, and /money/held/<its item> is one of them.) */
-const OWN = { company: [Company, 'Investment'], income: [Income, 'Dividends'], ahead: [Ahead, 'Looking ahead'], isa: [Isa, 'ISA'] } as const;
-function whichOf(rest: string) { const [first = '', ...more] = rest.split('/'), one = more.join('/'), name = first === 'held' && one ? 'company' : first; return { part: (Object.hasOwn(PARTS, rest) ? rest : '') as Part, own: Object.hasOwn(OWN, name) ? OWN[name as keyof typeof OWN] : null, accounts: first === 'accounts', rest: one }; }
+const PARTS = { '': 'Everything', bills: 'Bills', subscriptions: 'Subscriptions', payments: 'In and out', held: 'Investments', accounts: 'Accounts' } as const; type Part = keyof typeof PARTS;
+/** Screens of their own, by the first word after /money. One investment, at /money/held/<its item> or /money/company, opens beside all of them (../router.ts). */
+const OWN = { income: [Income, 'Dividends'], ahead: [Ahead, 'Looking ahead'], isa: [Isa, 'ISA'] } as const;
+function whichOf(rest: string) { const [first = '', ...more] = rest.split('/'), one = more.join('/'); return { part: (Object.hasOwn(PARTS, rest) ? rest : '') as Part, own: Object.hasOwn(OWN, first) ? OWN[first as keyof typeof OWN] : null, rest: one }; }
 
 /** What to open when Money's next looked at: "See them", pressed on another screen. */
 let next: Open | null = null;
-export default function Money({ params, pane }: ScreenProps) {
+export default function Money({ params, query, pane }: ScreenProps) { return pane ? <Company key={params.id ?? query.symbol} id={params.id} symbol={query.symbol} /> : <Place rest={params.rest ?? ''} />; }
+function Place({ rest }: { rest: string }) {
   const [open, set] = useState<Open | null>(() => next), here = useRef(true), see = (o: Open) => { if (here.current) return set(o); next = o; go('/money/bills'); }; useEffect(() => { next = null; here.current = true; return () => { here.current = false; }; }, []);
-  const at = whichOf(params.rest ?? ''), { part, own } = at, guest = me.value?.role === 'guest', all = useRoute('money.get', {});
+  const at = whichOf(rest), { part, own } = at, guest = me.value?.role === 'guest', all = useRoute('money.get', {});
   const add = (form: 'bill' | 'subscription' | 'payment' | 'account' | 'holding'): MenuItem['onPick'] => () => set({ is: 'add', form });
   const more: MenuItem[] = [{ label: 'A bill', glyph: 'money', onPick: add('bill') }, { label: 'A subscription', glyph: 'repeat', onPick: add('subscription') }, { label: 'A payment', glyph: 'plus', onPick: add('payment') }, { label: 'An account', glyph: 'library', onPick: add('account') }, { label: 'An investment', glyph: 'money', onPick: add('holding') }, ...(guest ? [] : [{ label: 'Payments from a statement', glyph: 'file' as const, onPick: () => set({ is: 'statement' }) }])];
   const statement = guest ? null : <Button kind="plain" onClick={() => set({ is: 'statement' })}>Read a statement</Button>;
-  return <Stack gap={4}>{!pane && <Title title="Money" detail={own ? own[1] : at.accounts ? 'Accounts' : undefined} part={part && PARTS[part]} sections={(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/money/${p}` : '/money', on: !own && !at.accounts && p === part }))} end={<><Menu label="Add to Money" glyph="plus" items={more} /><Me /></>} />}
-    <Ready of={all} what="Money" lines={6} empty={own ? undefined : nothing} none={<Empty title="Nothing in Money yet" action={statement ?? <Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}Bills in your mail come here by themselves.`}</Empty>}>{(m) => <><Older of={all} /><Body m={m} at={at} open={set} statement={statement} /></>}</Ready>
+  return <Stack gap={4}><Title title="Money" detail={own ? own[1] : undefined} part={part && PARTS[part]} sections={[...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/money/${p}` : '/money', on: !own && p === part })), ...(part === 'held' && !own ? actionsHere(all.data, set) : [])]} end={<><Menu label="Add to Money" glyph="plus" items={more} /><Me /></>} />
+    <Ready of={all} what="Money" lines={6} empty={own || part === 'held' ? undefined : nothing} none={<Empty title="Nothing in Money yet" action={statement ?? <Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}Bills in your mail come here by themselves.`}</Empty>}>{(m) => <><Older of={all} /><Body m={m} of={all} at={at} open={set} see={see} statement={statement} /></>}</Ready>
     {open && <Opened open={open} m={all.data} set={set} see={see} />}</Stack>;
 }
 const nothing = (m: Answer) => !m.due.length && !m.subscriptions.length && !m.payments.length && !m.kept.length && !m.owing.length && !m.investments;
 
-function Body({ m, at: { part, own, accounts, rest }, open, statement }: { m: Answer; at: ReturnType<typeof whichOf>; open: (o: Open) => void; statement: ComponentChildren }) {
+function Body({ m, of, at: { part, own, rest }, open, see, statement }: { m: Answer; of: Read<Answer>; at: ReturnType<typeof whichOf>; open: (o: Open) => void; see: (o: Open) => void; statement: ComponentChildren }) {
   const { today } = useNow(), due = dueNow(m), subs = m.subscriptions.filter(isCash), end = addDays(`${addDays(`${today.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1), bills = outBy(due, end), cost = costAll(subs), cash = totals(m.kept.filter(isCash).filter((i) => i.data.kind === 'account').map((i) => ({ currency: i.data.currency, amount: i.data.amount })));
-  if (own) { const [Own] = own; return <Own m={m} rest={rest} />; } if (accounts) return <Accounts m={m} open={open} statement={statement} />;
+  if (own) { const [Own] = own; return <Own m={m} rest={rest} />; } if (part === 'accounts') return <Accounts m={m} open={open} statement={statement} />;
   if (part === 'bills') return <Stack gap={4}><Due m={m} open={open} /><Between m={m} open={open} /></Stack>;
-  if (part === 'subscriptions') return <Subscriptions all={subs} open={open} />; if (part === 'payments') return <><Months m={m} statement={statement} /><Payments m={m} open={open} statement={statement} /></>; if (part === 'held') return <><Accounts m={m} open={open} statement={statement} /><Investments m={m} open={open} /></>;
+  if (part === 'subscriptions') return <Subscriptions all={subs} open={open} />; if (part === 'payments') return <><Months m={m} statement={statement} /><Payments m={m} open={open} statement={statement} /></>; if (part === 'held') return <Everything m={m} of={of} open={open} />;
   return <Beside side={<><Accounts m={m} open={open} statement={statement} /><Investments m={m} open={open} /></>}>
-    <Figures><Figure value={sumsSaid(bills, '£0')}>{`to pay by ${dateName(end, today)}`}</Figure><Figure value={sumsSaid(cost.month, '£0')}>{`a month in subscriptions${cost.about ? ', about' : ''}`}</Figure>{cash.length > 0 && <Figure value={sumsSaid(cash, '£0', true)}>in your accounts</Figure>}</Figures>
-    <Due m={m} open={open} /><Between m={m} open={open} /><Subscriptions all={subs} open={open} /><Months m={m} statement={statement} /><Payments m={m} open={open} few statement={statement} /></Beside>;
+    <Stack gap={3}><Figures><Figure main value={sumsSaid(bills, '£0')}>{`to pay by ${dateName(end, today)}`}</Figure></Figures><Figures><Figure value={sumsSaid(cost.month, '£0')}>{`a month in subscriptions${cost.about ? ', about' : ''}`}</Figure>{cash.length > 0 && <Figure value={sumsSaid(cash, '£0', true)}>in your accounts</Figure>}</Figures></Stack>
+    <Due m={m} open={open} /><Between m={m} open={open} /><Subscriptions all={subs} open={open} /><Months m={m} statement={statement} /><Payments m={m} open={open} few statement={statement} /><Coming see={see} /></Beside>;
 }
 
 /* ---- due ---- */
@@ -76,10 +77,16 @@ function Payments({ m, open, few, statement }: { m: Answer; open: (o: Open) => v
 function Opened({ open, m, set, see }: { open: Open; m: Answer | undefined; set: (o: Open | null) => void; see: (o: Open) => void }) {
   const { today } = useNow(), shut = () => set(null), mine = me.value?.account ?? '';
   if (open.is === 'statement') return <StatementSheet accounts={[...new Set([...(m?.kept ?? []).filter(isCash).filter((i) => i.data.kind === 'account').map((i) => i.title), ...(m?.payments ?? []).filter(isCash).flatMap((i) => i.data.account ? [i.data.account] : [])])].slice(0, 20)} onClose={shut} />;
-  if (open.is === 'add') return open.form === 'bill' || open.form === 'subscription' ? <AddSheet kind="bill" kinds={['bill']} over={open.form === 'subscription' ? { auto: true, repeat: { every: 'month', interval: 1 } } : {}} onClose={shut} onDone={(id, c) => { shut(); void offerPast(c, () => see({ is: 'item', id, past: true })); }} /> : <FormSheet form={open.form} onClose={shut} />;
-  if (!m) return null; const held = holdingsOf(m); if (open.is === 'held') { const h = held.find((x) => x.key === open.key); return h ? <HeldSheet of={h} onClose={shut} /> : null; }
+  if (open.is === 'add') return open.form === 'bill' || open.form === 'subscription' ? <AddSheet kind="bill" kinds={['bill']} over={open.form === 'subscription' ? { auto: true, repeat: { every: 'month', interval: 1 } } : {}} onClose={shut} onDone={(id, c) => { shut(); void offerPast(c, () => see({ is: 'item', id, past: true })); }} /> : open.form === 'holding' ? <Adding m={m} set={set} /> : <FormSheet form={open.form} onClose={shut} />;
+  if (open.is === 'follow') return <Adding m={m} set={set} watch />; if (open.is === 'hand') return <FormSheet form="holding" onClose={shut} />;
+  if (!m) return null; if (open.is === 'own') { const h = [...watchingOf(m), ...holdingsOf(m)].find((x) => x.item?.id === open.id); return h ? <HoldingSheet item={h.item} now={h.price} sells={h.quoted} onClose={shut} /> : null; }
   if (open.is === 'between') { const b = between(shared(m), mine).find((x) => x.who === open.who && x.currency === open.currency); return b ? <BetweenSheet of={b} onClose={shut} /> : null; }
   const i = [...m.due, ...m.subscriptions, ...m.payments, ...m.kept, ...m.owing].filter(isCash).find((x) => x.id === open.id); if (!i) return null;
   const paid = m.pay[i.id] && dueNow(m).some((x) => x.id === i.id) ? (who: string) => { const a = payAs(m, i, who, today), { version: _, ...patch } = a!.body as { version: number } & Patch; try { did(`“${i.title}” ${i.data.amount > 0 ? 'has come' : 'is paid'}`, items.change(i.id, patch)); } catch (e) { say(failed(e).message); } } : undefined;
-  return <LineSheet item={i} holding={held.find((h) => h.item?.id === i.id)} paid={paid} past={open.past} onClose={shut} />;
+  return <LineSheet item={i} paid={paid} past={open.past} onClose={shut} />;
+}
+/** Finding something to add or to follow, and then what's theirs of it. */
+function Adding({ m, watch, set }: { m: Answer | undefined; watch?: boolean; set: (o: Open | null) => void }) {
+  const [pick, choose] = useState<Pick | null>(null), shut = () => set(null), held = (m?.kept ?? []).filter(isCash).filter((i) => i.data.symbol && (i.data.kind === 'holding' || i.data.kind === 'watch')), had = pick && held.find((i) => i.data.symbol === pick.symbol && i.data.kind === 'watch' && i.owner === me.value?.account);
+  return pick ? <HoldingSheet pick={pick} item={had ?? undefined} onClose={shut} /> : <FindSheet watch={watch} held={held} onHand={() => set({ is: 'hand' })} onClose={shut} onPick={(p) => { if (!watch) return choose(p); try { follow(p); } catch (e) { say(failed(e).message); } shut(); }} />;
 }

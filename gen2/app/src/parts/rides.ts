@@ -3,6 +3,7 @@
 // has the same bytes. The shell fetches this whenever it's opened with something waiting. ./ride/send.ts joins it to the page.
 import { signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { CallFailed, failed, messages, type Ask, type Call, type FailCode } from '@inflite/client';
+import { load } from '../load.ts';
 import { GONE, type RideDb, type RideWrite, type Sending, type Waiting } from './ride/db.ts';
 
 /** What became of something handed over: the activities it is in InFlite now, and what in a zip couldn't be read. `say`: why none of it went. It's then still here, and this comes again if it's tried again. */
@@ -197,7 +198,7 @@ export function saidAfter({ landed, stopped }: Done): { say: string; to: string;
 
 /* ---- this page's ---- */
 type Queue = ReturnType<typeof rideQueue>; let made: Promise<Queue> | null = null;
-const queue = (): Promise<Queue> => made ??= (async () => { if (!('document' in globalThis)) throw new Error('there’s no page to send from'); return (await import('./ride/send.ts')).queue; })().catch((e: unknown) => { made = null; throw e; });
+const queue = (): Promise<Queue> => made ??= (async () => { if (!('document' in globalThis)) throw new Error('there’s no page to send from'); return (await load.quietly(() => import('./ride/send.ts'))).queue; })().catch((e: unknown) => { made = null; throw e; });
 /** Keeps a finished ride on this device, then answers. It goes up by itself, as often as it takes. One that's in `rides` leaves there in the same moment, readings and all; if this throws, it's all still there, and the message can be shown. */
 export const saveRide = async (ride: SaveRide): Promise<{ item: string }> => (await queue()).saveRide(ride);
 /** One FIT, GPX or TCX that was chosen or dropped, or a zip of them. Settles once it's on this device; `told` hears the rest. */

@@ -4,11 +4,11 @@ import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract
 import { newId } from '@inflite/server';
 import { across, acrossBytes } from './across.ts';
 import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, type OAuth } from './apps.ts';
-import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter } from './calls.ts';
+import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter, within } from './calls.ts';
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
-import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, streamUpTo } from './guard.ts';
+import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
@@ -81,15 +81,23 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   const input: Input = { params, query: queryOf(u), body: undefined };
   if (spec.raw && !w.special[name]) return bytes(w, r, name, a, input);
   input.body = await bodyOf(r, name);
-  if (name === 'signin.gen1') return Response.json(await current(w, r, a, input));
-  const b = await perform(w, name, a, input);
+  // (a Worker stops where it is once whoever asked has gone, so what changes something is waited for: a connection that drops never leaves it half done)
+  const doing = name === 'signin.gen1' ? current(w, r, a, input) : name === 'signin.gen1.look' ? lookThere(w, r, a, input) : perform(w, name, a, input); if (spec.method !== 'GET') w.wait(doing.catch(() => {})); const b = await doing;
   return b instanceof Response ? b : Response.json(b, { status: w.status });
 }
-/** Carrying on from Gen 1: its cookie is read here, handed to identity once, and goes nowhere else. */
+/** Gen 1's own cookie, if this browser has one: read for these two alone, handed to identity once, and it goes nowhere else. */
+function there(w: World, r: Request) { const cookie = cookieOf(r, w.own.startsWith('https:') ? '__Secure-account' : 'account'); return cookie && /^[\w-]{20,100}$/.test(cookie) ? { gen1: cookie } : undefined; }
+/** Carrying on from Gen 1. */
 async function current(w: World, r: Request, a: Actor | null, given: Input) {
   const n = 'signin.gen1', input = checkIn(n, given); await limitRoute(w, n, a, input.params);
-  const cookie = cookieOf(r, w.own.startsWith('https:') ? '__Secure-account' : 'account'); if (!cookie || !/^[\w-]{20,100}$/.test(cookie)) throw new Refused('signed_out', 'You’re not signed in to InFlite on this device.');
-  return checkOut(w, n, await send(w, n, a, { body: input.body as { device: string; zone: string }, headers: { gen1: cookie } }));
+  const headers = there(w, r); if (!headers) throw new Refused('signed_out', 'You’re not signed in to InFlite on this device.');
+  return checkOut(w, n, await send(w, n, a, { body: input.body as { device: string; zone: string }, headers }));
+}
+/** Whose sign-in that is, before anyone carries on with it. It signs nobody in, and not knowing is an answer: nobody's stopped by it. */
+async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
+  const n = 'signin.gen1.look', none = { name: null, known: false, same: false, at: null }; await limitRoute(w, n, a, checkIn(n, given).params);
+  const headers = there(w, r), had = w.cookies.length; if (!headers) return none;
+  try { return checkOut(w, n, await within(send(w, n, a, { headers }), 10e3)); } catch { return none; } finally { w.cookies.length = had; }
 }
 
 /* ---- everything ---- */
@@ -113,14 +121,14 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
   if (p === '/v2/openapi.json' && read) return new Response(JSON.stringify(openapi(w.own)), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' } });
   if (p === '/v2' || p.startsWith('/v2/')) {
     await limitAll(w.env, w.ip);
-    try { return await route(w, r, u); } catch (e) { const x = refusal(e, w.request); if (x.status === 401) x.headers.set('www-authenticate', challenge(w.own, resourcesOf(w.own).api, r.headers.has('authorization'))); return x; }
+    try { return await route(w, r, u); } catch (e) { const x = refusal(e, w); if (x.status === 401) x.headers.set('www-authenticate', challenge(w.own, resourcesOf(w.own).api, r.headers.has('authorization'))); return x; }
   }
   if (isGen1(p)) {
     await limitAll(w.env, w.ip); const data = isGen1Data(p);
     // (a sibling site mustn't read or change someone's data through here, nor load these as if they were its own)
     if (data) ownPage(r, w.own); else if (!same.has(r.headers.get('sec-fetch-site') ?? 'none')) throw new Refused('not_allowed', 'That request didn’t come from InFlite.');
     // (Gen 1's Chat puts a key of its own on each request: it isn't one of ours, and it goes no further)
-    try { return await gen1(w, r, data ? await bySession(w, r) : null); } catch (e) { if (!data) throw e; const x = refused(e, w.request); return Response.json({ error: x.message, ...(x.extra.field ? { field: x.extra.field } : {}) }, { status: statusOf(x.code) }); }
+    try { const a = data ? await bySession(w, r) : null; staying(a); return await gen1(w, r, a); } catch (e) { if (!data) throw e; const x = refused(e, w); return Response.json({ error: x.message, ...(x.extra.field ? { field: x.extra.field } : {}) }, { status: statusOf(x.code) }); }
   }
   return page(w, r);
 }
@@ -132,7 +140,7 @@ export async function front(r: Request, env: Env, ctx: ExecutionContext, o: (own
   const w = world(env, ctx, own, o(own), r);
   // (nothing's said there of how to treat the rest of that site, so it's finished as no address of ours)
   const theirs = new URL(r.url).hostname === PASSKEY_HOST;
-  let res: Response; try { res = theirs ? passkeyHost(env, r) : await answer(w, r, ctx); } catch (e) { res = refusal(e, w.request); }
+  let res: Response; try { res = theirs ? passkeyHost(env, r) : await answer(w, r, ctx); } catch (e) { res = refusal(e, w); }
   if (r.method === 'HEAD' && res.body) { res.body.cancel().catch(() => {}); res = new Response(null, res); }
   return finish(res, theirs ? '' : own, w.request, w.cookies);
 }

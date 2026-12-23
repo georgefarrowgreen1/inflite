@@ -2,13 +2,13 @@
 // screens of their own, so that a link or a notification can open them.
 import type { ComponentType } from 'preact';
 import { useState } from 'preact/hooks';
-import { Avatar, Button, Detail, Glyph, Label, Row, Rows, Sheet, Stack, Text, Title, Waiting, type GlyphName } from '@inflite/ui';
-import { me, useRoute, type Me } from '../data.ts';
+import { Avatar, Button, Detail, Glyph, Label, Row, Rows, Sheet, Stack, Text, Title, Waiting, useNarrow, type GlyphName } from '@inflite/ui';
+import { load, me, useRoute, type Me } from '../data.ts';
 import { at, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { isOpen } from '../parts/item.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { faceOf } from '../parts/faces.ts';
-import { connected, lostBy } from '../parts/getting-in.ts';
+import { connected, hurtSaid, lostBy } from '../parts/getting-in.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import Report from '../parts/report.tsx';
 import { Setup } from '../parts/setup.tsx';
@@ -53,14 +53,15 @@ function Part({ name, query }: { name: string; query: Record<string, string> }) 
 
 const LOOKS = { auto: 'Follows your device', light: 'Light', dark: 'Dark' };
 function List() {
-  useBeside('/settings/you'); const who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<number | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who), mail = useMail(!!who && !guest), room = useStorage(!!who), running = useRunning(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest); if (!who) return null;
-  const out = (anyway = false) => void doing.run(async () => { const left = await (await import('../session.ts')).signOut(anyway); if (left) leave(left); }), hurt = live?.filter((c) => c.state === 'signed-out' || c.state === 'failing') ?? [], on = live?.filter(connected) ?? [], ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
-  return <><Title title="Settings" /><Stack gap={2}><Setup on="settings" />
+  // (with more room Settings is in the list of places, and so is the way out of it)
+  useBeside('/settings/you'); const narrow = useNarrow(), who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<number | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who), mail = useMail(!!who && !guest), room = useStorage(!!who), running = useRunning(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest); if (!who) return null;
+  const out = (anyway = false) => void doing.run(async () => { const left = await (await load(() => import('../session.ts'))).signOut(anyway); if (left) leave(left); }), hurt = hurtSaid(live ?? []), on = live?.filter(connected) ?? [], ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
+  return <><Title title="Settings" back={narrow ? { label: 'Back to Day', href: '/' } : undefined} /><Stack gap={2}><Setup on="settings" />
     <Rows><Row lead={<Avatar id={who.account} name={who.name} src={faceOf(who.account)} hue="navy" />} title={who.name} detail={[who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone'} href="/settings/you" on={isOpen('/settings/you')} /></Rows>
     {inApp() && <Rows><To here={here} to="iphone" glyph="gear" title="This iPhone" detail={guest ? 'Notifications' : 'Widgets, sharing, notifications and Health'} /></Rows>}
     <div><Label>Your day</Label><Rows><To here={here} to="look" glyph="sun" title="Look" detail={LOOKS[who.theme]} /><To here={here} to="notifications" glyph="bell" title="Notifications" detail={who.morning ? `Morning summary at ${who.morning}` : 'No morning summary'} /><To here={here} to="rules" glyph="repeat" title="Rules" detail="What InFlite may do by itself" /><To here={here} to="changes" glyph="undo" title="Changes" detail="What’s changed, and undoing it" /></Rows></div>
     <div><Label>With others</Label><Rows>{chats !== null && <To here={here} to="chats" glyph="chat" title="Chats" detail={chats} />}<To here={here} to="spaces" glyph="people" title="Spaces" detail="What you share, and with whom" />{!guest && <To here={here} to="invitations" glyph="plus" title="Invitations" detail="Ask someone to join" />}</Rows></div>
-    <div><Label>From elsewhere</Label><Rows>{moved !== null && <To here={here} to="moved" glyph="archive" title="From the older InFlite" detail={moved} />}{mail !== null && <To here={here} to="mail" glyph="mail" title="Mail" detail={mail} />}{!guest && <To here={here} to="connections" glyph="link" title="Connections" detail={hurt.length ? `${hurt[0]!.name} needs you` : on.length ? on.map((c) => c.name).join(', ') : 'Calendars, mail, rides and health'} />}<To here={here} to="tools" glyph="gear" title="Tools" detail={guest ? 'Assistants' : 'Assistants, tokens and webhooks'} /></Rows></div>
+    <div><Label>From elsewhere</Label><Rows>{moved !== null && <To here={here} to="moved" glyph="archive" title="From the older InFlite" detail={moved} />}{mail !== null && <To here={here} to="mail" glyph="mail" title="Mail" detail={mail} />}{!guest && <To here={here} to="connections" glyph="link" title="Connections" detail={hurt ? hurt : on.length ? on.map((c) => c.name).join(', ') : 'Calendars, mail, rides and health'} />}<To here={here} to="tools" glyph="gear" title="Tools" detail={guest ? 'Assistants' : 'Assistants, tokens and webhooks'} /></Rows></div>
     <div><Label>Getting in</Label><Rows><To here={here} to="access" glyph="key" title="What can get in" detail="Devices, apps and keys" /><To here={here} to="recovery" glyph="lock" title="Ways back in" detail={ways.length ? `You have ${ways.join(' and ')}` : 'None yet, if you lose this device'} /></Rows></div>
     <div><Label>More</Label><Rows>{fitness !== null && <To here={here} to="fitness" glyph="fitness" title="Fitness" detail={fitness} />}{running !== null && <To here={here} to="running" glyph="status" title="How InFlite is running" detail={running} />}{Bin && <Row wrap lead={<Glyph name="bin" />} title="Bin" detail="What you’ve removed, for 30 days" href="/bin" />}{room !== null && <To here={here} to="storage" glyph="file" title="Storage" detail={room} />}<To here={here} to="export" glyph="file" title="Take a copy" /><To here={here} to="shortcuts" glyph="list" title="Keyboard" />{Report && <Row wrap lead={<Glyph name="alert" />} title="Report a problem" onOpen={() => report(true)} />}<Row lead={<Glyph name="bird" />} title="About InFlite" href="/about" /><To here={here} to="delete" glyph="close" title="Delete your account" detail={deleting.detail} /></Rows></div>
     <Button wide disabled={!!doing.busy} onClick={() => out()}>{doing.busy ? 'Signing out' : 'Sign out'}</Button><Trouble of={doing.error} /></Stack>

@@ -111,7 +111,8 @@ async function holding(api: Api, c: Change, i: Money, had: string): Promise<stri
   // (one that's there keeps the name it has there, and would soon put it back here without a word)
   if (was && b && i.title !== c.before!.title && i.title !== was.name && JSON.stringify(b) === JSON.stringify(d)) throw new Refused('cannot', 'The older InFlite keeps its own name for this. You can change it here once your investments have moved.');
   // (what one cost, or what as many as they were looking at did: whichever they changed, or took off)
-  const paid = d.each !== undefined && d.each !== b?.each ? { one: d.each, in: d.quoted ?? d.currency } : d.cost !== undefined && d.cost !== b?.cost && (d.units ?? units) > 0 ? { one: +(d.cost / (d.units ?? units) / minor(d.currency)).toFixed(8), in: d.currency } : null, off = !paid && !!b && (['each', 'cost'] as const).some((k) => b[k] !== undefined && d[k] === undefined);
+  // (and with some again after there were none, what one cost is said again: it was let go of there with the last of them)
+  const paid = d.each !== undefined && d.each !== b?.each ? { one: d.each, in: d.quoted ?? d.currency } : d.cost !== undefined && d.cost !== b?.cost && (d.units ?? units) > 0 ? { one: +(d.cost / (d.units ?? units) / minor(d.currency)).toFixed(8), in: d.currency } : d.each !== undefined && was?.qty === 0 && units > 0 ? { one: d.each, in: d.quoted ?? d.currency } : null, off = !paid && !!b && (['each', 'cost'] as const).some((k) => b[k] !== undefined && d[k] === undefined);
   // (what it cost when they last had some isn't what it costs now, and with none left it's nothing to say)
   let cost = off || (was?.qty ?? 0) > 0 !== units > 0 ? null : was?.cost ?? null;
   if (paid && paid.one !== cost) {

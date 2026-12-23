@@ -54,6 +54,7 @@ export interface QueueDeps {
   tell(m: { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } }): void;
   say(text: string, undo?: () => void): void; signedOut(): void;
   /** a sealed note's words, locked again with the account key in use: for the same id, or for a copy's */ reseal?(sealed: string, from: string, to: string): Promise<string>;
+  /** loads what isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
 }
 const iso = (t: number) => new Date(t).toISOString();
 /** Enough to tell one request from another, without keeping it twice. */
@@ -296,7 +297,7 @@ export function queue(d: QueueDeps) {
       message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' || o.undoes ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : lost ? file ? `You can’t get to that space any more. The file is still in it, but your changes to ${name} couldn’t be saved.` : `You can’t get to that space any more, so what you wrote in ${name} couldn’t be saved there.` : o.why === 'gone' ? `${file ? 'The file ' : ''}${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
   }));
   async function settle(o: Op, how: Parameters<Problem['answer']>[0]) {
-    const { answered } = await clever(); await edit(async (all, write) => {
+    const { answered } = await (d.part ? d.part(() => import('./clash.ts')) : clever()); await edit(async (all, write) => {
       const x = all.find((y) => y.n === o.n); if (!x) return; const { keep, go, done, copy } = answered(x, all, how); let made: Op | undefined;
       // (sealed words are locked again before anything's written down: with the key that's in use now, and for a copy, as the copy's)
       const locked = async (data: Record<string, unknown> | undefined, id: string) => typeof data?.sealed === 'string' && d.reseal ? { ...data, sealed: await d.reseal(data.sealed, o.id, id) } : data;
@@ -327,7 +328,7 @@ export function queue(d: QueueDeps) {
   }
 
   return {
-    ops, changes, waiting, ready: () => { clever().catch(() => {}); }, unwritten, writing, problems, show, flush, make, change, remove, undoEntry,
+    ops, changes, waiting, ready: () => { (d.part ? d.part.later(() => import('./clash.ts')) : clever()).catch(() => {}); }, unwritten, writing, problems, show, flush, make, change, remove, undoEntry,
     /** another tab sent it, or heard */
     heard(m: { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } }) { finished(m.n, m.done, m.merged, m.error && new CallFailed(m.error.code as CallFailed['code'], m.error.message)); },
     /** forgets what's in memory; what's kept is the store's to delete */

@@ -2,7 +2,7 @@
 import { Refused } from '@inflite/contract';
 import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
-import type { C } from './env.ts';
+import type { C, Env } from './env.ts';
 import { chatPub, handleOf, oldKeys, ownWay } from './gen1.ts';
 import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';

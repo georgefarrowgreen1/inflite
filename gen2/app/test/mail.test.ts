@@ -1,7 +1,7 @@
 // What Mail works out for itself, without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, KEYS_TOO, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, check, claimable, doings, doneSaid, formatted, isAddress, itemOf, keyOf, laters, listingOf, manyIn, nameOf, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, suggested, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, suggested, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
 import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@me.inflite.ai' };
@@ -50,10 +50,10 @@ test('a list while changes are on their way, and what comes next', () => {
   assert.equal(see('inbox', { box: 'archive' }), 'bc'); assert.equal(see('inbox', { later: '2026-12-22T08:00:00Z' }), 'bc'); assert.equal(see('later', { later: null }, 'c'), 'ab'); assert.equal(see('archive', { box: 'archive' }), 'abc'); assert.equal(settled(rows, 'inbox', [{ thread: 'a', body: { unread: false } }], now)[0]!.unread, false); assert.equal(settled(rows, 'inbox', [], now), rows);
   assert.equal(nextAfter(['a', 'b', 'c'], ['a'], 'a'), 'b'); assert.equal(nextAfter(['a', 'b', 'c'], ['c'], 'c'), 'b'); assert.equal(nextAfter(['a', 'b', 'c'], ['b', 'c'], 'b'), 'a'); assert.equal(nextAfter(['a'], ['a'], 'a'), null); assert.equal(nextAfter(['a'], [], 'z'), null);
   assert.deepEqual(backTo({ unread: true, box: 'inbox', later: '2026-12-20T08:00:00Z' }, { box: 'bin' }, now), { box: 'inbox', later: null }, 'a time that’s gone by is let go'); assert.deepEqual(backTo({ unread: true, box: 'inbox', later: null }, { unread: false }, now), { unread: true });
-  assert.equal(doneSaid({ box: 'archive' }, 1), 'Archived'); assert.equal(doneSaid({ box: 'bin' }, 3), '3 binned'); assert.equal(doneSaid({ later: 'x' }, 1, 'tomorrow at 08:00'), 'Put off until tomorrow at 08:00');
+  assert.equal(doneSaid({ box: 'archive' }, 1), 'Archived'); assert.equal(doneSaid({ box: 'bin' }, 1), 'The message is in the Bin for 30 days.'); assert.equal(doneSaid({ box: 'bin' }, 3), '3 messages are in the Bin for 30 days.'); assert.deepEqual([doneSaid({ box: 'back' }, 1), doneSaid({ box: 'back' }, 3)], ['Put back', '3 put back']); assert.equal(doneSaid({ later: 'x' }, 1, 'tomorrow at 08:00'), 'Put off until tomorrow at 08:00');
 });
 test('what can be done depends on where it is, and the keys leave the browser’s alone', () => {
-  assert.deepEqual([changesOf('inbox', 'later'), changesOf('inbox', 'bin'), changesOf('later', 'inbox', 'x'), changesOf('read', 'inbox'), changesOf('bin', 'later')], [{ later: null }, { box: 'inbox' }, { later: 'x' }, { unread: false }, { box: 'bin' }]);
+  assert.deepEqual([changesOf('inbox', 'later'), changesOf('inbox', 'bin'), changesOf('later', 'inbox', 'x'), changesOf('read', 'inbox'), changesOf('bin', 'later')], [{ later: null }, { box: 'back' }, { later: 'x' }, { unread: false }, { box: 'bin' }]);
   assert.deepEqual(doings(row(), 'inbox'), ['archive', 'later', 'bin', 'read', 'spam']); assert.deepEqual(doings(row(), 'later').slice(0, 2), ['inbox', 'archive']); assert.deepEqual(doings(row(), 'spam'), ['inbox', 'bin']); assert.deepEqual(doings(row(), 'bin'), ['inbox']); assert.deepEqual(doings(row(), 'drafts'), ['bin']);
   const k = (key: string, o = {}) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false, ...o }); assert.deepEqual([k('e'), k('J'), k('#'), k('Delete'), k('r', { metaKey: true }), k('q'), k('Enter')], ['archive', 'next', 'bin', 'bin', null, null, null]);
 });
@@ -99,6 +99,20 @@ test('a draft keeps when to be told, and that it’s unsigned', () => {
   const d = { ...blank('drf_1'), to: [maya], text: 'Hello' }, fri = '2026-12-25T09:00:00Z'; assert.equal('chase' in bodyOf(d) || 'sign' in bodyOf(d), false);
   const b = bodyOf({ ...d, chase: fri, sign: false }); assert.equal(b.chase, fri); assert.equal(b.sign, false); const back = reopened(letter({ state: 'draft', chase: fri, sign: false })); assert.equal(back.chase, fri); assert.equal(back.sign, false); assert.equal('sign' in reopened(letter()), false);
 });
-test('the keys for flags and for all of them are known, but aren’t listed until the list does them', () => {
-  const k = (key: string) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false }); assert.equal(k('s'), 'flag'); assert.equal(k('i'), 'readall'); assert.ok(!KEYS.some(([, w]) => w === 'flag' || w === 'readall')); assert.equal(new Set([...KEYS, ...KEYS_TOO].map(([x]) => x)).size, KEYS.length + KEYS_TOO.length);
+test('every key does one thing, and the sheet of them has them all', () => {
+  const k = (key: string) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false }); assert.deepEqual([k('s'), k('i'), k('S')], ['flag', 'readall', 'flag']); assert.equal(new Set(KEYS.map(([x]) => x)).size, KEYS.length); for (const [key, what] of KEYS) assert.equal(k(key), what);
+});
+test('part of a list: what each shows, and only what makes sense in a box is offered', () => {
+  const all = [row(), row({ id: 'b', unread: false, flag: true }), row({ id: 'c', unread: false, files: 2 })], ids = (show: Parameters<typeof isShown>[1]) => all.filter((r) => isShown(r, show)).map((r) => r.id).join('');
+  assert.deepEqual([ids(null), ids('unread'), ids('flagged'), ids('files')], ['abc', 'a', 'b', 'c']); assert.deepEqual([showsIn('drafts'), showsIn('sent'), showsIn('inbox').length], [[], ['flagged', 'files'], 3]);
+  for (const [q, is] of [['from:ada', true], ['proofs Has:file', true], ['is: late', false], ['zara', false], ['re: from: us', false], ['aftermath:x', false]] as const) assert.equal(narrowed(q), is, q);
+});
+test('when to say nobody’s answered: a morning, said as anyone would', () => {
+  const now = at('2026-12-21T12:00:00Z'), zone = 'Europe/London', all = chases(now, zone); assert.deepEqual(all.map((x) => x.at), ['2026-12-22T08:00:00.000Z', '2026-12-24T08:00:00.000Z', '2026-12-28T08:00:00.000Z']);
+  assert.deepEqual([...all.map((x) => x.at), '2026-12-21T18:00:00Z', '2027-01-04T18:30:00Z'].map((x) => toldSaid(x, now, zone)), ['tomorrow', 'on Thursday', 'on 28 December', 'today at 18:00', 'on 4 January at 18:30']);
+});
+test('how much is unread in each, while some of it is being read', () => {
+  const now = at('2026-12-21T12:00:00Z'), until = '2026-12-21T10:00:00.000Z', all = [row(), row({ id: 'b', news: true }), row({ id: 'c', at: '2026-12-21T10:00:01Z' })], left = (moving: Parameters<typeof unreadLeft>[2]) => { const n = unreadLeft({ people: 34, updates: 9 }, all, moving, now); return [n.people, n.updates]; };
+  assert.deepEqual(left([]), [34, 9]); assert.deepEqual(left([{ thread: 'a', body: { unread: false } }]), [33, 9]); assert.deepEqual(left([{ thread: 'b', body: { box: 'archive' } }]), [34, 8]); assert.deepEqual(left([{ body: { unread: false, until, sort: 'people' } }]), [1, 9], 'what’s come since is still new'); assert.deepEqual(left([{ body: { unread: false, until } }]), [1, 0]);
+  assert.deepEqual(left([{ body: { unread: false, until, mailbox: 'ada@me.example' } }]), [34, 9], 'one address’s aren’t all of them');
 });

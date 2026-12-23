@@ -77,7 +77,8 @@ export class Keeper {
       if (!g) {
         const place: Place = { who: me, why, first: !had }, done = this.#send(a, place, had).finally(() => { if (d.going.get(a.key)?.place === place) d.going.delete(a.key); }); g = { place, done }; d.going.set(a.key, g); this.#c.later(done.catch(() => {}));
       } else if (why === 'held' && g.place.why === 'looking') { g.place.why = 'held'; g.place.who = me; d.lines.get(a.source)?.next(); }
-      const its = g;
+      // (whoever only waits goes on being there until it's settled, as whoever sent it does)
+      const its = g; if (!mine) this.#c.later(its.done.catch(() => {}));
       try { return await orLater(its.done as Promise<{ value: T; at: number } | null>, LOST, () => { if (d.going.get(a.key) === its) d.going.delete(a.key); throw down(); }); }
       // (somebody else's allowance has run out, not this one's)
       catch (e) { if (mine || !slow(e)) throw e; }

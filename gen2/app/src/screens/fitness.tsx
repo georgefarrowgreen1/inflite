@@ -2,20 +2,20 @@
 // older InFlite they have the pages they had before, in ./fitness/older/; once it's here, no address opens those.
 import { useRef } from 'preact/hooks';
 import type { VNode } from 'preact';
-import type { ScreenProps } from '../router.ts';
+import { load } from '../data.ts'; import type { ScreenProps } from '../router.ts';
 import { newAt, olderAt } from '../parts/home.ts'; import { Opening, Sent, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed } from '../parts/state.tsx';
 import { useFitnessHome } from './fitness/reads.ts'; import NotFound from './not-found.tsx';
 
-const OLDER: Fetch = () => import('./fitness/older/fitness.tsx'), FRONT: Fetch = () => import('./fitness/overview.tsx');
+const OLDER: Fetch = () => load.quietly(() => import('./fitness/older/fitness.tsx')), FRONT: Fetch = () => load.quietly(() => import('./fitness/overview.tsx'));
 /** By what the address says it `is` (router.ts). */
 const ROOMS: Record<string, Fetch> = {
-  plan: () => import('./fitness/plan.tsx'), 'make-plan': () => import('./fitness/make-plan.tsx'), session: () => import('./fitness/session.tsx'), activities: () => import('./fitness/activities.tsx'), activity: () => import('./fitness/activity.tsx'), review: () => import('./fitness/review.tsx'),
-  progress: () => import('./fitness/progress.tsx'), year: () => import('./fitness/year.tsx'), races: () => import('./fitness/races.tsx'), race: () => import('./fitness/race.tsx'), numbers: () => import('./fitness/numbers.tsx'), sources: () => import('./fitness/sources.tsx'), 'write-workout': () => import('./fitness/write-workout.tsx'),
-}, workouts: Fetch = () => import('./fitness/workouts.tsx'), gear: Fetch = () => import('./fitness/gear.tsx'), friends: Fetch = () => import('./fitness/friends.tsx');
+  plan: () => load.quietly(() => import('./fitness/plan.tsx')), 'make-plan': () => load.quietly(() => import('./fitness/make-plan.tsx')), session: () => load.quietly(() => import('./fitness/session.tsx')), activities: () => load.quietly(() => import('./fitness/activities.tsx')), activity: () => load.quietly(() => import('./fitness/activity.tsx')), review: () => load.quietly(() => import('./fitness/review.tsx')),
+  progress: () => load.quietly(() => import('./fitness/progress.tsx')), year: () => load.quietly(() => import('./fitness/year.tsx')), races: () => load.quietly(() => import('./fitness/races.tsx')), race: () => load.quietly(() => import('./fitness/race.tsx')), numbers: () => load.quietly(() => import('./fitness/numbers.tsx')), sources: () => load.quietly(() => import('./fitness/sources.tsx')), 'write-workout': () => load.quietly(() => import('./fitness/write-workout.tsx')),
+}, workouts: Fetch = () => load.quietly(() => import('./fitness/workouts.tsx')), gear: Fetch = () => load.quietly(() => import('./fitness/gear.tsx')), friends: Fetch = () => load.quietly(() => import('./fitness/friends.tsx'));
 Object.assign(ROOMS, { workouts, workout: workouts, gear, 'one-gear': gear, friends, space: friends });
-const PARTS: Record<string, Fetch> = { power: () => import('./fitness/power.tsx'), training: () => import('./fitness/training.tsx'), engine: () => import('./fitness/engine.tsx') };
+const PARTS: Record<string, Fetch> = { power: () => load.quietly(() => import('./fitness/power.tsx')), training: () => load.quietly(() => import('./fitness/training.tsx')), engine: () => load.quietly(() => import('./fitness/engine.tsx')) };
 /** Routes were never in the older Fitness alone, so they're the same for everyone. */
-const ROUTES: Record<string, Fetch> = { routes: () => import('./fitness/routes/list.tsx'), 'route-new': () => import('./fitness/routes/plan.tsx'), route: () => import('./fitness/routes/route.tsx') };
+const ROUTES: Record<string, Fetch> = { routes: () => load.quietly(() => import('./fitness/routes/list.tsx')), 'route-new': () => load.quietly(() => import('./fitness/routes/plan.tsx')), route: () => load.quietly(() => import('./fitness/routes/route.tsx')) };
 const roomOf = ({ is, part }: Record<string, string>): Fetch | null => { const from = is === 'part' ? PARTS : ROOMS, name = (is === 'part' ? part : is) ?? ''; return Object.hasOwn(from, name) ? from[name]! : null; };
 
 export default function Fitness(p: ScreenProps) {

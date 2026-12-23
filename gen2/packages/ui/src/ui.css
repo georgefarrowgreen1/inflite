@@ -193,10 +193,10 @@ ul, ol { list-style: none; }
 .i-li-end:not(:has(button, input, a)) { pointer-events: none; }
 /* (its menu, once open, is over the rows under it, and not under their buttons) */
 :is(.i-li-end, .i-checks-end, .i-acts > *):has(.i-pop) { z-index: 30; }
-/* (what comes with the pointer lies over the end of the words, so that nothing moves. A finger, and a narrower screen, have the row's menu) */
+/* (what comes with the pointer lies over the row's end, in one place whatever that says, so that nothing moves: what's under it is hidden, as RowEnd's time is. A finger, and a narrower screen, have the row's menu) */
 .i-later { display: none; }
 @media (hover: hover) and (min-width: 1080px) {
-  .i-later { position: absolute; inset-inline-end: 100%; top: 50%; translate: 0 -50%; display: flex; gap: var(--s1); padding-inline: var(--s3) var(--s2); background: var(--row); opacity: 0; pointer-events: none; transition: opacity var(--quick); }
+  .i-later { position: absolute; inset-inline-end: 0; top: 50%; translate: 0 -50%; display: flex; gap: var(--s1); padding-inline-start: var(--s3); background: var(--row); opacity: 0; pointer-events: none; transition: opacity var(--quick); }
   .i-li:is(:hover, :focus-within) .i-later { opacity: 1; pointer-events: auto; }
 }
 .i-unread { min-width: 1.25rem; min-height: 1.25rem; border-radius: 1rem; padding: 0 6px; background: var(--ink); color: var(--ground); font-weight: var(--bold); display: grid; place-items: center; font-size: var(--t1); }
@@ -218,8 +218,8 @@ ul, ol { list-style: none; }
 :is(.i-pane .i-ls, .i-pane .i-card, .i-li[data-on]) .i-tile { background: var(--surface); }
 
 /* weather strip */
-.i-wx { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: var(--s1); background: var(--surface); border-radius: var(--r-card); padding: 10px var(--s3); text-align: center; font-size: var(--t1); color: var(--mut); width: 100%; overflow-x: auto; scrollbar-width: none; }
-.i-wx b { display: block; color: var(--ink); font-size: var(--t3); font-weight: var(--bold); }
+.i-wx { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max(44px, 2.6rem), 1fr); gap: var(--s1); background: var(--surface); border-radius: var(--r-card); padding: 10px var(--s3); text-align: center; font-size: var(--t1); color: var(--mut); width: 100%; overflow-x: auto; scrollbar-width: none; }
+.i-wx b { display: block; white-space: nowrap; color: var(--ink); font-size: var(--t3); font-weight: var(--bold); }
 .i-wx i { display: block; height: 4px; border-radius: 9px; background: var(--dry); margin-top: 6px; }
 .i-wx [data-rain] i { background: var(--rain); }
 

@@ -9,6 +9,7 @@
 // undefined: only the newest answer is ever drawn. ./bring.ts is the list of files someone's adding.
 import type { FitActivity } from '@inflite/contract';
 import { CallFailed, failed } from '@inflite/client';
+import { load } from '../../load.ts';
 import type { TraceStore } from './kept.ts';
 import type { Asked, Beside, Found, Jobs, Port, Taken, Told, Traces } from './work.ts';
 export type { Beside, Did, Found, Taken, Traces } from './work.ts';
@@ -97,7 +98,7 @@ export function reader(d: ReadDeps) {
 /* ---- this page's ---- */
 declare const INFLITE_FIT_WORK: string; type Reader = ReturnType<typeof reader>; let mine: Promise<Reader> | null = null;
 const page = (): Promise<Reader> => mine ??= (async () => {
-  const [{ call, me }, { openRides }, { browserTraces }] = await Promise.all([import('../../data.ts'), import('../ride/db.ts'), import('./kept.ts')]);
+  const [{ call, me }, { openRides }, { browserTraces }] = await Promise.all([load.quietly(() => import('../../data.ts')), load.quietly(() => import('../ride/db.ts')), load.quietly(() => import('./kept.ts'))]);
   return reader({
     make: () => new Worker(INFLITE_FIT_WORK, { type: 'module' }) as Worker_, later: (go, ms) => { const t = setTimeout(go, ms); return () => clearTimeout(t); }, account: () => me.peek()?.account ?? null, kept: browserTraces(),
     fetch: async (id, signal) => (await call('fitness.streams', { params: { id }, signal })).arrayBuffer().catch((e: unknown) => { throw signal.aborted ? e : new CallFailed('offline'); }),

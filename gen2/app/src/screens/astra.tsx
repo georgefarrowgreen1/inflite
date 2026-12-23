@@ -1,11 +1,11 @@
 // Astra's door. Its screens are in ./astra/. While someone's Astra is still in the older InFlite they ride in that one, in its
 // frame, and any other address of the new one leads there.
-import type { ScreenProps } from '../router.ts';
+import { load } from '../data.ts'; import type { ScreenProps } from '../router.ts';
 import { Opening, Sent, useHome, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed } from '../parts/state.tsx'; import NotFound from './not-found.tsx';
 
-const OLDER: Fetch = () => import('./fitness/older/fitness.tsx'), FRONT: Fetch = () => import('./astra/home.tsx'), ride: Fetch = () => import('./astra/ride.tsx');
+const OLDER: Fetch = () => load.quietly(() => import('./fitness/older/fitness.tsx')), FRONT: Fetch = () => load.quietly(() => import('./astra/home.tsx')), ride: Fetch = () => load.quietly(() => import('./astra/ride.tsx'));
 /** By what the address says it `is` (router.ts). */
-const ROOMS: Record<string, Fetch> = { ride, garage: ride, events: () => import('./astra/events.tsx'), event: () => import('./astra/event.tsx'), times: () => import('./astra/times.tsx'), phone: () => import('./astra/phone.tsx'), mac: () => import('./astra/mac.tsx') };
+const ROOMS: Record<string, Fetch> = { ride, garage: ride, events: () => load.quietly(() => import('./astra/events.tsx')), event: () => load.quietly(() => import('./astra/event.tsx')), times: () => load.quietly(() => import('./astra/times.tsx')), phone: () => load.quietly(() => import('./astra/phone.tsx')), mac: () => load.quietly(() => import('./astra/mac.tsx')) };
 
 export default function Astra(p: ScreenProps) {
   const { is } = p.params, home = useHome('astra.home'), front = useRoom(home.is === 'here' ? FRONT : null);

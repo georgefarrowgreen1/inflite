@@ -9,11 +9,12 @@ import { Me } from '../parts/me.tsx';
 import { AddSheet, type AddKind } from '../parts/add.tsx';
 import { FolderNew, FolderSheet, undoAll } from '../parts/folders.tsx';
 import { isOpen } from '../parts/item.tsx';
-import { detailOf, glyphOf, hrefOf, kindOf, kindName } from '../parts/kinds.ts';
+import { detailOf, glyphOf, hrefOf, kindName } from '../parts/kinds.ts';
 import { useUnlock } from '../parts/locked.tsx';
 import { gistOf, type Doc, type Words } from '../parts/note.ts';
 import { useNow } from '../parts/now.ts';
 import { Uploads } from '../parts/pick.tsx';
+import { removedSaid } from '../parts/removed.ts';
 import { key, useOpened } from '../parts/sealed.ts';
 import { Failed, Gone, More, Older } from '../parts/state.tsx';
 import { putUp, uploads } from '../parts/uploads.ts';
@@ -27,7 +28,7 @@ type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
 const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything you keep'], ['note', 'Notes', 'Yours, and shared'], ['list', 'Lists', 'Things to tick off'], ['file', 'Files', 'And their folders'], ['trip', 'Trips', 'Days away'], ['route', 'Routes', 'To ride, run and walk']];
 const NONE: Record<Section, [string, string]> = {
   all: ['Nothing’s kept here yet', 'Notes, lists, files and trips live here. Add one, or drop a file anywhere on this page.'], note: ['No notes yet', 'Write one, and it’s sealed so that only your devices can open it, unless you share it.'], list: ['No lists yet', 'Make one for the shopping or the packing. Share it, and everyone ticks the same one.'],
-  file: ['No files yet', 'Add some with the button, or drop them anywhere on this page. A file can be up to 5 GB.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
+  file: ['No files yet', 'Add some with the button, or drop them anywhere on this page.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
 };
 export default function Library(p: ScreenProps) { return p.params.search ? <Search {...p} /> : p.params.folder ? <Folder key={p.params.folder} id={p.params.folder} {...p} /> : <Home {...p} />; }
 
@@ -61,7 +62,7 @@ function Page({ query, folder, title, label, filter = [], none, adds, children, 
   const took = (all: File[]) => { if (guest) { say('Adding files is for members of this InFlite.'); return; } if (folder) void putUp(all, { space: folder.space, folder: folder.id }); else { setFiles(all); add('files'); } };
   const act = async (go: (all: Item[]) => void) => { const all = await items.all((i) => chosen!.has(i.id)); go(all); }, done = () => { choose(null); does(''); };
   const remove = () => void act((all) => { const full = all.filter((i) => i.type === 'document' && i.data.kind === 'folder'); if (full.length) { say(`Open ${full.length === 1 ? `“${full[0]!.title}”` : 'the folders'} to remove ${full.length === 1 ? 'it' : 'them'}, so nothing inside goes with ${full.length === 1 ? 'it' : 'them'}.`); return; }
-    const gone: Change[] = []; let bad = ''; for (const i of all) try { gone.push(items.remove(i.id)); } catch (e) { bad = failed(e).message; } say(bad || (gone.length === 1 ? 'One thing is removed' : `${count(gone.length, 'thing')} are removed`), gone.length ? undoAll(gone) : undefined); done(); });
+    const gone: Change[] = []; let bad = ''; for (const i of all) try { gone.push(items.remove(i.id)); } catch (e) { bad = failed(e).message; } say(bad || removedSaid(gone.length === 1 ? 'One thing' : count(gone.length, 'thing'), gone.length), gone.length ? undoAll(gone) : undefined); done(); });
   const choosing = chosen && { chosen, toggle: (id: string, on: boolean) => { const next = new Set(chosen); if (on) next.add(id); else next.delete(id); choose(next); } }, options: MenuItem[] = [...filter, { label: 'Choose several', glyph: 'check', onPick: () => choose(new Set()) }];
   const begin = adds === 'file' ? guest ? null : 'files' : adds === 'trip' ? 'trip' : adds === 'list' ? 'list' : 'note';
   const empty = <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Button href="/settings/connections">Connections</Button> : undefined}>{none[1]}</Empty>;
@@ -97,7 +98,7 @@ function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choo
   // (brings it into reach, for what's done to several at once)
   if (choosing) items.now(x.id);
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
-  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
+  return <Shelf name={name} glyph={glyphOf(x)} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
 }
 function fits(i: Item, q: Asked): boolean {
   if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;

@@ -22,10 +22,10 @@ test('a sale that a change has left short is the one named, where there’s one 
   assert.equal(short(two.filter((t) => t.id !== 'c'), two)!.sale.id, 'd');
 });
 test('how many there were on a day, as today’s shares', () => {
-  const d = held({ trades: [T('start', '2026-01-10', 12), { id: 'split-2026-06-03', on: '2026-06-03', times: 10 }, T('b', '2026-07-01', -20)] }), splits = [{ on: '2026-06-03', times: 10 }];
-  assert.deepEqual(['2026-01-09', '2026-01-10', '2026-06-02', '2026-06-03', '2026-06-30', '2026-07-01'].map((on) => unitsOn(d, on, splits)), [0, 120, 120, 120, 120, 100]);
-  assert.equal(unitsOn(d, '2026-02-01', [...splits, { on: '2025-01-01', times: 3 }]), 120, 'one from before it was bought changes nothing');
-  assert.equal(unitsOn(held({ units: 12, since: '2026-01-10' }), '2026-01-09', splits), 0); assert.equal(unitsOn(held({ units: 12, since: '2026-01-10' }), '2026-01-10', []), 12); assert.equal(unitsOn(held({ units: 12 }), '2026-01-10', []), null, 'no day to count from');
+  const d = held({ trades: [T('start', '2026-01-10', 12), { id: 'split-2026-06-03', on: '2026-06-03', times: 10 }, T('b', '2026-07-01', -20)] });
+  assert.deepEqual(['2026-01-09', '2026-01-10', '2026-06-02', '2026-06-03', '2026-06-30', '2026-07-01'].map((on) => unitsOn(d, on)), [0, 120, 120, 120, 120, 100]);
+  assert.equal(unitsOn(held({ trades: [{ id: 'split-2025-01-01', on: '2025-01-01', times: 3 }, ...d.trades!] }), '2026-02-01'), 120, 'one from before it was bought changes nothing');
+  assert.equal(unitsOn(held({ units: 12, since: '2026-01-10' }), '2026-01-09'), 0); assert.equal(unitsOn(held({ units: 12, since: '2026-01-10' }), '2026-01-10'), 12); assert.equal(unitsOn(held({ units: 12 }), '2026-01-10'), null, 'no day to count from');
 });
 test('how many and what they cost come from the buys and sales, whatever’s sent beside them', () => {
   const t = tidied(held({ units: 999, each: 1, trades: [T('b', '2026-03-10', -4, 8), T('a', '2026-01-10', 10, 5)] })); assert.deepEqual([t.units, t.each, ids(t.trades)], [6, 5, ['a', 'b']], 'and they’re kept in order');

@@ -3,11 +3,13 @@
 import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
+import { unmade } from './views/versions.ts';
 import { byOf, canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
@@ -29,7 +31,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!row) return 'It isn’t here any more.';
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
-  if (e.did === 'removed') return row.deleted !== null ? null : 'It’s been put back already.';
+  // (removed again after more was done to it: what was there the first time would lose that)
+  if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
@@ -69,15 +72,18 @@ async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; le
   // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
   const { bills: paid = [], balance, pays } = JSON.parse(e.after!) as Together; if (pays?.length) await letGo(c, pays); const left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
   let bills = 0; for (const b of paid) bills += await put(b); const held = balance ? await put(balance) : 0; if (held) await further(c, balance!.id); const back = [...(held ? ['the balance'] : []), ...(bills ? [count(bills, 'bill')] : [])];
-  const names = left.map((t) => `“${t}”`), say = `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
+  const names = left.map((t) => `“${t}”`), was = `${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}`, say = `${r.count || !back.length ? `Took back ${r.count ? count(r.count, 'payment') : 'what was'} read from a statement${back.length ? `, and put ${was}` : ''}` : `Put ${was} before a statement was read`}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
   await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, say, 'you', c.actor.name), undoes: e.id }])]);
   c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
 }
 /** Takes every mark of one yes off again: the payments stay, and are down for nothing. */
 async function takeOff(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, edits = await canEdit(db, c.actor, e.space), reason = stopped(e, undefined, () => edits, +c.now, c.actor.account); if (!mayWrite(c.actor, 'money')) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); if (reason) throw new Refused('cannot', reason);
-  const { count: n, left } = await letGo(c, (JSON.parse(e.after!) as Together).pays ?? []), say = `Took ${count(n, 'earlier payment')} off a bill again${left.length ? `. ${listOf(left.map((t) => `“${t}”`))} ${left.length === 1 ? 'has been put down for something else since, so it stays as it is' : 'have been put down for something else since, so they stay as they are'}` : ''}`;
-  await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, e.space, say, byOf(c.actor), c.actor.name), item: e.item, undoes: e.id }])]);
+  const done = db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), { count: n, left } = await letGo(c, (JSON.parse(e.after!) as Together).pays ?? []);
+  // (they've gone, or been let go of, some other way: nothing's said to have been done)
+  if (!n && !left.length) { await done.run(); throw new Refused('already_done', 'Those payments aren’t down for that bill any more.'); }
+  const say = `Took ${count(n, 'earlier payment')} off a bill again${left.length ? `. ${listOf(left.map((t) => `“${t}”`))} ${left.length === 1 ? 'has been put down for something else since, so it stays as it is' : 'have been put down for something else since, so they stay as they are'}` : ''}`;
+  await db.batch([done, ...journalled(db, [{ ...said(c, e.space, say, byOf(c.actor), c.actor.name), item: e.item, undoes: e.id }])]);
   const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
 }
 /** Undoes one entry. Throws `cannot`, with the reason, if it can't be done. */
@@ -92,9 +98,9 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
   // (whoever has it now keeps it: whose it is may have passed on since)
   let done;
-  if (e.did === 'made') done = await erase(c, now, why, e.id);
+  if (e.did === 'made') done = await unmade(c, now, why, e.id);
   else if (e.did === 'removed') done = await putBack(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
-  else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
+  else if (before!.deleted !== null) done = await (isFolder(now) ? removeAll : erase)(c, now, why, e.id);
   else done = await write(c, now, { ...before!, owner: now.owner, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
   await db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now).run();
   const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now);

@@ -1715,7 +1715,7 @@
    },
    "delete": {
     "operationId": "me.delete",
-    "summary": "Delete your account and everything in it, at once",
+    "summary": "Delete your account and everything in it, in fourteen days. Until then it can be kept",
     "tags": [
      "me"
     ],
@@ -8012,6 +8012,75 @@
       ]
      }
     ]
+   }
+  },
+  "/v2/versions/empty": {
+   "post": {
+    "operationId": "versions.empty",
+    "summary": "Remove for good what your files were before, up to a time: all of them, or one file’s",
+    "tags": [
+     "versions"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "before": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "item": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         }
+        },
+        "required": [
+         "before"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "count": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "count"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
    }
   },
   "/v2/bin": {
@@ -36339,6 +36408,10 @@
              "title": {
               "type": "string"
              },
+             "own": {
+              "default": true,
+              "type": "boolean"
+             },
              "on": {
               "type": "string",
               "format": "date",
@@ -36371,6 +36444,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "on",
              "each",
              "units",
@@ -36390,6 +36464,10 @@
              },
              "title": {
               "type": "string"
+             },
+             "own": {
+              "default": true,
+              "type": "boolean"
              },
              "on": {
               "type": "string",
@@ -36427,6 +36505,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "on",
              "each",
              "units",
@@ -36447,6 +36526,10 @@
              },
              "title": {
               "type": "string"
+             },
+             "own": {
+              "default": true,
+              "type": "boolean"
              },
              "year": {
               "type": "integer",
@@ -36528,6 +36611,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "year",
              "yield",
              "onCost",
@@ -37380,6 +37464,31 @@
       }
      },
      {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "updates"
+       ]
+      }
+     },
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "unread",
+        "flagged",
+        "files"
+       ]
+      }
+     },
+     {
       "name": "cursor",
       "in": "query",
       "required": false,
@@ -37421,6 +37530,11 @@
            ]
           },
           "unread": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "count": {
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
@@ -37740,7 +37854,8 @@
            "inbox",
            "archive",
            "spam",
-           "bin"
+           "bin",
+           "back"
           ]
          },
          "later": {
@@ -37828,6 +37943,9 @@
             "box",
             "later"
            ]
+          },
+          "box": {
+           "type": "string"
           }
          },
          "required": [
@@ -38052,11 +38170,19 @@
           },
           "more": {
            "type": "boolean"
+          },
+          "missing": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Missing"
+           }
           }
          },
          "required": [
           "count",
-          "more"
+          "more",
+          "missing"
          ]
         }
        }
@@ -38298,84 +38424,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "object",
-        "properties": {
-         "id": {
-          "type": "string",
-          "maxLength": 80
-         },
-         "from": {
-          "type": "string",
-          "maxLength": 320
-         },
-         "to": {
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "cc": {
-          "default": [],
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "bcc": {
-          "default": [],
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "subject": {
-          "type": "string",
-          "maxLength": 500
-         },
-         "text": {
-          "type": "string",
-          "maxLength": 400000
-         },
-         "html": {
-          "type": "string",
-          "maxLength": 800000
-         },
-         "reply": {
-          "type": "string",
-          "maxLength": 200
-         },
-         "quote": {
-          "type": "string",
-          "enum": [
-           "none",
-           "reply",
-           "forward"
-          ]
-         },
-         "files": {
-          "default": [],
-          "maxItems": 20,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
-          }
-         }
-        },
-        "required": [
-         "to",
-         "subject",
-         "text"
-        ]
+        "$ref": "#/components/schemas/ComposeSent"
        }
       }
      }
@@ -38577,6 +38626,14 @@
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
+         },
+         "chase": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "sign": {
+          "type": "boolean"
          }
         }
        }
@@ -38622,7 +38679,7 @@
    },
    "delete": {
     "operationId": "mail.draft.remove",
-    "summary": "Bin a draft",
+    "summary": "Delete a draft",
     "tags": [
      "mail"
     ],
@@ -40967,7 +41024,7 @@
    },
    "delete": {
     "operationId": "push.off",
-    "summary": "Stop notifying this device",
+    "summary": "Stop notifying a device",
     "tags": [
      "push"
     ],
@@ -41086,6 +41143,9 @@
            "items": {
             "type": "object",
             "properties": {
+             "id": {
+              "type": "string"
+             },
              "at": {
               "type": "string",
               "format": "date-time",
@@ -41110,6 +41170,7 @@
              }
             },
             "required": [
+             "id",
              "at",
              "title",
              "url",
@@ -41261,6 +41322,30 @@
       "$ref": "#/components/parameters/Once"
      }
     ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ids": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "maxLength": 40
+          }
+         }
+        },
+        "required": [
+         "ids"
+        ]
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Done",
@@ -53211,6 +53296,16 @@
       "format": "date-time",
       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
      },
+     "was": {
+      "type": "string",
+      "enum": [
+       "inbox",
+       "later",
+       "archive",
+       "sent",
+       "spam"
+      ]
+     },
      "flag": {
       "type": "boolean"
      },
@@ -53464,6 +53559,94 @@
      "images",
      "files",
      "state"
+    ]
+   },
+   "ComposeSent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "from": {
+      "type": "string",
+      "maxLength": 320
+     },
+     "to": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "cc": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "bcc": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 400000
+     },
+     "html": {
+      "type": "string",
+      "maxLength": 800000
+     },
+     "reply": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "quote": {
+      "type": "string",
+      "enum": [
+       "none",
+       "reply",
+       "forward"
+      ]
+     },
+     "files": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     "chase": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "sign": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "text"
     ]
    },
    "Connection": {

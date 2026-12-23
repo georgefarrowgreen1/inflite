@@ -9,7 +9,7 @@ import { DAY, MB, MIN, domainOf, lower, type Env, type Who } from './env.ts';
 export interface Kept { name: string; mime: string; bytes: Uint8Array; cid: string | null; method: string | null }
 export interface Letter {
   from: Who; to: Who[]; cc: Who[]; replyTo: string | null; subject: string; messageId: string; /** its own, not one made here */ ownId: boolean; reply: string | null; refs: string[];
-  at: number; text: string; html: string; preview: string; files: Kept[]; bulk: boolean; fromName: string; proof: Proof;
+  at: number; text: string; html: string; preview: string; files: Kept[]; bulk: boolean; /** nobody wrote it: an out-of-office, say, which isn't an answer */ auto: boolean; fromName: string; proof: Proof;
 }
 /** Whether the address it says it's from is where it came from, as the server that took it in found. `junk`: it wasn't, and the owner of that address asks for such mail to be turned away. */
 export interface Proof { from: 'proved' | 'unknown' | 'false'; junk: boolean }
@@ -44,7 +44,7 @@ const ADDRESS = /^[^\s@<>"'(),:;[\]\\]+@[^\s@<>"'(),:;[\]\\]+\.[^\s@<>"'(),:;[\]
 const nameOf = (name: string, address: string) => { const n = flat(name, 200), other = MAILISH.exec(n)?.[0]; return other && lower(other) !== lower(address) ? '' : lower(n) === lower(address) ? '' : n; };
 const who = (p: { name: string; email: string }): Who => ({ name: nameOf(p.name, p.email), address: lower(flat(p.email, 320)) });
 
-const WANTED = new Set('from to cc reply-to subject date message-id in-reply-to references authentication-results list-id list-unsubscribe list-unsubscribe-post precedence auto-submitted mime-version content-type content-transfer-encoding content-disposition content-id feedback-id'.split(' ')), latin = new TextDecoder('windows-1252'), HEAD = 60_000, WORDS = 3 * MB;
+const WANTED = new Set('from to cc reply-to subject date message-id in-reply-to references authentication-results list-id list-unsubscribe list-unsubscribe-post precedence auto-submitted x-autoreply mime-version content-type content-transfer-encoding content-disposition content-id feedback-id'.split(' ')), latin = new TextDecoder('windows-1252'), HEAD = 60_000, WORDS = 3 * MB;
 /** A header too long for the reader (a message to thousands, say), with only what's read from it, each cut where it folds. */
 function slim(raw: Uint8Array): Uint8Array {
   let end = 0, line = 0; for (let i = 0; i < raw.length; i++) if (raw[i] === 10) { if (i - line < 2 && (i === line || raw[line] === 13)) { end = line; break; } line = i + 1; }
@@ -87,9 +87,15 @@ async function opened(raw: Uint8Array, as: As, mode: string): Promise<Read> {
   return readIncoming(raw, as, mode, { log: told });
 }
 
+/** Whether a machine says that it wrote it, in any of the ways they do. (A report is one that something couldn't be delivered, say, or was opened.) */
+function machine(raw: Uint8Array): boolean {
+  const head = latin.decode(raw.subarray(0, 2 * HEAD)).split(/\r?\n\r?\n/, 1)[0]!.replace(/\r?\n[ \t]+/g, ' '), said = (k: string) => new RegExp(`^${k}[ \\t]*:[ \\t]*([^\\s;(]*)`, 'im').exec(head)?.[1]?.toLowerCase() ?? '';
+  return !['', 'no'].includes(said('auto-submitted')) || said('precedence') === 'auto_reply' || said('content-type') === 'multipart/report' || !['', 'no'].includes(said('x-autoreply'));
+}
+
 export interface From { id: string; envelope: string; /** 'cloudflare', or the server a connected mailbox is on */ host: string | null; now: number }
 export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> {
-  const m = await opened(lean(slim(raw)), { envelopeFrom: o.envelope, id: o.id, domain: domainOf(env), now: o.now }, env.MAIL_READER ?? 'rust');
+  const slimmed = slim(raw), m = await opened(lean(slimmed), { envelopeFrom: o.envelope, id: o.id, domain: domainOf(env), now: o.now }, env.MAIL_READER ?? 'rust');
   let { text, html } = m; const files: Kept[] = [];
   for (const a of m.attachments) {
     const b = bytes(a.content), inside = isTnef(a.type, a.filename) ? unpack(b) : null;
@@ -102,6 +108,6 @@ export async function read(env: Env, raw: Uint8Array, o: From): Promise<Letter> 
   const at = m.date > o.now || (o.host === 'cloudflare' && (m.date < o.now - DEAR || m.date > o.now - 5 * MIN)) || !(m.date > 0) ? o.now : m.date;
   return {
     from, to: m.to.map(who), cc: m.cc.map(who), replyTo: ADDRESS.test(answers) ? answers : null, subject: flat(m.subject), messageId: own || `${o.id}@${domainOf(env)}`, ownId: m.ownId && !!own, reply: idOf(m.inReplyTo) || null, refs,
-    at, text, html, preview: flat(html ? spelt(m.snippet || text.slice(0, 1000)) : m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, fromName: flat(m.fromName, 200), proof: proof(m.authResults, from.address, o.host),
+    at, text, html, preview: flat(html ? spelt(m.snippet || text.slice(0, 1000)) : m.snippet || text.slice(0, 1000), 240), files, bulk: m.bulk, auto: machine(slimmed), fromName: flat(m.fromName, 200), proof: proof(m.authResults, from.address, o.host),
   };
 }

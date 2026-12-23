@@ -22,7 +22,7 @@
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Note, type Sealed, type Wrap } from '@inflite/crypto';
-import { CallFailed, call, confirmThen, failed, flush, items, kept, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { CallFailed, call, confirmThen, failed, flush, items, kept, load, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
@@ -177,7 +177,7 @@ async function oldChat(old: AnswerOf<'keys.get'>['old'], p: Proof | null, passwo
   const mine = p?.prf && old?.passkeys.find((x) => x.id === p.id)?.vault;
   if (mine) try { return await gen1.openVault({ vault: mine, prf: p.prf! }); } catch (e) { if (!(e instanceof LockError)) throw e; }
   if (!password || !old?.vault || !old.salt) return null;
-  try { return await gen1.openVault({ vault: old.vault, salt: old.salt, password }); } catch (e) { throw e instanceof LockError && e.code === 'wrong_key' ? no('That isn’t the password. It’s the one you had for InFlite before.', 'password') : e; }
+  await load(() => gen1.ready(old.salt)); try { return await gen1.openVault({ vault: old.vault, salt: old.salt, password }); } catch (e) { throw e instanceof LockError && e.code === 'wrong_key' ? no('That isn’t the password. It’s the one you had for InFlite before.', 'password') : e; }
 }
 /** Old conversations, brought across later with the first generation's password. */
 export async function bringChat(password: string): Promise<void> {
@@ -332,8 +332,8 @@ export async function keyOf(account: string): Promise<{ name: string; box: strin
 }
 /** Here, Chat says whether it's the key it trusts for them. The older Chat's client never gives out a key, but it does give the number two people compare, which is made from both. */
 async function chatKnows(account: string, { name, chat: handle, keys: { box } }: AnswerOf<'keys.of'>): Promise<boolean> {
-  if (home.peek() === 'here') return (await import('./chat/index.ts')).isTheirs(account, box); if (!handle) return false;
-  const chat = await import('./chat.ts'); for (let i = 0; i < 20 && !chat.live.peek() && chat.standing.peek() === 'opening'; i++) await pause(150); const f = chat.friends.peek().find((x) => x.handle === handle && x.name === name), mine = chat.mine.peek(); if (!f || !mine || f.keyChanged) return false;
+  if (home.peek() === 'here') return (await load.quietly(() => import('./chat/index.ts'))).isTheirs(account, box); if (!handle) return false;
+  const chat = await load.quietly(() => import('./chat.ts')); for (let i = 0; i < 20 && !chat.live.peek() && chat.standing.peek() === 'opening'; i++) await pause(150); const f = chat.friends.peek().find((x) => x.handle === handle && x.name === name), mine = chat.mine.peek(); if (!f || !mine || f.keyChanged) return false;
   const { digits, keyChanged } = await chat.ask<{ digits: string; keyChanged: boolean }>('safety', f.id), k = await opened(), { chatJwk } = await openKeys(k.ak, k.sealed), both = [{ id: mine.id, k: chatJwk }, { id: f.id, k: gen1.toJwk(box) }].sort((a, b) => a.id < b.id ? -1 : 1);
   const h = new Uint8Array(await crypto.subtle.digest('SHA-512', new TextEncoder().encode(both.map((x) => `${x.k.x}.${x.k.y}`).join('|')))); return !keyChanged && digits === Array.from({ length: 12 }, (_, i) => String([0, 1, 2, 3, 4].reduce((v, j) => (v * 256 + h[i * 5 + j]!) % 100000, 0)).padStart(5, '0')).join('');
 }
@@ -414,21 +414,21 @@ export async function openSealed(item: Item): Promise<Note> { const s = item.typ
 /** What's kept outside the device's own store, for whoever's signed in: rides, what Astra hasn't sent, and what the older Fitness left. Each is only
  *  opened where there is one, and none of it goes when a sign-in just runs out. */
 async function elsewhere(account: string): Promise<{ count(): Promise<number>; send(): Promise<void>; forget(): Promise<unknown> }> {
-  const { forgetRides, hasDb, ridesHere, unsaved } = await import('./parts/ride/db.ts'), orOne = (p: Promise<number>) => p.catch(() => 1), [rides, astra, older] = await Promise.all([ridesHere(), hasDb('inflite2-astra').then((x) => x ? import('./screens/astra/left.ts') : null), hasDb('fitness').then((x) => x ? import('./parts/fit/older.ts') : null)]);
+  const { forgetRides, hasDb, ridesHere, unsaved } = await load(() => import('./parts/ride/db.ts')), orOne = (p: Promise<number>) => p.catch(() => 1), [rides, astra, older] = await Promise.all([ridesHere(), hasDb('inflite2-astra').then((x) => x ? load(() => import('./screens/astra/left.ts')) : null), hasDb('fitness').then((x) => x ? load(() => import('./parts/fit/older.ts')) : null)]);
   return {
     // (one that can't be read may have something in it: they're asked, and can still go)
     async count() { return (await Promise.all([...rides.map((db) => orOne(unsaved(db, account))), astra ? orOne(astra.left(account)) : 0, older ? orOne(older.leftHere().then((l) => Number(!!l.changes) + Number(!!l.ride))) : 0])).reduce((a, n) => a + n, 0); },
-    async send() { if (rides.length) await (await import('./parts/rides.ts')).flush(); },
-    forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), astra?.forget(account), older?.forgetOlder(), 'caches' in globalThis && import('./parts/map/kept.ts').then((m) => m.forgetMaps())]),
+    async send() { if (rides.length) await (await load(() => import('./parts/rides.ts'))).flush(); },
+    forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), astra?.forget(account), older?.forgetOlder(), 'caches' in globalThis && load.quietly(() => import('./parts/map/kept.ts')).then((m) => m.forgetMaps())]),
   };
 }
 /** All that's on this device of whoever's signed in, for when they go from it. Asked for while they still are: afterwards nobody can say whose it was. */
 export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
-  const app = inApp() ? await import('./native.ts') : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => app?.lastHere() ?? 0; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(known)]) : 0;
+  const app = inApp() ? await load(() => import('./native.ts')) : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => app?.lastHere() ?? 0; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(known)]) : 0;
   return {
     async left() { return await unsent() + shared + await more.count(); },
-    async send() { await Promise.race([Promise.all([flush(), import('./parts/post.ts').then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
+    async send() { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
     async empty() { last = null; await app?.ask('out', {}).catch(() => {}); await more.forget(); await signedOut(); },
   };
 }

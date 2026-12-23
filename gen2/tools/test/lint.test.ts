@@ -1,6 +1,6 @@
 // The checks catch what they're for, and let through what's allowed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports, lintTests } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs'; import { files, uncommented } from '../source.mjs';
+import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports, lintLoads, lintTests } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs'; import { files, uncommented } from '../source.mjs';
 import { routes } from '@inflite/contract'; import { z } from 'zod';
 
 const screen = (text: string) => lint({ 'app/src/screens/day.tsx': text });
@@ -60,6 +60,14 @@ test('only the two tests that run it beside ours reach into the first generation
   for (const n of ['same', 'gen1box']) assert.deepEqual(say(`services/mail/test/${n}.test.ts`, reach), []); assert.deepEqual(say('services/mail/test/read.test.ts', "import x from '../reader/read.js'; // not '../../../../email/src/read.js'"), []);
 });
 
+test('the app’s parts are loaded one way, so that one that doesn’t come has a way on', () => {
+  const on = (text: string, name = 'app/src/parts/a.ts') => lintLoads({ [name]: text });
+  for (const bad of ["const s = await import('./session.ts');", "const session = () => import('../session.ts');", "void import('./a.ts').then((m) => m.go());", 'const x = await import(from);', "<Later from={() => import('./known.tsx')} />", "reload(() => import('./a.ts'));", "const a = { day: () => import('./screens/day.tsx') };", "import ('./a.ts')"]) assert.equal(on(bad).length, 1, bad);
+  for (const good of ["const s = await load(() => import('./session.ts'));", "load.quietly(() => import(url) as Promise<X>)", "void load.later(() =>\n  import('./a.ts')).then(go, () => {});", "type Chats = typeof import('../../chat.ts');", "let a: import('@inflite/contract').Item;", "// never a bare import('./a.ts')", "say('import() it')", "import { a } from './a.ts';"]) assert.deepEqual(on(good), [], good);
+  assert.deepEqual(on("const screens = { day: () => import('./screens/day.tsx'), 'not-found': () => import('./screens/not-found.tsx') };", 'app/src/shell.tsx'), []); assert.equal(on("const a = { day: () => import('./day.tsx') };", 'app/src/shell.tsx').length, 1); assert.deepEqual(on("await import('./a.ts')", 'services/core/src/a.ts'), []);
+  const [said] = on("\nconst a = 1; await import('./x.ts');"); assert.match(said!, /^app\/src\/parts\/a\.ts:2: a bare import\(\)/); for (const what of ['load(', 'load.quietly(', 'load.later(', 'app/src/data.ts']) assert.ok(said!.includes(what), what);
+});
+
 type Config = { [k: string]: unknown };
 const quiet = { observability: { enabled: true, logs: { invocation_logs: false } } }, flat = { workers_dev: false, preview_urls: false }, web = (more: Config = {}, next: Config = {}) => ({ name: 'inflite2-web', ...flat, ...quiet, routes: [{ pattern: '2.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-core' }, { binding: 'GEN1', service: 'inflite-apps' }], vars: { ORIGIN: 'https://2.inflite.ai' }, ...more, env: { next: { name: 'inflite2-next-web', ...flat, routes: [{ pattern: '2-next.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-next-core' }], vars: { ORIGIN: 'https://2-next.inflite.ai' }, ...next } } });
 const plain = (n: string, more: Config = {}, next: Config = {}) => ({ name: `inflite2-${n}`, ...flat, ...quiet, ...more, env: { next: { name: `inflite2-next-${n}`, ...flat, ...next } } });
@@ -87,7 +95,7 @@ test('staging may have the stand-in for the first generation, by its name, and t
   assert.ok(bindings({ core: plain('core', {}, to('CORE', own)) }).some((x) => x.includes('GEN1')), 'and only as what it stands in for');
 });
 test('staging’s routes may have a practice router, and nothing else may, the live site above all', () => {
-  const to = (binding: string, service: string) => ({ services: [{ binding, service }] }), real = to('ROUTER', 'inflite-routing'), own = to('ROUTER', 'inflite2-next-router'), src = 'env.ROUTER', check = (n: string, live: Config, next: Config) => lintBindings(Object.fromEntries(['web', 'identity', 'core', 'mail', 'live', 'routes', 'chat', 'status'].map((x) => [x, { text: JSON.stringify(x === n ? plain(n, live, next) : x === 'web' ? web() : plain(x)), src: `${src} env.CORE env.GEN1 env.ORIGIN env.DB` }])));
+  const to = (binding: string, service: string) => ({ services: [{ binding, service }] }), real = to('ROUTER', 'inflite-routing'), own = to('ROUTER', 'inflite2-next-router'), src = 'env.ROUTER', check = (n: string, live: Config, next: Config) => lintBindings(Object.fromEntries(['web', 'identity', 'core', 'mail', 'live', 'routes', 'chat', 'status', 'doors'].map((x) => [x, { text: JSON.stringify(x === n ? plain(n, live, next) : x === 'web' ? web() : plain(x)), src: `${src} env.CORE env.GEN1 env.ORIGIN env.DB` }])));
   assert.deepEqual(check('routes', real, own), []); assert.deepEqual(check('routes', real, {}), []); assert.ok(check('routes', own, own).some((x) => x.includes('routes may not call inflite2-next-router'))); assert.ok(check('routes', real, real).some((x) => x.includes('it\'s live'))); assert.ok(check('core', {}, own).some((x) => x.includes('core may not call'))); assert.ok(check('routes', real, to('CORE', 'inflite2-next-router')).some((x) => x.includes('may not call')));
 });
 test('a service nobody’s written down is said to be', () => assert.ok(bindings({ tides: plain('tides') }).some((x) => /services\/tides\/wrangler\.jsonc: isn’t in the list of services/.test(x))));
