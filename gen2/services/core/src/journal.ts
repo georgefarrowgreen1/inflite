@@ -6,6 +6,7 @@ import type { Ctx, Env } from './env.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
 import { putBack } from './bin.ts';
+import { unmade } from './views/versions.ts';
 import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
@@ -79,7 +80,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
   // (whoever has it now keeps it: whose it is may have passed on since)
   let done;
-  if (e.did === 'made') done = await erase(c, now, why, e.id);
+  if (e.did === 'made') done = await unmade(c, now, why, e.id);
   else if (e.did === 'removed') done = await putBack(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
   else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
   else done = await write(c, now, { ...before!, owner: now.owner, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);

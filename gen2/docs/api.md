@@ -676,6 +676,14 @@ How much room your files take, and what takes most. `files.room`
 - Who: signed in, or `items:read`
 - Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[] }`
 
+### POST /v2/versions/empty
+
+Remove for good what your files were before, up to a time: all of them, or one file’s. `versions.empty`
+
+- Who: signed in. At most 10 a minute
+- Sent in the body: `{ before: string, item?: string }`
+- Answer: `{ count: whole number }`
+
 ### GET /v2/bin
 
 What’s been removed and can be put back, newest first. `bin.list`

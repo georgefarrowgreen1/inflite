@@ -19,7 +19,7 @@ const who = {
 };
 type Role = keyof typeof who; const roles = Object.keys(who) as Role[];
 const MARK = 'HOMEMARK', PRIV = 'PRIVMARK';
-class Files { all = new Map<string, string>([['files/home', 'HOMEMARK'], ['files/priv', 'PRIVMARK'], ['photos/olive', 'HOMEMARK']]); up: string[] = [];
+class Files { all = new Map<string, string>([['files/home', 'HOMEMARK'], ['files/priv', 'PRIVMARK'], ['files/homewas', 'HOMEMARK'], ['files/privwas', 'PRIVMARK'], ['photos/olive', 'HOMEMARK']]); up: string[] = [];
   async head(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, etag: 'e', httpEtag: '"e"' }; }
   async get(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, body: new Blob([b]).stream() }; }
   async createMultipartUpload(k: string) { return { uploadId: `u:${k}` }; }
@@ -41,6 +41,8 @@ async function scene() {
   const pe = (await core.ok(a, 'items.change', { params: { id: id.secret }, body: { version: 1, title: `${PRIV} diary 2` } })); id.pjrn = pe.journal;
   const plan = (say: string) => core.ok(a, 'plans.make', { body: { title: `${PRIV} plan`, steps: [{ id: 'a', do: 'create', say, item: { type: 'task', title: `${PRIV} buy`, data: {} } }] } }); id.plan = (await plan('one')).plan.id; id.did = (await plan('two')).plan.id; await core.ok(a, 'plans.approve', { params: { id: id.did }, body: {} });
   id.upload = (await core.ok(a, 'file.start', { body: { name: `${PRIV}.txt`, size: 8, mime: 'text/plain', space: 'spc_home' } })).upload;
+  // (each file was something else before)
+  for (const [f, k] of [['file', 'homewas'], ['pfile', 'privwas']]) await db.batch([db.prepare("INSERT INTO stored (key, account, who, size, mime, made) VALUES (?1, 'acc_olive', 'acc_olive', 8, 'text/plain', 1)").bind(`files/${k}`), db.prepare('INSERT INTO versions (id, item, key, at) VALUES (?1, ?2, ?3, ?4)').bind(`ver_${k}`, id[f!], `files/${k}`, Date.now())]);
   // (the owner has a photo, which is for whoever shares Home with them)
   await db.prepare("INSERT INTO photos (account, key, v, at) VALUES ('acc_olive', 'photos/olive', 'HOMEMARK', 1)").run();
   // (one member goes, the way they'd go)
@@ -54,6 +56,7 @@ interface Case { route: string; as?: string; args: (s: S) => Args | Promise<Args
 const w = (owner: Want, edit: Want, view: Want, guest: Want, gone: Want, out: Want, key: Want = 'not_allowed'): Record<Role, Want> => ({ owner, edit, view, guest, gone, out, key });
 const READ = w('yes', 'yes', 'yes', 'yes', 'none', 'none'), ONE = w('yes', 'yes', 'yes', 'yes', 'not_found', 'not_found'), EDIT = w('yes', 'yes', 'not_allowed', 'not_allowed', 'not_found', 'not_found'), MINE = w('yes', 'not_found', 'not_found', 'not_found', 'not_found', 'not_found');
 const p = (k: string, more: Args = {}) => (s: S): Args => ({ params: { id: s.id[k] ?? k }, ...more });
+const v = (k: string, version: string) => (s: S): Args => ({ params: { id: s.id[k], version } });
 const q = (query: Args) => () => ({ query });
 const cases: Case[] = [
   /* reading */
@@ -66,6 +69,8 @@ const cases: Case[] = [
   { route: 'photo.list', args: () => ({}), want: READ }, { route: 'photo.get', args: () => ({ params: { account: 'acc_olive' } }), want: ONE },
   { route: 'search', args: q({ q: 'homemark' }), want: READ }, { route: 'search', as: 'for private words', args: q({ q: 'privmark' }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'file.get', args: p('file'), want: ONE }, { route: 'file.get', as: 'a private file', args: p('pfile'), want: MINE },
+  { route: 'file.versions', args: p('file'), want: ONE }, { route: 'file.versions', as: 'of a private file', args: p('pfile'), want: MINE }, { route: 'file.version', args: v('file', 'ver_homewas'), want: ONE }, { route: 'file.version', as: 'of a private file', args: v('pfile', 'ver_privwas'), want: MINE }, { route: 'file.version', as: 'of a private file, asked for as another’s', args: v('file', 'ver_privwas'), want: w('not_found', 'not_found', 'not_found', 'not_found', 'not_found', 'not_found') },
+  { route: 'files.room', args: () => ({}), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'spaces.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of an item', args: (s) => ({ query: { item: s.id.event } }), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of a private item', args: (s) => ({ query: { item: s.id.secret } }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'plans.list', args: q({}), want: w('yes', 'none', 'none', 'none', 'none', 'none') }, { route: 'money.get', args: q({}), want: READ }, { route: 'fitness.week', args: q({ from: day }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'weather.get', as: 'at a place', args: (s) => ({ query: { place: s.id.place } }), want: w('yes', 'yes', 'yes', 'yes', 'not_found', 'not_found', '*') }, { route: 'weather.get', as: 'at a private place', args: (s) => ({ query: { place: s.id.pplace } }), want: w('yes', 'not_found', 'not_found', 'not_found', 'not_found', 'not_found', '*') }, { route: 'weather.places', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none', '*') },
@@ -77,6 +82,10 @@ const cases: Case[] = [
   { route: 'fitness.move', args: p('ride', { body: { starts: later } }), want: EDIT, writes: true }, { route: 'fitness.move', as: 'a private one', args: p('pride', { body: { starts: later } }), want: MINE, writes: true },
   { route: 'people.join', args: (s) => ({ params: { id: s.id.person }, body: { with: s.id.person2 } }), want: EDIT, writes: true },
   { route: 'file.start', as: 'in Home', args: () => ({ body: { name: 'a', size: 8, mime: 'text/plain', space: 'spc_home' } }), want: w('yes', 'yes', 'not_allowed', 'not_allowed', 'not_allowed', 'not_allowed'), writes: true }, { route: 'file.start', as: 'in someone’s private folder', args: (s) => ({ body: { name: 'a', size: 8, mime: 'text/plain', folder: s.id.pfolder } }), want: { ...MINE, guest: 'not_allowed' }, writes: true },
+  { route: 'file.start', as: 'in a file’s place', args: (s) => ({ body: { name: 'a', size: 8, mime: 'text/plain', replaces: s.id.file } }), want: EDIT, writes: true }, { route: 'file.start', as: 'in a private file’s place', args: (s) => ({ body: { name: 'a', size: 8, mime: 'text/plain', replaces: s.id.pfile } }), want: { ...MINE, guest: 'not_allowed' }, writes: true },
+  { route: 'file.back', args: v('file', 'ver_homewas'), want: EDIT, writes: true }, { route: 'file.back', as: 'a private file', args: v('pfile', 'ver_privwas'), want: MINE, writes: true },
+  { route: 'file.copy', args: p('file', { body: {} }), want: w('yes', 'yes', 'yes', 'not_allowed', 'not_found', 'not_found'), writes: true }, { route: 'file.copy', as: 'into Home', args: p('file', { body: { space: 'spc_home' } }), want: { ...EDIT }, writes: true }, { route: 'file.copy', as: 'a folder', args: p('folder', { body: {} }), want: w('yes', 'yes', 'yes', 'not_allowed', 'not_found', 'not_found'), writes: true }, { route: 'file.copy', as: 'a private folder', args: p('pfolder', { body: {} }), want: { ...MINE, guest: 'not_allowed' }, writes: true }, { route: 'file.copy', as: 'into a private folder', args: (s) => ({ params: { id: s.id.file }, body: { folder: s.id.pfolder } }), want: { ...MINE, guest: 'not_allowed' }, writes: true },
+  { route: 'versions.empty', args: () => ({ body: { before: later } }), want: w('yes', 'yes', 'yes', 'yes', 'yes', 'yes'), writes: true }, { route: 'versions.empty', as: 'a private file’s', args: (s) => ({ body: { before: later, item: s.id.pfile } }), want: MINE, writes: true },
   { route: 'file.part', args: (s) => ({ params: { id: s.id.upload, n: 1 }, raw: 'xxxxxxxx' }), want: MINE, writes: true }, { route: 'file.finish', args: (s) => ({ params: { id: s.id.upload }, body: { etags: ['p1'] } }), want: MINE, writes: true },
   { route: 'spaces.change', args: p('spc_home', { body: { version: 2, name: 'x' } }), want: { ...EDIT, key: 'not_allowed' }, writes: true }, { route: 'spaces.remove', args: p('spc_home'), want: w('yes', 'not_allowed', 'not_allowed', 'not_allowed', 'not_found', 'not_found', 'confirm'), writes: true },
   { route: 'spaces.member', as: 'making themselves the owner', args: () => ({ params: { id: 'spc_home', account: '@self' }, body: { role: 'edit' } }), want: w('cannot', 'not_allowed', 'not_allowed', 'not_allowed', 'not_found', 'not_found') }, { route: 'spaces.member', as: 'changing another', args: () => ({ params: { id: 'spc_home', account: 'acc_vera' }, body: { role: 'edit' } }), want: w('yes', 'not_allowed', 'not_allowed', 'not_allowed', 'not_found', 'not_found'), writes: true }, { route: 'spaces.member', as: 'adding a stranger', args: () => ({ params: { id: 'spc_home', account: 'acc_nobody' }, body: { role: 'edit' } }), want: w('cannot', 'not_allowed', 'not_allowed', 'not_allowed', 'not_found', 'not_found') },
