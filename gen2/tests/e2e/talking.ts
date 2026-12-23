@@ -38,12 +38,14 @@ function handsOf(t: Town, d: Device, name: string, account: string, phone: boole
     /** a message, by any of its words */ msg: (words: string | RegExp): Locator => here.log.locator('.i-talk-msg', { hasText: words }), /** the words of every message drawn, in order */ all: (): Promise<string[]> => here.log.locator('.i-talk-words').allTextContents(),
     toast: (words: string | RegExp) => here.p.locator('.i-toast', { hasText: words }).last().waitFor(), says: (words: string | RegExp) => here.p.getByText(words).first().waitFor(),
     go: (to: string) => here.p.evaluate((x) => { hands.router.go(x); }, to), async path(is: string | RegExp) { await here.p.waitForFunction((x) => new RegExp(x).test(location.pathname + location.search), typeof is === 'string' ? `^${is}$` : is.source); },
-    /** in the app and connected, with everything there is for them here */ async ready() { await here.p.waitForFunction(() => globalThis.hands?.data.state.value === 'in' && talk.standing.value === 'ready' && !!talk.chats.value, undefined, { timeout: 40_000 }); await here.p.evaluate(() => talk.caughtUp()); },
+    /** in the app and connected, with everything there is for them here */ async ready() { await here.p.waitForFunction(() => globalThis.hands?.data.state.value === 'in' && talk.standing.value === 'ready' && !!talk.chats.value, undefined, { timeout: 40_000 }); await here.look(); },
+    /** asks InFlite for whatever's new, and has it */ look: () => here.p.evaluate(() => talk.caughtUp()),
     /** what this device makes of a chat */ chat: (id: string) => here.p.evaluate((id) => talk.chats.value?.find((c) => c.id === id) ?? null, id),
     async open(chat: string) { await here.p.waitForFunction((id) => talk.chats.value?.some((c) => c.id === id), chat); const kind = (await here.chat(chat))!.kind; await here.go(`/people/${kind === 'group' ? 'group' : 'chat'}/${chat}`); await here.pane.locator('.i-chat-head').waitFor(); await here.box.waitFor(); },
     /** Written and sent, as they'd do it: by Enter, or by the button on a phone. It's on their screen when this is done, and may still be on its way. */
     async say(words: string) { await here.box.fill(words); if (phone) await here.button('Send').click(); else await here.box.press('Enter'); await here.msg(words).last().waitFor(); },
-    heard: (words: string | RegExp) => here.msg(words).last().waitFor(), /** what's said under it: Sending, Waiting to send, Sent, Delivered, Read */ foot: (words: string | RegExp, is: string | RegExp) => here.msg(words).last().locator('.i-talk-foot', { hasText: is }).waitFor(),
+    heard: (words: string | RegExp) => here.msg(words).last().waitFor(), /** what's said under it, or under the last of several together: Sent, Delivered, Read */ foot: (words: string | RegExp, is: string | RegExp) => here.log.locator('.i-talk-run', { has: here.p.locator('.i-talk-msg', { hasText: words }) }).last().locator('.i-talk-foot > :last-child', { hasText: is }).waitFor(),
+    /** how it's going with one that isn't there yet; null once it is */ state: (words: string | RegExp, is: 'going' | 'waiting' | 'lost' | null) => until(`“${words}” is ${is ?? 'sent'}`, async () => (await here.msg(words).last().getAttribute('data-state')) === is),
     /** What can be done with a message, opened from the message itself, and one of them chosen. */
 async menu(words: string | RegExp, choose?: string | RegExp) { await here.msg(words).last().focus(); await here.p.keyboard.press('Enter'); if (choose === undefined) return; const of = phone ? here.sheet : here.p; await of.getByRole(phone ? 'button' : 'menuitem', { name: choose, exact: typeof choose === 'string' }).last().click(); },
     async cut(on: boolean) { await d.context.setOffline(on); await here.p.waitForFunction((on) => hands.data.online.value === !on, on); },
@@ -67,7 +69,7 @@ export async function another(x: Person, o: { phone?: boolean } & BrowserContext
 
 /** The chat these two have. If they've none, one asks and the other says yes. */
 export async function friends(a: Person, b: Person): Promise<string> {
-  const has = () => a.p.evaluate((who) => talk.chats.value?.find((c) => c.kind === 'pair' && !c.over && c.people.some((p) => p.account === who))?.id, b.account); await a.p.evaluate(() => talk.caughtUp());
+  const has = () => a.p.evaluate((who) => talk.chats.value?.find((c) => c.kind === 'friend' && !c.over && c.people.some((p) => p.account === who))?.id, b.account); await a.p.evaluate(() => talk.caughtUp());
   if (!await has()) { await a.p.evaluate((account) => talk.ask({ account }), b.account); const id = await until(`${b.first} is asked`, () => b.p.evaluate((who) => talk.asks.value.find((x) => x.account === who)?.id, a.account)); await b.p.evaluate((id) => talk.answer(id, true), id); }
   const id = await until(`${a.first} has a chat with ${b.first}`, has); await b.p.waitForFunction((id) => talk.chats.value?.some((c) => c.id === id), id); return id;
 }
@@ -75,11 +77,11 @@ export async function friends(a: Person, b: Person): Promise<string> {
 export async function group(by: Person, name: string, who: Person[]): Promise<string> {
   for (const x of who) await friends(by, x); const id = await by.p.evaluate(([name, who]) => talk.group(name, who), [name, who.map((x) => x.account)] as [string, string[]]); await Promise.all([by, ...who].map((x) => x.p.waitForFunction((id) => talk.chats.value?.some((c) => c.id === id), id))); return id;
 }
-/** The service puts someone in a group that nobody there added, or takes them out, and tells everyone's devices to look. */
+/** The service puts someone in a group that nobody there added, or takes them out. Nobody's told: each of their devices finds out as it next looks. */
 export async function stranger(t: Town, chat: string, who: Person, there = true): Promise<void> {
-  const all = (await t.db.prepare('SELECT account FROM members WHERE chat = ?1 AND left IS NULL').bind(chat).all<{ account: string }>()).results.map((x) => x.account), told = [...new Set([...all, who.account])];
-  await t.db.batch([there ? t.db.prepare('INSERT INTO members (chat, account, joined, "read") SELECT id, ?2, last, last FROM chats WHERE id = ?1').bind(chat, who.account) : t.db.prepare('DELETE FROM members WHERE chat = ?1 AND account = ?2').bind(chat, who.account), ...told.flatMap((a) => [
-    t.db.prepare('UPDATE people SET seq = seq + 1 WHERE account = ?1').bind(a), t.db.prepare("INSERT INTO feed (account, kind, id, chat, seq) SELECT account, 'chat', ?2, ?2, seq FROM people WHERE account = ?1 ON CONFLICT (account, kind, id) DO UPDATE SET seq = excluded.seq").bind(a, chat)])]);
+  const told = [...new Set([...(await t.db.prepare('SELECT account FROM members WHERE chat = ?1 AND left IS NULL').bind(chat).all<{ account: string }>()).results.map((x) => x.account), who.account])], tell = (a: string, kind: string, id: string) => [
+    t.db.prepare('UPDATE people SET seq = seq + 1 WHERE account = ?1').bind(a), t.db.prepare('INSERT INTO feed (account, kind, id, chat, seq) SELECT account, ?2, ?3, ?4, seq FROM people WHERE account = ?1 ON CONFLICT (account, kind, id) DO UPDATE SET seq = excluded.seq').bind(a, kind, id, chat)];
+  await t.db.batch([there ? t.db.prepare('INSERT INTO members (chat, account, joined, "read") SELECT id, ?2, last + 1, last FROM chats WHERE id = ?1').bind(chat, who.account) : t.db.prepare('DELETE FROM members WHERE chat = ?1 AND account = ?2').bind(chat, who.account), ...told.flatMap((a) => [...tell(a, 'chat', chat), ...(a === who.account ? [] : tell(a, 'person', who.account))])]);
 }
 
 /** Every place where any of these is to be found, as it is or in base64: each row of every service's database, each file by its name, and then every byte
