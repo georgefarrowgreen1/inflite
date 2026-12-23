@@ -63,11 +63,12 @@ export const Written = ({ children: text, mailTo, quiet }: { children: string; m
 
 /* ---- what's in a file ---- */
 /** A picture, a recording or a film, shown where it is; `fail` is what to say when this device can't. Pages are a quiet card with the two ways to them, so
- *  a screen adds neither of its own: a browser's own viewer, with its own tools, never goes inside ours. */
-export function Preview({ kind, src, label, fail }: { kind: 'picture' | 'pages' | 'sound' | 'film'; src: string; label: string; fail: ComponentChildren }) {
+ *  a screen adds neither of its own: a browser's own viewer, with its own tools, never goes inside ours. `onOpen`: a picture that's pressed is looked at
+ *  larger, which there has to be a button for too. */
+export function Preview({ kind, src, label, fail, onOpen }: { kind: 'picture' | 'pages' | 'sound' | 'film'; src: string; label: string; fail: ComponentChildren; onOpen?: () => void }) {
   const [bad, set] = useState(false), lost = () => set(true); useEffect(() => { set(false); }, [src]);
   if (bad) return <div class="i-day-lost" role="status">{fail}</div>;
-  if (kind === 'picture') return <img class="i-day-pic" src={src} alt={label} onError={lost} />;
+  if (kind === 'picture') return <img class="i-day-pic" src={src} alt={label} data-opens={!!onOpen || undefined} onClick={onOpen} onError={lost} />;
   if (kind === 'pages') return <div class="i-card i-day-pages"><Tile glyph="file" /><p>It opens in a tab of its own.</p><div class="i-acts"><Out href={src}>Open it</Out><Out href={src} save={label}>Download</Out></div></div>;
   return kind === 'sound' ? <audio class="i-day-play" src={src} controls preload="metadata" aria-label={label} onError={lost} /> : <video class="i-day-play" src={src} controls preload="metadata" playsInline aria-label={label} onError={lost} />;
 }

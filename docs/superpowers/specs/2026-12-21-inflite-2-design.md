@@ -56,7 +56,7 @@ Nine types: person, event, task, place, document, message, activity, money, trip
 ## Both generations on the same data
 Gen 1's apps are connectors like any other (`connectors/gen1-*.ts`): calendar, notes, people, reminders, mail's findings, fitness, markets. An item made in Gen 2's private space goes to the matching Gen 1 app, and one made in Gen 1 arrives here; a shared space, a sealed note and anything Gen 1 has no idea of (repeats, polls, trips you start yourself) lives only in Gen 2. Opening InFlite 2 asks live to bring them up to date.
 Gen 1's own automatic changes show in Day with their reason and their Undo. A rule with a twin in Gen 1 is quiet here for someone who has a Gen 1 account, until they turn it on here, which turns the twin off, so a ride is never moved twice.
-Chat is one system: Gen 2 speaks to the same conversations with the same keys, through Gen 1's headless client. Mail: the owner's existing mailbox is shown through Gen 1's Mail service; members' inboxes and connected mailboxes are Gen 2's own.
+Chat is one system: Gen 2 speaks to the same conversations with the same keys, through Gen 1's headless client. Everything said goes 30 days after it was sent, for everyone, on InFlite and on every device (`CHAT_DAYS` in the contract). Mail: the owner's existing mailbox is shown through Gen 1's Mail service; members' inboxes and connected mailboxes are Gen 2's own.
 
 ## Identity
 - Its own service and database. `acc_…` ids, linked to a Gen 1 user id while both run. Roles: owner, member, guest. Owner is a duty, not the switch that unlocks the product.

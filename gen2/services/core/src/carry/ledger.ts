@@ -29,6 +29,9 @@ export async function alone<T>(env: Env, account: string, area: Area, now: numbe
 /** How many seconds to leave it after so many tries: twice as long each time, to a ceiling. */
 export const later = (tries: number, first: number, most: number) => Math.min(most, first * 2 ** Math.max(0, Math.min(tries, 30) - 1));
 
+/** How long after each failure something whose bytes don't come as they should is tried again, in milliseconds: five tries, over a day. */
+export const WAITS = [0, 5 * 60e3, 3600e3, 5 * 3600e3, 18 * 3600e3], TRIES = WAITS.length;
+
 const HOUR = 3600;
 /** The older InFlite was away, busy or signed out. That's written down, and it's for whoever asked to try again: after longer each time, to six hours. */
 export async function refused(db: D1Database, x: Crossing, area: Area, e: Refused, first = 60, most = 6 * HOUR): Promise<Refused> {

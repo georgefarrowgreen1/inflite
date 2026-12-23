@@ -173,7 +173,7 @@ export async function leave(env: Env, account: string, id: string, now: number):
   let b: Body, files: Awaited<ReturnType<typeof filesFor>>; try { [b, files] = await Promise.all([bodyOf(env, m), filesFor(env, account, id)]); } catch (e) { broke('send:read', e); await (m.tries < 5 ? back(MIN) : end({ ok: false, say: 'One of its files couldn’t be read. Take it out and try again.' })); return; }
   const refs = m.refs?.split(' ') ?? [], to = people(m.to_json), cc = people(m.cc_json), bcc = people(m.bcc_json);
   if (m.mailbox === 'gen1') {
-    let who: { id: string; cookie: string }; try { who = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', `${account} ${id}`, m.pass ?? '')) as typeof who; } catch { return end({ ok: false, say: 'Sign in to your first InFlite Mail again, then send it.' }); }
+    let who: { id: string; cookie: string }; try { who = JSON.parse(await reveal(env.KEEP_KEY, 'gen1', `${account} ${id}`, m.pass ?? '')) as typeof who; } catch { return end({ ok: false, say: 'Sign in to your older InFlite Mail again, then send it.' }); }
     const r = await gen1.send(env, who, { key: (await hashText(`${account} ${id}`)).slice(0, 43), from: m.from_address, to, cc, bcc, subject: m.subject, text: b.text, html: b.html || undefined, reply: m.reply, refs, quote: (b.quote ?? null) as gen1.Out['quote'], files });
     return end(r.ok ? { ok: true } : { ok: false, say: r.say });
   }

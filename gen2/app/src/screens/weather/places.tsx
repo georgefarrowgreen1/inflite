@@ -1,10 +1,10 @@
 // The places someone keeps, finding another, and which one an address means.
 import { useState } from 'preact/hooks';
-import { Banner, Button, Glyph, Label, RoundButton, Row, Rows, Sheet, Stack, Text } from '@inflite/ui';
+import { Banner, Button, Field, Glyph, Label, Line, RoundButton, Row, Rows, Sheet, Stack, Text } from '@inflite/ui';
 import { did, items, me, state, useItem, useRoute } from '../../data.ts';
 import { go } from '../../router.ts';
 import { PlacePick } from '../../parts/pick.tsx';
-import { near, spotFrom, spotHref, warmth, whereIs, type Spot, type Units } from '../../parts/sky.ts';
+import { found as foundAt, near, spotFrom, spotHref, toKm, warmth, whereIs, type Spot, type Units } from '../../parts/sky.ts';
 import { useSpaces } from '../../parts/where.tsx';
 import { LOCALE } from '../../parts/words.ts';
 import { units } from './units.tsx';
@@ -17,23 +17,31 @@ export function useKept(): { all: Kept[]; known: boolean } {
   const home: Kept[] = first ? [{ label: first.label, lat: first.lat, lon: first.lon, home: true, now: far.data?.places.find((p) => p.home && near(p, first))?.now }] : [], other = (far.data?.places ?? []).filter((p) => !p.id && !p.home && !saved.some((s) => near(s, p)));
   return { all: [...home, ...saved.sort((a, b) => a.label.localeCompare(b.label, LOCALE)), ...other], known: !!far.data || !!who.home || !!far.error };
 }
-const toKept = (p: Kept) => p.home ? '/weather' : spotHref(p.id ? { place: p.id } : { lat: p.lat, lon: p.lon, label: p.label });
+const toKept = (p: Kept) => p.home ? '/weather' : spotHref(p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label });
 export const forget = (p: Kept) => did(`${p.label} isn’t saved any more`, items.change(p.id!, { data: { saved: false } }));
 export function Places({ all, here, onOpen }: { all: Kept[]; here?: { lat: number; lon: number }; onOpen?: (to: string) => void }) {
   const u = units.value; return <Rows>{all.map((p) => <Row key={p.id ?? `${p.lat},${p.lon}`} wrap on={!!here && near(p, here)} lead={<Glyph name={p.home ? 'home' : 'pin'} />} title={p.label} detail={`${p.home ? 'Home. ' : ''}${p.now ? `${p.now.label}, ${warmth(p.now.low, u)} to ${warmth(p.now.high, u)}.` : ''}`.trim() || undefined}
     href={onOpen ? undefined : toKept(p)} onOpen={onOpen && (() => onOpen(toKept(p)))} end={<>{p.now && <Text as="span" size={4} strong num>{warmth(p.now.temp, u)}</Text>}{p.id && p.mine && <RoundButton glyph="close" label={`Take ${p.label} off your places`} onClick={() => forget(p)} />}</>} />)}</Rows>;
 }
 const LOST: Record<number, string> = { 1: 'This browser isn’t allowed to say where you are. Allow it in the browser’s settings, or find the place by name.', 3: 'Finding where you are took too long. Try again, or find the place by name.' };
-/** Asks this device where it is, only when it's pressed, and keeps no more of it than a forecast needs. */
+/** What a spot found by where someone is is called, until they've given it a name. */
+export const HERE = 'Where you are';
+/** Asks this device where it is, only when it's pressed, and asks for the weather with no more of it than a forecast needs. */
 function WhereIAm({ onFound }: { onFound: (to: string) => void }) {
   const [busy, set] = useState(false), [wrong, fail] = useState('');
-  const look = () => { if (!('geolocation' in navigator)) return fail('This browser can’t say where you are. Find the place by name.'); set(true); fail(''); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onFound(spotHref({ lat: Math.round(c.latitude * 100) / 100, lon: Math.round(c.longitude * 100) / 100, label: 'Where you are' })); }, (e) => { set(false); fail(LOST[e.code] ?? 'Where you are couldn’t be found just now. Try again, or find the place by name.'); }, { maximumAge: 10 * 60e3, timeout: 15e3 }); };
-  return <Stack gap={2}><Button glyph="pin" wide disabled={busy} onClick={look}>{busy ? 'Finding where you are' : 'Use where I am'}</Button>{wrong ? <Banner tone="bad">{wrong}</Banner> : <Text size={2} tone="mut">Only when you press this, and only to about a kilometre.</Text>}</Stack>;
+  const look = () => { if (!('geolocation' in navigator)) return fail('This browser can’t say where you are. Find the place by name.'); set(true); fail(''); navigator.geolocation.getCurrentPosition(({ coords: c }) => { set(false); onFound(spotHref({ ...foundAt({ lat: c.latitude, lon: c.longitude }), label: HERE })); }, (e) => { set(false); fail(LOST[e.code] ?? 'Where you are couldn’t be found just now. Try again, or find the place by name.'); }, { maximumAge: 10 * 60e3, timeout: 15e3 }); };
+  return <Stack gap={2}><Button glyph="pin" wide disabled={busy} onClick={look}>{busy ? 'Finding where you are' : 'Use where I am'}</Button>{wrong ? <Banner tone="bad">{wrong}</Banner> : <Text size={2} tone="mut">Only when you press this. The weather’s asked for to about a kilometre.</Text>}</Stack>;
 }
-export const Find = ({ onFound }: { onFound: (to: string) => void }) => <><PlacePick label="Find a place" onPick={(p) => onFound(spotHref({ lat: p.lat, lon: p.lon, label: p.label }))} /><WhereIAm onFound={onFound} /></>;
+export const Find = ({ onFound }: { onFound: (to: string) => void }) => <><PlacePick label="Find a place" onPick={(p) => onFound(spotHref({ ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label }))} /><WhereIAm onFound={onFound} /></>;
 export function PlacesSheet({ all, here, onClose }: { all: Kept[]; here?: { lat: number; lon: number }; onClose: () => void }) {
   const open = (to: string) => { onClose(); go(to); };
   return <Sheet title="Places" onClose={onClose}><Stack gap={5}><Find onFound={open} />{all.length > 0 ? <div><Label>Your places</Label><Places all={all} here={here} onOpen={open} /></div> : state.value === 'out' && <Text size={2} tone="mut">Sign in to keep places here.</Text>}</Stack></Sheet>;
+}
+/** Somewhere that was found by position has no name of its own, and "Where you are" is wrong as soon as they've moved. `home`: it's to be home. `first`: there's no home yet, so this could be it. */
+export function NameIt({ home, first, onSave, onClose }: { home: boolean; first: boolean; onSave: (name: string, home: boolean) => void; onClose: () => void }) {
+  const [name, set] = useState(home ? 'Home' : ''), title = name.trim(), save = () => { if (title) onSave(title, home); };
+  return <Sheet title={home ? 'Make this home' : 'Save this place'} onClose={onClose} footer={<Button kind="go" disabled={!title} onClick={save}>Save</Button>}><Stack><Field label="What shall we call it?" value={name} onInput={set} maxLength={100} onEnter={save} />
+    {!home && <Line gap={2}>{first && <Button glyph="home" onClick={() => onSave('Home', true)}>Home</Button>}<Button glyph="pin" onClick={() => onSave('Work', false)}>Work</Button></Line>}{!home && first && <Text size={2} tone="mut">Home is where Weather opens, and what the morning summary is about.</Text>}</Stack></Sheet>;
 }
 
 /* ---- where an address means ---- */
@@ -41,7 +49,9 @@ export function PlacesSheet({ all, here, onClose }: { all: Kept[]; here?: { lat:
 export function useSpot(q: Record<string, string>, places: Kept[]) {
   const { item } = useItem(q.item ?? null), at = item ? whereIs(item, places.flatMap((p) => p.id ? [{ id: p.id, title: p.label }] : [])) : null, look = at && 'q' in at ? at.q : null, found = useRoute('weather.find', look && look.length > 1 ? { query: { q: look.slice(0, 100) } } : null, { keep: false, fresh: 600e3 }), first = found.data?.places[0];
   if (!q.item) return { spot: spotFrom(q), item: null, gone: false }; if (item === undefined) return { spot: undefined, item: null, gone: false }; if (!item) return { spot: null, item: null, gone: true };
-  if (at && 'place' in at) return { spot: at, item, gone: false }; if (look && first) return { spot: { lat: first.lat, lon: first.lon, label: first.label }, item, gone: false };
+  if (at && 'place' in at) return { spot: at, item, gone: false }; if (look && first) return { spot: { ...foundAt({ lat: first.lat, lon: first.lon }), label: first.label }, item, gone: false };
   return { spot: look && !found.error && !found.data ? undefined : null, item, gone: false, note: 'InFlite can’t tell where this is, so this is the weather at home.' };
 }
-export const asking = (spot: Spot | null | undefined, u: Units, day?: string) => spot === undefined ? null : { query: { ...spot, ...(day ? { day } : {}), ...(u.temp === 'c' ? {} : { temp: u.temp }), ...(u.speed === 'kmh' ? {} : { speed: u.speed }) } };
+/** What they read, for a route that writes sentences: only what isn't usual, so that most ask for the same answer. */
+export const inUnits = (u: Units) => ({ ...(u.temp === 'c' ? {} : { temp: u.temp }), ...(u.speed === 'kmh' ? {} : { speed: u.speed }) });
+export const asking = (spot: Spot | null | undefined, u: Units, day?: string) => spot === undefined ? null : { query: { ...(spot?.lat !== undefined && spot.lon !== undefined ? toKm({ ...spot, lat: spot.lat, lon: spot.lon }) : spot), ...(day ? { day } : {}), ...inUnits(u) } };

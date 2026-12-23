@@ -23,11 +23,12 @@ const PARTS: Parts = {
   document: { kind: 'kind', body: 'writing', sealed: 'sealed writing', checks: 'things to tick', mime: 'kind of file', size: 'size', file: 'file', folder: 'folder', expires: 'expiry', distance: 'distance', climb: 'climbing', line: 'way it goes', heights: 'hills', outside: 'link' },
   message: { kind: 'kind', from: 'sender', thread: 'conversation', preview: 'first words', unread: 'unread mark', lands: 'landing time', miles: 'distance' },
   activity: { sport: 'sport', planned: 'being planned', minutes: 'length in minutes', distance: 'distance', climb: 'climbing', effort: 'effort', load: 'training load', power: 'power', heart: 'heart rate', route: 'route', notes: 'notes', indoor: 'being indoors', done: 'done', outside: 'link' },
-  money: { kind: 'kind', amount: 'amount', currency: 'currency', due: 'day it’s due', paid: 'being paid', payee: 'who it’s to', repeat: 'repeat', from: 'message it’s from', account: 'account', units: 'units', symbol: 'symbol', cost: 'cost', category: 'category', split: 'who shares it', owed: 'what’s owed for it' },
+  money: { kind: 'kind', amount: 'amount', currency: 'currency', due: 'day it’s due', paid: 'being paid', payee: 'who it’s to', repeat: 'repeat', from: 'message it’s from', account: 'account', units: 'units', symbol: 'symbol', cost: 'cost', category: 'category', split: 'who shares it', owed: 'what’s owed for it',
+    shares: 'what each pays', pays: 'bill it paid', trades: 'buys and sales', quoted: 'currency it’s sold in', each: 'cost of one', since: 'day it was bought', held: 'what it’s held in', order: 'place in the list', alerts: 'price alert', interest: 'interest' },
   trip: { place: 'place', notes: 'notes', parts: 'bookings', packing: 'packing list' },
 };
 const KINDS: Partial<Record<ItemType, string>> = { event: 'event', task: 'to-do', place: 'place', message: 'message', activity: 'training session', trip: 'trip' };
-const kindOf = (i: Item) => KINDS[i.type] ?? (i.type === 'money' && i.data.kind === 'holding' ? 'investment' : i.type === 'person' && i.data.kind === 'business' ? 'business' : i.type === 'person' ? 'person' : (i.data as { kind: string }).kind);
+const kindOf = (i: Item) => KINDS[i.type] ?? (i.type === 'money' && i.data.kind === 'holding' ? 'investment' : i.type === 'money' && i.data.kind === 'watch' ? 'investment you follow' : i.type === 'money' && i.data.kind === 'isa' ? 'ISA payment' : i.type === 'person' && i.data.kind === 'business' ? 'business' : i.type === 'person' ? 'person' : (i.data as { kind: string }).kind);
 /** What can't be seen: breaks between lines first, then letters with no shape. (An emoji's own joins, first of all, stay.) */
 const UNSEEN = /((?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})|(?<=\p{Emoji})\ufe0f)|([\p{Cc}\p{Zl}\p{Zp}]+)|[\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2800]+/gu;
 /** Someone else's words, safe to set in a sentence: on one line, the way it reads, nothing hidden, and with no quotation marks of ours in them. */
@@ -50,13 +51,15 @@ const when = (i: Pick<Item, 'starts' | 'allDay'>, c: Clock) => { const said = wh
 const timeOf = (i: Item, c: Clock) => { const at = when(i, c), to = i.ends ? when({ starts: i.ends }, c) : i.allDayUntil ? when({ allDay: i.allDayUntil }, c) : ''; return at && to ? `${at} to ${to}` : at; };
 const day = (v: string, c: Clock) => when(v.length === 10 ? { allDay: v } : { starts: v }, c);
 /** Parts that only name another thing here, by its id. */
-const IDS = new Set(['series', 'people', 'list', 'from', 'folder', 'route', 'packing', 'file', 'thread']);
+const IDS = new Set(['series', 'people', 'list', 'from', 'folder', 'route', 'packing', 'file', 'thread', 'pays']);
 const HIDDEN = '(not shown here)';
 /** What it would be, when that can be said in a few words. When it can't, that it isn't shown. */
 function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string {
   if (IDS.has(key) && !(i.type === 'message' && key === 'from')) return HIDDEN;
+  if (i.type === 'money' && key === 'held') return HELD_IN[v as keyof typeof HELD_IN] ?? HIDDEN;
   if (typeof v === 'string') return /^\d{4}-\d\d-\d\d(T|$)/.test(v) && !Number.isNaN(Date.parse(v)) ? day(v, c) : lengthy(i, key) ? quote(wordsOf(v, i, key), room) : `“${plainly(v)}”`;
   if (i.type === 'money' && (key === 'amount' || key === 'cost')) return `${key === 'amount' && Number(v) > 0 ? '' : key === 'amount' ? 'minus ' : ''}${money(Number(v), i.data.currency)}`;
+  if (i.type === 'money') { const said = moneySaid(i, key, v, c, room); if (said !== null) return said || 'none'; }
   if (i.type === 'place' && (key === 'lat' || key === 'lon')) return `${i.data.lat}, ${i.data.lon}`; if (typeof v === 'number') return String(v); if (typeof v === 'boolean') return v ? 'yes' : 'no'; if (key === 'emails' || key === 'phones') return plainly((v as string[]).join(', '), 120);
   if (key === 'repeat') { const r = v as Repeat, on = (r.on ?? []).map((d) => DAYS[d - 1]!); return [(r.interval ?? 1) > 1 ? `every ${count(r.interval!, r.every)}` : `every ${r.every}`, on.length && `on ${listOf(on)}`, r.day && `on day ${r.day}`, r.until && `until ${day(r.until, c)}`, r.count && count(r.count, 'time')].filter(Boolean).join(', '); }
   if (key === 'alerts') return `${listOf((v as number[]).map((m) => count(m, 'minute')))} before`;
@@ -64,6 +67,20 @@ function valueOf(i: Item, key: string, v: unknown, c: Clock, room: Room): string
   if (key === 'checks') return listOf(few((v as Check[]).map((x) => tickSaid(x) + (x.done ? ', ticked' : '')), room)); if (key === 'parts') return listOf(few((v as Part[]).map((p) => partSaid(p, c)), room));
   if (key === 'split') return listOf((v as string[]).map((a) => whoSaid(a, c))); if (key === 'owed' && i.type === 'money') return listOf(few((v as Owed[]).map((o) => owedSaid(o, i.data.currency, c)), room));
   return HIDDEN;
+}
+type Money = Extract<Item, { type: 'money' }>; type Trade = NonNullable<ItemData['money']['trades']>[number];
+const HELD_IN = { isa: 'an ISA', sipp: 'a pension', gia: 'an ordinary account' }, EVERY = { month: 'each month', quarter: 'each quarter', year: 'each year', once: 'once' };
+/** A price is in pounds, and may have parts of a penny. */
+const priceSaid = (n: number, currency: string) => { try { const f = { style: 'currency', currency, currencyDisplay: 'narrowSymbol' } as const, least = new Intl.NumberFormat('en-GB', f).resolvedOptions().maximumFractionDigits ?? 2; return new Intl.NumberFormat('en-GB', { ...f, minimumFractionDigits: least, maximumFractionDigits: Math.max(least, 4) }).format(n); } catch { return `${n} ${currency}`; } };
+const tradeSaid = (t: Trade, i: Money, c: Clock) => t.times !== undefined ? `each one becoming ${t.times} on ${day(t.on, c)}` : `${t.id === 'start' ? 'started with' : (t.units ?? 0) < 0 ? 'sold' : 'bought'} ${Math.abs(t.units ?? 0)}${t.price === undefined ? '' : ` at ${priceSaid(t.price, i.data.quoted ?? i.data.currency)}`} on ${day(t.on, c)}`;
+/** What only money has, in words. */
+function moneySaid(i: Money, key: string, v: unknown, c: Clock, room: Room): string | null {
+  const of = i.data.quoted ?? i.data.currency;
+  if (key === 'each') return priceSaid(v as number, of); if (key === 'trades') return listOf(few((v as Trade[]).map((t) => tradeSaid(t, i, c)), room));
+  if (key === 'alerts') return listOf((v as NonNullable<ItemData['money']['alerts']>).flatMap((a) => [...a.pct === undefined ? [] : [`${a.pct}% in a day`], ...a.above === undefined ? [] : [`above ${priceSaid(a.above, of)}`], ...a.below === undefined ? [] : [`below ${priceSaid(a.below, of)}`]]), 'or');
+  if (key === 'shares') return listOf(few((v as NonNullable<ItemData['money']['shares']>).map((s) => `${whoSaid(s.id, c)} ${s.amount !== undefined ? money(s.amount, i.data.currency) : `${count(s.parts ?? 1, 'part')} of the rest`}`), room));
+  if (key === 'interest') { const n = v as NonNullable<ItemData['money']['interest']>; return [`${n.rate}%`, n.above && `${n.above.rate}% over ${money(n.above.limit, i.data.currency)}`, n.paid && `paid ${EVERY[n.paid.every]}, ${n.paid.every === 'once' ? 'on' : 'next on'} ${day(n.paid.on, c)}`].filter(Boolean).join(', '); }
+  return null;
 }
 const few = (all: string[], room: Room) => all.length > room.each ? [...all.slice(0, room.each), count(all.length - room.each, 'other')] : all;
 
@@ -104,6 +121,10 @@ function inside(was: Item, now: Item, key: string, a: unknown, b: unknown, c: Cl
   if (key === 'parts') {
     const { added, gone, both } = sides(a as Part[] ?? [], b as Part[] ?? [], (x) => x.id);
     list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => partChanged(x, y, c), (s) => `change ${s}`); list(added, (p) => partSaid(p, c), (s) => `add ${s}`); list(gone, partNamed, (s) => `take off ${s}`); if (!out.length) out.push('change the order of its bookings'); return out;
+  }
+  if (key === 'trades' && was.type === 'money' && now.type === 'money') {
+    const { added, gone, both } = sides(a as Trade[] ?? [], b as Trade[] ?? [], (t) => t.id), had = was, has = now;
+    list(both.filter(([x, y]) => !same(x, y)), ([x, y]) => `${tradeSaid(x, had, c)} to ${tradeSaid(y, has, c)}`, (s) => `change ${s}`); list(added, (t) => tradeSaid(t, has, c), (s) => `put down ${s}`); list(gone, (t) => tradeSaid(t, had, c), (s) => `take off ${s}`); if (!out.length) out.push('change the order of its buys and sales'); return out;
   }
   if (key === 'owed' && was.type === 'money' && now.type === 'money') {
     const { added, gone } = sides(a as Owed[] ?? [], b as Owed[] ?? [], (o) => [o.who, o.to, o.amount, o.on].join()), sums = { had: was.data.currency, has: now.data.currency };

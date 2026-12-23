@@ -26,7 +26,7 @@ const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
 type State = Pick<DurableObjectState, 'getWebSockets' | 'acceptWebSocket'> & { storage: Pick<DurableObjectStorage, 'sql' | 'setAlarm' | 'deleteAlarm' | 'deleteAll'> };
 interface Kept { fields?: Record<string, string>; tokens?: Tokens }
-interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void> }
+interface Run { id: string; full: boolean; stop: AbortController; done: Promise<void>; /** when it's read next if this never ends */ again?: number }
 interface Seat { access: string; since: number }
 /** What a run has gathered that others should hear of. */
 interface Haul { touched: Touched[]; tell: Tell[]; received: string[]; mail: number; hurt: number; /** changes it asked to have again later */ later: number; /** the server its mail was read from */ host?: string }
@@ -65,7 +65,9 @@ export class Account {
   /* ---- the clock ---- */
   private due(name: string) { return this.sql<{ at: number }>('SELECT at FROM timers WHERE name = ?', name)[0]?.at; }
   private timer(name: string, at: number | null) { if (at === null) this.sql('DELETE FROM timers WHERE name = ?', name); else this.sql('INSERT INTO timers (name, at) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET at = excluded.at', name, Math.ceil(at)); }
-  private sooner(name: string, at: number) { const had = this.due(name); if (had === undefined || had > at) this.timer(name, at); }
+  private sooner(name: string, at: number) { const had = this.due(name); if (had === undefined || had > at || had === this.fallback(name)) this.timer(name, at); }
+  /** When what's being read now is read again if it never gets to an end. Nobody asked for that, so it doesn't stand for a time that somebody does: a long reading may be past it already. */
+  private fallback(name: string) { return [...this.runs].find((r) => r.full && `sync:${r.id}` === name)?.again; }
   private async plan() {
     const now = this.d.now(), busy = new Set([...this.runs].map((r) => r.id)); let at = this.runs.size ? now + LOOK_UP : Infinity;
     for (const t of this.sql<{ name: string; at: number }>('SELECT name, at FROM timers')) { if (t.name.startsWith('sync:') && (busy.has(t.name.slice(5)) || (t.at <= now && this.runs.size >= AT_ONCE)) || busy.has(t.name)) continue; at = Math.min(at, t.at); }
@@ -104,7 +106,7 @@ export class Account {
     const alive = () => { if (signal.aborted) throw new Stopped(); };
     return {
       env: this.env, d: this.d, account: this.account, signal, recall: (k) => this.recall(k), remember: (k, v) => { alive(); if (v === null) this.forget(k); else this.remember(k, v); }, rang: (a) => this.markDone(`alert:${a}`), late: (at) => { alive(); if (Number(this.recall('alerts') ?? 0) > at) this.remember('alerts', String(at)); this.sooner('alerts', this.d.now()); }, ring: (t, at) => { alive(); this.sooner(t, at); },
-      put: (r, w) => moving.put(this.env, this.d.now(), r, w), halt: (id) => this.halt(id), finish: (id) => this.finish(id), leave: (id) => this.leave(id, true), spread: (touched) => this.spread(touched), news: () => this.noteConnections(),
+      put: (r, w) => moving.put(this.env, this.d.now(), r, w), halt: (id) => this.halt(id), finish: (id) => this.finish(id), leave: (id, keep) => this.leave(id, keep), spread: (touched) => this.spread(touched), news: () => this.noteConnections(),
       open: async (id, actor) => { const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id); return { c, row, api: this.door(c, actor, row ? await this.open(row) : {}, signal, haul(), undefined, await this.older(id)) }; },
       push: async (c, actor, api) => { const h = haul(); try { const n = await this.pushOut(c, actor, api, h, alive); if (n) await this.log(c.id, 'changed', `Changed ${n === 1 ? 'one thing' : `${n} things`} there`, n); return h.later; } finally { await this.flush(h); } },
       follow: async (actor, url, name) => (await this.start(actor, 'calendar-link', { url }, '', name)).id!,
@@ -414,9 +416,11 @@ export class Account {
     if (this.removing) return;
     const r: Run = { id, full, stop: new AbortController(), done: Promise.resolve() }, k = `begun:${id}`, n = Number(this.recall(k) ?? 0); this.runs.add(r);
     // (if this is stopped part way, by what it's reading say, it's a while before it reads it again, and longer each time)
-    if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); }
-    r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) this.timer(full ? `sync:${id}` : 'out', this.d.now() + 2 * MIN); }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
+    if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); r.again = this.due(`sync:${id}`); }
+    r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) { if (full) this.next(id, this.d.now() + 2 * MIN); else this.timer('out', this.d.now() + 2 * MIN); } }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
   }
+  /** When a reading that's ending is followed by another. Asked for again while it was under way, it's then: what asked (a calendar let go of, say) may have come too late for this one. But never before `least`, which is when its source said it may be asked. */
+  private next(id: string, at: number, least = 0) { const name = `sync:${id}`, had = this.due(name); this.timer(name, had !== undefined && had !== this.fallback(name) ? Math.max(least, Math.min(had, at)) : at); }
   /** It's been started this many times and never got to an end, not even a bad one: people are told, though it's tried again now and then. */
   private async unfinished(id: string, times: number) {
     const c = connectorFor(this.d, id), say = `${c?.name ?? 'It'} has more in it than InFlite can read. It will keep trying.`;
@@ -429,25 +433,28 @@ export class Account {
     if (!c || !live(row)) { this.timer(name, null); return; }
     const actor = await actorOf(this.env, this.account, 'connector');
     if (!actor) { this.rest(); return; }
-    if (c.kind === 'inflite' && !actor.gen1) { this.timer(name, this.d.now() + DAY); return; }
+    if (c.kind === 'inflite' && !actor.gen1) { this.next(id, this.d.now() + DAY); return; }
     // (it's on its way here, or on its way back: until that's done nothing is read and nothing sent, whoever asks)
-    const part = await this.part(id), here = part?.state === 'moved'; if (moving.busy(part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
+    const part = await this.part(id), here = part?.state === 'moved';
+    // (or it has just come and all of it is being gone through once more for its links, which takes every answer the older one gives in a minute. If that won't go, this doesn't wait for it)
+    if (moving.busy(part) || here && part.step === 'links' && !moving.failing((k) => this.recall(k), part)) { if (full) this.next(id, this.d.now() + 5 * MIN); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
       const api = this.door(c, actor, await this.open(row), signal, h, undefined, await this.older(id));
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }
       // (they've been asked whether what's missing there is to go, and told it's kept until they say)
-      if (c.pull) more = await this.pullIn(c, row, actor, api, h, sum, stopped, here ? (p) => arrived(this.hands(signal), actor, c, api, p) : undefined, part?.state === 'stuck' && moving.wasOf(part).needs === 'answer');
+      if (c.pull) more = await this.pullIn(c, row, actor, api, h, sum, stopped, here ? (p) => arrived(this.hands(signal), actor, c, api, p) : undefined, moving.keeping(part));
       if (part && !more) { const r = await settled(this.hands(signal), actor, c, api); if (r) { sum.removed += r.removed; h.touched.push(...r.touched); } }
       stopped();
     } catch (e) { if (signal.aborted || e instanceof Stopped) return; await this.failed(c, row, e, full); return; } finally { await this.flush(h); }
     const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
     await this.env.DB.prepare("UPDATE connections SET state = 'on', fails = 0, note = ?3, last = ?4, next = ?5, read = read + ?6 WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')").bind(this.account, id, note, now, Math.round(next), count).run();
     if (signal.aborted) return;
-    this.timer(name, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
+    this.next(id, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
     if (count || sent || row.state !== 'on' || row.note !== note) this.noteConnections();
-    if (c.many && row.last === null) await moving.perhaps(this.hands(signal), 'calendars');
+    // (its first reading, or its first good one or first with anything in it: the older copies of it may have been waiting for that)
+    if (c.many && (row.last === null || row.fails || !row.read && count)) await moving.perhaps(this.hands(signal), 'calendars');
   }
   private async flush(h: Haul) { const { touched, tell, received } = h; h.touched = []; h.tell = []; h.received = []; await this.spread(touched, tell, false, received).catch((e) => broke('spread', e)); }
   private async pushOut(c: Connector, actor: Actor, api: Api, h: Haul, stopped: () => void): Promise<number> {
@@ -508,7 +515,7 @@ export class Account {
     // (failing again and again from the same place: perhaps the place is what's wrong, so once, begin again from the start)
     const afresh = !quiet && fails === 5; if (afresh) this.forget(`whole:${c.id}`);
     await this.env.DB.prepare(`UPDATE connections SET fails = ?3, state = CASE WHEN ?3 >= 3 THEN 'failing' ELSE state END, note = CASE WHEN ?3 >= 3 THEN ?4 ELSE note END, next = ?5${afresh ? ', cursor = NULL' : ''} WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')`).bind(this.account, c.id, fails, said, Math.round(next)).run();
-    this.timer(`sync:${c.id}`, next); if (fails === 3) { await this.log(c.id, 'failed', said); this.noteConnections(); }
+    this.next(c.id, next, now + wait * 1000); if (fails === 3) { await this.log(c.id, 'failed', said); this.noteConnections(); }
   }
   /** Takes changes made here to their sources, without waiting for the next sync. */
   private async sendOut(): Promise<number | null> {

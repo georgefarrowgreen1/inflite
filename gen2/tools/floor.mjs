@@ -7,11 +7,13 @@ import { jsonIn, wrangler } from './cloud.mjs';
  *  `once`: from the time that release, or a later one, is on the site or being sent to it; or
  *  `when`: while a question for one of its databases (`db`: whose) comes to more than none. So it lifts by itself, and staging and live each have their own answer. */
 export const FLOORS = [
-  { version: '2.1.1', why: 'Someone’s notes, calendar, people or reminders live here now, and an older version would send new ones to the older InFlite. This ends by itself once everyone has gone back, in Settings, under Moved from the older InFlite.', when: { db: 'core', sql: 'SELECT count(*) AS n FROM homes WHERE back IS NULL' } },
+  { version: '2.1.1', why: 'Someone’s notes, calendar, people or reminders live here now, and an older version would send new ones to the older InFlite. This ends by itself once everyone has gone back, in Settings, under From the older InFlite.', when: { db: 'core', sql: 'SELECT count(*) AS n FROM homes WHERE back IS NULL' } },
   { version: '2.1.1', why: 'Someone’s older InFlite account is going or can’t be found, and an older version would delete everything they have here with it. This ends by itself once that account is known to have gone, or is found again.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM accounts WHERE gen1 IS NOT NULL AND gen1_shut = 0 AND gone IS NULL AND (gone_seen IS NOT NULL OR gen1_told IS NOT NULL)' } },
   { version: '2.1.1', why: 'Someone follows a calendar by its link in a way an older version can’t read, show or disconnect.', when: { db: 'live', sql: "SELECT count(*) AS n FROM connections WHERE id LIKE '%~%' AND state <> 'off'" } },
   { version: '2.1.1', why: 'Files can share what’s stored now, and an older version would delete some that are still wanted.', once: '2.1.2' },
   { version: '2.2.1', why: 'Chats live here, and an older version would send people to the old Chat. Go back to it first, in Settings.', when: { db: 'chat', sql: "SELECT count(*) AS n FROM facts WHERE k = 'home' AND v = 'here'" } },
+  // (one before 2.2.1 keeps only the parts of a thing it knows, so whatever it next changed would lose the rest. 2.2.1 writes none of these, and keeps them all: services/core/test/shapes.test.ts)
+  { version: '2.2.1', why: 'Buys, sales, interest, price alerts or uneven shares are written down in Money, and an older version would lose them the next time anything about them was changed.', when: { db: 'core', sql: "SELECT count(*) AS n FROM items WHERE type = 'money' AND (json_extract(data, '$.kind') IN ('watch', 'isa') OR EXISTS (SELECT 1 FROM json_each(items.data) WHERE key IN ('shares', 'pays', 'trades', 'quoted', 'each', 'since', 'held', 'order', 'alerts', 'interest')))" } },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */

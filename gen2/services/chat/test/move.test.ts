@@ -116,7 +116,7 @@ test('nothing that fades goes by this clock before everyone’s moved, nor after
   for (const when of ['before', 'after']) {
     const w = await moving(), m = one('maya', NOW - 2 * DAY, { to: ['tom', 'ada'], fade: DAY }), has = async (who: Who) => (await saidFor(w.DB, acc(who), 's.id = ?2', [`msg_${m.id}`])).length, on = async (d = 11 * MIN) => { w.clock.at += d; await at(w.clock.at, () => tick(w.env, w.clock.at)); }; w.put(w.k.walk, [...w.said(w.k.walk), m]); await w.run('maya'); assert.equal(await has('maya'), 1);
     if (when === 'after') assert.ok((await home(w, 'here', { anyway: true })).ok); await on(); assert.equal(await has('maya'), 1, when); await w.run('tom'); await on(); await w.run('ada'); await on(); assert.deepEqual(await Promise.all(TRIO.map(has)), [1, 1, 1], when);
-    if (when === 'before') assert.ok((await home(w, 'here', { anyway: true })).ok); else { await on(40 * DAY); assert.equal(await has('ada'), 1, 'she still hasn’t read it'); }
+    if (when === 'before') assert.ok((await home(w, 'here', { anyway: true })).ok); else { await on(20 * DAY); assert.equal(await has('ada'), 1, 'she still hasn’t read it'); }
     await w.DB.prepare('UPDATE wraps SET read_on = ?2 WHERE msg = ?1 AND account <> ?3').bind(`msg_${m.id}`, w.clock.at, MAYA).run(); await on(KEEPS_ON); assert.deepEqual(await Promise.all(TRIO.map(has)), [0, 0, 0], 'and then it goes, though others in it never came');
   }
 });
@@ -173,6 +173,19 @@ test('what’s faded here stays gone, what the older Chat has let go of stays he
   // One gone here, by the clock: it isn't brought back. And two the older Chat has let go of are still here.
   const [a, b, c] = [many[100]!, many[150]!, many[151]!]; for (const x of [TOM, await id(w, 'ada')]) await hidden(w, x, `msg_${a.id}`); w.put('u ada tom', w.said('u ada tom').filter((m) => m !== b && ![b.id, c.id].includes(m.id))); w.clock.at += DAY; await w.run('tom');
   assert.equal(await n(), 306); assert.equal((await why()).faded, (was.faded ?? 0) + 3, JSON.stringify(await w.moved('tom'))); assert.equal((await w.moved('tom')).state, 'checked');
+});
+
+test('what’s past its thirty days there isn’t brought or counted, though the older Chat hasn’t got to it yet, and what’s here goes when it goes there', async () => {
+  const w = await moving(), t = w.clock.at, MONTH = 30 * DAY, m = (from: string, ago: number, o: Partial<Msg> = {}) => one(from, t - ago, o), over = [m('tom', MONTH, { instant: true }), m('maya', MONTH + 5 * MIN)], late = m('tom', MONTH + DAY, { instant: false, land: t - MONTH + HOUR }), soon = m('tom', MONTH - HOUR), young = m('maya', DAY, { read: { tom: t } }), g = w.s.get<Group[]>('groups')![0]!;
+  w.put(w.k.mt, [...over, late, soon, young]); w.s.put(`marks/${w.k.mt}`, [over[0]!, soon].map((x) => ({ id: crypto.randomUUID(), msg: x.id, from: 'maya', at: t - HOUR, mark: 'heart' }))); w.s.put(`events/${g.id}`, [{ at: t - MONTH - MIN, kind: 'rename', by: 'maya', name: 'Long ago' }, ...w.s.get<object[]>(`events/${g.id}`)!]);
+  const old = w.env.GEN1!, has = async (x: Msg) => (await all(w.DB, 'SELECT 1 FROM said WHERE id = ?1', `msg_${x.id}`)).length, agree = async () => { const r = await w.moved('maya'); assert.equal(r.state, 'checked', JSON.stringify(r)); assert.equal(r.here!.unread, r.there!.unread); return r; };
+  // (its clock hasn't come round: it still gives what it lets go of next)
+  const late2 = async (url: string, init: RequestInit) => { const a = w.clock.at; w.clock.at = Math.min(a, t + (a - t) / 1e6 - 6 * MIN); try { return await old.fetch(url, init); } finally { w.clock.at = a; } }; w.env.GEN1 = { fetch: late2 } as unknown as Env['GEN1'];
+  await w.everyone(); await agree(); assert.deepEqual(await Promise.all([...over, late, soon, young].map(has)), [0, 0, 1, 1, 1]); assert.equal((await all(w.DB, "SELECT 1 FROM said WHERE note LIKE '%Long ago%'")).length, 0); assert.equal(JSON.parse((await all<{ was: string }>(w.DB, 'SELECT was FROM said WHERE id = ?1', `msg_${late.id}`))[0]!.was).landed, late.land);
+  // An hour on, two more have had theirs, one by when it arrived. They go here whether or not the older Chat has got to them, and aren't given back.
+  w.clock.at += HOUR + MIN; await tick(w.env, w.clock.at); assert.deepEqual(await Promise.all([late, soon, young].map(has)), [0, 0, 1]); await w.everyone(); await agree(); w.clock.at += DAY; await w.everyone(); await agree(); assert.deepEqual(await Promise.all([late, soon, young].map(has)), [0, 0, 1]); await rightRoom(w.DB);
+  // A device that's kept one brings it to nothing.
+  const x = over[0]!, ids = { maya: w.actors.maya.gen1!.id, tom: w.actors.tom.gen1!.id }; assert.deepEqual(await at(w.clock.at, () => w.api.ok({ ...w.actors.maya, via: 'session' }, 'chat.held', { body: { said: [{ was: { id: x.id, from: ids.tom, to: ids.maya, type: 'msg', sentAt: x.sent }, body: 'sealed long ago' }] } })), { kept: 0, had: 1, turned: [] }); assert.equal(await has(x), 0);
 });
 
 test('what comes into view there once something newer has gone is brought, however long ago it was said', async () => {
@@ -269,7 +282,7 @@ test('someone who comes later finds everything under their own name, in every ta
 });
 test('what a device brings is seen only by who brought it, until the other side brings the same', async () => {
   const w = await moving(); await switched(w); const ids = { maya: w.actors.maya.gen1!.id, tom: w.actors.tom.gen1!.id }, sam = crypto.randomUUID(), held = (who: Who, said: object[], marks: object[] = []) => at(w.clock.at, () => w.api.ok({ ...w.actors[who], via: 'session' }, 'chat.held', { body: { said, marks } }));
-  const was = (o: object = {}) => ({ id: crypto.randomUUID(), from: ids.tom, to: ids.maya, type: 'msg', sentAt: NOW - 90 * DAY, ...o }), a = { was: was(), body: 'sealed long ago' }, sees = async (who: Who, x: { was: { id: string } }) => (await saidFor(w.DB, acc(who), 's.id = ?2', [`msg_${x.was.id}`])).length;
+  const was = (o: object = {}) => ({ id: crypto.randomUUID(), from: ids.tom, to: ids.maya, type: 'msg', sentAt: NOW - 20 * DAY, ...o }), a = { was: was(), body: 'sealed long ago' }, sees = async (who: Who, x: { was: { id: string } }) => (await saidFor(w.DB, acc(who), 's.id = ?2', [`msg_${x.was.id}`])).length;
   assert.deepEqual(await held('maya', [a]), { kept: 1, had: 0, turned: [] }); assert.deepEqual([await sees('maya', a), await sees('tom', a)], [1, 0]); assert.deepEqual(await held('maya', [a]), { kept: 0, had: 1, turned: [] });
   assert.deepEqual((await held('tom', [{ ...a, body: 'other words' }])).turned, [{ id: a.was.id, why: 'other' }]); assert.equal(await sees('tom', a), 0); assert.equal((await held('tom', [a])).kept, 1); assert.equal(await sees('tom', a), 1);
   const bad = [{ was: was({ from: sam }), body: 'x' }, { was: was({ sentAt: w.clock.at + HOUR }), body: 'x' }, { was: was(), body: 'x'.repeat(80_000) }, { was: was({ to: undefined, group: crypto.randomUUID() }), body: 'x', box: 'k' }, { was: was({ id: 'one' }), body: 'x' }, { was: was({ from: ids.maya, to: ids.maya }), body: 'x' }]; assert.deepEqual((await held('maya', bad)).turned.map((x) => x.why), ['between', 'future', 'big', 'between', 'between', 'between']);
@@ -287,9 +300,9 @@ test('what a device brought that the older Chat still has is the older Chat’s,
 test('what a device brings has been read, unless something before it hasn’t, and it’s never counted twice', async () => {
   const w = await moving(); w.put(w.k.ma, []); w.s.put(`marks/${w.k.ma}`, []); const gid = (who: Who) => w.actors[who].gen1!.id, c = async () => (await all<{ id: string }>(w.DB, 'SELECT id FROM chats WHERE pair = ?1', [MAYA, await id(w, 'ada')].sort().join(' ')))[0]!.id, unread = async () => (await chatsFor(w.DB, MAYA, [await c()]))[0]!.mine.unread; await w.run('maya'); assert.equal(await unread(), 0);
   const hold = (from: Who, back: number, o: { id?: string; body?: string } = {}) => at(w.clock.at, () => w.api.ok({ ...w.actors.maya, via: 'session' }, 'chat.held', { body: { said: [{ was: { id: o.id ?? crypto.randomUUID(), from: gid(from), to: gid(from === 'maya' ? 'ada' : 'maya'), type: 'msg', sentAt: NOW - back }, body: o.body ?? 'sealed long ago' }], marks: [] } }));
-  assert.equal((await hold('ada', 40 * DAY)).kept, 1); assert.equal(await unread(), 0); w.clock.at += DAY; await w.run('maya'); assert.equal(await unread(), 0); assert.equal((await w.moved('maya')).state, 'checked'); await switched(w); await w.everyone(); assert.equal(await unread(), 0);
+  assert.equal((await hold('ada', 25 * DAY)).kept, 1); assert.equal(await unread(), 0); w.clock.at += DAY; await w.run('maya'); assert.equal(await unread(), 0); assert.equal((await w.moved('maya')).state, 'checked'); await switched(w); await w.everyone(); assert.equal(await unread(), 0);
   // Something new since isn't taken for read by it.
-  await say(w.DB, await c(), ADA, [MAYA], w.clock.at); await hold('ada', 39 * DAY); assert.equal(await unread(), 1);
+  await say(w.DB, await c(), ADA, [MAYA], w.clock.at); await hold('ada', 24 * DAY); assert.equal(await unread(), 1);
   // One of her own, which the older Chat has in other words: it's those, and only those take room.
-  const m = one('maya', w.clock.at - MIN, { text: 'The real one' }); await hold('maya', 38 * DAY); await hold('maya', NOW - m.sent, { id: m.id, body: 'not what was said, and a good deal longer than that was'.repeat(9) }); w.put(w.k.ma, [m]); w.clock.at += MIN; await w.run('maya'); assert.equal((await all(w.DB, "SELECT 1 FROM said WHERE id = ?1 AND body NOT LIKE 'not what%'", `msg_${m.id}`)).length, 1); await rightRoomOf(w.DB, MAYA);
+  const m = one('maya', w.clock.at - MIN, { text: 'The real one' }); await hold('maya', 23 * DAY); await hold('maya', NOW - m.sent, { id: m.id, body: 'not what was said, and a good deal longer than that was'.repeat(9) }); w.put(w.k.ma, [m]); w.clock.at += MIN; await w.run('maya'); assert.equal((await all(w.DB, "SELECT 1 FROM said WHERE id = ?1 AND body NOT LIKE 'not what%'", `msg_${m.id}`)).length, 1); await rightRoomOf(w.DB, MAYA);
 });

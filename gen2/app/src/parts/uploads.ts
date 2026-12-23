@@ -20,7 +20,8 @@ const held = signal<Up[]>([]), queue: (() => Promise<void>)[] = [], hush = new S
 const going = filesGoing({
   db: disk, account: () => me.peek()?.account ?? '', same, now: Date.now, lock, upload, say, marked: () => filed.set('going', true),
   tabs: { post: (m: GoNote) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<GoNote>) => f(e.data)) },
-  landed: (id, name) => { if (hush.delete(id)) return; landed = { all: landed.all + 1, last: name }; setTimeout(told, 0); },
+  // (one that took another's place while the page that asked has gone is said here, by the name it has: it isn't one more)
+  landed: (id, name, item, over) => { if (hush.delete(id)) return; if (over === item.id) { say(`The new “${item.title}” is in place. The old one is under Earlier versions.`); return; } landed = { all: landed.all + 1, last: name }; setTimeout(told, 0); },
 });
 const numberOf = (id: string) => { let x = ids.get(id); if (!x) ids.set(id, x = ++n); return x; };
 /** Everything on its way up, whichever tab it was added in, and before InFlite was last closed too. */

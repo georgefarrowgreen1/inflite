@@ -1,16 +1,16 @@
 // The Bin's own thinking, without a browser: two lists that read as one (what core keeps, and mail), and everything it says about
-// what's in it, what's back and what's about to go. The page is screens/library/bin.tsx.
+// what's in it, what's back and what's about to go, for its own page (screens/library/bin.tsx) and for Ask.
 import type { AnswerOf, BinKind, Item } from '@inflite/contract';
 import { kindName } from './kinds.ts';
 import { plain } from './mail.ts';
-import { addDays, count, dayAt, dayShort, daysFrom, sizeName } from './words.ts';
+import { addDays, count, dayAt, dayShort, daysFrom, sizeName, timeAt } from './words.ts';
 
 export type Binned = AnswerOf<'bin.list'>['items'][number];
 export type Letter = AnswerOf<'mail.list'>['threads'][number];
 /** One row: something core keeps, or a conversation. */
-export type Gone = { of: 'thing'; row: Binned } | { of: 'letter'; row: Letter };
+export type Gone = { of: 'thing'; row: Binned; /** removed on this device, and not sent yet: it comes back with no connection */ here?: boolean } | { of: 'letter'; row: Letter };
 export type Sort = BinKind | 'mail';
-interface Around { zone: string; now: number; /** a space's name */ placeOf: (space: string) => string }
+export interface Around { zone: string; now: number; /** a space's name */ placeOf: (space: string) => string }
 
 /** What each sort is called, in the order they're offered. Files and Mail are always there; the rest only once there's one. */
 export const SORTS: Record<Sort, string> = { file: 'Files', mail: 'Mail', note: 'Notes', list: 'Lists', route: 'Routes', event: 'Events', task: 'To-dos', trip: 'Trips', person: 'People', place: 'Places', activity: 'Activities', money: 'Money' };
@@ -46,13 +46,13 @@ export function looksFor(q: string): (g: Gone) => boolean {
 }
 
 /* ---- in words ---- */
-const quoted = (s: string) => `“${s}”`, first = (who: string) => /^\p{Lu}/u.test(who) ? who.split(' ')[0]! : who, WAS = { inbox: 'your Inbox', later: 'Later', archive: 'Archive', sent: 'Sent', spam: 'Spam' } as const;
+const quoted = (s: string) => `“${s.length > 120 ? `${s.slice(0, 119).trimEnd()}…` : s}”`; export const first = (who: string) => /^\p{Lu}/u.test(who) ? who.split(' ')[0]! : who; const WAS = { inbox: 'your Inbox', later: 'Later', archive: 'Archive', sent: 'Sent', spam: 'Spam' } as const;
 export const nameIn = (g: Gone) => g.of === 'letter' ? plain(g.row.subject) || 'No subject' : g.row.sealed ? `A sealed ${g.row.kind === 'list' ? 'list' : 'note'}` : g.row.title || 'Untitled';
 /** Its name in a sentence. */
 export const calledIn = (g: Gone) => g.of === 'thing' && g.row.sealed ? `The sealed ${g.row.kind === 'list' ? 'list' : 'note'}` : g.of === 'thing' && g.row.type === 'person' ? nameIn(g) : quoted(nameIn(g));
-/** "File in House, removed yesterday by Tom" */
-export function detailIn(g: Gone, { zone, now, placeOf }: Around): string {
-  const today = dayAt(zone, now), when = (at: string) => `, removed ${dayShort(dayAt(zone, at), today)}`;
+/** "File in House, removed yesterday by Tom". `exact`: with the time too, which tells it from another of its name. */
+export function detailIn(g: Gone, { zone, now, placeOf }: Around, exact = false): string {
+  const today = dayAt(zone, now), when = (at: string) => `, removed ${dayShort(dayAt(zone, at), today)}${exact ? ` at ${timeAt(zone, at)}` : ''}`;
   if (g.of === 'letter') { const { from, address, was, binned } = g.row, who = plain(from) || plain(address), to = /^To (.+)/.exec(who); return `Mail${to ? ` to ${to[1]}` : who ? ` from ${who}` : ''}${was ? ` in ${WAS[was].replace('your ', '')}` : ''}${binned ? when(binned) : ''}`; }
   const { row: r } = g, shared = r.space !== 'me', at = r.folder ?? (shared ? placeOf(r.space) : ''); return `${kindName(r)}${at ? ` in ${at}` : ''}${r.inside ? ` with ${count(r.inside, 'thing')}` : ''}${when(r.removed)}${r.who ? ` by ${first(r.who)}` : shared ? ' by you' : ''}`;
 }
@@ -62,10 +62,10 @@ export function leftSaid(g: Gone, { zone, now }: Pick<Around, 'zone' | 'now'>): 
 /** What core or mail answered when it was put back. */
 export type Back = { count?: number; folder?: boolean; item?: Item } | { box?: string };
 /** Where it is now it's back. */
-export function backSaid(g: Gone, got: Back, { zone, now }: Around): string {
+export function backSaid(g: Gone, got: Back, { zone, now, placeOf }: Around): string {
   const name = calledIn(g); if (g.of === 'letter') { const box = ('box' in got && got.box) || g.row.was || 'inbox'; return `${name} is back in ${WAS[box as keyof typeof WAS] ?? 'Mail'}.`; }
   const { row: r } = g, { count: n = 1, folder = true, item } = got as Extract<Back, { item?: Item }>, whole = n < 2 ? `${name} is` : `${name} and ${n === 2 ? 'the one thing' : `the ${n - 1} things`} in it are`;
-  if (r.type === 'document') return `${whole} back in ${folder && r.folder ? r.folder : 'your Library'}.${folder ? '' : ' The folder it was in has gone.'}`;
+  if (r.type === 'document') return `${whole} back in ${(folder && r.folder) || (r.space !== 'me' && placeOf(r.space)) || 'your Library'}.${folder ? '' : ' The folder it was in has gone.'}`;
   if (r.type === 'task') return `${name} is back ${folder && r.folder ? `in ${r.folder}` : 'with your to-dos'}.${folder ? '' : ' The list it was on has gone.'}`;
   if (r.type === 'event') { const day = item?.allDay ?? (item?.starts && dayAt(zone, item.starts)), said = day && dayShort(day, dayAt(zone, now)); return `${name} is back${!said ? ' in your days' : /^(today|tomorrow|yesterday)$/.test(said) ? `, for ${said}` : ` on ${said}`}.`; }
   return `${name} is back ${{ person: 'in People', place: 'with your places', activity: 'in Fitness', money: 'in Money', trip: 'in your Library', message: 'in Mail' }[r.type]}.`;

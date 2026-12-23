@@ -182,6 +182,8 @@ ul, ol { list-style: none; }
 .i-li[data-on] { --row: var(--lime-tint); background: var(--row); }
 .i-li-b { flex: 1; }
 .i-li b, .i-li .i-open { font-weight: var(--bold); display: block; }
+/* (a button is as wide as its longest word, if it's let) */
+.i-li button.i-open { max-width: 100%; }
 .i-li p { font-size: var(--t2); color: var(--mut); }
 .i-li[data-one] p, .i-li[data-one] b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* (once words are so large that few fit on a line, all of them are shown) */
@@ -277,7 +279,7 @@ ul, ol { list-style: none; }
 /* fields */
 .i-field { display: grid; gap: 5px; align-content: start; }
 .i-field > label, .i-field > .i-lab { font-size: var(--t2); font-weight: 600; }
-.i-in { width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); }
+.i-in { width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); /* (an example of what goes in it, shortened where it doesn't fit) */ text-overflow: ellipsis; }
 .i-pane .i-in, .i-sheet .i-in { background: var(--ground); }
 /* (the browser's own list, with our arrow) */
 .i-sel { position: relative; display: block; }
@@ -308,7 +310,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-sheet::backdrop { background: var(--scrim); }
 .i-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) var(--s2) var(--s5); }
 .i-sheet > header h2 { font-size: var(--t5); letter-spacing: -.02em; font-weight: 700; line-height: 1.15; }
-.i-sheet > div { overflow-y: auto; overscroll-behavior: contain; padding: var(--s2) var(--s5) var(--s5); display: grid; gap: var(--s4); }
+.i-sheet > div { outline: none; overflow-y: auto; overscroll-behavior: contain; padding: var(--s2) var(--s5) var(--s5); display: grid; gap: var(--s4); }
 /* (in a sheet it's at the foot, so that it's over nothing) */
 .i-sheet > .i-live { padding: 0; flex: none; }
 .i-sheet .i-toast { position: static; margin: var(--s2) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); max-width: none; box-shadow: none; }

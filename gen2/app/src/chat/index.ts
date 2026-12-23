@@ -51,7 +51,7 @@ export interface Pal extends Friend { account: string; came: boolean }
 /** One chat, as a list has it. `line` is its last words, on this device alone; `avatar` an address. */
 export interface Chat extends TalkRow {
   /** everyone in it but you */ people: Them[]; /** whoever runs the group, by account: you, or one of them */ runs?: string; typing: string[]; draft: boolean; /** what's being written, in one line, once it's known */ writing?: string; /** marked unread by hand */ again: boolean;
-  quiet?: number | 'always'; only?: 'named' | 'none'; /** days after they're read that messages go */ fade?: 1 | 7 | 30; /** it can be read, and not written in: ended, blocked, or you've left it */ over?: 'ended' | 'left';
+  quiet?: number | 'always'; only?: 'named' | 'none'; /** days after they're read that messages go, when that's before the 30 that everything's kept */ fade?: 1 | 7; /** it can be read, and not written in: ended, blocked, or you've left it */ over?: 'ended' | 'left';
   /** nothing's been said since you were put in it, or could chat: by whom */ fresh?: { by?: string }; who: WhoIsHere['state'];
 }
 /** Someone who's asked to chat, or been asked. Whoever's been asked is shown by their initial. */
@@ -180,7 +180,7 @@ export const takeBack = (id: string): Promise<void> => keeps((h) => h.send.takeB
 /** From this person's devices only. */
 export const hide = (ids: string[]): Promise<void> => keeps((h) => h.send.hide(ids));
 /** Null takes theirs off. */
-export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.send.mark(id, m));
+export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.mark(id, m));
 /** Sealed and sent again, files and all, in each of these: the old key never goes to a new chat. */
 export const forward = (ids: string[], chats: string[], words?: string): Promise<void> => keeps((h) => h.forward(ids, chats, words));
 export const later = (chat: string, what: Draft, due: number): Promise<void> => keeps((h) => h.later(chat, what, due));

@@ -1,5 +1,6 @@
 // A conversation in words: whose turn begins where, how the newest of yours stands, what's said in place of a message, and names in what's being
 // written. Pure: each is told the zone, the time and who's who. What's inside a message in one line is the client's own (`inShort`).
+import { chatDays } from '@inflite/client';
 import { MOST, inShort } from '../../chat/body.ts';
 import type { Body, Chat, Line, ReadBy, Them, WhoIsHere } from '../../chat/index.ts';
 import { aboutNow, typingSaid, type Friend } from '../../parts/talk.ts';
@@ -37,7 +38,7 @@ export function happenedSaid({ happened: h, by, name, mine }: Pick<Line, 'happen
   switch (h.is) {
     case 'joined': return self ? `${one} joined` : `${one} added ${who}`; case 'left': return `${one} left`; case 'out': return self ? `${one} left` : `${one} took ${who} out`;
     case 'key': return self ? mine ? 'Your key changed' : `${one}’s key changed` : `${who === 'you' ? 'Your' : `${who}’s`} key changed`; case 'named': return h.name?.trim() ? `${one} changed the name to ${h.name}` : `${one} took the name away`;
-    case 'fades': return h.days ? `Messages fade ${h.days === 1 ? 'a day' : `${h.days} days`} after they’re read` : 'Messages stay from now on';
+    case 'fades': return h.days && h.days < chatDays ? `Messages fade ${h.days === 1 ? 'a day' : `${h.days} days`} after they’re read` : `Messages stay for ${chatDays} days from now on`;
   }
 }
 /** What there is in place of words, for one that can't be shown. */

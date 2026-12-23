@@ -1,5 +1,5 @@
-// What someone is to be told of the weather where they've asked to be: rain on its way, and official warnings, new ones and ones
-// made worse. Core says what's so. Whether it's a good time to say it is live's (services/live/src/notices.ts).
+// What someone is to be told of the weather where they've asked to be: rain on its way, the sun coming out on
+// their solar panels, and official warnings, new ones and ones made worse. Core says what's so. Whether it's a good time to say it is live's (services/live/src/notices.ts).
 //
 // What's offered is written down in `weather_told` and offered again, by the same id, until live says it has it. A source that
 // can't be read is never taken for one with nothing to say: nothing is called off while one is missing.
@@ -12,15 +12,16 @@ import { iso, type Handlers } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { during } from '../views/morning.ts';
 import { cap, clip, sentence } from '../views/say.ts';
-import { DAY, HOUR, MIN, timeAt } from '../views/when.ts';
+import { DAY, HOUR, MIN, dayAt, startOf, timeAt } from '../views/when.ts';
 import { choseAny, chosenBy, type Place } from './choices.ts';
-import { forecast, type Forecast } from './forecast.ts';
+import { apart, forecast, type Forecast } from './forecast.ts';
 import { radarFor, type Look } from './radar-point.ts';
 import { FALLS, QUARTER } from './say.ts';
+import { byPlace, nextLook, saySun, sunOn, sunSoon, sunUntil, type Roof } from './solar.ts';
 import { COLOURS, nameOf, titleOf, warningsAt, type Asking, type Official, type Warning } from './warnings.ts';
 
 type Notice = AnswerOf<'weather.notices'>['notices'][number];
-interface Row { id: string; place: string; kind: 'rain' | 'warn' | 'base'; what: string | null; level: number | null; offered: number; told: number | null; until: number }
+interface Row { id: string; place: string; kind: 'rain' | 'warn' | 'base' | 'sun'; what: string | null; level: number | null; offered: number; told: number | null; until: number }
 /** how far ahead rain is told of; the least worth telling, in mm an hour; how long before it's told of there again; how long a notice of it is any use */
 const AHEAD = HOUR, LEAST = .4, GAP = 3 * HOUR, RAIN_LASTS = 30 * MIN;
 /** how long a notice of a warning is any use, at most, though one that waits for the quiet hours to end has longer; how long a slow service is waited for; how often to look */
@@ -50,6 +51,15 @@ async function rainAt(env: Env, p: Place, had: Row[], look: Look, now: number): 
   const [f, radar] = await Promise.all([forecast(env, p, now, 'rain'), look(p)]), fall = comingRain(f.soon, radar, now); if (!fall) return null;
   const id = last?.id ?? `rain:${p.key}:${fall.from}`;
   return { row: { id, place: p.key, kind: 'rain', what: null, level: null, offered: now, told: null, until: now + GAP }, notice: { id, ...sayFall(fall, p.label, f.zone, now), url: `/weather/map${p.key === 'home' ? '' : `?place=${encodeURIComponent(p.key)}`}`, tag: `rain:${p.key}`.slice(0, 80), until: iso(Math.min(fall.from, now + RAIN_LASTS)), urgent: false } };
+}
+
+/* ---- the sun on their panels ---- */
+/** Twice a day at most, and once for a spell, however the forecast moves it: `what` is when the one that's been told of ends. */
+async function sunAt(env: Env, roofs: Roof[], places: Place[], had: Row[], now: number): Promise<{ notice: Notice; row: Row } | null> {
+  const [r] = roofs, spot = `${r!.lat},${r!.lon}`, { zone, days } = await sunOn(env, roofs, now, 'rain'), s = sunSoon(days[0], now); if (!s) return null;
+  const its = had.filter((x) => x.kind === 'sun' && x.place === spot && x.offered >= startOf(zone, dayAt(zone, now))), waiting = its.find((x) => x.told === null); if (its.some((x) => x.told !== null && s.from < Number(x.what)) || its.filter((x) => x.told !== null).length > 1) return null;
+  const id = waiting?.id ?? `sun:${spot}:${s.from}`, near = places.filter((p) => apart(p, r!) <= 2), at = near.find((p) => p.key === 'home') ?? near[0], to = at ? at.key === 'home' ? '' : `?place=${encodeURIComponent(at.key)}` : `?${new URLSearchParams({ lat: String(r!.lat), lon: String(r!.lon), label: r!.place })}`;
+  return { row: { id, place: spot, kind: 'sun', what: String(s.to), level: null, offered: now, told: null, until: now + DAY }, notice: { id, ...saySun(s, days[0]!.best, at?.label ?? r!.place, zone, now), url: `/weather${to}`, tag: `sun:${spot}`, until: iso(sunUntil(s)), urgent: false } };
 }
 
 /* ---- warnings ---- */
@@ -113,11 +123,13 @@ export const weatherNoticeViews: Pick<Handlers<'core', Env>, 'weather.notices'> 
     const [{ results: had }, any] = await Promise.all([db.prepare('SELECT id, place, kind, what, level, offered, told, until FROM weather_told WHERE account = ?1').bind(me).all<Row>(), choseAny(db, me)]);
     // (somewhere they've turned off since: what's still waiting to be told of it isn't wanted)
     const off = (on: string[]) => [...new Set(had.filter((r) => r.kind === 'warn' && r.told !== 0 && r.offered > now - DAY && !on.includes(r.place)).map((r) => warnTag(r.place, r.what!)))]; if (!any) return { notices: [], over: off([]), next: null };
-    const { choices, places, unsure } = await chosenBy(env, actor, now), at = (keys: string[]) => places.filter((p) => keys.includes(p.key)), wet = rain ? at(choices.rain) : [], warn = at(choices.warn), look = radarFor(env, now), asking: Asking = new Map(), rows: Row[] = [], notices: Notice[] = [], over = off(choices.warn);
+    const { choices, places, unsure } = await chosenBy(env, actor, now), at = (keys: string[]) => places.filter((p) => keys.includes(p.key)), wet = rain ? at(choices.rain) : [], warn = at(choices.warn), look = radarFor(env, now), asking: Asking = new Map(), rows: Row[] = [], notices: Notice[] = [], over = off(choices.warn), roofs = rain && choices.sun ? byPlace(choices.roofs) : [];
     // (one place that can't be read takes nothing from the rest. It's looked at again in a few minutes)
     const quietly = (e: unknown) => { if (!(e instanceof Refused)) broke('weather:notices', e); return null; };
-    const [warned, rains] = await Promise.all([Promise.all(warn.map((p) => warnedAt(env, p, had, now, asking, c.later, actor.zone, !rain).catch(quietly))), Promise.all(wet.map((p) => rainAt(env, p, had, look, now).catch(quietly)))]);
-    for (const w of warned) if (w) { rows.push(...w.rows); over.push(...w.over); if (w.notice) notices.push(w.notice); } for (const r of rains) if (r) { rows.push(r.row); notices.push(r.notice); }
-    if (rows.length) await db.batch(write(db, me, rows)); return { notices, over, next: wet.length || warn.length || unsure ? iso(now + (wet.length || unsure ? RAINS : WARNS)) : null };
+    const [warned, rains, suns] = await Promise.all([Promise.all(warn.map((p) => warnedAt(env, p, had, now, asking, c.later, actor.zone, !rain).catch(quietly))), Promise.all(wet.map((p) => rainAt(env, p, had, look, now).catch(quietly))), Promise.all(roofs.map((g) => sunAt(env, g, places, had, now).catch(quietly)))]);
+    for (const w of warned) if (w) { rows.push(...w.rows); over.push(...w.over); if (w.notice) notices.push(w.notice); } for (const r of [...rains, ...suns]) if (r) { rows.push(r.row); notices.push(r.notice); }
+    if (rows.length) await db.batch(write(db, me, rows));
+    const looks = [...wet.length || unsure ? [now + RAINS] : [], ...warn.length ? [now + WARNS] : [], ...roofs.map(([r]) => nextLook(now, r!))];
+    return { notices, over, next: looks.length ? iso(Math.min(...looks)) : null };
   },
 };

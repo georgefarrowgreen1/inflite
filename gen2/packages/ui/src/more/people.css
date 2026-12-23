@@ -14,5 +14,7 @@
   .i-people-more:has(:focus-visible) { opacity: 1; pointer-events: auto; }
   .i-people-line[data-more], .i-people-line[data-more] a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+/* (what was looked for may be some way along) */
+.i-people-line .i-li p:has(> .i-people-mark) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .i-people-mark { background: var(--lime-tint); color: var(--ink); font-weight: var(--bold); border-radius: 3px; }
 @media (forced-colors: active) { .i-people-mark { background: Mark; color: MarkText; } }

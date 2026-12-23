@@ -1,0 +1,32 @@
+// The words for being told of rain and warnings: where, when, and what the older InFlite still tells someone. Pure.
+import type { AnswerOf } from '@inflite/contract';
+import type { Fcast } from '../../parts/sky.ts';
+import { listOf } from '../../parts/words.ts';
+
+export type Chosen = AnswerOf<'weather.choices'>; type Place = Chosen['places'][number]; type Key = Place['key'];
+export type Older = NonNullable<Chosen['older']>;
+/** How many places each can be on at. */
+export const MOST = 12;
+/** What a place is called in a sentence: home is "Home", wherever that is. */
+export const calledAt = (p: Place) => p.key === 'home' ? 'Home' : p.label;
+/** What's over its switches: "Home, in Lewes". */
+export const headed = (p: Place) => p.key === 'home' && p.label !== 'Home' ? `Home, in ${p.label}` : p.label;
+/** Where either's on, for a row: "Home and Lewes", "Home, Lewes and 3 more", "Nowhere yet". One that isn't a place of theirs any more isn't counted. */
+export function whereOn({ choices: { rain, warn, sun }, places }: Pick<Chosen, 'choices' | 'places'>): string {
+  const on = places.filter((p) => rain.includes(p.key) || warn.includes(p.key)).map(calledAt), all = !on.length ? 'Nowhere yet' : on.length > 3 ? `${on.slice(0, 2).join(', ')} and ${on.length - 2} more` : listOf(on); return !sun ? all : on.length ? `${all}. Sun on your panels too` : 'Only sun on your panels';
+}
+/** One place's switch turned. What's no longer a place of theirs is let go at the same time, so it doesn't use up one of the twelve. */
+export const turned = (on: Key[], key: Key, to: boolean, places: Place[]): Key[] => places.map((p) => p.key).filter((k) => k === key ? to : on.includes(k));
+/** What quiet hours are now, for the row that leads to them. */
+export const quietSays = (quiet: string | null | undefined) => quiet ? `${quiet.replace('-', ' to ')}, for everything` : quiet === '' ? 'None' : '22:00 to 07:00, for rain and yellow warnings only';
+/** "rain at Home; warnings at Home and Lewes" */
+const both = (o: Older) => [o.rain.length && `rain at ${listOf(o.rain)}`, o.warn.length && `warnings at ${listOf(o.warn)}`].filter(Boolean).join('; ');
+/** What the older InFlite does, for the offer to do it from here. `sun`: it tells them of the sun on their panels as well, which comes with the rest. */
+export const olderSays = (o: Older, sun = false) => `${still(o)}${sun ? ' It tells you when the sun’s coming out on your solar panels too, and that would come from here as well.' : ''}`;
+const still = (o: Older) => both(o) ? `The older InFlite still tells you about the weather: ${both(o)}.${o.emails ? ' The emails would stop. InFlite sends notifications only.' : ''}` : 'The older InFlite still emails you official warnings. That would stop, as InFlite sends notifications only.';
+/** The same while their places are still there, so that nobody turns on a second set without knowing. */
+export const olderToo = (o: Older) => both(o) ? `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
+
+/* ---- a notice that's been opened ---- */
+/** What's become of the warning a notice was about. `wait`: what's here is from before, and what's newer is on its way. `unsure`: they couldn't all be read, so it can't be called over. */
+export function whatOf(f: Pick<Fcast, 'warnings' | 'checked'>, id: string, { stale, asking }: { stale: boolean; asking: boolean }): 'here' | 'wait' | 'unsure' | 'over' { return f.warnings.some((w) => w.id === id) ? 'here' : stale && asking ? 'wait' : stale || !f.checked ? 'unsure' : 'over'; }

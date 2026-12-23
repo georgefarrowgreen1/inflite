@@ -44,7 +44,7 @@ test('something new brings a conversation back from Archive and from Later, but 
 /* ---- who it's really from ---- */
 test('a message that isn’t from where it says is marked, or goes to Spam when that address asks for it', async () => {
   const w = await start(), fail = (p: string) => `mx.cloudflare.net; dkim=none; dmarc=fail header.from=bank.example policy.dmarc=${p}; spf=softfail`;
-  await w.deliver(eml({ 'Authentication-Results': fail('none'), From: 'Your Bank <help@bank.example>', Subject: 'Quick question' }), 'ada@inflite.ai'); assert.deepEqual((await inbox(w)).threads[0]!.labels, ['Unverified']);
+  await w.deliver(eml({ 'Authentication-Results': fail('none'), From: 'Your Bank <help@bank.example>', Subject: 'Quick question' }), 'ada@inflite.ai'); assert.deepEqual((await inbox(w)).threads[0]!.labels, ['Unverified']); assert.equal((await first(w)).messages[0]!.unproved, true);
   await w.deliver(eml({ 'Authentication-Results': fail('reject'), From: 'Your Bank <help@bank.example>', Subject: 'Account locked' }), 'ada@inflite.ai'); assert.equal((await inbox(w)).threads.length, 1);
   assert.equal((await inbox(w, w.ada, { box: 'spam' })).threads[0]!.subject, 'Account locked'); assert.equal(w.jobs.filter((j) => j.do === 'found' && j.tell).length, 1, 'no notice for spam');
 });

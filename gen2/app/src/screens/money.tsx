@@ -4,10 +4,10 @@ import { useState } from 'preact/hooks';
 import { Beside, Button, Card, Empty, Figure, Figures, Label, Menu, ReadChart, Row, Rows, Select, Stack, Text, Title, say, type MenuItem } from '@inflite/ui';
 import type { ComponentChildren } from 'preact';
 import { items, did, failed, me, useRoute, type Patch } from '../data.ts'; import type { ScreenProps } from '../router.ts';
-import { Acts } from '../parts/acts.tsx'; import { AddSheet } from '../parts/add.tsx'; import { sourceOf, type Action } from '../parts/kinds.ts'; import { useNow } from '../parts/now.ts'; import { Older, Ready } from '../parts/state.tsx'; import { useSpaces } from '../parts/where.tsx';
+import { Acts } from '../parts/acts.tsx'; import { AddSheet } from '../parts/add.tsx'; import { detailOf, hrefOf, sourceOf, type Action } from '../parts/kinds.ts'; import { useNow } from '../parts/now.ts'; import { Older, Ready } from '../parts/state.tsx'; import { useSpaces } from '../parts/where.tsx';
 import { Me } from '../parts/me.tsx';
 import { addDays, cap, count, dayShort, dateName, money, monthName } from '../parts/words.ts';
-import { ageSaid, axis, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, isCash, monthSaid, monthShort, monthsOf, outBy, owedAfter, shared, signed, sumsSaid, totals, unitsSaid, type Answer, type Cash } from './money/sums.ts';
+import { ageSaid, axis, besides, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, isCash, monthSaid, monthShort, monthsOf, outBy, owedAfter, shared, signed, soldOf, sumsSaid, totals, unitsSaid, type Answer, type Cash } from './money/sums.ts';
 import { BetweenSheet, FormSheet, HeldSheet, LineSheet, StatementSheet, useNames, type Open } from './money/sheets.tsx';
 
 const PARTS = { '': 'Everything', bills: 'Bills', subscriptions: 'Subscriptions', payments: 'In and out', held: 'Accounts and investments' } as const, BIN: MenuItem = { label: 'Bin', glyph: 'bin', href: '/bin?kind=money', aside: true }; type Part = keyof typeof PARTS;
@@ -75,7 +75,12 @@ function Investments({ m, open }: { m: Answer; open: (o: Open) => void }) {
   const { now, zone } = useNow(), all = holdingsOf(m), { sums, unpriced } = heldTotals(all), live = all.some((h) => h.live), inv = m.investments;
   return <div><Label>Investments</Label>{!all.length ? <Rows><Row wrap title="No investments yet" detail="Write down what you hold, what it cost and what it’s worth." onOpen={() => open({ is: 'add', form: 'holding' })} /></Rows> : <Stack gap={3}><Figures><Figure value={sumsSaid(sums, 'No prices just now')}>{live && inv?.change ? `${inv.change > 0 ? 'Up' : 'Down'} ${money(inv.change, inv.currency)} since the last close` : all.length === 1 ? 'in one investment' : `in ${count(all.length, 'investment')}`}</Figure></Figures>
     <Rows>{all.map((h) => <Row key={h.key} wrap title={h.name} detail={under(ageSaid(h.at, now, zone, h.live ? 'Priced' : 'As of'), gainSaid(h) ?? unitsSaid(h.units))} onOpen={() => open(h.item ? { is: 'item', id: h.item.id } : { is: 'held', key: h.key })} end={<Text as="span" size={2} num strong={h.value !== null}>{h.value === null ? 'No price' : money(h.value, h.currency)}</Text>} />)}</Rows>
-    <Text size={2} tone="mut">{`${inv?.credit ?? ''}${unpriced ? ` ${unpriced === 1 ? 'One has' : `${unpriced} have`} no price just now, so ${unpriced === 1 ? 'it isn’t' : 'they aren’t'} in the total.` : ''}`.trim()}</Text></Stack>}</div>;
+    <Text size={2} tone="mut">{`${inv?.credit ?? ''}${unpriced ? ` ${unpriced === 1 ? 'One has' : `${unpriced} have`} no price just now, so ${unpriced === 1 ? 'it isn’t' : 'they aren’t'} in the total.` : ''}`.trim()}</Text></Stack>}<Besides m={m} /></div>;
+}
+/** What a newer InFlite wrote down here, which this one shows and leaves as it is. */
+function Besides({ m }: { m: Answer }) {
+  const { now, zone } = useNow(), all = besides(m); if (!all.length) return null;
+  return <><Label>Following, sold and put in an ISA</Label><Rows>{all.map((i) => <Row key={i.id} wrap title={i.title} detail={soldOf(i) ? 'All sold' : detailOf(i, zone, now)} href={hrefOf(i)} />)}</Rows></>;
 }
 
 /* ---- what's open over it ---- */

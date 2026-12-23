@@ -18,7 +18,7 @@ import { MB, bytesOf, broke, choosing, domainOf, holdOf, keyOf, lower, type Env,
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
 type Missing = AnswerOf<'mail.list'>['missing'][number];
 /** Gen 1's Mail not answering, for whatever reason, never keeps what's here from being shown. */
-const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your first InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
+const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your older InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
 
 /* ---- the list: this mailbox and, for the owner, Gen 1's beside it ---- */
 type At = [number, string];

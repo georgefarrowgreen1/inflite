@@ -15,6 +15,8 @@ import type { Media } from './media.ts';
 import type { Groups, Toward } from './groups.ts';
 import { waitingName, type Opening } from './open.ts';
 import { MOST, cut, inShort } from './body.ts';
+import { isStale } from './days.ts';
+import { FOLLOW } from './wire.ts';
 import { newChatId, newTurn, type ChatDb, type Doing, type Mine, type Out, type OutFile, type Trouble, type Write } from './store.ts';
 
 export interface SendDeps {
@@ -50,9 +52,12 @@ const OWN = new Set<Doing['do']>(['read', 'mine', 'back', 'hide', 'drop']), firs
 
 export function sender(d: SendDeps): Sender {
   const { db, call, account } = d, now = d.now ?? Date.now, pause = d.pause ?? ((ms: number) => new Promise((ok) => { setTimeout(ok, ms); })), going = signal<ReadonlyMap<string, number>>(new Map());
-  let over = false, begun = false, ours = 0; const is = (turn: string, n: number | null) => { const m = new Map(going.peek()); if (n === null) m.delete(turn); else m.set(turn, n); going.value = m; };
-  const write = async (w: Write[]) => { ours++; try { await db.write(w); } finally { ours--; } }, quick = <T>(go: () => Promise<T>) => d.lock(OUT, go), of = async (id: string) => (await db.all('out')).filter((o) => o.id === id), drops = (rows: Out[]): Write[] => rows.map((o) => ({ in: 'out', drop: o.turn }));
+  let over = false, begun = false; const is = (turn: string, n: number | null) => { const m = new Map(going.peek()); if (n === null) m.delete(turn); else m.set(turn, n); going.value = m; };
+  /** What's being written from here, which isn't news when it's heard. (Whatever else is written meanwhile is: they may have pressed Enter.) */ const ours = new Set<string>(), same = (w: Write[]) => JSON.stringify(w);
+  const write = async (w: Write[]) => { const is = same(w); ours.add(is); try { await db.write(w); } finally { ours.delete(is); } }, quick = <T>(go: () => Promise<T>) => d.lock(OUT, go), of = async (id: string) => (await db.all('out')).filter((o) => o.id === id), drops = (rows: Out[]): Write[] => rows.map((o) => ({ in: 'out', drop: o.turn }));
   const seal = async (name: Pick<Out, 'do' | 'id'> & { mark?: string }, what: object) => { const [k] = await d.me(); if (!k) throw new LockError('missing'); return sealKept(k, waitingName(name), 0, what); };
+  /** From asking for something until it's written here, with no answer to what's new on its way: one made ready before this was done would put back what there was. (A message's own number says which is newer. These have none.) */
+  const alone = <T>(go: () => Promise<T>) => d.lock(FOLLOW, go);
   /** Changes one that's there, if it is still. */
   const change = <T extends Out>(turn: string, to: (o: T) => T | null) => quick(async () => { const o = await db.get('out', turn) as T | undefined, next = o && to(o); if (next) await write([{ in: 'out', put: next }]); return next ?? null; });
 
@@ -125,6 +130,7 @@ export function sender(d: SendDeps): Sender {
 
   const does: { [D in Doing['do']]: (o: Row<D>, rows: Out[]) => Promise<Came> } = {
     async say(o, rows) {
+      if (isStale(o, now())) { await quick(async () => lapse(await of(o.id))); return 'done'; }
       const away = rows.find((x) => x.id === o.id && (x.do === 'back' || x.do === 'hide'));
       if (away) {
         await d.look(); if (await db.said(o.id)) { await write([{ in: 'out', drop: o.turn }, ...await d.media.up(o.files)]); return 'done'; }
@@ -134,7 +140,9 @@ export function sender(d: SendDeps): Sender {
       const mine = async () => { const s = await db.said(o.id); if (s?.by !== account) return false; await write([{ in: 'out', drop: o.turn }, ...await reworded(o, s), { in: 'later', drop: o.id }, ...await d.media.up(o.files)]); return true; }; if (await mine()) return 'done';
       const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'say'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
       const done = async (w: Write[]): Promise<Came> => { await write([{ in: 'out', drop: o.turn }, ...w, { in: 'later', drop: o.id }, ...await d.media.up(at.files)]); return 'done'; };
-      try { const { said } = await call('chat.say', { params: { id: o.chat, msg: o.id }, body: { ...await sealed(at, { kind: 'said', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.answers && r.to.n !== undefined ? { answers: at.answers } : {}) } }); return done(await come(said)); }
+      const go = async (): Promise<Came> => { const { said } = await call('chat.say', { params: { id: o.chat, msg: o.id }, body: { ...await sealed(at, { kind: 'said', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.answers && r.to.n !== undefined ? { answers: at.answers } : {}) } }); return done(await come(said)); };
+      // (one that was to go later isn't any more. Nothing else that's said waits for what's new)
+      try { return await (await db.get('later', o.id) ? alone(go) : go()); }
       catch (e) {
         const f = failed(e); if (f.code === 'already_done') { await d.look(); if (await mine()) return 'done'; await write([{ in: 'out', drop: o.turn }]); await d.media.drop(at.files.map((x) => x.id)); return 'done'; }
         // (a file that's waited a day by itself is let go of there)
@@ -157,32 +165,34 @@ export function sender(d: SendDeps): Sender {
       try { await call('chat.back', { params: { id: o.chat, msg: o.id } }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const s = await db.said(o.id);
       await write([{ in: 'out', drop: o.turn }, ...(s ? [{ in: 'said', put: { id: s.id, chat: s.chat, by: s.by, at: s.at, form: s.form, n: s.n, back: true, ...(s.fade ? { fade: s.fade } : {}), files: [] } } satisfies Write, ...await marksOff(o.id), ...s.files.map((f): Write => ({ in: 'files', drop: f.id }))] : [])]); return 'done';
     },
-    async hide(o) {
+    hide: (o) => alone(async (): Promise<Came> => {
       try { await call('chat.hide', { params: { id: o.chat, msg: o.id } }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const s = await db.said(o.id);
       await write([{ in: 'out', drop: o.turn }, ...(s ? [{ in: 'said', drop: [s.chat, s.at] } satisfies Write, ...await marksOff(o.id), ...s.files.map((f): Write => ({ in: 'files', drop: f.id }))] : [])]); return 'done';
-    },
+    }),
     async mark(o) {
       const s = await db.said(o.id), done = async (w: Write[]): Promise<Came> => { await write([{ in: 'out', drop: o.turn }, ...w]); return 'done'; }; if (s?.back) return done([]); if (o.tries && o.box && (await db.marksOn([o.id])).some((m) => m.id === o.mark)) return done([]);
       try {
-        if (!o.box) { await call('chat.mark', { params: { id: o.chat, msg: o.id }, body: { none: true } }); return done([{ in: 'marks', drop: [o.id, account] }]); }
+        if (!o.box) return await alone(async () => { await call('chat.mark', { params: { id: o.chat, msg: o.id }, body: { none: true } }); return done([{ in: 'marks', drop: [o.id, account] }]); });
         const r = await ready(o as typeof o & { box: string }); if (r === 'again' || 'trouble' in r) return r; const what = await d.open.waiting(r.o) as Mark | null; if (!what) return done([]);
-        const { wraps, list, ...x } = await sealed(r.o, { kind: 'mark', chat: o.chat, id: o.mark, n: 0, on: o.id }, what, r.to); await call('chat.mark', { params: { id: o.chat, msg: o.id }, body: { id: o.mark, ...x, wraps, ...(list === undefined ? {} : { list }), ...(o.answer ? { answer: true as const } : {}) } });
-        // (of something that isn't here, it comes with it)
-        return done(!s ? [] : [{ in: 'marks', put: { msg: o.id, chat: o.chat, by: account, id: o.mark, form: 2, ...x, wrap: wraps[account]!, at: new Date(now()).toISOString() } satisfies MarkRow }]);
+        const { wraps, list, ...x } = await sealed(r.o, { kind: 'mark', chat: o.chat, id: o.mark, n: 0, on: o.id }, what, r.to); return await alone(async () => {
+          await call('chat.mark', { params: { id: o.chat, msg: o.id }, body: { id: o.mark, ...x, wraps, ...(list === undefined ? {} : { list }), ...(o.answer ? { answer: true as const } : {}) } });
+          // (of something that isn't here, it comes with it. It may have come since this began, with the mark there was then)
+          return done(!await db.said(o.id) ? [] : [{ in: 'marks', put: { msg: o.id, chat: o.chat, by: account, id: o.mark, form: 2, ...x, wrap: wraps[account]!, at: new Date(now()).toISOString() } satisfies MarkRow }]);
+        });
       } catch (e) {
         // (what it was on has gone, or it's there from last time)
         const f = failed(e); if (f.code !== 'already_done' && f.code !== 'not_found' && f.code !== 'cannot') throw e; await d.look(); const is_ = await db.said(o.id); if (f.code !== 'cannot' || !is_ || is_.back) return done([]); throw e;
       }
     },
-    async read(o) {
+    read: (o) => alone(async (): Promise<Came> => {
       try { await call('chat.read', { params: { id: o.chat }, body: { upto: o.upto } }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const c = await db.get('chats', o.chat);
       const read = c && o.upto > c.mine.read ? o.upto : c?.mine.read; const after = c ? (await db.page(o.chat, { after: read!, most: Infinity })).filter((s) => s.by !== account && !s.note && !s.back).length : 0;
       await write([{ in: 'out', drop: o.turn }, ...(c ? [{ in: 'chats', put: { ...c, mine: { ...c.mine, read: read!, unread: Math.min(c.mine.unread, after), again: false } } } satisfies Write] : [])]); return 'done';
-    },
-    async mine(o) {
+    }),
+    mine: (o) => alone(async (): Promise<Came> => {
       try { await call('chat.mine', { params: { id: o.chat }, body: o.set }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const c = await db.get('chats', o.chat);
       await write([{ in: 'out', drop: o.turn }, ...(c ? [{ in: 'chats', put: { ...c, mine: withMine(c.mine, o.set) } } satisfies Write] : [])]); return 'done';
-    },
+    }),
     async later(o, rows) {
       const done = async (w: Write[], files = o.files): Promise<Came> => { await write([{ in: 'out', drop: o.turn }, ...w, ...await d.media.up(files)]); return 'done'; }, away = rows.find((x) => x.id === o.id && x.do === 'drop');
       /** It's there as it's wanted, or it's been said. */ const got = async (): Promise<Write[] | null> => { const s = await db.said(o.id), w = s && await reworded(o, s); if (w) return !o.version || !w.length ? w : null; const [l, what] = [await db.get('later', o.id), await d.open.waiting(o) as Body | null]; return l && what && await sameLater(l, o.due, what) ? [] : null; };
@@ -190,7 +200,7 @@ export function sender(d: SendDeps): Sender {
       if (away) { await d.look(); if (await db.said(o.id)) return done([]); const wait = await db.get('later', o.id) ? 0 : away.at + AIR - now(); if (wait > 0) return { rest: wait }; await write([{ in: 'out', drop: o.turn }]); await d.media.drop(o.files.map((f) => f.id)); return 'done'; }
       if (o.tries) { await d.look(); const w = await got(); if (w) return done(w); }
       if (Date.parse(o.due) < now() + 50e3) return no('The time you chose has gone by. Choose another, or send it now.'); const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'later'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
-      try { const { later } = await call('chat.later.put', { params: { id: o.chat, msg: o.id }, body: { due: o.due, ...await sealed(at, { kind: 'later', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.version ? { version: at.version } : {}) } }); return done([{ in: 'later', put: later }], at.files); }
+      try { return await alone(async () => { const { later } = await call('chat.later.put', { params: { id: o.chat, msg: o.id }, body: { due: o.due, ...await sealed(at, { kind: 'later', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.version ? { version: at.version } : {}) } }); return done([{ in: 'later', put: later }], at.files); }); }
       catch (e) {
         const f = failed(e); if (f.code === 'already_done' && !at.version) {
           // (it's there from last time, as it was then or as it is; or its time has come since; or it's been put away)
@@ -201,8 +211,8 @@ export function sender(d: SendDeps): Sender {
       }
     },
     async drop(o) {
-      try { await call('chat.later.drop', { params: { id: o.chat, msg: o.id } }); } catch (e) { const f = failed(e); if (f.code !== 'not_found' && f.code !== 'cannot') throw e; await d.look(); }
-      const l = await db.get('later', o.id); await write([{ in: 'out', drop: o.turn }, { in: 'later', drop: o.id }, ...(l?.files ?? []).map((f): Write => ({ in: 'files', drop: f }))]); return 'done';
+      const away = async (): Promise<Came> => { const l = await db.get('later', o.id); await write([{ in: 'out', drop: o.turn }, { in: 'later', drop: o.id }, ...(l?.files ?? []).map((f): Write => ({ in: 'files', drop: f }))]); return 'done'; };
+      try { return await alone(async () => { await call('chat.later.drop', { params: { id: o.chat, msg: o.id } }); return away(); }); } catch (e) { const f = failed(e); if (f.code !== 'not_found' && f.code !== 'cannot') throw e; await d.look(); return away(); }
     },
   };
   const sameLater = async (l: LaterRow, due: string, what: Body) => { const b = await d.open.later(l); return !!b && !l.stuck && Date.parse(l.due) === Date.parse(due) && bare(b) === bare(what); };
@@ -242,7 +252,9 @@ export function sender(d: SendDeps): Sender {
       void (async () => { try { while (at.more && !over) { const h = at.hurry; at.more = at.hurry = false; await d.lock(SEND + name, () => pass(chat, own, h)); } } catch { if (!over) wake(chat, SELDOM); } finally { busy.delete(name); } })();
     }
   }
-  const all = async (hurry: boolean) => { for (const chat of new Set((await db.all('out')).map((o) => o.chat))) go(chat, hurry); };
+  /** What was written so long ago that it would have gone by now, and never went, isn't said now: it goes, with all that was to be done to it. */
+  const lapse = async (rows: Out[]) => { const ids = new Set(rows.flatMap((o) => isStale(o, now()) ? [o.id] : [])), those = rows.filter((o) => ids.has(o.id)); if (!those.length) return false; await write(drops(those)); await d.media.drop(those.flatMap((o) => 'files' in o ? o.files.map((f) => f.id) : [])); return true; };
+  const all = async (hurry: boolean) => { await quick(async () => lapse(await db.all('out'))); for (const chat of new Set((await db.all('out')).map((o) => o.chat))) go(chat, hurry); };
 
   /* ---- what's to be said later, while it waits there ---- */
   let tending: Promise<void> | null = null, more = false;
@@ -270,7 +282,7 @@ export function sender(d: SendDeps): Sender {
   return {
     going, stop() { over = true; for (const f of stops) f(); }, told() { void all(false).catch(() => {}); tend(); },
     async start() {
-      begun = true; was = d.online.peek(); stops = [db.heard((w) => { if (ours) return; const chats = new Set<string>(); let later = false; for (const x of w) if (x.in === 'out' && 'put' in x) chats.add(x.put.chat); else if (x.in === 'out') { if ('drop' in x) later = true; } else if (x.in === 'later' && 'put' in x) later = true; else if (x.in === 'said' && 'put' in x && x.put.by === account) chats.add(x.put.chat); for (const c of chats) go(c); if (later) tend(); }),
+      begun = true; was = d.online.peek(); stops = [db.heard((w) => { if (ours.has(same(w))) return; const chats = new Set<string>(); let later = false; for (const x of w) if (x.in === 'out' && 'put' in x) chats.add(x.put.chat); else if (x.in === 'out') { if ('drop' in x) later = true; } else if (x.in === 'later' && 'put' in x) later = true; else if (x.in === 'said' && 'put' in x && x.put.by === account) chats.add(x.put.chat); for (const c of chats) go(c); if (later) tend(); }),
         d.online.subscribe((on) => { if (on && !was) { void all(true).catch(() => {}); tend(); } was = on; })]; await all(false); tend();
     },
     say: (chat, what) => inTurn(chat, async () => { const m = await made(chat, what); return nothing(m.body) ? null : put(chat, m.body, m.files, m); }),
