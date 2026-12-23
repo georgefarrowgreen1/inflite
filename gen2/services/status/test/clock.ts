@@ -13,11 +13,11 @@ export interface Mail { to: string; subject: string; text: string; html: string 
 export function world(at = NOW) {
   let now = at; const down = new Set<StatusPart>(), slow = new Set<StatusPart>(), asked: { url: string; init: RequestInit }[] = [], pushed: { to: string; note: Told }[] = [], mails: Mail[] = [];
   const env = { DB: testDb(join(import.meta.dirname, '../migrations')), KEEP_KEY: 'k'.repeat(40), WATCHES: 'https://2.inflite.ai', OWN: 'https://status2.inflite.ai', FROM: 'status@me.example', OWNER_EMAIL: 'ada@home.example', EMAIL: { async send(m: Mail) { if (h.post) throw Object.assign(new Error('no'), { code: h.post }); mails.push(m); } } } as unknown as Env, db = env.DB;
-  const hosts = new Map((['x-weather', 'x-google', 'x-microsoft', 'x-icloud', 'x-strava', 'x-garmin', 'x-wahoo', 'x-push'] as const).flatMap((p) => { const { how } = partOf(p); return how.by === 'asking' ? how.all.map((a) => [new URL(a.url).hostname, p] as const) : []; }));
+  const hosts = new Map((['x-weather', 'x-prices', 'x-google', 'x-microsoft', 'x-icloud', 'x-strava', 'x-garmin', 'x-wahoo', 'x-push'] as const).flatMap((p) => { const { how } = partOf(p); return how.by === 'asking' ? how.all.map((a) => [new URL(a.url).hostname, p] as const) : []; }));
   const state = (p: StatusPart) => down.has(p) ? 'down' : slow.has(p) ? 'slow' : 'ok', took = (ms: number) => { now += ms; };
   /** what's at an address when nothing's broken but what's in `down` and `slow` */
   const usual = (url: string): Response => {
-    const u = new URL(url), out = hosts.get(u.hostname); if (out) { if (down.has(out)) return new Response('', { status: 503 }); return out === 'x-weather' ? Response.json({ hourly: {} }) : Response.json({ message: 'Sign in' }, { status: 401 }); }
+    const u = new URL(url), out = hosts.get(u.hostname); if (out) { if (down.has(out)) return new Response('', { status: 503 }); return out === 'x-weather' || out === 'x-prices' ? Response.json({ hourly: {}, chart: {} }) : Response.json({ message: 'Sign in' }, { status: 401 }); }
     if (u.pathname === '/') return down.has('open') ? new Response('', { status: 500 }) : new Response('<!doctype html><script type="module" src="/a/app.js"></script>', { headers: html }); if (u.pathname === '/sw.js') return new Response('const VERSION = "0a1b2c";');
     if (u.pathname === '/v2/signin/start') return down.has('signin') ? new Response('', { status: 500 }) : Response.json({ id: 'x', options: {} }); if (u.pathname === '/v2/health') return Response.json({ at: '2027-03-14T14:00:00Z', version: h.version, parts: (['signin', 'day', 'mail', 'chat', 'live', 'routes', 'jobs'] as const).map((id) => ({ id, state: state(id) })) }); throw new Error(`nobody’s at ${url}`);
   };

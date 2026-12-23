@@ -39,7 +39,8 @@ export function Investments({ m, open }: { m: Answer; open: (o: Open) => void })
 /* ---- the whole of it ---- */
 /** What can be done from here, behind the title. */
 export function actionsHere(m: Answer | undefined, open: (o: Open) => void): MenuItem[] {
-  const on = asked.value ?? !!m?.plan.evening; return [{ label: 'Add an investment', glyph: 'plus', onPick: () => open({ is: 'add', form: 'holding' }) }, { label: 'Follow something', glyph: 'eye', onPick: () => open({ is: 'follow' }) }, { label: 'Tell me each evening', glyph: on ? 'check' : 'bell', on, onPick: () => { void evening(!on); } }];
+  // (while the older InFlite has any of what they hold, it's who tells them in the evening, and nothing would come from here)
+  const on = asked.value ?? !!m?.plan.evening; return [{ label: 'Add an investment', glyph: 'plus', onPick: () => open({ is: 'add', form: 'holding' }) }, { label: 'Follow something', glyph: 'eye', onPick: () => open({ is: 'follow' }) }, ...(m && !m.older ? [{ label: 'Tell me each evening', glyph: on ? 'check' as const : 'bell' as const, on, onPick: () => { void evening(!on); } }] : [])];
 }
 /** What they've just chosen, until Money itself says so. */
 const asked = signal<boolean | null>(null);
