@@ -77,7 +77,8 @@ function AnEvent({ of, chat, card }: { of: Line; chat: Chat; card: Of<'event'> }
     if (busy.current) return; busy.current = true;
     try {
       const was = mine.say, next = was === s ? undefined : s, had = await hadOf(card); await put({ say: next });
-      if (next === 'yes' && !had) { const c = toMyDay(card, card); say(`You’re in, and “${card.title}” is in your day`, () => { void items.undo(c); void put({ say: was }).catch(tell); }); }
+      // (undone, what they've answered since, if they have, stays)
+      if (next === 'yes' && !had) { const c = toMyDay(card, card); say(`You’re in, and “${card.title}” is in your day`, () => { void items.undo(c); void put(({ say: is }) => ({ say: is === 'yes' ? was : is })).catch(tell); }); }
       // (what they put there goes only if they say so)
       else if (was === 'yes' && next !== 'maybe' && had?.space === 'me') say(`“${card.title}” is still in your day`, () => { did(`“${card.title}” is out of your day`, items.remove(had.id)); }, 'Take it out');
     } catch (e) { tell(e); } finally { busy.current = false; }

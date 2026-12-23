@@ -45,6 +45,8 @@ test('edited, taken back, marked, answered, forwarded', { timeout: 120_000 }, as
 test('I’m in, and it’s in my day; undone, and it isn’t', { timeout: 120_000 }, async () => {
   await tom.press('Add something'); await tom.press('An event'); await tom.sheet.getByRole('textbox', { name: 'What is it?' }).fill('Punting'); await tom.sheet.getByRole('textbox', { name: 'Day' }).fill(day(2)); await tom.sheet.getByRole('button', { name: 'Send', exact: true }).click(); await maya.press('I’m in: Punting'); await maya.toast('You’re in, and “Punting” is in your day'); await maya.log.getByText('It’s in your day.').waitFor(); await tom.log.getByText('Maya’s in.').waitFor(); assert.equal(await inDay(maya, 'Punting'), true); assert.equal(await inDay(tom, 'Punting'), false);
   await maya.hit(maya.button('Undo')); await until('it’s out of her day', async () => !await inDay(maya, 'Punting')); await maya.log.getByText('You’re in.').waitFor({ state: 'detached' }); await tom.log.getByText('Maya’s in.').waitFor({ state: 'detached' });
+  // (and undone once she's said something else, it's out of her day and what she's said since stays)
+  await maya.press('I’m in: Punting'); await maya.toast('You’re in, and “Punting” is in your day'); await maya.press('Maybe: Punting'); await maya.log.getByText('You might be.').waitFor(); await maya.hit(maya.button('Undo')); await until('it’s out of her day again', async () => !await inDay(maya, 'Punting')); await new Promise((ok) => { setTimeout(ok, 1500); }); assert.equal(await maya.log.getByText('You might be.').count(), 1); await tom.log.getByText('Maya might be.').waitFor();
 });
 let walk = '';
 test('three of them find a time, and one’s chosen', { timeout: 120_000 }, async () => {
