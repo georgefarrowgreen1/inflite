@@ -92,7 +92,11 @@ export function statements(sql: string): string[] {
   if (now.trim()) out.push(now.trim()); return out;
 }
 
+/** (a free port may have been taken by the time everything's built, by another test's or by the machine itself: then it's another) */
 export async function stack(o: Options = {}): Promise<Stack> {
+  for (let left = 4; ; left--) try { return await started(o); } catch (e) { if (o.port || !left || (e as { code?: string }).code !== 'ERR_ADDRESS_IN_USE') throw e; }
+}
+async function started(o: Options): Promise<Stack> {
   const port = o.port ?? await freePort(), url = `http://localhost:${port}`, gen1 = o.gen1 ? gen1Of(resolve(o.gen1)) : null;
   const config = Object.fromEntries(services.map((s) => [s, jsonc(readFileSync(join(root, 'services', s, 'wrangler.jsonc'), 'utf8')) as Config])) as Record<ServiceName, Config>, scripts = await Promise.all(services.map((s) => bundle(join(root, 'services', s, 'src/index.ts'))));
   const kept = o.state ? resolve(o.state) : mkdtempSync(join(tmpdir(), 'inflite2-')), tidy = () => { if (!o.state) rmSync(kept, { recursive: true, force: true }); }; mkdirSync(kept, { recursive: true });

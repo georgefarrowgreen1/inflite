@@ -2,11 +2,13 @@
 // the small things that would give it away. In a real browser against the six real Workers and the household in scene.ts.
 //
 //   SHOTS=<folder> node --no-warnings --test tests/e2e/look.test.ts     leaves the photographs there
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
+import { after, before, beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { SIZES, look, still } from '../../tools/shots.mjs'; import { instantOn } from '../../app/src/parts/words.ts'; import { ZONE, outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 let s: Stack, b: Browser, c: Scene, p: Page; const out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'look-'));
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await p.setViewportSize(SIZES.wide); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
+// (she looks at more here in a minute than anyone would in an hour, and is told to wait a minute after 1,200 requests: so each of these is a visit of its own)
+let visits = 0; beforeEach(async () => { await c.maya.device.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `203.0.113.${++visits}` }); });
 const open = async (to: string) => { await p.goto(to); await still(p); }, side = () => p.locator('#beside'), box = async (at: string) => (await p.locator(at).boundingBox())!, where = () => p.evaluate(() => location.pathname);
 /** Waits for something that has to be asked for each time. (waitForFunction doesn't wait for a promise's answer: any promise will do for it.) */
 const until = async (so: () => Promise<boolean>, what: string) => { for (const end = Date.now() + 8000; !await so();) { assert.ok(Date.now() < end, what); await new Promise((ok) => setTimeout(ok, 150)); } };
