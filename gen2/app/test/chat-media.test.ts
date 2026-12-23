@@ -20,8 +20,21 @@ test('a photo’s drawn again, sealed under a key of its own, and waits here to 
   const f = (await d.db.get('files', id))!; assert.deepEqual([f.out, f.used, f.size], [true, Infinity, f.data.byteLength]); assert.deepEqual(a.out, { id, size: f.size }); assert.equal(new TextDecoder().decode(await openFile('cht_1', id, k, new Uint8Array(f.data))), 'a picture'); await assert.rejects(openFile('cht_2', id, k, new Uint8Array(f.data)));
   assert.notEqual((await d.m.ready('cht_2', p)).sent.id, id, 'and in another chat it’s sealed again');
 });
-test('one to be seen once has nothing to stand for it, and one that moves goes as it is', async () => {
-  const d = device(), once = await d.m.ready('cht_1', put({ once: true })); assert.deepEqual([once.sent.once, once.sent.tiny, once.out.once], [true, undefined, true]); const gif = await d.m.ready('cht_1', put({ id: 'g', file: new Blob(['GIF89a'], { type: 'image/gif' }) })); assert.deepEqual([gif.sent.mime, gif.sent.size], ['image/gif', 6]);
+const T = (s: string) => new TextEncoder().encode(s), part = (s: string | number[]) => { const b = typeof s === 'string' ? T(s) : s; return [b.length, ...b]; };
+/** One that moves: two pictures, each with how long it stays and colours of its own, and that it goes round again. `more` is what else a program put in. */
+const HEAD = [...T('GIF89a'), 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255], AGAIN = [0x21, 0xff, ...part('NETSCAPE2.0'), 3, 1, 0, 0, 0], frame = (c: number) => [0x21, 0xf9, 4, 0, 10, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0x80, c, 0, 0, 0, c, 0, 2, 2, 0x44, 1, 0];
+const PLACE = 'Quay House, 12:04', NOTES = [0x21, 0xfe, ...part(PLACE), ...part('on a phone'), 0], XMP = [0x21, 0xff, ...part('XMP DataXMP'), ...part(`<x>${PLACE}</x>`), 0], OVER = [0x21, 1, ...part(new Array<number>(12).fill(0)), ...part(PLACE), 0];
+test('a picture that moves is sent with its pictures and whether it goes round, and nothing else that was in it', async () => {
+  const bare = [...HEAD, ...AGAIN, ...frame(1), ...frame(2), 0x3b], full = [...HEAD, ...NOTES, ...AGAIN, ...XMP, ...frame(1), 0x21, 0xf9, 4, 1, 9, 9, 0, 0, ...OVER, ...NOTES, ...frame(2), 0x3b, ...T(PLACE)], d = device(), go = async (id: string, b: number[], type = 'image/gif') => { const { sent } = await d.m.ready('cht_1', put({ id, file: new Blob([new Uint8Array(b)], { type }) })); return { sent, is: await openFile('cht_1', sent.id, sent.k, new Uint8Array((await d.db.get('files', sent.id))!.data)) }; };
+  for (const [id, b] of [['full', full], ['bare', bare]] as const) { const { sent, is } = await go(id, b); assert.deepEqual([...is], bare, id); assert.deepEqual([sent.mime, sent.size], ['image/gif', bare.length]); } assert.equal((await go('called', full, 'image/png')).sent.mime, 'image/gif', 'whatever it’s called');
+  // (one that can't be followed to its end is sent still, as every other photo is)
+  for (const [id, b] of [['cut', full.slice(0, 60)], ['odd', [...HEAD, ...frame(1), 7, ...T(PLACE), 0x3b]], ['none', [...HEAD, 0x3b]], ['head', [...T('GIF89a')]]] as const) assert.equal((await go(id, [...b])).sent.mime, 'image/jpeg', id);
+});
+test('a photo that’s only called a GIF is drawn again like any other', async () => {
+  const d = device({ draw: async () => ({ blob: new Blob(['drawn'], { type: 'image/jpeg' }), w: 4, h: 3 }) }), { sent } = await d.m.ready('cht_1', put({ file: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe1]), `Exif GPS ${PLACE}`], { type: 'image/gif' }) })); assert.equal(sent.mime, 'image/jpeg'); assert.equal(new TextDecoder().decode(await openFile('cht_1', sent.id, sent.k, new Uint8Array((await d.db.get('files', sent.id))!.data))), 'drawn');
+});
+test('one to be seen once has nothing to stand for it', async () => {
+  const d = device(), once = await d.m.ready('cht_1', put({ once: true })); assert.deepEqual([once.sent.once, once.sent.tiny, once.out.once], [true, undefined, true]);
 });
 test('a recording, a film and a file say what they are', async () => {
   const d = device(), voice = (await d.m.ready('cht_1', put({ id: 'v', kind: 'voice', file: new Blob(['aaa'], { type: 'audio/webm;codecs=opus' }), secs: 4.2, peaks: [1, 2], name: 'x' }))).sent; assert.deepEqual([voice.mime, voice.secs, voice.peaks, voice.name], ['audio/webm', 4.2, [1, 2], undefined]);
@@ -50,6 +63,13 @@ test('one from the older InFlite opens with what it was locked with there', asyn
 test('when there’s too much, those looked at longest ago go, and never one that’s still to go up', async () => {
   const d = device({ most: 60_000 }), here = async () => (await d.db.filesHere()).map((f) => f.id).sort(), old = (id: string, used: number): FileHere => ({ id, chat: 'cht_1', data: new ArrayBuffer(16_000), size: 16_000, used }); await d.db.write([{ in: 'files', put: old('cfl_1', 30) }, { in: 'files', put: old('cfl_2', 10) }, { in: 'files', put: { ...old('cfl_3', 5), out: true } }]); const s = await d.sent('cfl_4', 'new'); await d.db.write([{ in: 'said', put: said() }]); await d.m.file(said(), s); assert.deepEqual(await here(), ['cfl_1', 'cfl_3', 'cfl_4']);
   assert.ok(await d.m.size() > 48_000); await d.m.clear(); assert.deepEqual(await here(), ['cfl_3']); assert.equal(await (await d.m.file(said(), s)).text(), 'new', 'it comes back when it’s looked at');
+});
+test('files still to go up are never let go of to make room, however little there is', async () => {
+  const d = device({ most: 20_000 }), waits = (id: string): FileHere => ({ id, chat: 'cht_1', data: new ArrayBuffer(16_000), size: 16_000, used: Infinity, out: true }); await d.db.write([{ in: 'files', put: waits('cfl_1') }, { in: 'files', put: waits('cfl_2') }, { in: 'said', put: said() }]); await d.m.file(said(), await d.sent('cfl_3', 'new')); assert.deepEqual((await d.db.filesHere()).map((f) => f.id).sort(), ['cfl_1', 'cfl_2', 'cfl_3']);
+});
+test('a file that comes once Chat’s been stopped is given to whoever asked, and isn’t written down', async () => {
+  const d = device(), s = await d.sent('cfl_a', 'the sea'); await d.db.write([{ in: 'said', put: said() }]); let on = () => {}; const slow = new Promise<void>((ok) => { on = ok; }), real = d.db.write; let wrote = 0; d.db.write = async (x) => { wrote++; return real(x); };
+  const m = media({ db: d.db, online: d.online, now: () => d.w.now, call: (async (...a: Parameters<Call>) => { const r = await d.call(...a); await slow; return r; }) as unknown as Call }), f = m.file(said(), s); await turn(); m.stop(); on(); assert.equal(await (await f).text(), 'the sea'); assert.deepEqual([wrote, await d.db.filesHere()], [0, []]);
 });
 test('full, with nothing here that can be had again, it’s said', async () => {
   const d = device(); d.db.write = async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); }; await assert.rejects(d.m.ready('cht_1', put()), /There isn’t room left on this device/); assert.deepEqual(await d.db.filesHere(), []);

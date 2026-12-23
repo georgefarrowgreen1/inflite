@@ -2,7 +2,7 @@
 // by the notes in the chat that say somebody came or went (takeList and takeBare in packages/crypto). InFlite says who's there too, and the two have to be the same before anything's
 // sealed. When they aren't, the likeliest reason is that this device is behind, so it looks again and reads back by itself before it says that anything's wrong.
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
-import { LockError, listHash, openSaid, takeBare, takeList, type Listed, type Mine } from '@inflite/crypto';
+import { LockError, listHash, openSaid, sameList, takeBare, takeList, type Listed, type Mine } from '@inflite/crypto';
 import type { ChatPerson, ChatRow, Said } from '@inflite/contract';
 import type { ChatDb, Trouble, Write } from './store.ts';
 import type { Keeping } from './kept.ts';
@@ -105,7 +105,7 @@ export function groups(d: GroupsDeps): Groups {
     const o = odd.get(c.id); if (!o) return false; const last = (await notes(c.id)).at(-1);
     // (in one nobody's sealed a list for yet, whoever's agreed to someone's new key has a different one from whoever hasn't)
     if (l.n !== c.list || last && o.at < last.at || l.n === 0 && l.all.some((p) => isNew(p.account) || trust.opens(keys.peek(), p.account, null).length > 1)) { if (last && o.at < last.at) odd.delete(c.id); return false; }
-    if (o.list?.n === l.n && o.list.h === await listHash(c.id, l.n, l.all.map((p) => p.key))) { odd.delete(c.id); return false; } return true;
+    if (await sameList(c.id, l, o.list)) { odd.delete(c.id); return false; } return true;
   }
   const say = (chat: string, w: Who) => { const was = whos.peek().get(chat); if (was && was.state === w.state && was.unknown.join() === w.unknown.join()) return; whos.value = new Map([...whos.peek(), [chat, w]]); if (was && w.state === 'right') d.told?.(); };
   /** Holds the list here against InFlite's. What isn't right is looked into once by itself; if it's no different after that, it's said. */
@@ -172,7 +172,7 @@ export function groups(d: GroupsDeps): Groups {
     },
     async says(s, list) {
       const c = chats.get(s.chat), l = lists.get(s.chat); if (!c || c.kind !== 'group' || c.left || s.by === at || s.form !== 2 || s.n > 0 || !l) return; const o = odd.get(s.chat); if (o && o.at >= s.at) return;
-      if (list?.n === l.n && list.h === await listHash(s.chat, l.n, l.all.map((p) => p.key))) { if (o) { odd.delete(s.chat); dirty.add(s.chat); soon(); } return; } const last = (await notes(s.chat)).at(-1); if (last && s.at < last.at) return; odd.set(s.chat, { at: s.at, list }); dirty.add(s.chat); soon();
+      if (await sameList(s.chat, l, list)) { if (o) { odd.delete(s.chat); dirty.add(s.chat); soon(); } return; } const last = (await notes(s.chat)).at(-1); if (last && s.at < last.at) return; odd.set(s.chat, { at: s.at, list }); dirty.add(s.chat); soon();
     },
     async list(chat) { await settled(); const c = chats.get(chat), l = lists.get(chat); return c && l && !c.left && l.n === c.list && self.who(chat).state === 'right' ? l : null; },
   };

@@ -1,11 +1,13 @@
 // Photos, films, recordings and files. Each is sealed under a key of its own, here, before it goes anywhere, and what this device keeps of one is what
 // InFlite has of it: letters nobody can read without the message it came in. They're opened as they're looked at, and the least recently looked at go when
-// there's too much. A photo is always drawn again before it's sent, so that nothing's in it but the picture: not where it was taken, nor on whose phone.
+// there's too much. A photo is always drawn again before it's sent (or copied, if it moves: gif.ts), so that nothing's in it but the picture: not where it was
+// taken, nor on whose phone.
 import { effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { Said } from '@inflite/contract';
 import { LockError, openFile, openGen1File, sealFile } from '@inflite/crypto';
 import type { Put, Sent } from './index.ts';
+import { bareGif, isGif } from './gif.ts';
 import { MOST_FILES, newChatId, type ChatDb, type FileHere, type OutFile, type Write } from './store.ts';
 
 /** What's drawn of a picture: a JPEG no wider or taller than `most`. Throws when this browser can't read it. */
@@ -61,12 +63,10 @@ export function media(d: MediaDeps): Media {
 
   /* ---- going ---- */
   async function photo(p: Put): Promise<{ bytes: Uint8Array; sent: Omit<Sent, 'id' | 'k'> }> {
-    // (one that moves would stop if it were drawn, and has nowhere to say where it's from)
-    const moves = p.file.type === 'image/gif'; let big: Awaited<ReturnType<Draw>>;
-    try { big = await draw(p.file, ACROSS, .85); } catch { throw cannot('That picture can’t be opened here. Send it as a file, or save it as a JPEG.'); }
-    // (what's to be seen once has nothing to stand for it, however small)
-    const file = moves ? p.file : big.blob, tiny = p.once ? undefined : await draw(big.blob, TINY, .5).then((t) => tinyOf(t.blob)).catch(() => undefined);
-    return { bytes: await bytesOf(file), sent: some({ kind: 'photo', mime: moves ? 'image/gif' : 'image/jpeg', size: file.size, w: big.w, h: big.h, tiny, once: p.once ? true : undefined, alt: p.alt?.trim() || undefined }) };
+    let big: Awaited<ReturnType<Draw>>; try { big = await draw(p.file, ACROSS, .85); } catch { throw cannot('That picture can’t be opened here. Send it as a file, or save it as a JPEG.'); }
+    // (one that moves would stop if it were drawn, so it's copied, and one that can't be is still. What's to be seen once has nothing to stand for it, however small)
+    const moves = isGif(await bytesOf(p.file.slice(0, 6))) ? bareGif(await bytesOf(p.file)) : null, bytes = moves ?? await bytesOf(big.blob), tiny = p.once ? undefined : await draw(big.blob, TINY, .5).then((t) => tinyOf(t.blob)).catch(() => undefined);
+    return { bytes, sent: some({ kind: 'photo', mime: moves ? 'image/gif' : 'image/jpeg', size: bytes.length, w: big.w, h: big.h, tiny, once: p.once ? true : undefined, alt: p.alt?.trim() || undefined }) };
   }
   async function other(p: Put): Promise<{ bytes: Uint8Array; sent: Omit<Sent, 'id' | 'k'> }> {
     if (p.file.size > MOST) throw cannot(TOO_BIG); if (!p.file.size) throw cannot(`${p.name ? `“${p.name}”` : 'That file'} is empty.`); let bytes: Uint8Array;

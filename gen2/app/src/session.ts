@@ -98,7 +98,8 @@ async function held(): Promise<Key | null> {
 }
 /** Looks for the account key on this device, and says how it stands. */
 export async function lookForKey(): Promise<KeyState> { if (await held()) return 'open'; const { epoch } = await call('keys.get'); return keyState.value = epoch ? 'locked' : 'none'; }
-async function opened(): Promise<Key> { const k = await held(); if (!k) throw no('Your account key isn’t open on this device yet. Confirm it’s you to open it.', 'key'); return k; }
+const NOT_OPEN = 'Your account key isn’t open on this device yet. Confirm it’s you to open it.';
+async function opened(): Promise<Key> { const k = await held(); if (!k) throw no(NOT_OPEN, 'key'); return k; }
 
 type Entered = { me: Me; key: KeyState };
 async function entered(who: Me, sealed: Sealed[], k: Key | null): Promise<Entered> { await signedIn(who); if (k) await keep(k); else keyState.value = sealed.length ? 'locked' : 'none'; return { me: who, key: keyState.peek()! }; }
@@ -393,7 +394,7 @@ export const seenLate = async () => { late.value = []; await kept.set('late', un
 /* ---- what the account key is for ---- */
 /** The account's own key pairs, and the Chat key as the first generation's client takes it. Never store these. */
 export const account = (anew = false) => plainly((async () => {
-  let k = await opened(); if (anew) { const now = await call('keys.get'); if (now.epoch === k.epoch) { k = await checked(k.ak, k.epoch, now.sealed); await keep(k); } }
+  let k = await opened(); if (anew) { const now = await call('keys.get'); /* (what's here isn't what's used now, and saying it was would be taken as there being nothing newer) */ if (now.epoch !== k.epoch) throw no(NOT_OPEN, 'key'); k = await checked(k.ak, k.epoch, now.sealed); await keep(k); }
   return { epoch: k.epoch, ...await openKeys(k.ak, k.sealed), was: (await openWas(k.ak, k.sealed)).box };
 })());
 /** 32 bytes that only this person's devices have, for what Ask remembers. Made the first time it's wanted. */

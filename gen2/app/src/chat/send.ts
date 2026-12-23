@@ -38,6 +38,8 @@ const OUT = 'inflite:chat:out', SEND = 'inflite:chat:send:', AT_ONCE = 2, SELDOM
 export const WAITS: ReadonlySet<string> = new Set(['offline', 'busy', 'slow_down', 'source_down', 'signed_out', 'broken']);
 const TOO_LONG = 'That’s too long to send in one.', GONE = 'That’s not there any more.';
 const no = (said: string): { trouble: Trouble } => ({ trouble: { why: 'no', said } }), bad = (words: string) => new CallFailed('bad_request', words), bare = ({ list: _, ...b }: Body) => JSON.stringify(b);
+/** Words that are too long are told of before any of it goes. */
+export function wordsFit(t: string): void { if (t.length > MOST.words) throw bad(`${TOO_LONG} Up to ${MOST.words.toLocaleString('en-GB')} letters will go.`); }
 /** A card's told of too, where reading it would cut it. */
 function fits(c: Card): void {
   if (((c.is === 'note' ? c.text : c.is === 'event' ? c.notes : '') ?? '').length > MOST.note) throw bad(`${TOO_LONG} Up to ${MOST.note.toLocaleString('en-GB')} letters will go in a ${c.is === 'note' ? 'note' : 'plan’s notes'}.`); if (c.is === 'times' && c.options.length > MOST.options) throw bad(`Up to ${MOST.options} times can be asked about at once.`);
@@ -58,7 +60,7 @@ export function sender(d: SendDeps): Sender {
   const row = (chat: string, id: string, what: Doing): Out => ({ turn: newTurn(), chat, id, at: now(), tries: 0, ...what });
   /** What somebody wrote, as it's kept in the message. `was`: what there was before, when it's changed. */
   async function made(chat: string, what: Draft, was?: Body | null): Promise<{ body: Body; files: OutFile[]; named?: string[]; answers?: string }> {
-    const t = what.t.replaceAll('\u0000', ''); if (t.length > MOST.words) throw bad(`${TOO_LONG} Up to ${MOST.words.toLocaleString('en-GB')} letters will go.`); if ((what.files?.length ?? 0) > MOST.files) throw bad(`Up to ${MOST.files} files can go in one message.`); if (what.card) fits(what.card);
+    const t = what.t.replaceAll('\u0000', ''); wordsFit(t); if ((what.files?.length ?? 0) > MOST.files) throw bad(`Up to ${MOST.files} files can go in one message.`); if (what.card) fits(what.card);
     const sent: Sent[] = [], files: OutFile[] = []; for (const p of what.files ?? []) { const r = await d.media.ready(chat, p); sent.push(r.sent); files.push(r.out); }
     const re = what.re === undefined ? was?.re : await quoted(what.re), all = what.files ? sent : was?.files ?? [], card = what.card ?? was?.card, at = what.at?.filter((a) => a.to <= t.length);
     return { body: { v: 1, ...(t.trim() ? { t } : {}), ...(re ? { re } : {}), ...(all.length ? { files: all } : {}), ...(card ? { card } : {}), ...(was?.fwd ? { fwd: true as const } : {}), ...(at?.length ? { at } : {}) }, files, ...(at?.length ? { named: [...new Set(at.map((a) => a.who))] } : {}), ...(re ? { answers: re.id } : {}) };
@@ -289,7 +291,7 @@ export function sender(d: SendDeps): Sender {
         const sent = o && !still(o) ? o : null; await db.write([...drops(rows.filter((x) => x !== sent)), ...(never ? [] : [{ in: 'out', put: row(chat, id, { do: 'drop' }) } satisfies Write])]); return sent ? [] : o?.files.filter((f) => !l?.files.includes(f.id)) ?? []; });
       if (left.length) await d.media.drop(left.map((f) => f.id));
     }),
-    retry: (id) => inTurn(id, async () => { const l = await db.get('later', id); await quick(async () => { for (const o of await of(id)) if (o.trouble || o.next) { const { trouble: _, next: __, ...x } = o; await db.write([{ in: 'out', put: { ...x, ...(o.trouble?.why === 'no' ? { tries: 0 } : {}), ...(o.do === 'later' && o.version && l ? { version: l.version } : {}) } as Out }]); } }); }),
+    retry: (id) => inTurn(id, async () => { const l = await db.get('later', id); await quick(async () => { for (const o of await of(id)) if (o.trouble || o.next) { again.delete(o.turn); const { trouble: _, next: __, ...x } = o; await db.write([{ in: 'out', put: { ...x, ...(o.trouble?.why === 'no' ? { tries: 0 } : {}), ...(o.do === 'later' && o.version && l ? { version: l.version } : {}) } as Out }]); } }); }),
     drop: (id) => inTurn(id, async () => {
       const rows = await of(id); if (rows.some((o) => o.do === 'say')) { const l = await db.get('later', id); if (!l) return takeAway(id, 'back'); } const left = await quick(async () => { const those = (await of(id)).filter((o) => o.do !== 'back' && o.do !== 'hide' && o.do !== 'drop'); await db.write(drops(those)); return those.flatMap((o) => 'files' in o ? o.files.filter((f) => !f.up) : []); }); if (left.length) await d.media.drop(left.map((f) => f.id));
     }),
