@@ -1,7 +1,7 @@
 // What people say to each other: locked on the writer's device to each person in the chat, and opened on theirs. InFlite passes on letters it can't read.
 // docs/keys.md, "Chat", has every format byte for byte, what it doesn't promise, and what a caller has to check for itself. The one thing opened off
 // people's devices is a message somebody reports: its own key comes with the report (openShown), and opens nothing else.
-import { LockError, b64u, check, context, join, json, lock, random, readU32, u32, unb64u, unlock, utf8, type Bytes } from './bytes.ts';
+import { LockError, b64u, check, context, hkdf, join, json, lock, random, readU32, u32, unb64u, unlock, utf8, type Bytes } from './bytes.ts';
 import { ECDH, importPublic, rawPublic, shared } from './pairs.ts';
 
 const FORMAT = 'inflite2/chat/1', IV = 12, SALT = 16, TAG = 16, WRAP = SALT + IV + 32 + TAG;
@@ -28,18 +28,24 @@ function written(what: object, most: number, tooLong: string): Bytes {
 }
 function readBack<T>(plain: Bytes): T { const o = json<Record<string, unknown> | null>(plain); check(o && typeof o === 'object' && !Array.isArray(o), 'unsupported'); const { z: _, ...what } = o; return what as T; }
 
+/** What one of my keys and somebody's make together, ready to make locks from. It's the same for all they ever say, so it's worked out once: with thousands to open that's a third of the work. It can't be taken out, and goes with the key. */
+const made = new WeakMap<CryptoKey, Map<string, Promise<CryptoKey>>>();
+function between(mine: CryptoKey, key: string): Promise<CryptoKey> {
+  let all = made.get(mine); if (!all) made.set(mine, all = new Map()); let p = all.get(key); if (p) return p; const had = all;
+  p = (async () => hkdf(await shared(mine, await importPublic(key, ECDH))))(); had.set(key, p); p.catch(() => had.delete(key)); return p;
+}
 /** One body under a key of its own, and that key locked to each of these. The wrap holds the body's hash too, so nobody who has the key can put another body in its place. */
 async function sealFor(me: Mine, parts: Parts, plain: Bytes, to: Record<string, string>): Promise<{ body: Bytes; wraps: Record<string, Bytes> }> {
   const k = random(32), { iv, box } = await lock(k, null, context(FORMAT, 'body', ...parts, me.key), plain), body = join(iv, box), hash = await sha256(body);
   return { body, wraps: Object.fromEntries(await Promise.all(Object.entries(to).map(async ([who, key]) => {
-    const salt = random(SALT), w = await lock(await shared(me.pair.privateKey, await importPublic(key, ECDH)), salt, context(FORMAT, 'wrap', ...parts, me.key, key, hash), k); return [who, join(salt, w.iv, w.box)] as const;
+    const salt = random(SALT), w = await lock(await between(me.pair.privateKey, key), salt, context(FORMAT, 'wrap', ...parts, me.key, key, hash), k); return [who, join(salt, w.iv, w.box)] as const;
   }))) };
 }
 const openBody = <T>(k: Bytes, parts: Parts, from: string, body: Bytes): Promise<T> => { check(k.length === 32, 'wrong_key'); return unlock(k, null, context(FORMAT, 'body', ...parts, from), body.subarray(0, IV), body.subarray(IV)).then(readBack<T>); };
 async function openFor<T>(mine: Mine[], parts: Parts, from: string, body: Bytes, wrap: Bytes): Promise<{ what: T; k: string }> {
-  check(wrap.length === WRAP, 'wrong_key'); const sender = await importPublic(from, ECDH), hash = await sha256(body);
+  check(wrap.length === WRAP, 'wrong_key'); const hash = await sha256(body);
   for (const m of mine) {
-    let k: Bytes; try { k = await unlock(await shared(m.pair.privateKey, sender), wrap.slice(0, SALT), context(FORMAT, 'wrap', ...parts, from, m.key, hash), wrap.subarray(SALT, SALT + IV), wrap.subarray(SALT + IV)); }
+    let k: Bytes; try { k = await unlock(await between(m.pair.privateKey, from), wrap.slice(0, SALT), context(FORMAT, 'wrap', ...parts, from, m.key, hash), wrap.subarray(SALT, SALT + IV), wrap.subarray(SALT + IV)); }
     catch (e) { if (e instanceof LockError && e.code === 'wrong_key') continue; throw e; }
     return { what: await openBody<T>(k, parts, from, body), k: b64u(k) };
   }

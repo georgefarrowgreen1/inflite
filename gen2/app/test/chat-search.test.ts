@@ -6,11 +6,12 @@ import { ADA, MAYA, TOM } from './chat-world.ts';
 const shows = (f: Pick<Found, 'sub' | 'marks'>) => { let s = ''; let at = 0; for (const [a, z] of f.marks) { s += `${f.sub.slice(at, a)}[${f.sub.slice(a, z)}]`; at = z; } return s + f.sub.slice(at); };
 const them = (account: string, name: string) => ({ account, name, avatar: null, online: false, lastSeen: null, came: true, keyChanged: false, checked: false }), chatOf = (id: string, name: string, o: Partial<Chat> = {}) => ({ id, kind: 'friend', name, people: [them(TOM, 'Tom Reyes'), them(ADA, 'Ada Bell')], ...o }) as Chat;
 /** A device with these said in it, oldest first. What's sealed here is only written down: opening it for real is open.ts's. */
-async function having(all: [chat: string, by: string, what: string | Body, more?: Partial<Said>][], chats = [chatOf('cht_tom', 'Tom Reyes'), chatOf('cht_ride', 'Sunday riders', { kind: 'group' })]) {
+async function having(all: [chat: string, by: string, what: string | Body, more?: Partial<Said>][], o: { chats?: Chat[]; quiet?: () => Promise<unknown> } = {}) {
+  const { chats = [chatOf('cht_tom', 'Tom Reyes'), chatOf('cht_ride', 'Sunday riders', { kind: 'group' })] } = o;
   const db = memoryChats(), bodies = new Map<string, Body>(); let opened = 0;
   await db.write(all.map(([chat, by, what, more], i) => { const id = `msg_${i}`; bodies.set(id, typeof what === 'string' ? { v: 1, t: what } : what); return { in: 'said', put: { id, chat, by, at: new Date(17e11 + i * 1000).toISOString(), form: 2, n: 0, files: [], ...more } as Said }; }));
-  const find = searcher({ db, account: MAYA, shown: { chats: signal(chats), words: async (some) => { opened += some.length; return new Map(some.map((s) => [s.id, { body: bodies.get(s.id)! }])); } }, pause: async () => {} });
-  return { db, find, get opened() { return opened; }, async sees(q: string, chat?: string) { return (await find(q, chat)).map(shows); } };
+  const find = searcher({ db, account: MAYA, shown: { chats: signal(chats), words: async (some) => { opened += some.length; return new Map(some.map((s) => [s.id, { body: bodies.get(s.id)! }])); } }, pause: async () => {}, ...(o.quiet ? { quiet: o.quiet } : {}) });
+  return { db, find, bodies, get opened() { return opened; }, async sees(q: string, chat?: string) { return (await find(q, chat)).map(shows); } };
 }
 
 test('accents, part words and emoji are found', async () => {
@@ -21,7 +22,7 @@ test('accents, part words and emoji are found', async () => {
   const [f] = await d.find('smorre'); assert.deepEqual([f!.chatId, f!.title, f!.msg, f!.token, f!.at], ['cht_ride', 'Sunday riders', 'msg_2', 'msg_2', 17e11 + 2000]);
 });
 test('nothing’s found in a chat I’ve left', async () => {
-  const d = await having([['cht_tom', TOM, 'the lamp oil'], ['cht_ride', ADA, 'lamp for the ride'], ['cht_gone', ADA, 'a lamp']], [chatOf('cht_tom', 'Tom Reyes', { over: 'ended' }), chatOf('cht_ride', 'Sunday riders', { kind: 'group', over: 'left' })]);
+  const d = await having([['cht_tom', TOM, 'the lamp oil'], ['cht_ride', ADA, 'lamp for the ride'], ['cht_gone', ADA, 'a lamp']], { chats: [chatOf('cht_tom', 'Tom Reyes', { over: 'ended' }), chatOf('cht_ride', 'Sunday riders', { kind: 'group', over: 'left' })] });
   assert.deepEqual(await d.sees('lamp'), ['Tom: the [lamp] oil'], 'one that’s only ended is still theirs to read'); assert.deepEqual(await d.sees('lamp', 'cht_ride'), []);
 });
 test('in one chat alone', async () => {
@@ -43,4 +44,14 @@ test('a long one is cut round what was found, and never in half of an emoji', ()
 test('five thousand are gone through in less than half a second, and no more are shown than anybody would read', async () => {
   const d = await having(Array.from({ length: 5000 }, (_, i) => ['cht_tom', TOM, i % 1000 ? `Message ${i}, about the ferry and the café by the quay` : `The lighthouse, number ${i}`] as [string, string, string])), at = performance.now(), found = await d.find('lighthouse'); const took = performance.now() - at;
   assert.equal(found.length, 5); assert.ok(took < 400, `it took ${Math.round(took)} ms`); assert.equal((await d.find('ferry')).length, MOST_FOUND);
+});
+test('what’s said, changed and taken away after the first look is found as it is now', async () => {
+  const d = await having([['cht_tom', TOM, 'the lamp oil'], ['cht_tom', TOM, 'another lamp'], ['cht_ride', ADA, 'no lamp']]); assert.equal((await d.sees('lamp')).length, 3); const rows = await d.db.all('said'), of = (id: string) => rows.find((s) => s.id === id)!;
+  d.bodies.set('msg_9', { v: 1, t: 'a new lamp' }); d.bodies.set('msg_0', { v: 1, t: 'the lantern' }); await d.db.write([{ in: 'said', put: { ...of('msg_1'), id: 'msg_9', at: new Date(18e11).toISOString() } }, { in: 'said', put: { ...of('msg_0'), n: 1 } }, { in: 'said', drop: ['cht_ride', of('msg_2').at] }, { in: 'said', put: { ...of('msg_1'), back: true } }]);
+  assert.deepEqual(await d.sees('lamp'), ['Tom: a new [lamp]']); assert.deepEqual(await d.sees('lantern'), ['Tom: the [lantern]']); await d.db.write([{ in: 'said', clear: true }]); assert.deepEqual(await d.sees('lamp'), []);
+});
+test('it’s all opened in quiet moments, a few at a time and the newest first, and only while they’re quiet', async () => {
+  let on = () => {}, asked = 0; const quiet = () => { asked++; return new Promise<void>((ok) => { on = ok; }); }, turn = async () => { on(); await new Promise((ok) => setTimeout(ok, 5)); };
+  const d = await having(Array.from({ length: 120 }, (_, i) => ['cht_tom', TOM, `number ${i}`] as [string, string, string]), { quiet }); await new Promise((ok) => setTimeout(ok, 5)); assert.deepEqual([asked, d.opened], [1, 0]);
+  await turn(); assert.equal(d.opened, 0); const at: number[] = []; for (let i = 0; i < 4; i++) { await turn(); at.push(d.opened); } assert.deepEqual(at, [50, 100, 120, 120]); assert.equal(asked, 4, 'and then no more');
 });

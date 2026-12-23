@@ -14,6 +14,11 @@ test('sent in order', () => run([MAYA, TOM], async (w) => {
   // and with no connection it waits here, through the page being shut
   maya.online.value = false; for (const t of ['a', 'b', 'c']) await maya.say(chat, t); await nap(20); assert.equal((await maya.left()).length, 3); assert.deepEqual(await trouble(maya), [undefined, undefined, undefined]); assert.ok(!JSON.stringify(await maya.left()).includes('"a"'), 'sealed'); maya.stop(); const again = await device(w, MAYA, { disk: maya.disk }); await again.gone(); await tom.look(); assert.deepEqual((await tom.words(chat)).slice(-3), ['a', 'b', 'c']); again.stop(); tom.stop();
 }));
+test('what’s said while something else is being put away goes at once too', () => run([MAYA, TOM], async (w) => {
+  const { chat, maya, tom } = await two(w); await tom.say(chat, 'Are you there?'); await tom.gone(); await maya.look(); const s = (await maya.db.page(chat, { most: 1 }))[0]!, write = maya.db.write; let go = () => {}, held = false; const until_ = new Promise<void>((ok) => { go = ok; });
+  // (that it's been read has been told, and is being let go of here as they press Enter)
+  maya.db.write = async (x) => { await write.call(maya.db, x); if (x.some((y) => y.in === 'out' && 'drop' in y) && !held) { held = true; await until_; } }; await maya.send.read(chat, s.at); await until(() => held, 'that to be under way'); await maya.say(chat, 'I am'); go(); await maya.gone(); await tom.look(); assert.deepEqual(await tom.words(chat), ['Are you there?', 'I am']); maya.stop(); tom.stop();
+}));
 test('a lost answer never makes two', () => run([MAYA, TOM], async (w) => {
   const { chat, maya, tom } = await two(w); let lose = 3; maya.way.after = (n) => { if (n === 'chat.say' && lose-- > 0) throw new CallFailed('offline'); }; await maya.say(chat, 'Once'); await maya.say(chat, 'Twice'); await maya.gone(); await tom.look(); assert.deepEqual(await tom.words(chat), ['Once', 'Twice']);
   // nor when the page is shut before it can be asked again, so that it can't be the very same bytes

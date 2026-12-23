@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Button, Empty, Field, Hidden, Label, Line, Menu, Person, RoundButton, Rows, Stack, Text, Thing, Title, Waiting } from '@inflite/ui';
 import { ChatLine, Matched } from '@inflite/ui/more/people.tsx';
-import { live, pictureOf, rows, searchChats, standing } from '../chat.ts';
+import { live, pictureOf, requests, rows, searchChats, standing } from '../chat.ts';
 import { home } from '../chat/home.ts';
 import { load, me, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
@@ -39,7 +39,7 @@ export default function People({ pane }: ScreenProps) {
     {shared.length > 0 && <div><Label>Shared with you</Label><Rows>{shared.slice(0, 8).map((x) => x.type === 'person' ? <Person key={x.id} id={x.id} name={x.title || 'Untitled'} group={x.kind === 'business'} detail={x.detail} end={x.end} href={hrefOf(x)} on={isOpen(hrefOf(x))} /> : <Thing key={x.id} glyph={glyphOf(x)} title={x.title || 'Untitled'} detail={x.detail} end={x.end} href={hrefOf(x)} on={isOpen(hrefOf(x))} sealed={x.sealed} />)}</Rows></div>}
     {near.length > 0 && <div><Label>Birthdays soon</Label><Rows>{near.map((p) => <One key={p.id} of={p} />)}</Rows></div>}
     {known.data ? everyone.length > 0 ? <div><Label>Everyone</Label><Stack gap={3}><Rows>{everyone.slice(0, all).map((p) => <One key={p.id} of={p} />)}</Rows>{everyone.length > all && <More next="more" onMore={() => showAll(all + 100)} />}</Stack></div>
-      : !talks.length && !opening && <Empty title="Nobody’s here yet" action={here ? <Line gap={2}><Button kind={isOpen('/people/ask') ? undefined : 'go'} onClick={() => add('chat')}>Start a chat</Button><Button onClick={() => add('person')}>Add someone</Button></Line> : <Button kind="go" onClick={() => add('person')}>Add someone</Button>}>{here && 'Send a friend a link, and you can chat as soon as they open it. '}Add the people you see, call and write to. Their birthdays, plans and messages come together on their own page.</Empty>
+      : !talks.length && !opening && <Empty title="Nobody’s here yet" action={here ? <Line gap={2}><Button kind={isOpen('/people/ask') || requests.value.some((r) => r.dir === 'in') ? undefined : 'go'} onClick={() => add('chat')}>Start a chat</Button><Button onClick={() => add('person')}>Add someone</Button></Line> : <Button kind="go" onClick={() => add('person')}>Add someone</Button>}>{here && 'Send a friend a link, and you can chat as soon as they open it. '}Add the people you see, call and write to. Their birthdays, plans and messages come together on their own page.</Empty>
       : known.error ? <Failed error={known.error} what="The people you know" onRetry={() => { void known.refresh(); }} /> : <Waiting lines={3} label="Opening the people you know" />}</>}
     {adding === 'chat' && <NewChat onClose={() => add('')} onGroup={() => add('group')} />}{menu && <ChatMenu key={menu.key} of={menu} onClose={() => does(null)} />}{adding === 'group' && <NewGroup onClose={() => add('')} />}{adding === 'person' && <AddSheet kind="person" onClose={() => add('')} onDone={(id) => go(`/people/${encodeURIComponent(id)}`)} />}</Stack>;
 }
