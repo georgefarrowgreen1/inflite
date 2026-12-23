@@ -5,6 +5,7 @@ import WidgetKit
   var body: some Widget {
     DayWidget()
     WeatherWidget()
+    RideActivity()
   }
 }
 

@@ -425,7 +425,7 @@ async function elsewhere(account: string): Promise<{ count(): Promise<number>; s
 /** All that's on this device of whoever's signed in, for when they go from it. Asked for while they still are: afterwards nobody can say whose it was. */
 export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
-  const app = inApp() ? await import('./native.ts') : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => app?.hello.peek()?.waiting ?? 0; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(known)]) : 0;
+  const app = inApp() ? await import('./native.ts') : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => app?.lastHere() ?? 0; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(known)]) : 0;
   return {
     async left() { return await unsent() + shared + await more.count(); },
     async send() { await Promise.race([Promise.all([flush(), import('./parts/post.ts').then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },

@@ -27,8 +27,10 @@ import UIKit
 
   init(close: @escaping () -> Void) { self.close = close }
 
-  /// Several things put in Library keep their own names.
-  var isNamed: Bool { place == .task || (draft?.files.count ?? 0) < 2 || draft?.text != nil || draft?.link != nil }
+  /// Several things put in Library keep their own names, and InFlite names what goes to Fitness by when it was.
+  var isNamed: Bool { place == .task || place == .library && ((draft?.files.count ?? 0) < 2 || draft?.text != nil || draft?.link != nil) }
+  /// Only what they’ve done can go to Fitness.
+  var places: [(SharedThing.Place, String)] { (draft?.training == .activity ? [(.fitness, "Fitness")] : []) + [(.library, "Library"), (.task, "Task")] }
 
   func read(_ items: [NSExtensionItem]) async {
     // (nothing's copied for someone who isn't signed in)
@@ -45,6 +47,7 @@ import UIKit
     }
     draft = found
     title = found.title
+    if found.training == .activity { place = .fitness }
     stage = .asking
   }
 
@@ -116,6 +119,7 @@ import UIKit
     switch outcome {
     case .refused(let why): return .said("That couldn’t be added.", more: why, sent: false)
     case .signedOut: return .said("Sign in to InFlite first.", more: "This iPhone has been signed out, so nothing was kept.", sent: false)
+    case .sent where thing.place == .fitness: return .said("Saved on this iPhone.", more: "It’ll be in Fitness when you next open InFlite.", sent: false)
     case .waiting where thing.toSeal: return .said("Saved on this iPhone.", more: "It’ll be in Library when you next open InFlite.", sent: false)
     case .waiting: return .said("Saved on this iPhone.", more: "It’ll be sent when you next open InFlite.", sent: false)
     case .sent where thing.toSeal: return .said("Saved on this iPhone.", more: "It’ll be in Library when you next open InFlite.", sent: false)
@@ -149,7 +153,7 @@ struct ShareSheet: View {
   }
 
   @ViewBuilder private var asking: some View {
-    ShareChoice(label: "Where to put it", all: [(SharedThing.Place.library, "Library"), (.task, "Task")], value: $model.place)
+    ShareChoice(label: "Where to put it", all: model.places, value: $model.place)
     if model.isNamed {
       VStack(alignment: .leading, spacing: Look.space2) {
         Text("Title").font(Look.text(2)).foregroundStyle(Look.mut).accessibilityHidden(true)
@@ -166,7 +170,7 @@ struct ShareSheet: View {
       }
     }
     if let holds { Text(holds).font(Look.text(2)).foregroundStyle(Look.mut) }
-    Button { Task { await model.save() } } label: { ShareLabel(words: model.place == .task ? "Add task" : "Save to Library", ink: Look.onLime, ground: Look.lime) }
+    Button { Task { await model.save() } } label: { ShareLabel(words: model.place == .task ? "Add task" : model.place == .fitness ? "Add to Fitness" : "Save to Library", ink: Look.onLime, ground: Look.lime) }
     Button { model.leave() } label: { ShareLabel(words: "Cancel", ink: Look.link, ground: Look.ground) }
   }
 
@@ -175,6 +179,7 @@ struct ShareSheet: View {
     guard let draft = model.draft else { return nil }
     var said: [String] = []
     if draft.files.count > 1 { said.append("\(draft.files.count) files.") }
+    if draft.training == .route, model.place == .library { said.append(draft.files.count == 1 ? "It’s a route. You can keep it as one from Library." : "They’re routes. You can keep them as that from Library.") }
     if draft.missed > 0 { said.append(draft.missed == 1 ? "1 thing couldn’t be included." : "\(draft.missed) things couldn’t be included.") }
     return said.isEmpty ? nil : said.joined(separator: " ")
   }

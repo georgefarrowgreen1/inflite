@@ -31,16 +31,29 @@ enum PageAsk: Equatable {
   case connectOpen(url: URL, back: String)
   case look(PageLook)
   case settings
+  /// training files from the share sheet: what’s waiting, a piece of one, and those the page has
+  case filesTake
+  case filesRead(UUID, n: Int, from: Int)
+  case filesDone([UUID])
+  case rideStart(RideStart)
+  case rideLook
+  case rideMark(id: String, RideMark.What)
+  case rideRows(id: String, from: Int)
+  case rideDone(id: String)
+  case rideSensorsFind
+  case rideSensorsUse(UUID)
+  case rideSensorsForget(UUID)
 
   static let most = 64 * 1024
+  /// A ride may bring the line of a long route with it.
+  static let mostToStart = 256 * 1024
 
   /// Throws a BridgeCode, and nothing else.
   static func read(_ body: Any) throws -> PageAsk {
     guard let m = body as? [String: Any], JSONSerialization.isValidJSONObject(m),
-      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size < most
+      let size = try? JSONSerialization.data(withJSONObject: m, options: [.withoutEscapingSlashes]).count, size < (m["do"] as? String == "ride.start" ? mostToStart : most)
     else { throw BridgeCode.wrong }
-    // (true counts as 1 to Swift, and isn’t)
-    guard let v = m["v"] as? NSNumber, CFGetTypeID(v) != CFBooleanGetTypeID(), v.doubleValue == 1 else { throw BridgeCode.wrong }
+    guard number(m["v"]) == 1 else { throw BridgeCode.wrong }
     guard let what = m["do"] as? String else { throw BridgeCode.wrong }
 
     switch what {
@@ -62,11 +75,7 @@ enum PageAsk: Equatable {
     case "notices.ask": return .noticesAsk
     case "notices.off": return .noticesOff
     case "shares.take": return .sharesTake
-    case "shares.done":
-      guard let given = m["ids"] as? [String], (1...20).contains(given.count) else { throw BridgeCode.wrong }
-      let ids = given.compactMap { UUID(uuidString: $0) }
-      guard ids.count == given.count else { throw BridgeCode.wrong }
-      return .sharesDone(ids)
+    case "shares.done": return .sharesDone(try some(m))
     case "connect.open":
       let back = try text(m, "back", "/v2/connections/[a-z0-9-]{1,60}/back")
       guard let url = URL(string: try words(m, "url", 4000)), url.scheme?.lowercased() == "https", url.host?.isEmpty == false, url.user == nil,
@@ -77,11 +86,74 @@ enum PageAsk: Equatable {
       guard let theme = PageLook(rawValue: try words(m, "theme", 10)) else { throw BridgeCode.wrong }
       return .look(theme)
     case "settings": return .settings
+    case "files.take": return .filesTake
+    case "files.read": return .filesRead(try one(m), n: try whole(m, "n"), from: try whole(m, "from"))
+    case "files.done": return .filesDone(try some(m))
+    case "ride.start": return .rideStart(try start(m))
+    case "ride.look": return .rideLook
+    case "ride.mark":
+      guard let what = RideMark.What(rawValue: try words(m, "is", 10)), [.pause, .resume, .lap, .end].contains(what) else { throw BridgeCode.wrong }
+      return .rideMark(id: try text(m, "id", ride), what)
+    case "ride.rows": return .rideRows(id: try text(m, "id", ride), from: try whole(m, "from"))
+    case "ride.done": return .rideDone(id: try text(m, "id", ride))
+    case "ride.sensors":
+      // (inside, "do" says what the message is, so what to do about them is "how")
+      switch m["how"] as? String {
+      case "find": return .rideSensorsFind
+      case "use": return .rideSensorsUse(try one(m))
+      case "forget": return .rideSensorsForget(try one(m))
+      default: throw BridgeCode.wrong
+      }
     default: throw BridgeCode.unknown
     }
   }
 
   private static let id = "[A-Za-z0-9_.:-]{1,100}"
+  /// As the page makes one, from when it began and whose it is. It’s what its files are called here.
+  private static let ride = "itm_ride-[0-9]{10,16}-[0-9a-f]{12}"
+
+  private static func start(_ m: [String: Any]) throws -> RideStart {
+    let steps = try m["steps"].map { given -> [RideStep] in
+      guard let all = given as? [[String: Any]], all.count <= 500 else { throw BridgeCode.wrong }
+      return try all.map { one in
+        guard let seconds = number(one["seconds"]), seconds > 0, seconds <= 86_400 else { throw BridgeCode.wrong }
+        let watts = try one["watts"].map { given -> [Double] in
+          guard let two = (given as? [Any])?.compactMap(number), two.count == 2, (given as? [Any])?.count == 2, two.allSatisfy({ (0...4000).contains($0) }) else { throw BridgeCode.wrong }
+          return two
+        }
+        return RideStep(name: try words(one, "name", 200), seconds: seconds, watts: watts, cue: one["cue"] as? String == "" ? nil : try one["cue"].map { _ in try words(one, "cue", 500) })
+      }
+    }
+    let line = try m["line"].map { _ in try words(m, "line", 200_000) }
+    if let line, RideFollow(line) == nil { throw BridgeCode.wrong }
+    let lap = try m["lap"].map { given -> Double in
+      guard let far = number(given), (100...100_000).contains(far) else { throw BridgeCode.wrong }
+      return far
+    }
+    guard let said = m["words"] as? [String: String], said.count <= 40, said.allSatisfy({ $0.key.utf16.count <= 20 && $0.value.utf16.count <= 200 }) else { throw BridgeCode.wrong }
+    return RideStart(
+      id: try text(m, "id", ride), account: try text(m, "account", id), sport: try text(m, "sport", "[a-z]{1,20}"), steps: steps ?? [], line: line, lap: lap, words: said)
+  }
+
+  /// (true counts as 1 to Swift, and isn’t)
+  private static func number(_ any: Any?) -> Double? {
+    guard let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+    return n.doubleValue
+  }
+  private static func whole(_ m: [String: Any], _ name: String) throws -> Int {
+    guard let n = number(m[name]), n >= 0, n <= 1e9, n == n.rounded() else { throw BridgeCode.wrong }
+    return Int(n)
+  }
+  private static func one(_ m: [String: Any]) throws -> UUID {
+    guard let id = (m["id"] as? String).flatMap(UUID.init(uuidString:)) else { throw BridgeCode.wrong }
+    return id
+  }
+  private static func some(_ m: [String: Any]) throws -> [UUID] {
+    guard let given = m["ids"] as? [String], (1...20).contains(given.count) else { throw BridgeCode.wrong }
+    let ids = given.compactMap { UUID(uuidString: $0) }
+    guard ids.count == given.count else { throw BridgeCode.wrong }
+    return ids
+  }
 
   /// Text of exactly one shape.
   private static func text(_ m: [String: Any], _ name: String, _ shape: String) throws -> String {
@@ -106,6 +178,8 @@ struct HelloAnswer: Codable, Equatable {
     let health: Bool
     /// ready, getting, off or cannot
     let model: String
+    /// It records with the screen off. An app from before that doesn’t say.
+    let ride: Bool?
   }
   struct Holds: Codable, Equatable {
     let account: String
@@ -167,18 +241,26 @@ extension ToSeal {
   }
 }
 
+extension ToFitness {
+  /// As the page gets it.
+  var words: [String: Any] { ["id": id.uuidString.lowercased(), "n": n, "name": name, "size": size] }
+}
+
 /// What the app tells the page without being asked.
 enum FromApp {
   /// Somewhere in InFlite: a path that starts with /
   case go(String)
   case shares
   case state(HelloAnswer)
+  /// Once a second in front, and whenever something’s pressed.
+  case ride(RideNow)
 
   var words: [String: Any] {
     switch self {
     case .go(let path): return ["t": "go", "url": path]
     case .shares: return ["t": "shares"]
     case .state(let hello): return ["t": "state", "hello": hello.words]
+    case .ride(let now): return ["t": "ride", "now": now.words]
     }
   }
 }

@@ -18,7 +18,9 @@ import WidgetKit
     .onChange(of: phase) { _, now in
       switch now {
       case .active: delegate.front()
-      case .background: WidgetCenter.shared.reloadAllTimelines()
+      case .background:
+        RideRecorder.shared.settle()
+        WidgetCenter.shared.reloadAllTimelines()
       default: break
       }
     }
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
       MainActor.assumeIsolated { self?.settle(changed: true) }
     }
     HealthHands.shared.begin()
+    RideRecorder.shared.begin()
     Downloads.tidy()
     settle()
     return true
@@ -56,6 +59,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     AppNotices.shared.notRegistered()
   }
 
+  func applicationWillTerminate(_ application: UIApplication) { RideRecorder.shared.settle() }
+
   /// iOS can say the same link twice, in two ways.
   func open(_ url: URL) {
     if let last, last.url == url, last.at.timeIntervalSinceNow > -1 { return }
@@ -67,6 +72,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     firstOpening()
     // (an extension may have found the pass gone, and it can’t tell the app)
     settle()
+    RideRecorder.shared.front()
     Web.shared.front()
     Task {
       await stillSignedIn()

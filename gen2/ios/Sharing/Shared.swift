@@ -29,7 +29,8 @@ struct SharedFile: Codable, Equatable {
 }
 
 struct SharedThing: Codable, Equatable, Identifiable {
-  enum Place: String, Codable { case library, task }
+  /// `fitness`: for the page to take, as only it knows a ride that’s here already.
+  enum Place: String, Codable { case library, task, fitness }
 
   let id: UUID
   let account: String
@@ -47,7 +48,7 @@ struct SharedThing: Codable, Equatable, Identifiable {
   /// Words and links for Library are sealed, and only the page can do that.
   var toSeal: Bool { place == .library && !sealed && (text != nil || link != nil) }
   /// What native code can send by itself.
-  var toSend: Bool { place == .task || files.contains { $0.item == nil } }
+  var toSend: Bool { place == .task || place == .library && files.contains { $0.item == nil } }
   var size: Int { files.reduce(0) { $0 + $1.size } }
 
   private var name: String { id.uuidString.lowercased() }
