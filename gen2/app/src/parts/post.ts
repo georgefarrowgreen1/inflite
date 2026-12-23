@@ -9,7 +9,9 @@ import { call, failed, kept, me, newId, online, refresh, writing } from '../data
 import { at, go } from '../router.ts';
 import { backTo, bodyOf, doneSaid, plain, type Changes, type Draft, type Piece, type Reading, type Row } from './mail.ts';
 
-export type Job = { key: string; at: number; /** it's been asked for: InFlite may have done it, whether or not an answer came */ sent?: true; /** they've taken it back since: it's found out what was done, and that's put back */ back?: true } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string } | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision });
+export type Job = { key: string; at: number; /** it's been asked for: InFlite may have done it, whether or not an answer came */ sent?: true; /** they've taken it back since: it's found out what was done, and that's put back */ back?: true } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string } | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision } | { do: 'wrong'; thread: string; body: BodyOf<'mail.wrong'> });
+/** What was found in a conversation, but for what's just been said not to be right. */
+export const foundNow = (r: Pick<Row, 'id' | 'found'>): Row['found'] => r.found.filter((f) => !under.value.some((j) => j.do === 'wrong' && j.thread === r.id && j.body.ref === f.ref && !j.body.undo));
 /** What's been decided about a sender: where their mail goes, whether their pictures show, or that it's all spam. */
 export type Decision = BodyOf<'mail.sender'>;
 /** What each job says of how it was, for putting it back. */
@@ -42,7 +44,7 @@ async function run(j: Job): Promise<boolean> {
   flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
-    if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
+    if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
     else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; } before = partOf(post.peek().find((x) => x.key === j.key));
@@ -60,14 +62,14 @@ async function run(j: Job): Promise<boolean> {
 }
 const isBack = (key: string) => !!post.peek().find((x) => x.key === key)?.back;
 /** Kinds that can be taken back once InFlite has done them. */
-const backed = (j: Job) => j.do === 'change' || j.do === 'read' || j.do === 'sender';
+const backed = (j: Job) => j.do === 'change' || j.do === 'read' || j.do === 'sender' || j.do === 'wrong';
 /** What puts one back, from what it says of how things were. */
 function backOf(j: Job, was: Before): Job[] {
   const now = () => ({ key: newId('key'), at: Date.now() });
   if (j.do === 'change') return [{ ...now(), do: 'change', thread: j.thread, body: backTo(was as AnswerOf<'mail.change'>['before'], j.body, Date.now()) }];
   if (j.do === 'read') { const ids = was as string[]; return Array.from({ length: Math.ceil(ids.length / 1000) }, (_, i): Job => ({ ...now(), do: 'read', body: { until: j.body.until, unread: true, threads: ids.slice(i * 1000, i * 1000 + 1000) } })); }
   if (j.do === 'sender') { const b = was as AnswerOf<'mail.sender'>['before'], { address, sort, pictures, unwanted } = j.body; return [{ ...now(), do: 'sender', body: { address, ...(sort === undefined ? {} : { sort: b.sort }), ...(pictures === undefined ? {} : { pictures: b.pictures }), ...(unwanted === undefined ? {} : { unwanted: b.unwanted }) } }]; }
-  return [];
+  if (j.do === 'wrong') return [{ ...now(), do: 'wrong', thread: j.thread, body: { ref: j.body.ref, undo: true } }]; return [];
 }
 /** All of it, however many asks that takes. Each has a key of its own, so a try that's cut short does nothing twice, and how far it's got is kept, to go on from or to put back. */
 async function readThem({ key, body, had = [], asks = 0 }: Job & { do: 'read' }): Promise<string[]> {
@@ -86,6 +88,8 @@ export function change(threads: string[], body: Changes, o: { quiet?: boolean; w
 export function readAll(body: Omit<Reading, 'unread'>, n: number): void { doing([{ key: newId('key'), at: Date.now(), do: 'read', body: { ...body, unread: false } }], n ? `Marked ${n} as read` : 'All marked as read'); }
 /** Decides something about a sender, for all their mail. `said`: "Mail from Zara goes to Updates". */
 export function decide(body: Decision, said: string): void { doing([{ key: newId('key'), at: Date.now(), do: 'sender', body }], said); }
+/** Something found in a message isn't right: it goes, and isn't looked for again from them. `said`: "InFlite won’t look for bookings from Zara again". */
+export function notRight(thread: string, ref: string, said: string): void { doing([{ key: newId('key'), at: Date.now(), do: 'wrong', thread, body: { ref } }], said); }
 function doing(jobs: Job[], said: string | null): void {
   const was = new Map<string, Before | null>(); if (said) for (const j of jobs) settling.set(j.key, (b) => was.set(j.key, b)); void add(jobs); if (said) say(said, () => { void undo(jobs, was); });
 }
