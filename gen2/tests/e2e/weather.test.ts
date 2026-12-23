@@ -130,7 +130,7 @@ test('a rain map left open stays at a time someone’s looking at, and has how w
   await q.clock.fastForward(4 * 6e4); await slider.evaluate((el: HTMLInputElement) => { el.value = '20'; el.dispatchEvent(new Event('input', { bubbles: true })); }); const then = await at(), was = fetched; assert.notEqual(then, now);
   await q.clock.fastForward(3 * 6e4); await q.waitForTimeout(1500); assert.deepEqual([await at(), fetched], [then, was]);
   // (and once it's been left alone, it's brought up to date)
-  const pin = async () => Number.parseInt(await q.locator('.mp-t').innerText()), cool = await pin(); warmer = 20; try { await forget(); await q.clock.fastForward(6 * 6e4); await until(() => Promise.resolve(fetched), (n) => n > was); await until(at, (x) => x !== then); await q.clock.fastForward(6 * 6e4); await until(pin, (n) => n > cool + 10);
+  const pin = async () => Number.parseInt(await q.locator('.mp-t').innerText()), cool = await pin(); warmer = 20; try { await forget(); const heard = q.waitForResponse((r) => new URL(r.url()).pathname === '/v2/weather'); await q.clock.fastForward(6 * 6e4); await until(() => Promise.resolve(fetched), (n) => n > was); await until(at, (x) => x !== then); await heard; /* (or what’s on its way is given up on, as if six minutes had gone by) */ await q.clock.fastForward(6 * 6e4); await until(pin, (n) => n > cool + 10);
     // (opened again at the map, which starts from what's kept while what's newer is on its way)
     warmer = 40; await forget(); await q.reload(); await q.locator('.mp-t').waitFor(); await until(pin, (n) => n > cool + 30); } finally { warmer = 0; await forget(); } await d.close();
 });
