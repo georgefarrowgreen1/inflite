@@ -63,4 +63,4 @@ export function WhoRead({ of, onClose }: { of: Line; onClose(): void }) {
     {r.silent.length > 0 && hidden && <Text size={2} tone="mut">You don’t let people see when you’ve read things, so you don’t see when they have. That’s in Settings.</Text>}{sure ? <Text tone="mut">There’s nobody else here to read it.</Text> : none && <Waiting lines={2} label="Opening who’s read it" />}</Stack></Sheet>;
 }
 /** "You, Tom and Ada", or how many when that's too many to say. */
-export const whoSaid = (chat: Chat): string => { const all = chat.people.map((p) => calledIn(chat.people, p.account)!); return all.length > 4 ? `You and ${all.length} others` : chat.over === 'left' ? cap(listOf(all)) : listOf(['You', ...all]); };
+export const whoSaid = (chat: Chat): string => { const all = chat.people.map((p) => calledIn(chat.people, p.account)!); return chat.over === 'left' ? all.length > 4 ? `${all.length} people` : cap(listOf(all)) : all.length > 4 ? `You and ${all.length} others` : listOf(['You', ...all]); };

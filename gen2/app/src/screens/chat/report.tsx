@@ -14,17 +14,17 @@ import { Sure } from './sure.tsx';
 const WHY: { value: What['why'] | ''; label: string }[] = [{ value: '', label: 'Choose one' }, { value: 'spam', label: 'Adverts, or the same thing over and over' }, { value: 'threats', label: 'Threats or bullying' }, { value: 'pretending', label: 'Pretending to be someone' }, { value: 'sexual', label: 'Something sexual I didn’t ask for' }, { value: 'other', label: 'Something else' }];
 /** How many of theirs there are to choose from, and how far back it looks for them. */
 const LAST = 5, PAGES = 6;
-/** The last few things they said, oldest first, and the one that was pressed, however old it is. */
-function useTheirs(account: string, chat: string, line?: string): Line[] {
-  const now = useTalk(chat), then = useTalk(chat, line), looked = useRef(0), theirs = (all: Line[]) => all.filter((l) => l.by === account && !!l.body && !l.going), last = theirs(now.lines).slice(-LAST), one = line ? theirs(then.lines).find((l) => l.id === line) : undefined, { older } = now;
+/** The last few things they said, oldest first, with any that's ticked, however much they've said since, and the one that was pressed, however old it is. */
+function useTheirs(account: string, chat: string, ticked: string[], line?: string): Line[] {
+  const now = useTalk(chat), then = useTalk(chat, line), looked = useRef(0), theirs = (all: Line[]) => all.filter((l) => l.by === account && !!l.body && !l.going), said = theirs(now.lines), last = said.filter((l, i) => i >= said.length - LAST || ticked.includes(l.id)), one = line ? theirs(then.lines).find((l) => l.id === line) : undefined, { older } = now;
   // (in a busy group theirs may be some way back)
-  useEffect(() => { if (last.length >= LAST || !older || older.waiting || older.error || looked.current >= PAGES) return; looked.current++; older.get(); });
+  useEffect(() => { if (said.length >= LAST || !older || older.waiting || older.error || looked.current >= PAGES) return; looked.current++; older.get(); });
   return one && !last.some((l) => l.id === one.id) ? [one, ...last] : last;
 }
 /** `chat`: where the messages to choose from are. `why`: chosen already. `line`: ticked already, when it was that one they pressed. */
 export function Report({ account, chat, why: first, line, onClose }: { account: string; chat?: string; why?: What['why']; line?: string; onClose(): void }) {
   const [why, setWhy] = useState<What['why'] | ''>(first ?? ''), [note, write] = useState(''), [ticked, tick] = useState<string[]>(line ? [line] : []), [too, setToo] = useState(true), [none, need] = useState(false), [sent, went] = useState(false), does = useDoing(), clock = useNow();
-  const who = known(account), name = firstName(who?.name), all = useTheirs(account, chat ?? (chats.value ?? []).find((c) => c.kind === 'friend' && c.people[0]?.account === account)?.id ?? '', line), files = all.some((l) => l.files.length > 0);
+  const all = useTheirs(account, chat ?? (chats.value ?? []).find((c) => c.kind === 'friend' && c.people[0]?.account === account)?.id ?? '', ticked, line), /* (someone who's left the group is still called what they were) */ name = firstName(known(account)?.name ?? all[0]?.name), files = all.some((l) => l.files.length > 0);
   const go = async () => {
     if (!why) return need(true); let told = sent;
     // (it isn't sent twice when it's only the blocking that didn't work)

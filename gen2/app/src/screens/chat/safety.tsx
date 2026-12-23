@@ -1,5 +1,5 @@
 // "Is it Tom?": the sixty digits both of them see if nobody's in between.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { check, keywarn, safety } from '../../chat/index.ts';
 import { failed, type CallFailed } from '../../data.ts';
@@ -9,8 +9,9 @@ import { dateName, dayAt } from '../../parts/words.ts';
 import { firstName, known } from './who.tsx';
 
 export function Safety({ account, onClose }: { account: string; onClose(): void }) {
-  const [is, set] = useState<Awaited<ReturnType<typeof safety>> | null>(null), [lost, lose] = useState<CallFailed | null>(null), does = useDoing(), clock = useNow(), name = firstName(known(account)?.name), warned = keywarn.value.friends.includes(account);
-  const look = () => safety(account).then((s) => { set(s); lose(null); }, (e) => { lose(failed(e)); });
+  const [is, set] = useState<Awaited<ReturnType<typeof safety>> | null>(null), [lost, lose] = useState<CallFailed | null>(null), does = useDoing(), clock = useNow(), name = firstName(known(account)?.name), warned = keywarn.value.friends.includes(account), asked = useRef(0);
+  // (what they agree to is the last that was asked for, so that's what's shown)
+  const look = () => { const n = ++asked.current, last = () => n === asked.current; return safety(account).then((s) => { if (last()) { set(s); lose(null); } }, (e) => { if (last()) lose(failed(e)); }); };
   // (another key may come while the numbers are being read out: then they're other numbers)
   useEffect(() => { void look(); }, [account, warned]);
   const same = async () => { if ((await does.run(() => check(account, true))).ok) { onClose(); say(`Checked. It’s ${name}`); } else void look(); }, forget = async () => { if ((await does.run(() => check(account, false))).ok) { onClose(); say(`You haven’t checked that it’s ${name} now`); } };
