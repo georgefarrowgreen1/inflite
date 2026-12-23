@@ -12,7 +12,9 @@ export async function notesFor(env: Env, touched: Touched[]): Promise<Map<string
   await Promise.all(touched.map(async (t) => {
     const kind = (KINDS.includes(t.kind ?? 'items') ? t.kind ?? 'items' : 'items') as NonNullable<Touched['kind']>, shared = t.space.startsWith('spc_'); let all = [t.space];
     if (shared) { try { all = (await asking(env.CORE, system('acc_live'), 'spaces.accounts', { params: { id: t.space } })).body.accounts; } catch (e) { broke('tell:space', e); all = []; } }
-    for (const a of all) { if (!a.startsWith('acc_')) continue; let had = to.get(a); if (!had) to.set(a, had = []); had.push({ t: 'changed', kind, space: shared ? t.space : 'me', ...t.seq !== undefined && { seq: t.seq } }); }
+    // (someone's typing: nothing has changed, so it's only said to whoever's looking. They know it of themselves)
+    const { soon } = t;
+    for (const a of all) { if (!a.startsWith('acc_') || a === soon?.who) continue; let had = to.get(a); if (!had) to.set(a, had = []); had.push(soon ? { t: 'typing', chat: soon.chat, who: soon.who, on: soon.typing } : { t: 'changed', kind, space: shared ? t.space : 'me', ...t.seq !== undefined && { seq: t.seq } }); }
   }));
   return to;
 }

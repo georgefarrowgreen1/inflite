@@ -18,7 +18,7 @@ import { enqueue, tellAll } from './tell.ts';
 import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'stir', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -117,6 +117,7 @@ export class Account {
   moveAll() { return moving.moveAll(this.hands()); }
   answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove') { return moving.answer(this.hands(), actor, area, part, gone); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
+  stir(area: MoveId) { return moving.anew(this.hands(), area, true); }
   /** How a part of their life that came through this connection is getting on, if it's one that moves. */
   private async part(id: string) { return isPart(id) ? moving.rowIn(this.env, this.account, 'diary', id) : null; }
   /** What the first generation's connectors pass over, and what they know InFlite made quiet: not the connection's own, which connecting it again replaces. */

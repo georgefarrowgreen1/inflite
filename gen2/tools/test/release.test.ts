@@ -95,6 +95,15 @@ test('the floors are asked of the real tables, and a site from before them has n
   // (a calendar by its link, which 2.0 knew only one of)
   const con = at('9', 'live'), links = of('live'), put = (id: string, state: string) => { con.db.exec(`INSERT OR REPLACE INTO connections (account, id, state, made) VALUES ('maya', '${id}', '${state}', 1)`); return ask(con, links); }; assert.equal(links.length, 1); assert.deepEqual(await put('calendar-link', 'on'), []); assert.deepEqual(await put('calendar-link~0123abcd', 'failing'), [false]); assert.deepEqual(await put('calendar-link~0123abcd', 'off'), []);
 });
+test('while chats live here nothing older than 2.2.1 can be there, sent or put back by itself; and it can once everyone’s gone back', async () => {
+  const db = new DatabaseSync(':memory:'), chats = FLOORS.filter((f) => f.when?.db === 'chat'), real = (c: ReturnType<typeof cloud>): Run => async (s, service, args, o) => args[1] === 'execute' && args.at(-1)!.startsWith('SELECT') ? (assert.equal(service, 'chat'), { ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }) : c.run(s, service, args, o);
+  for (const f of migrations('chat')) db.exec(readFileSync(resolve(import.meta.dirname, '../../services/chat/migrations', f), 'utf8')); assert.deepEqual(chats.map((f) => f.version), ['2.2.1']);
+  for (const [home, may] of [['gen1', true], ['here', false], ['gen1', true]] as const) {
+    db.prepare("UPDATE facts SET v = ?1 WHERE k = 'home'").run(home); const by = cloud(), to = { floors: chats, fetch: called('2.2.2'), number: '2.2.2' }, r = await undo({ ...by, run: real(by) }, kept('2.1.4'), to); assert.equal(r.out, may, home); assert.equal(by.did.length > 0, may);
+    if (!may) assert.match(r.said, /Chats live here, and an older version would send people to the old Chat\. Go back to it first, in Settings\./); const same = cloud(); assert.ok((await undo({ ...same, run: real(same) }, kept('2.2.1'), to)).out, '2.2.1 itself knows better');
+    const half = cloud('web deploy --message'), e = await go({ ...half, run: real(half) }, { fetch: called('2.1.4'), number: '2.2.2', floors: chats }); assert.ok(!e.out); assert.equal(half.did.some((d) => d.includes('back')), may, `a failed release, with home ${home}`);
+  }
+});
 test('2.1.1 can be gone back from freely until someone moves, and what comes after it only to there', async () => {
   const none = cloud().run; assert.deepEqual(await below(site, '2.0.0', { seen: ['2.1.1'], run: none }), []); assert.deepEqual((await below(site, '2.0.0', { seen: ['2.1.2'], run: none })).map((f) => f.version), ['2.1.1']); assert.deepEqual(await below(site, '2.1.1', { seen: ['2.1.2'], run: cloud('', false, { asked: 9 }).run, floors: FLOORS.filter((f) => f.version.startsWith('2.1.')) }), []);
 });

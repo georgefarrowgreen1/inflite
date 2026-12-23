@@ -83,8 +83,10 @@ function chosen(c: Context<'photo.put' | 'photo.remove', Env>, picture: Uint8Arr
 /* ---- seeing one ---- */
 /** The photos ?1 may see: their own, and those of everyone in a space with them. */
 const SEEN = 'FROM photos WHERE key IS NOT NULL AND account IN (SELECT ?1 UNION SELECT m.account FROM members me JOIN members m ON m.space = me.space WHERE me.account = ?1)';
-export const photoViews: Pick<Handlers<'core', Env>, 'photo.list' | 'photo.put' | 'photo.remove' | 'photo.get'> = {
+export const photoViews: Pick<Handlers<'core', Env>, 'photo.list' | 'photo.some' | 'photo.put' | 'photo.remove' | 'photo.get'> = {
   async 'photo.list'(c) { return { photos: (await c.env.DB.prepare(`SELECT account, v ${SEEN} ORDER BY account`).bind(c.actor.account).all<{ account: string; v: string }>()).results }; },
+  // (which of them someone may see through Chat is Chat's to say: the front door asks it first)
+  async 'photo.some'(c) { return { photos: (await c.env.DB.prepare('SELECT account, v FROM photos WHERE key IS NOT NULL AND account IN (SELECT value FROM json_each(?1)) ORDER BY account').bind(JSON.stringify(c.body.accounts)).all<{ account: string; v: string }>()).results }; },
   async 'photo.put'(c) { return { v: (await chosen(c, await read(c.raw, c.headers['content-length'])))!.v }; },
   async 'photo.remove'(c) { await chosen(c, null); return { ok: true }; },
   async 'photo.get'(c) {

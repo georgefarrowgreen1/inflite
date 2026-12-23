@@ -1,8 +1,8 @@
-// The live stream: one WebSocket that says something changed and where, never what. While it's down the store looks
+// The live stream: one WebSocket that says something changed and where, never what; or that someone's typing. While it's down the store looks
 // for itself now and then, and once it's back it catches up, since anything may have been missed.
 import type { LiveNote } from '@inflite/contract';
 export interface LiveDeps {
-  open(): WebSocket; heard(n: LiveNote): void; catchUp(): void;
+  open(): WebSocket; /** every note, as it comes. Only `changed` is something to look for: `typing` is all there is to know, and the store hands it to whoever listens (onLive) */ heard(n: LiveNote): void; catchUp(): void;
   /** it's open, so InFlite can be reached, whatever the last thing asked of it came to */ opened?(): void;
   /** the page is on the screen, someone is signed in, and there's a connection */
   wanted(): boolean;
