@@ -3,12 +3,13 @@
 import type { Item, ItemOf } from '@inflite/contract';
 import { HOUR, addDays, ago, birthdayName, cap, count, dateName, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, lengthName, listOf, money, speed, timeAt, weekdayName } from '../../parts/words.ts';
 import { slotName } from '../../parts/days.ts';
+import { invest } from './invest.ts';
 import { lineOf } from '../../parts/find.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
 import type { Ask } from './read.ts';
 import type { Clock, When } from './when.ts';
 import { tellApart } from '../../parts/apart.ts';
-import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, gaps, kindAsked, knownAs, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedMoment, usedOf, type Answer, type Forecast, type Listed, type Placed, type Records, type Spot, type Used } from './records.ts';
+import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, gaps, kindAsked, knownAs, minutesOf, momentsOf, onDay, owes, peopleNamed, recordOf, soonest, taken, usedMoment, usedOf, type Answer, type Forecast, type Listed, type Placed, type Records, type Spot, type Used } from './records.ts';
 import { addMonths, weekOf } from './when.ts';
 
 const say = (text: string, used: Used[] = [], more: Partial<Answer> = {}): Answer => ({ say: text, used, ...more });
@@ -126,11 +127,10 @@ async function moneys(r: Records, a: Ask): Promise<Answer> {
   const c = r.clock, m = await r.money(), next = { label: 'Open Money', href: '/money' };
   if (a.field === 'subscriptions') { const s = m.subscriptions.filter(cash), month = s.map((i) => ({ currency: i.data.currency, amount: Math.round(Math.abs(i.data.amount) * ({ day: 365.25 / 12, week: 365.25 / 84, month: 1, year: 1 / 12 }[i.data.repeat?.every ?? 'month']) / (i.data.repeat?.interval ?? 1)) })); return s.length ? say(`${count(s.length, 'subscription')}, ${totals(month)} a month.`, s.slice(0, few).map((i) => usedOf(i, c)), { next }) : say('No subscriptions are here.', [], { next }); }
   if (a.field === 'balance') return m.accounts.length ? say(`${m.accounts.map((x) => `${x.name}: ${money(x.balance, x.currency)}, as of ${dayShort(dayAt(c.zone, x.asOf), c.today)}`).join('. ')}.`, [{ id: 'money', title: 'Money', detail: 'From the statements you’ve added', href: '/money' }]) : say('No account’s balance is here. Add a statement in Money and it will be.', [], { next });
-  if (a.field === 'investments') { const v = m.investments; return v ? say(`${money(v.value, v.currency)}${v.change ? `, ${v.change > 0 ? 'up' : 'down'} ${money(Math.abs(v.change), v.currency)} today` : ''}.`, [{ id: 'money', title: 'Investments', detail: v.priced ? `Priced ${ago(v.priced, c.now, c.zone).toLowerCase()}` : undefined, href: '/money' }], { detail: v.credit }) : say('No investments are here.', [], { next }); }
   const w = a.when, to = w.to ?? w.day, list = m.due.filter(cash).filter((i) => !to || (!!i.data.due && i.data.due <= to && (!w.day || w.day <= c.today || i.data.due >= w.day))); if (a.q) { const i = best(a.q, list, (x) => x.title)[0]; if (i) return say(`${i.title}: ${detailOf(i, c.zone, c.now)}.`, [usedOf(i, c)]); }
   return list.length ? say(`${count(list.length, 'bill')} due${to ? ` ${w.to ? spanName(w, c) : `${onDay(to, c.today)}`}` : ''}, ${totals(list.map((i) => i.data))}. ${list.length > 1 ? 'First is' : 'It’s'} ${list[0]!.title}${list[0]!.data.due ? `, ${onDay(list[0]!.data.due, c.today)}` : ''}.`, list.slice(0, few).map((i) => usedOf(i, c)), { next }) : say(`No bills are due${to ? ` ${w.to ? spanName(w, c) : onDay(to, c.today)}` : ''}.`, [], { next });
 }
-async function cost(r: Records, a: Ask): Promise<Answer> { const c = r.clock, hits = best(a.q ?? '', (await r.things()).filter(cash), (i) => i.title).sort((x, y) => Number(!!x.data.paid) - Number(!!y.data.paid)), i = hits[0]; return i ? say(`${i.title} is ${money(Math.abs(i.data.amount), i.data.currency)}${i.data.repeat ? ` every ${i.data.repeat.interval > 1 ? `${i.data.repeat.interval} ${i.data.repeat.every}s` : i.data.repeat.every}` : ''}${i.data.paid ? `, paid ${onDay(dayAt(c.zone, i.data.paid), c.today)}` : i.data.due ? `, due ${onDay(i.data.due, c.today)}` : ''}.`, hits.slice(0, 4).map((x) => usedOf(x, c))) : nothing(r, a.q ?? ''); }
+async function cost(r: Records, a: Ask): Promise<Answer> { const c = r.clock, hits = best(a.q ?? '', (await r.things()).filter(cash).filter((i) => owes(i) || i.data.kind === 'account'), (i) => i.title).sort((x, y) => Number(!!x.data.paid) - Number(!!y.data.paid)), i = hits[0]; return i ? say(`${i.title} is ${money(Math.abs(i.data.amount), i.data.currency)}${i.data.repeat ? ` every ${i.data.repeat.interval > 1 ? `${i.data.repeat.interval} ${i.data.repeat.every}s` : i.data.repeat.every}` : ''}${i.data.paid ? `, paid ${onDay(dayAt(c.zone, i.data.paid), c.today)}` : i.data.due ? `, due ${onDay(i.data.due, c.today)}` : ''}.`, hits.slice(0, 4).map((x) => usedOf(x, c))) : nothing(r, a.q ?? ''); }
 async function spent(r: Records, a: Ask): Promise<Answer> {
   const c = r.clock, w = a.when, from = w.day ?? `${c.today.slice(0, 7)}-01`, to = w.to ?? w.day ?? c.today, name = w.name ?? (w.day ? onDay(w.day, c.today) : 'this month'), when = (i: ItemOf<'money'>) => i.allDay ?? (i.data.paid ? dayAt(c.zone, i.data.paid) : i.starts ? dayAt(c.zone, i.starts) : i.data.due ?? ''), all = (await r.things()).filter(cash).filter((i) => i.data.kind === 'payment' && i.data.amount < 0 && when(i) >= from && when(i) <= to), list = (a.q ? all.filter((i) => fits(a.q!, `${i.title} ${i.data.payee ?? ''} ${i.data.category ?? ''}`) > 0) : all).sort((x, y) => x.data.amount - y.data.amount);
   return list.length ? say(`${totals(list.map((i) => i.data))}${a.q ? ` on ${a.q}` : ''} ${name}, over ${count(list.length, 'payment')}.`, list.slice(0, few).map((i) => usedOf(i, c)), { next: { label: 'Open Money', href: '/money' } }) : say(`No payments${a.q ? ` for ${titled(a.q)}` : ''} ${name} are here. Ask only knows the statements you’ve added.`, [], { next: { label: 'Open Money', href: '/money' } });
@@ -193,6 +193,7 @@ export async function answer(a: Ask, r: Records, t: Told): Promise<Answer> {
   switch (a.about) {
     case 'day': return day(r, a); case 'free': return free(r, a); case 'next': return next(r, a); case 'thing': return thing(r, a, t); case 'with': return together(r, a, t); case 'todo': return todo(r, a); case 'weather': return weather(r, a); case 'fitness': return fitness(r, a); case 'money': return moneys(r, a); case 'cost': return cost(r, a); case 'spent': return spent(r, a);
     case 'person': return person(r, a, t); case 'birthdays': return birthdays(r, a); case 'expires': return expires(r, a); case 'list': return list(r, a, t); case 'travel': return travel(r, a); case 'mail': return letters(r, a, t); case 'waiting': return waiting(r); case 'why': return why(r, a); case 'clock': return clock(r, a); case 'until': return until(r, a);
+    case 'held': case 'dividends': case 'isa': case 'advice': case 'trade': return invest(a, r, t);
   }
 }
 /** Looks for words in everything, and says how it did. */

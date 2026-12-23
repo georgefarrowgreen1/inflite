@@ -4,6 +4,7 @@
 import type { AnswerOf, MoveId } from '@inflite/contract';
 import type { Step } from '@inflite/ui';
 import type { Brought } from '../chat/bring.ts';
+import { MONEY, buysAsked, keptFor } from './moved-money.ts';
 import { DAY, LOCALE, count, dateName, dayAt } from './words.ts';
 
 export type Move = AnswerOf<'moves.list'>['moves'][number]; export type Part = Move['parts'][number];
@@ -28,6 +29,7 @@ const WORDS: Partial<Record<MoveId, Words>> = {
     here: 'You have one photo in both', kept: ['A photo you change in either InFlite changes in the other.'], back: ['Each InFlite keeps the photo it has now. After that, changing one doesn’t change the other.', 'You can do this again later.'], uncounted: true },
   weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
     here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
+  money: MONEY,
   // (how these stand is chatOf's, below: they come by themselves, and everyone's change over at once)
   chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
     back: ['Everyone goes back. What’s been said here stays here to read, and each person’s own messages are put in the older Chat when they next open InFlite.'] },
@@ -49,9 +51,9 @@ export function movedSaid(all: Move[], now: number, zone: string): string | null
 const dateOf = (at: string | number, now: number, zone: string) => dateName(dayAt(zone, at), dayAt(zone, now)), n = (x: number) => x.toLocaleString(LOCALE);
 /** What needs them first, as the page opens. `was`: the order they're in already, which they keep, so that nothing moves from under a finger. */
 export function inOrder(all: Move[], was?: MoveId[]): MoveId[] { const ids = (was ? all : [...all.filter(needsYou), ...all.filter((m) => !needsYou(m))]).map((m) => m.id); return was ? [...was.filter((id) => ids.includes(id)), ...ids.filter((id) => !was.includes(id))] : ids; }
-/** What there is for them to press in one, if it's anything but going back. */
+/** What there is for them to press in one, if it's anything but going back. (Mail waits for them to switch, once it's copied; for chats, that's everyone's, and the owner's to say.) */
 export type Act = 'go' | 'again' | 'answer' | 'notify' | 'switch';
-export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs === 'answer') ? 'answer' : m.parts.some((p) => p.needs === 'notify') ? 'notify' : m.parts.some((p) => p.needs === 'switch') ? 'switch' : m.state === 'stuck' ? 'again' : m.state === 'offered' ? 'go' : null; }
+export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs === 'answer') ? 'answer' : m.parts.some((p) => p.needs === 'notify') ? 'notify' : m.id === 'chat' && m.parts.some((p) => p.needs === 'switch') ? 'switch' : m.state === 'stuck' ? 'again' : m.state === 'offered' || m.parts.some((p) => p.needs === 'switch') ? 'go' : null; }
 /** Whose button is the page's one lime one, given them as they're on the page. */
 export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
 
@@ -68,8 +70,8 @@ export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).st
 /* ---- part by part ---- */
 /** A part that comes through a connection has its page, by the same id. */
 const pageOf = (p: Part) => p.id.startsWith('gen1-') ? `/settings/connections/${p.id}` : undefined;
-/** Before it's begun: whatever's to be known about a part first, and where that's put right. */
-export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) }] : []);
+/** Before it's begun: whatever's to be known about a part first, and where that's put right, if anything is to be. */
+export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, ...keptFor(p.note) ? {} : { act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) } }] : []);
 /** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. */
 export function stepsOf(m: Move): Step[] {
   const over = overOf(m), back = m.state === 'returning', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));
@@ -84,7 +86,8 @@ export function stepsOf(m: Move): Step[] {
   });
 }
 /** Those that the older one says have gone, and what they can say to it. A person is never "it". */
-export const asksOf = (m: Move) => m.parts.flatMap((p) => { if (p.needs !== 'answer') return []; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
+export interface Asked { id: string; note: string; keep: string; remove: string; /** under them, and once each is pressed, where it isn't about what has gone */ under?: string; said?: { keep: string; remove: string } }
+export const asksOf = (m: Move): Asked[] => m.parts.flatMap((p): Asked[] => { if (p.needs !== 'answer') return []; const b = buysAsked(p); if (b) return [{ id: p.id, ...b }]; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
 
 /* ---- once it's here ---- */
 export function standsOf(m: Move, now: number, zone: string): { /** the day it moved, when that was one day for them all */ when?: string; rows: { id: string; title: string; detail: string }[] } {

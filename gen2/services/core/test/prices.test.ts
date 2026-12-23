@@ -272,3 +272,7 @@ test('it’s left for as long as it says, and an older answer never takes a newe
   await w.as(ada, NOON + 21 * MIN).quotes(['HVL.L']); const at = NOON + HOUR; await w.env.DB.prepare("UPDATE prices SET at = ?1, until = ?2 WHERE key = 'chart:HVL.L:day'").bind(at, NOON).run(); await w.as(ada, NOON + 30 * MIN).quotes(['HVL.L']); assert.equal(asked(w, 'HVL.L'), 2); assert.equal(await w.env.DB.prepare("SELECT at FROM prices WHERE key = 'chart:HVL.L:day'").first('at'), at);
 }));
 test('it asks where it’s told to', async () => { const s = sourceOf({ PRICES_URL: 'https://prices.example/x/' } as unknown as Env), real = globalThis.fetch, urls: string[] = []; globalThis.fetch = (async (u: string) => { urls.push(u); return new Response(null, { status: 404 }); }) as typeof fetch; try { assert.equal(await s.chart('HVL.L', 'week'), null); } finally { globalThis.fetch = real; } assert.deepEqual(urls, ['https://prices.example/x/v8/finance/chart/HVL.L?range=5d&interval=30m&includePrePost=false']); });
+test('one there’s no such thing as is still that a day later, when nobody’s answering', () => world(async ({ m, as, env }) => {
+  await add(env, ada, holding('ZZTOP.L')); assert.equal((await as(ada).quotes(['ZZTOP.L'])).get('ZZTOP.L'), null); m.goes(503); const later = await as(ada, NOON + 26 * HOUR).quotes(['ZZTOP.L']); assert.equal(later.has('ZZTOP.L'), true); assert.equal(later.get('ZZTOP.L'), null);
+  assert.equal((await as(ada, NOON + 40 * DAY).quotes(['ZZTOP.L'])).has('ZZTOP.L'), false);
+}));

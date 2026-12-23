@@ -38,7 +38,8 @@ export class Keeper {
   }
   #had<T>(a: Ask<T>, r: Row | undefined, now: number): Had<T> | null {
     if (!r) return null; const good = r.until > now; let value: T | null; try { value = JSON.parse(r.value) as T | null; } catch { return null; }
-    if (value === null) return good ? { kept: { value, at: r.at, stale: false }, good } : null;
+    // (there was no such thing, and nobody's said otherwise since: it's better than nothing for as long as a price is)
+    if (value === null) return good || now - r.at <= a.give ? { kept: { value, at: r.at, stale: !good }, good } : null;
     // (nothing's good for more than a day by itself. One that says it is, is what there was before the source said there's no such thing)
     const gone = r.until - r.at > DAY; if (now - r.at > a.give) return gone && good ? { kept: { value: null, at: r.at, stale: false }, good } : null;
     return { kept: { value, at: r.at, stale: gone || !good }, good };
