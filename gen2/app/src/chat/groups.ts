@@ -32,7 +32,7 @@ export const notInYet = (p: ChatPerson | undefined): Trouble => ({ why: 'key', s
 
 export function groups(d: GroupsDeps): Groups {
   const chats = new Map<string, ChatRow>(), people = new Map<string, ChatPerson>(), keys = signal<Keys>(NO_KEYS), whos = signal<ReadonlyMap<string, Who>>(new Map()), keyOf = signal<ReadonlyMap<string, string | null>>(new Map()), at = d.account;
-  const lists = new Map<string, GroupList | null>(), spans = new Map<string, Promise<Span[]>>(), found = new Map<string, string>(), odd = new Map<string, { at: string; list: ListSaid | undefined }>(), noted = new Map<string, Said[]>(), looking = new Map<string, Promise<void>>();
+  const lists = new Map<string, GroupList | null>(), spans = new Map<string, Promise<Span[]>>(), found = new Map<string, string>(), odd = new Map<string, { at: string; list: ListSaid | undefined }>(), /** when the last was said that was for the list here */ like = new Map<string, string>(), noted = new Map<string, Said[]>(), looking = new Map<string, Promise<void>>();
   let over = false, offs: (() => void)[] = [], begun: Promise<void> | null = null, busy: Promise<unknown> = Promise.resolve(), due = false, dirty = new Set<string>(), all = false, /** somebody's key has come that hasn't been met */ anew = false;
   const one = <T>(go: () => Promise<T>): Promise<T> => { const mine = busy.then(go, go); busy = mine.catch(() => {}); return mine; };
   const mine = async () => { const m = await d.me(); if (!m.length) throw new LockError('missing'); return m; };
@@ -171,8 +171,10 @@ export function groups(d: GroupsDeps): Groups {
       return at_.all.some((p) => p.account === by.account || !!p.key && p.key === by.key);
     },
     async says(s, list) {
-      const c = chats.get(s.chat), l = lists.get(s.chat); if (!c || c.kind !== 'group' || c.left || s.by === at || s.form !== 2 || s.n > 0 || !l) return; const o = odd.get(s.chat); if (o && o.at >= s.at) return;
-      if (await sameList(s.chat, l, list)) { if (o) { odd.delete(s.chat); dirty.add(s.chat); soon(); } return; } const last = (await notes(s.chat)).at(-1); if (last && s.at < last.at) return; odd.set(s.chat, { at: s.at, list }); dirty.add(s.chat); soon();
+      const c = chats.get(s.chat), l = lists.get(s.chat); if (!c || c.kind !== 'group' || c.left || s.by === at || s.form !== 2 || s.n > 0 || !l) return; const o = odd.get(s.chat);
+      // (they're opened several at once, and again each time they're shown: one from before the last that was right says nothing any more)
+      if ((like.get(s.chat) ?? '') >= s.at || o && (o.at > s.at || o.at === s.at && o.list?.h === list?.h)) return;
+      if (await sameList(s.chat, l, list)) { if (s.at > (like.get(s.chat) ?? '')) like.set(s.chat, s.at); const now = odd.get(s.chat); if (now && now.at <= s.at) { odd.delete(s.chat); dirty.add(s.chat); soon(); } return; } const last = (await notes(s.chat)).at(-1); if (last && s.at < last.at || (like.get(s.chat) ?? '') >= s.at || (odd.get(s.chat)?.at ?? '') > s.at) return; odd.set(s.chat, { at: s.at, list }); dirty.add(s.chat); soon();
     },
     async without(chat, who) {
       await settled(); const c = chats.get(chat), l = lists.get(chat), w = self.who(chat), m = await mine(); if (!c || !l || c.left || l.n !== c.list || w.state !== 'wrong' || w.unknown.join() !== who || c.people.length !== l.all.length + 1) return null;

@@ -68,7 +68,9 @@ test('something said for another list than the one here is looked into, once', (
   const { id, list } = await grouped(w, [MAYA, TOM]), maya = await device(w, MAYA), { sealSaid } = await import('@inflite/crypto'), { hashOf } = await import('./chat-world.ts');
   const from = async (h: string, t: string) => { const msg = newId('msg'); await w.ok(TOM, 'chat.say', { params: { id, msg }, body: { ...await sealSaid(w.mine(TOM), { kind: 'said', chat: id, id: msg, n: 0 }, { v: 1, t, list: { n: 1, h } }, Object.fromEntries(list.map((p) => [p.account, p.key]))), list: 1, files: [] } }); await maya.look(); await maya.words(id); await maya.groups.settled(); };
   await from(await hashOf(id, 1, list), 'one'); assert.equal(state(maya, id), 'right'); await from(await hashOf(id, 1, [...list, { account: NAN, key: 'N' }]), 'two'); await until(() => state(maya, id) === 'wrong', 'it to be found'); assert.deepEqual(maya.groups.who(id), { state: 'wrong', unknown: [] }); assert.deepEqual(await maya.words(id), ['one', 'two'], 'it’s shown all the same');
-  await from(await hashOf(id, 1, list), 'three'); await until(() => state(maya, id) === 'right', 'it to be right again'); maya.stop(); await nap();
+  await from(await hashOf(id, 1, list), 'three'); await until(() => state(maya, id) === 'right', 'it to be right again');
+  // (they're opened again each time the chat is, in any order: the one that was wrong, after the one that was right)
+  const two = (await maya.db.page(id, { most: Infinity })).filter((s) => !s.note)[1]!; await maya.open.said(two); await maya.groups.settled(); assert.equal(state(maya, id), 'right', 'one from before says nothing any more'); maya.stop(); await nap();
 }));
 test('the note that a key’s changed may come before the key does, and the list’s right in the end', () => run([MAYA, TOM, ADA], async (w) => {
   const slow = memoryChats(), write = slow.write.bind(slow); let late = false; slow.write = async (all) => { if (!late || !all.some((x) => x.in === 'people')) return write(all); await write(all.filter((x) => x.in !== 'people')); await nap(20); return write(all.filter((x) => x.in === 'people')); };
