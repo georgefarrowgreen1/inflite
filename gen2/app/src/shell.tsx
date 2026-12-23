@@ -11,6 +11,7 @@ import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
 import { useMayMail } from './parts/may-mail.tsx';
+import { loadWaits } from './parts/waits.ts';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
@@ -134,13 +135,8 @@ function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
-  // (training numbers changed with no connection go wherever InFlite is opened)
-  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('draft:fit-numbers').then((l) => l?.length ? load.later(() => import('./screens/fitness/numbers-kept.ts')) : null).catch(() => {}); }, [now]);
+  useEffect(() => { if (now === 'in') void loadWaits(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
-  // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
-  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? load.later(() => import('./parts/post.ts')) : null).catch(() => {}); }, [now]);
-  // (and what's been said of somebody's outing)
-  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('draft:outings').then((l) => l?.length ? load.later(() => import('./parts/fit/said.ts')) : null).catch(() => {}); }, [now]);
   // (so do rides. And maps that were kept here are only for whoever kept them)
   const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
@@ -164,7 +160,7 @@ function Page() {
 const reload = () => void written().then(() => location.reload());
 /** This address has been given back to the first generation, and the next page is the other one: as soon as nothing's being written, chosen or ridden. What's
  *  still to be sent doesn't hold it up. Nothing answers for InFlite 2 here now, so it stays on this device, for when the address is InFlite 2's again. */
-const giveBack = () => { if (at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus')) setTimeout(giveBack, 2000); else reload(); };
+const giveBack = () => { if (holding.peek() || at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus')) setTimeout(giveBack, 2000); else reload(); };
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker; let mine = false, given = false, hid = 0;

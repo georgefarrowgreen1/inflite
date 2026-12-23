@@ -3,12 +3,12 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { DAY, homeFor, howTo, mover, type MoverDeps, type Note } from '../src/parts/moved-on.ts'; import { newTo, placesSaid } from '../src/parts/weather/brought.ts';
 
 const HOME = 'https://inflite.ai';
-interface World { lives: string | null | undefined; who: 'opening' | 'in' | 'out'; online: boolean; icon: boolean; free: boolean; left: number; /** how many go at each try */ goes: number; problems: number; behind: number; path: string; hash: string; notifying: boolean; ask: boolean; now: number; note: Note }
+interface World { lives: string | null | undefined; who: 'opening' | 'in' | 'out'; online: boolean; icon: boolean; free: boolean; left: number; /** how many go at each try */ goes: number; problems: number; behind: number; /** what's half written, by name, here and of whoever's sign-in ran out */ half: string[]; halfBehind: string[]; path: string; hash: string; notifying: boolean; ask: boolean; now: number; note: Note }
 function world(o: Partial<World> = {}) {
-  const w: World = { lives: HOME, who: 'in', online: true, icon: false, free: true, left: 0, goes: 100, problems: 0, behind: 0, path: '/library?kind=note', hash: '', notifying: false, ask: false, now: 1e12, note: {}, ...o }, did: string[] = [], steps: string[] = [];
+  const w: World = { lives: HOME, who: 'in', online: true, icon: false, free: true, left: 0, goes: 100, problems: 0, behind: 0, half: [], halfBehind: [], path: '/library?kind=note', hash: '', notifying: false, ask: false, now: 1e12, note: {}, ...o }, did: string[] = [], steps: string[] = [];
   const d: MoverDeps = {
-    to: HOME, lives: async () => w.lives, who: () => w.who, online: () => w.online, icon: () => w.icon, free: async () => w.free, now: () => w.now, pause: async () => {}, problems: () => w.problems, behind: async () => w.behind, onlyHere: async () => w.ask, path: () => w.path, hash: () => w.hash,
-    leaving: async () => ({ left: async () => w.left, send: async () => { did.push('send'); w.left = Math.max(w.problems, w.left - w.goes); } }), handOver: async () => { did.push('hand over'); return w.notifying; }, clear: async () => { did.push('clear'); },
+    to: HOME, lives: async () => w.lives, who: () => w.who, online: () => w.online, icon: () => w.icon, free: async () => w.free, now: () => w.now, pause: async () => {}, problems: () => w.problems, behind: async () => ({ n: w.behind, half: w.halfBehind }), finishing: (x) => w.path === `/at/${x}`, onlyHere: async () => w.ask, path: () => w.path, hash: () => w.hash,
+    leaving: async () => ({ left: async () => w.left + w.half.length, half: async () => w.half, send: async () => { did.push('send'); w.left = Math.max(w.problems, w.left - w.goes); } }), handOver: async () => { did.push('hand over'); return w.notifying; }, clear: async () => { did.push('clear'); },
     notes: { get: () => w.note, set: (n) => { w.note = n; } }, go: (to, icon) => { did.push(`${icon ? 'open' : 'go'} ${to}`); },
   };
   const m = mover(d); m.step.subscribe((s) => { if (s) steps.push(s.is === 'waits' ? `waits for ${s.for}` : 'n' in s ? `${s.is} ${s.n}` : s.is); }); return { w, did, steps, m, step: () => m.step.peek() };
@@ -108,6 +108,22 @@ test('they go to where they were, whatever clearing this address does to it', as
 });
 test('two things asking at once is one going', async () => { const x = world({ left: 1 }); await Promise.all([x.m.look(), x.m.look(), x.m.look()]); assert.equal(x.did.filter((s) => s.startsWith('go')).length, 1); });
 test('part of InFlite that doesn’t come leaves them where they are', async () => { const x = world(); Object.defineProperty(x.w, 'left', { get() { throw new Error('no'); } }); await x.m.look(); assert.deepEqual([x.did, x.step()], [[], { is: 'waits', for: 'connection' }]); });
+
+test('what’s only half written isn’t tried again and again, nor said to be unsent: they go once they’ve finished it, or anyway', async () => {
+  const x = world({ left: 1, half: ['route.draft'] }); await x.m.look(); assert.deepEqual([x.did, x.step()], [['send'], { is: 'half', half: ['route.draft'] }], 'what can go has gone'); await x.m.look(); assert.deepEqual(x.did, ['send'], 'and nothing’s tried for the rest');
+  x.m.finish(); x.w.path = '/at/route.draft'; for (let i = 0; i < 2; i++) { await x.m.look(); assert.deepEqual([x.did, x.step()], [['send'], { is: 'waits', for: 'them' }], 'not while they finish it'); }
+  x.w.half = []; x.w.left = 1; x.w.path = '/library'; await x.m.look(); assert.deepEqual(x.did, ['send', 'send', 'hand over', `go ${HOME}/library`], 'finished, it’s sent, and they go');
+  const y = world({ half: ['draft:plan', 'draft:workout:new'], note: { due: true, went: 1 } }); await y.m.look(); assert.deepEqual([y.did, y.step()], [[], { is: 'half', half: ['draft:plan', 'draft:workout:new'] }]); await y.m.press(); assert.deepEqual(y.step(), { is: 'half', half: ['draft:plan', 'draft:workout:new'] }); await y.m.press(true); assert.deepEqual(y.did, ['hand over', `go ${HOME}/library?kind=note`], 'and it isn’t cleared, however long it’s been');
+  const z = world({ left: 2, goes: 0, half: ['route.draft'] }); await z.m.look(); assert.deepEqual(z.step(), { is: 'stuck', n: 2, half: ['route.draft'] }, 'the two are counted apart');
+});
+test('someone who’s finishing it already, or came with a link, isn’t stopped for what’s half written', async () => {
+  const x = world({ half: ['route.draft'], path: '/at/route.draft' }); await x.m.look(); assert.deepEqual([x.did, x.step()], [[], { is: 'waits', for: 'them' }]); await x.m.press(); assert.deepEqual(x.step(), { is: 'half', half: ['route.draft'] }, 'but someone who pressed is told');
+  const y = world({ half: ['route.draft'], path: '/qr/abc', note: { due: true, went: 1 } }); await y.m.look(); assert.deepEqual(y.did, ['hand over', `go ${HOME}/qr/abc`], 'and what’s left isn’t cleared');
+  const z = world({ icon: true, half: ['route.draft'] }); await z.m.look(); await z.m.press(); z.m.finish(); await z.m.look(); assert.deepEqual(z.step(), { is: 'waits', for: 'them' }, 'nor is it offered over what they’re finishing');
+});
+test('a sign-in that ran out with only something half written says that, and not that it’s to be sent', async () => {
+  const x = world({ who: 'out', halfBehind: ['route.draft'], path: '/' }); await x.m.look(); assert.deepEqual(x.step(), { is: 'sign-in', n: 0, half: ['route.draft'] }); x.m.signIn(); x.w.who = 'in'; x.w.half = ['route.draft']; await x.m.look(); assert.deepEqual(x.step(), { is: 'half', half: ['route.draft'] });
+});
 
 test('how to have it on each kind of screen', () => {
   assert.equal(howTo('iPhone, Safari', 'inflite.ai'), 'To have it on your Home Screen, open inflite.ai in Safari, tap Share, then Add to Home Screen.'); assert.match(howTo('iPad, Safari', 'inflite.ai'), /in Safari/); assert.match(howTo('Android phone, Chrome', 'inflite.ai'), /in Chrome, then tap Install/); assert.equal(howTo('Mac, Safari', 'inflite.ai'), 'To have it as an app, open inflite.ai in your browser and choose Install.');

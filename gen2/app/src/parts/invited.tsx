@@ -7,7 +7,8 @@ import { go } from '../router.ts';
 import * as session from '../session.ts';
 import { cameInto, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, useBack, type There } from './coming-in.ts';
 import { Trouble, useDoing } from './doing.tsx';
-import { inviteCode, inviteSaid, left, lostBy, type Invite } from './getting-in.ts';
+import { inviteCode, inviteSaid, left, lostBy, lostTitle, type Invite } from './getting-in.ts';
+import type { Lost } from './half.ts';
 import { useNow } from './now.ts';
 import { Page } from './page.tsx';
 
@@ -82,8 +83,8 @@ export function Invited({ joined, landed, carried }: To) {
 
 /** Signing out here to use it as somebody else. The invitation stays. */
 function SomeoneElse({ name, onClose }: { name: string; onClose: () => void }) {
-  const doing = useDoing(), [lost, set] = useState(0);
-  const out = () => void doing.run(async () => { const n = await session.signOut(lost > 0); if (n) set(n); else onClose(); });
-  return <Sheet title={lost ? 'Some changes haven’t been sent' : `Sign out ${name}?`} onClose={onClose} footer={<><Button disabled={!!doing.busy} onClick={onClose}>Stay signed in</Button><Button kind={lost ? 'bad' : 'go'} disabled={!!doing.busy} onClick={out}>{doing.busy ? 'Signing out' : lost ? 'Sign out anyway' : 'Sign out'}</Button></>}>
+  const doing = useDoing(), [lost, set] = useState<Lost | null>(null);
+  const out = () => void doing.run(async () => { const n = await session.leave(!!lost); if (n) set(n); else onClose(); });
+  return <Sheet title={lost ? lostTitle(lost) : `Sign out ${name}?`} onClose={onClose} footer={<><Button disabled={!!doing.busy} onClick={onClose}>Stay signed in</Button><Button kind={lost ? 'bad' : 'go'} disabled={!!doing.busy} onClick={out}>{doing.busy ? 'Signing out' : lost ? 'Sign out anyway' : 'Sign out'}</Button></>}>
     <Stack><Text>{lost ? lostBy(lost) : `${name} is signed out on this device, and what InFlite keeps here is wiped. This invitation stays open, so you can sign in or join as yourself.`}</Text><Trouble of={doing.error} /></Stack></Sheet>;
 }
