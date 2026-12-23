@@ -2,6 +2,7 @@
 // jumping, a file's own preview, and words and links that lead out of InFlite.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Tile } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { linked } from './linked.ts';
 
@@ -61,10 +62,12 @@ export const Linkify = ({ text, mailTo }: Linked) => <>{linked(text, mailTo).map
 export const Written = ({ children: text, mailTo, quiet }: { children: string; mailTo?: Linked['mailTo']; quiet?: boolean }) => <div class="i-day-said" dir="auto" data-quiet={quiet || undefined}><Linkify text={text.trim()} mailTo={mailTo} /></div>;
 
 /* ---- what's in a file ---- */
-/** A picture, a page, a recording or a film, shown where it is. `fail` is what to say when this device can't. */
+/** A picture, a recording or a film, shown where it is; `fail` is what to say when this device can't. Pages are a quiet card with the two ways to them, so
+ *  a screen adds neither of its own: a browser's own viewer, with its own tools, never goes inside ours. */
 export function Preview({ kind, src, label, fail }: { kind: 'picture' | 'pages' | 'sound' | 'film'; src: string; label: string; fail: ComponentChildren }) {
   const [bad, set] = useState(false), lost = () => set(true); useEffect(() => { set(false); }, [src]);
   if (bad) return <div class="i-day-lost" role="status">{fail}</div>;
-  if (kind === 'picture') return <img class="i-day-pic" src={src} alt={label} onError={lost} />; if (kind === 'pages') return <iframe class="i-day-pages" src={`${src}#navpanes=0&view=FitH`} title={label} />;
+  if (kind === 'picture') return <img class="i-day-pic" src={src} alt={label} onError={lost} />;
+  if (kind === 'pages') return <div class="i-card i-day-pages"><Tile glyph="file" /><p>It opens in a tab of its own.</p><div class="i-acts"><Out href={src}>Open it</Out><Out href={src} save={label}>Download</Out></div></div>;
   return kind === 'sound' ? <audio class="i-day-play" src={src} controls preload="metadata" aria-label={label} onError={lost} /> : <video class="i-day-play" src={src} controls preload="metadata" playsInline aria-label={label} onError={lost} />;
 }

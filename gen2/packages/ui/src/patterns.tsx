@@ -106,10 +106,10 @@ export interface SideLink { label: string; href: string; on?: boolean }
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, whole, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; whole?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
-  // (Escape closes it from anywhere inside it, or when nothing has the focus, as when it was the first thing opened)
+  // (Escape closes it from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened)
   const close = useRef(onClosePane); close.current = onClosePane;
   useEffect(() => {
-    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input, textarea, select, [contenteditable]')) close.current?.(); };
+    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]')) close.current?.(); };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [!!pane, paneOpen]);
   // (a finger may only be scrolling it, so for one it's the tap that counts. A letter with a look of its own is a page of its own:

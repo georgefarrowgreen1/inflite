@@ -1,4 +1,4 @@
-/* weather: the outlook, charts to read a value from, ranges and warnings */
+/* weather: the outlook, ranges and warnings */
 .i-weather-two { display: grid; gap: var(--s4); align-items: start; }
 .i-weather-two > div { display: grid; gap: var(--s4); align-content: start; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1080px) { .i-weather-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--s6); } .i-frame:has(> .i-pane[data-open]) .i-weather-two { grid-template-columns: minmax(0, 1fr); } }
@@ -11,49 +11,21 @@
 .i-weather-now > p { font-size: var(--t5); line-height: 1.25; letter-spacing: -.02em; font-weight: var(--bold); margin-top: var(--s3); text-wrap: balance; }
 .i-weather-now > small { display: block; font-size: var(--t2); color: var(--mut); margin-top: var(--s2); }
 
-.i-weather-chart { --h: 168px; --gutter: 2.9rem; display: grid; gap: var(--s2); }
-.i-weather-chart[data-short] { --h: 88px; }
-.i-weather-chart .i-weather-read { margin: 0; font-size: var(--t2); color: var(--mut); display: flex; flex-wrap: wrap; gap: 0 var(--s2); font-variant-numeric: tabular-nums; min-height: 2.8em; align-content: start; }
-.i-weather-read b { color: var(--ink); font-weight: var(--bold); }
-.i-weather-body { padding-top: var(--s2); display: grid; grid-template-columns: var(--gutter) minmax(0, 1fr); }
-.i-weather-y, .i-weather-x { position: relative; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
-.i-weather-y span { position: absolute; inset-inline-start: 0; top: var(--y); translate: 0 -50%; white-space: nowrap; }
-.i-weather-x { grid-column: 2; height: 1.7em; container-type: inline-size; }
-@container (max-width: 13rem) { .i-weather-x span:nth-child(even) { display: none; } }
-.i-weather-x span { position: absolute; left: var(--x); top: var(--s1); translate: -50% 0; white-space: nowrap; }
-.i-weather-plot { position: relative; height: var(--h); touch-action: pan-y; cursor: crosshair; border-radius: var(--s2); }
-.i-weather-plot:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.i-weather-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.i-weather-plot path { fill: none; vector-effect: non-scaling-stroke; }
-.i-weather-plot [data-part="grid"] { stroke: var(--line); }
-.i-weather-plot [data-part="day"] { stroke: var(--mut); stroke-dasharray: 2 4; }
-.i-weather-plot [data-part="line"] { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.i-weather-plot [data-part="second"] { stroke: var(--mut); stroke-width: 2; stroke-dasharray: 5 4; stroke-linejoin: round; }
-.i-weather-plot [data-part="area"] { fill: var(--rain); opacity: .14; }
-.i-weather-plot [data-part="bar"] { fill: var(--rain); } .i-weather-plot [data-part="other"] { fill: var(--ink); }
-.i-weather-plot input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
-.i-weather-day { position: absolute; left: var(--x); top: 0; padding-inline-start: var(--s1); font-size: var(--t1); color: var(--mut); pointer-events: none; white-space: nowrap; max-width: var(--room); overflow: hidden; text-overflow: ellipsis; }
-.i-weather-at { position: absolute; left: var(--x); top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--focus); pointer-events: none; }
-.i-weather-at::after { content: ""; position: absolute; left: 50%; top: var(--y); width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--focus); border: 2px solid var(--surface); }
-/* (under a bar's place, so that the bars themselves stay as they are) */
-.i-weather-at[data-bar] { width: calc(100% / var(--n)); margin-left: calc(-50% / var(--n)); border-radius: 4px; opacity: .16; }
-.i-weather-at[data-bar]::after { content: none; }
-.i-card .i-weather-key { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--t1); color: var(--mut); }
-.i-weather-key i { width: 16px; height: 2px; background: var(--ink); }
-.i-weather-key i[data-second] { background: none; border-top: 2px dashed var(--mut); height: 0; margin-inline-start: var(--s3); }
-.i-weather-key[data-bar] i { width: 12px; height: 12px; border: 0; border-radius: 4px; background: var(--rain); } .i-weather-key[data-bar] i[data-second] { background: var(--ink); }
-
-.i-weather-table { max-height: 420px; overflow: auto; border-radius: var(--r-field); background: var(--surface); }
-.i-weather-table table { border-collapse: collapse; width: 100%; font-size: var(--t2); font-variant-numeric: tabular-nums; }
-.i-weather-table :is(th, td) { text-align: start; font-weight: 400; padding: var(--s2) var(--s2); border-bottom: 1px solid var(--hair); }
-.i-weather-table tbody th { font-weight: var(--bold); white-space: nowrap; }
-.i-weather-table thead th { position: sticky; top: 0; background: var(--surface); color: var(--mut); font-size: var(--t1); }
-
 .i-weather-range { display: flex; align-items: center; gap: var(--s2); font-size: var(--t2); color: var(--mut); font-variant-numeric: tabular-nums; }
 .i-weather-range > span:not(.i-sr), .i-weather-range > b { min-width: 2.1em; text-align: end; }
 .i-weather-range > b { color: var(--ink); font-weight: var(--bold); }
 .i-weather-range > i { position: relative; width: clamp(40px, 14vw, 120px); height: 6px; border-radius: var(--r-pill); background: var(--dry); }
 .i-weather-range > i > i { position: absolute; inset-block: 0; inset-inline: var(--a) var(--b); min-width: 6px; border-radius: inherit; background: var(--ink); }
+
+.i-weather-range u { position: absolute; left: var(--m); top: 50%; width: 14px; height: 14px; translate: -50% -50%; border-radius: 50%; background: var(--rain); border: 3px solid var(--surface); }
+.i-pane .i-card .i-weather-range u { border-color: var(--ground); }
+/* (with a mark, the two ends are over the bar's own, since what's marked may be past them; and what's marked is under where it is, kept inside at either end) */
+.i-weather-range[data-marked] { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); }
+.i-weather-range[data-marked] > i { width: auto; }
+.i-weather-range > small { font-size: var(--t2); }
+.i-weather-range > small:has(+ i) { display: grid; color: var(--mut); } .i-weather-range > small:has(+ i) > span { grid-column: 2; grid-row: 1; } .i-weather-range > small:has(+ i) > span + span { justify-self: end; }
+.i-weather-range > small:has(+ i) > span:first-child:not(:last-child) { padding-inline-end: 3.2em; }
+.i-weather-range > i + small { color: var(--ink); font-weight: var(--bold); } .i-weather-range > i + small > span { display: inline-block; position: relative; left: var(--m); translate: calc(-1 * var(--m)) 0; max-width: 100%; }
 
 .i-weather-level { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px var(--s2); border-radius: var(--r-pill); font-size: var(--t2); font-weight: var(--bold); color: var(--on-lime); background: color-mix(in oklch, var(--lime) 70%, var(--hue-red)); }
 .i-weather-level .i-glyph { width: 16px; height: 16px; }
@@ -61,8 +33,7 @@
 .i-weather-level[data-of="red"] { background: var(--hue-red); }
 
 @media (forced-colors: active) {
-  .i-weather-plot :is([data-part="line"], [data-part="grid"], [data-part="day"]) { stroke: CanvasText; } .i-weather-plot [data-part="second"] { stroke: LinkText; } .i-weather-plot [data-part="bar"] { fill: Highlight; } .i-weather-plot [data-part="other"] { fill: CanvasText; } .i-weather-key[data-bar] i[data-second] { background: CanvasText; }
-  .i-weather-at, .i-weather-at::after, .i-weather-range > i > i, .i-weather-key i { forced-color-adjust: none; background: Highlight; } .i-weather-range > i { border: 1px solid CanvasText; } .i-weather-level { border: 1px solid; }
+  .i-weather-range > i > i, .i-weather-range u { forced-color-adjust: none; background: Highlight; } .i-weather-range > i { border: 1px solid CanvasText; } .i-weather-level { border: 1px solid; }
 }
 
 /* (the map's own styles are the first generation's: these are the colours and the room it has) */
