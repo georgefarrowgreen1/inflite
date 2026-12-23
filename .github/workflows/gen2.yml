@@ -147,7 +147,7 @@ jobs:
           for _ in $(seq 120); do [ -f "$GEN1_STATE/up" ] && exit 0; sleep 5; done
           tail -50 "$RUNNER_TEMP/gen1.log"
           exit 1
-      - name: Accounts, chats, fitness, mornings, keys, files and rules that come across, what a device had left, and a backup that starts
+      - name: Accounts, chats, investments, mail, fitness, mornings, keys, files and rules that come across, what a device had left, and a backup that starts
         if: steps.bridge.outputs.there
         working-directory: gen2
         run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/markets-gen1.test.ts tests/e2e/invest-gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/carry-gen1.test.ts tests/e2e/rules-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/fitness.test.ts tests/e2e/fitness-gen1.test.ts tests/e2e/left-gen1.test.ts tests/e2e/backup-gen1.test.ts tests/e2e/mail-crossing.test.ts

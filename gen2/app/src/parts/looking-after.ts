@@ -145,6 +145,8 @@ export function whyNotYet(l: FirstLook, c: Clock): string | null {
   return !l.quiet ? 'Not yet. InFlite has to move to inflite.ai first.' : Date.parse(l.quiet) > c.now ? `Not yet. It’s worth waiting until ${dated(l.quiet, c)}, so that a month has gone by with nothing arriving from there.` : 'Not yet. Look again in a minute.';
 }
 export const asleepSaid = (n: number) => `${n === 1 ? '1 device once had something to send there, and hasn’t' : `${n} devices once had something to send there, and haven’t`} been heard from for sixty days. ${n === 1 ? 'It stops' : 'They stop'} nothing.`;
+/** "Files: 1 person left some behind." */
+export const behindSaid = (all: NonNullable<FirstLook['behind']>) => `${all.map(({ part, n }) => `${Object.hasOwn(NAMES, part) ? NAMES[part as Part] : cap(part)}: ${count(n, 'person', 'people')} left some behind.`).join(' ')} They chose to, and it stops nothing.`;
 
 /** Asks for everyone to be brought, ten at a time, until there's nobody left to try. It waits when it's told to, and stops by itself if asking again gets
  *  nowhere, or once `on` says nobody's looking. `ask` gives what came of one go, or how many seconds to wait first. */

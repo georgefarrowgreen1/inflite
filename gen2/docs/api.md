@@ -2666,7 +2666,7 @@ Write to whoever runs this InFlite. `contact.send`
 What still leans on the older InFlite, asked afresh. `first.look`
 
 - Who: InFlite’s owner. At most 10 a minute
-- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, behind?: { part: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
 
 ### PUT /v2/owner/first
 
@@ -2674,7 +2674,7 @@ Stop using the older InFlite, or use it again. `first.join`
 
 - Who: InFlite’s owner. At most 5 a minute
 - Sent in the body: `{ to: "shut" | "on" }`
-- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, behind?: { part: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
 
 ### GET /v2/owner
 

@@ -6,7 +6,7 @@ import { call, confirmThen, failed, online, refresh, useRoute } from '../../data
 import type { Section } from '../settings.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { faceOf } from '../../parts/faces.ts';
-import { addressSaid, alikeOf, asleepSaid, bringAll, bringSaid, broughtSaid, dated, doneOf, leftOf, movesSaid, stuckSaid, whichSaid, whyNotYet, type FirstLook, type Leaning } from '../../parts/looking-after.ts';
+import { addressSaid, alikeOf, asleepSaid, behindSaid, bringAll, bringSaid, broughtSaid, dated, doneOf, leftOf, movesSaid, stuckSaid, whichSaid, whyNotYet, type FirstLook, type Leaning } from '../../parts/looking-after.ts';
 import { LiveOnly } from '../../parts/not-kept.tsx';
 import { useNow } from '../../parts/now.ts';
 import { whenSaid } from '../../parts/said.ts';
@@ -26,7 +26,7 @@ function Joined({ of: l, at, onLook }: { of: FirstLook; at: number; onLook: () =
   return <><Text>{l.left.length ? 'InFlite still leans on the older one for some things. When this list is empty you can stop using it.' : 'InFlite doesn’t need the older one for anything now.'}</Text>
     <Bringing of={l} />
     <div><Label end={<Button kind="plain" disabled={!!doing.busy || !online.value} onClick={() => { void doing.run(onLook, 'look'); }}>{doing.busy ? 'Looking' : 'Look again'}</Button>}>What’s left</Label><Stack gap={3}>{left.length ? <Rows>{left.map((x) => <Row key={x.key} wrap title={x.title} detail={[x.detail, x.how].filter(Boolean).join('. ') || undefined} {...x.who?.length ? { onOpen: () => set(x.key) } : x.key === 'ways' ? { href: '/settings/people' } : {}} />)}</Rows> : <Text size={2} tone="mut">{l.left.length ? 'Nothing but bringing people across.' : 'Nothing.'}</Text>}
-      {left.some((x) => x.who === null) && <Text size={2} tone="mut">Whose they are couldn’t be looked up just now. Look again in a minute.</Text>}{l.asleep ? <Text size={2} tone="mut">{asleepSaid(l.asleep)}</Text> : null}<Text size={2} tone="mut">{`Looked ${whenSaid(new Date(at).toISOString(), clock.zone, clock.now)}.`}</Text>
+      {left.some((x) => x.who === null) && <Text size={2} tone="mut">Whose they are couldn’t be looked up just now. Look again in a minute.</Text>}{l.asleep ? <Text size={2} tone="mut">{asleepSaid(l.asleep)}</Text> : null}{l.behind?.length ? <Text size={2} tone="mut">{behindSaid(l.behind)}</Text> : null}<Text size={2} tone="mut">{`Looked ${whenSaid(new Date(at).toISOString(), clock.zone, clock.now)}.`}</Text>
       {done.length > 0 && <Fold label={`${count(done.length, 'part')} done`} open={folded} onToggle={fold}><Rows>{done.map((name) => <Row key={name} title={name} end={<Glyph name="check" label="Done" />} />)}</Rows></Fold>}</Stack></div>
     <div><Label>The address</Label><Rows><Row wrap title={address.title} detail={address.detail} /></Rows></div>
     <div><Label>Stop using it</Label><Stack gap={3}><Text size={2} tone="mut">{not ?? 'Nothing’s left, and nothing has arrived from there for a month.'}</Text><Button wide disabled={!!not || !online.value} onClick={() => stop(true)}>Stop using it</Button></Stack></div>
