@@ -10,7 +10,7 @@ import { signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, messages, type Call } from '@inflite/client';
 import type { ChatRow, LaterRow, MarkRow, Said } from '@inflite/contract';
 import { LockError, sealKept, sealSaid, type About, type Mine as Key } from '@inflite/crypto';
-import type { Body, Card, Draft, Mark, Sent } from './index.ts';
+import type { Body, Card, Draft, Mark, MarkTo, Sent } from './index.ts';
 import type { Media } from './media.ts';
 import type { Groups, Toward } from './groups.ts';
 import { waitingName, type Opening } from './open.ts';
@@ -21,14 +21,14 @@ import { newChatId, newTurn, type ChatDb, type Doing, type Mine, type Out, type 
 
 export interface SendDeps {
   db: ChatDb; account: string; call: Call; /** one at a time, across tabs */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Key[]>;
-  groups: Pick<Groups, 'toward' | 'row' | 'settled'>; open: Pick<Opening, 'said' | 'waiting' | 'later'>; /** everything that's new (wire.ts) */ look(): Promise<void>; /** more of what was said before in a chat; true when that's all of it */ older(chat: string): Promise<boolean>; media: Pick<Media, 'ready' | 'up' | 'drop'>;
+  groups: Pick<Groups, 'toward' | 'row' | 'settled'>; open: Pick<Opening, 'said' | 'waiting' | 'later' | 'mark'>; /** everything that's new (wire.ts) */ look(): Promise<void>; /** more of what was said before in a chat; true when that's all of it */ older(chat: string): Promise<boolean>; media: Pick<Media, 'ready' | 'up' | 'drop'>;
   online: ReadonlySignal<boolean>; now?(): number; pause?(ms: number): Promise<unknown>;
 }
 export interface Sender {
   /** Those going at this moment, by `turn`, and how much of their files is up, 0 to 1. */ going: ReadonlySignal<ReadonlyMap<string, number>>;
   start(): Promise<void>; stop(): void; /** Something's changed that may let what's stopped go: a key agreed to, a list put right. */ told(): void;
   /** Each settles once it's on this device. */ say(chat: string, what: Draft): Promise<string | null>; /** What's made already, in one go: all of it's to be sent, or none. */ putAll(all: { chat: string; body: Body; files: OutFile[] }[]): Promise<void>;
-  edit(id: string, what: Draft): Promise<void>; takeBack(id: string): Promise<void>; hide(ids: string[]): Promise<void>; mark(id: string, m: Mark | null): Promise<void>;
+  edit(id: string, what: Draft): Promise<void>; takeBack(id: string): Promise<void>; hide(ids: string[]): Promise<void>; mark(id: string, to: MarkTo | null): Promise<void>;
   later(chat: string, what: Draft, due: number): Promise<void>; changeLater(id: string, to: { what?: Draft; due?: number | 'now' }): Promise<void>; dropLater(id: string): Promise<void>;
   /** One that's stopped: another go, or none. */ retry(id: string): Promise<void>; drop(id: string): Promise<void>; /** Up to a place in it. */ read(chat: string, upto: string): Promise<void>; mine(chat: string, set: Mine): Promise<void>;
 }
@@ -200,7 +200,8 @@ export function sender(d: SendDeps): Sender {
       if (away) { await d.look(); if (await db.said(o.id)) return done([]); const wait = await db.get('later', o.id) ? 0 : away.at + AIR - now(); if (wait > 0) return { rest: wait }; await write([{ in: 'out', drop: o.turn }]); await d.media.drop(o.files.map((f) => f.id)); return 'done'; }
       if (o.tries) { await d.look(); const w = await got(); if (w) return done(w); }
       if (Date.parse(o.due) < now() + 50e3) return no('The time you chose has gone by. Choose another, or send it now.'); const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'later'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
-      try { return await alone(async () => { const { later } = await call('chat.later.put', { params: { id: o.chat, msg: o.id }, body: { due: o.due, ...await sealed(at, { kind: 'later', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.version ? { version: at.version } : {}) } }); return done([{ in: 'later', put: later }], at.files); }); }
+      // (the number's asked for again: it may have been locked again while this waited)
+      try { return await alone(async () => { const version = (await db.get('out', o.turn) as typeof o | undefined)?.version ?? at.version, { later } = await call('chat.later.put', { params: { id: o.chat, msg: o.id }, body: { due: o.due, ...await sealed(at, { kind: 'later', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(version ? { version } : {}) } }); return done([{ in: 'later', put: later }], at.files); }); }
       catch (e) {
         const f = failed(e); if (f.code === 'already_done' && !at.version) {
           // (it's there from last time, as it was then or as it is; or its time has come since; or it's been put away)
@@ -264,10 +265,16 @@ export function sender(d: SendDeps): Sender {
     tending = (async () => { do { more = false; for (const l of await db.all('later')) if (!over) await lockAgain(l).catch(() => {}); } while (more && !over); })().catch(() => {}).finally(() => { tending = null; });
   }
   async function lockAgain(l: LaterRow): Promise<void> {
-    const c = d.groups.row(l.chat); if (!c || c.left || c.ended || Date.parse(l.due) < now() + 9e4 || l.stuck && l.stuck !== 'keys' || !l.stuck && c.kind === 'pair' || (await of(l.id)).length) return;
+    const c = d.groups.row(l.chat), soon = () => Date.parse(l.due) < now() + 9e4; if (!c || c.left || c.ended || soon() || l.stuck && l.stuck !== 'keys' || !l.stuck && c.kind === 'pair' || (await of(l.id)).length) return;
     const what = await d.open.later(l); if (!what || !l.stuck && what.list?.n === c.list) return; const to = await d.groups.toward(l.chat); if ('why' in to) return;
     const x = await sealSaid((await d.me())[0]!, { kind: 'later', chat: l.chat, id: l.id, n: 0 }, { ...what, ...(to.list ? { list: to.list } : {}) }, to.to);
-    const { later } = await call('chat.later.put', { params: { id: l.chat, msg: l.id }, body: { due: l.due, ...x, ...(to.n === undefined ? {} : { list: to.n }), files: l.files, ...named(what.at?.map((a) => a.who), to), version: l.version } }); const at = await db.get('later', l.id); if (at && at.version < later.version) await write([{ in: 'later', put: later }]);
+    await alone(async () => {
+      // (that may have waited. If it's been changed since, it's looked at again as it is now; and if who's there has, InFlite doesn't take this, and it's locked again once that's known here)
+      const at = await db.get('later', l.id); if (!at || at.version !== l.version || at.stuck !== l.stuck || soon() || (await of(l.id)).length) return;
+      const { later } = await call('chat.later.put', { params: { id: l.chat, msg: l.id }, body: { due: l.due, ...x, ...(to.n === undefined ? {} : { list: to.n }), files: l.files, ...named(what.at?.map((a) => a.who), to), version: l.version } });
+      // (what they've changed in it meanwhile is a change to this one, and not to one from another device)
+      await quick(async () => write([{ in: 'later', put: later }, ...(await of(l.id)).flatMap((o): Write[] => o.do === 'later' && o.version === l.version ? [{ in: 'out', put: { ...o, version: later.version } }] : [])]));
+    });
   }
   /** Something to go later, thrown away. */
   async function dropLater(id: string): Promise<void> {
@@ -297,9 +304,14 @@ export function sender(d: SendDeps): Sender {
       });
     }),
     takeBack: (id) => inTurn(id, () => takeAway(id, 'back')), async hide(ids) { for (const id of ids) await inTurn(id, () => takeAway(id, 'hide')); },
-    mark: (id, m) => inTurn(id, async () => {
-      const s = await db.said(id), chat = s?.chat ?? (await of(id))[0]?.chat; if (!chat) return; const mark = newChatId('mrk'), boxed = m && await seal({ do: 'mark', id, mark }, { v: 1, ...m });
-      await quick(async () => db.write([...drops((await of(id)).filter((o) => o.do === 'mark')), { in: 'out', put: row(chat, id, { do: 'mark', mark, ...(boxed ? { box: boxed } : {}), ...(m?.say || m?.picks ? { answer: true as const } : {}) }) }]));
+    mark: (id, to) => inTurn(id, async () => {
+      const s = await db.said(id), chat = s?.chat ?? (await of(id))[0]?.chat; if (!chat) return; const mark = newChatId('mrk');
+      /** Theirs as they last made it, gone or not, whatever's drawn. */ const theirs = async () => { const o = (await of(id)).findLast((x): x is Row<'mark'> => x.do === 'mark' && x.trouble?.why !== 'no'), m = o ? undefined : (await db.marksOn([id])).find((x) => x.by === account); return { is: o?.mark ?? m?.id, open: async () => (o ? await d.open.waiting(o) as Mark | null : m ? await d.open.mark(m) : null) ?? {} }; };
+      for (let done = false; !done;) {
+        const at = await theirs(), was = to ? await at.open() : {}, { r, say, picks }: Mark = to ? { ...was, ...(typeof to === 'function' ? to(was) : to) } : {}, m: Mark | null = r || say || picks?.length ? { ...(r ? { r } : {}), ...(say ? { say } : {}), ...(picks?.length ? { picks } : {}) } : null, boxed = m && await seal({ do: 'mark', id, mark }, { v: 1, ...m });
+        // (made in another tab since, or on another device: it's made again, of that)
+        done = await quick(async () => { if (to && (await theirs()).is !== at.is) return false; await db.write([...drops((await of(id)).filter((o) => o.do === 'mark')), { in: 'out', put: row(chat, id, { do: 'mark', mark, ...(boxed ? { box: boxed } : {}), ...(m?.say || m?.picks ? { answer: true as const } : {}) }) }]); return true; });
+      }
     }),
     later: (chat, what, due) => inTurn(chat, async () => { const at = dueRight(due), m = await made(chat, what); if (nothing(m.body)) return; const id = newChatId('msg'); await db.write([{ in: 'out', put: row(chat, id, { do: 'later', box: await box(m.body, id), files: m.files, due: at, ...(m.named ? { named: m.named } : {}) }) }]); }),
     changeLater: (id, { what, due }) => inTurn(id, async () => {
