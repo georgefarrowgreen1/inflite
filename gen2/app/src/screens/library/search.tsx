@@ -7,8 +7,8 @@ import type { Brief, Item } from '@inflite/contract';
 import { items, kept, me, online, useRoute } from '../../data.ts';
 import { Me } from '../../parts/me.tsx';
 import { finder, grouped, recentWith, saidBy, snippetOf } from '../../parts/find.ts';
-import { isOpen } from '../../parts/item.tsx';
-import { detailOf, hrefOf, kindName, kindOf } from '../../parts/kinds.ts';
+import { ItemRow, isOpen } from '../../parts/item.tsx';
+import { detailOf, kindName, kindOf } from '../../parts/kinds.ts';
 import { useUnlock } from '../../parts/locked.tsx';
 import { plainOf } from '../../parts/note.ts';
 import { useNow } from '../../parts/now.ts';
@@ -45,8 +45,8 @@ export default function Search({ query, pane }: ScreenProps) {
     <Field label="Search" hideLabel type="search" value={q} onInput={set} placeholder="A name, a word or two" autoFocus maxLength={200} onEnter={remember} />
     <Hidden live>{!on || busy ? '' : total ? `${count(total, 'result')}` : 'Nothing found'}</Hidden>
     {!on ? recent.length > 0 ? <div><Label end={<Button kind="plain" onClick={forget}>Forget them</Button>}>Looked for lately</Label><Line gap={2}>{recent.map((r) => <Button key={r} label={`Search for ${r}`} onClick={() => set(r)}>{r}</Button>)}</Line></div> : null : <>
-      {sealed.length > 0 && <div><Label>Sealed, found on this device</Label><Rows>{sealed.map(([id, w]) => { const href = `/${w.checks.length && !w.body ? 'list' : 'note'}/${id}`; return <Shelf key={id} id={id} name={w.title || 'Untitled'} detail={snippetOf([plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'), s) || undefined} end={w.checks.length && !w.body ? 'List' : 'Note'} sealed href={href} on={isOpen(href)} />; })}</Rows></div>}
-      {groups.map(([name, some]) => <div key={name}><Label>{name}</Label><Rows>{some.map((x) => { const href = hrefOf(x), i = own.get(x.id) ?? ('version' in x ? x : null); return <Shelf key={x.id} id={x.id} name={x.title || 'Untitled'} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={snippets.get(x.id) || (i ? detailOf(i, zone, now) : (x as unknown as Brief).detail) || undefined} end={kindOf(x) === 'document' ? undefined : kindName(x)} href={href} on={isOpen(href)} sealed={x.sealed} />; })}</Rows></div>)}
+      {sealed.length > 0 && <div><Label>Sealed, found on this device</Label><Rows>{sealed.map(([id, w]) => { const href = `/${w.checks.length && !w.body ? 'list' : 'note'}/${id}`; return <Shelf key={id} glyph={w.checks.length && !w.body ? 'list' : 'note'} name={w.title || 'Untitled'} detail={snippetOf([plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'), s) || undefined} end={w.checks.length && !w.body ? 'List' : 'Note'} sealed href={href} on={isOpen(href)} />; })}</Rows></div>}
+      {groups.map(([name, some]) => <div key={name}><Label>{name}</Label><Rows>{some.map((x) => { const i = own.get(x.id); return <ItemRow key={x.id} of={x} detail={snippets.get(x.id) || (i && detailOf(i, zone, now)) || undefined} end={kindOf(x) === 'document' ? undefined : kindName(x)} />; })}</Rows></div>)}
       {hits.length > 0 && <div><Label>Chats, found on this device</Label><Rows>{hits.map((h) => { const r = chat?.rows.value?.find((x) => x.id === h.chatId); return <Person key={h.token} id={h.chatId} name={r?.name ?? h.title} group={r?.kind === 'group'} detail={h.sub} end={ago(h.at, now, zone)} href={chatHref(h.chatId, r?.kind === 'group')} />; })}</Rows></div>}
       {threads.length > 0 && <div><Label>Mail</Label><Rows>{threads.map((t) => <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} group={whose.of(t.address)?.kind === 'business'} name={t.from || t.address} detail={t.subject || t.preview} end={ago(t.at, now, zone)} href={`/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
       {!total && (busy ? <Waiting lines={3} label="Looking" /> : <NoMatch words={s} />)}

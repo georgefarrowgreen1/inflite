@@ -9,7 +9,7 @@ import { Me } from '../parts/me.tsx';
 import { AddSheet, type AddKind } from '../parts/add.tsx';
 import { FolderNew, FolderSheet, undoAll } from '../parts/folders.tsx';
 import { isOpen } from '../parts/item.tsx';
-import { detailOf, glyphOf, hrefOf, kindOf, kindName } from '../parts/kinds.ts';
+import { detailOf, glyphOf, hrefOf, kindName } from '../parts/kinds.ts';
 import { useUnlock } from '../parts/locked.tsx';
 import { gistOf, type Doc, type Words } from '../parts/note.ts';
 import { useNow } from '../parts/now.ts';
@@ -27,7 +27,7 @@ type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
 const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything you keep'], ['note', 'Notes', 'Yours, and shared'], ['list', 'Lists', 'Things to tick off'], ['file', 'Files', 'And their folders'], ['trip', 'Trips', 'Days away'], ['route', 'Routes', 'To ride, run and walk']];
 const NONE: Record<Section, [string, string]> = {
   all: ['Nothing’s kept here yet', 'Notes, lists, files and trips live here. Add one, or drop a file anywhere on this page.'], note: ['No notes yet', 'Write one, and it’s sealed so that only your devices can open it, unless you share it.'], list: ['No lists yet', 'Make one for the shopping or the packing. Share it, and everyone ticks the same one.'],
-  file: ['No files yet', 'Add some with the button, or drop them anywhere on this page. A file can be up to 5 GB.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
+  file: ['No files yet', 'Add some with the button, or drop them anywhere on this page.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
 };
 export default function Library(p: ScreenProps) { return p.params.search ? <Search {...p} /> : p.params.folder ? <Folder key={p.params.folder} id={p.params.folder} {...p} /> : <Home {...p} />; }
 
@@ -97,7 +97,7 @@ function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choo
   // (brings it into reach, for what's done to several at once)
   if (choosing) items.now(x.id);
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
-  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
+  return <Shelf name={name} glyph={glyphOf(x)} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
 }
 function fits(i: Item, q: Asked): boolean {
   if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;
