@@ -28,8 +28,8 @@ export const keptHere = async (db: D1Database, account: string, source: string) 
 export const crossed = (account: string, part: string) => `EXISTS (SELECT 1 FROM homes h WHERE h.account = json_extract(w.value, '${account}') AND h.part = json_extract(w.value, '${part}') AND h.back IS NULL)`;
 /** Writes that moving made, and nobody did: `came` follows them, so that an item nobody has touched still counts as that. For `commit`'s `also`. */
 export const unmade = (db: D1Database, writes: Pick<Write, 'was' | 'now'>[]): D1PreparedStatement[] => writes.length ? [db.prepare("UPDATE came SET version = json_extract(w.value, '$[2]') FROM json_each(?1) w WHERE came.item = json_extract(w.value, '$[0]') AND came.version = json_extract(w.value, '$[1]')").bind(JSON.stringify(writes.flatMap(({ was, now }) => was ? [[now.id, was.version, now.version]] : [])))] : [];
-/** An empty, removed row at a ref, whose place in the outbox takes away the copy that's there. While the row stays, reading that copy makes nothing. */
-const stub = (c: Ctx, k: Came, type: ItemType): Write => ({ was: null, push: true, now: { ...emptied(type), id: newId(prefixOf(type)), type, space: k.account, owner: k.account, source: k.source, ref: k.ref, mark: k.mark, chip: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, because: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: +c.now, gone: null } });
+/** An empty, removed row at a ref, whose place in the outbox takes away the copy that's there (a feed's is only passed over). While the row stays, reading that copy makes nothing. */
+const stub = (c: Ctx, k: Came, type: ItemType): Write => ({ was: null, push: true, now: { ...emptied(type), id: newId(prefixOf(type)), type, space: k.account, owner: k.account, source: k.source, ref: k.ref, mark: k.mark, chip: null, sealed: 0, readonly: k.readonly, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, because: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: +c.now, gone: null } });
 const forgotten = (db: D1Database, account: string, source: string, refs: string[]) => db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND ref IN (SELECT value FROM json_each(?3))').bind(account, source, JSON.stringify(refs));
 const STAYS = 'The older InFlite still has a copy that can be read.';
 /** A note being sealed that came from somewhere which may still have it to read, or is a copy late.ts made of what's there: what takes that away, and what to do in the same batch. `say`: what they have to do about it, where nothing goes there any more. */
@@ -112,15 +112,17 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
   for (let turn = 0; ; turn++) {
     const home = await homeOf(db, me, part), was = JSON.parse(home?.was ?? '{}') as Was; if (!home || was.closed || was.told) return { left: 0, sent: 0, kept: 0 };
     const type = TYPE[part], { results: came } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND settled = 0 ORDER BY ref LIMIT ?3').bind(me, part, limit).all<Came>(), rows = await findAll(db, came.map((k) => k.item)), writes: Write[] = [], asides: Asides = {}, entries: Entry[] = []; let sent = 0, kept = 0, made = was.made ?? 0;
-    const put = (r: Row, o: Partial<Row>, push: boolean) => { writes.push({ was: r, now: { ...r, ...o, source: part, version: r.version + 1 }, push }); if (push) sent++; };
+    const put = (r: Row, o: Partial<Row>, push: boolean) => { const now: Row = { ...r, ...o, source: part, version: r.version + 1 }; writes.push({ was: r, now, push }); if (push && !now.readonly) sent++; };
     // (what the older one can't be told of an investment is set aside in the batch that gives it back, and it keeps what's there)
     const given = (r: Row, k: Came | null): Row => { const { data, aside } = setAside(k, r, me), all = gather(was.aside?.[r.id], aside); if (all) asides[r.id] = all; if (aside && r.deleted === null) entries.push(...asideSaid(c, r, aside)); return { ...r, data }; };
     for (const k of came) {
       const r = rows.get(k.item), at = { ref: k.ref, mark: k.mark, chip: k.chip, readonly: k.readonly };
       // (one that's with someone else by now is theirs. One removed from a space they've left, or that has closed, goes there too)
-      if (!r || r.owner !== me) { if (type && (!r || r.deleted !== null)) { writes.push(stub(c, k, type)); sent++; } continue; }
+      if (!r || r.owner !== me) { if (type && (!r || r.deleted !== null)) { writes.push(stub(c, k, type)); if (!k.readonly) sent++; } continue; }
       // (an empty row that kept the place of something they'd removed has it again, and what they've removed since is removed there)
       if (r.deleted !== null) put(r, part === MARKETS && r.gone === null ? { ...at, data: setAside(k, r, me).data } : at, !k.gone && r.gone === null);
+      // (a feed's, kept when that was disconnected, is theirs: given back, it would go whenever the feed let go of it, and what they've done to it with it)
+      else if (k.readonly) { writes.push(stub(c, k, r.type)); kept++; }
       else if (r.version === k.version) put(r, at, false);
       else if (part === MARKETS && fits(r)) put(r, { ...given(r, k), ...at }, true);
       else if (gen1For(r) === part) put(r, at, true);
