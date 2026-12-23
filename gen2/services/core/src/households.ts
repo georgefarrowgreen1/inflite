@@ -4,7 +4,7 @@ import { iso, newId, together, type Handlers } from '@inflite/server';
 import { astraLeft, astraShut } from './astra/leave.ts';
 import type { Ctx, Env } from './env.ts';
 import { fitnessLeft, training } from './fitness/leave.ts';
-import { journalled, type By } from './store.ts';
+import { journalled, sweep, type By } from './store.ts';
 import { said } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { roleIn, visible, type SpaceRole } from './spaces.ts';
@@ -39,10 +39,16 @@ function carry(db: D1Database, space: string, to: string, which: string, more: u
     bound(`UPDATE found SET space = ?2 WHERE rowid IN (SELECT n FROM items WHERE id IN (SELECT id FROM (${chosen}))) AND ?3 IS NOT NULL`),
     bound(`UPDATE items SET space = ?2, owner = ?2, version = version + 1, updated = ?3, because = NULL, seq = (SELECT seq FROM spaces_seq WHERE space = ?2) - ${n} + r.k FROM (${chosen}) r WHERE items.id = r.id`)];
 }
-/** Someone goes. What came from their own calendar or address book goes with them, and so does their training, with what they'd shown of it here; what they made for everyone stays. */
-export async function depart(c: Ctx, space: string, account: string): Promise<void> {
+/** What someone who's going had shared here, and others may have written in since, is InFlite's own from now on, so that it stays. That's what they made in InFlite, though their older one has a copy: that copy is still
+ *  theirs there. And once their account goes (`all`), whatever it came from, as there's nobody left for it to go with. Not their training, nor a place of theirs in an event. */
+async function keepHere(db: D1Database, space: string, account: string, all: boolean, now: number): Promise<void> {
+  const where = `space = ?1 AND owner = ?2 AND type <> 'activity' AND ${all ? "source NOT IN ('inflite', 'astra')" : "source LIKE 'gen1-%' AND readonly = 0 AND deleted IS NULL"}`, binds = [space, account]; if (!await db.prepare(`SELECT 1 FROM items WHERE ${where} LIMIT 1`).bind(...binds).first()) return;
+  await sweep(db, { where, binds, keep: true, now, first: [db.prepare(`DELETE FROM outbox WHERE account = ?2 AND item IN (SELECT id FROM items WHERE ${where})`).bind(...binds)] });
+}
+/** Someone goes. What came from their own calendar or address book goes with them, and so does their training, with what they'd shown of it here; what they made for everyone stays. `gone`: so does their account. */
+export async function depart(c: Ctx, space: string, account: string, gone = false): Promise<void> {
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), who = all.find((m) => m.account === account); if (!who) throw new Refused('not_found', 'They’ve left already.');
-  const rest = all.filter((m) => m.account !== account); if (!rest.length) return close(c, space);
+  const rest = all.filter((m) => m.account !== account); if (!rest.length) return close(c, space); await keepHere(db, space, account, gone, +c.now);
   const heir = who.role === 'owner' && !rest.some((m) => m.role === 'owner') ? rest.find((m) => m.role === 'edit') ?? rest[0]! : null, runs = heir ?? rest.find((m) => m.role === 'owner')!;
   const theirs = `owner = ?2 AND (source <> 'inflite' OR ${training('?2')})`, shown = fitnessLeft(db, space, account), ridden = astraLeft(db, space, account, runs.account, +c.now), did = await together(db, [
     ...shown, ...ridden,
