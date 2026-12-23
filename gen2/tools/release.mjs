@@ -69,6 +69,8 @@ const host = (site) => new URL(site.origin).host;
 /** Said when what InFlite calls itself isn't its own just now, so that nobody takes the other's answers for a fault of this one's. */
 const elsewhere = (site, here, say, more = '') => { if (here.origin !== site.origin) say(`${host(site)} is the older InFlite’s just now, so this is checked at ${host(here)}.${more}`); };
 
+/** What's said of what was running, and the file it's in. What's in it too: a build trigger's machine goes once it's done, and the file with it. */
+export const noteSaid = (name, file, was) => `To go back to what’s running now: node tools/release.mjs ${name} --back ${file}\nIf that file’s gone, make it again with this in it:\n${JSON.stringify(was)}`;
 /** Whether anything stops this from going out, said if so. */
 const stopped = (found, say) => { const missing = found.filter((f) => f.kind === 'release'); if (missing.length) say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return missing.length > 0; };
 /** Builds them all before anything's touched, so that one that can't be stops it here; then the databases. Whether they can be sent now. */
@@ -95,7 +97,10 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
 /** The routes laid just now, or null when they couldn't be read. */
 const laidNow = (site) => zone(site).routes().catch(() => null);
 /** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. Either way, it says if any route changed meanwhile. */
-export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) { const had = await laid(site), out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out; }
+export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) {
+  const had = await laid(site); if (!had) say('What’s laid over the older addresses couldn’t be read, so --back would refuse to go to anything from before 2.5. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.');
+  const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
+}
 async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
   const todo = steps(site, why, number), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
   if (plan) say(`${plan.what} ${plan.how}`);
@@ -180,7 +185,7 @@ if (import.meta.main) {
   let o, site; try { o = asked(process.argv.slice(2)); site = siteOf(o.name); } catch (e) { console.error(e.message); process.exit(2); }
   const { name, what, anyway, only } = o, fail = (e) => { console.error(e.message ?? e); process.exitCode = 1; };
   if (what === 'go') {
-    const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}${only ? `-${only}` : ''}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(`To go back to what’s running now: node tools/release.mjs ${name} --back ${file}`); };
+    const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}${only ? `-${only}` : ''}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(noteSaid(name, file, was)); };
     await (only ? releaseAlone(site, { keep, note: o.note }) : release(site, { keep, anyway, note: o.note })).then((ok) => { if (!ok) process.exitCode = 1; }, fail);
   // (the file says which it's of, so going back asks for no more than the file)
   } else if (what === 'back') await (async () => { const kept = JSON.parse(readFileSync(resolve(o.file), 'utf8')); if (!await (only || kept.services?.status ? goBackAlone(site, kept) : goBack(site, kept, { anyway }))) process.exitCode = 1; })().catch(fail);

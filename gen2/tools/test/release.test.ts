@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
 import { openapi } from '../../services/web/src/openapi.ts';
-import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FLOORS, order, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
+import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FLOORS, order, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, noteSaid, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
 
 const site = siteOf('next'), ok = { ok: true, out: '', err: '' }, no = { ok: false, out: '', err: 'It broke.' };
 /** A Cloudflare that notes what it's asked to change. `fails`: the start of what goes wrong. `tags`: which release each service is. `asked`: what a question of a database comes to, or null if it can't be asked. */
@@ -47,6 +47,12 @@ test('won’t go back past the version that knows inflite.ai while it’s there'
 test('says when routes changed under it', async () => {
   const home = routesOf('live', 'home'); let n = 0; const seen = (...each: (typeof home | null)[]) => { n = 0; return async () => each[n++]!; }; assert.match((await go(cloud(), { laid: seen(home, home.slice(0, 4)) })).said, /inflite\.ai\/\* went.*Look into it now/); assert.match((await go(cloud(), { laid: seen([], home.slice(0, 1)) })).said, /inflite\.ai\/v2\/\* came/);
   assert.doesNotMatch((await go(cloud(), { laid: seen(home, [...home].reverse()) })).said, /changed while/); assert.match((await go(cloud(), { laid: seen(null, null) })).said, /couldn’t be read/); const bad = await go(cloud('mail deploy --message'), { laid: seen(home, []) }); assert.ok(!bad.out); assert.match(bad.said, /changed while this was done/, 'and when it didn’t go out');
+});
+test('what to go back with is said whole, as the file goes with the machine it’s made on', () => {
+  const was = kept('2.4.2'), said = noteSaid('live', '/x/live-1.json', was), line = said.split('\n').at(-1)!; assert.match(said, /node tools\/release\.mjs live --back \/x\/live-1\.json/); assert.deepEqual(JSON.parse(line), was);
+});
+test('when what’s laid can’t be read, it says before anything’s done that going back by hand would be refused', async () => {
+  const said = (await go(cloud(), { laid: async () => null })).said, first = said.split('\n')[0]!; assert.match(first, /--back would refuse to go to anything from before 2\.5/); assert.match(first, /Zone: Read/); assert.doesNotMatch((await go(cloud())).said, /--back would refuse/);
 });
 test('won’t go back by itself past what inflite.ai needs, unless the owner says so', async () => {
   const laid = async () => routesOf(site, 'home'), c = cloud(), r = await undo(c, kept('2.2.4'), { laid }); assert.ok(!r.out); assert.deepEqual(c.did, []); assert.match(r.said, /nobody at .*inflite\.ai[^]*Nothing was changed/); const d = cloud(), e = await undo(d, kept('2.2.4'), { laid, anyway: true }); assert.ok(e.out); assert.deepEqual(d.did, BACK); assert.match(e.said, /as you asked\. That release is from before/);
