@@ -41,13 +41,18 @@ const behind = (s: () => Stack) => {
     const all = await s().mf.getDurableObjectNamespace('ACCOUNT', 'live') as unknown as { idFromName(n: string): unknown; get(id: unknown): { run(a: string, op: string, args: unknown[]): Promise<{ ok: boolean }> } }, been = async () => { const [r] = await rows<{ run: number; open: number }>("SELECT place->>'run' AS run, place->>'open' AS open FROM moved WHERE account = ?1", x.account); return r && !r.open ? r.run : 0; };
     for (let i = 0; i < 2; i++) { const was = await until('no other’s going', been); assert.equal((await all.get(all.idFromName(x.account)).run(x.account, 'stir', ['chat'])).ok, true); await until(`it’s been looked at again for ${x.name}`, async () => await been() > was); }
   };
-  return { someone, rows, comesRound };
+  /** Somebody's new device: they sign in on it with their recovery key, and all that InFlite has of theirs opens there, `these` among it. */
+  const newDevice = async (b: Browser, x: Someone, these: string[]) => {
+    const code = await x.p.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; }), d = await device(b, s(), { path: '/signin' }); d.context.setDefaultTimeout(20_000); await d.page.evaluate(async (code) => { await hands.session.recoverWith(code); hands.router.go('/people'); }, code);
+    const on: Someone = { ...x, d, p: d.page }; await isHome(on, 'here'); const o = await opened(on); assert.deepEqual([o.open, o.all, o.why], [o.all, (await counts(x)).here, undefined]); for (const t of these) assert.equal((await found(on, t)).length, 1, t); assert.deepEqual(wrong([on]), []); await d.close();
+  };
+  return { someone, rows, comesRound, newDevice };
 };
 
 describe('against the stand-in', () => {
-  let old: OlderBeside, s: Stack, b: Browser, maya: Someone, tom: Someone, ada: Someone, phone: Notified; const { someone, rows, comesRound } = behind(() => s), post = postbox(), P = () => [maya, tom, ada], /** the ones that are looked at again, by what they were called in the older Chat */ q: Record<string, string> = {};
+  let old: OlderBeside, s: Stack, b: Browser, maya: Someone, tom: Someone, ada: Someone, phone: Notified; const { someone, rows, comesRound, newDevice } = behind(() => s), post = postbox(), P = () => [maya, tom, ada], /** the ones that are looked at again, by what they were called in the older Chat */ q: Record<string, string> = {};
   /** Said in the older Chat, by somebody who has it open somewhere. */
-  const saysThere = async (x: Someone, to: string, t: string, o: { file?: string; once?: boolean; landAt?: number; re?: { id: string; from: string; t: string } } = {}) => { return x.p.evaluate(([to, t, o]) => olderWay.say(to, t, o), [to, t, o] as const); };
+  const saysThere = async (x: Someone, to: string, t: string, o: Parameters<typeof olderWay.say>[2] = {}) => x.p.evaluate(([to, t, o]) => olderWay.say(to, t, o), [to, t, o] as const);
   const step = steps(async () => (await Promise.all(P().map(async (x) => `${x.name} ${x.p.url()} ${JSON.stringify(await how(x))}\n${await x.p.locator('body').innerText()}`))).join('\n\n'));
   before(async () => {
     // (nothing's copied until they've said all that's to be copied)
@@ -57,7 +62,7 @@ describe('against the stand-in', () => {
     await old.g.order({ area: 'chat', do: 'fill' }); const all = old.g.state('chat'); for (const k of ['u maya tom', 'u ada maya', 'u ada tom']) { all.put(`said/${k}`, []); all.put(`marks/${k}`, []); }
     const id = await saysThere(tom, 'Maya', 'Is the gate still stuck'), me = await tom.p.evaluate(async () => (await olderWay.sync()).me.id); q.gate = id; await saysThere(maya, 'Tom', 'It is, so bring the oil', { re: { id, from: me, t: 'Is the gate still stuck' } });
     for (const [x, to, t] of [[tom, 'Maya', 'Grüße from the 你好 café'], [maya, 'Tom', 'Kettle’s on at half past'], [ada, 'Maya', 'Found your blue hat'], [maya, 'Ada', 'Keep it, it suits you'], [tom, 'Ada', 'Are the lamps charged'], [ada, 'Tom', 'Both of them are']] as const) await saysThere(x, to, t);
-    q.route = await saysThere(tom, 'Maya', 'Here’s the way round', { file: 'over the hill, left at the barn' }); q.once = await saysThere(tom, 'Maya', 'Only for you', { file: 'a secret', once: true }); await maya.p.evaluate((id) => olderWay.mark('Tom', id, '❤️'), id); await tom.p.evaluate((id) => olderWay.mark('Maya', id, '😂'), q.route);
+    q.route = await saysThere(tom, 'Maya', 'Here’s the way round', { file: 'over the hill, left at the barn' }); await saysThere(tom, 'Maya', 'Only for you', { file: 'a secret', once: true }); await maya.p.evaluate((id) => olderWay.mark('Tom', id, '❤️'), id); await tom.p.evaluate((id) => olderWay.mark('Maya', id, '😂'), q.route);
     // (and one of Tom's by the slow way, which lands in an hour)
     q.slow = await saysThere(tom, 'Maya', 'By the slow way'); all.put('said/u maya tom', all.get<{ id: string; sent: number }[]>('said/u maya tom')!.map((m) => m.id === q.slow ? { ...m, instant: false, land: m.sent + HOUR } : m));
   }, { timeout: 240_000 });
@@ -89,18 +94,16 @@ describe('against the stand-in', () => {
     for (const t of ['Is the gate still stuck', 'It is, so bring the oil', 'Grüße from the 你好 café', 'Kettle’s on at half past', 'Here’s the way round']) for (const x of [maya, tom]) assert.equal((await found(x, t)).length, 1, `${x.name}: ${t}`); assert.deepEqual(await found(maya, 'Is the gate still stuck'), [`msg_${q.gate}`]);
     const chat = await chatOf(maya, 'Tom'), way = await maya.p.evaluate(async ([chat, id]) => { const f = (await talk.allOf(chat!, 'files')).find((x) => x.line === `msg_${id}`)!; return { name: f.file!.name, words: await (await talk.fileOf(f.line, f.file!.id)).text() }; }, [chat, q.route!] as const); assert.deepEqual(way, { name: 'words.txt', words: 'over the hill, left at the barn' });
     await at(maya.p, `/people/chat/${chat}`); const line = msg(maya.p, 'It is, so bring the oil'); await line.locator('.i-talk-quote', { hasText: 'Is the gate still stuck' }).waitFor(); await msg(maya.p, 'Is the gate still stuck').locator('.i-talk-marks', { hasText: '❤️' }).first().waitFor(); await msg(maya.p, 'Here’s the way round').locator('.i-talk-marks', { hasText: '😂' }).waitFor();
+    await msg(maya.p, 'Only for you').getByText('It stayed in the older Chat').waitFor();
     await at(maya.p, '/settings/chats'); await main(maya.p).getByText(/^All \d+ of your messages are here, and open\.$/).waitFor();
   });
   step('what one browser still had of the older Chat comes too: what was waiting goes once, what had gone isn’t sent again, and what was begun is there to finish', { timeout: 90_000 }, async () => {
     await until('it’s all brought', async () => (await tom.p.evaluate(() => olderWay.has())).join() === 'drafts'); await until('Maya has it', async () => (await found(maya, 'Written on the train')).length); assert.equal((await found(maya, 'Is the gate still stuck')).length, 1); for (const x of [maya, tom]) assert.equal((await found(x, 'Written on the train')).length, 1, x.name);
     await at(tom.p, `/people/chat/${await chatOf(tom, 'Ada')}`); await tom.p.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'I was about to say');
     // (it went from here, so the older Chat hasn't got it)
-    assert.equal((await older(maya, 'Tom')).filter((m) => m.t === 'Written on the train').length, 0);
+    assert.equal((await older(maya, 'Tom')).some((m) => m.t === 'Written on the train'), false);
   });
-  step('a device that’s never been here has all of it as well', { timeout: 120_000 }, async () => {
-    const code = await maya.p.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; }), d = await device(b, s, { path: '/signin' }); d.context.setDefaultTimeout(20_000); await d.page.evaluate(async (code) => { await hands.session.recoverWith(code); hands.router.go('/people'); }, code);
-    const desk: Someone = { ...maya, d, p: d.page }; await isHome(desk, 'here'); const o = await opened(desk); assert.deepEqual([o.open, o.all, o.why], [o.all, (await counts(maya)).here, undefined]); for (const t of ['Is the gate still stuck', 'Grüße from the 你好 café', 'Written on the train']) assert.equal((await found(desk, t)).length, 1, t); assert.deepEqual(wrong([desk]), []); await d.close();
-  });
+  step('a device that’s never been here has all of it as well', { timeout: 120_000 }, () => newDevice(b, maya, ['Is the gate still stuck', 'Grüße from the 你好 café', 'Written on the train']));
   step('somebody whose copying was late finds everything there too, once it’s come', { timeout: 200_000 }, async () => {
     old.shut.clear(); await again(ada); await until('hers are here', async () => { const { state, parts: [c] } = await how(ada); return state === 'moved' && c!.here && c!.here === c!.there; }); const { here } = await counts(ada);
     // (her page has been open since the first of them came, so what it counted then is of those: it's looked at again)
@@ -108,17 +111,18 @@ describe('against the stand-in', () => {
     for (const t of ['Found your blue hat', 'Keep it, it suits you', 'Both of them are']) assert.equal((await found(ada, t)).length, 1, t); assert.equal((await found(maya, 'Found your blue hat')).length, 1);
   });
   step('what’s still said in the older Chat comes here with InFlite open nowhere: there once, and told once', { timeout: 200_000 }, async () => {
-    await tom.p.close(); const had = (await phone.look()).length; await saysThere(maya, 'Tom', 'Still in the old one'); await saysThere(maya, 'Tom', 'Are you getting these'); await maya.p.evaluate((id) => olderWay.mark('Tom', id, '🙏'), q.gate!); await comesRound(tom); await s.tick('chat');
+    await tom.p.evaluate((id) => olderWay.unmark(id), q.route!); await tom.p.close(); const had = (await phone.look()).length; await saysThere(maya, 'Tom', 'Still in the old one'); await saysThere(maya, 'Tom', 'Are you getting these'); await maya.p.evaluate((id) => olderWay.mark('Tom', id, '🙏'), q.gate!); await comesRound(tom); await s.tick('chat');
     const n = await phone.next(); assert.deepEqual([n.title, n.body], ['Maya', 'Sent you 2 messages']); await comesRound(tom); await comesRound(maya); await s.tick('chat'); assert.equal((await phone.look()).length, had + 1);
     tom.p = await tom.d.tab('/people'); await tom.p.evaluate(() => { (globalThis as { since?: string }).since = 'the first'; }); await isHome(tom, 'here'); await until('both are there', async () => (await found(tom, 'Still in the old one')).length === 1 && (await found(tom, 'Are you getting these')).length === 1);
-    const marks = await rows<{ by: string }>('SELECT "by" FROM marks WHERE msg = ?1', `msg_${q.gate}`); assert.equal(marks.length, 1, 'changed, and not a second');
+    // (a mark that's been changed there is, and one that's been taken off goes)
+    await at(maya.p, `/people/chat/${await chatOf(maya, 'Tom')}`); const marks = (t: string) => msg(maya.p, t).locator('.i-talk-marks').allInnerTexts().then((l) => l.join(' ')); await until('it’s the new one', async () => (await marks('Is the gate still stuck')).includes('🙏')); assert.doesNotMatch(await marks('Is the gate still stuck'), /❤/); await until('it’s off', async () => !(await marks('Here’s the way round')).includes('😂'));
     // (and Tom hears of it here alone)
     assert.equal(old.told('tom').kinds.messages, false);
   });
   /** Everything that's been said between Maya and Tom that should be there once, whichever way it's come. */
   const once: string[] = ['Is the gate still stuck', 'It is, so bring the oil', 'Written on the train', 'Still in the old one', 'Are you getting these'], due = Date.now() + 2 * DAY;
   step('everyone goes back: what each said here is in the older Chat, once, and what can’t go is listed for them to copy', { timeout: 240_000 }, async () => {
-    const chat = await chatOf(maya, 'Tom'), walk = await chatOf(maya, 'Saturday walk'), had = (await phone.look()).length;
+    const chat = await chatOf(maya, 'Tom'), walk = await chatOf(maya, 'Saturday walk');
     await maya.p.evaluate(async ([chat, walk, re, due]) => {
       const file = new File(['under the third stone'], 'key.txt', { type: 'text/plain' }), c = new OffscreenCanvas(40, 30); c.getContext('2d')!.fillRect(0, 0, 40, 30); const photo = await c.convertToBlob({ type: 'image/png' }), later = [...'ab'].map(() => crypto.randomUUID());
       await talk.say(chat, { t: 'Said in the new one', re }); await talk.say(chat, { t: 'Nine it is' }); await talk.say(chat, { t: 'Said by mistake' }); await talk.say(chat, { t: 'Where the key is', files: [{ id: later[0]!, file, kind: 'file', name: 'key.txt' }] }); await talk.say(chat, { t: 'Look quickly', files: [{ id: later[1]!, file: photo, kind: 'photo', once: true }] });
@@ -137,21 +141,23 @@ describe('against the stand-in', () => {
     const his = await until('Tom’s own client opens them', async () => { const l = await older(tom, 'Maya'); return ['Said in the new one', 'Ten it is', 'I have it here'].every((t) => l.some((m) => m.t === t)) && l; }); assert.equal(his.some((m) => m.t === 'Happy Friday'), false); assert.equal((await older(tom, 'Saturday walk')).filter((m) => m.t === 'Who has the rope').length, 1);
     // What couldn't is on the page that says how it went, with why, until she's done with it.
     const left = p.getByRole('region', { name: 'Not sent' }); await left.waitFor(); await until('both are listed', async () => (await p.evaluate(() => moved.notSent.value.length)) === 2); await left.getByRole('button', { name: /See you all there/ }).click(); await sheet(p).getByText(/The older Chat can’t send something later to a group\.$/).waitFor(); await p.keyboard.press('Escape'); await sheet(p).waitFor({ state: 'detached' }); await left.getByRole('button', { name: /^Photo/ }).click(); await sheet(p).getByText(/It was to be seen once, so it can’t be sent again\.$/).waitFor(); await p.keyboard.press('Escape'); await sheet(p).waitFor({ state: 'detached' });
-    await until('the older one tells Tom again, of all he’d chosen', async () => old.told('tom').kinds.messages); assert.deepEqual(old.told('tom'), { kinds: { messages: true, landed: true, asks: true }, emails: { messages: true }, names: true }); assert.equal((await rows<{ n: number }>('SELECT count(*) AS n FROM members WHERE owed IS NOT NULL OR held > 0'))[0]!.n, 0); q.had = String(Math.max(had, (await phone.look()).length));
+    await until('the older one tells Tom again, of all he’d chosen', async () => old.told('tom').kinds.messages); assert.deepEqual(old.told('tom'), { kinds: { messages: true, landed: true, asks: true }, emails: { messages: true }, names: true }); assert.equal((await rows<{ n: number }>('SELECT count(*) AS n FROM members WHERE owed IS NOT NULL OR held > 0'))[0]!.n, 0); q.had = String((await phone.look()).length);
   });
   step('while everyone’s there again it’s the older one that tells them, and InFlite sends nothing for them', { timeout: 90_000 }, async () => {
     q.back = await saysThere(maya, 'Tom', 'Back where we were'); once.push('Back where we were'); await comesRound(tom); await comesRound(maya); await s.tick('chat'); assert.equal((await phone.look()).length, Number(q.had)); assert.equal((await rows('SELECT id FROM later WHERE "by" = ?1 AND stuck IS NULL', maya.account)).length, 1); assert.equal((await older(tom, 'Maya')).filter((m) => m.t === 'Back where we were').length, 1);
   });
   step('moved again, nothing’s doubled, nobody’s told twice, and what waited still waits', { timeout: 240_000 }, async () => {
     const { p } = maya; await at(p, '/settings'); await at(p, '/settings/moved'); await press(p, 'Move everyone’s chats here'); await press(sheet(p), 'Move them'); await press(sheet(p), 'Move them anyway'); await toast(p, 'Everyone’s chats are here now'); for (const x of P()) await isHome(x, 'here');
-    await until('what was said there is here', async () => (await Promise.all([maya, tom].map((x) => found(x, 'Back where we were')))).every((l) => l.length === 1)); const twice = async () => { for (const x of [maya, tom]) for (const t of once) assert.equal((await found(x, t)).length, 1, `${x.name}: ${t}`); }; await twice(); assert.equal((await found(maya, 'Nine it is')).length, 0); assert.equal((await found(tom, 'Said by mistake')).length, 0);
+    await until('what was said there is here', async () => (await Promise.all([maya, tom].map((x) => found(x, 'Back where we were')))).every((l) => l.length === 1)); const twice = async () => { for (const x of [maya, tom]) for (const t of once) assert.equal((await found(x, t)).length, 1, `${x.name}: ${t}`); }; await twice(); for (const x of P()) assert.equal((await found(x, 'Who has the rope')).length, 1, x.name); assert.equal((await found(maya, 'Nine it is')).length, 0); assert.equal((await found(tom, 'Said by mistake')).length, 0);
     const all = () => rows<{ n: number }>("SELECT (SELECT count(*) FROM said WHERE form <> 1 OR body <> '') || ' ' || (SELECT count(*) FROM marks) || ' ' || (SELECT count(*) FROM wraps) || ' ' || (SELECT count(*) FROM files) || ' ' || (SELECT count(*) FROM later) AS n"), was = await all(); for (let i = 0; i < 2; i++) { for (const x of P()) await comesRound(x); await s.tick('chat'); } assert.deepEqual(await all(), was, 'done again, it changes nothing'); await twice();
     assert.equal((await phone.look()).length, Number(q.had)); assert.equal((await rows('SELECT id FROM later WHERE "by" = ?1 AND stuck IS NULL', maya.account)).length, 1); await until('the older one’s quiet again', async () => !old.told('tom').kinds.messages); assert.equal(await p.evaluate(() => moved.notSent.value.length), 0);
     // (and what's said here goes as ever)
     await maya.p.evaluate((id) => talk.say(id, { t: 'And here again' }), await chatOf(maya, 'Tom')); await until('Tom has it', async () => (await found(tom, 'And here again')).length === 1);
   });
-  step('what was on its way there comes once it’s landed; and somebody blocked here is blocked there', { timeout: 120_000 }, async () => {
+  step('what was booked there goes from there, once; what they’ve said to each other is nobody else’s; and somebody blocked here is blocked there', { timeout: 180_000 }, async () => {
     assert.equal((await found(maya, 'By the slow way')).length, 0); old.ahead(2 * HOUR); await comesRound(maya); await until('it’s landed', async () => (await found(maya, 'By the slow way')).length === 1); await comesRound(tom); await until('it’s his too', async () => (await found(tom, 'By the slow way')).length === 1);
+    const had = (await phone.look()).length; for (const x of [maya, tom]) assert.equal((await found(x, 'Happy Friday')).length, 0, x.name); old.ahead(2 * DAY); for (let i = 0; i < 2; i++) { await comesRound(tom); await comesRound(maya); await s.tick('chat'); } for (const x of [maya, tom]) await until(`${x.name} has it`, async () => (await found(x, 'Happy Friday')).length === 1); const all = await phone.look(); assert.equal(all.length, had + 1); assert.equal(all.at(-1)!.title, 'Maya');
+    for (const t of [...once, 'By the slow way', 'Happy Friday']) assert.deepEqual(await found(ada, t), [], t);
     await ada.p.evaluate((who) => talk.block(who, true), tom.account); await comesRound(ada); await until('it’s so there', async () => old.g.state('chat').get<{ a: string; b: string; is: string }[]>('links')!.some((l) => l.is === 'blocked' && l.a === 'ada' && l.b === 'tom')); await assert.rejects(saysThere(tom, 'Ada', 'Are you there'));
     assert.deepEqual(wrong(P()), []); assert.deepEqual(Object.keys(old.g.noted()).filter((x) => !x.startsWith('Nothing here answers')), [], 'nobody was marked as there, and no photo to see once was opened');
   });
@@ -159,7 +165,7 @@ describe('against the stand-in', () => {
 
 /* The same with InFlite 1.0 itself: its own server, and its own client in each of their browsers, which is what says things there and what opens what's put back. */
 describe('against a real first generation', { skip: process.env.GEN1_STATE ? false : 'GEN1_STATE isn’t set' }, () => {
-  let s: Stack, b: Browser, maya: Someone, tom: Someone, /** each one's name for the other's chat there */ to = '', back = '', q: Record<string, string> = {}; const { someone, comesRound } = behind(() => s), P = () => [maya, tom];
+  let s: Stack, b: Browser, maya: Someone, tom: Someone, /** each one's name for the other's chat there */ to = '', back = '', q: Record<string, string> = {}; const { someone, comesRound, newDevice } = behind(() => s), P = () => [maya, tom];
   /** What 1.0's own client makes of their chat: each thing that's been said. */
   const there = (x: Someone) => x.p.evaluate(async (id) => (await chats.ask<{ msgs: { id: string; from: string; text?: string; kind: string; reactions: Record<string, number>; replyTo?: string; flight?: { waiting: boolean } }[] }>('open', id)).msgs, x === maya ? to : back);
   const step = steps(async () => (await Promise.all(P().map(async (x) => `${x.name} ${x.p.url()} ${JSON.stringify(await how(x))}\n${await x.p.locator('body').innerText()}`))).join('\n\n')), move = async (button: string, sure: string, said: string) => { await at(maya.p, '/settings'); await at(maya.p, '/settings/moved'); await maya.p.evaluate(() => hands.data.refresh((n) => n === 'moves.list')); await press(maya.p, button); await press(sheet(maya.p), sure); await toast(maya.p, said); };
@@ -182,6 +188,7 @@ describe('against a real first generation', { skip: process.env.GEN1_STATE ? fal
     assert.deepEqual(await tom.p.evaluate(async ([chat, id]) => { const f = (await talk.allOf(chat, 'files')).find((x) => x.line === id)!; return [f.file!.name, await (await talk.fileOf(f.line, f.file!.id)).text()]; }, [chat, `msg_${q.file}`] as const), ['way.txt', 'over the hill, left at the barn']);
     await at(tom.p, `/people/chat/${chat}`); await msg(tom.p, 'It is, so bring the oil').locator('.i-talk-quote', { hasText: 'Is the gate still stuck' }).waitFor(); await msg(tom.p, 'Is the gate still stuck').locator('.i-talk-marks', { hasText: '❤️' }).waitFor(); await tom.p.waitForFunction(() => document.querySelector<HTMLTextAreaElement>('#pane textarea')?.value === 'I was about to say');
   });
+  step('a device that’s never been here has all of it as well', { timeout: 120_000 }, () => newDevice(b, maya, ['Is the gate still stuck', 'It is, so bring the oil', 'Grüße from the 你好 café', 'Written on the train']));
   step('what’s said there afterwards is here too', { timeout: 90_000 }, async () => { await maya.p.evaluate(() => olderWay.say('Tom', 'Still in the old one')); await comesRound(tom); await until('Tom has it here', async () => (await found(tom, 'Still in the old one')).length === 1); });
   step('gone back: 1.0’s own client opens what was said here, and sends what was to go later when its time comes', { timeout: 300_000 }, async () => {
     const chat = await chatOf(maya, 'Tom'); await maya.p.evaluate(async ([chat, re]) => { await talk.say(chat, { t: 'Said in the new one', re }); await talk.say(chat, { t: 'Nine it is' }); }, [chat, `msg_${q.oil}`] as const); await until('Tom has both', async () => (await found(tom, 'Nine it is')).length === 1); await maya.p.evaluate((id) => talk.edit(id, { t: 'Ten it is' }), (await found(maya, 'Nine it is'))[0]!); await until('and as it was changed', async () => (await found(tom, 'Ten it is')).length === 1);
