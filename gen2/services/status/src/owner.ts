@@ -85,8 +85,9 @@ const did: { [N in OwnerRoute]: (c: Asked<N>) => Promise<StatusRoutes[N]['output
   },
   async 'owner.say'({ db, now, id, body: { kind, words } }) {
     for (let i = 0; i < TRIES; i++) {
-      const x = await incidentOf(db, id); if (!x) throw GONE(); const over = x.ended !== null, last = x.updates[0];
-      if (last?.own && last.kind === kind && last.words === words && now - last.at < TWICE) return ok;
+      const x = await incidentOf(db, id); if (!x) throw GONE(); const over = x.ended !== null;
+      // (something else may have been said between the two. How far it's got can go back to what it was, though, so that's only looked for in the last)
+      if (x.updates.some((u, i) => (!i || kind === 'update') && u.own && u.kind === kind && u.words === words && now - u.at < TWICE)) return ok;
       if (over && kind === 'over') throw new Refused('already_done', 'It’s over already.'); if (over && kind !== 'update') throw new Refused('cannot', 'It’s over, so all that can be added is an update. If it’s happening again, say that something’s wrong.', { field: 'kind' });
       // (the clock would only open another, and tell everyone again)
       if (kind === 'over' && x.kind === 'auto') { const bad = (await seen(db)).filter((p) => p.bad > 0 && p.state !== 'unknown' && x.parts.includes(p.part)).map((p) => partOf(p.part).name); if (bad.length) throw new Refused('cannot', `The last look still found something wrong: ${bad.join(', ')}. It closes by itself once two looks in a row are fine.`, { field: 'kind' }); }
