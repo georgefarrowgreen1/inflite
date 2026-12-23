@@ -63,8 +63,8 @@ test('a phone filled by using it, with no connection: given, everything’s here
   await until('what waited there has gone', async () => (await inBoth()).every(([, n]) => n === 1), 60_000).catch(async () => assert.deepEqual(await inBoth(), THERE.map(([, n]) => [n, 1])));
   await p.goto(`${a.home}/chats/`); await p.getByRole('link', { name: /The oak is twelve weeks/ }).click(); await box(p, 'Message').waitFor(); await until('it was said, once', async () => await p.getByRole('button', { name: 'You: The oak is twelve weeks' }).count() === 1 && await p.getByText(/Queued/).count() === 0);
 
-  // and given again
-  a.lay('home'); await p.close(); p = await c.newPage(); await until('InFlite 2 opens', async () => { await p.goto(a.home); return !!await mark(p).count(); }, 60_000); await until('nothing’s waiting', async () => (await stands())?.waiting === 0, 90_000); assert.deepEqual(await once(), ONCE); assert.ok((await inBoth()).every(([, n]) => n === 1));
+  // and given again: the older one opens from the device, and goes over by itself
+  a.lay('home'); await p.close(); p = await c.newPage(); await p.goto(a.home); await ours(p); await until('nothing’s waiting', async () => (await stands())?.waiting === 0, 90_000); assert.deepEqual(await once(), ONCE); assert.ok((await inBoth()).every(([, n]) => n === 1));
   await p.getByRole('navigation', { name: 'Places' }).waitFor(); assert.equal(await p.getByText('Something from the older InFlite needs you').count(), 0); assert.deepEqual(wrong, []);
 });
 
