@@ -217,7 +217,7 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list' };
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (n, s) => s === 'identity' || n === 'weather.choices' || n === 'weather.more', chat: () => false, photos: (n) => n === 'photo.list' };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */
   function changed(kind: Kind) {
@@ -228,8 +228,8 @@ export function store(d: StoreDeps) {
   /** Back after being away, asleep or offline: anything may have changed. */
   async function catchUp() {
     if (!account()) return;
-    // (an account that's on its way out has no stream to say that it's been kept somewhere else, or that the day has moved)
-    if (me.peek()?.leaves) void check();
+    // (what they've chosen may have changed while nothing could say so: how it looks, their units, or whether they're still leaving)
+    void check();
     await Promise.all([q.flush(), pull()]); await refresh(() => true);
   }
   d.tabs.hear((m) => {

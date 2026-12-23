@@ -17,3 +17,11 @@ test('one that’s kept on another device, or whose date has moved, is so here t
 test('anything else that isn’t allowed is still something to decide', async () => {
   const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); server.refuse = (n) => n === 'items.make' ? new CallFailed('not_allowed') : undefined; void t.items.make(dinner).saved.catch(() => {}); await until(async () => t.problems.value.length === 1);
 });
+test('what someone chose on another device while this one was away is here when it’s back', async () => {
+  const server = core(), t = browser(server, memoryDb()).tab(), units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' } as const; server.who = person(); await t.signedIn(server.who); assert.equal(t.me.value?.units ?? null, null);
+  server.who = { ...person(), units }; await t.catchUp(); await until(() => t.me.value?.units); assert.deepEqual(t.me.value?.units, units);
+});
+test('what someone wants from Weather, chosen on another device, is asked for again here', async () => {
+  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); const asked: string[] = []; server.refuse = (n) => { asked.push(n); return n === 'weather.choices' ? new CallFailed('broken') : undefined; };
+  const off = t.route('weather.choices').use(), times = () => asked.filter((n) => n === 'weather.choices').length; await until(() => times() === 1); t.heard({ t: 'changed', kind: 'account' }); await until(() => times() === 2); off();
+});

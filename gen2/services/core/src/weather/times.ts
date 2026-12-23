@@ -7,7 +7,7 @@ import { DAY, HOUR, MIN, addDays, dayAt } from '../views/when.ts';
 import type { Finer, Forecast, Hour, Water } from './forecast.ts';
 import { what as falls } from './say.ts';
 import { light, moonAt, sunAt, type Point } from './sun.ts';
-import { chanceOf, warmth, type Reads } from './units.ts';
+import { chanceOf, warmth, wavesOf, type Reads } from './units.ts';
 
 type More = AnswerOf<'weather.more'>;
 export type Outing = More['none'][number]; export type Also = More['also'][number]['what'];
@@ -57,7 +57,7 @@ const how = (s: number) => s >= .8 ? 'great' : s >= .6 ? 'good' : s >= .4 ? 'fai
 /** "11°, dry, a light wind." */
 function sayStretch(what: Outing, s: Stretch, o: Reads, water: Water | null): string {
   const wind = mean(s.hours.map((h) => h.wind))!, sea = s.hours.map((h) => seaAt(water, h)), warm = what === 'swim' ? mean(sea.map((x) => x.temp)) : null, waves = what === 'sail' ? sea.flatMap((x) => typeof x.wave === 'number' ? [x.wave] : []) : [];
-  return `${[warmth(mean(s.hours.map((h) => h.temp))!, o), s.hours.some(wet) ? `${s.hours.some((h) => h.mm >= 1) ? 'some' : 'light'} ${falls(s.hours.filter(wet))}` : s.dry >= .9 ? 'dry' : `${chanceOf(100 - s.dry * 100)} of rain`, wind < 12 ? 'a light wind' : wind < 25 ? 'a breeze' : 'windy', ...(warm === null ? [] : [`the sea ${warmth(warm, o)}`]), ...(waves.length ? [`waves of ${Number(Math.max(...waves).toFixed(1))} m`] : [])].join(', ')}.`;
+  return `${[warmth(mean(s.hours.map((h) => h.temp))!, o), s.hours.some(wet) ? `${s.hours.some((h) => h.mm >= 1) ? 'some' : 'light'} ${falls(s.hours.filter(wet))}` : s.dry >= .9 ? 'dry' : `${chanceOf(100 - s.dry * 100)} of rain`, wind < 12 ? 'a light wind' : wind < 25 ? 'a breeze' : 'windy', ...(warm === null ? [] : [`the sea ${warmth(warm, o)}`]), ...(waves.length ? [`waves of ${wavesOf(Math.max(...waves), o)}`] : [])].join(', ')}.`;
 }
 /** The best time for each, the best of them first; and those with nothing fit in the next two days. */
 export function goodTimes(f: Pick<Forecast, 'hours'>, spot: Point, now: number, wanted: Outing[], o: Reads, water: Water | null = null): Pick<More, 'best' | 'none'> {

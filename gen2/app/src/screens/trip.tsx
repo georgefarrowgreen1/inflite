@@ -13,6 +13,7 @@ import { useNow } from '../parts/now.ts';
 import { FilePick, TickRow } from '../parts/pick.tsx';
 import { removedSaid } from '../parts/removed.ts';
 import { staysWith, writable } from '../parts/rights.ts';
+import { toKm } from '../parts/sky.ts';
 import { Failed, Gone, MissingSources } from '../parts/state.tsx';
 import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
 import { LookOnly, SpacePick, useSpaces, useWhyNot } from '../parts/where.tsx';
@@ -52,7 +53,7 @@ function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof Histo
 /* ---- its days ---- */
 function Days({ trip, days, views, goes, place, onPart }: { trip: Trip; days: string[]; views?: View[]; goes: Set<string>; place?: string; onPart?: (p: Part) => void }) {
   const { zone, now, today } = useNow(), near = inForecast(days, { zone, now }), found = useRoute('weather.find', near && !place && (trip.data.place?.trim().length ?? 0) > 1 ? { query: { q: trip.data.place!.trim() } } : null, { fresh: 864e5 }).data?.places[0];
-  const sky = new Map(useRoute('weather.get', near && (place || found) ? { query: place ? { place } : { lat: found!.lat, lon: found!.lon, label: found!.label } } : null, { fresh: 600e3 }).data?.days.map((d) => [d.date, `${degrees(d.high)} by day, ${degrees(d.low)} by night${d.mm >= 1 ? ', some rain' : ''}`]));
+  const sky = new Map(useRoute('weather.get', near && (place || found) ? { query: place ? { place } : toKm({ lat: found!.lat, lon: found!.lon, label: found!.label }) } : null, { fresh: 600e3 }).data?.days.map((d) => [d.date, `${degrees(d.high)} by day, ${degrees(d.low)} by night${d.mm >= 1 ? ', some rain' : ''}`]));
   const out: { from: string; to: string; stops: Stop[] }[] = []; for (const d of days) { const stops = stopsOn(trip, d, views?.find((v) => v.date === d), goes, zone), last = out.at(-1); if (!stops.length && last && !last.stops.length && !sky.has(d)) last.to = d; else out.push({ from: d, to: d, stops }); }
   return <div>{out.map((r) => <div key={r.from}><Label end={sky.has(r.from) && <Text as="span" size={2} tone="mut">{sky.get(r.from)}</Text>}>{runName(r.from, r.to, today)}</Label>
     {r.stops.length ? r.stops.map((s) => s.moment ? <MomentLine key={s.id} of={s.moment} zone={zone} /> : <Moment key={s.id} time={s.time} dateTime={s.at} title={s.title} detail={s.detail} past={Date.parse(s.part!.ends ?? s.at!) <= now} onOpen={onPart && (() => onPart(s.part!))} actions={s.part!.ticket ? <Button href={`/file/${s.part!.ticket}`}>Ticket</Button> : undefined} />) : <DayNote>Nothing planned.</DayNote>}</div>)}</div>;

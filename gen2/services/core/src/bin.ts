@@ -77,7 +77,7 @@ async function drawn(c: Ctx, rows: Row[], may: Awaited<ReturnType<typeof theirs>
   const place = new Map(names.results.map((r) => [r.id, r])), count = new Map(kids.results.map((r) => [r.top, r.n])), who = new Map(by.results.map((r) => [r.top, r.account !== me ? r.who : r.by === 'token' ? 'one of your apps' : '']));
   return rows.map((r) => {
     const i = toItem(r, c.actor), p = place.get(wasIn(r) ?? ''), folder = p && p.space === r.space && p.kind === (r.type === 'task' ? 'list' : 'folder') ? p.title || 'Untitled' : '';
-    return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), removed: iso(r.deleted!), goes: iso(r.deleted! + KEPT), ...(who.get(r.id) ? { who: who.get(r.id) } : {}), ...(folder ? { folder } : {}), inside: count.get(r.id) ?? 0, mine: may.runs.has(r.space) || (r.owner === me && may.edits.has(r.space)) };
+    return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone, c.actor.units), removed: iso(r.deleted!), goes: iso(r.deleted! + KEPT), ...(who.get(r.id) ? { who: who.get(r.id) } : {}), ...(folder ? { folder } : {}), inside: count.get(r.id) ?? 0, mine: may.runs.has(r.space) || (r.owner === me && may.edits.has(r.space)) };
   });
 }
 

@@ -4,7 +4,7 @@ import type { AnswerOf, Brief, Item } from '@inflite/contract';
 import { onlyThis, type Around } from './draft.ts';
 import { detailOf, expiryName, hrefOf, sourceOf, type Action, type Moment, type Space } from './kinds.ts';
 import { whoSees } from './rights.ts';
-import { DAY, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, lengthName, listOf, money, repeatName, sizeName, timeAt, whenName } from './words.ts';
+import { DAY, METRIC, MIN, beforeName, cap, dateName, dayAt, dayShort, degrees, distance, height, lengthName, listOf, money, repeatName, sizeName, speed, timeAt, units, whenName } from './words.ts';
 
 export interface Way { label: string; href: string; /** outside InFlite */ out?: boolean }
 /** One line of what's known: a few words, someone's own words, people by their ids, or ways to somewhere. */
@@ -73,7 +73,7 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
     case 'person': { const d = item.data; return [...text('Email', d.emails.join(', ')), ...text('Phone', d.phones.join(', ')), ...text('Address', d.address), ...words(d.notes)]; }
     case 'place': return [{ name: item.data.address ? 'Address' : 'On the map', ways: [{ label: item.data.address ?? 'Open the map', href: mapOf(item.data), out: true }] }];
     case 'document': return [];
-    case 'message': return [...text('From', item.data.lands ? item.data.from : undefined), ...text('Distance', item.data.miles !== undefined && `${Math.round(item.data.miles).toLocaleString('en-GB')} miles`), ...(item.data.preview ? [{ name: 'It says', words: item.data.preview }] : [])];
+    case 'message': return [...text('From', item.data.lands ? item.data.from : undefined), ...text('Distance', item.data.miles !== undefined && distance(item.data.miles * 1609.344, units.value === METRIC ? { ...METRIC, distance: 'mi' } : units.value)), ...(item.data.preview ? [{ name: 'It says', words: item.data.preview }] : [])];
     case 'activity': {
       const d = item.data, sort = d.effort ? /ride|run|swim|walk|activity|session/i.test(d.effort) ? d.effort : `${cap(d.effort)} ${SPORT[d.sport].toLowerCase()}` : SPORT[d.sport], hard = [d.load ? `training load ${Math.round(d.load)}` : '', d.power ? `${Math.round(d.power)} watts` : '', d.heart ? `${Math.round(d.heart)} beats a minute` : ''].filter(Boolean).join(', ');
       return [...text('When', whenName(item, a.zone, today)), ...text(d.planned && !d.done ? 'The plan' : 'What you did', [sort.toLowerCase() !== item.title.trim().toLowerCase() && sort, d.minutes ? lengthName(d.minutes) : '', d.climb ? `${height(d.climb)} climbing` : ''].filter(Boolean).join(', ')), ...text('How hard', cap(hard)), ...words(d.notes)];
@@ -86,7 +86,7 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
   }
 }
 /** "11° and light rain, wind 14 km/h" */
-export const weatherSaid = (w: Weather) => `${degrees(w.temp)} and ${w.label.toLowerCase()}, wind ${Math.round(w.wind)} km/h${!w.rain && w.chance && w.chance >= 30 ? `, ${Math.round(w.chance)}% chance of rain` : ''}`;
+export const weatherSaid = (w: Weather) => `${degrees(w.temp)} and ${w.label.toLowerCase()}, wind ${speed(w.wind)}${!w.rain && w.chance && w.chance >= 30 ? `, ${Math.round(w.chance)}% chance of rain` : ''}`;
 
 /* ---- what can be done ---- */
 /** The day it's to be found on, for asking core what can be done about it: it knows about offers, repeats and the weather. */
