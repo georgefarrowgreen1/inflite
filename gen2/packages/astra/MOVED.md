@@ -31,7 +31,7 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/astra-peloton.js` | `fitness/astra-peloton.js` | `5c337269` | Nothing. |
 | `engine/astra-planner.js` | `fitness/astra-planner.js` | `cef05aa6` | Nothing. |
 | `engine/astra-portrait.js` | `fitness/astra-portrait.js` | `1dc44381` | Nothing. |
-| `engine/astra-racing.js` | `fitness/astra-racing.js` | `cee74641` | Without `captainPanel`, `championshipView`. Results only show. Ruling on a finish, captains, plans and championships are the events page’s. |
+| `engine/astra-racing.js` | `fitness/astra-racing.js` | `cee74641` | Without `captainPanel`, `championshipView`. Results only show. Ruling on a finish, captains, plans and championships are the events page’s. A relay’s teams are Blue and Orange, as they are on the page of the race. |
 | `engine/astra-regulars.js` | `fitness/astra-regulars.js` | `5c337269` | Nothing. |
 | `engine/astra-return.js` | `fitness/astra-return.js` | `5c337269` | Nothing. |
 | `engine/astra-review.js` | `fitness/astra-review.js` | `787bf49d` | Nothing. |

@@ -1,4 +1,4 @@
-# Results only show. Ruling on a finish, captains, plans and championships are the events page’s.
+# Results only show. Ruling on a finish, captains, plans and championships are the events page’s. A relay’s teams are Blue and Orange, as they are on the page of the race.
 diff --git a/engine/astra-racing.js b/engine/astra-racing.js
 --- a/engine/astra-racing.js
 +++ b/engine/astra-racing.js
@@ -42,3 +42,10 @@ diff --git a/engine/astra-racing.js b/engine/astra-racing.js
 +          finishStrip(rows)||"",h("small",{},event.series?"Power source reported by the rider’s device.":"Open event · includes simulated rides.")
          ]));
      }catch(error){if(turn===revision)status.textContent=error.message||"Try refreshing the results.";}
+@@ -271,5 +259,5 @@ export function raceRows(event,rows){
+ }
+ 
+-const teamName=t=>t===1?"Jade":"Coral";
++const teamName=t=>t===1?"Blue":"Orange";
+ export function relayStart(rows,me){
+   let slot=me.relaySlot;
