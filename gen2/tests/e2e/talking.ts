@@ -5,6 +5,7 @@
 //   const chat = await friends(maya, tom)          the chat they have, made if they've none;   group(maya, 'Saturday walk', [tom, ada])
 //   await maya.open(chat); await maya.say('Eight at the bridge?')      typed in the box and sent;   await tom.open(chat); await tom.heard('Eight at')
 //   await maya.menu('Eight at', 'Edit')            a message's menu, by mouse or finger;   maya.button('Send')   maya.sheet   maya.toast('Sent')
+//   await maya.attach('File', { name, mimeType, buffer })   put with what she's writing
 //   await maya.cut(true)                           no connection, until false;   await maya.shut(); await maya.back('/people')   the app closed, and opened again
 //   const desk = await another(maya)               the same person at a device of their own that they've just signed in on
 //   await stranger(t, chat, sam)                   someone put in a group by the service, behind everyone's back;  false: taken out as quietly
@@ -36,6 +37,8 @@ function handsOf(t: Town, d: Device, name: string, account: string, phone: boole
     /** by finger on a phone, and by mouse elsewhere: a mouse that's left where it was holds a toast there */ hit: (x: Locator) => phone ? x.tap() : x.click(), /** a button in the open item, such as a chat's own */ press: (label: string | RegExp) => here.hit(here.pane.getByRole('button', { name: label, exact: typeof label === 'string' })), button: (label: string | RegExp, exact = true): Locator => here.p.getByRole('button', { name: label, exact }), item: (label: string | RegExp): Locator => here.p.getByRole('menuitem', { name: label, exact: typeof label === 'string' }),
     /** somebody's line in People, or a group's */ line: (who: string): Locator => here.main.locator('.i-people-line', { hasText: who }),
     /** a message, by any of its words */ msg: (words: string | RegExp): Locator => here.log.locator('.i-talk-msg', { hasText: words }), /** the words of every message drawn, in order */ all: (): Promise<string[]> => here.log.locator('.i-talk-words').allTextContents(),
+    /** Every sheet that's open is closed, by its own button. (Escape, once too often, closes the chat.) */
+    async close() { const all = here.p.getByRole('dialog'); await until('nothing’s open over it', async () => { const n = await all.count(); if (n) await here.hit(all.last().getByRole('button', { name: 'Close', exact: true })).catch(() => {}); return !await all.count(); }); },
     toast: (words: string | RegExp) => here.p.locator('.i-toast', { hasText: words }).last().waitFor(), says: (words: string | RegExp) => here.p.getByText(words).first().waitFor(),
     go: (to: string) => here.p.evaluate((x) => { hands.router.go(x); }, to), async path(is: string | RegExp) { await here.p.waitForFunction((x) => new RegExp(x).test(location.pathname + location.search), typeof is === 'string' ? `^${is}$` : is.source); },
     /** in the app and connected, with everything there is for them here */ async ready() { await here.p.waitForFunction(() => globalThis.hands?.data.state.value === 'in' && talk.standing.value === 'ready' && !!talk.chats.value, undefined, { timeout: 40_000 }); await here.look(); },
@@ -47,9 +50,11 @@ function handsOf(t: Town, d: Device, name: string, account: string, phone: boole
     heard: (words: string | RegExp) => here.msg(words).last().waitFor(), /** what's said under it, or under the last of several together: Sent, Delivered, Read */ foot: (words: string | RegExp, is: string | RegExp) => here.log.locator('.i-talk-run', { has: here.p.locator('.i-talk-msg', { hasText: words }) }).last().locator('.i-talk-foot > :last-child', { hasText: is }).waitFor(),
     /** how it's going with one that isn't there yet; null once it is */ state: (words: string | RegExp, is: 'going' | 'waiting' | 'lost' | null) => until(`“${words}” is ${is ?? 'sent'}`, async () => (await here.msg(words).last().getAttribute('data-state')) === is),
     /** What can be done with a message, opened from the message itself, and one of them chosen. */
-async menu(words: string | RegExp, choose?: string | RegExp) {
+    async menu(words: string | RegExp, choose?: string | RegExp) {
       await here.msg(words).last().focus(); await here.p.keyboard.press('Enter'); const all = phone ? here.sheet : here.p.getByRole('menu'), o = { name: choose, exact: typeof choose === 'string' }; await all.waitFor(); if (choose !== undefined) await here.hit(phone ? all.getByRole('button', o) : all.getByRole('menuitem', o).or(all.getByRole('menuitemcheckbox', o)));
     },
+    /** Files put with what they're writing, by the button for them: 'Photos and videos', 'Photo, seen once' or 'File'. */
+    async attach(what: string, ...files: { name: string; mimeType: string; buffer: Buffer }[]) { await here.press('Add something'); const [c] = await Promise.all([here.p.waitForEvent('filechooser'), here.press(what)]); await c.setFiles(files); await here.pane.getByRole('list', { name: 'What’s about to go' }).getByRole('listitem').nth(files.length - 1).waitFor(); },
     async cut(on: boolean) { await d.context.setOffline(on); await here.p.waitForFunction((on) => hands.data.online.value === !on, on); },
     /** Closed, with nothing of it open. */ async shut() { await Promise.all(d.context.pages().map((p) => p.close())); },
     /** Opened again. With no connection it comes from what's on the device. */ async back(path = '/people', connected = true) { here.p = d.page = settled(await d.tab(path)); if (connected) await here.ready(); else await here.p.waitForFunction(() => !!talk.chats.value); return here; },
@@ -64,9 +69,9 @@ let homes = 0; const comes = async (t: Town, o: { phone?: boolean; path?: string
 export async function person(t: Town, name: string, { friend, link, ...o }: { phone?: boolean; friend?: Person; link?: string; path?: string } & BrowserContextOptions = {}): Promise<Person> {
   const by = link ?? (friend ? await friend.p.evaluate(async () => { const go = () => hands.data.call('invite.make', { body: { role: 'member', friend: true } }); return (await go().catch(async () => { await hands.session.confirm(); return go(); })).url; }) : await t.s.invite()), d = await comes(t, o), { account } = await join(d, by, name), x = handsOf(t, d, name, account, !!o.phone); await x.ready(); return x;
 }
-/** The same person at another device, signed in there by their recovery key. */
-export async function another(x: Person, o: { phone?: boolean } & BrowserContextOptions = {}): Promise<Person> {
-  const code = await x.p.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; }), d = await comes(x.t, { ...o, path: '/signin' }); await d.page.evaluate(async (code) => { await hands.session.recoverWith(code); hands.router.go('/people'); }, code); const y = handsOf(x.t, d, x.name, x.account, !!o.phone); await y.ready(); return y;
+/** The same person at another device, signed in there by their recovery key. `first`: what's to be done with the device before they have. */
+export async function another(x: Person, { first, ...o }: { phone?: boolean; first?: (d: Device) => Promise<unknown> } & BrowserContextOptions = {}): Promise<Person> {
+  const code = await x.p.evaluate(async () => { const r = await hands.session.newRecovery(); await r.save(); return r.code; }), d = await comes(x.t, { ...o, path: '/signin' }); await first?.(d); await d.page.evaluate(async (code) => { await hands.session.recoverWith(code); hands.router.go('/people'); }, code); const y = handsOf(x.t, d, x.name, x.account, !!o.phone); await y.ready(); return y;
 }
 
 /** The chat these two have. If they've none, one asks and the other says yes. */

@@ -199,19 +199,20 @@ export function shown(d: ShownDeps): Shown {
       }
     } catch (e) { error = failed(e); return null; } finally { if (!w.over) w.back.value = { waiting: false, error }; }
   }
+  /** They're brought once they can be read, so that they come together. (One that's slow is left to come by itself.) */ const opens = (all: Said[]) => Promise.race([until(all.filter(isWords).map(forSaid)), pause(2000)]);
   async function older(w: Window): Promise<void> {
     const chat = w.chat.peek(); if (!chat || w.back.peek().waiting || w.over) return; w.back.value = { waiting: true, error: null }; let error: CallFailed | null = null; const end = () => w.short.peek() ? w.said.peek().at(-1)?.at : undefined;
     try {
       for (;;) {
         const at = w.said.peek().find((s) => s.at >= from(chat))?.at, here = (await db.page(chat, { ...(at ? { before: at } : {}), most: LINES })).filter((s) => s.at >= from(chat)), all = backs.peek().get(chat) === true; if (w.over) return;
-        if (here.length >= LINES || all) { await show(w, here[0]?.at ?? at, end()); break; } let whole = false; try { whole = await d.wire.older(chat); } catch (e) { if (here.length) await show(w, here[0]!.at, end()); else error = failed(e); break; }
+        if (here.length >= LINES || all) { await show(w, here[0]?.at ?? at, end()); await opens(here); break; } let whole = false; try { whole = await d.wire.older(chat); } catch (e) { if (here.length) { await show(w, here[0]!.at, end()); await opens(here); } else error = failed(e); break; }
         if (whole && backs.peek().get(chat) !== true) changed(backs, (m) => m.set(chat, true));
       }
     } catch (e) { error = failed(e); } finally { if (!w.over) w.back.value = { waiting: false, error }; }
   }
   async function newer(w: Window): Promise<void> {
     const chat = w.chat.peek(), is = w.said.peek(), at = is.at(-1)?.at; if (!chat || w.on.peek().waiting || w.over || !w.short.peek()) return; w.on.value = { waiting: true, error: null };
-    try { const next = await db.page(chat, { ...(at ? { after: at } : {}), most: LINES + 1 }), more = next.length > LINES; if (!w.over) await show(w, is[0]?.at, more ? next.at(-2)!.at : undefined, { short: more }); } finally { w.on.value = still; }
+    try { const next = await db.page(chat, { ...(at ? { after: at } : {}), most: LINES + 1 }), more = next.length > LINES; if (!w.over) { await show(w, is[0]?.at, more ? next.at(-2)!.at : undefined, { short: more }); await opens(next.slice(0, LINES)); } } finally { w.on.value = still; }
   }
   /** All of it again as it is on this device: everything there was has been replaced. */
   async function afresh(w: Window): Promise<void> {
@@ -220,13 +221,15 @@ export function shown(d: ShownDeps): Shown {
   }
   async function draft(w: Window, chat: string): Promise<void> { const is = await d.kept.draft(chat).catch(() => null); if (!w.over) w.draft.value = is ?? { t: '' }; }
   function windowOf(id: string, at?: string): Window {
-    const key = `${id} ${at ?? ''}`, there = windows.get(key); if (there) return there; const lines = new Map<string, { sig: string; line: Line }>();
+    const key = `${id} ${at ?? ''}`, there = windows.get(key); if (there) return there; const lines = new Map<string, { sig: string; line: Line }>(); let drawn = false;
     const w: Window = { id, ...(at ? { at } : {}), chat: signal(undefined), said: signal([]), marks: signal(new Map()), short: signal(false), more: signal(false), back: signal(still), on: signal(still), newFrom: signal(undefined), draft: signal({ t: '' }), begun: false, ready: signal(false), used: 0, left: false, over: false, talk: null as never };
     /** The same line while it's the same, so that only what's changed is drawn again. */
     const same = (l: Line): Line => { const sig = JSON.stringify({ ...l, body: undefined }), was = lines.get(l.id); if (was?.sig === sig && was.line.body === l.body) return was.line; lines.set(l.id, { sig, line: l }); return l; };
     const all = computed<Line[]>(() => {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
-      return [...is.map((s) => same(lineOf(s, w.marks.value.get(s.id) ?? [], c, mine))), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine))] : []))];
+      // (what comes once there's something to look at is drawn when its words are open: drawn before, it'd be read out without them, and grow under whoever's reading)
+      const at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine)); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
+      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine))] : []))];
     });
     const later = computed<Later[]>(() => {
       void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = had<Body | null>(`later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }

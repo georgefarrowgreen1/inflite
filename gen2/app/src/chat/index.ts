@@ -178,7 +178,7 @@ export const takeBack = (id: string): Promise<void> => keeps((h) => h.send.takeB
 /** From this person's devices only. */
 export const hide = (ids: string[]): Promise<void> => keeps((h) => h.send.hide(ids));
 /** Null takes theirs off. */
-export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.send.mark(id, m));
+export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.mark(id, m));
 /** Sealed and sent again, files and all, in each of these: the old key never goes to a new chat. */
 export const forward = (ids: string[], chats: string[], words?: string): Promise<void> => keeps((h) => h.forward(ids, chats, words));
 export const later = (chat: string, what: Draft, due: number): Promise<void> => keeps((h) => h.later(chat, what, due));

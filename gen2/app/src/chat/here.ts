@@ -4,7 +4,7 @@ import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
 import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
-import type { Body, Draft, Found, Put, ReadBy, Report, Sent } from './index.ts';
+import type { Body, Draft, Found, Mark, Put, ReadBy, Report, Sent } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
 import { inShort, linksIn } from './body.ts';
@@ -96,6 +96,7 @@ export function chatHere(d: HereDeps) {
     /** Whatever can go goes, for a while: before signing out, when what's left would be lost. */
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },
     async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what); },
+    /** Done once it's shown: whoever makes another straight after makes it of this one. */ async mark(id: string, m: Mark | null) { await send.mark(id, m); await show.line(id); },
     async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)
