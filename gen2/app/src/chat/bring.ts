@@ -197,7 +197,7 @@ export function bringing(d: BringDeps) {
     const names = await old.names(); if (!names.some((n) => /^(outbox|drafts|pins|cache):/.test(n))) return { left: [], theirs: true }; const uid = db.lasting ? await uidOf() : undefined; if (!uid) return { left: [], theirs: false }; await wire.look(); await groups.settled(); await pins(old, uid); const left = [...await waiting(old, uid), ...await drafts(old, uid)]; if (!over) await seen(old, uid); return { left, theirs: true };
   }
   function done(left: Left[]) {
-    const { all, open: n } = state, shut = all - n, turned = leftSaid(left), says = part ? 'This device is saving data, so your older messages come as you look back for them.' : !all ? '' : shut ? `${shut.toLocaleString('en-GB')} of ${all.toLocaleString('en-GB')} can’t be opened on this device.` : all === 1 ? 'Your message is here, and opens.' : `All ${all.toLocaleString('en-GB')} of your messages are here, and open.`;
+    const { all, open: n } = state, shut = all - n, turned = leftSaid(left), says = !all ? '' : shut ? `${shut.toLocaleString('en-GB')} of ${all.toLocaleString('en-GB')} can’t be opened on this device.` : part ? 'This device is saving data, so your older messages come as you look back for them.' : all === 1 ? 'Your message is here, and opens.' : `All ${all.toLocaleString('en-GB')} of your messages are here, and open.`;
     tell({ state: all || left.length ? 'done' : 'none', left: left.length, said: [says, turned].filter(Boolean).join(' ') || undefined, why: shut ? LOCKED : undefined });
   }
   let busy: Promise<unknown> = Promise.resolve(), tries = 0, turn = 0; const inTurn = <T>(go: () => Promise<T>): Promise<T> => { const mine = busy.then(go, go); busy = mine.catch(() => {}); return mine; };
