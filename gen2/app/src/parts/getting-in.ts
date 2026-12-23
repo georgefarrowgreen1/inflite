@@ -69,7 +69,9 @@ const lower = (s: string) => /^(Just|Yesterday|Today)/.test(s) ? s.charAt(0).toL
 const NAMES: Record<string, string> = { event: 'events', task: 'to-dos', person: 'people', message: 'mail', activity: 'rides and training', document: 'files and notes', money: 'money', place: 'places', trip: 'trips' };
 const named = (all: string[]) => listOf(all.map((t) => NAMES[t] ?? t));
 /** What a connection may do, in a sentence each. */
-export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn'>): string[] {
+export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn' | 'kind'>): string[] {
+  // (a mailbox is never changed by an item, but by what's read and archived: ../../../connectors/imap.ts, `mark`)
+  if (c.kind === 'mail') return ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.'];
   return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
 }
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';

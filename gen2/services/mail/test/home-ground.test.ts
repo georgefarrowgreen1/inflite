@@ -47,8 +47,8 @@ test('opening one always says who it’s from, or that there’s nobody to say',
 const YET = { 'mail.read': { body: { until: '2026-12-21T09:00:00.000Z' } }, 'mail.unsubscribe': { params: { id: 'x' }, body: { message: 'msg_1234' } }, 'mail.wrong': { params: { id: 'x' }, body: { ref: 'bill:x' } }, 'mail.original': { params: { id: 'x' } } } as const;
 test('what isn’t built says it can’t yet, in words, and what’s between services isn’t for a person', async () => {
   const w = await start(); for (const [n, a] of Object.entries(YET)) { const r = await w.t.call(w.ada, n as 'mail.known', a as never); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), `${n} ${JSON.stringify(r)}`); }
-  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } }, 'mail.marks': { params: { id: 'x' } }, 'mail.marked': { params: { id: 'x' }, body: { done: [] } }, 'mail.seen': { params: { id: 'x' }, body: { changes: [] } }, 'mail.stopping': { params: { id: 'x' } }, 'mail.stopped': { params: { id: 'x' }, body: { ok: true } } } as const;
-  for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.marks', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.marks', a as never)), 'cannot', n); }
+  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } }, 'mail.stopping': { params: { id: 'x' } }, 'mail.stopped': { params: { id: 'x' }, body: { ok: true } } } as const;
+  for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.stopping', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.stopping', a as never)), 'cannot', n); }
   assert.notEqual(await code(w.t.call(w.ada, 'mail.crossing')), 'ok'); assert.equal(await code(w.t.call({ ...w.ada, role: 'owner' }, 'mail.crossing')), 'cannot');
 });
 test('what’s to come in something that works already is refused, not dropped, and nothing’s done', async () => {

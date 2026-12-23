@@ -37,6 +37,7 @@ test('what can get in is told apart, and put in groups that are only there when 
 });
 test('a connection says what it may do and how it is', () => {
   assert.deepEqual(g.mayDo(link({})), ['Reads events.', 'Never changes anything in Google Calendar.']); assert.deepEqual(g.mayDo(link({ reads: ['event', 'task'], writes: ['event'] })), ['Reads events and to-dos.', 'Changes events there when you change them here.']); assert.equal(g.mayDo(link({ signIn: 'key', reads: ['activity'] }))[0], 'Sends rides and training.');
+  assert.deepEqual(g.mayDo(link({ kind: 'mail', name: 'Gmail', reads: ['message'] })), ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.']);
   const said = (x: object) => g.connectionSaid(link(x), now, L);
   assert.deepEqual([said({}), said({ state: 'on', lastSync: iso(-5) }), said({ state: 'on' }), said({ state: 'on', signIn: 'key' }), said({ state: 'paused' }), said({ state: 'signed-out' }), said({ state: 'soon', note: 'Once they’ve agreed.' })], ['Your calendars', 'Read 5 min ago', 'Reading for the first time', 'Waiting for the first one to be sent', 'Paused', 'Needs you to sign in again', 'Once they’ve agreed.']);
   assert.deepEqual(['off', 'soon', 'on', 'paused', 'signed-out', 'failing'].map((state) => g.connected({ state } as never)), [false, false, true, true, true, true]);

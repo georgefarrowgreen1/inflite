@@ -9,7 +9,7 @@ import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
 import { healthViews } from './health.ts';
-import { markViews, wished, wishes } from './marks.ts';
+import { markViews, renamed, replaced, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
 import { crossViews, usesGen1 } from './old/index.ts';
@@ -144,13 +144,15 @@ export const handlers: Handlers<'mail', Env> = {
     const had = await c.env.DB.prepare('SELECT id, thread FROM messages WHERE account = ?1 AND mailbox = ?2 AND uid = ?3').bind(c.mine, mailbox, uid).first<{ id: string; thread: string }>(); if (had) { await c.raw?.cancel().catch(() => {}); return { id: had.thread, fresh: false }; }
     const raw = await bytesOf(c.raw, CONNECTED); if (!raw) throw new Refused('too_big', TOO_BIG); if (!raw.length) throw new Refused('bad_request');
     const r = await arrive(c.env, { account: c.mine, id: newId('msg'), raw, mailbox, uid, seen, sent, envelope: '', host: box.host || box.address || null, zone: await known(c.env, c.actor), now: +c.now });
+    // (here already, by an id it no longer has there. The copy in its Sent folder isn't the one that's read and put away)
+    if (!r.fresh && !sent) await renamed(c.env, c.mine, mailbox, r.id, uid);
     if (r.fresh) c.touch(c.mine, 'mail'); if (r.tell) c.tell(r.tell); return { id: r.thread, fresh: r.fresh };
   },
   'mail.out': async (c) => new Response(await sending.out(c.env, c.mine, c.params.id, +c.now) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store' } }),
   'mail.sent': async (c) => { const r = await sending.settled(c.env, c.mine, c.params.id, c.body.ok ? { ok: true } : { ok: false, say: c.body.message ?? 'The mailbox it’s from wouldn’t send it.' }); if (r) { c.touch(c.mine, 'mail'); for (const t of r.tell ?? []) c.tell(t); } return ok; },
   'mail.box': async (c) => {
     // (one connected from now on is kept in step from the start, since its page says so first. One that was here before is asked about)
-    await c.env.DB.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at, marks, mirror) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, coalesce(?8, 0), coalesce(?8, 0)) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host), marks = coalesce(?8, marks)").bind(c.mine, c.params.id, lower(c.body.address), c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now, c.body.marks === undefined ? null : Number(c.body.marks)).run();
+    const db = c.env.DB, address = lower(c.body.address); await db.batch([...replaced(db, c.mine, c.params.id, address), db.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at, marks, mirror) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, coalesce(?8, 0), coalesce(?8, 0)) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host), marks = coalesce(?8, marks)").bind(c.mine, c.params.id, address, c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now, c.body.marks === undefined ? null : Number(c.body.marks))]);
     c.touch(c.mine, 'mail'); return ok;
   },
   'mail.export': async (c) => exported(c.env, c.mine, c.query.cursor, c.later),
