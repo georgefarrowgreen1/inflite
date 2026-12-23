@@ -16,15 +16,13 @@ import { VERSIONS, letGo } from '../stored.ts';
 import { Stale, commit, contentOf, dataOf, findAll, journalled, settled, write, type Row, type Write } from '../store.ts';
 import { fileName } from '../views/files.ts';
 import { clip, count, listOf } from '../views/say.ts';
-import { Off, SHORT, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, refused, type Crossing } from './ledger.ts';
+import { Off, SHORT, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, refused, type Crossing } from './ledger.ts';
 import type { Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>;
-const AREA = 'files', FROM = 'from the older InFlite', MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const AREA = 'files', FROM = 'from the older InFlite', DAY = 864e5;
 /** One go: this long, this many bytes, or this many times the older one's asked, as one request may only call other Workers so often. One commit: this many items. */
 const LONG = 20e3, MUCH = 40e6, ASKS = 24, LOT = 200;
-/** How long after each failure a file is tried again: five tries, over a day. */
-const WAITS = [0, 5 * MIN, HOUR, 5 * HOUR, 18 * HOUR], TRIES = WAITS.length;
 
 /** What 1.0 says of something: a file or a folder, or an earlier version, whose `modifiedAt` is when other bytes took over from it. */
 interface Said { name?: string; parentId?: string | null; mime: string; size: number; createdAt: number; modifiedAt: number; favourite?: boolean }
@@ -74,7 +72,9 @@ const quote = (t: Thing) => `“${clip(fileName(t.raw.name ?? ''), 120)}”`;
 function called(g: Go, t: Thing) { const of = t.part ? g.all.get(at(t.ref)) : t; return `${t.part ? 'An earlier version of ' : ''}${of ? quote(of) : 'a file'}`; }
 const LINES = 30;
 function answer(g: Go, next: number | null, more: string[] = []): Answer {
-  const all = counts(g), on = g.x.state === 'on', done = (t: Thing) => t.state === 'here' || t.here !== null || !on && t.state === 'copied', n = (kind: Thing['kind']) => { const some = all.filter((t) => t.kind === kind); return { there: some.length, here: some.filter(done).length }; };
+  const all = counts(g), on = g.x.state === 'on', done = (t: Thing) => t.state === 'here' || t.here !== null || !on && t.state === 'copied';
+  // (once it's here, what has been removed there since is still here, and counts as that)
+  const only = on ? [...g.all.values()].filter((t) => t.more.gone && t.state === 'here' && !removed(g, t)) : [], n = (kind: Thing['kind']) => { const some = all.filter((t) => t.kind === kind); return { there: some.length, here: some.filter(done).length + only.filter((t) => t.kind === kind).length }; };
   const behind = [...g.all.values()].filter((t) => !t.more.gone && (t.state === 'stuck' || t.state === 'left')), off = mains(g).filter((t) => !t.more.gone && removed(g, t)).length;
   const lines = [...more, ...behind.filter((t) => !t.part || g.all.get(at(t.ref))?.state !== 'left').map((t) => `${called(g, t)} ${t.error ?? SHORT}.`)];
   return { state: g.x.state, parts: [{ id: 'files', name: 'Files', ...n('file') }, { id: 'folders', name: 'Folders', ...n('folder') }, { id: 'versions', name: 'Earlier versions', ...n('version') }], stuck: behind.filter((t) => t.state === 'stuck').length,

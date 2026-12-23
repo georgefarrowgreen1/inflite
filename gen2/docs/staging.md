@@ -125,10 +125,12 @@ The same four commands, with `files`. A photo each is filled with them. Files, f
 
 1. Open each of Maya’s, in its folder. “Lease.pdf” has an earlier version. “Empty.txt” is empty, and is meant to be.
 2. Tom’s film is 25 MB, the biggest there can be: it comes whole. Ada’s are 240, a few at a time.
-3. After `files late`, open InFlite again. Within a minute or two there’s a new folder with a file in it, one replaced with the old one under Earlier versions, one renamed and moved, and another photo. What was removed there is still here.
+3. After `files late`, open InFlite again. Within a minute or two there’s a new folder with a file in it, one replaced with the old one under Earlier versions, one renamed and moved, and another photo. What was removed there is still here, so Files says one more here than there.
 4. Go back. What came is in the Bin, but for what you’ve changed here, and each InFlite keeps the photo it has. Move again: everything’s there once.
 
-Its own ways to go wrong are `spoil` (a byte is wrong), `short` (one’s missing) and `change` (a file’s replaced as it’s read). None may leave a file here that isn’t the same as there. With `--times 1` it’s put right in about five minutes. Left wrong, a file is tried for a day, then named, with a way to bring the rest without it.
+Its own ways to go wrong are `spoil` (a byte is wrong), `short` (one’s missing) and `change` (a file’s replaced as it’s read). None may leave a file here that isn’t the same as there. With `--times 1` it’s put right in about five minutes. Always use `--times 1` with `spoil`: without it the stand-in spoils every reading alike, which no comparing can tell. Left `short`, a file is tried for a day, then named, with a way to bring the rest without it.
+
+A photo left `short` is tried as often, and meanwhile Settings says your photo isn’t the same in both. Have the stand-in answer again and it comes by itself at the next try, five minutes after the first and then an hour. After a day it isn’t asked for again, and Settings says to choose another.
 
 ### Weather
 
