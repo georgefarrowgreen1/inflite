@@ -3,7 +3,8 @@
 import { Refused, may, type AnswerOf, type Check, type FitSettings, type Fitness, type Form, type Night } from '@inflite/contract';
 import { nightOf, readinessOf, wallOf, type NightRead } from '@inflite/fit';
 import { together, type Handlers } from '@inflite/server';
-import type { Env } from '../env.ts';
+import type { Ctx, Env } from '../env.ts';
+import type { Row } from '../store.ts';
 import { cap, lengthOf, listOf } from '../views/say.ts';
 import { addDays, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { outside } from './alone.ts';
@@ -59,9 +60,22 @@ export async function readyOn(c: Asking, day: string, had: { form?: Form | null;
   const [form, nights, check] = await Promise.all([had.form === undefined ? daysOf(c).then((d) => formOf(d, day)) : had.form, had.nights ?? nightsOf(c, day, day), had.check === undefined ? checkOf(c, day) : had.check]); return readySaid(form?.form ?? null, check, nights.read(day));
 }
 
+/** "Slept 7 h 12 min", read back out of the words Apple Health's nights were kept as. */
+export function nightIn(r: Pick<Row, 'title' | 'data' | 'ref'>) {
+  const notes = (JSON.parse(r.data) as { notes?: string }).notes ?? '', of = (re: RegExp) => { const m = re.exec(notes); return m ? Number(m[1]) : null; }, t = /^Slept (?:(\d+) h)? ?(?:(\d+) min)?$/.exec(r.title), minutes = t && (t[1] || t[2]) ? Number(t[1] ?? 0) * 60 + Number(t[2] ?? 0) : null;
+  return { day: r.ref!.slice(6), hrv: of(/Heart rate variability ([\d.]+)/), rest: of(/Resting heart rate (\d+)/), minutes };
+}
 const put = (db: D1Database, me: string, rows: Kept[], now: number) => db.prepare(`INSERT INTO fit_nights (account, ${COLS}, at) SELECT ?1, ${COLS.split(', ').map((k) => `json_extract(w.value, '$.${k}')`).join(', ')}, ?3 FROM json_each(?2) w WHERE true ON CONFLICT (account, day, source) DO UPDATE SET ${COLS.split(', ').slice(2).map((k) => `${k} = excluded.${k}`).join(', ')}, at = excluded.at`).bind(me, JSON.stringify(rows), now);
 const FIGURES = ['hrv', 'hrv_low', 'hrv_high', 'rest', 'minutes', 'score'] as const, same = (a: Kept, b: Kept) => FIGURES.every((k) => a[k] === b[k]);
 
+/** Nights somewhere gave: a figure it doesn't say stays as it was. */
+export async function keepNights(c: Ctx, connector: string, nights: Night[]): Promise<{ added: number; changed: number }> {
+  const db = c.env.DB, me = c.actor.account, came = new Map<string, Kept>(); if (connector === YOU || !nights.length) return { added: 0, changed: 0 };
+  const { results } = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND source = ?2 AND day IN (SELECT value FROM json_each(?3))`).bind(me, connector, JSON.stringify([...new Set(nights.map((n) => n.day))])).all<Kept>(), had = new Map(results.map((r) => [r.day, r]));
+  for (const n of nights) { const was = came.get(n.day) ?? had.get(n.day), low = n.low ?? was?.hrv_low ?? null, high = n.high ?? was?.hrv_high ?? null; came.set(n.day, { day: n.day, source: connector, hrv: n.hrv ?? was?.hrv ?? null, hrv_low: low, hrv_high: high, rest: n.rest ?? was?.rest ?? null, minutes: n.minutes ?? was?.minutes ?? null, score: n.score ?? was?.score ?? null }); }
+  const news = [...came.values()].filter((n) => FIGURES.some((k) => n[k] !== null) && !(had.has(n.day) && same(had.get(n.day)!, n))), added = news.filter((n) => !had.has(n.day)).length;
+  if (news.length) { await together(db, [put(db, me, news, +c.now), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); } return { added, changed: news.length - added };
+}
 export const nightViews: Pick<Handlers<'core', Env>, 'fitness.nights' | 'fitness.night' | 'fitness.check' | 'fitness.nights.apply'> = {
   async 'fitness.nights'(c) {
     const { to } = c.query, last = addDays(to, -1), from = c.query.from < addDays(to, -LONGEST) ? addDays(to, -LONGEST) : c.query.from; if (from > last) return { nights: [], usual: {} };
@@ -85,11 +99,5 @@ export const nightViews: Pick<Handlers<'core', Env>, 'fitness.nights' | 'fitness
     return outside(c.actor) && !may(c.actor, 'rides:read') ? { ready: null, changed: null } : { ready: await readyOn(c, day, { check: b }), changed };
   },
   /** Every night a connection reads, however many times it reads them. One that comes back with less than it had keeps what it had: each figure is asked for by itself, and any may not have been given. */
-  async 'fitness.nights.apply'(c) {
-    const db = c.env.DB, me = c.actor.account, { connector, nights } = c.body, came = new Map<string, Kept>(); if (connector === YOU || !nights.length) return { added: 0, changed: 0 };
-    const { results } = await db.prepare(`SELECT ${COLS} FROM fit_nights WHERE account = ?1 AND source = ?2 AND day IN (SELECT value FROM json_each(?3))`).bind(me, connector, JSON.stringify([...new Set(nights.map((n) => n.day))])).all<Kept>(), had = new Map(results.map((r) => [r.day, r]));
-    for (const n of nights) { const was = came.get(n.day) ?? had.get(n.day), low = n.low ?? was?.hrv_low ?? null, high = n.high ?? was?.hrv_high ?? null; came.set(n.day, { day: n.day, source: connector, hrv: n.hrv ?? was?.hrv ?? null, hrv_low: low, hrv_high: high, rest: n.rest ?? was?.rest ?? null, minutes: n.minutes ?? was?.minutes ?? null, score: n.score ?? was?.score ?? null }); }
-    const news = [...came.values()].filter((n) => FIGURES.some((k) => n[k] !== null) && !(had.has(n.day) && same(had.get(n.day)!, n))), added = news.filter((n) => !had.has(n.day)).length;
-    if (news.length) { await together(db, [put(db, me, news, +c.now), planDue(db, me, +c.now)]); c.touch(me, 'fitness'); } return { added, changed: news.length - added };
-  },
+  async 'fitness.nights.apply'(c) { return keepNights(c, c.body.connector, c.body.nights); },
 };

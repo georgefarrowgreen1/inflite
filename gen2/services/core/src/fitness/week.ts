@@ -16,9 +16,11 @@ type Ride = ItemOf<'activity'>;
 /** How much one record of a ride says, to choose between two of the same one. */
 const says = (r: Ride) => (['distance', 'climb', 'load', 'power', 'heart', 'route', 'outside'] as const).filter((k) => r.data[k] !== undefined).length;
 const stretch = (r: Ride): [number, number] => { const a = Date.parse(r.starts!); return [a, r.ends ? Date.parse(r.ends) : a + Math.max(1, r.data.minutes ?? 1) * MIN]; };
+/** (what's rowing here is only something else in the older InFlite, and was here before 2.4) */
+const kindOf = (r: Ride) => r.data.sport === 'row' ? 'other' : r.data.sport;
 /** Two records of one outing: a watch and the service it sends to, say. */
 export function sameRide(a: Ride, b: Ride): boolean {
-  if (a.data.planned || b.data.planned || a.data.sport !== b.data.sport || !a.starts || !b.starts) return false;
+  if (a.data.planned || b.data.planned || kindOf(a) !== kindOf(b) || !a.starts || !b.starts) return false;
   const [p, q] = stretch(a), [x, y] = stretch(b), over = Math.min(q, y) - Math.max(p, x); return over > 0 && over >= .7 * Math.min(q - p, y - x) && Math.abs(p - x) <= 30 * MIN;
 }
 /** What was recorded, each outing once, as whichever record says most. */

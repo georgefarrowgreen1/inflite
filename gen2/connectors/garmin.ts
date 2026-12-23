@@ -8,10 +8,10 @@ import { cursorOf } from './lib/text.ts';
 import { addDays, DAY, dayIn, dayOf, HOUR, isDay } from './lib/time.ts';
 
 interface Activity { activityId?: number | string; activityName?: string; startTimeGMT?: string; beginTimestamp?: number; duration?: number; elapsedDuration?: number; movingDuration?: number; distance?: number; elevationGain?: number; averageHR?: number; maxHR?: number; avgPower?: number; maxPower?: number; normPower?: number; averageBikingCadenceInRevPerMinute?: number; averageRunningCadenceInStepsPerMinute?: number; calories?: number; activityTrainingLoad?: number; activityType?: { typeKey?: string } }
-interface Cursor { /** the first reading, of everything, goes back in windows, newest first: where the next one ends, and its days */ to?: number; span?: number; /** it's been done. (Before 2.4 it went back two years, so one without this is read again, once) */ all?: 1; marks?: Marks; nights?: Asked }
+interface Cursor { /** the first reading, of everything, goes back in windows, newest first: where the next one ends, and its days */ to?: number; span?: number; /** it's been done. (Until their Fitness is here it goes back two years, so one without this is read again, once, when it is) */ all?: 1; marks?: Marks; nights?: Asked }
 /** When nights were last asked for, the last few and the last month, and the day the first reading of them has still to go back from. */
 interface Asked { few?: number; month?: number; back?: string }
-const HOST = 'https://personal.connectapi.garmin.com', FIRST = Date.UTC(2000, 0, 1), SPAN = 180, PAGE = 100, MOST = 2000;
+const HOST = 'https://personal.connectapi.garmin.com', FIRST = Date.UTC(2000, 0, 1), YEARS = 730 * DAY, SPAN = 180, PAGE = 100, MOST = 2000;
 /** One token does for as long as a connection's lent. */
 const tokens = new WeakMap<Api, Promise<string>>();
 function token(api: Api): Promise<string> { let t = tokens.get(api); if (!t) { t = swap(api); tokens.set(api, t); t.catch(() => tokens.delete(api)); } return t; }
@@ -76,18 +76,18 @@ async function nights(api: Api, t: string, had: Asked): Promise<{ nights: Night[
 }
 
 export default connector({
-  id: 'garmin', name: 'Garmin', kind: 'rides', gives: 'Rides, runs, swims and nights from your Garmin',
-  signIn: fields({ id: 'key', label: 'Personal API key', type: 'password', hint: 'Make one in Garmin Connect, under Settings, then Personal API Key.' }), reads: ['activity'], hosts: ['personal.connectapi.garmin.com'], every: 15,
+  id: 'garmin', name: 'Garmin', kind: 'rides', gives: 'Rides, runs and swims from your Garmin',
+  signIn: fields({ id: 'key', label: 'Personal API key', type: 'password', hint: 'Make one in Garmin Connect, under Settings, then Personal API Key.' }), reads: ['activity'], hosts: ['personal.connectapi.garmin.com'], every: 15, asks: true,
   async who({ api }) { try { await token(api); } catch (e) { if (e instanceof SignedOut) throw new Refused('cannot', 'Garmin didn’t take that key. Check it’s the whole key, and that it hasn’t been deleted.', { field: 'key' }); throw e; } return 'Garmin Connect'; },
   async pull({ since, api }) {
     const c = cursorOf<Cursor>(since), t = await token(api), tomorrow = Math.floor(+api.now / DAY) * DAY + DAY;
-    const go = async (items: Found[], next: Cursor, more?: boolean) => { const slept = await nights(api, t, c.nights ?? {}); return { items, nights: slept.nights, cursor: JSON.stringify({ ...next, nights: slept.asked }), ...(more ? { more } : {}) }; };
-    if (!c.all) {
+    const go = async (items: Found[], next: Cursor, more?: boolean) => { const slept = api.fitness ? await nights(api, t, c.nights ?? {}) : { nights: [], asked: c.nights }; return { items, nights: slept.nights, cursor: JSON.stringify({ ...next, nights: slept.asked }), ...(more ? { more } : {}) }; };
+    if (api.fitness ? !c.all : !c.marks) {
       // (many years with nothing in them are gone through in longer steps, and a window with more in it than it will list in shorter ones)
-      const to = c.to ?? tomorrow, span = c.span ?? SPAN, all = await list(api, t, to - span * DAY, to), full = all.length >= MOST && span > 1, on = full ? to : to - span * DAY, marks = c.marks ?? {};
-      return on > FIRST ? go(found(all), { to: on, span: full ? Math.ceil(span / 2) : all.length ? span : Math.min(span * 2, SPAN * 6), marks }, true) : go(found(all), { all: 1, marks });
+      const to = c.to ?? tomorrow, span = c.span ?? SPAN, all = await list(api, t, to - span * DAY, to), full = all.length >= MOST && span > 1, on = full ? to : to - span * DAY, marks = api.fitness ? { marks: c.marks ?? {} } : {};
+      return on > (api.fitness ? FIRST : tomorrow - YEARS) ? go(found(all), { to: on, span: full ? Math.ceil(span / 2) : all.length ? span : Math.min(span * 2, SPAN * 6), ...marks }, true) : go(found(all), { ...(api.fitness ? { all: 1 } : {}), marks: c.marks ?? {} });
     }
-    const from = tomorrow - 15 * DAY, d = await differing(c.marks, found(await list(api, t, from, tomorrow)), dayOf(from + 2 * DAY)); return { ...await go(d.items, { all: 1, marks: d.marks }), gone: d.gone };
+    const from = tomorrow - 15 * DAY, d = await differing(c.marks, found(await list(api, t, from, tomorrow)), dayOf(from + 2 * DAY)); return { ...await go(d.items, { ...(c.all ? { all: 1 } : {}), marks: d.marks }), gone: d.gone };
   },
   /** The file the watch made, as Garmin gives it: a zip with a FIT in it, as a rule. 404 is one written in by hand. */
   async record({ ref, api }) {

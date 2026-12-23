@@ -26,8 +26,8 @@ const sport = (s: string): Sport => /cycl|bik|ride/i.test(s) ? 'ride' : /run/i.t
 async function workout(w: Loose): Promise<Found[]> {
   const start = when(w.start ?? w.startDate), end = when(w.end ?? w.endDate), name = clip(w.name ?? w.type, 200) || 'Workout', heart = w.heart ?? w.avgHeartRate ?? w.averageHeartRate, given = values(w.duration ?? w.minutes);
   if (Number.isNaN(start)) return []; const seconds = end > start ? (end - start) / 1000 : secondsOf(given);
-  // (known by when it began and what it was, so one sent twice is one)
-  return done({ ref: `workout:${(await hash(`${start} ${sport(name)}`, 24))}`, title: name, sport: sport(name), start, seconds, metres: metres(w.distance), heart: heart === undefined ? undefined : number(thing(heart) ? heart.qty : heart), indoor: /indoor/i.test(name) || undefined });
+  // (known by when it began and what it was, so one sent twice is one. Rowing was `other` before 2.4, and is still known by that)
+  const is = sport(name); return done({ ref: `workout:${(await hash(`${start} ${is === 'row' ? 'other' : is}`, 24))}`, title: name, sport: sport(name), start, seconds, metres: metres(w.distance), heart: heart === undefined ? undefined : number(thing(heart) ? heart.qty : heart), indoor: /indoor/i.test(name) || undefined });
 }
 /** What was sent of a night, when any of it can be one. A heart beats faster now and then as someone sleeps, so its resting rate is the middle of what's sent. */
 function night(b: Loose, zone: string, now: Date): Night | null {
@@ -39,11 +39,19 @@ function night(b: Loose, zone: string, now: Date): Night | null {
   return { day, source: 'apple-health', ...only({ hrv, rest, minutes }) };
 }
 
+/** The same night as InFlite kept it before Fitness was here, word for word: one that's in the diary already is that one. (fitness/nights.ts, in core, reads it back out of them) */
+function inDiary(b: Loose, day: string): Found | null {
+  const mean = (v: unknown, low: number, high: number) => { const all = values(v).map(number).filter((n) => n >= low && n <= high); return all.length ? Math.round(all.reduce((x, n) => x + n, 0) / all.length) : undefined; };
+  const s = secondsOf(values(b.sleep)), slept = s !== undefined && s >= 600 && s <= 86400 ? Math.round(s / 60) : undefined, rest = mean(b.rhr ?? b.restingHeartRate, 25, 130), hrv = mean(b.hrv, 5, 300); if (slept === undefined && rest === undefined && hrv === undefined) return null;
+  const notes = [rest !== undefined && `Resting heart rate ${rest}`, hrv !== undefined && `Heart rate variability ${hrv} ms`].filter(Boolean).join('\n');
+  return { type: 'activity', ref: `night:${day}`, title: slept === undefined ? 'Last night' : `Slept ${Math.floor(slept / 60)} h ${slept % 60} min`, readonly: true, allDay: day, data: { sport: 'other', planned: false, done: true, notes } };
+}
+
 export default connector({
   id: 'apple-health', name: 'Apple Health', kind: 'health', gives: 'Sleep, heart rate and workouts, sent by a Shortcut', label: 'Apple Health', signIn: key(), reads: ['activity'], hosts: [],
   async receive({ body, api }) {
     let b = body; if (typeof b === 'string') try { b = JSON.parse(b); } catch { b = null; } if (!thing(b)) throw new Refused('bad_request', 'Apple Health sends a list of names and values. Set the Shortcut’s Request Body to JSON.');
-    const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], slept = night(inner, api.zone, api.now), items = (await Promise.all(all.map(workout))).flat();
-    if (!items.length && !slept) throw new Refused('bad_request', 'There was nothing in that InFlite could read. It looks for sleep, rhr, hrv and workouts.'); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(slept ? { nights: [slept] } : {}), cursor: null };
+    const inner = thing(b.data) ? b.data : b, all = Array.isArray(inner.workouts) ? inner.workouts.filter(thing).slice(0, 500) : [], slept = night(inner, api.zone, api.now), was = slept && inDiary(inner, slept.day), items = (await Promise.all(all.map(workout))).flat();
+    if (!items.length && !slept) throw new Refused('bad_request', 'There was nothing in that InFlite could read. It looks for sleep, rhr, hrv and workouts.'); return { items: [...new Map(items.map((i) => [i.ref, i])).values()], ...(slept ? { nights: [slept] } : {}), ...(was ? { diary: [was] } : {}), cursor: null };
   },
 });
