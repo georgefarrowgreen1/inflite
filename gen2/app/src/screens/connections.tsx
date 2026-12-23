@@ -1,7 +1,7 @@
 // What InFlite is connected to: what each may do, when it last read, what it has read and changed, and stopping it.
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { call, me, refresh, useRoute } from '../data.ts';
+import { call, load, me, refresh, useRoute } from '../data.ts';
 import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
@@ -29,7 +29,7 @@ const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 
 function One({ of: c }: { of: Connection }) {
   const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone();
   const set = async (body: { paused?: boolean; sync?: true }, said: string) => { if ((await doing.run(() => call('connections.set', { params: { id: c.id }, body }))).ok) { await again(); say(said); } };
-  const stop = async (keep: boolean) => { if ((await doing.run(async () => { if (inApp()) await (await import('../native.ts')).healthOff(c.id); return call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }); })).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
+  const stop = async (keep: boolean) => { if ((await doing.run(async () => { if (inApp()) await (await load(() => import('../native.ts'))).healthOff(c.id); return call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }); })).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
   // (each calendar by its link is a connection of its own, with its own address, which is in the list by the time it's opened)
   const done = async (id?: string) => { say(`${c.name} is connected`); await again(); added(false); if (id && id !== c.id && at.peek().path.split('?')[0] === `/settings/connections/${c.id}`) go(`/settings/connections/${id}`, { replace: true }); };
   const back = <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;

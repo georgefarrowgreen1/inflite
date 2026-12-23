@@ -82,6 +82,12 @@ describe('chats, with a real first generation beside it', { skip: folder ? false
     await at(m, `/people/chat/${tom}`); await pane(m).getByLabel('Message Tom').fill('Half a thought'); await at(m, '/people'); await at(m, `/people/chat/${tom}`); assert.equal(await pane(m).getByLabel('Message Tom').inputValue(), 'Half a thought');
     await m.reload(); await ready(m); await still(m); assert.equal(await pane(m).getByLabel('Message Tom').inputValue(), 'Half a thought', 'the chat opens again by itself, with nothing to unlock'); await pane(m).getByLabel('Message Tom').fill('');
   });
+  test('what’s being typed is there when InFlite is opened again that moment, and one that can’t be kept stops it', { timeout: 60_000 }, async () => {
+    const box = pane(m).getByLabel('Message Tom'), same = () => m.evaluate(() => !!(globalThis as { same?: boolean }).same); await at(m, `/people/chat/${tom}`); await m.evaluate(() => { (globalThis as { same?: boolean }).same = true; });
+    // (longer than a draft can be, so the end of it is only here)
+    await box.fill('a'.repeat(4001)); await m.evaluate(() => hands.data.afresh()); await says(m, /^What you’ve typed here isn’t saved/); assert.ok(await same());
+    await box.fill('Half a thought more'); await m.evaluate(() => { void hands.data.afresh(); }); await m.waitForFunction(() => !(globalThis as { same?: boolean }).same && globalThis.hands?.data.state.value === 'in'); await ready(m); await still(m); assert.equal(await box.inputValue(), 'Half a thought more'); await box.fill('');
+  });
   test('with no connection it can be read, and what’s written waits and then goes', { timeout: 60_000 }, async () => {
     await c.maya.device.context.setOffline(true); await pane(m).getByLabel('Message Tom').fill('From the tunnel'); await m.keyboard.press('Enter'); await pane(m).getByText('Waiting to send').waitFor(); await pane(m).getByText('Yes, on the shelf').first().waitFor();
     // (it comes back, but the message is refused: that's said, and it's kept to try again)

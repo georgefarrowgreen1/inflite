@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, DropArea, Editor, Field, FileButton, Line, Progress, Row, Rows, Select, Stack, Switch, Text, Tokens, WriteFoot, type TokenOption, type Writer } from '@inflite/ui';
 import { failed, items, newId, online } from '../../data.ts';
+import { useInHand } from '../../parts/in-hand.ts';
 import { useLinkSheet } from '../../parts/link-to.tsx';
 import { check, isAddress, once, people, plain, room, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
 import { attach, binDraft, flush, keepDraft, post, send } from '../../parts/post.ts';
@@ -24,9 +25,11 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   /* kept as it's typed, and once more on leaving */
   const keep = () => { if (over.current || now.current === begun.current) return; begun.current = now.current; if (untouched(now.current) && !now.current.to.length && !now.current.subject.trim()) return; void keepDraft(now.current).then(() => flush()); };
   useEffect(() => { if (d === begun.current) return; const t = setTimeout(keep, 1200); return () => clearTimeout(t); }, [d]);
-  useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); return () => { document.removeEventListener('visibilitychange', away); keep(); }; }, []);
+  useEffect(() => { const away = () => { if (document.visibilityState === 'hidden') keep(); }; document.addEventListener('visibilitychange', away); addEventListener('beforeunload', keep); return () => { document.removeEventListener('visibilitychange', away); removeEventListener('beforeunload', keep); keep(); }; }, []);
   useEffect(() => { if (answering || start.to.length) writer.current?.focus(); }, []);
   const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept on this device until you’re online' : 'Saved in Drafts';
+
+  useInHand(going.some((g) => !g.error));
 
   /* people */
   const add = (k: Kind, s: string) => { set({ [k]: once([...now.current[k], ...people(s)]) }); setTyped((t) => ({ ...t, [k]: '' })); setWrong((w) => ({ ...w, to: undefined })); };
@@ -52,7 +55,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
     {error && <Banner tone="bad">{error}</Banner>}
     {from.length > 1 && <Select label="From" value={main} options={from} onChange={(v) => set({ from: v })} />}
     {field('to')}{copies && <>{field('cc')}{field('bcc')}</>}
-    {!(inline && answering) && <Field label="Subject" value={d.subject} onInput={(subject) => set({ subject })} maxLength={500} autoComplete="off" onEnter={() => writer.current?.focus()} />}
+    {!(inline && answering) && <Field label="Subject" data-kept value={d.subject} onInput={(subject) => set({ subject })} maxLength={500} autoComplete="off" onEnter={() => writer.current?.focus()} />}
     <Editor label="Message" html={start.html || (start.text ? asParagraphs(start.text) : '')} writer={writer} onLink={links.ask} onInput={(html, text) => set({ html, text })} onFiles={files} onSend={() => { void go(); }} />
     {d.reply && (d.quote === 'forward' ? <Text size={2} tone="mut">The message you’re forwarding goes underneath.</Text> : <Line gap={3}><Switch label="Put their message underneath" on={d.quote !== 'none'} onChange={(on) => set({ quote: on ? 'reply' : 'none' })} /><Text size={2} tone="mut" as="span">Put their message underneath</Text></Line>)}
     {(d.files.length > 0 || going.length > 0) && <Rows>{d.files.map((f) => <Row key={f.id} wrap title={plain(f.name)} detail={sizeName(f.size)} end={<Button label={`Take out ${plain(f.name)}`} onClick={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>Take out</Button>} />)}

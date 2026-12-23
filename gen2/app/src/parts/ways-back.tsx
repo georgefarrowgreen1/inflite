@@ -2,7 +2,7 @@
 // joining and in settings.
 import { useEffect, useState } from 'preact/hooks';
 import { Button, CopyBox, Label, Loud, Person, Rows, Stack, Steps, Text, Waiting } from '@inflite/ui';
-import { me, refresh, useRoute } from '../data.ts';
+import { load, me, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { TickRow } from './pick.tsx';
 import { NeedsConnection } from './state.tsx';
@@ -10,7 +10,7 @@ import { useSpaces } from './where.tsx';
 import { knownAccounts, type Known, type Way } from './getting-in.ts';
 import { useNow } from './now.ts';
 
-const session = () => import('../session.ts');
+const session = () => load(() => import('../session.ts'));
 const again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n === 'keys.get');
 
 /** A code that's shown once. It isn't gone from until they say it's been written down. */

@@ -11,7 +11,7 @@
 // The pass and the Health key go to the app, which keeps them in its keychain. Nothing here writes them down.
 import { computed, effect, signal, type Signal } from '@preact/signals';
 import { say } from '@inflite/ui';
-import { CallFailed, call, confirmThen, failed, items, me, online, refresh, state } from './data.ts';
+import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh, state } from './data.ts';
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
@@ -92,7 +92,7 @@ export function takeShares(): Promise<void> {
 }
 async function take() {
   const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ours()) return;
-  const s = await import('./session.ts'), names: string[] = [];
+  const s = await load.quietly(() => import('./session.ts')), names: string[] = [];
   for (let turns = 0; turns < 50; turns++) {
     const { shares } = await ask('shares.take', {}), good = shares.filter((x) => UUID.test(x.id)); if (!good.length) break;
     const key = await s.lookForKey(); if (key === 'locked') { if (!sharesLocked.peek()) { sharesLocked.value = true; say('Something you shared is waiting. Open your notes with your passkey to keep it', () => go('/settings/iphone'), 'Open'); } break; }
@@ -141,7 +141,7 @@ export function begin(): void {
   effect(() => { quietly(ask('look', { theme: theme.value })); });
   effect(() => {
     const account = who.value; tried = ''; sharesLocked.value = false; if (!account) return;
-    quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(import('./session.ts').then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
+    quietly(tell(account).then(async (h) => { if (h.notices === 'on') quietly(load.quietly(() => import('./session.ts')).then((s) => s.keepNotified())); await making; if (h.waiting > 0) await takeShares(); }));
   });
   effect(() => { void me.value; void hello.value; if (who.value) keepPass(); });
   // ('out' may only mean that there's no connection and nothing kept here, so InFlite is asked before anything's erased)

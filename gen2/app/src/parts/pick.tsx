@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Field, FileButton, Hidden, Label, Line, Person, Progress, Row, Rows, Sheet, Stack, Text, WholeTick } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { failed, online, upload, useRoute, type CallFailed } from '../data.ts';
+import { useInHand } from './in-hand.ts';
 import { kindOf } from './kinds.ts';
 import { count } from './words.ts';
 
@@ -42,7 +43,7 @@ export function useUploads(to: { space?: string; folder?: string } = {}, onDone:
       set((x) => [...x, { id, name: f.name, done: 0, stop: () => { stop.abort(); drop(id); } }]); queue.current.push(go);
     } next();
   };
-  return { all, put };
+  useInHand(all.some((u) => !u.error)); return { all, put };
 }
 /** The files on their way up, each with a way to stop it, or to try again. */
 export const Uploads = ({ all }: { all: Putting[] }) => !all.length ? null : <Rows>{all.map((u) => <Row key={u.id} title={u.name} detail={u.error ? u.error.message : <Progress label={u.paused ? `Waiting for your connection${u.done ? `, ${Math.round(u.done * 100)}% up` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : `${Math.round(u.done * 100)}% up`} value={u.done} />} wrap end={<>{u.again && u.error && <Button onClick={u.again}>Try again</Button>}<Button label={`Stop adding ${u.name}`} onClick={u.stop}>{u.error ? 'Leave it' : 'Stop'}</Button></>} />)}</Rows>;

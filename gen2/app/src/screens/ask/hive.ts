@@ -1,6 +1,7 @@
 // The first generation's Hive, as it is: its own files, served from this address, fetched only when Ask is used. Without
 // them (no connection yet, or a build that left them out) Ask still finds, answers and plans; it only does without sums,
 // dictation, kept conversations and the model.
+import { load } from '../../load.ts';
 import type { Helpers } from './read.ts';
 
 export type Tier = 'compact' | 'standard' | 'plus';
@@ -20,9 +21,9 @@ interface Modules {
   device: { useGpu(): Promise<boolean>; filesKept(): Promise<string>; storageAdvice(state: string): string };
 }
 const got = new Map<string, Promise<unknown>>();
-/** One of its modules, or null when it can't be had. One that failed is tried again the next time. */
-export async function hive<K extends keyof Modules>(name: K): Promise<Modules[K] | null> {
-  const url = `/hive/roof/local-${name}.js`; let m = got.get(name) as Promise<Modules[K]> | undefined; if (!m) got.set(name, m = import(url) as Promise<Modules[K]>); try { return await m; } catch { got.delete(name); return null; }
+/** One of its modules, or null when it can't be had. One that failed is tried again the next time. `waited`: someone's waiting for just this, so they're offered a way on. */
+export async function hive<K extends keyof Modules>(name: K, waited = false): Promise<Modules[K] | null> {
+  const url = `/hive/roof/local-${name}.js`; let m = got.get(name) as Promise<Modules[K]> | undefined; if (!m) got.set(name, m = waited ? load(() => import(url) as Promise<Modules[K]>) : load.quietly(() => import(url) as Promise<Modules[K]>)); try { return await m; } catch { got.delete(name); return null; }
 }
 /** Its sums, and its ear for what someone would like remembered, for understanding what's typed. */
 export function helpersOf(router: Modules['router'] | null, capabilities: Modules['capabilities'] | null): Helpers {

@@ -27,4 +27,6 @@ async function openVault(v: Vault): Promise<PrivateJwk> {
   try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: utf8('inflight/vault/v1') }, key, d); } catch { throw new LockError('wrong_key'); }
   const inside = json<{ ecdh?: JsonWebKey } | null>(new Uint8Array(plain)); check(inside?.ecdh, 'unsupported'); return privateJwk(inside.ecdh);
 }
-export const gen1 = { openVault, toJwk, fromJwk };
+/** What a password takes, which isn't loaded until one's typed. To be asked for first, where a file that doesn't come is dealt with. */
+const ready = async (salt: string | null): Promise<void> => { if (salt?.startsWith('a2:')) await import('@noble/hashes/argon2.js'); };
+export const gen1 = { openVault, ready, toJwk, fromJwk };

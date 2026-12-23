@@ -1,6 +1,6 @@
 // The checks catch what they're for, and let through what's allowed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs';
+import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports, lintLoads } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs';
 
 const screen = (text: string) => lint({ 'app/src/screens/day.tsx': text });
 test('a look outside packages/ui is found, and named by its line', () => {
@@ -37,6 +37,14 @@ test('a part can’t reach into another', () => {
     ['services/mail/src/a.ts', "import x from '../../../../email/src/read.js';"], ['packages/server/src/testing.ts', "import { readFileSync } from 'node:fs';"], ['services/identity/src/keys/a.ts', "import x from '../store.ts';"],
     ['services/core/src/weather/a.ts', "import { point } from '@inflite/radar/point.ts';"], ['packages/radar/src/map.ts', "import { point } from './point.ts';"],
   ] as const) assert.deepEqual(at(name, text), [], `${name}: ${text}`);
+});
+
+test('the app’s parts are loaded one way, so that one that doesn’t come has a way on', () => {
+  const on = (text: string, name = 'app/src/parts/a.ts') => lintLoads({ [name]: text });
+  for (const bad of ["const s = await import('./session.ts');", "const session = () => import('../session.ts');", "void import('./a.ts').then((m) => m.go());", 'const x = await import(from);', "<Later from={() => import('./known.tsx')} />", "reload(() => import('./a.ts'));", "const a = { day: () => import('./screens/day.tsx') };", "import ('./a.ts')"]) assert.equal(on(bad).length, 1, bad);
+  for (const good of ["const s = await load(() => import('./session.ts'));", "load.quietly(() => import(url) as Promise<X>)", "void load.later(() =>\n  import('./a.ts')).then(go, () => {});", "type Chats = typeof import('../../chat.ts');", "let a: import('@inflite/contract').Item;", "// never a bare import('./a.ts')", "say('import() it')", "import { a } from './a.ts';"]) assert.deepEqual(on(good), [], good);
+  assert.deepEqual(on("const screens = { day: () => import('./screens/day.tsx'), 'not-found': () => import('./screens/not-found.tsx') };", 'app/src/shell.tsx'), []); assert.equal(on("const a = { day: () => import('./day.tsx') };", 'app/src/shell.tsx').length, 1); assert.deepEqual(on("await import('./a.ts')", 'services/core/src/a.ts'), []);
+  const [said] = on("\nconst a = 1; await import('./x.ts');"); assert.match(said!, /^app\/src\/parts\/a\.ts:2: a bare import\(\)/); for (const what of ['load(', 'load.quietly(', 'load.later(', 'app/src/data.ts']) assert.ok(said!.includes(what), what);
 });
 
 type Config = { [k: string]: unknown };

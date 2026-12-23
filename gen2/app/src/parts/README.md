@@ -31,6 +31,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `find.ts` | `finder(words)` matches names and words on this device; `snippetOf`, `grouped`, `recentWith`. |
 | `folders.tsx`, `pictures.ts`, `uploads.ts` | `useFolders()`, `<FolderNew />`, `<FolderSheet of onClose onDone? />`; pictures on their way into a note; `putUp(files, to)` and `uploads`, which carry on while you're on other screens. |
 | `doing.tsx` | `useDoing()` gives `{ busy, error, run }`: one thing at a time, with what went wrong said in place by `<Trouble of={error} />`, and the cursor given back. `useLatest(save)` for a switch or a choice: shown at once, the latest kept, put back if it couldn't be. |
+| `in-hand.ts` | `useInHand(on)`: something would be lost if the page went, such as a recording or a file going up. The browser asks first, and InFlite won't open itself again until it's done. A field that's written down as it's typed has `data-kept`. |
 | `not-kept.tsx` | `<LiveOnly>`: `Ready`, for what's never written to the device (what can get in, tokens, webhooks). |
 | `getting-in.ts`, `ways-back.tsx`, `connect.tsx`, `ender.tsx`, `you.tsx`, `page.tsx` | Joining, connecting and what can get in, for welcome and settings. `<Connect of onDone />` signs in to any service, whichever way it does it. `<Page>` is a step on a screen of its own. |
 | `faces.ts` | `faceOf(account)`: the address of someone's photo, for `src` beside their name, or undefined for their initial. The shell keeps the list. |

@@ -20,9 +20,9 @@ export function Unlock({ none, onDone }: { none: boolean; onDone?: () => void })
   return <Stack gap={2}><Line><Button kind="go" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : none ? 'Make my key' : 'Open with your passkey'}</Button></Line>{lock.trouble}{lock.sheet}</Stack>;
 }
 export function MemoryPage() {
-  const m = memory.value, [text, write] = useState(''), [busy, set] = useState(false), [open, edit] = useState<Fact | null>(null), [sure, ask] = useState(false); useEffect(() => { void recall(); }, []);
+  const m = memory.value, [text, write] = useState(''), [busy, set] = useState(false), [open, edit] = useState<Fact | null>(null), [sure, ask] = useState(false); useEffect(() => { void recall(true); }, []);
   if (!m) return <Waiting label="Opening what Ask remembers" />;
-  if (m.state !== 'open') return m.state === 'off' ? <Empty title="It can’t be opened just now" action={<Button onClick={() => { void recall(); }}>Try again</Button>}>{m.why}</Empty>
+  if (m.state !== 'open') return m.state === 'off' ? <Empty title="It can’t be opened just now" action={<Button onClick={() => { void recall(true); }}>Try again</Button>}>{m.why}</Empty>
     : <Card title={m.state === 'none' ? 'A key keeps this private' : 'Locked on this device'}><Stack gap={3}><Text>{m.state === 'none' ? 'What you tell Ask about yourself is locked with your account key, so that only you can read it. You haven’t got one yet.' : 'What you’ve told Ask is locked with your account key, and this device hasn’t opened it.'}</Text><Unlock none={m.state === 'none'} /></Stack></Card>;
   const add = async () => { if (!text.trim() || busy) return; set(true); const why = await remember(text); set(false); if (why) say(why); else { write(''); say('Remembered'); } }, full = m.rows.length >= MOST;
   const drop = async (f: Fact) => { edit(null); await forget([f.id]); say('Forgotten', () => { void remember(f.text); }); };
@@ -41,7 +41,7 @@ function FactSheet({ of: f, onClose, onForget }: { of: Fact; onClose: () => void
 /* ---- the model ---- */
 const NAMES: Record<Tier, string> = { compact: 'Small', standard: 'Medium', plus: 'Large' };
 const SAYS: Record<Tier, string> = { compact: 'The quickest, and the least able. It suits an older phone.', standard: 'Better sentences. It suits a recent phone or any laptop.', plus: 'The best of the three. It needs this device’s graphics chip, which it has.' };
-export function DevicePage() { useEffect(() => { void look(); }, []); return apple.value ? <Stack gap={4}><Apple of={apple.value} /><Downloaded /></Stack> : <Downloaded />; }
+export function DevicePage() { useEffect(() => { void look(true); }, []); return apple.value ? <Stack gap={4}><Apple of={apple.value} /><Downloaded /></Stack> : <Downloaded />; }
 const APPLE = { ready: 'Already on this iPhone. Nothing to download.', off: 'It comes with Apple Intelligence, which is off. Turn that on in Settings on this iPhone, then come back.', getting: 'This iPhone is still fetching it. Come back in a while.' };
 /** In the iPhone app, on a phone that can have it. */
 function Apple({ of: a }: { of: NonNullable<typeof apple.value> }) {
@@ -50,7 +50,7 @@ function Apple({ of: a }: { of: NonNullable<typeof apple.value> }) {
 }
 function Downloaded() {
   const e = engine.value, [tier, pick] = useState<Tier | null>(null), [sure, ask] = useState(false);
-  if (!e) return <Waiting label="Checking this device" />; if (e.state === 'cannot') return <Card title="Not on this browser">{`${e.why} Ask works here without one.`}</Card>; if (e.state === 'missing') return <Empty title="This couldn’t be checked" action={<Button onClick={() => { void look(); }}>Try again</Button>}>{e.why}</Empty>;
+  if (!e) return <Waiting label="Checking this device" />; if (e.state === 'cannot') return <Card title="Not on this browser">{`${e.why} Ask works here without one.`}</Card>; if (e.state === 'missing') return <Empty title="This couldn’t be checked" action={<Button onClick={() => { void look(true); }}>Try again</Button>}>{e.why}</Empty>;
   if (!('sizes' in e)) return null; const want = e.sizes.find((s) => s.tier === (tier ?? e.tier)) ?? e.sizes[0]!, on = e.state === 'on', here = e.sizes.filter((s) => s.here), get = (s: Size) => { pick(null); void fetchModel(s.tier); };
   return <Stack gap={4}><Text tone="mut">Ask finds things, answers from your records and makes plans without this. With a model on this device, it can also read what it finds and put the answer into a sentence. It runs here: nothing you type and nothing it reads leaves the device, and it says so when the answer isn’t there.</Text>
     {e.state === 'getting' ? <Card title={`Downloading ${e.size}`} actions={<Button onClick={stop}>Stop</Button>}><Stack gap={2}><Progress label={`${Math.floor(e.percent)}% done`} value={e.percent / 100} /><Text size={2}>You can go on using InFlite. If it stops, it picks up from where it was.</Text></Stack></Card>

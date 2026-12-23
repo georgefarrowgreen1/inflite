@@ -1,6 +1,6 @@
 // What tests use of the tools, which are plain JavaScript so that node runs them as they are.
 declare module '*/lint-design.mjs' { export function lint(files: Record<string, string>): string[] }
-declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
+declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintLoads(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
 declare module '*/docs.mjs' { export function docs(): Record<string, string>; export function brief(schema: unknown): string }
 declare module '*/browser.mjs' { export function launch(options?: import('playwright').LaunchOptions): Promise<import('playwright').Browser> }
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }

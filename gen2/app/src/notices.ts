@@ -7,7 +7,7 @@
 //   keepNotified()    in the iPhone app, which goes through the app: iOS changes the address now and then
 //   stayOn()          each time InFlite opens, and after signing in: what was on here stays on
 // Everything here throws CallFailed, whose message can be shown as it is.
-import { CallFailed, call, kept } from './data.ts';
+import { CallFailed, call, kept, load } from './data.ts';
 import { deviceName, en, un } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 
@@ -15,7 +15,7 @@ const no = (message: string) => new CallFailed('cannot', message);
 export type Notifying = 'on' | 'off' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot' | /** the iPhone app: only iPhone Settings can change it */ 'refused' | /** the iPhone app: InFlite can't send there yet */ 'soon';
 const worker = async () => { const r = await navigator.serviceWorker?.getRegistration(); return r?.active ? r : null; };
 export async function notifying(): Promise<Notifying> {
-  if (inApp()) { const h = await (await import('./native.ts')).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
+  if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!('Notification' in globalThis) || !('PushManager' in globalThis)) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
   if (Notification.permission === 'denied') return 'blocked'; return Notification.permission === 'granted' && await (await worker())?.pushManager.getSubscription() ? 'on' : 'off';
 }
@@ -35,9 +35,9 @@ export async function stopNotifying(): Promise<void> {
   const s = await (await worker())?.pushManager.getSubscription(); if (!s) return; await call('push.off', { body: { endpoint: s.endpoint } }); await s.unsubscribe();
 }
 /** In the iPhone app a web page can't be notified, so the app is: iOS asks, and gives an address and keys that go to InFlite as a browser's would. */
-const PLACE = 'notices', native = async <K extends 'notices.ask' | 'notices.off'>(what: K) => { const n = await import('./native.ts'); return n.plainly(n.ask(what, {})); };
+const PLACE = 'notices', native = async <K extends 'notices.ask' | 'notices.off'>(what: K) => { const n = await load(() => import('./native.ts')); return n.plainly(n.ask(what, {})); };
 async function notifyApp(): Promise<Notifying> {
-  if (!(await call('push.key')).apple) return 'soon'; const n = await import('./native.ts'); let at; try { at = await n.ask('notices.ask', {}); } catch (e) { if (e instanceof n.AppFailed && e.code === 'blocked') return 'refused'; return n.plainly(Promise.reject(e)); }
+  if (!(await call('push.key')).apple) return 'soon'; const n = await load(() => import('./native.ts')); let at; try { at = await n.ask('notices.ask', {}); } catch (e) { if (e instanceof n.AppFailed && e.code === 'blocked') return 'refused'; return n.plainly(Promise.reject(e)); }
   // (an iPhone that InFlite doesn't know of would say it's on and never hear anything)
   try { await call('push.on', { body: { endpoint: at.endpoint, keys: at.keys, device: deviceName() } }); } catch (e) { await n.ask('notices.off', {}).catch(() => {}); throw e; } await kept.set(PLACE, at.endpoint).catch(() => {}); return 'on';
 }

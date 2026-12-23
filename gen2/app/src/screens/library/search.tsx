@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { items, kept, me, online, useRoute } from '../../data.ts';
+import { items, kept, load, me, online, useRoute } from '../../data.ts';
 import { Me } from '../../parts/me.tsx';
 import { finder, grouped, recentWith, saidBy, snippetOf } from '../../parts/find.ts';
 import { ItemRow, isOpen } from '../../parts/item.tsx';
@@ -32,7 +32,7 @@ export default function Search({ query, pane }: ScreenProps) {
   // (the line that matches is read from what this device has, where it has it)
   useEffect(() => { let here = true; const ids = new Set(found.data?.results.map((x) => x.id)); void items.all((i) => ids.has(i.id)).then((all) => { if (here) setOwn(new Map(all.map((i) => [i.id, i]))); }); return () => { here = false; }; }, [found.data]);
   useEffect(() => { if (!on || !away) { setMine([]); return; } let here = true; void items.all((i) => !i.sealed && test(saidBy(i))).then((all) => { if (here) setMine(all.sort((a, b) => Number(test(b.title)) - Number(test(a.title)) || b.updated.localeCompare(a.updated)).slice(0, 50)); }); return () => { here = false; }; }, [s, on, away]);
-  const [chat, setChat] = useState<Chats | null>(null), [said, setSaid] = useState<SearchHit[]>([]); useEffect(() => { if (on && !chat) void import('../../chat.ts').then((c) => setChat(c), () => {}); }, [on]);
+  const [chat, setChat] = useState<Chats | null>(null), [said, setSaid] = useState<SearchHit[]>([]); useEffect(() => { if (on && !chat) void load.later(() => import('../../chat.ts')).then((c) => setChat(c), () => {}); }, [on]);
   useEffect(() => { if (!on || !chat) { setSaid([]); return; } let here = true; void chat.searchChats(s).then((x) => { if (here) setSaid(x); }); return () => { here = false; }; }, [s, on, chat, chat?.live.value]);
 
   const all: (Brief & { snippet?: string } | Item)[] = away ? mine : on ? found.data?.results ?? [] : [], groups = grouped(all), snippets = new Map(all.map((x) => [x.id, lineIn('data' in x ? x : own.get(x.id), s) || ('snippet' in x ? x.snippet : undefined)]));
