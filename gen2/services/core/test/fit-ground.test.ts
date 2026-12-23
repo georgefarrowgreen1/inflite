@@ -149,4 +149,4 @@ test('disconnecting a service and deleting what it gave does that, for rides too
 });
 
 /* ---- names others build on ---- */
-test('a planned route’s four steps have their names, and say they aren’t built', async () => { for (const f of [readRoute, bringRoute, laterRoute] as ((...x: never[]) => Promise<unknown>)[]) await assert.rejects(f()); assert.throws(() => checkRoute('{}')); });
+test('a planned route’s four steps have their names, and none of them takes nothing for a route', async () => { for (const f of [readRoute, bringRoute, laterRoute] as ((...x: never[]) => Promise<unknown>)[]) await assert.rejects(f()); assert.ok('say' in checkRoute('{}')); });

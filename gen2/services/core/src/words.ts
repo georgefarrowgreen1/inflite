@@ -23,8 +23,9 @@ const SPORT = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', row: 'Row'
 export const sizeOf = (n: number) => n < 1000 ? count(n, 'byte') : n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`;
 const dots = (...s: (string | false | undefined | null)[]) => s.filter(Boolean).join(' · ');
 type Units = Actor['units'];
-/** "62 km, 890 m climbing", in the units of whoever it's for. */
-export const wayOf = (d: Pick<ItemData['document'], 'distance' | 'climb'>, units?: Units) => [d.distance === undefined ? '' : distanceOf(d.distance, units), d.climb === undefined ? '' : `${heightOf(d.climb, units)} climbing`].filter(Boolean).join(', ');
+const PLANNED: Partial<Record<string, string>> = { quiet: 'mostly quiet lanes', gravel: 'gravel' };
+/** "62 km, 890 m climbing, mostly quiet lanes", in the units of whoever it's for. */
+export const wayOf = (d: Pick<ItemData['document'], 'distance' | 'climb' | 'by'>, units?: Units) => [d.distance === undefined ? '' : distanceOf(d.distance, units), d.climb === undefined ? '' : `${heightOf(d.climb, units)} climbing`, d.by && PLANNED[d.by]].filter(Boolean).join(', ');
 /** Which sort of thing it is, of a type that has several. */
 export const sortOf = (i: Item): { kind?: string } => 'kind' in i.data && i.data.kind ? { kind: i.data.kind } : {};
 function detailOf(i: Item, units?: Units): string {
