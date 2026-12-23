@@ -40,6 +40,10 @@ test('while it’s open it goes at its time, and what’s newer stays, with how 
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'First' }); await t.gone(); pass(10 * DAY); await t.h.say(c, { t: 'Second' }); await t.gone(); await until(async () => (await m.words(c)).length === 2, 'both'); await until(() => row(m, c).unread === 2, 'both to read'); const o = await open(m, c); assert.deepEqual(o.words(), ['First', 'Second']);
   m.online.value = false; pass(20 * DAY + HOUR); await until(() => o.words().length === 1, 'the first to go'); assert.deepEqual(o.words(), ['Second']); assert.equal(row(m, c).unread, 1); assert.equal(row(m, c).line, 'Second'); m.seen.value = false; m.seen.value = true; await until(async () => (await m.db.all('said')).length === 1, 'it to be cleared as it’s looked at again'); assert.equal((await m.db.get('chats', c))!.mine.unread, 1); o.leave();
 }));
+test('a chat that was all here, and then has more said in it than its line looks at, still counts all there is to read', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await until(() => row(m, c)?.fresh, 'an empty one'); for (let i = 1; i <= 30; i++) await t.h.send.say(c, { t: `Line ${i}` });
+  await until(async () => (await m.h.db.get('chats', c))?.mine.unread === 30, 'them all to come'); assert.equal(row(m, c).unread, 30);
+}));
 test('an answer to something that’s gone says so, and not what it said', () => run([MAYA, TOM], async (w, on, pass) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Lunch at the mill?' }); await t.gone(); await until(async () => (await m.words(c)).length === 1); const id = await m.said(c, 'Lunch at the mill?'); pass(20 * DAY); await m.h.say(c, { t: 'Yes, let’s', re: id }); await m.gone();
   const o = await open(m, c), quote = () => o.now.lines.find((l) => l.body?.t === 'Yes, let’s')?.body?.re?.t; assert.equal(quote(), 'Lunch at the mill?'); pass(11 * DAY); await until(() => quote() === GONE, 'the quote to go'); o.leave(); m.stop(); t.stop();

@@ -182,8 +182,8 @@ run('nothing’s written where it can’t go: a list that doesn’t match the gr
 
 run('a month on: what was said has gone, on a device that was shut and on a new one, and the chat’s still there to write in', async (w, on) => {
   const { m, t, id } = await two(w, on); await t.write('Morning! Are we still on for Saturday?'); await m.msg('Are we still on').waitFor(); const path = `/people/chat/${id}`, none = 'Nothing’s been said in the last 30 days';
-  // (its own clock goes on, and InFlite can't be reached to tell it)
-  await m.go('/people'); await m.clock.install({ time: Date.now() }); await m.clock.fastForward(31 * 864e5); await m.beside.getByText('Nothing in the last 30 days').or(m.pane.getByText('Nothing in the last 30 days')).first().waitFor(); assert.equal(await m.getByText('Are we still on').count(), 0); await m.go(path); await m.pane.getByText(none).waitFor(); assert.equal(await m.pane.locator('.i-talk-msg').count(), 0);
+  // (by its own clock: InFlite still has it)
+  await m.clock.setSystemTime(Date.now() + 31 * 864e5); await m.at('/people'); await m.beside.getByText('Nothing in the last 30 days').or(m.pane.getByText('Nothing in the last 30 days')).first().waitFor(); assert.equal(await m.getByText('Are we still on').count(), 0); await m.go(path); await m.pane.getByText(none).waitFor(); assert.equal(await m.pane.locator('.i-talk-msg').count(), 0);
   // (and on InFlite it was all a month ago)
   for (const s of ['UPDATE said SET "at" = "at" - ?1', 'UPDATE members SET joined = joined - ?1', 'UPDATE chats SET made = made - ?1, last = last - ?1']) await w.DB.prepare(s).bind(31 * 864e5).run();
   const n = await on('acc_maya'); await n.ready(); await n.go(path); await n.pane.getByText(none).waitFor(); await n.pane.getByText('Messages go 30 days after they’re sent.').waitFor(); assert.equal(await n.pane.getByText('Are we still on').count(), 0); await n.write('Another Saturday, then?'); await n.msg('Another Saturday').waitFor(); await n.pane.getByText(none).waitFor({ state: 'detached' });

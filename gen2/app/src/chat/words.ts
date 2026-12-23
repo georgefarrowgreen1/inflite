@@ -292,7 +292,7 @@ export function shown(d: ShownDeps): Shown {
         case 'said':
           if ('clear' in x) { whole = true; break; } if ('put' in x && isPast(x.put, now())) break;
           if ('put' in x) {
-            const s = x.put, e = t.get(s.chat); if (e) { if (!e.said.length || s.at >= e.said[0]!.at || e.said.length < TAIL && e.all) t.set(s.chat, { ...e, said: upsert(e.said, s).slice(-TAIL) }); else if (e.said.some((z) => z.id === s.id)) again.add(s.chat); } else again.add(s.chat); if (readTo.has(s.chat)) count.add(s.chat); if (whole) break;
+            const s = x.put, e = t.get(s.chat); if (e) { /* (what's all here isn't, once there's more of it than is looked at) */ if (e.all || !e.said.length || s.at >= e.said[0]!.at) { const is = upsert(e.said, s); t.set(s.chat, { ...e, said: is.slice(-TAIL), all: e.all && is.length <= TAIL }); } else if (e.said.some((z) => z.id === s.id)) again.add(s.chat); } else again.add(s.chat); if (readTo.has(s.chat)) count.add(s.chat); if (whole) break;
             for (const w of openIn(s.chat)) { const is = saidOf(w); if (is.some((z) => z.id === s.id) || (!is.length ? w.ready.peek() && s.at >= from(s.chat) : s.at > is[0]!.at) && !(w.short.peek() && s.at > is.at(-1)!.at)) saids.set(w, upsert(is, s)); else if (is.length && s.at < is[0]!.at && !w.more.peek()) w.more.value = true; }
           } else { const [chat, at] = x.drop, e = t.get(chat); if (e?.said.some((s) => s.at === at)) { t.set(chat, { ...e, said: e.said.filter((s) => s.at !== at) }); again.add(chat); } for (const w of openIn(chat)) if (saidOf(w).some((s) => s.at === at)) saids.set(w, saidOf(w).filter((s) => s.at !== at)); }
           break;
