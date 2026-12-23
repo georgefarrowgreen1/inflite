@@ -20,7 +20,7 @@ export async function town(o: Options = {}): Promise<Town> {
   const state = mkdtempSync(at(tmpdir(), 'town-')), started = await Promise.allSettled([stack({ entry: 'tests/e2e/chat-people-hands.ts', state, ...o }), launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })]), [s, b] = started;
   if (s.status === 'rejected' || b.status === 'rejected') { if (s.status === 'fulfilled') await s.value.stop(); if (b.status === 'fulfilled') await b.value.close(); rmSync(state, { recursive: true, force: true }); throw (started.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason; }
   const db = await s.value.db('chat'); for (const k of ['home', 'told']) await db.prepare("UPDATE facts SET v = 'here' WHERE k = ?1").bind(k).run();
-  return { s: s.value, b: b.value, db, state, async stop() { await b.value.close(); await s.value.stop(); rmSync(state, { recursive: true, force: true }); } };
+  return { s: s.value, b: b.value, db, state, async stop() { try { await b.value.close(); } finally { await s.value.stop(); rmSync(state, { recursive: true, force: true }); } } };
 }
 
 /** Waits for something to be so, and gives it. What it's waiting for is always the thing itself, never a time. */
