@@ -14,7 +14,7 @@ export interface Words {
   /** as in "Moving your diary here" */ name: string;
   /** over it before it's begun, and under that */ title: string; says: string[]; happens: string[]; /** whatever live adds comes after these */ stays?: string[]; go: string;
   /** over it while it's going, and on the way back, where "Moving your diary here" isn't what happens */ during?: string; undoing?: string;
-  /** over it once it's here, and at its foot */ here: string; kept: string[];
+  /** over it once it's here, and at its foot */ here: string; kept: string[]; /** over it instead, while something of it isn't */ apart?: string;
   /** in the sheet that asks about going back */ back: string[];
   /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true;
 }
@@ -26,7 +26,7 @@ const WORDS: Partial<Record<MoveId, Words>> = {
   files: { name: 'your files', title: 'Move your files here', says: ['What you keep in Files is still in the older InFlite. It’s copied here, and each file is checked against the original before you see it.', 'If there’s more of it than you have room for here, it all still comes. You can’t add more until you’ve cleared some.'], happens: ['Folders and earlier versions come too', NOTHING, 'You can go back'], stays: ['What’s in its Trash. Put anything you want back there first.'], go: 'Move my files',
     here: 'Your files live here now', kept: ['Files you add here aren’t in the older InFlite.'], back: ['What came across goes to the Bin, unless you’ve changed it here. The older InFlite still has it all.', AGAIN], checked: 'files', without: true },
   photo: { name: 'your photo', title: 'Keep one photo in both', says: ['A photo you change in either InFlite changes in the other.'], happens: ['If you have one in each, the newer one is kept', 'You can go back'], go: 'Keep one photo', during: 'Making your photo the same in both', undoing: 'Keeping your photos apart',
-    here: 'You have one photo in both', kept: ['A photo you change in either InFlite changes in the other.'], back: ['Each InFlite keeps the photo it has now. After that, changing one doesn’t change the other.', 'You can do this again later.'], uncounted: true },
+    here: 'You have one photo in both', apart: 'Your photo isn’t the same in both', kept: ['A photo you change in either InFlite changes in the other.'], back: ['Each InFlite keeps the photo it has now. After that, changing one doesn’t change the other.', 'You can do this again later.'], uncounted: true },
   weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
     here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
   // (how these stand is chatOf's, below: they come by themselves, and everyone's change over at once)
@@ -57,8 +57,10 @@ export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs 
 export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
 
 export function titleOf(m: Move): string {
-  if (m.id === 'chat') return chatTitle(m); const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? `Moving ${w.name} needs a look` : w.during ?? `Moving ${w.name} here`;
+  if (m.id === 'chat') return chatTitle(m); const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? apartOf(m) ?? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? w.during ? `${w.name.charAt(0).toUpperCase()}${w.name.slice(1)} needs a look` : `Moving ${w.name} needs a look` : w.during ?? `Moving ${w.name} here`;
 }
+/** It has moved, and isn't as that would have it: what's left says why. */
+const apartOf = (m: Move) => m.state === 'moved' && m.left.length ? wordsOf(m.id).apart : undefined;
 /** What several parts would each say, said once over them. */
 const overOf = (m: Move) => m.parts.find((p, i) => p.note && !p.needs && p.state === 'waiting' && m.parts.some((q, j) => j > i && q.state === 'waiting' && q.note === p.note))?.note;
 export const leadOf = (m: Move): string[] => { const over = overOf(m); return over ? [over] : held(m) || m.state === 'waiting' && m.parts.some((p) => p.note && p.state === 'waiting') ? [] : ['You can close this. It carries on by itself.']; };
@@ -85,14 +87,14 @@ export function stepsOf(m: Move): Step[] {
   });
 }
 /** Those that the older one says have gone, and what they can say to it. A person is never "it". */
-export const asksOf = (m: Move) => m.parts.flatMap((p) => { if (p.needs !== 'answer') return []; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
+export const asksOf = (m: Move) => m.parts.flatMap((p) => { if (p.needs !== 'answer') return []; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too`, /** under them: what becomes of what's removed. Before it's here it's only looked for again, and what goes then goes as anything there does */ lost: p.state === 'moved' ? `If you remove ${it}, ${it === 'it' ? 'it’s' : 'they’re'} in the Bin for 30 days.` : `If you remove ${it}, you can undo that in Changes.` }]; });
 
 /* ---- once it's here ---- */
 export function standsOf(m: Move, now: number, zone: string): { /** the day it moved, when that was one day for them all */ when?: string; rows: { id: string; title: string; detail: string }[] } {
   const w = wordsOf(m.id), days = m.parts.map((p) => p.at && dateOf(p.at, now, zone)), one = days[0] && days.every((d) => d === days[0]) ? days[0] : undefined, links = calendarsOf(m);
-  return { when: one && `${w.uncounted ? 'Since' : 'Moved'} ${one}.`, rows: m.parts.flatMap((p, i) => {
+  return { when: one && !apartOf(m) ? `${w.uncounted ? 'Since' : 'Moved'} ${one}.` : undefined, rows: m.parts.flatMap((p, i) => {
     if (p.state === 'offered') return [{ id: p.id, title: p.name, detail: 'Still kept in the older InFlite.' }];
-    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} came late, and ${p.late === 1 ? 'was' : 'were'} added.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
+    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} ${p.late === 1 ? 'change came late, and is' : 'changes came late, and are'} here too.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
     const said = [counted && (p.there || p.here ? `${n(p.there!)} there, ${n(p.here!)} here.` : 'There weren’t any.'), counted && !one && days[i] && `Moved ${days[i]}.`, counted && w.checked === p.id && !!p.here && 'Every one was checked.', late, note].filter(Boolean).join(' '); return said ? [{ id: p.id, title: p.name, detail: said }] : [];
   }) };
 }

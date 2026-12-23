@@ -179,9 +179,9 @@ export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back
     let count = 0;
     for (let turn = 0; ;) {
       const { results } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND missing IS NOT NULL ORDER BY ref LIMIT 200').bind(me, source).all<Came>(); if (!results.length) return { count };
-      // (one they've changed since it was held is theirs, and stays)
-      const rows = await findAll(db, results.map((k) => k.item)), writes = results.flatMap((k): Write[] => { const was = rows.get(k.item); if (!was || was.owner !== me || was.deleted !== null || was.version !== k.version) return []; const r: Row = { ...was, version: was.version + 1, updated: now, deleted: now, gone: now }, entry = explain(c, 'removed', was, r, sayRemoved(toItem(was, c.actor)), { by: 'connector', who: nameOf(source) }); r.because = null; return [{ was, now: r, entry }]; });
-      try { await commit(db, writes, [...unmade(db, writes), db.prepare('UPDATE came SET missing = NULL WHERE account = ?1 AND source = ?2 AND ref IN (SELECT value FROM json_each(?3))').bind(me, source, JSON.stringify(results.map((k) => k.ref)))]); } catch (e) { if (!(e instanceof Stale) || turn++ >= 4) throw e; continue; }
+      // (one they've changed since it was held is theirs, and stays. The rest are removed because this person said so, so they're in the Bin; `came.gone` keeps going back from telling the older one)
+      const rows = await findAll(db, results.map((k) => k.item)), writes = results.flatMap((k): Write[] => { const was = rows.get(k.item); if (!was || was.owner !== me || was.deleted !== null || was.version !== k.version) return []; const r: Row = { ...was, version: was.version + 1, updated: now, deleted: now, gone: null }, entry = explain(c, 'removed', was, r, sayRemoved(toItem(was, c.actor)), { by: 'connector', who: nameOf(source) }); r.because = null; return [{ was, now: r, entry }]; });
+      try { await commit(db, writes, [...unmade(db, writes), db.prepare('UPDATE came SET missing = NULL, gone = max(gone, item IN (SELECT value FROM json_each(?4))) WHERE account = ?1 AND source = ?2 AND ref IN (SELECT value FROM json_each(?3))').bind(me, source, JSON.stringify(results.map((k) => k.ref)), JSON.stringify(writes.map((w) => w.now.id)))]); } catch (e) { if (!(e instanceof Stale) || turn++ >= 4) throw e; continue; }
       for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); count += writes.length;
     }
   },
