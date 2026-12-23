@@ -81,6 +81,15 @@ const throughTo = (g: Gen1) => async (r: Asked): Promise<Said> => {
   return ask(`http://127.0.0.1:${port}${u.pathname}${u.search}`, { method: r.method, headers: Object.fromEntries(h), body: r.method === 'GET' || r.method === 'HEAD' ? undefined : await r.arrayBuffer(), redirect: 'manual' });
 };
 
+const held = new Set<unknown>(), real = new WeakMap<object, D1PreparedStatement>();
+/** A database reached from here, with each statement kept until its answer's come. Miniflare lets go of one there as soon as nothing here holds it,
+ *  and it's only held while it's being sent: on a busy computer it could be gone before it was read ("false == true", in `hydrate`). */
+export function holding(db: D1Database): D1Database {
+  const until = async <T>(what: unknown, go: () => Promise<T>): Promise<T> => { const mine = [what]; held.add(mine); try { return await go(); } finally { held.delete(mine); } };
+  const each = (x: D1PreparedStatement): D1PreparedStatement => { const it = { bind: (...v: unknown[]) => each(x.bind(...v)), run: () => until(x, () => x.run()), all: () => until(x, () => x.all()), first: (c?: string) => until(x, () => c === undefined ? x.first() : x.first(c)), raw: (o?: never) => until(x, () => x.raw(o)) } as unknown as D1PreparedStatement; real.set(it, x); return it; };
+  return { prepare: (q: string) => each(db.prepare(q)), batch: (all: D1PreparedStatement[]) => { const xs = all.map((x) => real.get(x)!); return until(xs, () => db.batch(xs)); } } as unknown as D1Database;
+}
+
 /** The migrations a database hasn't had, in order, each once: as `wrangler d1 migrations apply` does it. */
 export async function migrate(db: D1Database, folder: string): Promise<void> {
   await db.prepare('CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)').run(); const had = new Set((await db.prepare('SELECT name FROM d1_migrations').all<{ name: string }>()).results.map((x) => x.name));
@@ -125,7 +134,7 @@ export async function stack(o: Options = {}): Promise<Stack> {
     }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } }],
   }));
   const stop = async () => { await mf.dispose(); tidy(); };
-  const db = async (s: ServiceName) => await mf.getD1Database('DB', s) as unknown as D1Database, around = async () => await mf.getWorker('outside') as unknown as { fetch(u: string, i: { method: string; body: string }): Promise<Response>; sent(): Promise<Sent[]> };
+  const db = async (s: ServiceName) => holding(await mf.getD1Database('DB', s) as unknown as D1Database), around = async () => await mf.getWorker('outside') as unknown as { fetch(u: string, i: { method: string; body: string }): Promise<Response>; sent(): Promise<Sent[]> };
   try { await mf.ready; for (const s of which) if (config[s].d1_databases?.length) await migrate(await db(s), join(root, 'services', s, 'migrations')); } catch (e) { await stop(); throw e; }
   return {
     url, mf, db, stop, status, away: (on) => { away = on; }, sent: async () => (await around()).sent(),
