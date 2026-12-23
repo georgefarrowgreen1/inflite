@@ -6,10 +6,10 @@ const run = (w: World, sql: string, ...v: unknown[]) => w.env.DB.prepare(sql).bi
 const no = async (p: Promise<Reply>) => { const r = await p; assert.ok(!r.ok, 'it was allowed'); return r.error; }, ZARA = 'news@zara.example', MAYA = 'maya@lane.example';
 const start = async () => { const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.t.ok(w.tom, 'mail.claim', { body: { name: 'tom' } }); return w; };
 const decide = async (w: World, body: BodyOf<'mail.sender'>, a = w.ada) => (await w.t.ok(a, 'mail.sender', { body })).before, known = async (w: World, decided = false, a = w.ada) => (await w.t.ok(a, 'mail.known', { query: decided ? { decided: '1' } : {} })).people;
-/** One comes, to Ada's InFlite address, as it's kept from this version on: which address, and whether it's proved. */
+/** One comes, to Ada's InFlite address, as it's kept from this version on: which address, and whether it's proved. Where it belongs is still to be said. */
 async function comes(w: World, Subject: string, o: { from?: string; list?: boolean; proved?: boolean; came?: string | null; at?: number; reply?: string; read?: boolean } = {}) {
   await w.deliver(eml({ From: o.from ?? `Zara <${ZARA}>`, Subject, ...(o.list === false ? {} : { 'List-Id': '<news.zara.example>' }), ...(o.reply ? { 'In-Reply-To': `<${o.reply}>` } : {}) }), 'ada@me.inflite.ai'); const m = (await rows(w, "SELECT id, thread FROM messages WHERE subject = ?1 AND state = 'received' ORDER BY at DESC", Subject))[0] as { id: string; thread: string };
-  await run(w, 'UPDATE messages SET came = ?2, proved = ?3, at = coalesce(?4, at), unread = ?5 WHERE id = ?1', m.id, o.came === undefined ? 'ada@me.inflite.ai' : o.came, o.proved === undefined ? null : Number(o.proved), o.at ?? null, Number(!o.read)); return m;
+  await run(w, 'UPDATE messages SET came = ?2, proved = ?3, at = coalesce(?4, at), unread = ?5, news = NULL WHERE id = ?1', m.id, o.came === undefined ? 'ada@me.inflite.ai' : o.came, o.proved === undefined ? null : Number(o.proved), o.at ?? null, Number(!o.read)); return m;
 }
 const news = async (w: World) => Object.fromEntries((await rows(w, "SELECT subject, news FROM messages WHERE state = 'received'")).map((r) => [r.subject, r.news]));
 

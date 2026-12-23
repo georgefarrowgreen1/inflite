@@ -51,7 +51,7 @@ test('a mailbox is kept in step only if it can be; turned off, what it hadn’t 
 });
 test('choosing where an address’s mail goes moves what’s already come to it, but not from someone they’ve decided about', async () => {
   const w = await start(); await make(w, 'shop'); for (const [i, From] of ['Maya <maya@lane.example>', 'Zara <news@zara.example>'].entries()) await w.deliver(eml({ From, Subject: `${i}`, ...(i ? { 'List-Id': '<news.zara.example>' } : {}) }), 'ada@me.inflite.ai');
-  await run(w, "UPDATE messages SET came = 'shop@marsh.example' WHERE subject = '1'"); const news = async () => (await rows(w, 'SELECT news, bulk FROM messages ORDER BY subject')).map((r) => r.news ?? `(${r.bulk})`); assert.deepEqual(await news(), ['(0)', '(1)']);
+  await run(w, "UPDATE messages SET news = NULL, came = CASE WHEN subject = '1' THEN 'shop@marsh.example' END"); const news = async () => (await rows(w, 'SELECT news, bulk FROM messages ORDER BY subject')).map((r) => r.news ?? `(${r.bulk})`); assert.deepEqual(await news(), ['(0)', '(1)']);
   await set(w, { address: 'shop@marsh.example', sort: 'people' }); assert.deepEqual(await news(), ['(0)', 0]); await set(w, { address: 'ada@me.inflite.ai', sort: 'updates' }); assert.deepEqual(await news(), [1, 0], 'one from before that was kept came to the InFlite address'); await set(w, { address: 'ada@me.inflite.ai', sort: null }); await set(w, { address: 'shop@marsh.example', sort: null }); assert.deepEqual(await news(), ['(0)', 1], 'as it comes');
   await w.t.ok(w.ada, 'mail.sender', { body: { address: 'news@zara.example', sort: 'updates' } }); await set(w, { address: 'shop@marsh.example', sort: 'people' }); assert.deepEqual(await news(), ['(0)', 1]);
 });

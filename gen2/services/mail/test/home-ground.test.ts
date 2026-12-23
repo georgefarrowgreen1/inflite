@@ -38,17 +38,13 @@ test('a flag is kept with its conversation, says what it was, and stays through 
   assert.deepEqual((await set({ flag: true })).before, { unread: true, box: 'inbox', later: null, flag: false, chase: null }); const was = await at(); assert.equal(typeof was, 'number'); assert.equal((await set({ flag: true })).before.flag, true); assert.equal(await at(), was, 'flagged twice, it’s when it was first'); await set({ box: 'archive', unread: false }); assert.equal(await at(), was); assert.deepEqual([(await w.t.ok(w.ada, 'mail.list', { query: { box: 'archive' } })).threads[0]!.flag, (await w.t.ok(w.ada, 'mail.thread', { params: { id } })).thread.flag, (await set({ flag: true })).thread.flag], [true, true, true], 'and wherever it’s shown, it says so'); assert.equal((await set({ flag: false })).thread.flag, undefined); assert.equal(await at(), null);
   assert.equal(await code(w.t.call(w.tom, 'mail.change', { params: { id }, body: { flag: true } })), 'not_found');
 });
-test('waiting for an answer isn’t built yet, and says so without doing the rest', async () => {
-  const w = await start(); await w.deliver(eml(), 'ada@me.inflite.ai'); const { id } = await first(w), set = (body: BodyOf<'mail.change'>) => w.t.call(w.ada, 'mail.change', { params: { id }, body }); assert.equal(await code(set({ chase: new Date(Date.now() + DAY).toISOString(), box: 'archive' })), 'cannot'); assert.equal((await first(w)).id, id, 'still in the inbox'); assert.equal(await code(set({ chase: new Date(Date.now() - DAY).toISOString() })), 'bad_request');
-});
 test('opening one always says who it’s from, or that there’s nobody to say', async () => { const w = await start(); await w.deliver(eml(), 'ada@me.inflite.ai'); await w.deliver(eml({ From: null, Subject: 'Nobody' }), 'ada@me.inflite.ai', ''); const about = async (subject: string) => (await w.t.ok(w.ada, 'mail.thread', { params: { id: (await rows(w, 'SELECT thread FROM messages WHERE subject = ?1', subject))[0]!.thread as string } })).about; assert.equal((await about('Hello'))!.address, 'maya@lane.example'); assert.equal(await about('Nobody'), null); });
 
 /* ---- what's still to come ---- */
-const YET = { 'mail.unsubscribe': { params: { id: 'x' }, body: { message: 'msg_1234' } }, 'mail.original': { params: { id: 'x' } } } as const;
-test('what isn’t built says it can’t yet, in words, and what’s between services isn’t for a person', async () => {
-  const w = await start(); for (const [n, a] of Object.entries(YET)) { const r = await w.t.call(w.ada, n as 'mail.known', a as never); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), `${n} ${JSON.stringify(r)}`); }
-  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } }, 'mail.stopping': { params: { id: 'x' } }, 'mail.stopped': { params: { id: 'x' }, body: { ok: true } } } as const;
-  for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.stopping', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.stopping', a as never)), 'cannot', n); }
+test('what’s between services isn’t for a person', async () => {
+  const w = await start();
+  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } } } as const;
+  for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.crossed', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.crossed', a as never)), 'cannot', n); }
   assert.notEqual(await code(w.t.call(w.ada, 'mail.crossing')), 'ok'); assert.equal(await code(w.t.call({ ...w.ada, role: 'owner' }, 'mail.crossing')), 'cannot');
 });
 test('what’s to come in something that works already is refused, not dropped, and nothing’s done', async () => {

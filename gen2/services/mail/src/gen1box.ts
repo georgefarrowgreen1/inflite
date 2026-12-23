@@ -152,13 +152,13 @@ export async function movable(env: Env, a: Actor, id: string) {
   if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in your first InFlite Mail.');
 }
 export interface Quote { header: string; html: string; text: string; forward: boolean }
-export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; files: { row: FileRow; bytes: Uint8Array }[] }
+export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; /** when to say nobody has answered, which it keeps itself */ chase: number | null; files: { row: FileRow; bytes: Uint8Array }[] }
 export type Sent = { ok: true } | { ok: false; say: string };
 /** Sends through Gen 1, which keeps its own copy. The key makes it once, however often it's asked. */
 export async function send(env: Env, who1: { id: string; cookie: string }, o: Out): Promise<Sent> {
   const p = (w: Who) => ({ name: w.name, email: w.address }), NOT = 'InFlite couldn’t confirm it was sent. Look in Sent before you send it again.'; let r: Response;
   try {
-    r = await call(env, who1.cookie, '/api/send', { method: 'POST', body: { key: o.key, draftId: o.key, accountOwner: who1.id, from: o.from, to: o.to.map(p), cc: o.cc.map(p), bcc: o.bcc.map(p), subject: o.subject, text: o.text, ...(o.html ? { html: o.html } : {}), ...(o.reply ? { inReplyTo: o.reply, references: o.refs.join(' ') } : {}), ...(o.quote ? { quote: o.quote } : {}),
+    r = await call(env, who1.cookie, '/api/send', { method: 'POST', body: { key: o.key, draftId: o.key, accountOwner: who1.id, from: o.from, to: o.to.map(p), cc: o.cc.map(p), bcc: o.bcc.map(p), subject: o.subject, text: o.text, ...(o.html ? { html: o.html } : {}), ...(o.reply ? { inReplyTo: o.reply, references: o.refs.join(' ') } : {}), ...(o.quote ? { quote: o.quote } : {}), ...(o.chase ? { followUpAt: o.chase } : {}),
       attachments: o.files.map(({ row, bytes }) => { const s = b64u(bytes).replaceAll('-', '+').replaceAll('_', '/'); return { filename: row.name, type: row.mime, size: row.size, content: s + '='.repeat((4 - s.length % 4) % 4) }; }) } }, 45_000);
   } catch { return { ok: false, say: NOT }; }
   const b = await r.json<{ ok?: boolean; error?: string }>().catch(() => null); if (r.ok && b?.ok) return { ok: true };

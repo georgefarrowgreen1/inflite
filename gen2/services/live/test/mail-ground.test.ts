@@ -2,7 +2,7 @@
 // generation's apps read no more and then read again, a mailbox's move from here, and jobs nobody can do yet.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { Refused, SignedOut, TryLater, connector, fields, type AnswerOf, type Mark } from '@inflite/contract';
-import { movers, type Hands, type MoveRow } from '../src/moving.ts'; import { inside, type Job } from '../src/types.ts'; import { world, type Answers } from './stand.ts';
+import { movers, type Hands, type MoveRow } from '../src/moving.ts'; import { inside } from '../src/types.ts'; import { world, type Answers } from './stand.ts';
 const HOUR = 36e5, DAY = 24 * HOUR, quiet = async <T>(f: () => Promise<T>) => { const was = console.error; console.error = () => {}; try { return await f(); } finally { console.error = was; } };
 type World = Awaited<ReturnType<typeof world>>; type Told = { done: { uid: string; n: number; now?: string }[]; failed?: string };
 const rows = async (w: World, sql: string) => (await w.env.DB.prepare(sql).all<Record<string, unknown>>()).results;
@@ -89,7 +89,7 @@ test('what they press reaches mail once, wherever it had got to', async () => {
   for (const step of ['again', 'spare']) assert.deepEqual(await one(row('moved', step)), [step, undefined]); for (const step of ['rule', 'quiet', 'telling', 'after']) assert.deepEqual(await one(row('moved', step, { step: 'switch' })), ['look', forgot], 'never switched twice');
 });
 test('a job nobody can do yet is kept to be tried, and never quietly let go of', async () => {
-  const w = await world(); await quiet(async () => { for (const j of [{ do: 'stop', account: 'acc_ada', id: 'stp_1' }, { do: 'cross', account: 'acc_ada', way: 'on', at: '2026-12-21T09:00:00.000Z' }] satisfies Job[]) { await w.env.JOBS.send(j); await w.pass(1000); assert.equal(w.queue.length, 1, j.do); w.queue.length = 0; } });
+  const w = await world(); await quiet(async () => { await w.env.JOBS.send({ do: 'cross', account: 'acc_ada', way: 'on', at: '2026-12-21T09:00:00.000Z' }); await w.pass(1000); assert.equal(w.queue.length, 1); });
 });
 test('what the first generation gave is only ever kept: nothing that follows a move asks for it to be emptied', () => {
   for (const f of ['cross.ts', 'moves/mail.ts', 'mail-out.ts']) assert.doesNotMatch(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ''), /keep:\s*(false|0)/, f);

@@ -1125,7 +1125,7 @@ What was found in it isn’t right: take it out, and stop looking for that from 
 Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
-- Sent in the body: `{ id?: string, from?: string, to: string[], cc?: string[], bcc?: string[], subject: string, text: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `Compose`
 - Answer: `{ id: string, leaves: string }`
 
 ### POST /v2/mail/messages/{id}/unsend
@@ -1142,7 +1142,7 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean }`
 - Answer: `{ id: string, saved: string }`
 
 ### DELETE /v2/mail/drafts/{id}

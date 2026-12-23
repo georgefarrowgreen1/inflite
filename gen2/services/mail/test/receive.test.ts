@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eml, world, type World } from './fakes.ts';
+import { eml, proved, world, type World } from './fakes.ts';
 import { DAY, MIN } from '../src/env.ts';
-import { waiting } from '../src/receive.ts';
+import { indexed, waiting } from '../src/receive.ts';
 
 const start = async (w = world()) => { await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.t.ok(w.tom, 'mail.claim', { body: { name: 'tom.reed' } }); return w; };
 const inbox = (w: World, a = w.ada, query: object = {}) => w.t.ok(a, 'mail.list', { query });
@@ -86,4 +86,12 @@ test('nothing in the log says whose mail it was or what it said', async () => {
   const w = await start(), lines: string[] = [], was = console.error; console.error = (...a: unknown[]) => { lines.push(a.join(' ')); };
   try { w.mood.queue = false; await w.deliver(eml({ Subject: 'Secret plan' }), 'ada@me.inflite.ai', 'maya@lane.example'); w.bucket.broken = true; await w.deliver(eml({ Subject: 'Secret plan' }), 'ada@me.inflite.ai', 'maya@lane.example').catch(() => {}); } finally { console.error = was; }
   assert.ok(lines.length); assert.ok(!/ada|maya|secret|plan/i.test(lines.join('\n')), lines.join('\n'));
+});
+test('how a message says to stop is found as it comes, and not in Spam, where nothing’s offered', async () => {
+  const w = await start(), h = { 'List-Unsubscribe': '<https://news.example/stop?u=1>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click', From: 'News <news@news.example>' }, at = async (Subject: string) => (await w.env.DB.prepare('SELECT stop, proved FROM messages WHERE subject = ?1').bind(Subject).first<{ stop: string | null; proved: number }>())!;
+  await w.deliver(eml({ ...h, Subject: 'Proved', 'Authentication-Results': proved('news.example') }), 'ada@me.inflite.ai'); await w.deliver(eml({ ...h, Subject: 'Not' }), 'ada@me.inflite.ai'); await w.deliver(eml({ Subject: 'None' }), 'ada@me.inflite.ai'); await w.env.DB.prepare("INSERT INTO unwanted VALUES ('acc_ada', 'news@news.example', 1)").run(); await w.deliver(eml({ ...h, Subject: 'Spam' }), 'ada@me.inflite.ai');
+  const way = async (s: string) => { const m = await at(s); return [m.proved, m.stop && (JSON.parse(m.stop) as { way: string }).way]; }; assert.deepEqual([await way('Proved'), await way('Not'), await way('None'), await way('Spam')], [[1, 'press'], [0, 'page'], [0, ''], [0, null]]);
+});
+test('a great many read in the same moment never share a place among the words', () => {
+  const m = { account: 'acc_ada', id: 'x', thread: 'x', people: [], files: [], subject: '', text: '' }, seen = new Set<unknown>(), db = { prepare: (s: string) => ({ bind: (...v: unknown[]) => { if (s.startsWith('UPDATE messages SET word')) seen.add(v[2]); return {}; } }) } as unknown as D1Database; for (let i = 0; i < 5000; i++) indexed(db, m); assert.equal(seen.size, 5000);
 });
