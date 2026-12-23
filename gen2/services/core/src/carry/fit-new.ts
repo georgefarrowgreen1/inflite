@@ -17,7 +17,7 @@ import type { C } from './fit-there.ts';
 
 /** They had an account there and aren't signed in to it just now, for all that can be told: something here came from it, or was going to. (What this itself had written down, before it was stopped, is no sign of one: its crossing has nobody's `id`)
  *  `made`: theirs was only made for them. All they write here is kept there too, and may have moved here since, so then only what's Fitness's is a sign that they've used Fitness there */
-const trace = async (db: D1Database, me: string, made: boolean) => {
+export const trace = async (db: D1Database, me: string, made: boolean) => {
   const [of, area] = made ? [`= '${FITNESS}'`, "area NOT IN ('diary', 'files', 'photo', 'weather') AND "] : ["LIKE 'gen1-%'", ''];
   return !!await db.prepare(`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM items WHERE owner = ?1 AND source ${of}) OR EXISTS (SELECT 1 FROM came WHERE account = ?1 AND source ${of}) OR EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND ${area}(area <> ?2 OR json_extract(kept, '$.id') IS NOT NULL)) OR EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND ${area}(area <> ?2 OR NOT EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND area = ?2)))`).bind(me, AREA).first('x');
 };

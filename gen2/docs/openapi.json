@@ -37959,6 +37959,54 @@
     ]
    }
   },
+  "/v2/astra/open": {
+   "post": {
+    "operationId": "astra.open",
+    "summary": "Astra’s own door has been opened: someone with nothing in the older one has it here from now on, once InFlite’s owner has said so",
+    "tags": [
+     "astra"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "home": {
+           "type": "string",
+           "enum": [
+            "older",
+            "moving",
+            "here"
+           ]
+          }
+         },
+         "required": [
+          "home"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
   "/v2/money": {
    "get": {
     "operationId": "money.get",

@@ -34,13 +34,13 @@ const keptOf = (x: Crossing) => JSON.parse(x.kept) as Kept;
 /** It's there, and the older InFlite itself can't read it (or, for a road, hasn't anywhere to keep one). An outage is never taken for this: that's said for all of it, and nothing's settled by it. */
 class Unread extends Error {}
 /** (whose it must be goes with every question: signed in as anybody else, it answers nothing) */
-async function ask<T>(c: C, path: string, body?: object, wait = 20e3): Promise<T | null> {
+export async function ask<T>(c: C, path: string, body?: object, wait = 20e3): Promise<T | null> {
   const r = await gen1Fetch(c.env, c.actor, 'fitness', `/api/fitness/${path}`, { headers: { 'x-inflite-route-owner': c.actor.gen1!.id }, ...body ? { method: 'POST', body: JSON.stringify(body) } : {} }, wait), said = await r.json().catch(() => null) as (T & { error?: string }) | null;
   if (r.status === 401) throw new Refused('source_signed_out'); if (r.status === 429) throw new Refused('slow_down', undefined, { retry: 60 }); if (r.status === 409) throw new Refused('changed_elsewhere');
   if (r.ok && said && typeof said === 'object') return said; if ((r.status === 403 || r.status === 404) && said?.error) return null;
   if (r.status >= 500 && said?.error) throw new Unread(said.error); throw new Refused('source_down');
 }
-const numbered = (r: { revision: number } | null) => { if (!r || !Number.isSafeInteger(r.revision) || r.revision < 0) throw new Refused('source_down'); return r.revision; };
+export const numbered = (r: { revision: number } | null) => { if (!r || !Number.isSafeInteger(r.revision) || r.revision < 0) throw new Refused('source_down'); return r.revision; };
 
 /* ---- keeping it beside ---- */
 type Row = Partial<Omit<Carried, 'account' | 'area' | 'ref' | 'part'>> & Pick<Carried, 'kind' | 'state'>;
@@ -184,6 +184,10 @@ async function across(c: C): Promise<Answer> {
   } catch (e) { if (e instanceof Refused && ['source_down', 'source_signed_out', 'slow_down', 'changed_elsewhere', 'busy'].includes(e.code)) throw await refused(db, x, AREA, e); throw e; }
 }
 
+/** Their account there went before it was all here: puts what had come in its place, and that's all there'll be. False: it couldn't just now. */
+export async function settled(c: C): Promise<boolean> {
+  const db = c.env.DB, me = c.actor.account; return await alone(c.env, me, AREA, +c.now, async () => { const x = await crossingOf(db, me, AREA); return x?.state === 'on' || !!x && x.state !== 'back' && !!await put(c, x, await rowsOf(c), true); }) ?? false;
+}
 /** Back to how it was. The garage there is made the same as this one first, as far as it lets us; everything else there never changed. */
 async function back(c: C): Promise<Answer> {
   const db = c.env.DB, me = c.actor.account, x = await crossingOf(db, me, AREA); if (!x || x.state === 'back') return answer(x, new Map(), null);

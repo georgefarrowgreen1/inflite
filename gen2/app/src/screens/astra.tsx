@@ -1,6 +1,6 @@
 // Astra's door. Its screens are in ./astra/. While someone's Astra is still in the older InFlite they ride in that one, in its
 // frame, until it can move here: then that's offered first, whichever of the new addresses they came by.
-import { useEffect } from 'preact/hooks'; import { signal } from '@preact/signals';
+import { useEffect, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
 import { Button, Checklist, Door, Line, Stack, Text, Title } from '@inflite/ui';
 import { call, confirmThen, load, me, online, refresh, useRoute } from '../data.ts'; import type { ScreenProps } from '../router.ts';
 import { Me } from '../parts/me.tsx'; import { actOf, firstOf, needsYou, safeSaid, stepsOf, type Move } from '../parts/moved.ts';
@@ -15,9 +15,23 @@ const later = signal<string | null>(null), notNow = () => { later.value = me.pee
 /** Where they were going before it had moved. Only ever one of Astra's own. */
 const onward = (to: string | undefined) => { if (!to || !/^\/astra\/[^/\\]/.test(to)) return null; const u = new URL(to, location.origin); return u.pathname.startsWith('/astra/') ? u.pathname + u.search : null; };
 
+/** Whoever has nothing in the older one has it here from the first time they open it, and only this door says that they have. InFlite answers for everyone else that it's still there, as it does for all until its owner opens Astra. */
+const asked = new Map<string, number>(), FRESH = 60e3, WAIT = 6e3;
+/** True while that's being found out: never for long, and never with no connection, when the older one's as good as it was. */
+function useOpening(old: boolean): boolean {
+  const who = me.value?.account ?? '', [, seen] = useState(0), ask = old && online.value && !(Date.now() - (asked.get(who) ?? 0) < FRESH);
+  useEffect(() => {
+    if (!ask) return; let on = true; const over = () => { asked.set(who, Date.now()); if (on) seen((n) => n + 1); }, late = setTimeout(over, WAIT);
+    // (an answer that comes late still counts: the page changes to the new one, once nothing's being ridden in the older)
+    void call('astra.open').then(async ({ home }) => { if (home === 'here') await refresh((n) => n === 'astra.home' || n === 'fitness.get' || n === 'moves.list'); }).catch(() => {}).finally(() => { clearTimeout(late); over(); });
+    return () => { on = false; clearTimeout(late); };
+  }, [ask, who]);
+  return ask;
+}
+
 export default function Astra(p: ScreenProps) {
   const { is } = p.params, home = useHome('astra.home'), here = home.is === 'here', old = home.is === 'older', room = useRoom(here ? is ? ROOMS[is]! : FRONT : null);
-  const moves = useRoute('moves.list', old ? {} : null, { fresh: 60e3 }), of = moves.data?.moves.find((m) => m.id === 'astra'), move = of && of.state !== 'returning' && !(later.value === me.value?.account && of.state !== 'moved') ? of : null, wait = old && moves.waiting, older = useRoom(old && !wait && !move ? OLDER : null);
+  const moves = useRoute('moves.list', old ? {} : null, { fresh: 60e3 }), of = moves.data?.moves.find((m) => m.id === 'astra'), move = of && of.state !== 'returning' && !(later.value === me.value?.account && of.state !== 'moved') ? of : null, wait = useOpening(old) || old && moves.waiting, older = useRoom(old && !wait && !move ? OLDER : null);
   // (the move's own answer is what says it's here now, a moment before the rest of Astra's does)
   const moved = of?.state === 'moved'; useEffect(() => { if (moved) void refresh((n) => n === 'astra.home'); }, [moved]);
   if (!home.is) return <Opening pane={p.pane}>{home.error && <Failed error={home.error} what="Astra" onRetry={home.again} />}</Opening>;

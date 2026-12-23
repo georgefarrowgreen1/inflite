@@ -3,6 +3,7 @@ import type { Env } from './env.ts';
 import { outside } from './apply.ts';
 import { astraViews } from './astra/index.ts';
 import { binViews } from './bin.ts';
+import { astraNewViews } from './carry/astra-new.ts';
 import { carryViews } from './carry/run.ts';
 import { fitnessViews } from './fitness/index.ts';
 import { healthViews } from './health.ts';
@@ -46,4 +47,4 @@ import { weatherNoticeViews } from './weather/notices.ts';
 export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...journal, ...rules, ...outside, ...leave, ...dayViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
   ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
   ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews, ...tieViews,
-  ...astraViews, ...alongViews, ...leftViews, ...olderViews };
+  ...astraViews, ...astraNewViews, ...alongViews, ...leftViews, ...olderViews };

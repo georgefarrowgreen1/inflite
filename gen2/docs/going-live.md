@@ -152,13 +152,13 @@ Four releases, each quiet before the next. **None of them is sent without the ow
 1. **The new Fitness**, moved and settled. Astra waits for it, person by person.
 2. **Astra’s rooms, in a release of their own**, with nothing using them yet. They change how `live` keeps its objects, so from then on no older version can be put back: it’s forward, with a fix. Practise that release on staging first.
 3. **Astra itself.** `MOVES` in `services/live/wrangler.jsonc` doesn’t name it, so everyone still has the older pages.
-4. **`MOVES` gains `astra:owner`**, a release of `live` with nothing else in it. The owner moves theirs, rides it on a real trainer, goes back, and moves again. Then, on their yes, `astra:ask`, which offers it to everyone, or `astra:all`, which moves them by itself.
+4. **`MOVES` gains `astra:owner`**, a release of `live` with nothing else in it. The owner moves theirs, rides it on a real trainer, goes back, and moves again. Then, on their yes, `astra:ask`, which offers it to everyone, or `astra:all`, which moves them by itself. Each word also opens Astra, the first time they go to it, for whoever it names and who has nothing in the older one: `astra:owner` for the owner alone, `astra:ask` and `astra:all` for everyone new, and without `astra` for nobody.
 
 **Before the fourth**, see that the first generation’s database has had all its migrations: a road is kept in a table that one of them makes. Without it a road can’t be read there, and the page asks each person whether to bring the rest without it.
 
 **Afterwards**, look at Settings, How InFlite is running, for anything stuck.
 
-*To go back:* each person can, in Settings, From the older InFlite. Taking `astra` out of `MOVES` stops new moves and leaves those who’ve moved where they are. The older pages stay until everyone’s Fitness has moved, nobody has gone back for a fortnight and Astra has been open to all for a month. After that there’s nothing to go back to.
+*To go back:* each person who moved can, in Settings, From the older InFlite. Whoever began here has nothing to go back to, so once somebody new has opened Astra, InFlite can’t go back past 2.4.1. Taking `astra` out of `MOVES` stops new moves, opens it for nobody else, and leaves those who’ve moved or begun here where they are. The older pages stay until everyone’s Fitness has moved, nobody has gone back for a fortnight and Astra has been open to all for a month. After that there’s nothing to go back to.
 
 ## 4. Let people in
 

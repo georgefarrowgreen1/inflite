@@ -2418,6 +2418,13 @@ Take it: only one screen gets it. `astra.next.take`
 - Sent in the address: `{ id: string }`
 - Answer: `{ route: string, dir: whole number }`
 
+### POST /v2/astra/open
+
+Astra’s own door has been opened: someone with nothing in the older one has it here from now on, once InFlite’s owner has said so. `astra.open`
+
+- Who: signed in. At most 30 a minute
+- Answer: `{ home: "older" | "moving" | "here" }`
+
 ### GET /v2/live
 
 One stream of everything that changes (a WebSocket). `live`
@@ -2773,6 +2780,7 @@ Never served by the front door: only services bound to each other can call these
 | `fitness.out` | core | One recording, for sending |
 | `fitness.nights.apply` | core | Nights a connector read |
 | `fitness.tick` | core | What’s due: the night’s plan, a reminder, sums to do again |
+| `astra.new` | core | Where Astra and Fitness live for them |
 | `astra.company` | core | Who this person rides with, and the race they’re in |
 | `astra.progress` | core | How far each has got. It only ever goes forward, so twice or late changes nothing |
 | `money.watch` | core | Price alerts and evening summaries someone is due now, and when to look again |

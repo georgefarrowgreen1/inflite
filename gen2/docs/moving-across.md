@@ -72,6 +72,8 @@ What’s there already isn’t written over. Where both sides have changed, the 
 
 If something there can’t be read, it’s asked for a few times, then the page says which it is. The rest can be brought without it.
 
+**Somebody new**, who joined by a link or whose older account has gone, has nothing to move. The first time they open Astra it’s here, and Fitness with it, once `MOVES` has opened Astra for them. If the older InFlite holds a garage or a road of theirs, or they’re in Groups there, or it doesn’t answer, they see its pages as before and are offered the move.
+
 **What stays behind:** events, which are nearly always over: whoever holds one still to come makes it again here. The cafés that clubs chose are chosen again for a space. A career or a paused ride kept at `fitness.`, `astra.inflite.ai` or `inflite.ai/fitness` can’t be read from InFlite 2’s address: finish a paused ride there first.
 
 *To go back*, in Settings, From the older InFlite. The older pages open again at the next look, with the garage as it is now. Nothing here is removed, and nothing there was. What a career has gained here isn’t written into the older one. It’s kept, and is there on coming again. Finish or save a ride paused here before going back.
