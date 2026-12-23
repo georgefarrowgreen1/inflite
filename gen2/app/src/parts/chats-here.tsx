@@ -6,7 +6,7 @@ import { Avatar, Banner, Button, Card, CopyBox, Field, Glyph, Hidden, Label, Lin
 import type { AnswerOf } from '@inflite/contract';
 import { friends, live, mine, pictureOf, requests } from '../chat.ts';
 import { home } from '../chat/home.ts';
-import { call, load, me, online, refresh, useRoute } from '../data.ts';
+import { call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
 import { go } from '../router.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { until } from './getting-in.ts';
@@ -21,11 +21,12 @@ import { useSpaces } from './where.tsx';
 export const theirs = () => load(() => import('../chat/index.ts'));
 export const firstOf = (name: string) => name.trim().split(/\s+/)[0] || 'They';
 /* ---- those they've blocked ---- */
-const blocksAgain = () => refresh((n) => n === 'chat.blocks');
-/** Whom they've blocked, by account. `known`: it's been said, or can't be now. Nobody while chats are in the older InFlite, which keeps its own. */
-export function useBlocked(): { accounts: ReadonlySet<string>; known: boolean } {
-  const r = useRoute('chat.blocks', home.value === 'here' ? {} : null), all = r.data?.blocked; return { accounts: useMemo(() => new Set(all?.map((x) => x.account)), [all]), known: home.value !== 'here' || !!all || !!r.error };
-}
+const blocksAgain = () => refresh((n) => n === 'chat.blocks'), SELDOM = 5e3; let asked = 0, soon = false;
+// (one's made or lifted from a chat's own page, Settings and their other devices too. All that's heard here is that something in Chat has changed, which may
+// only be a message, so it's asked at once and then no more than every so often; and not at all while nothing shows it)
+onLive((n) => { if (soon || n.t !== 'changed' || n.kind !== 'chat') return; soon = true; setTimeout(() => { soon = false; asked = Date.now(); void blocksAgain(); }, Math.max(200, asked + SELDOM - Date.now())); });
+/** Whom they've blocked, by account. Nobody while chats are in the older InFlite, which keeps its own. */
+export function useBlocked(): ReadonlySet<string> { const all = useRoute('chat.blocks', home.value === 'here' ? {} : null).data?.blocked; return useMemo(() => new Set(all?.map((x) => x.account)), [all]); }
 /** Lifts it, and what was between them is as it was. Throws what went wrong. */
 export async function unblock(account: string, name: string): Promise<void> { await (await theirs()).block(account, false); await blocksAgain(); say(`${firstOf(name)} isn’t blocked any more`); }
 type Asks = FunctionComponent<{ account: string; name: string; onClose(): void; onDone?(): void }>;
@@ -69,7 +70,7 @@ export function RequestsHere() {
 const asksOf = () => new Map(requests.value.flatMap((r) => r.dir === 'out' && r.account ? [[r.account, r] as const] : []));
 /** Those who are there to be chatted with: friends, then others with an account here who aren't, blocked or not. */
 function useThem(s: string) {
-  const { data } = useRoute('people.list', {}, { fresh: 60e3 }), blocked = useBlocked().accounts, everyone = data?.people ?? [], is = (...names: (string | undefined)[]) => !s || names.some((n) => n?.toLowerCase().includes(s)), own = me.value?.account;
+  const { data } = useRoute('people.list', {}, { fresh: 60e3 }), blocked = useBlocked(), everyone = data?.people ?? [], is = (...names: (string | undefined)[]) => !s || names.some((n) => n?.toLowerCase().includes(s)), own = me.value?.account;
   const nameOf = (f: Friend) => everyone.find((p) => isWith(f, p)), pals = friends.value.map((f) => ({ ...f, known: nameOf(f) })).filter((f) => is(f.name, f.known?.name, f.handle)), others = everyone.filter((p: Listed) => p.account && p.account !== own && !friends.value.some((f) => isWith(f, p)) && is(p.name, p.goesBy));
   return { pals, others, blocked, first: !!data };
 }
@@ -91,7 +92,7 @@ export function StartChat({ onClose, onGroup }: { onClose: () => void; onGroup?:
 }
 /** People to put in a group, by account. `had` are in it already. */
 function Pals({ value, onChange, had = [], onLink }: { value: string[]; onChange: (accounts: string[]) => void; had?: string[]; onLink: () => void }) {
-  const [q, set] = useState(''), blocked = useBlocked().accounts, all = friends.value.filter((f) => f.account && !had.includes(f.account) && !blocked.has(f.account)), s = q.trim().toLowerCase(), shown = all.filter((f) => !s || f.name.toLowerCase().includes(s) || f.handle.includes(s));
+  const [q, set] = useState(''), blocked = useBlocked(), all = friends.value.filter((f) => f.account && !had.includes(f.account) && !blocked.has(f.account)), s = q.trim().toLowerCase(), shown = all.filter((f) => !s || f.name.toLowerCase().includes(s) || f.handle.includes(s));
   return <Stack gap={3}>{all.length > 8 && <Field label="Find someone" hideLabel type="search" placeholder="A name" value={q} onInput={set} />}{all.length ? shown.length ? <Rows>{shown.map((f) => <TickRow key={f.id} label={f.name} detail={f.handle ? `@${f.handle}` : undefined} on={value.includes(f.account!)} onChange={(on) => onChange(on ? [...value, f.account!] : value.filter((x) => x !== f.account))} />)}</Rows> : <Text tone="mut">Nobody you chat with is called that.</Text> : <Text tone="mut">{had.length ? 'Everyone you chat with is in it already.' : 'There’s nobody to put in it yet.'}</Text>}
     <Row wrap title="Only people you chat with can be in it" detail="Someone else can be, once they’ve opened your link." end={<Button onClick={onLink}>Share your link</Button>} /></Stack>;
 }
@@ -118,7 +119,7 @@ export const shareIt = (url: string) => navigator.share({ title: 'Chat with me o
 export function ShareLink({ onClose }: { onClose: () => void }) {
   const [link, set] = useState<{ url: string; until: number } | null>(null), doing = useDoing(), { now, zone } = useNow(), on = online.value, ready = live.value, shares = 'share' in navigator, sent = () => { unsent = null; };
   const make = async () => {
-    const r = await doing.run(async () => { const c = await theirs(), had = unsent, account = me.peek()!.account; if (had?.account === account && had.until > Date.now()) try { if ((await c.linkFrom(had.url.split('#')[1]!)).own) return had; } catch { /* (it's been used) */ } const l = await c.link(); unsent = { ...l, account }; return l; }); if (r.ok) set(r.got);
+    const r = await doing.run(async () => { const c = await theirs(), had = unsent, account = me.peek()!.account; if (had?.account === account && had.until > Date.now()) try { if ((await c.linkFrom(had.url.split('#')[1]!)).own) return had; } catch (e) { /* (it's been used) */ if (failed(e).code !== 'not_found') throw e; } const l = await c.link(); unsent = { ...l, account }; return l; }); if (r.ok) set(r.got);
   };
   useEffect(() => { if (on && ready && !link) void make(); }, [on, ready]);
   return <Sheet title="Share your link" onClose={onClose} footer={link && <>{shares && <Button onClick={onClose}>Done</Button>}<Button kind="go" glyph={shares ? 'share' : undefined} onClick={() => { if (!shares) return onClose(); void shareIt(link.url).then(sent, () => {}); }}>{shares ? 'Share it' : 'Done'}</Button></>}>

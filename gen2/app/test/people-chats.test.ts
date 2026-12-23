@@ -30,8 +30,8 @@ test('a line is called all that it shows', () => {
   assert.equal(is(group({ pinned: true, quiet: 'always', draft: true, again: true, at: at('12:05') })), 'Sunday riders, group, pinned, quiet, marked as unread, with a draft, Ada: Eight, 12:05');
   assert.equal(t.wholeLine(all([], [], [mail({ unread: true })])[0]!), 'Tom, mail, 1 new, The boat');
 });
-test('someone blocked keeps their place, says so, and has nothing new', () => {
-  const [x] = all([row({ unread: 3, again: true, pinned: true })], [], [], ['acc_tom']); assert.deepEqual([x!.detail, x!.unread, x!.blocked, t.isNew(x!), t.waitingSaid([x!]), t.doesFor(x!)], ['You’ve blocked them', 0, true, false, '', ['unpin', 'unblock']]);
+test('someone blocked keeps their place and says so, and what was new before is still theirs to mark as read', () => {
+  const [x] = all([row({ unread: 3, again: true, pinned: true })], [], [], ['acc_tom']); assert.deepEqual([x!.detail, x!.unread, x!.blocked, t.isNew(x!), t.waitingSaid([x!]), t.doesFor(x!)], ['You’ve blocked them', 3, true, true, '1 waiting for you', ['unpin', 'read', 'unblock']]);
   assert.equal(all([group()], [], [], ['acc_tom'])[0]!.blocked, undefined, 'a group they’re in goes on');
 });
 test('what’s waiting leaves out what’s been quietened, unless it came by mail', () => {
@@ -50,6 +50,10 @@ test('a chat’s quiet for an hour, until eight tomorrow by their own clocks, or
 test('what’s found is marked where it matched, goes to its message, and says how far back it’s looked', () => {
   assert.deepEqual(t.inBits('Tom: See you at the quay', [[5, 8], [20, 24]]), [{ t: 'Tom: ', on: false }, { t: 'See', on: true }, { t: ' you at the ', on: false }, { t: 'quay', on: true }]); assert.deepEqual(t.inBits('the quay', [[0, 3], [4, 8]]).map((x) => [x.t, x.on]), [['the', true], [' ', false], ['quay', true]]); assert.deepEqual(t.inBits('quay'), [{ t: 'quay', on: false }]);
   assert.deepEqual([t.chatHref('cht_1', false, 'msg_1'), t.chatHref('cht_2', true)], ['/people/chat/cht_1?at=msg_1', '/people/group/cht_2']); assert.deepEqual([t.lookingBackSaid('2026-03-09'), t.lookingBackSaid(null)], ['Looking back to March 2026. Older ones are still coming.', '']);
+});
+test('a chat’s found by what they’re called here or in Chat, once', () => {
+  const talks = all([row(), group()], [known({ account: 'acc_tom', name: 'Dad' })]), names = (word: string, found: { id: string }[] = []) => t.chatsNamed(talks, word, found).map((x) => x.name);
+  assert.deepEqual([names('dad'), names('reyes'), names('reyes', [{ id: 'per_1' }]), names('sunday'), names('ada')], [['Dad'], ['Dad'], [], ['Sunday riders'], []]); assert.deepEqual(t.chatsNamed(all([], [], [mail({})]), 'tom', []), []);
 });
 test('why there’s nothing new, here, in the plan’s words, and in the older InFlite’s as it was', () => {
   const said = (s: t.Standing, on: boolean, here?: boolean) => { const x = t.standingSaid(s, on, here)!; return `${x.title}. ${x.text}`; }; assert.equal(said('offline', true, true), 'Chats can’t be reached just now. What you send will wait here.'); assert.equal(said('away', true, true), said('offline', true, true)); assert.match(said('away', true), /aren’t answering/); assert.equal(said('offline', true), 'Chats can’t be reached. You can read what’s on this device. Anything you send will wait here.'); assert.equal(said('offline', false, true), said('offline', false));

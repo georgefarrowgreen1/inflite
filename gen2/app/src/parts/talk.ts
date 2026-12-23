@@ -105,7 +105,7 @@ export function conversations(rows: TalkRow[], threads: MailRow[], people: Liste
   const out = new Map<string, Conversation>(), of = new Map(people.flatMap((p) => [...(p.gen1 ? [[p.gen1, p], [`old_${p.gen1}`, p]] as const : []), ...(p.account ? [[p.account, p]] as const : [])])), named = new Map(people.map((p) => [p.id, p]));
   for (const r of rows) {
     const with1 = r.people?.[0]?.account, p = r.kind === 'friend' ? of.get(with1 ?? r.id) : undefined, key = p && !out.has(p.id) ? p.id : r.id, at = r.at, gone = r.kind === 'friend' && !!with1 && blocked.has(with1);
-    out.set(key, { key, id: r.id, name: p?.name ?? r.name, group: r.kind === 'group', avatar: r.avatar, via: 'chat', detail: lineSaid(r, gone), end: at ? ago(at, c.now, c.zone) : '', unread: gone ? 0 : r.unread, at, href: chatHref(r.id, r.kind === 'group'), pinned: r.pinned, chat: r, ...(gone ? { blocked: true } : {}) });
+    out.set(key, { key, id: r.id, name: p?.name ?? r.name, group: r.kind === 'group', avatar: r.avatar, via: 'chat', detail: lineSaid(r, gone), end: at ? ago(at, c.now, c.zone) : '', unread: r.unread, at, href: chatHref(r.id, r.kind === 'group'), pinned: r.pinned, chat: r, ...(gone ? { blocked: true } : {}) });
   }
   for (const t of threads) {
     const p = named.get(emails.get(t.address.toLowerCase()) ?? ''), key = p?.id ?? t.address.toLowerCase(), at = Date.parse(t.at), had = out.get(key), n = t.unread ? 1 : 0;
@@ -117,18 +117,21 @@ export function conversations(rows: TalkRow[], threads: MailRow[], people: Liste
   return [...out.values()].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at || a.name.localeCompare(b.name));
 }
 /** Whether there's something new on a line, or it's been marked as if there were. */
-export const isNew = (x: Conversation) => x.unread > 0 || !!x.chat?.again && !x.blocked;
+export const isNew = (x: Conversation) => x.unread > 0 || !!x.chat?.again;
 /** A whole line, for someone who can't see it: "Tom Reyes, chat, 2 new, On my way, 14:05" */
 export const wholeLine = (x: Conversation): string => [x.name, x.via === 'mail' ? 'mail' : x.group ? 'group' : 'chat', x.pinned && 'pinned', x.chat?.quiet && 'quiet', x.unread ? `${x.unread} new` : isNew(x) && 'marked as unread', x.via === 'chat' && x.chat?.draft && 'with a draft', x.detail, x.via === 'chat' && x.end].filter(Boolean).join(', ');
 export const waitingSaid = (all: Conversation[]) => { const n = all.filter((x) => isNew(x) && !(x.via === 'chat' && (x.chat?.quiet || x.chat?.only))).length; return n ? `${n} waiting for you` : ''; };
+
+/** The chats a name finds, by what they're called here or in Chat, but for those with someone who's been found already. */
+export const chatsNamed = (all: Conversation[], word: string, found: { id: string }[]) => all.filter((x) => x.chat && [x.name, x.chat.name].some((n) => n.toLowerCase().includes(word)) && !found.some((p) => p.id === x.key));
 
 /* ---- what can be done with a chat from the list ---- */
 export type ChatDo = 'pin' | 'unpin' | 'unread' | 'read' | 'quieten' | 'leave' | 'end' | 'unblock';
 export const CHAT_DOES: Record<ChatDo, string> = { pin: 'Pin', unpin: 'Unpin', unread: 'Mark as unread', read: 'Mark as read', quieten: 'Quieten…', leave: 'Leave it', end: 'End this chat', unblock: 'Unblock' };
 /** What there is to do with one, in order. One that's over can still be put at the top, or marked. */
 export function doesFor(x: Conversation): ChatDo[] {
-  const r = x.chat; if (!r) return []; const does: ChatDo[] = [r.pinned ? 'unpin' : 'pin']; if (x.blocked) return [...does, 'unblock'];
-  does.push(r.unread || r.again ? 'read' : 'unread'); return r.over ? does : [...does, 'quieten', r.kind === 'group' ? 'leave' : 'end'];
+  const r = x.chat; if (!r) return []; const does: ChatDo[] = [r.pinned ? 'unpin' : 'pin', r.unread || r.again ? 'read' : 'unread']; if (x.blocked) return [...does, 'unblock'];
+  return r.over ? does : [...does, 'quieten', r.kind === 'group' ? 'leave' : 'end'];
 }
 export type Quieten = 'hour' | 'tomorrow' | 'always' | 'named' | 'off';
 /** How long a chat can be quiet for, and what setChat() takes for each (../chat/index.ts). `off` only for one that's quiet now. Tomorrow is at eight, by their own clocks. What a group was only heard of for stays as it was, for when the quiet's over. */

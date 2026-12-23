@@ -16,14 +16,14 @@ import { isOpen } from '../parts/item.tsx';
 import { useNow } from '../parts/now.ts';
 import { useSettled } from '../parts/pick.tsx';
 import { Failed, MissingSources, More, NoMatch, Older } from '../parts/state.tsx';
-import { birthdays, chatHref, conversations, inBits, isNew, isWith, lookingBackSaid, waitingSaid, wholeLine, type Conversation, type Listed, type SearchHit } from '../parts/talk.ts';
+import { birthdays, chatHref, chatsNamed, conversations, inBits, isNew, lookingBackSaid, waitingSaid, wholeLine, type Conversation, type Listed, type SearchHit } from '../parts/talk.ts';
 import { useWhose, type Whose } from '../parts/whose.ts';
 import { ago, count } from '../parts/words.ts';
 import { go, useBeside, type ScreenProps } from '../router.ts';
 
 const FEW = 20;
 export default function People({ pane }: ScreenProps) {
-  const who = me.value, clock = useNow(), guest = who?.role === 'guest', known = useRoute('people.list', {}), mail = useRoute('mail.list', guest ? null : { query: { limit: 50 } }), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', { accounts: blocked } = useBlocked();
+  const who = me.value, clock = useNow(), guest = who?.role === 'guest', known = useRoute('people.list', {}), mail = useRoute('mail.list', guest ? null : { query: { limit: 50 } }), whose = useWhose(), { emails } = whose, everyone = known.data?.people ?? [], here = home.value === 'here', blocked = useBlocked();
   const [adding, add] = useState<'' | 'chat' | 'group' | 'person'>(''), [q, find] = useState<string | null>(null), [most, show] = useState(FEW), [all, showAll] = useState(FEW), [doing, does] = useState<string | null>(null);
   const talks = useMemo(() => conversations(rows.value ?? [], mail.data?.threads ?? [], everyone, emails, clock, blocked), [rows.value, mail.data, known.data, emails, clock.now, clock.zone, blocked]), menu = talks.find((t) => t.chat && t.key === doing);
   const face = facesOf(everyone), near = birthdays(everyone), shared = known.data?.shared ?? [], opening = !talks.length && (standing.value === 'opening' || mail.waiting), asking = standing.value === 'ready' || standing.value === 'offline' || here && live.value;
@@ -57,7 +57,7 @@ function Find({ q, onInput, guest, talks, everyone, whose, face }: { everyone: L
   const s = useSettled(q.trim()), on = s.length > 1, clock = useNow(), people = useRoute('people.list', on ? { query: { q: s } } : null, { keep: false, hold: true }), mail = useRoute('mail.list', on && !guest ? { query: { q: s, limit: 10 } } : null, { keep: false, hold: true }), [said, set] = useState<{ q: string; hits: SearchHit[] } | null>(null), here = home.value === 'here', back = useLookingBack(here), word = s.toLowerCase();
   useEffect(() => { if (!on) return set(null); let still = true; void searchChats(s).then((hits) => { if (still) set({ q: s, hits }); }); return () => { still = false; }; }, [s, live.value, back]);
   // (everyone's name is on this device, so those are found with no connection, or while InFlite's looking further; and someone may be in a chat and nowhere else)
-  const found = !on ? [] : here && (!people.data || people.stale) ? everyone.filter((p) => p.name.toLowerCase().includes(word)) : people.data?.people ?? [], groups = on ? talks.filter((t) => t.name.toLowerCase().includes(word) && (here ? !!t.chat && (t.chat.kind === 'group' || !everyone.some((p) => isWith(t.chat!, p))) : t.group && t.via === 'chat')) : [], threads = on ? mail.data?.threads ?? [] : [], looking = on && here && live.value && said?.q !== s, busy = on && (people.waiting || mail.waiting || looking), hits = on ? said?.hits ?? [] : [];
+  const found = !on ? [] : here && (!people.data || people.stale) ? everyone.filter((p) => p.name.toLowerCase().includes(word)) : people.data?.people ?? [], groups = !on ? [] : here ? chatsNamed(talks, word, found) : talks.filter((t) => t.name.toLowerCase().includes(word) && t.group && t.via === 'chat'), threads = on ? mail.data?.threads ?? [] : [], looking = on && here && live.value && said?.q !== s, busy = on && (people.waiting || mail.waiting || looking), hits = on ? said?.hits ?? [] : [];
   return <><Field label="Find someone, or something they said" hideLabel type="search" value={q} onInput={onInput} placeholder="A name, a number or a few words" />
     {!on ? <Text tone="mut" size={2}>{here ? `Chats are looked through on this device. ${lookingBackSaid(back)}`.trim() : 'Chats are looked through on this device, so only what’s been opened here can be found.'}</Text> : <>
       {(found.length > 0 || groups.length > 0) && <div><Label>People</Label><Rows>{groups.map((t) => <Talk key={t.key} of={t} here={here} face={face(t)} />)}{found.slice(0, 12).map((p) => <One key={p.id} of={p} />)}</Rows></div>}
