@@ -363,7 +363,7 @@ export interface GuideBlock { kind: StepKind; secs: number; target: number; end?
 export interface Guide extends GuideBlock { step: number; total: number; unit: 'W' | '%'; scale: number; left: number; next?: GuideBlock; cad?: [number, number] }
 export interface LiveSamples { t: number[]; dist: (number | null)[]; lat: (number | null)[]; lon: (number | null)[]; ele: (number | null)[]; spd: (number | null)[]; cad: (number | null)[]; pwr: (number | null)[]; hr: (number | null)[] }
 /** `world` and the rest are Astra's: which course it was ridden on, and how much of it. */
-export interface LiveRide { indoor: boolean; start: number; s: LiveSamples; laps: { start: number; secs: number; dist: number }[]; distance: number; world?: unknown; astraRoute?: string; astraMap?: boolean; astraRidden?: unknown }
+export interface LiveRide { indoor: boolean; start: number; s: LiveSamples; laps: { start: number; secs: number; dist: number }[]; distance: number; world?: unknown; astraRoute?: number[]; astraMap?: boolean; astraRidden?: unknown }
 export interface Fix { lat: number; lon: number; time: number; accuracy: number; ele: number | null }
 export const FTMS: { readonly service: number; readonly control: number; readonly sizes: { readonly [opcode: number]: number | undefined }; readonly parameters: { readonly [opcode: number]: readonly number[] | undefined }; readonly simulation: Simulation; readonly power: { readonly service: number; readonly control: number; readonly bytes: readonly number[] } };
 export function simulationBytes(percent: number, rolling: number, simulation?: Simulation): TrainerTarget;
@@ -377,7 +377,7 @@ export function newRide(indoor: boolean, start: number): LiveRide;
 export function appendSample(ride: LiveRide, sec: number, values: { [K in Exclude<keyof LiveSamples, 't' | 'dist'>]?: number | null }): void;
 export function markLap(ride: LiveRide): void;
 /** To be made into a file with `fitFromActivity`. Throws with less than a second recorded. */
-export function asActivity(ride: LiveRide, name: string): Finished & { virtual: boolean; astraRoute?: string; astraMap?: boolean; astraRidden?: unknown };
+export function asActivity(ride: LiveRide, name: string): Finished & { virtual: boolean; astraRoute?: number[]; astraMap?: boolean; astraRidden?: unknown };
 export function gpsStep(previous: Fix | null | undefined, position: { coords: { latitude: number; longitude: number; accuracy: number; altitude?: number | null; speed?: number | null }; timestamp: number }): { fix: Fix; distance: number; spd: number | null } | null;
 /** Where on a dial of five zones, 0 to 1. */
 export function heartAt(share: number): number | null;

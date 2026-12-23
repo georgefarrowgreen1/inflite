@@ -1,6 +1,6 @@
 // Astra's own files: the engine, what it draws with, and its pictures. tools/astra.mjs makes them and tools/build.mjs puts
 // their addresses here. They're large, so a device only gets them once it opens Astra.
-export interface AstraFiles { /** the engine, to import() */ entry: string; scene: string; reader: string; /** the second screen's, on its own */ phone: string; css: string; coast: string; /** the check that this device can draw it */ pass: string; /** every one of them */ all: string[] }
+export interface AstraFiles { /** the engine, to import() */ entry: string; scene: string; reader: string; /** the second screen's, on its own */ phone: string; css: string; /** the pictures its home shows: the coast road, and the mountain pass */ coast: string; pass: string; /** every one of them */ all: string[] }
 declare const ASTRA_FILES: AstraFiles | null | undefined;
 /** Null in a build that has none. */
 export const files: AstraFiles | null = typeof ASTRA_FILES === 'undefined' ? null : ASTRA_FILES;
