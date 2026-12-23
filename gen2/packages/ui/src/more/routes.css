@@ -9,8 +9,8 @@
 .i-route-pin[data-start] { background: var(--good); color: var(--surface); } .i-route-pin[data-wrong][data-wrong] { background: var(--bad); color: var(--surface); } .i-route-pin .i-glyph { width: 16px; height: 16px; } .i-route-wrong { color: var(--bad); }
 .i-route-add { padding: 12px 14px; border-bottom: 1px solid var(--hair); }
 
-/* the wind, under the height chart: each part as wide as it's long */
-.i-route-wind { margin: 0; margin-inline-start: max(2.9rem, calc(3 * var(--t1) + var(--s3))); } .i-route-wind > div { display: flex; gap: 2px; }
+/* the wind along it: each part as wide as it's long */
+.i-route-wind { margin: 0; } .i-route-wind > div { display: flex; gap: 2px; }
 .i-route-wind > div > span { flex: var(--w) 1 0; min-width: 3px; height: 2.25rem; border-radius: var(--s2); container-type: inline-size; background: var(--dry); } .i-route-wind [data-is="against"] { background: color-mix(in srgb, var(--warn) 34%, var(--surface)); } .i-route-wind [data-is="behind"] { background: color-mix(in srgb, var(--good) 30%, var(--surface)); }
 .i-route-wind span > span { height: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; overflow: hidden; font-size: var(--t1); white-space: nowrap; } .i-route-wind b { font-weight: 600; } .i-route-wind svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: calc(1.6px + var(--hard) * 1.8px); stroke-linecap: round; stroke-linejoin: round; }
 @container (max-width: 5.2rem) { .i-route-wind b { display: none; } } @container (max-width: 18px) { .i-route-wind svg { display: none; } }

@@ -107,7 +107,9 @@ export function patchOf(d: Draft, f: Found, title: string, was: RouteWay, same =
 /** One that's kept, as a draft of itself, with what it is already found. `file`: it said nothing of the places it goes through, so there are some along it now. */
 export function fromRoute(way: RouteWay): { draft: Draft; found: Found; file: boolean } {
   const had = way.through, file = !had, spots: (Named & { at?: number })[] = had ?? placesAlong(way.line, 8), loop = had?.length === 1, back = spots.length > 2 && gap(spots[0]!, spots.at(-1)!) < 150, mine = (back ? spots.slice(0, -1) : spots).slice(0, MOST);
-  const draft = mine.reduce<Draft>((d, p) => ({ ...d, places: [...d.places, made(d, p)] }), begin({ sort: loop ? 'loop' : 'to', back: loop || back, by: way.by ?? 'quiet', metres: loop ? Math.min(300_000, Math.max(1000, way.distance)) : null, title: way.title, ...(way.stops ? { stops: way.stops } : {}) }));
+  const draft = mine.reduce<Draft>((d, p) => ({ ...d, places: [...d.places, made(d, p)] }), begin({ sort: loop ? 'loop' : 'to', back: loop || back, by: way.by ?? 'quiet', metres: loop ? Math.min(300_000, Math.max(1000, way.distance)) : null, ...(way.stops ? { stops: way.stops } : {}) }));
+  // (what it was called by itself goes on being that, or it would say how long it was)
+  if (way.title !== called(draft, way.distance)) draft.title = way.title;
   const ways: Way[] = [{ distance: way.distance, climb: way.climb, line: encode(way.line), heights: way.heights ?? [], through: spots.map((p) => Math.round(p.at ?? nearest(way.line, p).at)), off: [], ground: way.ground ?? [], busy: way.busy ?? [], ...(way.turns ? { turns: way.turns } : {}) }]; return { draft, found: { of: keyOf(draft) ?? '', ids: draft.places.map((p) => p.id), ways, pick: 0, again: 0 }, file };
 }
 /** The same places from the other end: a round ride goes the other way round from the same start. Nothing's found for it yet. */
@@ -154,3 +156,5 @@ export function tones(w: Way): NonNullable<MapLine['pieces']> {
   const all = alongs(lineOf(w)), last = all.length - 1, k = (all[last] ?? 0) / w.distance; let i = 0; const index = (m: number) => { const to = m * k; if (all[i]! > to) i = 0; while (i < last && all[i + 1]! <= to) i++; return i < last && to - all[i]! > all[i + 1]! - to ? i + 1 : i; };
   return [...w.ground.map(([from, tone], g) => ({ from: index(from), to: g + 1 < w.ground.length ? index(w.ground[g + 1]![0]) : last, tone })).filter((p) => p.to > p.from), ...w.busy.map(([a, b]) => { const from = Math.min(last - 1, index(a)); return { from, to: Math.max(from + 1, index(b)), tone: 'busy' as const }; })];
 }
+/** Who found it, for the foot of the map, which says whose map it is for itself. It's the answer's to say: on staging they're made up for practice. */
+export const foundBy = (credit?: string) => (credit ?? '').replace(/^© OpenStreetMap contributors\.?\s*/, '').replace(/\.$/, '') || 'Routes by BRouter';

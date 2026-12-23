@@ -1,7 +1,7 @@
 // What a planner is in the middle of: its places in order, what's asked for them, what came back, and the way back from each step.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { encode, lengthOf, type Line } from '@inflite/fit/route/line.ts'; import { routeOf, wayOf } from '@inflite/fit/route/route.ts';
-import { MOST, add, asked, atPlace, begin, bodyOf, called, chartOf, climbSaid, dottedOf, drawnFrom, first, fromRoute, groundSaid, insert, matches, joined, keyOf, labelOf, may, move, moveTo, near, newRoute, nextOf, out, patchOf, rowsOf, sameSpot, tones, turned, wrongAt, type Draft, type Found, type Way } from '../src/screens/fitness/routes/draft.ts';
+import { MOST, add, asked, atPlace, begin, bodyOf, called, chartOf, climbSaid, dottedOf, drawnFrom, first, foundBy, fromRoute, groundSaid, insert, matches, joined, keyOf, labelOf, may, move, moveTo, near, newRoute, nextOf, out, patchOf, rowsOf, sameSpot, tones, turned, wrongAt, type Draft, type Found, type Way } from '../src/screens/fitness/routes/draft.ts';
 import { again, amend, back, on, start, step } from '../src/screens/fitness/routes/undo.ts';
 import { spotIn } from '../src/parts/given.ts';
 
@@ -76,6 +76,8 @@ test('what’s kept says what it was planned from, and comes back as it was', ()
   const got = fromRoute(wayOf({ type: 'document', title: made.title, data: made.data })!); assert.deepEqual(names(got.draft), ['Richmond', 'Dorking']); assert.equal(got.draft.back, true); assert.equal(got.draft.sort, 'to'); assert.equal(got.draft.by, 'gravel'); assert.equal(got.file, false); assert.equal(matches(got.found, got.draft), true, 'it’s there at once, with nothing asked'); assert.equal(got.draft.title, 'Over the hill and back');
   // (a loop of a length is still one)
   const l = { ...begin({ metres: 48_000 }), places: to(HOME).places }, again = fromRoute(wayOf({ type: 'document', title: 'Loop', data: newRoute(l, found(l, way([HOME, BOX, DORKING, HOME], { through: [0] })), 'Loop').data })!); assert.equal(again.draft.sort, 'loop'); assert.ok(Math.abs(again.draft.metres! - 51_000) < 2000, String(again.draft.metres)); assert.equal(again.draft.places.length, 1);
+  // (one that has only ever been called what it was by itself goes on saying how long it is)
+  const own = fromRoute(wayOf({ type: 'document', title: called(l, 51_300), data: { ...newRoute(l, found(l, way([HOME, BOX, DORKING, HOME], { through: [0] })), 'x').data, distance: 51_300 } })!); assert.equal(own.draft.title, undefined); assert.equal(again.draft.title, 'Loop');
   // (where they were isn't kept by that name)
   const h = to({ ...HOME, label: 'Where you are' }, DORKING), here = { ...h, places: h.places.map((p, i) => i ? p : { ...p, here: true as const }) }; assert.equal(newRoute(here, f, 'x').data.through![0]!.label, undefined);
 });
@@ -126,4 +128,7 @@ test('the other way round is the same places from the other end, and a loop’s 
   const d = begin({ sort: 'to', back: true, places: [] }), three = [HOME, DORKING, BOX].reduce((x, p) => add(x, p), d), w = way([HOME, DORKING, BOX, HOME]);
   assert.deepEqual(turned(three, w).places.map((p) => p.label), [HOME.label, BOX.label, DORKING.label]); assert.deepEqual(turned({ ...three, back: false }, w).places.map((p) => p.label), [BOX.label, DORKING.label, HOME.label]);
   const loop = turned(add(begin({ metres: 40_000 }), HOME), w); assert.equal(loop.sort, 'to'); assert.equal(loop.back, true); assert.equal(loop.places[0]!.label, HOME.label); assert.ok(loop.places.length > 3 && bodyOf(loop));
+});
+test('the map says who found it in the answer’s own words, once', () => {
+  assert.equal(foundBy('© OpenStreetMap contributors. Routes by BRouter.'), 'Routes by BRouter'); assert.equal(foundBy('Made-up roads, for practice.'), 'Made-up roads, for practice'); assert.equal(foundBy(), 'Routes by BRouter');
 });
