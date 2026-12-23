@@ -41,6 +41,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `notifications.tsx`, `notified.ts` | The Notifications page: `<Notifications />`, and its words, without a browser. A kind that can be turned off is a line in `KINDS`. It’s the only page with quiet hours or a switch for a kind. |
 | `reaching.tsx`, `setup.tsx`, `setup.ts` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. `setup.ts` works out what's left, without a browser. |
 | `views.ts` | Day, Week and Month as one place: `viewsOf('week', day, today)` for the `sections` of each one's Title. It remembers which was used last, and Day opens on it. |
+| `week.ts`, `weeks.tsx` | A week by the hour and a month by the day, as `WeekGrid` and `MonthGrid` are given them: `weekOf(monday, days, { now, today, zone, isOpen })`, `monthOf(month, days, …)`, `timeOf(hours, quarter)`. `<Turning what title before after today />`: the arrows, and the keys that do the same; `useStay()` keeps the cursor on what was pressed. |
 | `copy.ts` | `useCopy()`: the copy of everything, saved with their downloads. |
 | `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
