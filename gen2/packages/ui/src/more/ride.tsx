@@ -8,8 +8,8 @@ import type { Effort } from './training.tsx';
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Whether something has more in it than it can show, so that a keyboard can reach it to scroll. */
-function useOver(ref: RefObject<HTMLElement | null>): 0 | undefined {
-  const [over, set] = useState(false); useEffect(() => { const el = ref.current; if (!el) return; const see = () => set(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)); see(); const o = new ResizeObserver(see); o.observe(el); for (const c of el.children) o.observe(c); return () => o.disconnect(); }, []); return over ? 0 : undefined;
+function useOver(ref: RefObject<HTMLElement | null>, there = true): 0 | undefined {
+  const [over, set] = useState(false); useEffect(() => { const el = ref.current; if (!el) return; const see = () => set(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)); see(); const o = new ResizeObserver(see); o.observe(el); for (const c of el.children) o.observe(c); return () => o.disconnect(); }, [there]); return over ? 0 : undefined;
 }
 
 /* ---- readings ---- */
@@ -39,19 +39,24 @@ const Cells = ({ all }: { all: RideReading[] }) => <ul class="i-ride-cells">{all
 export interface RideStep { said: string; detail?: string; left: string; next?: string; shape?: ComponentChildren }
 /**
  * Everything while riding. One reading is large, the rest are cells (a list of lists is pages of them), and `side` is a map, a line or what can be chosen next.
- * `late`: nothing new has come for a few seconds, so the readings go quiet. `dim`: only readings, on black; any touch is `onWake`. `told` is said aloud when it changes: each kilometre, once.
+ * `note` is one thing they should know, over the readings until it's dealt with. `late`: nothing new has come for a few seconds, so the readings go quiet. `locked`: what's beside them can't
+ * be pressed by accident. `dim`: only readings, on black; any touch is `onWake`. `told` is said aloud when it changes: each kilometre, once.
  */
-export function RideScreen({ label, top, main, cells, step, side, foot, dim, late, onWake, told }: { label: string; top: ComponentChildren; main: RideReading; cells: RideReading[] | RideReading[][]; step?: RideStep; side?: ComponentChildren; foot: ComponentChildren; dim?: boolean; late?: boolean; onWake?: () => void; told?: string }) {
-  const [at, set] = useState(0), all = useRef<HTMLDivElement>(null), figs = useRef<HTMLDivElement>(null), wake = useRef<HTMLButtonElement>(null), waking = useRef<ReturnType<typeof setTimeout>>(undefined), a = useOver(all), b = useOver(figs), many = Array.isArray(cells[0]) ? cells as RideReading[][] : null;
+export function RideScreen({ label, top, note, main, cells, step, side, foot, dim, late, locked, onWake, told }: { label: string; top: ComponentChildren; note?: ComponentChildren; main: RideReading; cells: RideReading[] | RideReading[][]; step?: RideStep; side?: ComponentChildren; foot: ComponentChildren; dim?: boolean; late?: boolean; locked?: boolean; onWake?: () => void; told?: string }) {
+  const [at, set] = useState(0), all = useRef<HTMLDivElement>(null), figs = useRef<HTMLDivElement>(null), by = useRef<HTMLDivElement>(null), wake = useRef<HTMLButtonElement>(null), waking = useRef<ReturnType<typeof setTimeout>>(undefined), a = useOver(all), b = useOver(figs), c = useOver(by, !dim && !!side), many = Array.isArray(cells[0]) ? cells as RideReading[][] : null;
   useEffect(() => { if (dim) wake.current?.focus({ preventScroll: true }); return () => clearTimeout(waking.current); }, [dim]);
   // (a tap is a press, and what's under it only comes once that's over. A finger that slid or stayed ends in no press, so that's waited for, then made up for)
   const touched = () => { clearTimeout(waking.current); waking.current = setTimeout(() => onWake?.(), 300); };
-  return <div class="i-ride" data-dim={dim || undefined} data-late={late || undefined}><h1 class="i-sr">{label}</h1>{!dim && <div class="i-ride-top">{top}</div>}
+  return <div class="i-ride" data-dim={dim || undefined} data-late={late || undefined}><h1 class="i-sr">{label}</h1>{!dim && <div class="i-ride-head"><div class="i-ride-top">{top}</div>{note}</div>}
     <div class="i-ride-in" ref={all} tabIndex={a} role={a === 0 ? 'group' : undefined} aria-label={a === 0 ? 'Readings' : undefined}><div class="i-ride-figs" ref={figs} tabIndex={b} role={b === 0 ? 'group' : undefined} aria-label={b === 0 ? 'Readings' : undefined}>
       <div class="i-ride-now">{step && <div class="i-ride-step">{step.detail && <small>{step.detail}</small>}<p>{step.said}</p></div>}<Reading {...main} size="main" />{step && !dim && step.shape && <div class="i-ride-shape">{step.shape}</div>}{step && <p class="i-ride-left"><b>{step.left}</b>{!dim && step.next && <span>{step.next}</span>}</p>}</div>
-      {many ? <Pages label="More readings" at={at} onAt={set}>{many.map((c, i) => <Cells key={i} all={c} />)}</Pages> : cells.length > 0 && <Cells all={cells as RideReading[]} />}</div>{!dim && side && <div class="i-ride-side">{side}</div>}</div>
+      {many ? <Pages label="More readings" at={at} onAt={set}>{many.map((c, i) => <Cells key={i} all={c} />)}</Pages> : cells.length > 0 && <Cells all={cells as RideReading[]} />}</div>{!dim && side && <div class="i-ride-side" inert={locked} ref={by} tabIndex={c} role={c === 0 ? 'group' : undefined} aria-label={c === 0 ? 'The way' : undefined}>{side}</div>}</div>
     {!dim && <div class="i-ride-foot">{foot}</div>}{dim && onWake && <button type="button" class="i-ride-wake" ref={wake} aria-label="Show everything again" onClick={onWake} onPointerUp={touched} onPointerCancel={touched} onContextMenu={(e) => e.preventDefault()} />}<p class="i-sr" role="status">{told}</p></div>;
 }
+
+/** Before a ride and after it: what's decided, with what goes beside it in a second column where there's room for one, and what's pressed always at its foot, where it is while riding. */
+export const RidePage = ({ title, detail, back, children, side, foot }: { title: string; detail?: ComponentChildren; /** a round button: the way out of it */ back?: ComponentChildren; children?: ComponentChildren; side?: ComponentChildren; foot: ComponentChildren }) => <div class="i-ride-page"><header>{back}<div><h1>{title}</h1>{detail && <p>{detail}</p>}</div></header>
+  <div class="i-ride-cols" data-two={side ? true : undefined}><div class="i-stack">{children}</div>{side && <div class="i-stack">{side}</div>}</div><div class="i-ride-foot">{foot}</div></div>;
 
 /* ---- what's pressed ---- */
 /**

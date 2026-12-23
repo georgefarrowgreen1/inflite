@@ -71,6 +71,8 @@ export function machine({ sport, indoor, started }: { sport: RideSport; indoor: 
     speed(at: number): number | null { const a = lately[0], z = lately.at(-1); if (!on || !z || at - found > ACROSS) return null; if (still) return 0; return z.ms - a!.ms > 3000 ? (z.metres - a!.metres) / (z.ms - a!.ms) * 1000 : fixes.at(-1)?.speed ?? null; },
     /** The one they're on. */
     lap: (at = last): Lap => ({ ms: ms + (on ? Math.max(0, at - last) : 0) - lapped.ms, metres: live.distance - lapped.metres }),
+    /** Whether that one's too short to be one by itself: the file counts whole seconds, and none has gone by, so it's part of the one before. */
+    get brief(): boolean { const l = live.laps.at(-1); return !!l && s.t.at(-1)! <= l.start + l.secs; },
     laps: laps as readonly Lap[], lost: lost as readonly Lost[], fixes: fixes as readonly Fix[],
     get on() { return on; }, /** nothing more can be put in it */ get ended() { return ended; }, get metres() { return live.distance; }, get climb() { return climb; }, get acc() { return acc; }, /** ms: the last thing it heard */ get last() { return heard; }, /** ms: the last place that was believed */ get found() { return found; }, get count() { return count; }, /** whether a sensor said anything at all */ get sensed() { return sensed; },
     /** For a file or a chart: a sample a second at most, its time counted from the start with the pauses in it, as a watch does. */

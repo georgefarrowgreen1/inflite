@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import { build } from 'esbuild'; import type { Browser, Locator, Page } from 'playwright';
 import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
 
-const root = resolve(import.meta.dirname, '../..'), dir = mkdtempSync(join(tmpdir(), 'ride-parts-')), out = process.env.SHOTS ?? join(dir, 'shots'), WHOLE = ['screen', 'free', 'plain', 'late', 'nothing', 'paused', 'pages', 'dim', 'next'];
+const root = resolve(import.meta.dirname, '../..'), dir = mkdtempSync(join(tmpdir(), 'ride-parts-')), out = process.env.SHOTS ?? join(dir, 'shots'), WHOLE = ['screen', 'free', 'plain', 'late', 'nothing', 'paused', 'pages', 'dim', 'next', 'noted', 'wrong', 'locked', 'before', 'after'];
 let b: Browser, names: string[]; const errs: string[] = [];
 /** A page showing one of them, as a phone held in the hand unless it's told otherwise. */
 async function open(at: string, { width = 390, height = 844, touch = false, ...more }: { width?: number; height?: number; touch?: boolean; reducedMotion?: 'reduce'; forcedColors?: 'active' } = {}): Promise<Page> {
