@@ -42,6 +42,8 @@ export type Card =
   | { is: 'item'; id: string; type: string; title: string; space: string };
 /** One person's mark on a message: an emoji, an answer to an event, or the times that suit. */
 export interface Mark { r?: string; say?: 'yes' | 'maybe' | 'no'; picks?: string[] }
+/** What's changed of it, the rest staying as it is (a part that's undefined comes off), or how that's made of what it is. What's drawn may not be the last of it yet, so nothing's made of that. */
+export type MarkTo = Mark | ((was: Mark) => Mark);
 
 /* ---- who there is, and the chats with them ---- */
 /** Someone in a chat. `avatar`: the address of their photo, when this person may see it. */
@@ -180,7 +182,7 @@ export const takeBack = (id: string): Promise<void> => keeps((h) => h.send.takeB
 /** From this person's devices only. */
 export const hide = (ids: string[]): Promise<void> => keeps((h) => h.send.hide(ids));
 /** Null takes theirs off. */
-export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.mark(id, m));
+export const mark = (id: string, m: MarkTo | null): Promise<void> => keeps((h) => h.mark(id, m));
 /** Sealed and sent again, files and all, in each of these: the old key never goes to a new chat. */
 export const forward = (ids: string[], chats: string[], words?: string): Promise<void> => keeps((h) => h.forward(ids, chats, words));
 export const later = (chat: string, what: Draft, due: number): Promise<void> => keeps((h) => h.later(chat, what, due));

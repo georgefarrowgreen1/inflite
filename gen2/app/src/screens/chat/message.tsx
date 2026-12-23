@@ -18,7 +18,7 @@ export interface MessageProps { of: Line; chat: Chat; /** whose the one it answe
 export const told = (go: Promise<unknown>, done?: string): Promise<boolean> => go.then(() => { if (done) say(done); return true; }, (e) => { say(failed(e).message); return false; });
 export const copy = (t: string) => { void navigator.clipboard.writeText(t).then(() => say('Copied'), () => say('This browser wouldn’t copy it')); };
 /** This person's own mark, with one emoji or none. (An answer to what's shared is in the same mark, so it's kept.) */
-function react(l: Line, r: string | null) { const { r: _, ...rest } = l.marks.find((m) => m.mine)?.mark ?? {}, next = { ...rest, ...(r ? { r } : {}) }; void told(mark(l.id, Object.keys(next).length ? next : null)); }
+function react(l: Line, r: string | null) { void told(mark(l.id, { r: r ?? undefined })); }
 
 const named = new Map(REACTIONS), marksOf = (l: Line): TalkMark[] => { const all = new Map<string, TalkMark>(); for (const { mark: { r }, mine } of l.marks) if (r) { const m = all.get(r); all.set(r, { emoji: r, name: named.get(r), n: (m?.n ?? 0) + 1, mine: m?.mine || mine }); } return [...all.values()]; };
 /** Those that can be put on this device. */
