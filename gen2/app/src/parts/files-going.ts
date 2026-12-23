@@ -21,7 +21,7 @@ export interface GoingDeps {
   /** sends it, from where it had got to; `note` is told each step, and written down */
   upload(file: File, to: To, told: (done: number, paused: boolean) => void, signal: AbortSignal, far: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item>;
   /** told before anything's written and after, so that the next opening knows to look */ marked(): void;
-  /** one's in their Library: told in the tab it was added in, or in whichever sent it when that's closed since */ landed(id: string, name: string, item: Item): void;
+  /** one's in their Library: told in the tab it was added in, or in whichever sent it when that's closed since. `over`: the file it was to take the place of */ landed(id: string, name: string, item: Item, over?: string): void;
   say(text: string): void;
 }
 
@@ -36,7 +36,7 @@ export function filesGoing(d: GoingDeps) {
 
   d.tabs.hear((n) => {
     if (n.by !== d.account()) return;
-    if (n.t === 'at') { if (at(n.id)) patch(n.id, n.now); else list.value = [...list.peek(), n.now]; } else if (n.t === 'done') { const s = at(n.id), mine = asked.has(n.id); drop(n.id); answer(n.id, n.item); if (mine && n.item) d.landed(n.id, s?.name ?? n.item.title, n.item); } else if (n.t === 'stop') { stopped.add(n.id); stops.get(n.id)?.abort(); drop(n.id); answer(n.id, null); }
+    if (n.t === 'at') { if (at(n.id)) patch(n.id, n.now); else list.value = [...list.peek(), n.now]; } else if (n.t === 'done') { const s = at(n.id), mine = asked.has(n.id); drop(n.id); answer(n.id, n.item); if (mine && n.item) d.landed(n.id, s?.name ?? n.item.title, n.item, s?.replaces); } else if (n.t === 'stop') { stopped.add(n.id); stops.get(n.id)?.abort(); drop(n.id); answer(n.id, null); }
     else { if (n.t === 'again') patch(n.id, { error: undefined, done: 0 }); else { elsewhere.add(n.id); const mine = life; void all().then((rows) => { if (mine === life) show(rows.filter((g) => g.id === n.id && !stopped.has(g.id))); }, () => {}); } wake(); void drain(); }
   });
 
@@ -58,7 +58,7 @@ export function filesGoing(d: GoingDeps) {
     const mine = life, stop = new AbortController(); stops.set(g.id, stop); let now = g, writing: Promise<unknown> = Promise.resolve(); const live = () => mine === life && !stop.signal.aborted;
     // (one after another, and never once it's been stopped, which would bring it back)
     const note = (p: Partial<Far>) => { now = { ...now, ...p }; const put = now; return writing = writing.then(() => live() ? d.db.write([{ in: 'going', key: key(g.id), put }]) : undefined).catch(() => {}) as Promise<void>; }, afresh = () => note({ key: newId('key'), up: undefined, etags: undefined });
-    const done = async (item: Item | null) => { await writing; if (!live()) return; await d.db.write(away(g.id)); if (!live()) return; drop(g.id); answer(g.id, item); d.tabs.post({ t: 'done', by: g.by, id: g.id, item }); if (item && !elsewhere.has(g.id)) d.landed(g.id, g.name, item); };
+    const done = async (item: Item | null) => { await writing; if (!live()) return; await d.db.write(away(g.id)); if (!live()) return; drop(g.id); answer(g.id, item); d.tabs.post({ t: 'done', by: g.by, id: g.id, item }); if (item && !elsewhere.has(g.id)) d.landed(g.id, g.name, item, g.to.replaces); };
     try {
       const blob = await d.db.get<Blob>('bytes', key(g.id)); if (!live()) return;
       if (!blob) { d.say(`This browser didn’t keep “${g.name}”, so it isn’t in your Library. Add it again.`); await done(null); return; }

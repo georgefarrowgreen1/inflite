@@ -25,6 +25,7 @@ div:has(> .i-moment) + div > .i-day-note:first-child { padding-block: var(--s4) 
 .i-day-said { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
 .i-day-said[data-quiet] { color: var(--mut); font-size: var(--t2); }
 .i-day-pic { display: block; max-width: 100%; max-height: 70dvh; height: auto; border-radius: var(--r-field); background: var(--quiet); }
+.i-day-pic[data-opens] { cursor: zoom-in; }
 .i-day-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .i-day-pages > p { flex: 1 1 11rem; margin: 0; }
 .i-day-pages > .i-acts { flex: 1 1 100%; margin: 0; }
