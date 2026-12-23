@@ -38,7 +38,7 @@ const keyOf = (all: ComponentChild[], i: number) => { const c = all[i]; return S
 function about(all: ComponentChild[], i: number): [number, number] {
   if (!all.length) return [0, 0]; let a = i, b = i + 1, n = 0; while (a > 0 && n < KEEP) n += weigh(all[--a]!); n = 0; while (b < all.length && n < KEEP) n += weigh(all[b++]!); return [a, b];
 }
-const words = (m: Element) => { const b = m.querySelector('.i-talk-words') ?? m.querySelector('.i-talk-body'); return b?.textContent?.trim() || b?.querySelector('[aria-label]')?.getAttribute('aria-label') || b?.querySelector('img')?.alt || 'A message'; };
+const words = (m: Element) => { const w = m.querySelector('.i-talk-words'), b = w ?? m.querySelector('.i-talk-body'); /* (a recording by its name, and a card by its title: not what's on their buttons) */ return !w && (b?.querySelector('.i-talk-voice')?.getAttribute('aria-label') || b?.querySelector('.i-talk-card-h :is(a, b)')?.textContent) || b?.textContent?.trim() || b?.querySelector('[aria-label]')?.getAttribute('aria-label') || b?.querySelector('img')?.alt || 'A message'; };
 
 function End({ end = {}, onMore, children }: { end?: TalkEnd; onMore: () => void; children: string }) {
   // (it's one button throughout, so that whoever pressed it by key is still at it)
