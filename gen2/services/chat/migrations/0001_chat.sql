@@ -8,9 +8,10 @@ CREATE TABLE facts (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
 INSERT INTO facts (k, v) VALUES ('home', 'gen1'), ('told', 'gen1'), ('been', '0');
 
 -- `account` is acc_…, or old_<first-generation id> for a friend who hasn't come across. `seq` counts what's changed for them; a device behind `floor` starts again.
+-- `hid`: since when `receipts` has been off.
 CREATE TABLE people (
   account TEXT PRIMARY KEY, name TEXT NOT NULL, handle TEXT COLLATE NOCASE UNIQUE, key TEXT, gen1 TEXT UNIQUE,
-  receipts INTEGER NOT NULL DEFAULT 1, about INTEGER NOT NULL DEFAULT 1, typing INTEGER NOT NULL DEFAULT 1, notices TEXT NOT NULL DEFAULT '{}',
+  receipts INTEGER NOT NULL DEFAULT 1, hid INTEGER, about INTEGER NOT NULL DEFAULT 1, typing INTEGER NOT NULL DEFAULT 1, notices TEXT NOT NULL DEFAULT '{}',
   seen INTEGER, seq INTEGER NOT NULL DEFAULT 0, floor INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL
 ) WITHOUT ROWID;
 -- `list`: the number of a group's own list now (docs/keys.md); a pair's is 0. `pair`: the two accounts, sorted, with a space between, so two people only ever have one. `was`: a first-generation group's id. `ended`: by either of a pair.
@@ -28,10 +29,11 @@ CREATE TABLE members (
 ) WITHOUT ROWID;
 CREATE INDEX members_account ON members (account, chat);
 CREATE INDEX members_owed ON members (owed) WHERE owed IS NOT NULL;
+-- `named`: whom it's for, by name or because it answers something of theirs, and `answered` whichever of them is only the second.
 -- `form` 2: said here. 3: locked to go later. 1: from the first generation, and `was` says how to open it. `note`: joined, left, out, key, named, fades. `size`: the body and every wrap.
 CREATE TABLE said (
   id TEXT PRIMARY KEY, chat TEXT NOT NULL, "by" TEXT NOT NULL, "at" INTEGER NOT NULL, form INTEGER NOT NULL, "key" TEXT, n INTEGER NOT NULL DEFAULT 0, body TEXT, size INTEGER NOT NULL, hash TEXT NOT NULL,
-  edited INTEGER, back INTEGER, fade INTEGER, named TEXT, was TEXT, note TEXT
+  edited INTEGER, back INTEGER, fade INTEGER, named TEXT, answered TEXT, was TEXT, note TEXT
 ) WITHOUT ROWID;
 CREATE UNIQUE INDEX said_chat ON said (chat, "at");
 CREATE INDEX said_by ON said ("by");
@@ -53,7 +55,8 @@ CREATE INDEX later_by ON later ("by", due);
 CREATE INDEX later_due ON later (due) WHERE stuck IS NULL;
 CREATE TABLE asks (id TEXT PRIMARY KEY, "by" TEXT NOT NULL, "to" TEXT NOT NULL, "at" INTEGER NOT NULL, no INTEGER, UNIQUE ("by", "to")) WITHOUT ROWID;
 CREATE INDEX asks_to ON asks ("to", "at");
-CREATE TABLE blocks ("by" TEXT NOT NULL, who TEXT NOT NULL, "at" INTEGER NOT NULL, PRIMARY KEY ("by", who)) WITHOUT ROWID;
+-- `reads`: how far each had read as it was made, which is all the other sees of it since: for each chat they were both in, [read, got] of `by` and then of `who`.
+CREATE TABLE blocks ("by" TEXT NOT NULL, who TEXT NOT NULL, "at" INTEGER NOT NULL, reads TEXT, PRIMARY KEY ("by", who)) WITHOUT ROWID;
 CREATE INDEX blocks_who ON blocks (who);
 -- What someone did here that's still to be done in the first generation, as them. A block and lifting it take each other's place; an ending is by itself, or one would undo the other there.
 CREATE TABLE to_gen1 ("by" TEXT NOT NULL, who TEXT NOT NULL, what TEXT NOT NULL CHECK (what IN ('block', 'unblock', 'end')), "at" INTEGER NOT NULL, PRIMARY KEY ("by", who, what)) WITHOUT ROWID;

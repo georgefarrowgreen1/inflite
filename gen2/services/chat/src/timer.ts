@@ -11,9 +11,12 @@ import { unseen } from './pictures.ts';
 import { dayOf, homeOf, isOld, must, recount, sure, type Home } from './store.ts';
 import { tellHeld } from './tell.ts';
 
+/** The older Chat lets go of everything after thirty days, and a little to be sure. */
+const STILL_THERE = 35 * DAY;
+
 export async function tick(env: Env, now: number): Promise<void> {
   const db = env.DB, did: string[] = [], not: string[] = [], each = async (what: string, f: () => Promise<unknown>) => { did.push(what); try { await f(); return true; } catch (e) { broke(`timer:${what}`, e); not.push(what); return false; } };
-  const { home } = await homeOf(db), tidying = await claimed(db, now);
+  const { home, been } = await homeOf(db), tidying = await claimed(db, now);
   // (in this order: what can't go late is known of before anything's said, and what's said is told in the same minute)
   const known = await each('where chats live', () => settled(env, home, now));
   if (home === 'here') { if (known) await each('messages to go later', () => due(env, now)); await each('notices', () => tellHeld(env, now)); }
@@ -21,7 +24,8 @@ export async function tick(env: Env, now: number): Promise<void> {
   if (tidying) {
     const heard = new Set<string>(), telling = async (f: Promise<string[]>) => { for (const a of await f) heard.add(a); };
     await Promise.all([
-      each('messages that fade', () => telling(faded(env, now))), each('photos seen once', () => telling(onceDone(env, now))), each('groups’ pictures', () => unseen(env)), each('answers kept', () => tidyOnce(db)),
+      // (until chats have lived here, the older Chat sees to its own)
+      ...(been ? [each('messages that fade', () => telling(faded(env, now)))] : []), each('photos seen once', () => telling(onceDone(env, now))), each('groups’ pictures', () => unseen(env)), each('answers kept', () => tidyOnce(db)),
       each('old rows', () => db.batch([db.prepare('DELETE FROM links WHERE until < ?1').bind(now), db.prepare('DELETE FROM counts WHERE day < ?1').bind(dayOf(now - 2 * DAY)), db.prepare('DELETE FROM reports WHERE done < ?1').bind(now - 30 * DAY), ...tidyFeed(db, now)])),
       each('room', () => counted(db, now)),
     ]);
@@ -43,13 +47,17 @@ async function settled(env: Env, home: Home, now: number): Promise<void> {
   if (!await sure(db, [so, ...(people.length ? spread(db, 'me', '', null, { accounts: people }) : []), home === 'gen1' && db.prepare('UPDATE members SET owed = NULL, held = 0 WHERE owed IS NOT NULL OR held > 0')])) return;
   await hear(env, people); await sure(db, [so, db.prepare("UPDATE facts SET v = ?1 WHERE k = 'told'").bind(home)]);
 }
-/** What fades goes its time after the last of them read it. Where any of them hides whether they've read, it's since it was said, or its going would tell. Someone who's left isn't waited for, nor, over what was said before, someone who's come back. */
+/** What fades goes its time after the last of them read it. Where any of them hides whether they've read, it's since it was said, or its going would tell, or since
+ *  they began to, so that hiding it doesn't take away what's waited a while. Someone who's left isn't waited for, nor, over what was said before, someone who's come back.
+ *  In a group from the older Chat each has only what their own run brought (move/talk.ts), so whoever hasn't come across yet is waited for too, for as long as it's still there to bring. */
 async function faded(env: Env, now: number): Promise<string[]> {
   const told = new Set<string>(), OTHERS = 'FROM wraps w WHERE w.msg = s.id AND w.account <> s."by"';
   for (let go = 0; go < 10; go++) {
     const { results } = await env.DB.prepare(`SELECT s.id FROM said s WHERE s.fade IS NOT NULL AND s."at" <= ?1 - s.fade * ${DAY} AND ?1 - s.fade * ${DAY} >= CASE
-        WHEN EXISTS (SELECT 1 FROM people p WHERE p.receipts = 0 AND (p.account = s."by" OR p.account IN (SELECT w.account ${OTHERS}))) THEN s."at"
+        WHEN EXISTS (SELECT 1 FROM people p WHERE p.receipts = 0 AND (p.account = s."by" OR p.account IN (SELECT w.account ${OTHERS}))) THEN max(s."at", (SELECT max(coalesce(p.hid, 0)) FROM people p WHERE p.receipts = 0 AND (p.account = s."by" OR p.account IN (SELECT w.account ${OTHERS}))))
         WHEN NOT EXISTS (SELECT 1 ${OTHERS} AND w.read_on IS NULL AND EXISTS (SELECT 1 FROM members m JOIN chats c ON c.id = m.chat WHERE m.chat = s.chat AND m.account = w.account AND m.left IS NULL AND (c.kind = 'pair' OR m.joined <= s."at"))) THEN coalesce((SELECT max(w.read_on) ${OTHERS}), s."at") END
+        AND NOT (s.form = 1 AND s."at" > ?1 - ${STILL_THERE} AND EXISTS (SELECT 1 FROM members m JOIN chats c ON c.id = m.chat AND c.kind = 'group' WHERE m.chat = s.chat AND m.account <> s."by" AND m.left IS NULL AND m.joined <= s."at"
+          AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.msg = s.id AND w.account = m.account) AND NOT EXISTS (SELECT 1 FROM moved v WHERE v.account = m.account AND v.state = 'checked')))
       ORDER BY s."at" LIMIT 100`).bind(now).all<{ id: string }>();
     const gone = await wiped(env, results.map((r) => r.id), now); for (const a of gone ?? []) told.add(a); if (results.length < 100) break;
   }

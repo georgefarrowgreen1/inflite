@@ -40,7 +40,7 @@ async function owed(db: D1Database, now: number, chat: string | null, until: num
   const DUE = `FROM members m WHERE m.owed <= ?1 AND (?2 IS NULL OR m.chat = ?2) ORDER BY m.owed, m.chat, m.account LIMIT ${SOME}`;
   const r = await surely<Row>(db, [here(db),
     db.prepare(`SELECT m.chat, m.account, m.held, m.quiet, m.only, m.left, c.kind, c.name, coalesce(p.notices, '{}') AS notices,
-        (SELECT json_group_array(json_array(x.id, x."by", x.name, x.you)) FROM (SELECT s.id, s."by", o.name, m.account IN (SELECT value FROM json_each(s.named)) AS you FROM said s JOIN wraps w ON w.msg = s.id AND w.account = m.account LEFT JOIN people o ON o.account = s."by"
+        (SELECT json_group_array(json_array(x.id, x."by", x.name, x.you)) FROM (SELECT s.id, s."by", o.name, CASE WHEN s.answered = m.account THEN 2 ELSE m.account IN (SELECT value FROM json_each(s.named)) END AS you FROM said s JOIN wraps w ON w.msg = s.id AND w.account = m.account LEFT JOIN people o ON o.account = s."by"
           WHERE s.chat = m.chat AND s."at" > m."read" AND s."by" <> m.account AND s.back IS NULL AND s.note IS NULL AND ${noBlock('s."by"', 'm.account')} ORDER BY s."at" DESC LIMIT ${NEWEST}) x) AS unread
       FROM (SELECT m.* ${DUE}) m JOIN chats c ON c.id = m.chat LEFT JOIN people p ON p.account = m.account`).bind(now, chat),
     db.prepare(`UPDATE members SET told = ?1, owed = ?3 WHERE (chat, account) IN (SELECT m.chat, m.account ${DUE})`).bind(now, chat, until)]);
@@ -50,7 +50,7 @@ async function owed(db: D1Database, now: number, chat: string | null, until: num
     const fresh = parsed<[id: string, by: string, name: string | null, you: number][]>(m.unread, []).filter((s) => !m.only || s[3]), n = fresh.length < NEWEST ? Math.min(m.held, fresh.length) : m.held; if (!n) return [];
     const told = fresh.slice(0, n), c = { id: m.chat, kind: m.kind }, by = [...new Map(told.map((s) => [s[1], s[2]])).values()], you = m.kind === 'group' ? told.find((s) => s[3]) : undefined, { names } = noticesOf(m);
     const all = { tag: m.chat, chat: m.chat, title: (m.kind === 'group' ? m.name : by[0]) || 'Chat' };
-    if (you) return [notice(m.account, names, { ...all, body: `${first(you[2])} mentioned you`, plain: 'Someone mentioned you', url: linkTo(c, you[0]) })];
+    if (you) { const did = you[3] === 2 ? 'answered you' : 'mentioned you'; return [notice(m.account, names, { ...all, body: `${first(you[2])} ${did}`, plain: `Someone ${did}`, url: linkTo(c, you[0]) })]; }
     const who = by.length > 2 ? `${by.length} people` : by.map(first).reverse().join(' and ');
     return [notice(m.account, names, { ...all, body: m.kind === 'group' ? `${who} sent ${several(n, 'a message')}` : `Sent you ${several(n, 'a message')}`, plain: `You have ${n === 1 ? 'a new message' : `${n} new messages`}`, url: linkTo(c) })];
   }) };

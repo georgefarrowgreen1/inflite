@@ -46,7 +46,7 @@ async function say(c: C<'chat.say'>): Promise<{ said: Said }> {
     const later = await db.prepare('SELECT "by", chat FROM later WHERE id = ?1').bind(msg).first<{ by: string; chat: string }>(); if (later && (later.by !== me || later.chat !== chat)) throw other();
     if (await sure(db, [here(db), must(db, CAN_SAY, chat, me), sealedFor(db, chat, b), must(db, 'SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM said WHERE id = ?1) AND (SELECT count(*) FROM later WHERE id = ?1) = ?2', msg, later ? 1 : 0),
       ...counted(db, me, 'said', 1, now), ...counted(db, me, 'words', size, now), fits(env, me, { words: size }), ...withFiles(db, going),
-      ...put(db, { id: msg, chat, by: me, now, key: b.key, body: b.body, hash, wraps: b.wraps, named: at.kind === 'group' ? await forWhom(db, me, chat, b) : [] }), ...toTell(db, { chat, msg, by: me }, now),
+      ...put(db, { id: msg, chat, by: me, now, key: b.key, body: b.body, hash, wraps: b.wraps, ...(at.kind === 'group' ? await forWhom(db, me, chat, b) : {}) }), ...toTell(db, { chat, msg, by: me }, now),
       ...(later ? [...drop(db, 'later', msg, chat, { accounts: [me] }, now), db.prepare('DELETE FROM later WHERE id = ?1').bind(msg)] : [])])) {
       heard(c, await sentTo(db, msg)); for (const n of await tellSaid(env, chat, now).catch((e) => (broke('tell', e), []))) c.tell(n); return shown(db, me, msg);
     }
@@ -55,10 +55,10 @@ async function say(c: C<'chat.say'>): Promise<{ said: Said }> {
   }
   throw busy();
 }
-/** Whom it's meant for, of those it's sent to: whoever's named in it, and whoever said what it answers. */
-async function forWhom(db: D1Database, me: string, chat: string, b: { named?: string[]; answers?: string; wraps: Record<string, string> }): Promise<string[]> {
+/** Whom it's meant for, of those it's sent to: whoever's named in it, and whoever said what it answers. `answered` is them when they aren't named as well. */
+async function forWhom(db: D1Database, me: string, chat: string, b: { named?: string[]; answers?: string; wraps: Record<string, string> }): Promise<{ named: string[]; answered?: string }> {
   const whose = b.answers && await db.prepare(`SELECT s."by" FROM said s WHERE s.id = ?2 AND s.chat = ?3 AND s.note IS NULL AND ${sees('?1')}`).bind(me, b.answers, chat).first<string>('by');
-  return [...new Set([...b.named ?? [], ...(whose ? [whose] : [])])].filter((a) => a !== me && Object.hasOwn(b.wraps, a));
+  const named = [...new Set([...b.named ?? [], ...(whose ? [whose] : [])])].filter((a) => a !== me && Object.hasOwn(b.wraps, a)); return { named, ...(whose && named.includes(whose) && !b.named?.includes(whose) ? { answered: whose } : {}) };
 }
 
 /* ---- changed ---- */
@@ -100,7 +100,7 @@ async function back(c: C<'chat.back'>): Promise<{ ok: true }> {
     const s = await own(db, me, chat, msg); if (s.back !== null) return { ok: true };
     if (s.at < now - DAY) throw new Refused('cannot', 'It’s been more than a day, so it can’t be taken back now.');
     if (await sure(db, [here(db), must(db, 'SELECT 1 FROM said WHERE id = ?1 AND n = ?2 AND back IS NULL', msg, s.n), ...letGo(db, [msg]), ...unmarked(db, msg), db.prepare("UPDATE wraps SET box = '' WHERE msg = ?1").bind(msg),
-      db.prepare('UPDATE said SET back = ?2, body = NULL, "key" = NULL, named = NULL, edited = NULL, size = 0 WHERE id = ?1').bind(msg, now), filled(db, me, { words: -s.size }), unsaid(db, me), settle(db, chat, null), ...spread(db, 'said', msg, chat, { msg })])) { heard(c, await sentTo(db, msg)); c.later(swept(env, now)); return { ok: true }; }
+      db.prepare('UPDATE said SET back = ?2, body = NULL, "key" = NULL, named = NULL, answered = NULL, edited = NULL, size = 0 WHERE id = ?1').bind(msg, now), filled(db, me, { words: -s.size }), unsaid(db, me), settle(db, chat, null), ...spread(db, 'said', msg, chat, { msg })])) { heard(c, await sentTo(db, msg)); c.later(swept(env, now)); return { ok: true }; }
     if ((await homeOf(db)).home !== 'here') throw notHere();
   }
   throw busy();

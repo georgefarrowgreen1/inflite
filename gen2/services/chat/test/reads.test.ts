@@ -1,6 +1,6 @@
 // How far someone's read, being here, and typing: right for oneself, shown only between two who both let it, and typing kept nowhere.
 import { afterEach, mock, test } from 'node:test'; import assert from 'node:assert/strict'; import { ADA, all, MAYA, NOW, person, TOM } from './fakes.ts';
-import { talking, type Talking } from './talk.ts'; import { iso } from '@inflite/server';
+import { Device, talking, type Talking } from './talk.ts'; import { iso } from '@inflite/server';
 import { DAY, HOUR, MIN } from '../src/env.ts'; import { leave, note } from '../src/store.ts'; import { tellHeld } from '../src/tell.ts';
 
 afterEach(() => mock.timers.reset());
@@ -56,4 +56,22 @@ test('pinned, quiet and marked unread are one’s own: each by itself, and nobod
   const w = await talking(), c = await w.group([MAYA, TOM]), set = (body: object) => w.ok(MAYA, 'chat.mine', { params: { id: c }, body }), mine = async () => { const { read: _, ...m } = (await row(w, MAYA, c)).mine; return m; }, plain = { unread: 0, again: false, pinned: false }; assert.deepEqual(touched(await set({ pinned: true })), ['maya']); assert.deepEqual(touched(await set({ pinned: true })), []); assert.deepEqual(touched(await set({})), []);
   await set({ quiet: 'always', only: 'named' }); await set({ again: true }); assert.deepEqual(await mine(), { ...plain, pinned: true, again: true, quiet: 'always', only: 'named' }); await set({ pinned: false, only: null, quiet: iso(w.now() + HOUR) }); assert.deepEqual(await mine(), { ...plain, again: true, quiet: iso(w.now() + HOUR) }); await set({ quiet: iso(w.now() - 5) }); assert.deepEqual(await mine(), { ...plain, again: true }); await w.read(MAYA, c, w.now()); assert.deepEqual(await mine(), plain, 'opening it takes the mark off'); await set({ again: true }); await w.read(MAYA, c, w.now()); assert.deepEqual(await mine(), plain, 'also when there’s nothing new to read'); await set({ only: 'none' }); assert.deepEqual(await mine(), { ...plain, only: 'none' }); await set({ only: null });
   assert.deepEqual((await row(w, TOM, c)).mine, { ...plain, read: iso(NOW) }); assert.match(await w.no(ADA, 'chat.mine', { params: { id: c }, body: { pinned: true } }), /^not_found/);
+});
+
+test('nobody sees across a block how far the other’s read since, in a group or a chat of two, nor hears that they have. Lifted, it’s as it is', async () => {
+  for (const [who, other] of [[MAYA, TOM], [TOM, MAYA]] as const) {
+    const w = await talking(), g = await w.group([MAYA, TOM, ADA]), c = await w.pair(MAYA, TOM), since = async () => (await w.ok(TOM, 'chat.sync')).body.seq; await w.say(ADA, g); await w.read(MAYA, g, w.now()); await w.say(ADA, g); await w.say(TOM, c); await w.say(TOM, c); w.pass(MIN);
+    const was = [await on(w, TOM, g, MAYA), await on(w, TOM, c, MAYA)]; assert.deepEqual(was, [[1, 1], [0, null]]); await w.ok(who, 'chat.block', { params: { account: other } }); const seq = await since();
+    await w.say(ADA, g); const [m] = (await w.ok(TOM, 'chat.sync')).body.said.slice(-1), had = await since(); assert.ok(m && had > seq); assert.deepEqual(touched(await w.read(MAYA, g, w.now())), ['ada', 'maya']); assert.deepEqual(touched(await w.read(MAYA, c, w.now())), ['maya']);
+    assert.deepEqual([await on(w, TOM, g, MAYA), await on(w, TOM, c, MAYA)], was, 'where she was'); assert.equal(await since(), had, 'and nothing says it’s moved'); assert.deepEqual(await on(w, ADA, g, MAYA), [w.now() - NOW, w.now() - NOW]); await w.read(TOM, g, w.now()); assert.deepEqual(await on(w, MAYA, g, TOM), [0, null], 'nor the other way');
+    const d = new Device(w, TOM); await d.follow(); await w.ok(who, 'chat.unblock', { params: { account: other } }); await d.follow(); for (const id of [g, c]) assert.deepEqual(d.chats.get(id), await row(w, TOM, id)); assert.equal((await on(w, TOM, g, MAYA))[0], w.now() - NOW);
+  }
+});
+test('one from the older Chat with nothing written down goes by what had been said when the block came', async () => {
+  const w = await talking(), c = await w.pair(MAYA, TOM); await w.say(TOM, c); await w.say(TOM, c); w.pass(MIN); await w.DB.prepare('INSERT INTO blocks ("by", who, "at") VALUES (?1, ?2, ?3)').bind(MAYA, TOM, w.now()).run(); w.pass(MIN); const g = await w.group([MAYA, TOM, ADA]); await w.say(ADA, g); await w.read(MAYA, g, w.now()); await w.read(MAYA, c, w.now());
+  assert.deepEqual(await on(w, TOM, c, MAYA), [2, 2]); assert.equal((await on(w, TOM, g, MAYA))[0], 2 * MIN + 2, 'and in a group they’ve both joined since, by when they did');
+});
+test('when what fades was read isn’t said across a block, but what was said already stays', async () => {
+  const w = await talking(), c = await w.pair(MAYA, TOM); await w.DB.prepare('UPDATE chats SET fade = 7').run(); const a = await w.say(TOM, c); await w.read(MAYA, c, w.now()); const at = iso(w.now()), b = await w.say(TOM, c), when = async () => { const { said } = (await w.ok(TOM, 'chat.older', { params: { id: c }, query: {} })).body; return [a, b].map((m) => said.find((s) => s.id === m.id)!.readOn); };
+  w.pass(MIN); await w.ok(MAYA, 'chat.block', { params: { account: TOM } }); w.pass(MIN); const was = (await w.ok(TOM, 'chat.sync')).body.seq; assert.deepEqual(touched(await w.read(MAYA, c, w.now())), ['maya']); assert.equal((await w.ok(TOM, 'chat.sync')).body.seq, was); assert.deepEqual(await when(), [at, undefined]); const d = new Device(w, TOM); await d.follow(); await w.ok(MAYA, 'chat.unblock', { params: { account: TOM } }); assert.deepEqual(await when(), [at, iso(w.now())]); await d.follow(); assert.equal(d.said.get(b.id)!.readOn, iso(w.now()));
 });

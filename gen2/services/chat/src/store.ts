@@ -46,10 +46,10 @@ export const gated = (all: Handlers<'chat', Env>): Handlers<'chat', Env> => Obje
 }])) as unknown as Handlers<'chat', Env>;
 
 /* ---- rows ---- */
-export interface PersonRow { account: string; name: string; handle: string | null; key: string | null; gen1: string | null; receipts: number; about: number; typing: number; notices: string; seen: number | null; seq: number; floor: number; made: number }
+export interface PersonRow { account: string; name: string; handle: string | null; key: string | null; gen1: string | null; receipts: number; hid: number | null; about: number; typing: number; notices: string; seen: number | null; seq: number; floor: number; made: number }
 export interface ChatRec { id: string; kind: 'pair' | 'group'; pair: string | null; name: string | null; picture: string | null; runs: string | null; list: number; fade: 1 | 7 | 30 | null; fade_by: string | null; was: string | null; made: number; last: number; ended: number | null }
 export interface MemberRow { chat: string; account: string; joined: number; left: number | null; read: number; read_on: number | null; got: number; pinned: number | null; quiet: number | null; only: 'named' | 'none' | null; again: number; here: number | null; told: number | null; owed: number | null; held: number; name: string | null }
-export interface SaidRow { id: string; chat: string; by: string; at: number; form: 1 | 2 | 3; key: string | null; n: number; body: string | null; size: number; hash: string; edited: number | null; back: number | null; fade: 1 | 7 | 30 | null; named: string | null; was: string | null; note: string | null }
+export interface SaidRow { id: string; chat: string; by: string; at: number; form: 1 | 2 | 3; key: string | null; n: number; body: string | null; size: number; hash: string; edited: number | null; back: number | null; fade: 1 | 7 | 30 | null; named: string | null; answered: string | null; was: string | null; note: string | null }
 export interface FileRow { id: string; chat: string; by: string; msg: string | null; size: number; hash: string; once: number; form: number; at: number; gone: number | null }
 interface MarkRec { msg: string; by: string; chat: string; id: string; form: 1 | 2; key: string | null; body: string; was: string | null; at: number; wrap: string | null }
 interface LaterRec { id: string; chat: string; due: number; key: string; body: string; wrap: string; files: string; stuck: LaterRow['stuck'] | null; version: number }
@@ -106,6 +106,10 @@ export async function peopleFor(db: D1Database, me: string, accounts: string[]):
 /** Everyone whose name they need: in a chat while they were, or who wrote something there that they still have, or asked either way. (Someone who's come back
  *  into a group has only the latest time they joined, so when each was there doesn't say whose messages the other has.) */
 export const peopleAround = async (db: D1Database, me: string) => (await db.prepare(`SELECT o.account FROM members m JOIN members o ON o.chat = m.chat AND ((m.left IS NULL OR o.joined <= m.left) AND (o.left IS NULL OR o.left >= m.joined) OR EXISTS (SELECT 1 FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = m.chat AND s."by" = o.account)) WHERE m.account = ?1 UNION SELECT "to" FROM asks WHERE "by" = ?1 AND coalesce(no, 0) >= 0 UNION SELECT "by" FROM asks WHERE "to" = ?1 AND no IS NULL`).bind(me).all<{ account: string }>()).results.map((r) => r.account).filter((a) => a !== me);
+/** Of `o`, someone else in a chat, as ?1 may see it: how far they've read, or across a block how far they had when it was made. (Left out, or going on, it'd tell of
+ *  the block, or of them. One brought from the older Chat has nothing written down, and goes by what had been said.) `n`: which it is in blocks.reads. */
+const upTo = (col: '"read"' | 'got', n: 0 | 1) => `min(o.${col}, coalesce((SELECT min(coalesce(json_extract(b.reads, '$."' || o.chat || '"[' || (CASE b."by" WHEN ?1 THEN ${n + 2} ELSE ${n} END) || ']'), (SELECT max(s."at") FROM said s WHERE s.chat = o.chat AND s."at" <= b."at"), o.joined))
+  FROM blocks b WHERE (b."by" = ?1 AND b.who = o.account) OR (b."by" = o.account AND b.who = ?1)), o.${col})) AS ${col}`;
 /** Their chats, or these of them, as they'd see each. When the others read only shows where both let it. One they've left is as it was
  *  then: what it's called since, who's come or gone and who's read what isn't theirs to know. */
 export async function chatsFor(db: D1Database, me: string, only: string[] | null = null, now = Date.now()): Promise<ChatRow[]> {
@@ -115,7 +119,7 @@ export async function chatsFor(db: D1Database, me: string, only: string[] | null
         (SELECT count(*) FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = c.id AND s."at" > m."read" AND s."by" <> ?1 AND s.back IS NULL AND s.note IS NULL) AS unread,
         (SELECT s."at" FROM said s WHERE s.chat = c.id AND ${sees('?1')} ORDER BY s."at" DESC LIMIT 1) AS newest
       FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND ${list(2, 'c.id')} ORDER BY coalesce(m.left, c.last) DESC, c.id`).bind(me, ids(only)),
-    db.prepare(`SELECT o.chat, o.account, o.joined, o."read", o.got, p.receipts, m.left AS went FROM members m JOIN members o ON o.chat = m.chat AND CASE WHEN m.left IS NULL THEN o.left IS NULL ELSE o.joined <= m.left AND (o.left IS NULL OR o.left >= m.left) END LEFT JOIN people p ON p.account = o.account WHERE m.account = ?1 AND ${list(2, 'm.chat')} ORDER BY o.joined, o.account`).bind(me, ids(only)),
+    db.prepare(`SELECT o.chat, o.account, o.joined, ${upTo('"read"', 0)}, ${upTo('got', 1)}, p.receipts, m.left AS went FROM members m JOIN members o ON o.chat = m.chat AND CASE WHEN m.left IS NULL THEN o.left IS NULL ELSE o.joined <= m.left AND (o.left IS NULL OR o.left >= m.left) END LEFT JOIN people p ON p.account = o.account WHERE m.account = ?1 AND ${list(2, 'm.chat')} ORDER BY o.joined, o.account`).bind(me, ids(only)),
     db.prepare('SELECT receipts FROM people WHERE account = ?1').bind(me),
   ]);
   const says = !!(us!.results[0] as { receipts: number } | undefined)?.receipts, people = new Map<string, ChatRow['people']>();
@@ -138,9 +142,9 @@ const filesOf = async (db: D1Database, msgs: string[]) => {
 };
 /** What's been said that they may see and `where` is true of (`s` is the row; its values from ?2), in the order given. Everything
  *  that answers a message comes through here, so who may see one is said once.
- *  `readOn` of one of theirs: when the last of the others read it, if they all have, nobody hides it, and it wasn't since they left. Of anyone else's: when they did. */
+ *  `readOn` of one of theirs: when the last of the others read it, if they all have, nobody hides it, none of them did across a block, and it wasn't since they left. Of anyone else's: when they did. */
 export async function saidFor(db: D1Database, me: string, where: string, v: unknown[], order = 's."at"', limit = 500): Promise<Said[]> {
-  const { results } = await db.prepare(`SELECT s.*, w.box, CASE WHEN s."by" <> ?1 THEN w.read_on ELSE (SELECT CASE WHEN count(*) = count(o.read_on) AND min(p.receipts) = 1 AND max(o.read_on) <= coalesce((SELECT i.left FROM members i WHERE i.chat = s.chat AND i.account = ?1), 9e15) THEN max(o.read_on) END FROM wraps o JOIN people p ON p.account IN (o.account, ?1) WHERE o.msg = s.id AND o.account <> ?1) END AS read_on
+  const { results } = await db.prepare(`SELECT s.*, w.box, CASE WHEN s."by" <> ?1 THEN w.read_on ELSE (SELECT CASE WHEN count(*) = count(o.read_on) AND min(p.receipts) = 1 AND min(NOT EXISTS (SELECT 1 FROM blocks b WHERE b."at" < o.read_on AND ((b."by" = ?1 AND b.who = o.account) OR (b."by" = o.account AND b.who = ?1)))) AND max(o.read_on) <= coalesce((SELECT i.left FROM members i WHERE i.chat = s.chat AND i.account = ?1), 9e15) THEN max(o.read_on) END FROM wraps o JOIN people p ON p.account IN (o.account, ?1) WHERE o.msg = s.id AND o.account <> ?1) END AS read_on
     FROM said s LEFT JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE ${sees('?1')} AND (${where}) ORDER BY ${order} LIMIT ${Math.floor(limit)}`).bind(me, ...v).all<SaidRow & { box: string | null; read_on: number | null }>();
   const files = results.length ? await filesOf(db, results.map((s) => s.id)) : new Map<string, Said['files']>();
   return results.map((s) => ({
@@ -219,12 +223,12 @@ export const unsaid = (db: D1Database, account: string): Statement => db.prepare
 
 /** Puts something in a chat: said, or a note of what happened. Its place is after everything there. The caller's `must`s come first in the
  *  batch, and it's told to everyone who has a wrap, or for a bare note to whoever's in the chat once it's in. */
-export function put(db: D1Database, m: { id: string; chat: string; by: string; now: number; form?: 2 | 3; key?: string | null; body?: string | null; hash?: string; wraps?: Record<string, string>; named?: string[]; note?: ChatNote }): Statement[] {
+export function put(db: D1Database, m: { id: string; chat: string; by: string; now: number; form?: 2 | 3; key?: string | null; body?: string | null; hash?: string; wraps?: Record<string, string>; named?: string[]; answered?: string; note?: ChatNote }): Statement[] {
   const wraps = m.wraps ?? {}, size = sizeOf(m.body ?? null, wraps), whom: Whom = m.body ? { msg: m.id } : { chat: m.chat };
   return [
     db.prepare('UPDATE chats SET last = max(?2, last + 1) WHERE id = ?1').bind(m.chat, m.now),
-    db.prepare(`INSERT INTO said (id, chat, "by", "at", form, "key", body, size, hash, fade, named, note) SELECT ?1, id, ?3, last, ?4, ?5, ?6, ?7, ?8, CASE WHEN ?10 IS NULL THEN fade END, ?9, ?10 FROM chats WHERE id = ?2`)
-      .bind(m.id, m.chat, m.by, m.form ?? 2, m.key ?? null, m.body ?? null, size, m.hash ?? '', m.named?.length ? JSON.stringify(m.named) : null, m.note ? JSON.stringify(m.note) : null),
+    db.prepare(`INSERT INTO said (id, chat, "by", "at", form, "key", body, size, hash, fade, named, note, answered) SELECT ?1, id, ?3, last, ?4, ?5, ?6, ?7, ?8, CASE WHEN ?10 IS NULL THEN fade END, ?9, ?10, ?11 FROM chats WHERE id = ?2`)
+      .bind(m.id, m.chat, m.by, m.form ?? 2, m.key ?? null, m.body ?? null, size, m.hash ?? '', m.named?.length ? JSON.stringify(m.named) : null, m.note ? JSON.stringify(m.note) : null, m.answered ?? null),
     // (someone who's blocked the writer, or been blocked by them, isn't sent what's said. A group's own list still reaches everyone in it, or it would look tampered with)
     m.body ? db.prepare(`INSERT INTO wraps (msg, account, box) SELECT ?1, w.key, w.value FROM json_each(?2) w WHERE ?3 OR ${noBlock('w.key', '?4')}`).bind(m.id, JSON.stringify(wraps), m.note ? 1 : 0, m.by) : null,
     size ? filled(db, m.by, { words: size }) : null, ...spread(db, 'said', m.id, m.chat, whom),

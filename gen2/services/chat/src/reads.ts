@@ -8,15 +8,15 @@ import { settle } from './tell.ts';
 /** Someone who's asked anything this lately may be looking at whether their friends are here. */
 const ABOUT = 2 * MIN;
 
-/** Up to here, and never back. Only that it's moved is told, and only between two who both let the other see. */
+/** Up to here, and never back. Only that it's moved is told, and only between two who both let the other see, with no block between them. */
 async function read(c: C<'chat.read'>): Promise<{ ok: true }> {
   const { env: { DB: db }, actor: { account: me }, params: { id: chat }, body: b } = c, now = +c.now, { chat: at, mine: m } = await hadChat(db, me, chat);
   // (nobody's read what hasn't been said, whatever a device's clock makes of it)
   const last = m.left ?? at.last, upto = b.upto ? Math.min(ms(b.upto), last) : 0, to = Math.max(m.read, upto), got = Math.max(m.got, to, b.got ? Math.min(ms(b.got), last) : 0);
   if (to === m.read && got === m.got && !(b.upto && m.again)) return { ok: true };
   const [others, fades, wrote] = await db.batch([
-    db.prepare('SELECT o.account FROM members o JOIN people p ON p.account = o.account AND p.receipts = 1 JOIN people i ON i.account = ?2 AND i.receipts = 1 WHERE o.chat = ?1 AND o.account <> ?2 AND o.left IS NULL AND ?3 IS NULL').bind(chat, me, m.left),
-    db.prepare('SELECT s.id, s."by", (o.left IS NULL OR o.left >= ?5) AND (SELECT min(receipts) FROM people WHERE account IN (?2, s."by")) AND EXISTS (SELECT 1 FROM wraps b WHERE b.msg = s.id AND b.account = s."by") AS sees FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?2 AND w.read_on IS NULL JOIN members o ON o.chat = s.chat AND o.account = s."by" WHERE s.chat = ?1 AND s."at" > ?3 AND s."at" <= ?4 AND s."by" <> ?2 AND s.fade IS NOT NULL').bind(chat, me, m.read, to, now),
+    db.prepare(`SELECT o.account FROM members o JOIN people p ON p.account = o.account AND p.receipts = 1 JOIN people i ON i.account = ?2 AND i.receipts = 1 WHERE o.chat = ?1 AND o.account <> ?2 AND o.left IS NULL AND ?3 IS NULL AND ${noBlock('o.account', '?2')}`).bind(chat, me, m.left),
+    db.prepare(`SELECT s.id, s."by", (o.left IS NULL OR o.left >= ?5) AND (SELECT min(receipts) FROM people WHERE account IN (?2, s."by")) AND EXISTS (SELECT 1 FROM wraps b WHERE b.msg = s.id AND b.account = s."by") AND ${noBlock('s."by"', '?2')} AS sees FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?2 AND w.read_on IS NULL JOIN members o ON o.chat = s.chat AND o.account = s."by" WHERE s.chat = ?1 AND s."at" > ?3 AND s."at" <= ?4 AND s."by" <> ?2 AND s.fade IS NOT NULL`).bind(chat, me, m.read, to, now),
     db.prepare('SELECT DISTINCT s."by" FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?2 WHERE s.chat = ?1 AND s."at" > ?3 AND s."at" <= ?4').bind(chat, me, m.read, got),
   ]) as [D1Result<{ account: string }>, D1Result<{ id: string; by: string; sees: number }>, D1Result<{ by: string }>];
   const see = new Set(others.results.map((o) => o.account)), all = fades.results.map((s) => s.id), still = fades.results.filter((s) => s.sees), by = [...new Set(still.map((s) => s.by))];

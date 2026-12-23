@@ -1,6 +1,6 @@
 // What Mail needed: a letter in its own frame, plain words, a head for each message, and somewhere to write one.
 import { Fragment, type ComponentChildren, type Ref } from 'preact';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Source } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
@@ -14,7 +14,8 @@ type Kids = { children?: ComponentChildren };
 export function LetterFrame({ html, images, label, children }: Kids & { html: string; images?: boolean; label: string }) {
   const ref = useRef<HTMLIFrameElement>(null), [px, setPx] = useState(0), [lost, setLost] = useState(false), n = useRef(0), ready = useRef(false);
   const show = () => ref.current?.contentWindow?.postMessage({ t: 'mail', html }, '*');
-  useEffect(() => {
+  // (heard from before it's drawn: the frame says it's ready once, and on a busy page that's sooner than an effect)
+  useLayoutEffect(() => {
     const hear = (e: MessageEvent<{ t?: unknown; px?: unknown } | null>) => {
       if (!ref.current || e.source !== ref.current.contentWindow || typeof e.data !== 'object' || !e.data) return;
       if (e.data.t === 'ready') { ready.current = true; setLost(false); show(); } else if (e.data.t === 'height') { const tall = e.data.px; setPx((was) => heightNow(was, tall, ++n.current)); }

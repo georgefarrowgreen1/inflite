@@ -93,7 +93,7 @@ async function removed(c: C<'chat.remove'>): Promise<void> {
 
   // What's left of the others' is different without them: whom it names, who's opened what came with it, and when the last of them read it.
   await some<{ id: string }>(`SELECT s.id FROM said s JOIN members m ON m.chat = s.chat AND m.account = ?1 WHERE instr(s.named, '"' || ?1 || '"') > 0 OR EXISTS (SELECT 1 FROM files f JOIN opened o ON o.file = f.id AND o.account = ?1 WHERE f.msg = s.id) OR EXISTS (SELECT 1 FROM wraps w JOIN wraps o ON o.msg = w.msg AND o.read_on IS NOT NULL WHERE w.msg = s.id AND w.account = ?1) LIMIT 500`, async (s) => {
-    const ids = s.map((x) => x.id), all = await lots(db, ids); await db.batch([...[`UPDATE said SET named = (SELECT json_group_array(value) FROM json_each(named) WHERE value <> ?2) WHERE id IN ${THOSE} AND instr(named, ?2)`,
+    const ids = s.map((x) => x.id), all = await lots(db, ids); await db.batch([...[`UPDATE said SET answered = nullif(answered, ?2), named = (SELECT json_group_array(value) FROM json_each(named) WHERE value <> ?2) WHERE id IN ${THOSE} AND instr(named, ?2)`,
       `DELETE FROM opened WHERE account = ?2 AND file IN (SELECT id FROM files WHERE msg IN ${THOSE})`, `DELETE FROM wraps WHERE account = ?2 AND msg IN ${THOSE}`].map((x) => db.prepare(x).bind(JSON.stringify(ids), me)), ...again(all)]);
   });
 

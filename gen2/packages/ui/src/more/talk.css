@@ -9,12 +9,14 @@
 .i-talk-in:empty { display: none; }
 .i-talk-in > .i-day-mark { padding-block: var(--s1); text-align: center; overflow-wrap: anywhere; }
 .i-talk-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s2) var(--s3); min-height: calc(var(--tap) + var(--s4)); font-size: var(--t2); color: var(--mut); text-align: center; }
-.i-talk-end > button { scroll-margin-block: 76px 100px; }
+:is(.i-talk-msg, .i-talk-end > button) { scroll-margin-block: calc(var(--head, 64px) + 12px) 100px; }
+/* (it can't be pressed again while they come, and it doesn't look as if it could) */
+.i-talk-end > button[aria-disabled] { opacity: 1; color: var(--mut); font-weight: 400; }
 .i-talk-new { display: flex; align-items: center; gap: var(--s3); font-size: var(--t1); font-weight: var(--bold); }
 .i-talk-new::before, .i-talk-new::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--lime); }
 .i-talk-down { position: absolute; inset-block-end: calc(100% + var(--s2)); inset-inline-end: 0; width: var(--tap); height: var(--tap); border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shade); }
 .i-talk-down svg { width: 20px; height: 20px; }
-.i-talk-down b { position: absolute; inset-block-start: calc(-1 * var(--s2)); min-width: 22px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); font-size: var(--t1); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.i-talk-down b { position: absolute; inset-block-start: calc(-1 * var(--s2)); min-width: 22px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); box-shadow: 0 0 0 2px var(--surface); font-size: var(--t1); line-height: 1.4; font-variant-numeric: tabular-nums; }
 
 /* ---- a run ---- */
 .i-talk-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
@@ -25,6 +27,8 @@
 .i-talk-run[data-group] > .i-talk-row { display: contents; }
 .i-talk-said { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .i-talk-av { align-self: end; line-height: 0; }
+/* (beside the words, and not the marks that hang under them) */
+.i-talk-av:has(+ .i-talk-said > :last-child > .i-talk-marks > span:not(.i-sr)) { margin-block-end: 20px; }
 .i-talk-who, .i-talk-foot { font-size: var(--t1); color: var(--mut); }
 .i-talk-who { padding-inline: 14px 0; overflow-wrap: anywhere; }
 .i-talk-foot { display: flex; flex-wrap: wrap; gap: 0 var(--s2); padding-inline: 6px; font-variant-numeric: tabular-nums; }
@@ -33,7 +37,9 @@
 .i-talk-foot button::before { content: ""; position: absolute; inset: -14px -10px; }
 
 /* ---- one message: its body, what's beside it, and what's under it ---- */
-.i-talk-msg { --most: min(82%, 34rem, 100% - 60px); position: relative; display: grid; grid-template-columns: fit-content(var(--most)) auto auto 1fr; align-items: center; border-radius: 20px; touch-action: pan-y pinch-zoom; scroll-margin-block: 76px 100px; }
+.i-talk-msg { --most: min(82%, 34rem, 100% - 60px); position: relative; display: grid; grid-template-columns: fit-content(var(--most)) auto auto 1fr; align-items: center; border-radius: 20px; touch-action: pan-y pinch-zoom; }
+/* (over the ones either side, or they'd cover its ring) */
+.i-talk-msg:is([data-at], :focus-visible) { z-index: 1; }
 .i-talk-msg[data-me] { grid-template-columns: 1fr auto auto fit-content(var(--most)); }
 .i-talk-msg > * { grid-column: 1; grid-row: 1; }
 .i-talk-msg[data-me] > * { grid-column: 4; }
@@ -91,6 +97,7 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
   .i-talk-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .i-talk-msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .i-talk-msg a { -webkit-touch-callout: default; }
+  .i-talk-do kbd { display: none; }
 }
 .i-talk-pull { position: absolute; inset-inline-start: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--quiet); color: var(--ink); opacity: 0; scale: .7; transition: scale var(--quick) var(--ease); }
 .i-talk-pull svg { width: 18px; height: 18px; }
@@ -98,7 +105,8 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-msg[data-pull] > .i-talk-pull { opacity: 1; }
 .i-talk-msg[data-pull="on"] > .i-talk-pull { background: var(--ink); color: var(--surface); scale: 1; }
 .i-talk-msg[data-pull] .i-talk-body { translate: var(--by) 0; transition: none; }
-.i-talk-msg[data-picking] { min-height: calc(var(--tap) + 2px); padding-inline-start: var(--tap); cursor: pointer; border-radius: var(--r-field); }
+.i-talk-msg[data-picking] { min-height: calc(var(--tap) + 2px); padding-block: 3px; padding-inline-start: var(--tap); cursor: pointer; border-radius: var(--r-field); }
+.i-talk-run:not([data-me]):has([data-picking]) > .i-talk-foot { padding-inline-start: calc(var(--tap) + 6px); }
 .i-talk-msg[data-picking] .i-talk-body { pointer-events: none; }
 .i-talk-msg[data-on] { background: var(--lime-tint); }
 /* (from the edge of the whole line: a column is all it would be measured from) */
@@ -122,6 +130,7 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-pics b { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); color: var(--on-navy); font-size: var(--t5); }
 .i-talk-none { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s1); padding: var(--s2); color: var(--mut); font-size: var(--t2); text-align: center; }
 .i-talk-none svg { width: 24px; height: 24px; }
+.i-talk-none small { font-size: var(--t1); }
 .i-talk-film { position: absolute; inset-block-end: var(--s2); inset-inline-start: var(--s2); display: inline-flex; align-items: center; gap: var(--s1); min-height: 26px; padding: 2px var(--s2); border-radius: var(--r-pill); background: var(--navy); color: var(--on-navy); font-size: var(--t1); font-weight: 600; font-variant-numeric: tabular-nums; }
 .i-talk-film svg { width: 14px; height: 14px; }
 .i-talk-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); width: 320px; max-width: 100%; padding: var(--s3) 14px; border-radius: 20px; background: var(--theirs); overflow-wrap: anywhere; }
@@ -143,10 +152,10 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); width: 270px; max-width: 100%; margin-inline: -4px; }
 .i-talk-msg .i-talk-voice .i-round, .i-talk-speed { background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .i-talk-voice .i-round:disabled { opacity: .5; }
-/* (32 bars at their narrowest, or they'd run into the time) */
-.i-talk-wave { flex: 1 1 94px; min-width: 0; height: var(--tap); display: flex; align-items: center; gap: 2px; border-radius: var(--s2); }
+/* (24 bars, far enough apart to be told from each other beside a time and a speed) */
+.i-talk-wave { flex: 1 1 94px; min-width: 0; height: var(--tap); display: flex; align-items: center; justify-content: space-between; gap: 2px; border-radius: var(--s2); }
 .i-talk-wave[role="slider"] { cursor: pointer; touch-action: none; }
-.i-talk-wave i { flex: 1; min-width: 1px; height: calc(var(--v) * .6); border-radius: 2px; background: currentColor; opacity: .38; }
+.i-talk-wave i { flex: 1; min-width: 1px; max-width: 3px; height: calc(var(--v) * .6); border-radius: 2px; background: currentColor; opacity: .38; }
 .i-talk-wave i[data-on] { opacity: 1; }
 .i-talk-time { font-size: var(--t1); font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: end; }
 .i-talk-speed { position: relative; min-width: var(--tap); min-height: 30px; padding-inline: var(--s2); border-radius: var(--r-pill); font-size: var(--t1); font-weight: var(--bold); text-align: center; }
@@ -183,7 +192,8 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 
 /* ---- what can be done, and choosing an emoji ---- */
 .i-talk-pop { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; color: var(--ink); font-size: var(--t3); line-height: 1.4; cursor: auto; text-align: start; }
-.i-talk-top { padding: var(--s3) 14px; border-radius: 20px; background: var(--ground); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* (its room above and below is a border, which nothing shows through: a fourth line would, in padding) */
+.i-talk-top { padding: 0 14px; border-block: var(--s3) solid var(--ground); border-radius: 20px; background: var(--ground); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .i-talk-six { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .i-talk-six > button { width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: var(--t5); line-height: 1; color: var(--ink); }
 .i-talk-six > button:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--lime-tint); outline: 2px solid var(--ink); outline-offset: -2px; }
@@ -195,7 +205,8 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-do svg { flex: none; width: 20px; height: 20px; color: var(--mut); }
 .i-talk-do span { flex: 1; }
 .i-talk-do kbd { font: inherit; font-size: var(--t1); color: var(--mut); }
-.i-sheet .i-talk-six { gap: var(--s1) 0; }
+/* (seven of them, in a row on the narrowest phone too: there they take a little of the sheet's edges) */
+.i-sheet .i-talk-six { gap: var(--s1) 0; margin-inline: min(0px, (100% - 7 * var(--tap)) / 2); }
 .i-sheet .i-talk-do > * { padding-inline: 0; min-height: 48px; }
 .i-sheet .i-talk-do kbd { display: none; }
 .i-talk-emoji .i-talk-quiet { color: var(--mut); opacity: 1; }
@@ -214,6 +225,7 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 @media (forced-colors: active) {
   :is(.i-talk-bub, .i-talk-card, .i-talk-marks > span:not(.i-sr), .i-talk-pop, .i-talk-x svg, .i-talk-down b, .i-talk-film, .i-talk-typing) { border: 1px solid CanvasText; }
   .i-talk-msg[data-big] .i-talk-bub { border: 0; }
+  .i-talk-top { border-color: Canvas; }
   :is(.i-talk-wave i, .i-talk-typing i, .i-talk-red, .i-talk-new::before, .i-talk-new::after) { forced-color-adjust: none; background: CanvasText; }
   .i-talk-msg[data-on] { outline: 2px solid Highlight; }
 }
