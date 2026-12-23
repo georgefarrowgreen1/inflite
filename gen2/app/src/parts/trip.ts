@@ -6,11 +6,13 @@ import type { Moment } from './kinds.ts';
 import { DAY, addDays, dayAt, dayName, daysFrom, instantOn, isDay, money, timeAt } from './words.ts';
 
 export type Trip = Extract<Item, { type: 'trip' }>; export type Part = ItemData['trip']['parts'][number];
+/** What's booked for it. (One that was made on this device, and hasn't been read again since, may not have the list at all.) */
+export const partsIn = (t: Trip): Part[] => (t.data.parts as Part[] | undefined) ?? [];
 export const PARTS: { value: Part['kind']; label: string }[] = [{ value: 'flight', label: 'Flight' }, { value: 'train', label: 'Train' }, { value: 'ferry', label: 'Ferry' }, { value: 'coach', label: 'Coach' }, { value: 'car', label: 'Car' }, { value: 'stay', label: 'Somewhere to stay' }, { value: 'activity', label: 'Something to do' }, { value: 'other', label: 'Something else' }];
 export const GOES = new Set<Part['kind']>(['flight', 'train', 'ferry', 'coach', 'car']);
 /** Its days, first to last, by its own dates or by what's booked. At most two months: longer than that, only the start of it. */
 export function tripDays(t: Trip, zone: string): string[] {
-  const own = [t.allDay, t.allDayUntil, t.starts && dayAt(zone, t.starts), t.ends && dayAt(zone, Date.parse(t.ends) - 1)].filter((x): x is string => !!x), booked = t.data.parts.flatMap((p) => [p.starts, ...(p.ends ? [p.ends] : [])]).map((x) => dayAt(zone, x)), all = [...own, ...booked].sort(); if (!all.length) return [];
+  const own = [t.allDay, t.allDayUntil, t.starts && dayAt(zone, t.starts), t.ends && dayAt(zone, Date.parse(t.ends) - 1)].filter((x): x is string => !!x), booked = partsIn(t).flatMap((p) => [p.starts, ...(p.ends ? [p.ends] : [])]).map((x) => dayAt(zone, x)), all = [...own, ...booked].sort(); if (!all.length) return [];
   return Array.from({ length: Math.min(62, daysFrom(all[0]!, all.at(-1)!) + 1) }, (_, i) => addDays(all[0]!, i));
 }
 export interface Stop { id: string; time: string; at?: string; title: string; detail?: string; /** a booking of this trip's, to open and change */ part?: Part; /** something else in the day */ moment?: Moment; order: number }
@@ -24,7 +26,7 @@ function booked(p: Part, day: string, zone: string): Stop[] {
 }
 /** One day of it: what's booked, and what else is planned then. To-dos and bills stay in Day unless they go with the trip. */
 export function stopsOn(t: Trip, day: string, view: View | undefined, goes: Set<string>, zone: string): Stop[] {
-  const parts = t.data.parts.flatMap((p) => booked(p, day, zone)), rest = (view?.moments ?? []).filter((m) => m.item !== t.id && (goes.has(m.item ?? '') || (m.slot !== 'to-do' && (m.type === 'event' || m.type === 'activity' || m.type === 'trip'))));
+  const parts = partsIn(t).flatMap((p) => booked(p, day, zone)), rest = (view?.moments ?? []).filter((m) => m.item !== t.id && (goes.has(m.item ?? '') || (m.slot !== 'to-do' && (m.type === 'event' || m.type === 'activity' || m.type === 'trip'))));
   return [...parts, ...rest.map((m): Stop => ({ id: m.id, time: '', title: m.title, moment: m, order: m.slot === 'timed' && m.at ? Date.parse(m.at) : m.slot === 'all-day' ? 0 : Number.MAX_SAFE_INTEGER }))].sort((a, b) => a.order - b.order);
 }
 

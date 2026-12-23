@@ -18,7 +18,7 @@ export const lineOf = (b: Brief): string | undefined => b.type === 'activity' &&
 /** What an item says, for looking through with no connection. */
 export function saidBy(i: Item): string {
   if (i.sealed) return ''; const d = i.data as Record<string, unknown>, some = [i.title, ...['notes', 'location', 'address', 'place', 'preview'].map((k) => typeof d[k] === 'string' ? d[k] as string : '')];
-  if (i.type === 'person') some.push(...i.data.emails, ...i.data.phones); if (i.type === 'document') some.push(...(i.data.checks ?? []).map((c) => c.text), plainOf(i.data.body ?? ''), ...[...i.data.through ?? [], ...i.data.stops ?? []].map((p) => p.label ?? '')); if (i.type === 'trip') some.push(...i.data.parts.map((p) => p.title)); return some.join('\n');
+  if (i.type === 'person') some.push(...i.data.emails, ...i.data.phones); if (i.type === 'document') some.push(...(i.data.checks ?? []).map((c) => c.text), plainOf(i.data.body ?? ''), ...[...i.data.through ?? [], ...i.data.stops ?? []].map((p) => p.label ?? '')); if (i.type === 'trip') some.push(...(i.data.parts ?? []).map((p) => p.title)); return some.join('\n');
 }
 
 export type Group = 'Notes and lists' | 'Files' | 'Trips' | 'Days' | 'People' | 'Places' | 'Money' | 'Rides and routes' | 'Messages';
