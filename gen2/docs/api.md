@@ -1178,7 +1178,7 @@ Notify this device. `push.on`
 
 ### DELETE /v2/push
 
-Stop notifying this device. `push.off`
+Stop notifying a device. `push.off`
 
 - Who: signed in
 - Sent in the body: `{ endpoint: string }`

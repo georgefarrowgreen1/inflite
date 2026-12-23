@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { Button, Field, FileButton, Select, Sheet, Stack, Text, say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
-import { did, failed, items, me, online, type Change } from '../../data.ts';
+import { did, failed, items, me, online, useRoute, type Change } from '../../data.ts';
 import { insideOf, undoAll, useFolders } from '../../parts/folders.tsx';
 import { picturesIn, type Doc } from '../../parts/note.ts';
 import { putUp } from '../../parts/uploads.ts';
@@ -15,12 +15,14 @@ import { go } from '../../router.ts';
 const MAX = 5 * 1024 ** 3;
 /** Files, from the button, dropped or pasted: who sees them and which folder, then they're on their way. */
 export function FilesSheet({ files, space: at = 'me', folder: into, onClose }: { files: File[]; space?: string; folder?: Doc; onClose: () => void }) {
-  const [all, set] = useState(files), [space, setSpace] = useState(into?.space ?? at), [folder, setFolder] = useState(into?.id ?? ''), folders = useFolders().filter((f) => f.space === space), big = all.filter((f) => f.size > MAX), ok = all.filter((f) => f.size <= MAX);
+  const [all, set] = useState(files), [space, setSpace] = useState(into?.space ?? at), [folder, setFolder] = useState(into?.id ?? ''), folders = useFolders().filter((f) => f.space === space);
+  // (what there's no room for is said here, before it's sent and refused)
+  const room = useRoute('files.room', {}, { fresh: 60e3 }).data, left = room ? Math.min(MAX, Math.max(0, room.limit - room.used)) : MAX, big = all.filter((f) => f.size > left), ok = all.filter((f) => f.size <= left);
   const start = () => { void putUp(ok, { space, ...(folder ? { folder } : {}) }); say(online.value ? `${ok.length === 1 ? `“${ok[0]!.name}” is` : `${count(ok.length, 'file')} are`} on ${ok.length === 1 ? 'its' : 'their'} way up` : `${ok.length === 1 ? 'It goes' : 'They go'} up once you’re connected. Keep InFlite open until then.`); onClose(); };
   return <Sheet title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
     <FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton>
     {ok.length > 0 ? <Text>{`${listOf(ok.slice(0, 3).map((f) => f.name))}${ok.length > 3 ? ` and ${count(ok.length - 3, 'more', 'more')}` : ''}, ${sizeName(ok.reduce((n, f) => n + f.size, 0))}`}</Text> : <Text tone="mut">You can also drop files anywhere in the Library, or paste them.</Text>}
-    {big.length > 0 && <Text tone="bad">{`${listOf(big.map((f) => f.name))} can’t go up: a file can be up to 5 GB.`}</Text>}
+    {big.length > 0 && <Text tone="bad">{`${listOf(big.map((f) => f.name))} can’t go up: ${room ? `there’s ${sizeName(left)} left for your files` : 'a file can be up to 5 GB'}.`}</Text>}
     {!into && <SpacePick value={space} onChange={(s) => { setSpace(s); setFolder(''); }} />}{!into && folders.length > 0 && <Select label="Folder" value={folder} onChange={setFolder} options={[{ value: '', label: 'No folder' }, ...folders.map((f) => ({ value: f.id, label: f.title }))]} />}</Stack></Sheet>;
 }
 /** Moves things to a space, and what's in them: a folder's contents, a note's pictures. What someone else added stays where they are. */

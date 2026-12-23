@@ -14230,7 +14230,7 @@
    },
    "delete": {
     "operationId": "push.off",
-    "summary": "Stop notifying this device",
+    "summary": "Stop notifying a device",
     "tags": [
      "push"
     ],
