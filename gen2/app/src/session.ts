@@ -28,7 +28,7 @@ import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
-import { stayOn, stopNotifying } from './notices.ts';
+import { forgotten, letGoHere, stayOn } from './notices.ts';
 import { askOlder } from './older.ts';
 export { keepNotified, notify, notifying, stopNotifying, type Notifying } from './notices.ts';
 
@@ -442,5 +442,7 @@ export async function signOut(anyway = false): Promise<number> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
   const app = inApp() ? await load(() => import('./native.ts')) : null; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(() => app.hello.peek()?.waiting ?? 0)]) : 0;
   if (await unsent() || shared) { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
-  await stopNotifying().catch(() => {}); await call('signout'); last = null; await app?.ask('out', {}).catch(() => {}); await signedOut(); return 0;
+  // (InFlite ends this sign-in's notifications with it. The rest waits for the browser's push company, the app or another tab, and they aren't kept signed in for that: it goes on by itself, or the next page does it)
+  const moment = (...going: (Promise<unknown> | undefined)[]) => Promise.race([Promise.allSettled(going), pause(700)]);
+  await moment(forgotten()); await call('signout').catch((e: unknown) => { void stayOn().catch(() => {}); throw e; }); last = null; await moment(letGoHere(), app?.ask('out', {})); await signedOut(); return 0;
 }
