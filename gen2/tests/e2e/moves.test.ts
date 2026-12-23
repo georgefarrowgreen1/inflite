@@ -34,7 +34,7 @@ async function goOn(w: World, d: Device, areas: readonly Name[] = AREAS): Promis
 /** Waits for something that comes of their having InFlite open. (That's noticed once a minute, so what has to be looked at again may take two.) */
 const open = <T>(d: Device, what: string, f: () => Promise<T | null | undefined | false>) => until(what, async () => { await d.page.evaluate(() => hands.data.call('me.get')); return f(); }, 200);
 /** Every part of them says as many here as there. */
-const even = (m: Map<string, Move>, areas: readonly Name[] = AREAS) => { for (const a of areas) for (const p of m.get(a)!.parts) assert.equal(p.here, p.there, `${a}, ${p.name}`); };
+const even = (m: Map<string, Move>, areas: readonly Name[] = AREAS) => { for (const a of areas) for (const p of m.get(a)!.parts) { assert.equal(typeof p.there, 'number', `${a}, ${p.name}, counted`); assert.equal(p.here, p.there, `${a}, ${p.name}`); } };
 
 /* ---- what's on each side ---- */
 const sha = (x: Uint8Array) => createHash('sha256').update(x).digest('hex');
@@ -66,7 +66,7 @@ async function ids(d: Device): Promise<Map<string, string>> { const some = await
 /** All four, both sides, each in its own way. */
 async function matches(d: Device, w: World, who: string, there: There, but: { titles?: string[]; files?: string[] } = {}): Promise<void> {
   // (files are documents here too, and aren't notes there)
-  await sameFiles(d, w.g, who, but.files); await same(d, there, [...but.titles ?? [], ...(await papers(d)).map((i) => i.title)]); assert.equal(await photoHere(d), photoThere(w.g, who), 'the photo');
+  await sameFiles(d, w.g, who, but.files); await same(d, there, [...but.titles ?? [], ...(await papers(d)).map((i) => i.title)]); assert.equal(await photoHere(d), photoThere(w.g, who), 'the photo'); assert.deepEqual(await labels(d), placesThere(w.g, who), 'the places');
 }
 /** All that the older one keeps for anybody, to see whether any of it's different. */
 const held = (g: StandIn) => JSON.stringify([...['rec/', 'act/', 'cal/', 'rules/'].flatMap((x) => g.state('diary').list(x)), ...['node/', 'photo/'].flatMap((x) => g.state('files').list(x)), ...['maya/', 'tom/', 'ada/'].flatMap((x) => g.state('weather').list(x))]);
@@ -91,7 +91,7 @@ test('all four at once: moved, added to there afterwards, gone back and moved ag
   const w = await world(t, 'all'), { s, g } = w, there = pretend(g.state('diary'), 'maya'), due = toRing(there), told = JSON.stringify(weatherThere(g, 'maya')!.data.notify), d = await comes(t, w, 'Maya');
   // (each begins by itself, as she opens InFlite)
   const m = await all(d, 'moved'); even(m); assert.deepEqual([...m.keys()], [...AREAS]); assert.ok([...m.values()].every((x) => x.canGoBack)); assert.deepEqual(m.get('files')!.parts.map((p) => p.here), [6, 3, 1]); assert.equal(m.get('weather')!.parts[0]!.here, weather.PLACES.length);
-  await ringsHere(d, there, due); await matches(d, w, 'maya', there); const names = placesThere(g, 'maya'); assert.deepEqual(await labels(d), names); assert.equal(JSON.stringify(weatherThere(g, 'maya')!.data.notify), told, 'the older one still tells her of the weather, as nobody has said otherwise'); const first = await ids(d);
+  await ringsHere(d, there, due); await matches(d, w, 'maya', there); const names = placesThere(g, 'maya'); assert.equal(JSON.stringify(weatherThere(g, 'maya')!.data.notify), told, 'the older one still tells her of the weather, as nobody has said otherwise'); const first = await ids(d);
 
   // She changes one of each here, and a phone that was asleep changes several of each there. What's new there comes; what she did stays, and nothing goes back
   const budget = (await papers(d)).find((i) => i.title === 'Budget.csv')!, ideas = (await named(d, 'document', 'Everything about the kitchen'))!; await change(d, budget, { title: 'What it all cost.csv' }); await change(d, ideas, { title: 'The new kitchen' }); const mine = await add(d, 'Paint.txt', 'Two tins of white.\n');
@@ -127,19 +127,37 @@ test('two at once, both stopped half way, and something changed on either side w
   await begin(d, two); even(await all(d, 'moved', two), two); await ringsHere(d, there, ['Buy two inner tubes', 'Wash the bike']); await same(d, there, FILES); await sameFiles(d, g, 'tom', his); assert.deepEqual([...(await ids(d)).keys()].sort(), [...first.keys()].sort(), 'each is the one it was'); nothingWrong(g); assert.deepEqual(d.errors, []);
 });
 
+test('the other two at once, both stopped half way, and a photo and places changed on either side while each waits, there and back', { timeout: 300_000 }, async (t) => {
+  const two = ['photo', 'weather'] as const, w = await world(t, 'ask', two), { g } = w, there = files.hands(g.state('files'), 'maya'), d = await comes(t, w, 'Maya'), photo = (c: files.Colour) => sha(files.photoOf(c)), photos = async () => [await photoHere(d), photoThere(g, 'maya')], kept = () => weatherThere(g, 'maya')!;
+  const put = (name: string, lat: number, lon: number) => make(d, { type: 'place', title: name, data: { lat, lon, saved: true } }), taveuni = weather.PLACES.find((p) => p.name === 'Taveuni')!;
+  // (a photo is read from where files are)
+  const halted = await Promise.all([w.stop('files', '503', 2), w.stop('weather', '503', 1)]); await begin(d, two); await until('both have stopped', async () => halted.every((x) => x()), 60); assert.ok([...(await moves(d)).values()].every((m) => m.state !== 'moved' && m.canGoBack)); assert.equal(await photoHere(d), '404', 'none shows until it has come whole');
+  // (another photo there, and then one here, which is the later. One of her places saved here by hand, one that’s only here, and one more there)
+  there.photo('dusk'); await setPhoto(d, 'moss'); await put('Taveuni', taveuni.lat, taveuni.lon); await put('Skye', 57.27, -6.21); await g.order({ area: 'weather', do: 'late' });
+  await goOn(w, d, two); even(await all(d, 'moved', two), two); await until('the later photo is in both', async () => (await photos()).every((x) => x === photo('moss')), 60); const names = [...placesThere(g, 'maya'), 'Skye'].sort(); assert.ok(names.includes('Keswick')); assert.deepEqual(await labels(d), names, 'each once'); const first = await ids(d);
+
+  // Back. From now on neither side has anything to do with the other, until they move again
+  await goBack(d, two); await all(d, 'offered', two); assert.deepEqual(await labels(d), names); const keswick = (await named(d, 'place', 'Keswick'))!; await d.page.evaluate(({ id, version }) => hands.data.call('items.remove', { params: { id }, query: { version } } as never), keswick); await setPhoto(d, 'sea'); assert.deepEqual(await photos(), [photo('sea'), photo('moss')]);
+  there.photo('plum'); g.state('weather').put('maya/kept', { ver: kept().ver + 1, data: { ...kept().data, places: [...kept().data.places, { name: 'Rhossili', region: 'Swansea, Wales', lat: 51.5693, lon: -4.2906 }] } });
+  // (pressed twice, as by two devices. This time each does as it’s asked, and its answer never comes)
+  const again = await Promise.all([w.stop('files', 'lost', 3), w.stop('weather', 'lost', 1)]); await Promise.all([begin(d, two), begin(d, two)]); await until('both have stopped again', async () => again.every((x) => x()), 60);
+  await goOn(w, d, two); even(await all(d, 'moved', two), two); assert.deepEqual(await photos(), [photo('plum'), photo('plum')], 'the later, which is the one there'); assert.deepEqual(await labels(d), [...names.filter((n) => n !== 'Keswick'), 'Rhossili'].sort(), 'what she removed here stays removed'); const now = await ids(d); assert.deepEqual([...first.keys()].filter((id) => !now.has(id)), [keswick.id], 'each is the one it was'); nothingWrong(g); assert.deepEqual(d.errors, []);
+});
+
 test('wherever each is stopped, and however it goes wrong, all of them end up whole', { timeout: 560_000 }, async (t) => {
-  const w = await world(t, 'ask'), { g } = w, there = pretend(g.state('diary'), 'tom'), due = toRing(there), d = await comes(t, w, 'Tom'), his = files.hands(g.state('files'), 'tom'), now = () => JSON.stringify([nodes(g, 'tom'), photoThere(g, 'tom'), ...(['notes', 'people', 'calendar'] as const).map((k) => there.records(k).map((r) => r.title))]), core = await w.s.db('core'); let first: string[] = [];
+  // (he has never opened Weather there, so he’s given her places: with none, there’d be nothing to lose)
+  const w = await world(t, 'ask'), { g } = w; g.state('weather').put('tom/kept', weatherThere(g, 'maya')); const there = pretend(g.state('diary'), 'tom'), due = toRing(there), d = await comes(t, w, 'Tom'), his = files.hands(g.state('files'), 'tom'), now = () => JSON.stringify([nodes(g, 'tom'), photoThere(g, 'tom'), weatherThere(g, 'tom'), ...(['notes', 'people', 'calendar'] as const).map((k) => there.records(k).map((r) => r.title))]), core = await w.s.db('core'); let first: string[] = [];
   // Each a different way, and after more answers each time: at the first thing it's asked, part way through reading, and as it's nearly done. (One spoilt reading can be told from the others. A photo is read from the same place, so that waits, or the bad one might be its)
   const rounds: [as: string, after: number, times?: number][][] = [[['503', 0], ['503', 0], ['503', 0]], [['half', 7], ['lost', 2], ['none', 0]], [['lost', 16], ['spoil', 1, 1], ['list', 1]], [['401', 11], ['short', 3], ['half', 1]]];
   for (const [round, [a, f, p]] of rounds.entries()) {
     // (what has come once needn't be read again, so there's something new each time: another song, and other bytes in the one he had)
     if (round) { his.file(`take-${round}`, `Take ${round}.mp3`, 'audio/mpeg', { n: 20 + round, size: 200_000 + round }); his.replace(files.idOf('tom', 'song'), { n: 30 + round, size: 300_000 + round }); } const had = now();
-    await until('his diary shows', async () => (await here(d, 'task')).length === there.actions().length, 90); const halted = await Promise.all([w.stop('diary', ...a!), w.stop('files', ...f!)]); await w.stop('weather', ...p!); const bytes = f![0] === 'spoil' || f![0] === 'short'; await begin(d, AREAS.filter((x) => !bytes || x !== 'photo')); await until(`round ${round + 1}: both have stopped`, async () => halted.every((x) => x()) || (await moves(d)).get('diary')!.state === 'moved' && halted[1]!(), 90);
+    await until('his diary shows', async () => (await here(d, 'task')).length === there.actions().length, 90); const halted = await Promise.all([w.stop('diary', ...a!), w.stop('files', ...f!), w.stop('weather', ...p!)]); const bytes = f![0] === 'spoil' || f![0] === 'short'; await begin(d, AREAS.filter((x) => !bytes || x !== 'photo')); await until(`round ${round + 1}: all have stopped`, async () => halted.every((x) => x()), 90);
     // (bytes spoilt on the way are known to be, and named. The rest of one that stopped short is waited for, for a minute)
     if (bytes) await until('it’s caught', async () => (await core.prepare("SELECT error FROM carried WHERE area = 'files' AND tries > 0").first<string>('error'))?.match(f![0] === 'spoil' ? /differently each time/ : /arrive whole/), 150);
     // (what has come so far is what's there, and nothing of it twice. Files show all together or not at all)
     await same(d, there, (await papers(d)).map((i) => i.title)); if ((await moves(d)).get('files')!.state !== 'moved') assert.deepEqual(await papers(d), []);
-    await goOn(w, d); even(await all(d, 'moved')); await ringsHere(d, there, due); await matches(d, w, 'tom', there); const is = [...(await ids(d)).keys()]; assert.deepEqual(first.filter((id) => !is.includes(id)), [], 'each is the one it was'); if (round) assert.equal(is.length, first.length + 1); first = is; await goBack(d); await all(d, 'offered'); assert.deepEqual(await papers(d), []); await ringsThere(there, due); assert.equal(now(), had, 'and nothing there is different');
+    await goOn(w, d); even(await all(d, 'moved')); await ringsHere(d, there, due); await matches(d, w, 'tom', there); const is = [...(await ids(d)).keys()]; assert.deepEqual(first.filter((id) => !is.includes(id)), [], 'each is the one it was'); if (round) assert.equal(is.length, first.length + 1); first = is; await goBack(d); await all(d, 'offered'); assert.deepEqual(await papers(d), []); assert.deepEqual(await labels(d), placesThere(g, 'tom'), 'and no place shows twice'); await ringsThere(there, due); assert.equal(now(), had, 'and nothing there is different');
   }
   nothingWrong(g); assert.deepEqual(d.errors, []);
 });
@@ -148,7 +166,7 @@ test('one that can’t move says so, and holds none of the others up', { timeout
   // (what the older one keeps for Ada's weather can't be read)
   const w = await world(t, 'all'), { g } = w, there = pretend(g.state('diary'), 'ada'), due = toRing(there), d = await comes(t, w, 'Ada'), rest = ['diary', 'files', 'photo'] as const; even(await all(d, 'moved', rest), rest); const m = (await all(d, 'stuck', ['weather'])).get('weather')!; assert.match(m.parts[0]!.note!, /couldn’t be read/); assert.ok(m.canGoBack); await ringsHere(d, there, due); await matches(d, w, 'ada', there); const first = await ids(d); assert.ok(first.size > 240);
   await goBack(d); await all(d, 'offered'); g.state('weather').put('ada/kept', { ver: 4, data: { ...weatherThere(g, 'ada')!.data, places: [{ name: 'Whitby', region: 'North Yorkshire, England', lat: 54.4858, lon: -.6206 }], settings: {} } });
-  await ringsThere(there, due); await begin(d); even(await all(d, 'moved')); await ringsHere(d, there, due); assert.deepEqual(await labels(d), ['Whitby']); await matches(d, w, 'ada', there); assert.deepEqual([...(await ids(d)).keys()].sort(), [...first.keys()].sort()); nothingWrong(g); assert.deepEqual(d.errors, []);
+  await ringsThere(there, due); await begin(d); even(await all(d, 'moved')); await ringsHere(d, there, due); assert.deepEqual(placesThere(g, 'ada'), ['Whitby']); await matches(d, w, 'ada', there); assert.deepEqual([...(await ids(d)).keys()].sort(), [...first.keys()].sort()); nothingWrong(g); assert.deepEqual(d.errors, []);
 });
 
 test('moved for someone who never came: a row in every area, and nothing there made quiet until she does', { timeout: 420_000 }, async (t) => {
@@ -166,5 +184,5 @@ test('moved for someone who never came: a row in every area, and nothing there m
   const had = await rows(maya); assert.ok((await run(maya)).every((m) => m.state === 'moved')); assert.deepEqual((await rows(maya)).map((r) => [r.area, r.part, r.state, r.there, r.here]), had.map((r) => [r.area, r.part, r.state, r.there, r.here]));
 
   // She comes. It's all here, and from now on it rings here and not there
-  const { page } = Object.assign(d, { page: await d.tab() }); assert.ok(page); await matches(d, w, 'maya', there); assert.deepEqual(await labels(d), placesThere(g, 'maya')); assert.equal(rings(there), rang, 'still there, until something here can ring'); await notified(d); await ringsHere(d, there, due); await open(d, 'and so is its rule for rides', async () => there.rides() !== rides); assert.equal(there.rides(), 'quiet'); even(await moves(d)); assert.equal(JSON.stringify(weatherThere(g, 'maya')), kept); nothingWrong(g); assert.deepEqual(d.errors, []);
+  const { page } = Object.assign(d, { page: await d.tab() }); assert.ok(page); await matches(d, w, 'maya', there); assert.equal(rings(there), rang, 'still there, until something here can ring'); await notified(d); await ringsHere(d, there, due); await open(d, 'and so is its rule for rides', async () => there.rides() !== rides); assert.equal(there.rides(), 'quiet'); even(await moves(d)); assert.equal(JSON.stringify(weatherThere(g, 'maya')), kept); nothingWrong(g); assert.deepEqual(d.errors, []);
 });
