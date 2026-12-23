@@ -119,8 +119,8 @@ test('the address InFlite had first says so over anything, and every other one l
   const p = await at('/settings', { made: ['moved'], site: EARLY }); await p.locator('#main').getByText('One line').waitFor(); const q = await at('/library', { made: ['moved'] }); await q.waitForFunction(() => globalThis.home?.looked === 1); assert.equal(await q.getByRole('dialog').count(), 0); assert.deepEqual([...p.errors, ...q.errors], []);
 });
 test('an address that’s been given back opens what’s there now, but not under someone who’s in the middle of something', { timeout: 60_000 }, async () => {
-  const p = await at('/library'); await p.ready(); await heading(p, 'Library'); await p.evaluate(async () => { const i = document.body.appendChild(document.createElement('input')); i.focus(); await home.keep('mail.post', [1]); home.elsewhere(); }); await wait(p, 2600); assert.equal(p.loads(), 1, 'writing');
+  const p = await at('/library'); await p.ready(); await heading(p, 'Library'); await p.evaluate(async () => { const i = document.body.appendChild(document.createElement('input')); i.focus(); await home.keep('draft:itm_1', [1]); home.elsewhere(); }); await wait(p, 2600); assert.equal(p.loads(), 1, 'writing');
   // (what's still to be sent can't be from here any more. It stays on this device, and doesn't hold anyone in an InFlite nothing answers)
-  await Promise.all([p.waitForEvent('load'), p.evaluate(() => { (document.activeElement as HTMLElement).blur(); })]); assert.equal(p.loads(), 2); await p.ready(); assert.deepEqual(await p.evaluate(() => home.kept('mail.post')), [1]);
+  await Promise.all([p.waitForEvent('load'), p.evaluate(() => { (document.activeElement as HTMLElement).blur(); })]); assert.equal(p.loads(), 2); await p.ready(); assert.deepEqual(await p.evaluate(() => home.kept('draft:itm_1')), [1]);
   await p.ready(); await Promise.all([p.waitForEvent('load'), p.evaluate(() => home.elsewhere())]); assert.equal(p.loads(), 3, 'at once, when there’s nothing to wait for'); assert.deepEqual(p.errors, []);
 });

@@ -48364,12 +48364,26 @@
              "state"
             ]
            }
+          },
+          "lives": {
+           "default": null,
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "home": {
+           "type": "string",
+           "enum": [
+            "settled"
+           ]
           }
          },
          "required": [
           "at",
           "version",
-          "parts"
+          "parts",
+          "lives"
          ]
         }
        }

@@ -67,11 +67,13 @@ shop = store({
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
 async function emptied() {
+  // (the first generation was at this address, and what it hadn't sent isn't InFlite's to empty. When that can't be looked at, nothing it might have is)
+  const held = await load.quietly(() => import('./left/aside.ts')).then((m) => m.held()).catch(() => (n: string) => !/^2(-next)?\./.test(location.hostname) && !!n);
   void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('ifl:hive:') || k === 'inflight-lock') localStorage.removeItem(k); } catch { /* storage is off */ }
+  try { for (const k of Object.keys(localStorage)) if ((k.startsWith('ifl:hive:') || k === 'inflight-lock') && !held(k)) localStorage.removeItem(k); } catch { /* storage is off */ }
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
-  for (const n of all) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
+  for (const n of all) if (!held(n)) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
   // (and the samples of rides they've looked at)
   void load.quietly(() => import('./parts/fit/kept.ts')).then((m) => m.forgetTraces()).catch(() => {});
 }
@@ -176,7 +178,7 @@ const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
 });
 /** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
  *  waiting for a connection: it stays where it was, and carries on by itself. */
-export async function upload(file: File, to: { space?: string; folder?: string } = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal): Promise<Item> {
+export async function upload(file: File, to: { space?: string; folder?: string; /** a file this takes the place of */ replaces?: string; /** the first generation's id for it: one sent twice is one file */ from?: string } = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal): Promise<Item> {
   let next = 0, sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
   const send = async <T>(go: () => Promise<T>): Promise<T> => {
     for (let tries = 0; ;) try { const r = await go(); if (paused) say(false); return r; }

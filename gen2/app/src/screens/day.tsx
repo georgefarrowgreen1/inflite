@@ -1,6 +1,7 @@
 // Day: one timeline of what has happened, what's on now and what's next. It opens at today, or at the day in the address.
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Empty, Line, Title, useNarrow, type MenuItem } from '@inflite/ui';
+import LeftNeedsYou from '../left/needs.tsx';
 import { Me } from '../parts/me.tsx';
 import { AddButton, AddSheet } from '../parts/add.tsx';
 import { addKinds, type AddKind } from '../parts/draft.ts';
@@ -27,7 +28,7 @@ export default function Day({ params, query }: ScreenProps) {
   // (/new is Day with its sheet open; shutting it leaves Day, and Back doesn't open it again)
   const shut = () => { if (at.peek().list.params.new) go(now ? '/' : hrefOf(focus), { replace: true }); };
   return <><Timeline key={start} focus={focus} onReading={setReading} none={(week) => <Nothing day={focus} week={week} />}
-    head={<Title title={narrow ? weekdayName(focus) : title} detail={now || narrow ? dateName(focus, today) : undefined} slim={reading && reading !== focus ? dayName(reading, today) : undefined} sections={sections} end={<><AddButton over={{ day: focus }} /><Me /></>} />} />
+    head={<><Title title={narrow ? weekdayName(focus) : title} detail={now || narrow ? dateName(focus, today) : undefined} slim={reading && reading !== focus ? dayName(reading, today) : undefined} sections={sections} end={<><AddButton over={{ day: focus }} /><Me /></>} />{now && <LeftNeedsYou />}</>} />
     {params.new && <AddSheet key={params.type} kind={kindOf(params.type)} over={{ day: focus, ...(query.title ? { title: query.title } : {}) }} onClose={shut} />}{glance && <Glance by={glance} day={focus} hrefOf={hrefOf} onClose={() => look(null)} />}</>;
 }
 /** A day with nothing on it. Someone who has nothing at all is told where to begin. */

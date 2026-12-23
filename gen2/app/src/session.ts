@@ -434,6 +434,11 @@ export async function leaving(): Promise<{ /** what's here and not in InFlite */
 }
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
 export async function signOut(anyway = false): Promise<number> {
+  // (what the first generation hadn't sent from here gets a last try, and first, as some of it goes with what's sent below. Nothing left of it is lost: it
+  //  stays for when they're back, and the way in says so)
+  const on = await load.quietly(() => import('./left/find.ts')).then(async (f) => { if (f.early()) return; await f.begin(); return f.found.peek() ? (await load.quietly(() => import('./left/go.ts'))).lastGo(anyway) : undefined; }).catch(() => {}); try { return await out(anyway); } finally { on?.(); }
+}
+async function out(anyway: boolean): Promise<number> {
   const all = await leaving(); if (await all.left()) { await all.send(); const left = anyway ? 0 : await all.left(); if (left) return left; }
   await stopNotifying().catch(() => {}); await call('signout'); await all.empty(); return 0;
 }

@@ -2672,7 +2672,7 @@ How InFlite is running. `owner.look`
 Whether each part of InFlite is working. No numbers, no reasons, and nothing of anyone’s. `health`
 
 - Who: anyone. At most 30 a minute
-- Answer: `{ at: string, version: string, parts: ({ id: "signin" | "day" | "mail" | "chat" | "live" | "routes" | "jobs", state: "ok" | "slow" | "down" })[] }`
+- Answer: `{ at: string, version: string, parts: ({ id: "signin" | "day" | "mail" | "chat" | "live" | "routes" | "jobs", state: "ok" | "slow" | "down" })[], lives: string | null, home?: "settled" }`
 
 ## Between the services
 

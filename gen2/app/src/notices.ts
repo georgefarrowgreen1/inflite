@@ -17,8 +17,10 @@ const worker = async () => { const r = await navigator.serviceWorker?.getRegistr
 export async function notifying(): Promise<Notifying> {
   if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!('Notification' in globalThis) || !('PushManager' in globalThis)) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
-  if (Notification.permission === 'denied') return 'blocked'; return Notification.permission === 'granted' && await (await worker())?.pushManager.getSubscription() ? 'on' : 'off';
+  if (Notification.permission === 'denied') return 'blocked'; return Notification.permission === 'granted' && await ours() ? 'on' : 'off';
 }
+/** (the first generation was told things at this address too. One made with its key brings nothing from here) */
+async function ours(): Promise<boolean> { const s = await (await worker())?.pushManager.getSubscription(); if (!s) return false; const key = await call('push.key').then((k) => k.key, () => null), its = en(s.options.applicationServerKey); return !key || !its || its === key; }
 /** Asks the browser, then InFlite. Call it from a tap: a browser won't ask otherwise. */
 export async function notify(): Promise<Notifying> {
   if (inApp()) return notifyApp();
