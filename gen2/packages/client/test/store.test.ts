@@ -100,6 +100,11 @@ test('signing out empties this device, in every tab, and nothing on its way is w
   let free = () => {}; server.hold = new Promise((r) => { free = r; }); const late = l.refresh(), pull = one.pull(); await rest(); await one.signedOut(); server.hold = null; free(); await Promise.allSettled([late, pull]); await rest(40);
   for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), [], t); assert.equal(two.me.value, null); assert.equal(l.data.value, undefined); assert.equal(two.outs(), 1); assert.equal(one.outs(), 1);
 });
+test('asked who they are as they change something: an answer from before the change doesn’t put it back', async () => {
+  const server = core(), was = person(), now = { ...was, off: ['mail', 'fitness'] } as typeof was; let free = () => {}, asks = 0; const held = new Promise<void>((ok) => { free = ok; });
+  const call = (async (name: string, a: never) => { const r = await server.call(name as 'me.get', a); if (name === 'me.get' && !asks++) await held; return r; }) as typeof server.call, t = browser(server).tab({ call }); await t.signedIn(was);
+  const asked = t.check(); await until(() => asks === 1); server.who = now; await t.signedIn(now); free(); assert.deepEqual((await asked)?.off, ['mail', 'fitness']); assert.deepEqual(t.me.value?.off, ['mail', 'fitness']); assert.equal(asks, 2);
+});
 test('signed out in one tab as another hears who it is: nothing of theirs is written after', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), one = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; let slow = false; const two = b.tab({ db: { ...db, get: async <T>(t: Parameters<typeof db.get>[0], k: string) => { const v = await db.get<T>(t, k); if (slow && k === 'account') await rest(8); return v; } } });
   await two.start(); await two.check(); slow = true; const asked = two.check(); await rest(1); server.who = null; await Promise.all([asked, one.signedOut()]); await rest(400); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await db.all(t), [], t); assert.deepEqual([one.me.value, two.me.value], [null, null]);

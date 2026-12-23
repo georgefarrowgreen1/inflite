@@ -1,7 +1,7 @@
 // A part of someone's life moves here from the first generation, and back: all of it or none, once, and with nothing
 // told twice or left behind to read.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { maya, shared } from './scene.ts'; import { C, N, ada, all, event, feed, here, live, note, stage } from './older.ts';
+import type { Found } from '@inflite/contract'; import { maya, shared } from './scene.ts'; import { C, N, ada, all, event, feed, here, live, note, stage } from './older.ts';
 
 /* ---- what bites ---- */
 test('sealing a note that came from 1.0 still removes 1.0’s readable copy', async () => {
@@ -106,6 +106,46 @@ test('a linked calendar with the same name as an imported one isn’t taken with
 });
 test('a feed’s events can still be linked and given an alert after the calendar has moved', async () => {
   const s = stage(); await s.apply(C, [event('e'), feed('1', 'School')]); await s.move(C, all('e')); const f = await s.named('Event 1'), n = await s.edit(f, { links: [(await s.named('Event e')).id], data: { alerts: [30] } }); assert.deepEqual([n.links.length, (n.data as { alerts?: number[] }).alerts, n.readonly, n.source], [1, [30], true, C]); assert.equal(await s.n('outbox'), 0);
+});
+
+const L = 'calendar-link~1a2b', stuck = async (s: ReturnType<typeof stage>, say: string, why: RegExp) => { const e = (await s.said()).find((x) => x.say === say)!; assert.equal(e.undo, 'cannot', say); assert.match(e.reason!, why); await assert.rejects(s.core.ok(ada, 'journal.undo', { params: { id: e.id } }), /cannot/); };
+test('what a feed says it has let go of isn’t put back by an undo: it’s here from its own address already, and nothing of it is written anywhere', async () => {
+  const s = stage(), xmas = { title: 'Christmas Day', starts: undefined, ends: undefined, allDay: '2026-12-25' }, bank = feed('1', 'Bank holidays', xmas); await s.apply(C, [event('e'), bank]); await s.move(C, all('e')); await s.apply(L, [{ ...bank, ref: 'x1' }], { whole: true }); await s.apply(C, [], { gone: ['feed:1'] });
+  const same = async (why: string) => { await stuck(s, 'Removed “Christmas Day”', /^It came from somewhere that doesn’t take changes\.$/); await s.named('Christmas Day'); assert.equal(await s.n('outbox'), 0, why); assert.deepEqual((await s.core.ok(ada, 'bin.list')).items, [], why); };
+  await same('moved'); await stuck(s, 'Your calendar lives in InFlite now. 1 came across.', /nothing to put back/); assert.equal((await s.named('Christmas Day')).source, L);
+  // (and once either has been disconnected, and what it gave is theirs)
+  for (const connector of [C, L]) { await s.core.ok(live, 'source.end', { body: { connector, keep: true } }); await same(`${connector} disconnected`); }
+});
+test('the same for a feed that’s been disconnected, kept or not; and what a calendar they can change let go of can still be put back', async () => {
+  for (const keep of [true, false]) { const s = stage(); await s.apply(L, [feed('1', 'Club'), feed('2', 'Club')], { whole: true }); await s.apply(L, [feed('2', 'Club')], { whole: true }); await stuck(s, 'Removed “Event 1”', /doesn’t take changes/); await s.core.ok(live, 'source.end', { body: { connector: L, keep } }); await stuck(s, keep ? 'Removed “Event 1”' : 'Changed something from a service you’ve disconnected', keep ? /doesn’t take changes/ : /wasn’t kept/); assert.equal((await s.list()).length, keep ? 1 : 0); }
+  const s = stage(); await s.apply('google', [event('e')]); await s.apply('google', [], { gone: ['e'] }); await s.core.ok(ada, 'journal.undo', { params: { id: (await s.said())[0]!.id } }); assert.deepEqual((await s.take('google')).map((x) => x.did), ['made']);
+});
+test('a feed’s event they removed while it was theirs comes out of the Bin, or back by an undo, as the feed’s own, and the older InFlite is told of neither', async () => {
+  for (const how of ['bin', 'undo']) {
+    const s = stage(), both = [event('e'), feed('1', 'Club')]; await s.apply(C, both); await s.core.ok(live, 'source.end', { body: { connector: C, keep: true } }); const { id } = await s.named('Event 1'), { journal } = await s.drop(await s.named('Event 1')); await s.apply(C, both); await s.move(C, all('e')); assert.equal((await s.back(C)).sent, 0); assert.deepEqual(await s.take(C), [], 'its going isn’t sent');
+    await (how === 'bin' ? s.core.ok(ada, 'bin.restore', { params: { id } }) : s.core.ok(ada, 'journal.undo', { params: { id: journal } })); const i = await s.named('Event 1'); assert.deepEqual([i.source, i.ref, i.readonly, await s.n('outbox')], [C, 'feed:1', true, 0], how); await s.apply(C, both); assert.equal((await s.named('Event 1')).id, id, 'read again, it’s the same one');
+  }
+});
+test('a booking InFlite’s own reading of mail took away can still be put back, once, and taken out again: it’s nowhere else, and nobody’s told', async () => {
+  const s = stage(), table = { ...event('booking:1', { title: 'Table at Nonna' }), readonly: true } as Found; await s.apply('mail', [table]); await s.apply('mail', [], { gone: ['booking:1'] }); const undo = (id: string) => s.core.ok(ada, 'journal.undo', { params: { id } });
+  const [off, on] = await s.said(); assert.deepEqual([off!.say, off!.undo], ['Removed “Table at Nonna”', 'can']); await undo(off!.id); const i = await s.named('Table at Nonna'); assert.deepEqual([i.source, i.ref, i.readonly, await s.n('outbox')], ['mail', 'booking:1', true, 0]); await assert.rejects(undo(off!.id), /already_done/); await undo(on!.id); assert.equal((await s.list()).length, 0);
+});
+test('what someone else shared from a feed isn’t put back by anyone it was shared with either', async () => {
+  const s = stage(); await shared(s.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); await s.apply(C, [event('e'), feed('1', 'Club')]); await s.edit(await s.named('Event 1'), { space: 'spc_home' }); await s.apply(C, [], { gone: ['feed:1'] });
+  for (const who of [ada, maya]) { const e = (await s.core.ok(who, 'journal.list')).entries.find((x) => x.say === 'Removed “Event 1”')!; assert.equal(e.undo, 'cannot'); await assert.rejects(s.core.ok(who, 'journal.undo', { params: { id: e.id } }), /cannot/); } assert.equal(await s.n('outbox'), 0);
+});
+test('a feed’s event kept when it was disconnected is still theirs after going back, however they’ve left it, and the older InFlite isn’t told to remove it', async () => {
+  for (const how of ['untouched', 'renamed', 'repeating', 'shared']) {
+    const s = stage(), e = event('e'), one = feed('1', 'Club'); await s.apply(C, [e, one]); await s.core.ok(live, 'source.end', { body: { connector: C, keep: true } }); let i = await s.named('Event 1');
+    if (how === 'renamed') i = await s.edit(i, { title: 'Ours' }); if (how === 'repeating') i = await s.edit(i, { data: { repeat: { every: 'year' } } }); if (how === 'shared') { await shared(s.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); i = await s.edit(i, { space: 'spc_home' }); }
+    await s.apply(C, [e]); await s.move(C, all('e')); assert.equal((await s.back(C)).sent, 0, how); assert.deepEqual(await s.take(C), [], how);
+    // (nor does it go with the feed, or come twice from it)
+    await s.apply(C, [e], { whole: true }); assert.equal((await s.named(i.title)).id, i.id, how); await s.apply(C, [e, one], { whole: true }); assert.equal((await s.list()).length, 2, how); assert.equal((await s.named(i.title)).source, 'inflite', how);
+  }
+});
+test('one an undo had already put on its way to the older InFlite, before that was mended, doesn’t go', async () => {
+  const s = stage(); await s.apply(C, [event('e'), feed('1', 'Club')]); const { id } = await s.named('Event 1'); await s.db.batch([s.db.prepare('UPDATE items SET ref = NULL, mark = NULL WHERE id = ?1').bind(id), s.db.prepare("INSERT INTO outbox (id, account, connector, item, did, version, due, at) VALUES ('out_1', ?1, ?2, ?3, 'made', 1, 0, 0)").bind(ada.account, C, id)]);
+  await s.edit(await s.named('Event e'), { title: 'Mine' }); assert.deepEqual((await s.take(C)).map((x) => x.item.title), ['Mine']);
 });
 
 /* ---- going back ---- */

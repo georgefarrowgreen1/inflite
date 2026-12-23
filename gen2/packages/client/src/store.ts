@@ -174,8 +174,9 @@ export function store(d: StoreDeps) {
 
   /* ---- who ---- */
   /** Someone is signed in: `me` is them. What a different person left on this device goes first. */
+  let told = 0;
   async function signedIn(who: Me): Promise<void> {
-    const had = await d.db.get<string>('meta', 'account');
+    told++; const had = await d.db.get<string>('meta', 'account');
     if (had !== who.account) { await wipe(); if (had) d.tabs.post({ t: 'out' }); }
     await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }]);
     me.value = who; d.tabs.post({ t: 'me', me: who }); await q.show(); ready.value = true; void q.flush(); void pull(); later(q.ready, 5000);
@@ -191,7 +192,8 @@ export function store(d: StoreDeps) {
   function check(): Promise<Me | null> {
     return checking ??= d.lock('inflite:who', async () => {
       const mine = life;
-      try { const who = await d.call('me.get'); if (mine === life) await signedIn(who); return who; }
+      // (told of a change of theirs while this was on its way, it may be from before it)
+      try { for (let i = 0; ; i++) { const n = told, who = await d.call('me.get'); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
       catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && account()) await ended(); return null; }
     }).finally(() => { checking = null; });
   }

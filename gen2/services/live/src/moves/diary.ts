@@ -236,6 +236,8 @@ async function calendars(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
     if (body.left) words.push(`${body.left === 1 ? 'One thing' : `${body.left} things`} you’d added to “${cal.name}” couldn’t be matched.`);
   }
   if (waits && !late.length && !hand.length) return { again: 20, ...words.length ? { was: { words: [...w.words ?? [], ...words] } } : {} };
+  // (asked for as each was let go of; but nothing's read while links are gone through again, for a part that came just then, and that put it off)
+  if (!waits && without.size) h.ring(`sync:${part}`, h.d.now());
   const names = (x: string[]) => x.map((n) => `“${n}”`).join(', ').replace(/, ([^,]*)$/, ' and $1'), spoken = [...w.words ?? [], ...words];
   const note = [late.length && `${names(late)} couldn’t be read directly. ${late.length === 1 ? 'It still arrives' : 'They still arrive'} through the older InFlite.`, hand.length && `Connect ${names(hand)} again by ${hand.length === 1 ? 'its' : 'their'} own address. Until then ${hand.length === 1 ? 'it still arrives' : 'they still arrive'} through the older InFlite.`, ...spoken].filter(Boolean).join(' ') || null, given = { note, was: { words: spoken.length ? spoken : null } };
   if (late.length || hand.length || waits) return { ...given, needs: late.length || hand.length ? 'calendars' : null, again: waits ? 20 : late.length ? 6 * HOUR : DAY };
