@@ -20,7 +20,7 @@ const send = (to: string, subject: string) => s.deliver('ada@lind.example', to, 
 
 test('without it, Mail isn’t anywhere, and an old link says who can turn it on', { timeout: 90_000 }, async () => {
   await t.setViewportSize({ width: 1366, height: 860 }); await go(t, '/library'); await t.getByRole('link', { name: 'Money' }).first().waitFor(); assert.equal(await mailLinks(t), 0, 'the menu and Library');
-  for (const [to, there] of [['/settings', 'Connections'], ['/settings/look', 'Beside the places'], ['/settings/notifications', 'Nothing else.'], ['/settings/shortcuts', 'In a menu or a few choices'], ['/people', 'Everyone'], ['/search', 'Sealed notes and chats'], ['/money', 'Nothing in Money yet']] as const) {
+  for (const [to, there] of [['/settings', 'Connections'], ['/settings/look', 'Beside the places'], ['/settings/notifications', 'Nothing else.'], ['/settings/shortcuts', 'In a menu or a few choices'], ['/people', 'Nobody’s here yet'], ['/search', 'Sealed notes and chats'], ['/money', 'Nothing in Money yet']] as const) {
     await go(t, to); await t.getByText(there, { exact: false }).first().waitFor(); assert.equal(await mailLinks(t), 0, to); assert.equal(await t.locator('#main, #pane').getByText(/\bmail\b/i).count(), 0, `${to} says nothing of mail`);
   }
   for (const to of ['/mail', '/mail/new', '/mail/t_old', '/mail/box/archive', '/people/mail/t_old', '/settings/mail']) { await go(t, to); await t.getByText(NONE, { exact: false }).first().waitFor(); assert.equal(await t.getByText('couldn’t be opened').count(), 0, to); }
