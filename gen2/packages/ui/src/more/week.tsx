@@ -21,8 +21,9 @@ export interface WeekProps { label: string; days: GridDay[]; hours: [first: numb
 const two = (n: number) => String(n).padStart(2, '0'), on = (x: boolean | undefined) => x || undefined, others = (n: number) => `and ${n} more`;
 /** The screen a week or a month is on: all the width there is, and no taller than the window while there's room for that. */
 export const WeekPage = ({ head, children, onPress }: { /** its title, and the arrows that turn it */ head: ComponentChildren; children?: ComponentChildren; /** hears of whatever's pressed in it, before that does anything */ onPress?: (e: MouseEvent) => void }) => <div class="i-week-page" data-fill onClickCapture={onPress}><div class="i-week-head">{head}</div>{children}</div>;
-/** What's between the arrows is said again whenever it changes. `end` comes and goes, so it's where the arrows needn't move for it: before them where they're at the right. */
-export function WeekTurn({ title, children, end }: { title: string; /** the arrows either side of it */ children: [ComponentChildren, ComponentChildren]; end?: ComponentChildren }) { const narrow = useNarrow(), by = end && <div>{end}</div>; return <div class="i-week-turn">{!narrow && by}{children[0]}<h2 aria-live="polite">{title}</h2>{children[1]}{narrow && by}</div>; }
+/** What's between the arrows is said again whenever it changes. `end` comes and goes, so it's where
+ * the arrows needn't move for it: before them where they're at the right, and between them on a phone, where each is at an edge. */
+export function WeekTurn({ title, children, end }: { title: string; /** the arrows either side of it */ children: [ComponentChildren, ComponentChildren]; end?: ComponentChildren }) { const narrow = useNarrow(), by = end && <div>{end}</div>; return <div class="i-week-turn">{!narrow && by}{children[0]}<h2 aria-live="polite">{title}</h2>{narrow && by}{children[1]}</div>; }
 
 const Coming = ({ said }: { said?: string }) => said ? <span class="i-sr" role="status" aria-label={said} /> : null;
 export function WeekGrid(p: WeekProps) { return <><Coming said={p.waiting} />{useNarrow() ? <Lines {...p} /> : <Hours {...p} />}</>; }
@@ -43,6 +44,8 @@ function Lines({ label, days, allDay, slots, waiting }: WeekProps) {
 const MORNING = 7;
 /** How many lines of words fit in so many quarters, `less` whatever else is in there. (A quarter is 14px and a line 16, at the size most people have) */
 const fits = (quarters: number, less: number) => Math.max(1, Math.floor((quarters * 14 - 8) / 16) - less);
+/** How many lines are left under a block's title. */
+const roomUnder = (a: HTMLElement): number => { const title = a.querySelector('b')!, line = parseFloat(getComputedStyle(title).lineHeight); return line > 0 ? Math.max(1, Math.floor((a.clientHeight - 4 - title.offsetHeight + 1) / line)) : 1; };
 function Hours({ label, days, hours: [first, last], allDay, slots, now, onPick, waiting }: WeekProps) {
   const box = useRef<HTMLTableSectionElement>(null), body = useRef<HTMLTableRowElement>(null), seen = useRef<{ week: string; first: number; /** where it was put, or nowhere once someone's moved it */ top: number } | null>(null), [over, hover] = useState<{ day: number; at: number } | null>(null), rows = (last - first) * 4, week = days[0]!.date;
   // (opened, or turned to, it's at the hours that matter, with nothing at the top of them cut to a sliver. What arrives afterwards doesn't move
@@ -52,6 +55,11 @@ function Hours({ label, days, hours: [first, last], allDay, slots, now, onPick, 
     if (stay) el.scrollTop += (was.first - first) * 4 * one; else { for (let i = 0; i < 4; i++) { const cut = slots.find((s) => s.at < 3 && s.from < at && s.to > at && s.to - at < 2); if (cut) at = cut.to - 2; } el.scrollTop = Math.max(0, at) * one; }
     seen.current = { week, first, top: stay ? -9 : el.scrollTop };
   }, [week, first, !now, !waiting]);
+  // (a second line has whatever its block has left under the title, which is only known once that's been laid out)
+  useLayoutEffect(() => {
+    const el = body.current!, look = () => { for (const [a, n] of [...el.querySelectorAll<HTMLElement>('.i-week-one > a:first-child')].map((x) => [x, roomUnder(x)] as const)) { a.style.setProperty('--fit-more', String(n)); a.toggleAttribute('data-more', n > 1); } }; look();
+    const o = new ResizeObserver(look); o.observe(el); return () => o.disconnect();
+  }, [slots]);
   const quarterAt = (e: MouseEvent) => { const r = (e.currentTarget as Element).getBoundingClientRect(); return Math.min(rows - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * rows))); }, empty = (e: Event) => e.target === e.currentTarget;
   const lanes = Math.max(0, ...allDay.map((b) => b.row === undefined ? 0 : b.row + 1)), more = days.some((d) => d.more), clock = (q: number) => `${two(first + Math.floor(q / 4))}:${two(q % 4 * 15)}`;
   const cell = { role: 'cell' } as const, head = { role: 'rowheader', scope: 'row', class: 'i-week-side' } as const, lane = (r: number) => { const cells: ComponentChildren[] = []; for (let i = 0; i < 7;) { const b = allDay.find((x) => x.row === r && x.from === i); cells.push(<td key={i} {...cell} colSpan={b ? b.to - b.from : 1} aria-colspan={b ? b.to - b.from : 1} style={{ '--days': b ? b.to - b.from : 1 }} data-today={b ? undefined : on(days[i]!.today)}>{b && <Bar of={b} />}</td>); i += b ? b.to - b.from : 1; } return cells; };
@@ -77,17 +85,27 @@ function Block({ of: s, day }: { of: Slot; day: GridDay }) {
 }
 
 /* ---- a month ---- */
-/** `href` opens the day, and `pick` chooses it, where what's on it is shown under the month instead. `things`: what there's room for, and `more` how many that leaves out. */
-export interface MonthCell { date: string; number: number; said: string; href: string; pick?: string; today?: boolean; /** it belongs to the month before or after */ out?: boolean; on?: boolean; things: (One & { /** none, for something all day */ time?: string })[]; more?: number }
+/** `href` opens the day, and `pick` chooses it, where what's on it is shown under the month instead. `things`: all that's on it; how many of them there's room for is worked out here. */
+export interface MonthCell { date: string; number: number; said: string; href: string; pick?: string; today?: boolean; /** it belongs to the month before or after */ out?: boolean; on?: boolean; things: (One & { /** none, for something all day */ time?: string })[] }
 export interface MonthProps { label: string; /** "Monday", and so on */ heads: string[]; weeks: MonthCell[][]; waiting?: string }
 /** Whether what's in a day is big enough to press by itself. */
 function useRoomy(): boolean { const q = '(min-width: 1080px)', [is, set] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); /* (it may have changed since it was drawn) */ f(); return () => m.removeEventListener('change', f); }, []); return is; }
 export function MonthGrid(p: MonthProps) {
-  return <><Coming said={p.waiting} />{useNarrow() ? <Month label={p.label} heads={p.heads.map((long) => ({ long, short: long.slice(0, 1) }))} weeks={p.weeks.map((w) => w.map((d) => ({ day: d.date, label: d.said, n: d.things.length + (d.more ?? 0), href: d.pick ?? d.href, today: d.today, on: d.on, out: d.out })))} /> : <Cells {...p} />}</>;
+  return <><Coming said={p.waiting} />{useNarrow() ? <Month label={p.label} heads={p.heads.map((long) => ({ long, short: long.slice(0, 1) }))} weeks={p.weeks.map((w) => w.map((d) => ({ day: d.date, label: d.said, n: d.things.length, href: d.pick ?? d.href, today: d.today, on: d.on, out: d.out })))} /> : <Cells {...p} />}</>;
+}
+/** How many lines a day has room for as tall as it is now, the row of names and the day's own number being in rem as they are (see week.css). It's at least three, and the month scrolls. */
+const LEAST = 3;
+function useLines(weeks: number) {
+  const box = useRef<HTMLDivElement>(null), [n, set] = useState(LEAST);
+  useLayoutEffect(() => {
+    const el = box.current!, look = () => { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), cell = (el.clientHeight - 2.2 * rem) / weeks; set(Math.max(LEAST, Math.floor((cell - 1.7 * rem - 12) / (1.5 * rem)))); }; look();
+    const o = new ResizeObserver(look); o.observe(el); return () => o.disconnect();
+  }, [weeks]);
+  return { box, most: n };
 }
 function Cells({ label, heads, weeks, waiting }: MonthProps) {
-  const roomy = useRoomy();
-  return <div class="i-month"><table aria-busy={on(!!waiting)}><caption class="i-sr">{label}</caption><thead><tr>{heads.map((h) => <th key={h} scope="col" abbr={h}>{h.slice(0, 3)}</th>)}</tr></thead>
+  const roomy = useRoomy(), { box, most } = useLines(weeks.length), few = (d: MonthCell) => d.things.length > most ? d.things.slice(0, most - 1) : d.things;
+  return <div class="i-month" ref={box}><table aria-busy={on(!!waiting)}><caption class="i-sr">{label}</caption><thead><tr>{heads.map((h) => <th key={h} scope="col" abbr={h}>{h.slice(0, 3)}</th>)}</tr></thead>
     <tbody>{weeks.map((w) => <tr key={w[0]!.date}>{w.map((d) => <td key={d.date} data-today={on(d.today)} data-out={on(d.out)} data-on={on(d.on)}><a class="i-month-day" href={d.href} aria-label={d.said} aria-current={d.today ? 'date' : undefined}>{d.number}</a>
-      {d.things.length > 0 && <ul>{d.things.map((x) => { const words = <>{x.glyph && <Glyph name={x.glyph} />}{x.time && <span>{x.time}</span>}<b>{x.title}</b></>; return <li key={x.id} data-all={on(!x.time)} data-past={on(x.past)} data-maybe={on(x.maybe)}>{roomy ? <a href={x.href} aria-current={on(x.on)}>{words}</a> : <span>{words}</span>}</li>; })}{!!d.more && <li data-more><i>and </i>{`${d.more} more`}</li>}</ul>}</td>)}</tr>)}</tbody></table></div>;
+      {d.things.length > 0 && <ul>{few(d).map((x) => { const words = <>{x.glyph && <Glyph name={x.glyph} />}{x.time && <span>{x.time}</span>}<b>{x.title}</b></>; return <li key={x.id} data-all={on(!x.time)} data-past={on(x.past)} data-maybe={on(x.maybe)}>{roomy ? <a href={x.href} aria-current={on(x.on)}>{words}</a> : <span>{words}</span>}</li>; })}{d.things.length > most && <li data-more><i>and </i>{`${d.things.length - most + 1} more`}</li>}</ul>}</td>)}</tr>)}</tbody></table></div>;
 }

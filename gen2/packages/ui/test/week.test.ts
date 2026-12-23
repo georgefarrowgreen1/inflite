@@ -19,6 +19,6 @@ test('on a phone it’s a block a day: four lines at most, and how many more', (
   const wait = onPhone(() => text(h(ui.WeekGrid, { ...week, allDay: [], slots: [], waiting: 'Opening this week' }))); assert.ok(!wait.includes('Nothing planned')); assert.match(wait, /role="status" aria-label="Opening this week"/);
 });
 test('a month has its days, and on a phone is one to pick from', () => {
-  const cell: MonthCell = { date: '2026-12-22', number: 22, said: 'Tuesday 22 December, 4 things', href: '/day/2026-12-22', pick: '/month/2026-12-22', today: true, things: [{ id: 'a', title: 'Away', href: '/item/a' }, { id: 'b', title: 'Lunch', href: '/item/b', time: '13:00' }], more: 2 }, p = { label: 'December', heads: ['Tuesday'], weeks: [[cell]] };
+  const cell: MonthCell = { date: '2026-12-22', number: 22, said: 'Tuesday 22 December, 4 things', href: '/day/2026-12-22', pick: '/month/2026-12-22', today: true, things: [{ id: 'a', title: 'Away', href: '/item/a' }, { id: 'b', title: 'Lunch', href: '/item/b', time: '13:00' }, { id: 'c', title: 'Film', href: '/item/c', time: '20:00' }, { id: 'd', title: 'Late', href: '/item/d', time: '22:00' }] }, p = { label: 'December', heads: ['Tuesday'], weeks: [[cell]] };
   const html = text(h(ui.MonthGrid, p)); assert.match(html, /href="\/day\/2026-12-22" aria-label="Tuesday 22 December, 4 things"/); assert.match(heard(html), /Tue 22 Away 13:00 Lunch and 2 more/); assert.match(onPhone(() => text(h(ui.MonthGrid, p))), /href="\/month\/2026-12-22" aria-label="Tuesday 22 December, 4 things"/);
 });

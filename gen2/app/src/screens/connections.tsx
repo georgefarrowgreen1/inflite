@@ -1,6 +1,6 @@
 // What InFlite is connected to: what each may do, when it last read, what it has read and changed, and stopping it.
 import { useEffect, useState } from 'preact/hooks';
-import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
+import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, Waiting, say, useNarrow } from '@inflite/ui';
 import { call, load, me, refresh, useRoute } from '../data.ts';
 import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
@@ -32,12 +32,12 @@ function Elsewhere({ id }: { id: string }) {
 }
 const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 'Paused', failed: 'Failed', removed: 'Removed' };
 function One({ of: c, all }: { of: Connection; all: Connection[] }) {
-  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone(), [more, another] = useState(false), kind = c.many ? kindOf(c, all) : undefined;
+  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone(), [more, another] = useState(false), kind = c.many ? kindOf(c, all) : undefined, narrow = useNarrow();
   const set = async (body: { paused?: boolean; sync?: true }, said: string) => { if ((await doing.run(() => call('connections.set', { params: { id: c.id }, body }))).ok) { await again(); say(said); } };
   const stop = async (keep: boolean) => { if ((await doing.run(async () => { if (inApp()) await (await load(() => import('../native.ts'))).healthOff(c.id); return call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }); })).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
   // (each calendar by its link is a connection of its own, with its own address, which is in the list by the time it's opened. The same address twice is the one there is)
   const done = async (id?: string) => { const had = all.find((x) => x.id === id && x.state === 'on'); say(had ? `${had.name} was connected already` : `${kind?.name ?? c.name} is connected`); await again(); added(false); another(false); if (id && id !== c.id && at.peek().path.split('?')[0] === `/settings/connections/${c.id}`) go(`/settings/connections/${id}`, { replace: !on }); };
-  const back = <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;
+  const back = !narrow && <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;
   // (a key that's only shown once stays until it's been copied, though it's connected by then)
   if (!on || adding) return <Detail title={c.name} lead={c.gives}>{back}<div><Label>What it may do</Label><Stack gap={1}>{mayDo(c).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack></div>{c.state === 'soon' ? <Banner>{c.note ?? 'This isn’t ready yet.'}</Banner> : <Connect of={c} onDone={(id) => { void done(id); }} />}</Detail>;
   return <Detail title={c.name} lead={byLink(c) ?? c.account ?? c.gives}>{back}

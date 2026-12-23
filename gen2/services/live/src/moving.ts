@@ -49,7 +49,7 @@ export interface Hands {
 export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note'>> & { was?: Record<string, unknown>; needs?: Needs | null; again: number | null; /** the area's other parts, for one whose steps are all of it at once */ also?: Record<string, Omit<Went, 'again' | 'also'>> };
 /** One area's own steps. Each may be stopped anywhere, and may be done twice. A part that has moved goes on being asked until its step is `done`. */
 export interface Mover {
-  /** in the order they move */ parts: readonly { id: string; name: string }[]; /** its first part's steps are the whole area's */ whole?: true; /** as "Your … needs a look" has it: "diary" */ name?: string;
+  /** in the order they move */ parts: readonly { id: string; name: string }[]; /** its first part's steps are the whole area's */ whole?: true; /** as "Your … needs a look" has it: "diary" */ name?: string; /** one that has stopped is said in the app, never sent: it's only a copy, and nothing's late for the want of it */ quiet?: true;
   go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>;
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
   /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs }>>;
@@ -221,9 +221,9 @@ export async function moveOn(h: Hands, area: string): Promise<number | null> {
   }
   // (looked at last, since one part's step may be what another was waiting for)
   rows = await rowsIn(h.env, h.account, area); for (const r of rows) if (wanting(r) && parts.some((p) => p.id === r.part)) { const due = h.recall(nextKey(r)); if (due !== 'asked') later(Number(due) || h.d.now()); }
-  // (one that has stood still for a day, wanting them, is worth a notice: once, and never for someone who isn't here yet)
+  // (one that has stood still for a day, wanting them, is worth a notice, or for one that's only copied a line above their files: once, and never for someone who isn't here yet)
   const still = rows.filter((r) => { const w = wasOf(r); return w.since && !w.told && !w.run; }), old = still.filter((r) => wasOf(r).since! + DAY <= h.d.now()); for (const r of still) if (!old.includes(r)) later(wasOf(r).since! + DAY);
-  if (old.length) { await tell(h.env, h.d, h.account, { title: `Moving your ${m.name ?? 'things'} needs a look`, body: old[0]!.note ?? undefined, url: SCREEN, tag: `move:${area}` }, { kind: 'account' }); await h.env.DB.batch(still.map((r) => lay(h.env, r, { told: true }))); }
+  if (old.length) { if (!m.quiet) await tell(h.env, h.d, h.account, { title: `Moving your ${m.name ?? 'things'} needs a look`, body: old[0]!.note ?? undefined, url: SCREEN, tag: `move:${area}` }, { kind: 'account' }); await h.env.DB.batch(still.map((r) => lay(h.env, r, { told: true }))); }
   return next === Infinity ? null : Math.max(next, h.d.now());
 }
 

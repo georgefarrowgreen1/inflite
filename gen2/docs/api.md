@@ -674,7 +674,7 @@ Copy a file, or a folder and what’s in it. `file.copy`
 How much room your files take, and what takes most. `files.room`
 
 - Who: signed in, or `items:read`
-- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[] }`
+- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[], now: string }`
 
 ### POST /v2/versions/empty
 
@@ -690,7 +690,7 @@ What’s been removed and can be put back, newest first. `bin.list`
 
 - Who: signed in, or `items:read`
 - Sent in the query: `{ kind?: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", q?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ items: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, removed: string, goes: string, who?: string, folder?: string, inside: whole number, mine: boolean })[], next: string | null, kinds: ({ kind: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", count: whole number, mine: whole number })[] }`
+- Answer: `{ items: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, removed: string, goes: string, who?: string, folder?: string, inside: whole number, mine: boolean })[], next: string | null, kinds: ({ kind: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", count: whole number, mine: whole number })[], now: string }`
 
 ### POST /v2/bin/{id}/restore
 
@@ -973,7 +973,7 @@ Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
 - Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, missing: Missing[] }`
+- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, now?: string, missing: Missing[] }`
 - Ask’s tool: `list_mail`
 
 ### GET /v2/mail/threads/{id}

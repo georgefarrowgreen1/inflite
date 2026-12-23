@@ -222,7 +222,7 @@ function placeOf(g: Go, t: Thing, coming?: ReadonlyMap<string, number>): string 
 const above = async (g: Go, id: string) => (await g.db.prepare(`WITH RECURSIVE up(id, deep) AS (SELECT ?1, 1 UNION ALL SELECT json_extract(i.data, '$.folder'), deep + 1 FROM up JOIN items i ON i.id = up.id WHERE deep <= ${DEEP} AND i.type = 'document' AND json_extract(i.data, '$.folder') IS NOT NULL) SELECT id FROM up ORDER BY deep`).bind(id).all<{ id: string }>()).results.map((r) => r.id);
 const depth = (g: Go, t: Thing) => { let n = 1; for (let up = t.raw.parentId; up && n <= DEEP; up = g.all.get(at(up))?.raw.parentId) n++; return n; };
 /** Earlier versions, put with the item they're of. */
-const versions = (g: Go, parts: Thing[], item: string) => parts.length ? [g.db.prepare(`INSERT INTO versions (id, item, key, at) SELECT json_extract(w.value, '$[0]'), i.id, json_extract(w.value, '$[1]'), json_extract(w.value, '$[2]') FROM json_each(?1) w JOIN items i ON i.id = ?2 AND i.deleted IS NULL WHERE json_extract(i.data, '$.file') IS NOT json_extract(w.value, '$[1]') ON CONFLICT (item, key) DO UPDATE SET at = excluded.at`).bind(JSON.stringify([...parts].sort((a, b) => a.there - b.there).map((p) => [newId('ver'), p.key, p.raw.modifiedAt])), item)] : [];
+const versions = (g: Go, parts: Thing[], item: string) => parts.length ? [g.db.prepare(`INSERT INTO versions (id, item, key, at) SELECT json_extract(w.value, '$[0]'), i.id, json_extract(w.value, '$[1]'), json_extract(w.value, '$[2]') FROM json_each(?1) w JOIN items i ON i.id = ?2 AND i.deleted IS NULL AND i.space = ?3 WHERE json_extract(i.data, '$.file') IS NOT json_extract(w.value, '$[1]') ON CONFLICT (item, key) DO UPDATE SET at = excluded.at`).bind(JSON.stringify([...parts].sort((a, b) => a.there - b.there).map((p) => [newId('ver'), p.key, p.raw.modifiedAt])), item, g.me)] : [];
 const pin = (g: Go, item: string, when: number) => g.db.prepare("INSERT OR IGNORE INTO pins (account, item, at) SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM pins p JOIN items i ON i.id = p.item WHERE p.account = ?1 AND i.deleted IS NULL) < 100").bind(g.me, item, when);
 const been = (t: Thing, here: number, fresh = false) => { Object.assign(t, { state: 'here', here, out: null, error: null, tries: 0 }); delete t.more.was; if (fresh) t.more.fresh = true; };
 
@@ -247,7 +247,7 @@ async function lot(g: Go, some: Thing[]): Promise<void> {
       // (what they've done with the folder it goes in may have put that too far down already, or inside this one)
       if (folder && t.kind === 'folder') { const up = coming.has(folder) ? null : await above(g, folder); deep = (up ? up.length : coming.get(folder)!) + 1; if (deep > DEEP || up?.includes(t.item)) { folder = undefined; deep = 1; } }
       const row = rowOf(g, t, folder); for (const p of parts) been(p, 1, true);
-      if (live(r)) { const key = fileIn(r); if (key !== t.key) { if (t.key) drop.push(t.key); Object.assign(t, { key, sha: null }); } been(t, contentOf(r) === contentOf(row) ? r.version : 0); for (const p of parts) delete p.more.fresh; also.push(...versions(g, parts, t.item)); continue; }
+      if (live(r)) { const key = fileIn(r); if (key !== t.key) { if (t.key) drop.push(t.key); Object.assign(t, { key, sha: null }); } been(t, contentOf(r) === contentOf(row) ? r.version : 0); for (const p of parts) delete p.more.fresh; if (r.space !== g.me) { drop.push(...apart(parts)); continue; } also.push(...versions(g, parts, t.item)); continue; }
       const next = r ? { ...row, version: r.version + 1 } : row, empty = !r || r.data !== row.data; if (r && fileIn(r) !== t.key) drop.push(...[fileIn(r)].filter((k) => k !== null)); writes.push({ was: r ?? null, now: next }); been(t, next.version, true); if (t.kind === 'folder') coming.set(t.item, deep);
       also.push(...versions(g, parts, t.item)); if (t.raw.favourite && empty) also.push(pin(g, t.item, t.raw.modifiedAt));
     }
@@ -263,8 +263,8 @@ async function newer(g: Go, t: Thing): Promise<void> {
     await looked(g, [t.item, ...t.raw.parentId ? [g.all.get(at(t.raw.parentId))?.item ?? ''] : []]); const r = g.items.get(t.item);
     if (!live(r)) { const drop = [t, ...parts].flatMap((x) => x.key && x.key !== was?.key ? [x.key] : []); for (const x of [t, ...parts]) { been(x, x.here ?? 0); x.key = x === t ? was?.key ?? null : null; } if (was) t.more.was = was; await keep(g, t, ...parts); await letGo(g.c.env, drop, g.now); return; }
     const d = dataOf<'document'>(r), like = rowOf(g, t, placeOf(g, t)), to = dataOf<'document'>(like), want = (folder: string | undefined): Row => { const { folder: _, ...rest } = d; return { ...r, title: like.title, data: JSON.stringify({ ...rest, ...swap ? { file: to.file, mime: to.mime, size: to.size } : {}, ...folder ? { folder } : {} }) }; };
-    // (written, and stopped before it could be written down: it's one on, and has what was new there. Anything else that's been done to it is theirs)
-    const named = !was || titled({ ...t, raw: was.raw }) !== like.title, is = (folder: string | undefined) => contentOf(settled(want(folder))) === contentOf(r), ours = r.version === t.here! + 1 && ((swap || named) && is(d.folder) || (swap || named || t.raw.parentId !== was.raw.parentId) && is(to.folder));
+    // (written, and stopped before it could be written down: it's one on, and has what was new there. Anything else that's been done to it is theirs, and first of all where they've put it: once others can open it, nothing from there is ever written over it)
+    const named = !was || titled({ ...t, raw: was.raw }) !== like.title, is = (folder: string | undefined) => contentOf(settled(want(folder))) === contentOf(r), ours = r.space === g.me && r.version === t.here! + 1 && ((swap || named) && is(d.folder) || (swap || named || t.raw.parentId !== was.raw.parentId) && is(to.folder));
     if (r.version !== t.here && !ours) {
       if (!swap) { been(t, t.here!); await keep(g, t); return; }
       const item = `${itemOf(t.ref)}_${t.there}`, next: Thing = { ...t, item, more: { ...t.more } }, at0 = d.folder ? (await findAll(g.db, [d.folder])).get(d.folder) : undefined, row = rowOf(g, next, live(at0) && at0.space === g.me ? d.folder : undefined); been(next, 1, true);
@@ -286,9 +286,12 @@ async function newer(g: Go, t: Thing): Promise<void> {
     await together(g.db, [...rows(g, [t]), ...stars(), ...dead ? [g.db.prepare('DELETE FROM versions WHERE item = ?1 AND key = ?2').bind(t.item, dead)] : []]); await letGo(g.c.env, [...keys, ...dead ? [dead] : []], g.now); if (parts.length) await attached(g, t, parts, t.item); return;
   }
 }
+/** Versions of a file they've put where others can open it: what it said there is still only theirs, so they aren't put with it. Gives back the keys to let go of. */
+const apart = (parts: Thing[]): string[] => { const keys = parts.flatMap((p) => p.key ?? []); for (const p of parts) Object.assign(p, { state: 'left', key: null, error: 'stayed in the older InFlite, as you’ve shared the file here' }); return keys; };
 /** Versions for a file that's here, and no more of them than are kept. */
 async function attached(g: Go, t: Thing, parts: Thing[], item: string): Promise<void> {
-  if (!live(g.items.get(item))) { const drop = parts.flatMap((p) => p.key ?? []); for (const p of parts) { been(p, 0); p.key = null; } await keep(g, ...parts); await letGo(g.c.env, drop, g.now); return; }
+  const r = g.items.get(item); if (!live(r)) { const drop = parts.flatMap((p) => p.key ?? []); for (const p of parts) { been(p, 0); p.key = null; } await keep(g, ...parts); await letGo(g.c.env, drop, g.now); return; }
+  if (r.space !== g.me) { const drop = apart(parts); await keep(g, ...parts); await letGo(g.c.env, drop, g.now); return; }
   for (const p of parts) been(p, 1); await together(g.db, [...versions(g, parts, t.item), ...rows(g, parts)]);
   const { results } = await g.db.prepare(`DELETE FROM versions WHERE id IN (SELECT id FROM versions WHERE item = ?1 ORDER BY at DESC, id DESC LIMIT -1 OFFSET ${VERSIONS}) RETURNING key`).bind(item).all<{ key: string }>(); await letGo(g.c.env, results.map((r) => r.key), g.now);
 }

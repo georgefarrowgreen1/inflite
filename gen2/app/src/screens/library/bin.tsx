@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Bar, Button, Empty, Facts, Field, Hidden, Label, RoundButton, RowEnd, Rows, Sheet, Shelf, Stack, Text, Thing, Title, Waiting, say, useNarrow, type MenuItem } from '@inflite/ui';
 import type { Service } from '@inflite/contract';
 import { CallFailed, call, failed, items, me, online, refresh, useRoute, type Read } from '../../data.ts';
-import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, untilOf, type Back, type Gone, type Sort } from '../../parts/bin.ts';
+import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, type Back, type Gone, type Sort } from '../../parts/bin.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf, kindName } from '../../parts/kinds.ts';
 import { plain } from '../../parts/mail.ts';
@@ -78,9 +78,11 @@ export default function TheBin({ query, pane }: ScreenProps) {
   }
   const kinds = base.data?.kinds ?? [], parts = (Object.keys(SORTS) as Sort[]).filter((k) => k === 'file' || k === sort || (k === 'mail' ? !guest : kinds.some((x) => x.kind === k && x.count > 0)));
   const sections: MenuItem[] = [{ label: 'Everything', href: '/bin', on: !sort }, ...parts.map((k): MenuItem => ({ label: SORTS[k], href: `/bin?kind=${k}`, on: k === sort })), ...(rows.length && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => choose(new Set()) }] : []), ...(any ? [{ label: 'Empty the Bin', glyph: 'bin' as const, onPick: () => set('empty') }] : [])];
+  // (with nothing in it there's nothing to look for, or among)
+  const bare = !sort && !q && !rows.length && !more.length && !wait.length && !lost.length;
   const name = (of: From) => of === 'letter' ? 'The mail that’s in the Bin' : guest ? 'What’s in the Bin' : 'What’s in the Bin besides mail';
-  return <Stack gap={3}>{!pane && <Title title="Bin" detail={narrow && sort ? undefined : 'Things go for good after 30 days'} part={sort && SORTS[sort]} back={{ label: 'Back to Library', href: '/library' }} sections={sections} end={<Me />} />}
-    <Field label="Search the Bin" hideLabel type="search" placeholder="Search the Bin" value={q} onInput={setQ} maxLength={100} hint={words && !online.value ? 'You’re offline, so this looks only at names already here.' : undefined} />
+  return <Stack gap={3}>{!pane && <Title title="Bin" detail={bare || (narrow && sort) ? undefined : 'Things go for good after 30 days'} part={sort && SORTS[sort]} back={{ label: 'Back to Library', href: '/library' }} sections={bare ? [] : sections} end={<Me />} />}
+    {!bare && <Field label="Search the Bin" hideLabel type="search" placeholder="Search the Bin" value={q} onInput={setQ} maxLength={100} hint={words && !online.value ? 'You’re offline, so this looks only at names already here.' : undefined} />}
     {asked.map(({ of, r }) => r.data !== undefined && r.error && r.error.code !== 'offline' && <Older key={of} of={r} />)}{online.value && b.data && asked.some((x) => x.of === 'letter') && <MissingSources all={b.data.missing} />}
     {lost.length < asked.length && lost.map(({ of, r }) => <Banner key={of} action={<Button onClick={() => { void r.refresh(); }}>Try again</Button>}>{r.error!.code === 'offline' && !online.value ? `${name(of)} hasn’t been opened on this device before, so it isn’t shown.` : `${name(of)} couldn’t be opened. ${r.error!.message}`}</Banner>)}
     {lost.length === asked.length ? <Failed error={lost[0]!.r.error!} what="The Bin" onRetry={() => { for (const x of lost) void x.r.refresh(); }} /> : wait.length === asked.length || (wait.length > 0 && !late) ? <Waiting lines={5} label="Opening the Bin" />
@@ -129,14 +131,15 @@ function SureSheet({ of: all, erase, onClose }: { of: Gone[]; erase: (of: Gone[]
 }
 /** All of it, whichever part was open: how many of each, and only what was there when this was opened. */
 function EmptySheet({ guest, onClose }: { guest: boolean; onClose: () => void }) {
-  const things = useRoute('bin.list', { query: {} }), post = useRoute('mail.list', guest ? null : { query: { box: 'bin' } }), room = useRoute('files.room', {}, { fresh: 5000 }), { busy, run } = useDoing(), [wrong, tell] = useState<CallFailed[]>([]);
-  // (from when it's asked it's about what was there then: something removed on another device since isn't lost to a press that's about the rest)
-  const at = useRef<{ a?: typeof things; b?: typeof post }>({}), fresh = <T,>(r: Read<T>) => online.value && r.data !== undefined && !r.stale ? r : undefined, a = (at.current.a ??= fresh(things)) ?? things, b = (at.current.b ??= fresh(post)) ?? post;
+  const things = useRoute('bin.list', { query: {} }), post = useRoute('mail.list', guest ? null : { query: { box: 'bin' } }), room = useRoute('files.room', {}, { fresh: 5000 }), { busy, run } = useDoing(), [wrong, tell] = useState<CallFailed[]>([]), opened = useRef(Date.now()).current;
+  useEffect(() => { void things.refresh(); if (!guest) void post.refresh(); }, []);
+  // (it's about what was there when this was opened, by InFlite's own clock and never this device's: something removed on another device since isn't lost to a press that's about the rest)
+  const at = useRef<{ a?: typeof things; b?: typeof post }>({}), fresh = <T,>(r: Read<T>) => online.value && r.data !== undefined && !r.stale && r.at >= opened ? r : undefined, a = (at.current.a ??= fresh(things)) ?? things, b = (at.current.b ??= fresh(post)) ?? post;
   const first = b.data?.threads ?? [], own = a.data?.kinds.reduce((n, k) => n + k.mine, 0) ?? 0, all = a.data?.kinds.reduce((n, k) => n + k.count, 0) ?? 0, mail = first.length ? b.data?.count ?? first.length : 0;
-  const wait = a.waiting || (!guest && b.waiting), nothing = !own && !mail, bad = (said: string, e: unknown) => new CallFailed(failed(e).code, `${said} ${failed(e).message}`);
+  const wait = a.waiting || (!guest && b.waiting) || (online.value && ((!at.current.a && !a.error) || (!guest && !at.current.b && !b.error))), nothing = !own && !mail, bad = (said: string, e: unknown) => new CallFailed(failed(e).code, `${said} ${failed(e).message}`);
   const empty = () => run(async () => {
-    tell([]); const before = a.data?.items[0]?.removed, out: CallFailed[] = []; let n = 0, m = 0;
-    await Promise.all([own && before ? call('bin.empty', { body: { before } }).then((r) => { n = r.count; }, (e: unknown) => { out.push(bad(guest ? 'The Bin couldn’t be emptied.' : 'Everything but mail couldn’t be emptied.', e)); }) : null, mail ? (async () => { try { for (let more = true; more;) { const r = await call('mail.empty', { body: { box: 'bin', until: untilOf(first, !!b.data?.next, b.at) } }); m += r.count; more = r.more && r.count > 0; if (r.missing.length) out.push(new CallFailed('broken', r.missing.map((x) => x.message).join(' '))); } } catch (e) { out.push(bad(m ? `${count(m, 'email')} went, and the rest couldn’t yet.` : 'Your mail couldn’t be emptied.', e)); } })() : null]);
+    tell([]); const before = a.data?.now, until = b.data?.now, out: CallFailed[] = []; let n = 0, m = 0;
+    await Promise.all([own && before ? call('bin.empty', { body: { before } }).then((r) => { n = r.count; }, (e: unknown) => { out.push(bad(guest ? 'The Bin couldn’t be emptied.' : 'Everything but mail couldn’t be emptied.', e)); }) : null, mail && until ? (async () => { try { for (let more = true; more;) { const r = await call('mail.empty', { body: { box: 'bin', until } }); m += r.count; more = r.more && r.count > 0; if (r.missing.length) out.push(new CallFailed('broken', r.missing.map((x) => x.message).join(' '))); } } catch (e) { out.push(bad(m ? `${count(m, 'email')} went, and the rest couldn’t yet.` : 'Your mail couldn’t be emptied.', e)); } })() : null]);
     await areas('core', 'mail'); if (out.length) { at.current = {}; tell(out); return; } onClose(); say(`${[n && count(n, 'thing'), m && count(m, 'email')].filter(Boolean).join(' and ') || 'Nothing'} ${n + m < 2 ? 'is' : 'are'} gone for good.`);
   });
   return <Sheet title="Empty the Bin?" onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="bad" disabled={!!busy || wait || nothing || !online.value} onClick={() => { void empty(); }}>{busy ? 'Emptying' : 'Empty the Bin'}</Button></>}><Stack>{wrong.map((e) => <Trouble key={e.message} of={e} />)}

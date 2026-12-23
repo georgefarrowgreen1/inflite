@@ -8,7 +8,7 @@ import { DAY, addDays, count, dateName, dayAt, daysFrom, daysName, isDay, listOf
 
 export interface Around { now: number; today: string; /** whose clocks, until what's asked for says */ zone: string; /** whether that address is what's open beside it */ isOpen?: (href: string) => boolean }
 /** The hours there are to begin with, how many things stand side by side, and how many whole-day things and lines of a month's day are drawn. */
-const EARLY = 6, LATE = 22, WIDE = 3, LANES = 3, FEW = 3;
+const EARLY = 6, LATE = 22, WIDE = 3, LANES = 3;
 /** The shortest a block is, in quarters: half an hour. */
 const LEAST = 2, WHOLE = 96;
 
@@ -103,13 +103,13 @@ export const isEmpty = (w: Pick<Week, 'allDay' | 'slots' | 'days'>) => !w.allDay
 export const lacking = (all: AnswerOf<'day.get'>['missing']) => all.filter((m) => m.source !== 'weather');
 
 /* ---- a month ---- */
-/** The weeks it touches, Monday first. A day with more on it than there's room for says how many aren't there. `on`: the day that's been chosen, and `pickOf` where choosing another leads. */
+/** The weeks it touches, Monday first. All that's on each day is given: how much of it there's room for depends on the window, so that's MonthGrid's to say. `on`: the day that's been chosen, and `pickOf` where choosing another leads. */
 export function monthOf(month: string, known: View[], a: Around, on?: string, pickOf?: (day: string) => string): MonthCell[][] {
   const { whole, timed } = read(known), byDay = new Map(known.map((d) => [d.date, d])), open = a.isOpen ?? (() => false);
   return weeksOf(month).map((week) => week.map((date): MonthCell => {
     const one = (m: Moment, id: string, time?: string, past?: boolean) => { const href = hrefOf(m); return { id, title: m.title, href, ...(time ? { time } : {}), glyph: glyph(m), ...maybe(m), ...(past ? { past } : {}), ...(open(href) ? { on: true } : {}) }; };
-    const all = [...whole.filter((w) => w.from <= date && date <= w.to).map((w) => one(w.m, w.id, undefined, date < a.today || (w.from === w.to && w.m.past))), ...(timed.get(date) ?? []).map(({ m, id }) => one(m, id, m.slot === 'timed' ? timeAt(byDay.get(date)!.zone, m.at!) : slotName(m), isPast(m, a.now)))], few = all.length > FEW ? all.slice(0, FEW - 1) : all;
-    return { date, number: Number(date.slice(8)), href: hrefOfDay(date), ...(pickOf ? { pick: pickOf(date) } : {}), said: `${dayWords(date, a.today)}${!byDay.has(date) ? '' : `, ${listOf([...(all.length ? [count(all.length, 'thing')] : []), toDo(byDay.get(date)) ?? ''].filter(Boolean)) || 'nothing planned'}`}`, things: few, ...(few.length < all.length ? { more: all.length - few.length } : {}), ...(date === a.today ? { today: true } : {}), ...(date.slice(0, 7) !== month.slice(0, 7) ? { out: true } : {}), ...(date === on ? { on: true } : {}) };
+    const all = [...whole.filter((w) => w.from <= date && date <= w.to).map((w) => one(w.m, w.id, undefined, date < a.today || (w.from === w.to && w.m.past))), ...(timed.get(date) ?? []).map(({ m, id }) => one(m, id, m.slot === 'timed' ? timeAt(byDay.get(date)!.zone, m.at!) : slotName(m), isPast(m, a.now)))];
+    return { date, number: Number(date.slice(8)), href: hrefOfDay(date), ...(pickOf ? { pick: pickOf(date) } : {}), said: `${dayWords(date, a.today)}${!byDay.has(date) ? '' : `, ${listOf([...(all.length ? [count(all.length, 'thing')] : []), toDo(byDay.get(date)) ?? ''].filter(Boolean)) || 'nothing planned'}`}`, things: all, ...(date === a.today ? { today: true } : {}), ...(date.slice(0, 7) !== month.slice(0, 7) ? { out: true } : {}), ...(date === on ? { on: true } : {}) };
   }));
 }
 /** What an address of a month asks for: a day in it, or a whole month with no day chosen, as when it's been turned to. */

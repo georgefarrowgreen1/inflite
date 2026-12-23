@@ -37,7 +37,9 @@ const unstopped = (s: string) => s.replace(/\.$/, ''), stopped = (s: string) => 
 const since = (at: string, t: Clock) => whenSaid(at, t.zone, t.now).replace(/^(at|on) /, ''), when = (at: string, t: Clock) => whenSaid(at, t.zone, t.now);
 const many = (n: number) => n === 1 ? 'Once' : n === 2 ? 'Twice' : count(n, 'time');
 const often = (x: Trouble, t: Clock) => x.times === 1 ? `Once, ${when(x.last, t)}.` : `${many(x.times)} since ${since(x.first, t)}.`;
-const ranSaid = (j: Job, t: Clock) => `${t.now - Date.parse(j.at) > 5 * MIN ? `Last ran ${when(j.at, t)}. ` : ''}${j.say ?? 'It didn’t finish.'}`;
+/** When it last ran, for one that isn't running all the time. */
+const ranAt = (j: Job, t: Clock) => t.now - Date.parse(j.at) > 5 * MIN && when(j.at, t);
+const ranSaid = (j: Job, t: Clock) => { const ran = ranAt(j, t); return `${ran ? `Last ran ${ran}. ` : ''}${j.say ?? 'It didn’t finish.'}`; };
 /** Troubles that come of a job being given up on. Each such job is in `gave`, which is what there is to do about it, so these aren't counted besides. */
 export const BY_JOB: ReadonlySet<string> = new Set(['found', 'send', 'hooks', 'deliver', 'unknown'].map((k) => `live.${k}`));
 
@@ -52,7 +54,8 @@ export function needsOf(l: Look, t: Clock): Need[] {
     all.push({ key: `part:${service}`, glyph: p.glyph, title: quiet ? `${p.name} ${p.many ? 'aren’t' : 'isn’t'} answering` : mute ? `${p.name} can’t say how ${p.many ? 'they are' : 'it is'}` : unstopped(say),
       detail: [quiet ? p.without : mute ? `${p.many ? 'They' : 'It'} may still be working.` : p.name, x && often(x, t)].filter(Boolean).join(' '), facts: x ? facts(x) : [['Part', p.name]], todo: WATCHED });
   }
-  for (const j of failed) all.push({ key: `job:${j.name}`, glyph: 'clock', title: j.name, detail: ranSaid(j, t), facts: [], todo: WATCHED });
+  // (what's wrong is what it's called, and which job that was is said under it)
+  for (const j of failed) { const [what, ...more] = j.say?.split(/(?<=[.!?…]) /) ?? [`${j.name} didn’t finish`], ran = ranAt(j, t); all.push({ key: `job:${j.name}`, glyph: 'clock', title: unstopped(what!), detail: [...more, j.say ? ran ? `${j.name} last ran ${ran}.` : j.name : ran && `Last ran ${ran}.`].filter(Boolean).join(' '), facts: [['Job', j.name], ['Last ran', cap(when(j.at, t))]], todo: WATCHED }); }
   const now = all.length > 0;
   for (const x of open) {
     const failing = x.code === `${x.service}.failing`, check = x.code === 'check.failed'; if (BY_JOB.has(x.code) || (failing && down.some((p) => p.service === x.service)) || (check && now)) continue;

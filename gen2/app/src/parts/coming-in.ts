@@ -14,8 +14,6 @@ export function forgetInvite() { here = null; try { sessionStorage.removeItem(KE
 export const forThem = (i: Pick<Invite, 'space' | 'role'>, role: string): 'space' | 'more' | null => i.space ? 'space' : i.role === 'member' && role === 'guest' ? 'more' : null;
 /** What they'll share, for someone who has a day of their own already. */
 export const joinSaid = (i: Pick<Invite, 'space'>) => i.space ? inviteSaid({ space: i.space, role: 'member' }) : 'You’re a guest now. This gives you all of InFlite.';
-/** On every page that isn't theirs already, whoever it was sent to: that they're here isn't something an invitation may give away. */
-export const STILL = 'Already have InFlite? Sign in, and this invitation still works.';
 
 type Spaces = Pick<AnswerOf<'spaces.list'>['spaces'][number], 'id' | 'name' | 'kind'>[];
 /** Which space they've come into. The answer has only its name, and two may have the same one, so it's told by what wasn't there before.

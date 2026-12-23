@@ -30,10 +30,10 @@ test('once it’s answering again it says so, until an hour has gone by', () => 
   assert.deepEqual(said({ troubles: [trouble('check.failed', { service: 'web', what: `Mail: ${SILENT}`, times: 1, first: '2026-12-22T13:42:00Z', last: '2026-12-22T13:42:00Z' })] }), [['A check InFlite makes of itself failed', `Mail: ${SILENT} Once, at 13:42.`]]);
 });
 test('a part that’s only unhappy about one job is that job, and isn’t said to be down', () => {
-  const say = 'A message should have gone by now, and hasn’t.', l = look({ parts: down('mail', say), jobs: [{ name: 'Sending mail', at: ago(0), ok: false, say }, { name: 'Daily tidy', at: '2026-12-20T03:17:00Z', ok: false, say: 'It hasn’t run since then.' }] });
-  assert.deepEqual(needsOf(l, t).map((n) => [n.title, n.detail]), [['Sending mail', say], ['Daily tidy', 'Last ran on 20 December at 03:17. It hasn’t run since then.']]); assert.deepEqual(partsOf(l).find((p) => p.name === 'Mail'), { name: 'Mail', state: 'needs', detail: say });
-  assert.deepEqual(jobsOf(l, t).map((j) => [j.name, j.state, j.detail]), [['Sending mail', 'needs', say], ['Daily tidy', 'needs', 'Last ran on 20 December at 03:17. It hasn’t run since then.']]);
-  assert.deepEqual(said({ parts: down('mail', 'Something in it needs looking at.'), jobs: [{ name: 'Sending mail', at: ago(0), ok: false }] }), [['Sending mail', 'It didn’t finish.']]);
+  const say = 'A message should have gone by now, and hasn’t.', l = look({ parts: down('mail', say), jobs: [{ name: 'Sending mail', at: ago(0), ok: false, say }, { name: 'Daily tidy', at: '2026-12-20T03:17:00Z', ok: false, say: 'The daily tidy has missed a night. Nobody who’s asked to leave goes until it runs.' }] });
+  assert.deepEqual(needsOf(l, t).map((n) => [n.title, n.detail]), [['A message should have gone by now, and hasn’t', 'Sending mail'], ['The daily tidy has missed a night', 'Nobody who’s asked to leave goes until it runs. Daily tidy last ran on 20 December at 03:17.']], 'what’s wrong, and under it which job that was'); assert.deepEqual(partsOf(l).find((p) => p.name === 'Mail'), { name: 'Mail', state: 'needs', detail: say });
+  assert.deepEqual(jobsOf(l, t).map((j) => [j.name, j.state, j.detail]), [['Sending mail', 'needs', say], ['Daily tidy', 'needs', 'Last ran on 20 December at 03:17. The daily tidy has missed a night. Nobody who’s asked to leave goes until it runs.']]);
+  assert.deepEqual(said({ parts: down('mail', 'Something in it needs looking at.'), jobs: [{ name: 'Sending mail', at: ago(0), ok: false }] }), [['Sending mail didn’t finish', '']]);
 });
 test('what was given up on is put together, and can all be tried again at once', () => {
   const l = look({ gave: [gave('a'), gave('b', { at: ago(5) }), gave('c', { what: 'Sending a message from a connected mailbox' })], troubles: [trouble('live.deliver', { what: 'Webhooks aren’t being told what changed.' })] }), needs = needsOf(l, t);
@@ -52,7 +52,7 @@ test('older accounts too many to believe, and a watch that has stopped', () => {
 });
 test('while what keeps count of trouble isn’t answering, it doesn’t say that the rest is fine', () => {
   for (const say of [SILENT, 'It can’t say how it is.']) { const l = look({ parts: down('live', say), checks: [] }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'With notifications and connections not answering, what else has gone wrong can’t be seen. Looked just now.'); }
-  const l = look({ parts: down('live', 'Its database is over half full.') }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'Everything else is fine. Looked just now.');
+  const l = look({ parts: down('live', 'The database for connections and notifications is over half full.') }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'Everything else is fine. Looked just now.');
 });
 test('whatever the server calls trouble is something on the page', () => {
   for (const o of [{ parts: down('core') }, { parts: down('mail', 'Odd.') }, { troubles: [trouble('x.y')] }, { gave: [gave('a')] }, { unsure: 1 }, { jobs: [{ name: 'Room for mail', at: ago(0), ok: false }] }]) assert.equal(needsOf(look(o), t).length, 1, JSON.stringify(o));

@@ -36,7 +36,7 @@ function couldnt(parts: Mover['parts'], e: unknown): Went | null {
 /** The steps of an area that core copies. `both`: it goes both ways, so when it may no longer move, core is told to stop; what only comes from there just stops coming. */
 export function copied(area: Area, parts: Mover['parts'], o: { name: string; both?: true }): Mover {
   return {
-    parts, whole: true, name: o.name,
+    parts, whole: true, name: o.name, quiet: true,
     async go(h, actor, r) {
       const past = r.state === 'moved';
       if (actor.gen1gone) { if (!past) return couldnt(parts, new Refused('cannot', 'The older InFlite account has gone, so there’s nothing there to bring.'))!; if (o.both) await h.spread((await ask(h.env, actor, area, 'back')).touched); return { step: 'done', was: { due: null }, again: null }; }

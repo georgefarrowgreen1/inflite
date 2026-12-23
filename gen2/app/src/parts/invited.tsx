@@ -5,7 +5,7 @@ import { Banner, Button, CopyBox, Field, Option, Options, Sheet, Stack, Text, Wa
 import { CallFailed, call, failed, me, online, refresh, type Me } from '../data.ts';
 import { go } from '../router.ts';
 import * as session from '../session.ts';
-import { STILL, cameInto, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, useBack, type There } from './coming-in.ts';
+import { cameInto, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, useBack, type There } from './coming-in.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { inviteCode, inviteSaid, left, lostBy, type Invite } from './getting-in.ts';
 import { useNow } from './now.ts';
@@ -35,6 +35,8 @@ export function Invited({ joined, landed, carried }: To) {
   // (whether they're signed in to the older InFlite decides which buttons come first, so it's waited for, but not for long. After that the page stays as it is, whatever a later look can't find out)
   const out = !who, notThem = useRef(''), looks = useRef(0), look = () => { const n = ++looks.current; void Promise.race([call('signin.gen1.look').catch(() => null), new Promise<null>((ok) => { setTimeout(ok, PATIENCE, null); })]).then((l) => { if (n === looks.current) saw((had) => l ?? had ?? { name: null, known: false, same: false, at: null }); }); };
   useEffect(() => { if (out) look(); return () => { looks.current++; }; }, [out]); useBack(() => { if (out && !doing.busy && named === null) look(); });
+  // (what was said to whoever's signed out since wasn't said to them)
+  useEffect(() => { if (out) doing.clear(); }, [out]);
   useEffect(() => { if (named === '') document.querySelector<HTMLElement>('#main input')?.focus(); }, [named === null]);
 
   const mine = <Button wide href="/signin">I already use InFlite</Button>;
@@ -50,18 +52,20 @@ export function Invited({ joined, landed, carried }: To) {
     if (!r.space) return { to: '/', name: 'Day', said: r.already ? NOTHING : 'You have all of InFlite now' };
     const at = cameInto(r.space, before, after || null); if (!at) close(r.space.name); return at && { ...at, name: at.to === '/' ? 'Day' : r.space.name };
   };
-  const last = <Text size={2} tone="mut">{`The invitation lasts another ${left(found.expires, now)}.`}</Text>, still = <Text size={2} tone="mut">{STILL}</Text>, title = `${found.from} invited you to ${found.space?.name ?? 'InFlite'}`;
+  const last = <Text size={2} tone="mut">{`The invitation lasts another ${left(found.expires, now)}.`}</Text>, title = `${found.from} invited you to ${found.space?.name ?? 'InFlite'}`;
 
   if (who) {
     const gives = forThem(found, who.role), use = () => void doing.run(async () => { const at = await accept(); if (at) landed(at); }), swap = <Button kind="plain" wide disabled={!!doing.busy} onClick={() => { notThem.current = who.name; leave(true); }}>I’m someone else</Button>;
-    return <>{gives ? <Page orb title={title} lead={`You’re signed in as ${who.name}.`} actions={<><Button kind="go" wide disabled={!!doing.busy || !on} onClick={use}>{doing.busy ? 'Joining' : `Join as ${who.name}`}</Button>{swap}<Button kind="plain" wide disabled={!!doing.busy} onClick={day}>Not now</Button></>}><Stack><Text>{joinSaid(found)}</Text>{last}{!on && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={wrong} /></Stack></Page>
-      : <Page title={NOTHING} lead="You can pass it on to someone else." actions={<><Button kind="go" wide onClick={day}>Open Day</Button>{swap}</>}><Stack><CopyBox label="The invitation" value={`${location.origin}/join#${code}`} />{last}</Stack></Page>}
+    const theLink = <CopyBox label="The invitation" value={`${location.origin}/join#${code}`} />, own = wrong?.field === 'yours';
+    return <>{own ? <Page title="This is your own invitation" lead="Give this link to the person it’s for." actions={<><Button kind="go" wide onClick={day}>Open Day</Button>{swap}</>}><Stack>{theLink}{last}</Stack></Page>
+      : gives ? <Page orb title={title} lead={`You’re signed in as ${who.name}.`} actions={<><Button kind="go" wide disabled={!!doing.busy || !on} onClick={use}>{doing.busy ? 'Joining' : `Join as ${who.name}`}</Button>{swap}<Button kind="plain" wide disabled={!!doing.busy} onClick={day}>Not now</Button></>}><Stack><Text>{joinSaid(found)}</Text>{last}{!on && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={wrong} /></Stack></Page>
+      : <Page title={NOTHING} lead="You can pass it on to someone else." actions={<><Button kind="go" wide onClick={day}>Open Day</Button>{swap}</>}><Stack>{theLink}{last}</Stack></Page>}
       {other && <SomeoneElse name={who.name} onClose={() => leave(false)} />}</>;
   }
 
   if (named !== null) { const join = () => { if (named.trim()) void doing.run(async () => { const r = await session.join({ invite: code, name: named.trim() }); forgetInvite(); joined(r.recovery); }); };
     return <Page title="What should people call you?" actions={<><Button kind="go" wide disabled={!named.trim() || !!doing.busy} onClick={join}>{doing.busy ? 'Creating your account' : 'Create account'}</Button><Button kind="plain" wide disabled={!!doing.busy} onClick={() => { name(null); doing.clear(); }}>Back</Button></>}>
-      <Field label="Your name" hideLabel value={named} onInput={name} autoComplete="name" maxLength={80} onEnter={join} error={wrong?.field === 'name' ? wrong.message : undefined} /><Text>Face ID, Touch ID or your device PIN signs you in. There’s no password to make.</Text><Trouble of={wrong} but={['name']} />{still}</Page>; }
+      <Field label="Your name" hideLabel value={named} onInput={name} autoComplete="name" maxLength={80} onEnter={join} error={wrong?.field === 'name' ? wrong.message : undefined} /><Text>Face ID, Touch ID or your device PIN signs you in. There’s no password to make.</Text><Trouble of={wrong} but={['name']} /><Text size={2} tone="mut">Already have InFlite? Sign in, and this invitation still works.</Text></Page>; }
 
   const fresh = () => { doing.clear(); name(''); }, no = !can && <><Banner tone="bad">This browser can’t make passkeys. Open your invitation in Safari, Chrome, Edge or Firefox.</Banner><CopyBox label="Your invitation" value={`${location.origin}/join#${code}`} /></>;
   if (there?.name && there.name !== notThem.current) {
@@ -71,9 +75,9 @@ export function Invited({ joined, landed, carried }: To) {
       const r = await session.carryOn(), may = forThem(found, r.me.role); if (may) { const at = await accept(); if (at) carried(r, at); return; }
       forgetInvite(); carried(r, r.first ? null : { to: '/', name: 'Day', said: NOTHING });
     });
-    return <Page orb title={title} lead="You already have an InFlite account, and everything in it comes with you." actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={carry}>{doing.busy ? 'Bringing your account' : `Carry on as ${there.name}`}</Button>{can && <Button wide disabled={!!doing.busy} onClick={fresh}>I’m new here</Button>}<Button kind="plain" wide href="/signin">Sign in another way</Button></>}><Stack>{found.space && <Text>{inviteSaid({ ...found, role: 'member' })}</Text>}{no}{last}<Trouble of={wrong} />{still}</Stack></Page>;
+    return <Page orb title={title} lead="You already have an InFlite account, and everything in it comes with you." actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={carry}>{doing.busy ? 'Bringing your account' : `Carry on as ${there.name}`}</Button>{can && <Button wide disabled={!!doing.busy} onClick={fresh}>I’m new here</Button>}<Button kind="plain" wide href="/signin">Sign in another way</Button></>}><Stack>{found.space && <Text>{inviteSaid({ ...found, role: 'member' })}</Text>}{no}{last}<Trouble of={wrong} /></Stack></Page>;
   }
-  return <Page orb title={`${found.from} invited you to InFlite`} lead={inviteSaid(found)}><Stack>{no}<Options>{can && <Option title="I’m new here" detail="Make an account with a passkey" onOpen={fresh} />}<Option title="I already use InFlite" detail="Including the older InFlite" href="/signin" /></Options><Trouble of={wrong} />{last}{still}</Stack></Page>;
+  return <Page orb title={`${found.from} invited you to InFlite`} lead={inviteSaid(found)}><Stack>{no}<Options>{can && <Option title="I’m new here" detail="Make an account with a passkey" onOpen={fresh} />}<Option title="I already use InFlite" detail="Including the older InFlite" href="/signin" /></Options><Trouble of={wrong} />{last}</Stack></Page>;
 }
 
 /** Signing out here to use it as somebody else. The invitation stays. */

@@ -1,6 +1,6 @@
 // What live asks of core for areas that core copies: whose, when, how often, and never for want of anyone saying so.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { MoveId, Refused, type Actor, type AnswerOf, type BodyOf } from '@inflite/contract';
-import { movers } from '../src/moving.ts'; import { world, type Answers } from './stand.ts';
+import { movers } from '../src/moving.ts'; import { browser, world, type Answers } from './stand.ts';
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR; type Told = AnswerOf<'carry.run'>; type Asked = BodyOf<'carry.run'>;
 const NAMES: Record<string, [string, string][]> = { files: [['files', 'Files'], ['folders', 'Folders'], ['versions', 'Earlier versions']], photo: [['photo', 'Your photo']] };
@@ -33,6 +33,10 @@ test('moving: asked again when core says, and then it’s here', async () => {
 test('stuck: it stands still and says what’s stuck; asked again it tries, and it can come without', async () => {
   const w = await stage('files:ask'); w.core((b) => b.without ? says(b.area, 'on', { left: ['“Lease.pdf” didn’t arrive whole.'] }) : says(b.area, 'copying', { stuck: 1, left: ['“Lease.pdf” didn’t arrive whole.'] })); await w.start(); await w.pass(HOUR); assert.deepEqual(w.asks(), ['files here']); let m = (await w.move())!; assert.equal(m.state, 'stuck'); assert.deepEqual(m.left, ['“Lease.pdf” didn’t arrive whole.']); assert.equal(m.parts[0]!.note, 'One couldn’t be brought, so nothing has changed here yet. Try again, or bring the rest without it.');
   await w.open(); await w.pass(HOUR); assert.equal(w.asks().length, 1); await w.start(); await w.pass(1000); assert.deepEqual(w.asks(), ['files here', 'files here']); await w.start('files', { without: true }); await w.pass(1000); assert.equal(w.asks().at(-1), 'files here without'); m = (await w.move())!; assert.equal(m.state, 'moved'); assert.deepEqual(m.left, ['“Lease.pdf” didn’t arrive whole.']);
+});
+test('one that’s only copied is said in the app when it’s stuck, and never sent to a device', async () => {
+  const w = await stage('files:ask'), sent: string[] = [], send = w.env.JOBS.send.bind(w.env.JOBS), batch = w.env.JOBS.sendBatch.bind(w.env.JOBS); w.env.JOBS.send = (async (j: never, o: never) => { sent.push(JSON.stringify(j)); return send(j, o); }) as typeof send; w.env.JOBS.sendBatch = (async (all: Iterable<{ body: unknown }>) => { const each = [...all]; sent.push(...each.map((m) => JSON.stringify(m.body))); return batch(each as never); }) as typeof batch;
+  await w.t.ok(w.me(), 'push.on', { body: (await browser()).sub }); w.core((b) => says(b.area, 'copying', { stuck: 2, left: ['“Lease.pdf” didn’t arrive whole.'] })); await w.start(); await w.pass(3 * DAY); assert.equal((await w.move())!.state, 'stuck'); assert.deepEqual(sent.filter((j) => j.includes('needs a look')), []);
 });
 test('moved: looked at once an hour, and when InFlite’s opened, but not twice in a minute', async () => {
   const w = await stage('files:ask'); await w.start(); await w.pass(1000); assert.equal(w.asks().length, 1); const hour = (await w.during(() => w.pass(6 * HOUR))).length; assert.ok(hour >= 5 && hour <= 7, String(hour)); await w.pass(2 * MIN);

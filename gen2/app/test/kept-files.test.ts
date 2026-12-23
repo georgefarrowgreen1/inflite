@@ -93,7 +93,7 @@ function up(db = memoryFiles()) {
     const at = async (s: string) => { await new Promise((ok) => setImmediate(ok)); if (signal.aborted) throw new Error('stopped'); await w.stop?.(s); if (signal.aborted) throw new Error('stopped'); };
     let u = far.up; if (!u) { await at('start'); const id = w.keys.get(far.key) ?? `upl_${w.ups.size}`; w.keys.set(far.key, id); w.ups.set(id, file.name); u = { upload: id, part: 4, parts: Math.ceil(file.size / 4) }; await far.note({ up: u }); }
     const etags = far.etags?.slice() ?? Array.from({ length: u.parts }, () => null); for (let n = 0; n < u.parts; n++) if (!etags[n]) { await at(`part ${n}`); if (!w.ups.has(u.upload)) throw new CallFailed('not_found'); w.parts.push(`${file.name} ${n}`); etags[n] = 'e'; void far.note({ etags: etags.slice() }); told((n + 1) / u.parts, false); }
-    await far.note({ tried: w.now }); if (!w.ups.has(u.upload)) throw new CallFailed('not_found'); if (!w.made.includes(`${u.upload} ${file.name}`)) w.made.push(`${u.upload} ${file.name}`); await at('finish'); return { id: `itm_${u.upload}`, title: file.name } as never;
+    if (!w.ups.has(u.upload)) throw new CallFailed('not_found', undefined, w.made.includes(`${u.upload} ${file.name}`) ? { field: 'landed' } : {}); if (!w.made.includes(`${u.upload} ${file.name}`)) w.made.push(`${u.upload} ${file.name}`); await at('finish'); return { id: `itm_${u.upload}`, title: file.name } as never;
   };
   const open = (o: Partial<GoingDeps> = {}) => filesGoing({ db, account: () => w.who, same: async () => true, now: () => w.now++, lock, tabs: tab(), upload, marked: () => {}, landed: (_id, name) => { w.landed.push(name); }, say: (t) => { w.said.push(t); }, ...o });
   return { w, db, open, upload, rows: () => [...db.shelves.going.values()] as Going[] };
@@ -120,8 +120,13 @@ test('refused, it says why and waits to be asked again; stopped, it’s gone in 
   w.stop = (s) => s === 'part 1' ? new Promise((ok) => setImmediate(ok)) : undefined; let go = () => {}; w.stop = (s) => s === 'part 1' ? new Promise<void>((ok) => { go = ok; }) : undefined; const b = await one.add(file('Lease.txt'), {}); await rest(); await two.stop(b.id); go(); assert.equal(await b.item, null); await rest(); assert.deepEqual([one.list.value, two.list.value, db.shelves.going.size, db.shelves.bytes.size, w.made.length], [[], [], 0, 0, 1]);
 });
 test('refused at the very end, and what was up let go of there: asked again it goes from the start, and never without a word', async () => {
-  const { w, db, open, upload } = up(); let no = true; const g = open({ upload: async (f, to, told, signal, far) => { if (!no) return upload(f, to, told, signal, far); await far.note({ up: { upload: 'upl_x', part: 4, parts: 4 }, etags: ['e', 'e', 'e', 'e'], tried: w.now }); throw new CallFailed('not_allowed'); } });
+  const { w, db, open, upload } = up(); let no = true; const g = open({ upload: async (f, to, told, signal, far) => { if (!no) return upload(f, to, told, signal, far); await far.note({ up: { upload: 'upl_x', part: 4, parts: 4 }, etags: ['e', 'e', 'e', 'e'] }); throw new CallFailed('not_allowed'); } });
   const a = await g.add(file(), {}); await rest(); assert.equal(g.list.value[0]?.error?.code, 'not_allowed'); no = false; g.again(a.id); await rest(); assert.deepEqual([(await a.item)?.title, w.made.length, db.shelves.going.size], ['Rota.txt', 1, 0]);
+});
+test('refused at the very end and the answer lost: it says why once it’s asked again, and it’s still here to try', async () => {
+  const { w, db, open } = up(), one = open(shut()); w.stop = (s) => s === 'finish' ? hang() : undefined; void one.add(file(), {}); await rest(); assert.equal(await one.left(), 1);
+  // (it was refused there, and what was up forgotten, before the page was closed)
+  w.made.length = 0; w.ups.clear(); w.stop = (s) => { if (s === 'start') throw new CallFailed('not_allowed', 'You can’t add to that space any more.'); }; const two = open(); await two.begin(); await rest(); assert.deepEqual([two.list.value.map((s) => s.error?.message), await two.left(), db.shelves.bytes.size, w.landed], [['You can’t add to that space any more.'], 1, 1, []]);
 });
 test('refused because the account’s to be deleted, it goes by itself once that’s called off, from where it was', async () => {
   const { w, open } = up(), g = open(); let leaving = true; w.stop = (s) => { if (leaving && s === 'part 2') throw new CallFailed('not_allowed', undefined, { field: 'leaving' }); }; const a = await g.add(file(), {}); await rest(); assert.equal(await g.left(), 1);

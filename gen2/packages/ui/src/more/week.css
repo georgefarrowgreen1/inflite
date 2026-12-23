@@ -4,6 +4,8 @@
 /* (a phone's slim bar stays at the top of the whole page, so there's no box round the title there) */
 .i-week-head { display: contents; }
 .i-week-head > .i-title { margin-block-end: calc(var(--s3) * -1); }
+/* (under the slim bar, as close as a title is to one anywhere else) */
+.i-week-head > .i-slim + .i-title { margin-block-start: calc(var(--s3) * -1); }
 .i-week-turn { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s2); }
 .i-week-turn h2 { font-size: var(--t4); font-weight: var(--bold); text-align: center; font-variant-numeric: tabular-nums; flex: 1 1 min(7rem, 100% - var(--tap) * 2 - var(--s2) * 2); }
 @media (min-width: 700px) {
@@ -11,7 +13,7 @@
   .i-week-page { height: calc(100dvh - var(--s5) * 2); min-height: 34rem; }
   .i-list:has(> main > .i-week-page) { padding-block-end: var(--s5); }
   .i-week-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-  .i-week-head > :is(.i-title, .i-slim) { flex: 0 0 100%; margin-block-end: 0; } .i-week-head > .i-parts { padding-block-end: 0; margin-block-start: calc(var(--s2) * -1); } .i-week-head > .i-week-turn { margin-inline-start: auto; margin-block-start: calc(var(--s2) * -1); }
+  .i-week-head > :is(.i-title, .i-slim) { flex: 0 0 100%; margin-block-end: 0; } .i-week-head > .i-slim + .i-title { margin-block-start: calc(var(--s2) * -1); } .i-week-head > .i-parts { padding-block-end: 0; margin-block-start: calc(var(--s2) * -1); } .i-week-head > .i-week-turn { margin-inline-start: auto; margin-block-start: calc(var(--s2) * -1); }
   .i-week-turn h2 { flex: none; min-width: 11rem; } .i-week-turn > div { margin-inline-end: var(--s2); }
 }
 
@@ -74,6 +76,8 @@
 /* (beside the first line, and not one of its letters: a long word would go under it and leave it there by itself) */
 .i-week-one b:has(> .i-glyph) { position: relative; text-indent: 1.05rem; } .i-week-one b > .i-glyph { position: absolute; inset: 1.5px auto auto 0; }
 .i-week-one small { display: block; font-size: inherit; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* (with more than a line for it, it goes on to the next) */
+.i-week-one > a[data-more] small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--fit-more); white-space: normal; overflow-wrap: anywhere; }
 .i-week-one small > span, .i-week-rest > :is(i, span:not([data-word])) { display: none; } .i-week-rest > i { font-style: normal; } .i-week-rest > span { white-space: pre; }
 .i-week-one .i-week-rest { white-space: nowrap; position: relative; z-index: 1; flex: none; padding: 3px 6px; }
 .i-week-one:has(> a:first-child:hover) { background: var(--btn); }
