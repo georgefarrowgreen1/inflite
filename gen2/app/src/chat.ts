@@ -20,7 +20,7 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import * as gen1 from './chat-gen1.ts';
 import { home } from './chat/home.ts';
-import { CallFailed, load } from './data.ts';
+import { CallFailed, kept, load, me } from './data.ts';
 import type { Group, KeyWarn, Outgoing, SearchHit } from './parts/talk.ts';
 export type { Blocked } from './chat-gen1.ts';
 
@@ -28,6 +28,8 @@ type Here = typeof import('./chat/index.ts');
 const here = signal<Here | null>(null), lost = signal(false);
 async function fetchIt(): Promise<void> { lost.value = false; try { here.value = await load.quietly(() => import('./chat/index.ts')); } catch { lost.value = true; } }
 effect(() => { if (home.value === 'here' && !here.peek()) void fetchIt(); });
+// (everyone's gone back, and things were said here on this device: they're put back there. chat/back.ts)
+const wentBack = computed(() => home.value === 'gen1' ? me.value?.account ?? null : null); effect(() => { if (wentBack.value && !here.peek()) void kept.get('chat.been').then((been) => { if (been && wentBack.peek() && !here.peek()) return fetchIt(); }).catch(() => {}); });
 addEventListener('online', () => { if (lost.peek() && home.peek() === 'here') void fetchIt(); });
 
 /** What it is on whichever side is theirs; `none` until that's here. (Only the side that's theirs is ever at work: the other is empty.) */

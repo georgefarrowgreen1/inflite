@@ -72,5 +72,5 @@ test('what’s waiting goes in the order it was done, and an id made here is one
   const db = memoryChats(), put = (now: number, id: string): Write => ({ in: 'out', put: { turn: newTurn(now), chat: 'cht_1', id, at: now, tries: 0, do: 'back' } satisfies Out });
   await db.write([put(1_000_000, 'msg_c'), put(999, 'msg_a'), put(1000, 'msg_b')]); assert.deepEqual((await db.all('out')).map((o) => o.id), ['msg_a', 'msg_b', 'msg_c']); assert.notEqual(newTurn(5), newTurn(5));
   const all = Array.from({ length: 200 }, () => newTurn()); assert.deepEqual(all.toSorted(), all, 'several done at once, too');
-  for (const kind of ['cht', 'msg', 'mrk', 'cfl'] as const) assert.match(newChatId(kind), new RegExp(`^${kind}_[a-z0-9]{20}$`)); assert.equal(Object.keys(TABLES).length, 10);
+  for (const kind of ['cht', 'msg', 'mrk', 'cfl'] as const) assert.match(newChatId(kind), new RegExp(`^${kind}_[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`), 'and the older Chat would too'); assert.equal(Object.keys(TABLES).length, 10);
 });
