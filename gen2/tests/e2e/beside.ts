@@ -15,8 +15,8 @@ import type { Gen1, ServiceName, Stack } from './stack.ts';
 
 export interface Beside { folder: string; older: Older; who: Everyone; /** what was asked of it, as 'account POST /api/…' */ asked: string[]; shut: boolean; stop(): Promise<void> }
 const AT = { ifl: 'inflite.ai', account: 'account.inflite.ai', chat: 'chat.inflite.ai', weather: 'weather.inflite.ai', fitness: 'fitness.inflite.ai', finance: 'finance.inflite.ai', email: 'email.inflite.ai', auth: 'auth.inflite.ai' };
-/** What's read of someone there for good, whatever has moved: their mail on Today, and when they'd rather have quiet. Nobody here has any. */
-const NOTHING: Record<string, unknown> = { '/api/account/today/cards': { v: 2, cards: {} }, '/api/account/today/notify': { quiet: { on: false, from: 22, to: 7 } }, '/api/account/today/rules': { rules: [] } };
+/** What's read of someone there for good, whatever has moved: their mail on Today, when they'd rather have quiet, and Weather's places. Nobody here has any. */
+const NOTHING: Record<string, unknown> = { '/api/account/today/cards': { v: 2, cards: {} }, '/api/account/today/notify': { quiet: { on: false, from: 22, to: 7 } }, '/api/account/today/rules': { rules: [] }, '/api/weather/me': { signedIn: true, data: {} } };
 const today: Area = { answers: (r) => { const all = NOTHING[new URL(r.url).pathname]; return r.method === 'GET' && all ? json(all) : null; }, seed: () => {}, later: () => {} };
 
 export async function beside(real?: Gen1): Promise<Beside> {

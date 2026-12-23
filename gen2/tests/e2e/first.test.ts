@@ -111,11 +111,11 @@ test('it’s kept until inflite.ai has been here a month, and while anybody’s 
   await page(); assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
 });
 const screens = async (q: Page) => q.evaluate(() => [...new Set(hands.router.ways.filter((w) => !w.bare && !/[:*]/.test(w.at)).map((w) => w.at)), ...['you', 'look', 'notifications', 'rules', 'chats', 'spaces', 'invitations', 'moved', 'storage', 'mail', 'running', 'people', 'people/first', 'fitness', 'recovery', 'key', 'changes', 'tools', 'export', 'delete', 'shortcuts'].map((x) => `/settings/${x}`)]);
-/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (No map can be drawn here, and Fitness's older pages aren't in the stand-in: so it's what's new that counts) */
+/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here. Fitness's older pages aren't in the stand-in, so it's what's new that counts) */
 async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = []; for (const at of await screens(q)) {
     await q.evaluate((x) => hands.router.go(x), at); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
-    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out)[^.\n]*/g) ?? []) bad.push(`${at}: ${x.trim()}`);
+    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out)[^.\n]*/g) ?? []) if (!/^The map couldn’t be/.test(x.trim())) bad.push(`${at}: ${x.trim()}`);
   } return bad;
 }
 test('stopped: half-way it’s still in use; then nothing asks it for anything, whatever anyone opens, and Noor comes for the first time', { timeout: 420_000 }, async () => {
