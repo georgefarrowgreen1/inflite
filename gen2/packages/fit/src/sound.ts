@@ -53,3 +53,5 @@ export function soundText(text: string): void {
     if (!whole && (open[n] = (open[n] ?? 0) + 1) > 8) damaged();
   }
 }
+/** And for samples with no file round them: `fromStreams` sees that they're whole, and this that there aren't too many. */
+export function soundStreams(s: { n: number; t: readonly unknown[] }): void { if (s?.n > MOST || Number(s?.t?.length) > MOST) long(); }
