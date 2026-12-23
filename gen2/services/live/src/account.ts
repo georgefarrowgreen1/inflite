@@ -414,7 +414,7 @@ export class Account {
     const r: Run = { id, full, stop: new AbortController(), done: Promise.resolve() }, k = `begun:${id}`, n = Number(this.recall(k) ?? 0); this.runs.add(r);
     // (if this is stopped part way, by what it's reading say, it's a while before it reads it again, and longer each time)
     if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); }
-    r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) this.timer(full ? `sync:${id}` : 'out', this.d.now() + 2 * MIN); }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
+    const again = this.due(`sync:${id}`); r.done = (full && n >= 3 ? this.unfinished(id, n) : Promise.resolve()).then(() => this.sync(id, full, r.stop.signal, again)).catch((e) => { broke('sync', e, { connector: id }); if (!r.stop.signal.aborted) this.timer(full ? `sync:${id}` : 'out', this.d.now() + 2 * MIN); }).finally(async () => { this.runs.delete(r); if (full) this.forget(k); await this.plan().catch((e) => broke('plan', e)); });
   }
   /** It's been started this many times and never got to an end, not even a bad one: people are told, though it's tried again now and then. */
   private async unfinished(id: string, times: number) {
@@ -423,7 +423,7 @@ export class Account {
     if (times === 3) await this.log(id, 'failed', say); this.noteConnections();
   }
   /** Changes made here go to their sources first; then, if `full`, what's new there comes here. */
-  private async sync(id: string, full: boolean, signal: AbortSignal) {
+  private async sync(id: string, full: boolean, signal: AbortSignal, again?: number) {
     const c = connectorFor(this.d, id), row = await rowOf(this.env, this.account, id), name = `sync:${id}`;
     if (!c || !live(row)) { this.timer(name, null); return; }
     const actor = await actorOf(this.env, this.account, 'connector');
@@ -446,7 +446,8 @@ export class Account {
     const now = this.d.now(), count = sum.added + sum.changed + sum.removed + h.mail, next = more ? now + 1000 : now + this.pace(here ? 60 : every(c)) * (0.9 + this.d.random() / 5), note = h.hurt ? `${h.hurt === 1 ? 'One thing' : `${h.hurt} things`} there couldn’t be read.` : null;
     await this.env.DB.prepare("UPDATE connections SET state = 'on', fails = 0, note = ?3, last = ?4, next = ?5, read = read + ?6 WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')").bind(this.account, id, note, now, Math.round(next), count).run();
     if (signal.aborted) return;
-    this.timer(name, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
+    // (asked for again since it began: what it read may have been from before whatever that was for)
+    if (this.due(name) === again) this.timer(name, next); else this.sooner(name, next); if (count) { await this.log(id, 'read', h.mail ? `${h.mail} new message${h.mail === 1 ? '' : 's'}` : counted(sum), count); this.sooner('rules', now + 10e3); }
     if (count || sent || row.state !== 'on' || row.note !== note) this.noteConnections();
     if (c.many && row.last === null) await moving.perhaps(this.hands(signal), 'calendars');
   }
