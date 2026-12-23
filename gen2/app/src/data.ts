@@ -183,6 +183,8 @@ export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: Ro
   const held = data === undefined && o.hold ? last.current : data;
   return { data: held, error: at?.error.value ?? null, waiting: !!at && held === undefined && at.waiting.value, stale: at ? at.stale.value || held !== data : false, at: at?.at.value ?? 0, refresh: at ? at.refresh : async () => {} };
 }
+/** What this device has of an answer, however it came by it. It's never asked for by this. */
+export function useHad<N extends RouteName>(name: N, ask: Ask<N> | null): { data: AnswerOf<N> | undefined; at: number } { const key = ask && keyOf(name, ask), had = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra), [key]); return { data: had?.data.value, at: had?.at.value ?? 0 }; }
 /** One answer now, for something that isn't drawing it: checked with InFlite, or this device's own copy when there's no connection. */
 export async function answer<N extends RouteName>(name: N, ask: Ask<N>): Promise<{ data: AnswerOf<N>; old: boolean }> {
   const at = shop.route(name, ask as Ask<N> & Extra); await at.refresh(); const data = at.data.peek(); if (data === undefined) throw at.error.peek() ?? new CallFailed('broken'); return { data, old: at.stale.peek() };
