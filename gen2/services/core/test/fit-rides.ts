@@ -1,12 +1,12 @@
 // What the tests of what's been done share: a store that remembers, rides made up and written as a watch would, and someone whose Fitness is here.
 import type { Actor, NewItem } from '@inflite/contract'; import { fitFromActivity, gpxFromActivity, tcxFromActivity, type Samples } from '@inflite/fit';
-import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
+import { createHash } from 'node:crypto'; import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts'; import type { Env } from '../src/env.ts'; import { FITNESS } from '../src/fitness/home.ts'; import { ada, envWith, maya, tom } from './scene.ts';
 
-/** What a store does, and no more: `broken` is asked before each put, and may throw or lose it. */
+/** What a store does, and no more: `hooks` are asked before each put and each get, and may throw. */
 export function store() {
-  const all = new Map<string, Uint8Array>(), hooks: { put?: (key: string) => void } = {}, bytesOf = async (v: unknown) => new Uint8Array(await new Response(v as BodyInit).arrayBuffer());
-  const files = { async put(k: string, v: unknown) { hooks.put?.(k); all.set(k, await bytesOf(v)); return {}; }, async head(k: string) { const b = all.get(k); return b ? { size: b.length } : null; }, async get(k: string) { const b = all.get(k); return b ? { size: b.length, body: new Response(b as BodyInit).body } : null; }, async delete(k: string | string[]) { for (const x of [k].flat()) all.delete(x); }, async list() { return { objects: [], truncated: false }; } };
+  const all = new Map<string, Uint8Array>(), hooks: { put?: (key: string) => void; get?: (key: string) => void } = {}, bytesOf = async (v: unknown) => new Uint8Array(await new Response(v as BodyInit).arrayBuffer());
+  const files = { async put(k: string, v: unknown) { hooks.put?.(k); all.set(k, await bytesOf(v)); return {}; }, async head(k: string) { const b = all.get(k); return b ? { size: b.length } : null; }, async get(k: string) { hooks.get?.(k); const b = all.get(k); return b ? { size: b.length, body: new Response(b as BodyInit).body } : null; }, async delete(k: string | string[]) { for (const x of [k].flat()) all.delete(x); }, async list() { return { objects: [], truncated: false }; } };
   return { files: files as unknown as R2Bucket, all, hooks };
 }
 export interface Ride { start: number; secs?: number; watts?: number; beats?: number; speed?: number; lat?: number; lon?: number; name?: string; sport?: 'ride' | 'run'; /** no places */ indoor?: boolean }
@@ -32,5 +32,5 @@ export async function stage(o: Partial<Env> = {}) {
 }
 /** What a service's list says of a ride. */
 export const says = (ref: string, start: number, o: { title?: string; secs?: number; updated?: string; data?: object; detail?: object; links?: string[] } = {}) => ({ type: 'activity', ref, title: o.title ?? 'Morning Ride', starts: iso(start), ends: iso(start + (o.secs ?? 1800) * 1000), updated: o.updated ?? 'a', readonly: true, links: o.links ?? [], data: { sport: 'ride', planned: false, done: true, minutes: Math.round((o.secs ?? 1800) / 60), distance: 14400, ...o.data }, ...(o.detail ? { detail: o.detail } : {}) });
-export const rideId = (start: number, whose = 'adaadaadaada') => `itm_ride-${start}-${whose}`;
+export const rideId = (start: number, whose = 'acc_ada') => `itm_ride-${start}-${createHash('sha256').update(whose).digest('hex').slice(0, 12)}`;
 export const byHand = (start: number, title = 'Out with Tom', data: object = {}): NewItem => ({ type: 'activity', title, starts: iso(start), ends: iso(start + HOUR), data: { sport: 'ride', planned: false, done: true, minutes: 60, ...data } }) as NewItem;

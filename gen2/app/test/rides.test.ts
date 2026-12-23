@@ -29,10 +29,10 @@ function device(db: RideDb = memoryRides()) {
   const there = inflite(), clock = { now: START + 1e7 }, locks = new Map<string, Promise<unknown>>(), tabs = new Set<{ hear: (n: Note) => void; gone: boolean }>(), timers = new Set<{ at: number; go(): void; of: { gone: boolean } }>();
   /** Until all that can happen by itself has. (A hash is made on another thread, so the ones asked for before these are done too, however busy the machine.) */
   const settle = async () => { for (let i = 0; i < 8; i++) { await Promise.all([1, 2, 3, 4].map(() => crypto.subtle.digest('SHA-256', new Uint8Array(1)))); for (let n = 0; n < 12; n++) await turn(); } };
-  const tab = (account: string | null = 'acc_maya', wrap: (db: RideDb) => RideDb = (x) => x) => {
+  const tab = (account: string | null = 'acc_maya', wrap: (db: RideDb) => RideDb = (x) => x, whose?: () => Promise<string>) => {
     const me = signal(account ? { account } : null), online = signal(true), page = { hear: (_: Note) => {}, gone: false }, never = new Promise<never>(() => {}), done: Done[] = [], reach = { able: true }; let shut = () => {}; const left = new Promise<void>((ok) => { shut = ok; }); tabs.add(page); const kept = wrap(db);
     const alive = <T>(p: Promise<T>) => p.then((x) => page.gone ? never : x, (e) => { if (page.gone) return never; throw e; });
-    const q = rideQueue({ open: async () => kept, call: ((n: never, a: never) => alive((there.call as (n: never, a: never) => Promise<unknown>)(n, a))) as unknown as Call, me, online, reachable: () => reach.able, now: () => clock.now, done: (d) => done.push(d),
+    const q = rideQueue({ open: async () => kept, call: ((n: never, a: never) => alive((there.call as (n: never, a: never) => Promise<unknown>)(n, a))) as unknown as Call, me, whose, online, reachable: () => reach.able, now: () => clock.now, done: (d) => done.push(d),
       later: (go, ms) => { const t = { at: clock.now + ms, go, of: page }; timers.add(t); return () => timers.delete(t); },
       // (a tab that goes gives back what it had)
       lock: (name, go) => { const p = (locks.get(name) ?? Promise.resolve()).then(() => page.gone ? never : Promise.race([go(), left.then(() => never)])); locks.set(name, Promise.race([p.catch(() => {}), left])); return p; },
@@ -159,6 +159,10 @@ test('a ride that’s finished after the sign-in ran out is kept for whose it wa
 });
 test('one that’s going when they sign out is stopped, and isn’t put down to the next person', async () => {
   const d = device(), t = d.tab(); let go = () => {}; d.there.hold = new Promise((ok) => { go = ok; }); await t.saveRide(morning()); await d.settle(); t.me.value = { account: 'acc_tom' }; go(); await d.settle(); assert.deepEqual([d.there.acts.size, t.saving.value.length, (await d.db.sending('acc_maya')).length, t.done.length], [0, 0, 1, 0]);
+});
+test('somebody else has signed in from another tab, and this one hasn’t heard: nothing goes as theirs, and it goes when it’s them again', async () => {
+  let whose = 'acc_tom'; const d = device(), t = d.tab('acc_maya', undefined, async () => whose); await t.saveRide(morning()); await t.sendFile({ name: 'loop.gpx', file: bytes('x') }); await d.settle(); assert.deepEqual([d.there.sent.length, (await d.db.sending('acc_maya')).length, t.saving.value.map((x) => x.say)], [0, 2, [null, null]]);
+  whose = 'acc_maya'; await d.pass(31 * MIN); assert.deepEqual([d.there.sent.length, t.saving.value.length], [2, 0]);
 });
 test('refused for its bike just as somebody else signs in, it isn’t sent again as theirs', async () => {
   const d = device(), t = d.tab(), real = d.there.call as unknown as (n: string, a: unknown) => Promise<unknown>; let first = true; Object.assign(d.there, { call: (async (n: string, a: unknown) => { if (n === 'fitness.add' && first) { first = false; t.me.value = { account: 'acc_tom' }; throw refused('not_found', undefined, undefined, 'gear'); } return real(n, a); }) as unknown as Call });

@@ -17,7 +17,7 @@ export interface Fit {
 }
 export interface Src { account: string; source: string; ref: string; item: string; said: string; mark: string | null; gone: number | null; file: 'none' | 'wanted' | 'had' | 'passed'; tries: number; due: number | null; key: string | null; kind: string | null; size: number; sha: string | null; at: number }
 /** What a recording says of itself, kept so that nothing has to open it to put things together again. `has`: what's in it, to choose between two. */
-export interface Rec { title?: string; start: number; secs: number; moving: number; sport: Sport; guessed?: true; indoor: boolean; metres?: number; climb?: number; power?: number; heart?: number; device?: string; has: { n: number; power: boolean; heart: boolean; place: boolean } }
+export interface Rec { title?: string; start: number; secs: number; moving: number; sport: Sport; guessed?: true; indoor: boolean; metres?: number; climb?: number; power?: number; heart?: number; device?: string; has: { n: number; power: boolean; heart: boolean; place: boolean }; /** how many activities its file holds, when that's known: only when they're all here has the file been read */ of?: number }
 /** What the person who added it said of it. */
 export interface Own { title?: string; sport?: Sport; indoor?: boolean; by: 'file' | 'recorder' | 'astra'; course?: string; ridden?: number }
 /** What one place says of an activity: its list, its recording, or both. Times are ms, lengths seconds and metres. */

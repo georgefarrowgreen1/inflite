@@ -5,6 +5,7 @@
 import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import { broke, type Ctx } from './env.ts';
+import { STRAVA, alone, outside } from './fitness/alone.ts';
 import { follow } from './fitness/arrive.ts';
 import { notATwin } from './fitness/home.ts';
 import { fits, removeAll } from './folders.ts';
@@ -45,11 +46,12 @@ export function toItem(r: Row, actor: Actor): Item {
     links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
 }
-const ITEM_GONE = 'That isn’t here any more.';
+const ITEM_GONE = 'That isn’t here any more.', onlyTheirs = async (db: D1Database, id: string) => !!await db.prepare(`SELECT ${alone('?1')} AS n`).bind(id).first<number>('n');
 /** One item this person may see. Someone else's, a removed one and one that never was all read the same. */
 export async function find(db: D1Database, actor: Actor, id: string, o: { gone?: boolean } = {}): Promise<Row> {
   const r = await db.prepare('SELECT * FROM items WHERE id = ?1').bind(id).first<Row>();
   if (!r || (r.deleted !== null && !o.gone) || !mayRead(actor, r.type) || !(await visible(db, actor)).includes(r.space)) throw new Refused('not_found', ITEM_GONE);
+  if (r.type === 'activity' && outside(actor) && await onlyTheirs(db, id)) throw new Refused('not_found', ITEM_GONE);
   return r;
 }
 export async function findAll(db: D1Database, ids: string[]): Promise<Map<string, Row>> {
@@ -330,7 +332,7 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   // (undoing something from before an alert was last changed leaves the alert)
   const aside = contentOf(now) === contentOf(was); await keepAlerts(c.env.DB, undoes !== null && !aside && now.version + 1 !== was.version ? null : c.actor.account, was, now);
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
-  if (now.space !== was.space) await staysWith(c, was, now, undoes !== null);
+  if (now.space !== was.space) { await staysWith(c, was, now, undoes !== null); if (now.type === 'activity' && now.space !== now.owner && await onlyTheirs(c.env.DB, now.id)) throw new Refused('cannot', STRAVA, { field: 'space' }); }
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
   const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');

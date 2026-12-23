@@ -27,14 +27,20 @@ export const training = (who?: string) => `(${[['fit_activities', 'item'], ['fit
 /** What someone showed a space, with what was said of it, what they said there themselves, and their place on its board. */
 export const fitnessLeft = (db: D1Database, space: string, who: string): D1PreparedStatement[] => ['fit_shares', 'fit_kudos', 'fit_words', 'fit_boards'].map((t) => db.prepare(`DELETE FROM ${t} WHERE space = ?1 AND account = ?2`).bind(space, who));
 /** A service has been disconnected, and what it gave is to go. `items` are those only it knew of, to be removed with the rest of what's its own.
- *  One known some other way stays, less what this service said of it and its recording: its figures are worked out again without them. */
+ *  One known some other way stays, less what this service said of it and its recording: its name and its figures are worked out again without them. What was written in by hand has been handed back already (same.ts). */
 export async function serviceGone(env: Env, me: string, source: string): Promise<Going & { items: string[] }> {
   const db = env.DB, { results } = await db.prepare(`SELECT s.item, s.key, EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2) AS other,
     s.file = 'had' AND s.key IS NULL AND NOT EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2 AND o.file = 'had' AND o.key IS NULL) AS used, a.file, a.streams
     FROM fit_sources s LEFT JOIN fit_activities a ON a.item = s.item WHERE s.account = ?1 AND s.source = ?2`).bind(me, source).all<{ item: string; key: string | null; other: number; used: number; file: string | null; streams: string | null }>();
-  const items = results.flatMap((r) => r.other ? [] : [r.item]), less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(env, items);
+  const items = [...new Set(results.flatMap((r) => r.other ? [] : [r.item]))], stays = [...new Set(results.flatMap((r) => r.other ? [r.item] : []))], less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(env, items);
+  // (what a joined one was goes when all of it was this service's. Where it's all that says how something was written in by hand, that much of it is kept)
+  const twins = (await db.prepare("SELECT ref, more FROM carried WHERE account = ?1 AND area = 'fitness' AND kind = 'twin' AND EXISTS (SELECT 1 FROM json_each(more, '$.sources') s WHERE json_extract(s.value, '$[0]') = ?2)").bind(me, source).all<{ ref: string; more: string }>()).results.map((t) => {
+    const m = JSON.parse(t.more) as { sources: [string, string][]; into?: object }, left = m.sources.filter(([s]) => s !== source), of = "account = ?1 AND area = 'fitness' AND kind = 'twin' AND ref = ?2"; if (!left.length && !m.into) return db.prepare(`DELETE FROM carried WHERE ${of}`).bind(me, t.ref);
+    return db.prepare(`UPDATE carried SET more = ?3${left.length ? '' : ", raw = '{}'"} WHERE ${of}`).bind(me, t.ref, JSON.stringify(left.length ? { ...m, sources: left } : { links: [], sources: [], into: m.into }));
+  });
   return { items, keys: [...new Set([...gone.keys, ...results.flatMap((r) => r.key ?? []), ...less.flatMap((r) => [r.file, r.streams].flatMap((k) => k ?? []))])], also: [...gone.also,
     db.prepare("UPDATE fit_activities SET file = NULL, name = NULL, kind = NULL, size = 0, sha = NULL, streams = NULL, streams_size = 0, laps = NULL, line = NULL, shape = NULL, worked = 0, updated = updated + 1 WHERE item IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(less.map((r) => r.item))),
+    db.prepare("UPDATE fit_activities SET worked = 0, updated = updated + 1 WHERE item IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(stays)), ...twins,
     db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_sends WHERE account = ?1 AND dest = ?2').bind(me, source)] };
 }
 type All = <T>(sql: string) => Promise<T[]>; type Out = Record<string, unknown>;

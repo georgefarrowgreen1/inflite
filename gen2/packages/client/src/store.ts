@@ -248,7 +248,8 @@ export function store(d: StoreDeps) {
     items: { make: q.make, change: q.change, remove: q.remove, undoEntry: q.undoEntry, all },
     /** for keys and the like: this device's own table, wiped with the rest */
     kept: { get: <T>(k: string) => d.db.get<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(write([{ in: 'keys', key: `${account()} ${k}`, put: v }])) : Promise.reject(new CallFailed('signed_out')) },
-    lasting: d.db.lasting,
+    /** Whoever this browser is signed in as, whichever tab said so last. */
+    whose: () => d.db.get<string>('meta', 'account'), lasting: d.db.lasting,
   };
 }
 export type Store = ReturnType<typeof store>;

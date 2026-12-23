@@ -1,6 +1,7 @@
 // What's been done: the list, one of them, and what a person changes of it.
 import { Refused, Review, type Actor, type FitActivity, type FitBrief, type Lap, type Sport, type Sum, type Workout } from '@inflite/contract';
 import { LENGTHS, fromStreams, reviewWorkout } from '@inflite/fit';
+import { decode } from '@inflite/fit/route/line.ts';
 import { cursorOf, iso, readCursor, type Handlers } from '@inflite/server';
 import { nameOf } from '../apply.ts';
 import type { Ctx, Env } from '../env.ts';
@@ -8,16 +9,14 @@ import { said as line } from '../journal.ts';
 import { change, dataOf, findAll, journalled, toItem } from '../store.ts';
 import { quoted } from '../words.ts';
 import { km, lengthOf } from '../views/say.ts';
+import { alone, aloneOf, outside, unsaid } from './alone.ts';
 import { RIDE_ID, follow, fromSession, toSessions } from './arrive.ts';
 import { openStreams } from './bytes.ts';
-import { alone, aloneOf } from './same.ts';
 import { sentOf } from './sends.ts';
 import { sharesOf } from './shares.ts';
 import { known, numbersFor, saidOf, save, settle, steadily, usedOf, type Fit, type Known, type Src } from './work.ts';
 
 const GONE = 'That isn’t here any more.';
-/** Asked by a key, an app or Ask, and not by the person at a screen. They get no line, and nothing that's only for whoever did it. */
-export const outside = (a: Actor) => a.via === 'token' || a.via === 'app' || a.via === 'ask';
 /** One of theirs, whatever id it's asked for by: its own, the one it was sent with, or the one it had before it was joined to another. */
 export async function mine(c: Ctx, id: string): Promise<Known & { fit: Fit }> {
   const db = c.env.DB, me = c.actor.account, no = () => new Refused('not_found', GONE); let at = id;
@@ -56,16 +55,16 @@ export async function briefs(db: D1Database, me: string, rows: Listing[]): Promi
 /* ---- like it ---- */
 /** An outline's points, from its path. */
 const points = (shape: string | null) => (shape?.match(/-?[\d.]+/g) ?? []).map(Number);
-/** Where a line begins: its first point, in degrees. */
-function begins(line: string | null): [number, number] | null { if (!line) return null; let i = 0; const next = () => { let v = 0, by = 0, b = 32; while (b >= 32) { b = line.charCodeAt(i++) - 63; v |= (b & 31) << by; by += 5; } return (v & 1 ? ~(v >> 1) : v >> 1) / 1e5; }; const p: [number, number] = [next(), next()]; return p.every(Number.isFinite) ? p : null; }
+/** Where a line begins. Its first point is read by itself, since only the start of a long one is asked for, cut wherever that falls. */
+const begins = (line: string | null) => decode(/^(?:[_-~]*[?-^]){2}/.exec(line ?? '')?.[0] ?? '')[0] ?? null;
 /** Two outlines from much the same place, never far from one another: the same way round, or near enough. */
 function sameWay(a: Pick<Fit, 'shape' | 'line'>, b: Pick<Fit, 'shape' | 'line'>): boolean {
   const [x, y] = [points(a.shape), points(b.shape)], [p, q] = [begins(a.line), begins(b.line)]; if (x.length < 8 || y.length < 8 || !p || !q || Math.hypot(p[0] - q[0], (p[1] - q[1]) * Math.cos(p[0] * Math.PI / 180)) > .01) return false;
   const far = (u: number[], v: number[]) => { let sum = 0; for (let i = 0; i < u.length; i += 2) { let near = Infinity; for (let j = 0; j < v.length; j += 2) near = Math.min(near, Math.hypot(u[i]! - v[j]!, u[i + 1]! - v[j + 1]!)); sum += near; } return sum / (u.length / 2); }; return Math.max(far(x, y), far(y, x)) < 5;
 }
 /** Others of its sport over much the same distance: those that went the same way first, then the newest. */
-async function likeIt(db: D1Database, me: string, f: Fit, hide: boolean): Promise<FitActivity['same']> {
-  const { results } = await db.prepare(`SELECT ${BRIEF}, substr(a.line, 1, 24) AS line FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.sport = ?2 AND a.item <> ?3 AND a.indoor = ?4 AND i.deleted IS NULL AND CASE WHEN ?5 > 0 THEN a.metres BETWEEN ?5 * .9 AND ?5 * 1.1 ELSE a.metres IS NULL AND a.seconds BETWEEN ?6 * .9 AND ?6 * 1.1 END${hide ? ` AND NOT ${alone('a.item')}` : ''} ORDER BY a.start DESC LIMIT 200`).bind(me, f.sport, f.item, f.indoor, f.metres ?? 0, f.seconds).all<Listing & { line: string | null }>();
+async function likeIt(db: D1Database, me: string, f: Fit, who: Actor): Promise<FitActivity['same']> {
+  const { results } = await db.prepare(`SELECT ${BRIEF}, substr(a.line, 1, 24) AS line FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.sport = ?2 AND a.item <> ?3 AND a.indoor = ?4 AND i.deleted IS NULL AND CASE WHEN ?5 > 0 THEN a.metres BETWEEN ?5 * .9 AND ?5 * 1.1 ELSE a.metres IS NULL AND a.seconds BETWEEN ?6 * .9 AND ?6 * 1.1 END${unsaid(who, 'a.item')} ORDER BY a.start DESC LIMIT 200`).bind(me, f.sport, f.item, f.indoor, f.metres ?? 0, f.seconds).all<Listing & { line: string | null }>();
   return results.map((r) => ({ r, route: sameWay(f, r) })).sort((a, b) => Number(b.route) - Number(a.route)).slice(0, 20).map(({ r, route }) => ({ id: r.item, title: r.title, day: r.day, minutes: Math.round(r.seconds / 60), power: whole(r.power), heart: whole(r.heart), route }));
 }
 
@@ -81,7 +80,7 @@ async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
   const db = c.env.DB, me = c.actor.account, { row, fit: f, sources } = k, out = outside(c.actor), s = JSON.parse(f.sums) as Sum, used = usedOf(sources);
   const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, me, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
     f.session ? db.prepare('SELECT id, workout, given, state, went, revision FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(f.session, me).first<{ id: string; workout: string; given: string | null; state: NonNullable<FitActivity['session']>['state']; went: string | null; revision: number }>() : null,
-    sharesOf(db, me, f.item), sentOf(db, f.item), likeIt(db, me, f, out),
+    sharesOf(db, me, f.item), sentOf(db, f.item), likeIt(db, me, f, c.actor),
     db.prepare(`SELECT b.kind, b.at, b.value, 1 + (SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND ${BEATS('o', 'b')} AND ${ALIVE('o')}) AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
   const d = dataOf<'activity'>(row), asked = session?.given ?? session?.workout ?? null;
   return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device ?? undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),

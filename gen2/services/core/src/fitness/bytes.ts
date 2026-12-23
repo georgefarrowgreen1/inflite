@@ -3,9 +3,10 @@ import { Refused, STREAMS, type Recording } from '@inflite/contract';
 import { fitFromActivity, fromStreams, gpxFromActivity, tcxFromActivity, toStreams, unpack, type Finished, type Lap, type Sport, type Streams, type Worked } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
+import { Stale } from '../store.ts';
 import { headersFor } from '../views/files.ts';
 import { mine } from './activities.ts';
-import { recorded } from './arrive.ts';
+import { inAlready, recorded } from './arrive.ts';
 import { workedWith, type Fit, type Nums, type Src } from './work.ts';
 
 const MB = 1024 ** 2, DAY = 864e5;
@@ -48,12 +49,21 @@ const got = async (env: Env, key: string): Promise<Bytes | null> => { const o = 
 export async function open(env: Env, key: string): Promise<Bytes | null> { const b = await got(env, key); if (!b) return null; try { return await opened(b); } catch (e) { broke('recording', e); return null; } }
 export async function openStreams(env: Env, key: string): Promise<Streams | null> { const b = await open(env, key); try { return b && JSON.parse(new TextDecoder().decode(b)) as Streams; } catch (e) { broke('streams', e); return null; } }
 /** What the store says it's holding, and nothing we remember of it: a device lets go of its own copy on this word. */
-export async function readBack(env: Env, key: string): Promise<{ size: number; sha256: string }> { const b = await got(env, key) ?? new Uint8Array(), w = await opened(b).catch(() => b); return { size: w.length, sha256: await shaOf(w) }; }
+export async function readBack(env: Env, key: string): Promise<{ size: number; sha256: string }> {
+  const b = await got(env, key).catch((e) => { broke('readBack', e); throw new Refused('busy', 'It’s been added, but couldn’t be checked just now. Try again in a moment.', { retry: 30 }); }) ?? new Uint8Array(), w = await opened(b).catch(() => b); return { size: w.length, sha256: await shaOf(w) };
+}
 /** For the batch that names them, and for the one that stops. */
 export const namedNow = (db: D1Database, keys: string[]) => keys.length ? [db.prepare('DELETE FROM fit_loose WHERE key IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(keys))] : [];
 export const looseNow = (db: D1Database, keys: string[], now: number) => keys.length ? [db.prepare('INSERT OR IGNORE INTO fit_loose (key, at) SELECT value, ?2 FROM json_each(?1)').bind(JSON.stringify(keys), now - DAY)] : [];
-/** Deletes what no row names. If it can't be done now, the day's tidying does it. */
-export async function letGo(env: Env, keys: string[]): Promise<void> { if (!keys.length) return; try { await env.FILES.delete(keys); await Promise.all(namedNow(env.DB, keys).map((s) => s.run())); } catch (e) { broke('loose', e); } }
+/** Deletes those of these that no row names, and asks first, whoever says they aren't: they may be the only copy there is. If it can't be asked or done now, the day's tidying does it. */
+export async function letGo(env: Env, keys: string[]): Promise<void> {
+  if (!keys.length) return; try {
+    const { results } = await env.DB.prepare(`SELECT w.value AS key FROM json_each(?1) w WHERE NOT EXISTS (SELECT 1 FROM fit_activities WHERE file = w.value) AND NOT EXISTS (SELECT 1 FROM fit_activities WHERE streams = w.value) AND NOT EXISTS (SELECT 1 FROM fit_sources WHERE key = w.value)`).bind(JSON.stringify(keys)).all<{ key: string }>();
+    if (results.length) await env.FILES.delete(results.map((r) => r.key)); await Promise.all(namedNow(env.DB, keys).map((s) => s.run()));
+  } catch (e) { broke('loose', e); }
+}
+/** The same, when what would have named them didn't happen. Unless `e` says for certain that nothing was written, it may have been, or may be yet: they're left for the tidying. */
+export async function unnamed(env: Env, keys: string[], e: unknown): Promise<void> { if (e instanceof Stale || e instanceof Refused) await letGo(env, keys); }
 /** What was put in the store and never named, or was let go of and couldn't be deleted: for the tick, once a day. Says how many. */
 export async function tidyLoose(env: Env, now: number): Promise<number> { const { results } = await env.DB.prepare('SELECT key FROM fit_loose WHERE at <= ?1 ORDER BY at LIMIT 1000').bind(now - DAY).all<{ key: string }>(); await letGo(env, results.map((r) => r.key)); return results.length; }
 /** Bytes held for someone's recordings: what they were packed into. */
@@ -132,8 +142,8 @@ export const byteViews: Pick<Handlers<'core', Env>, 'fitness.streams' | 'fitness
     h.delete('accept-ranges'); h.set('content-type', TYPE[kind] ?? 'application/octet-stream'); h.set('content-disposition', h.get('content-disposition')!.replace(/^inline/, 'attachment')); h.set('content-length', String(b.length)); return new Response(b as BodyInit, { headers: h });
   },
   async 'fitness.ingest'(c) {
-    const { connector, ref, kind, name } = c.query, had = await c.env.DB.prepare("SELECT item FROM fit_sources WHERE account = ?1 AND source = ?2 AND ref = ?3 AND (file = 'had' OR file = 'passed' AND json_extract(said, '$.rec') IS NOT NULL)").bind(c.actor.account, connector, ref).first<string>('item'); if (had) { await c.raw?.cancel().catch(() => {}); return { id: had, fresh: false }; }
-    const all = await bodyOf(c.raw), { came } = await inTurn(async () => recorded(c, { source: connector, ref, recording: { bytes: await all(), kind: kind as Recording, name } }, {})), one = came.find((x) => x.id) ?? came[0]; if (!one?.id) throw new Refused('cannot', one?.say ?? NOT_ONE); return { id: one.id, fresh: one.how !== 'same' && one.how !== 'removed' };
+    const { connector, ref, kind, name } = c.query, had = await inAlready(c, connector, ref); if (had) { await c.raw?.cancel().catch(() => {}); return { id: had, fresh: false }; }
+    const all = await bodyOf(c.raw), { came } = await inTurn(async () => recorded(c, { source: connector, ref, recording: { bytes: await all(), kind: kind as Recording, name } }, {})), one = came.find((x) => x.id) ?? came[0]; if (!one?.id) throw new Refused('cannot', one?.say ?? NOT_ONE); return { id: one.id, fresh: came.some((x) => x.id && x.how !== 'same' && x.how !== 'removed') };
   },
   async 'fitness.out'(c) {
     const { row, fit, sources } = await mine(c, c.params.id), what = fit && toSend(fit, sources), b = what && (what.made ? await madeAs(c.env, row.title, fit, 'fit') : await plain(c.env, what.key, what.kind)); if (!b) throw new Refused('not_found', NONE); return new Response(b as BodyInit, { headers: { 'content-type': TYPE[what.kind]!, 'content-length': String(b.length) } });

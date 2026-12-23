@@ -4,8 +4,8 @@ import { bestsOf, dayOf, loadSeries, riderType, streak, toWall, wallOf, weekly, 
 import { iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { DAY, addDays, dayAt, startOf, zoneOr } from '../views/when.ts';
-import { BRIEF, NAMED, SAID, bestName, briefs, outside, type Listing } from './activities.ts';
-import { alone } from './same.ts';
+import { BRIEF, NAMED, SAID, bestName, briefs, type Listing } from './activities.ts';
+import { unsaid } from './alone.ts';
 import { numbersFor } from './work.ts';
 
 type Records = AnswerOf<'fitness.records'>;
@@ -13,7 +13,7 @@ type Records = AnswerOf<'fitness.records'>;
 interface Done { id: string; name: string; start: number; sport: Sport; sum: { moving: number; dist?: number; ascent?: number; tss: number; curve?: Record<number, number> } }
 /** Everything they've done, oldest first. */
 async function everything(c: Pick<Ctx, 'env' | 'actor'>): Promise<Done[]> {
-  const zone = zoneOr(c.actor.zone), { results } = await c.env.DB.prepare(`SELECT a.item, i.title, coalesce(i.starts, a.start) AS start, a.day, a.sport, a.seconds, a.metres, a.climb, a.load, json_extract(a.sums, '$.curve."1200"') AS best FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND i.deleted IS NULL${outside(c.actor) ? ` AND NOT ${alone('a.item')}` : ''} ORDER BY a.start`).bind(c.actor.account).all<{ item: string; title: string; start: number; day: string; sport: Sport; seconds: number; metres: number | null; climb: number | null; load: number; best: number | null }>();
+  const zone = zoneOr(c.actor.zone), { results } = await c.env.DB.prepare(`SELECT a.item, i.title, coalesce(i.starts, a.start) AS start, a.day, a.sport, a.seconds, a.metres, a.climb, a.load, json_extract(a.sums, '$.curve."1200"') AS best FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND i.deleted IS NULL${unsaid(c.actor, 'a.item')} ORDER BY a.start`).bind(c.actor.account).all<{ item: string; title: string; start: number; day: string; sport: Sport; seconds: number; metres: number | null; climb: number | null; load: number; best: number | null }>();
   // (its day is kept with it: someone who has moved since rode it on the day it was there)
   return results.map((r) => { const wall = toWall(r.start, zone); return { id: r.item, name: r.title, start: dayOf(wall) === r.day ? wall : wallOf(r.day) + 12 * 36e5, sport: r.sport, sum: { moving: r.seconds, dist: r.metres ?? undefined, ascent: r.climb ?? undefined, tss: r.load, ...(r.best && r.sport === 'ride' ? { curve: { 1200: r.best } } : {}) } }; });
 }
@@ -25,7 +25,7 @@ function yearOf(all: Done[], year: number, zone: string, series: Parameters<type
 }
 export const recordViews: Pick<Handlers<'core', Env>, 'fitness.records' | 'fitness.year'> = {
   async 'fitness.records'(c) {
-    const db = c.env.DB, me = c.actor.account, { sport, since } = c.query, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), from = since === 'all' ? '' : since === 'year' ? `${today.slice(0, 4)}-01-01` : addDays(today, -89), hide = outside(c.actor) ? ` AND NOT ${alone('b.item')}` : '';
+    const db = c.env.DB, me = c.actor.account, { sport, since } = c.query, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), from = since === 'all' ? '' : since === 'year' ? `${today.slice(0, 4)}-01-01` : addDays(today, -89), hide = unsaid(c.actor, 'b.item');
     const best = "CASE b.kind WHEN 'power' THEN -b.value ELSE b.value END", of = `fit_bests b JOIN items i ON i.id = b.item WHERE b.account = ?1 AND b.sport = ?2 AND i.deleted IS NULL${hide}`;
     const [{ results: rows }, { results: lately }, top, acts, nums] = await Promise.all([
       // (each one's best, and what it was before that)

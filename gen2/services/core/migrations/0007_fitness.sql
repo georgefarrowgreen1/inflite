@@ -18,6 +18,9 @@ CREATE TABLE fit_activities (item TEXT PRIMARY KEY REFERENCES items (id) ON DELE
 CREATE INDEX fit_activities_start ON fit_activities (account, start);
 CREATE INDEX fit_activities_day ON fit_activities (account, day, sport);
 CREATE INDEX fit_activities_worked ON fit_activities (worked);
+-- (before any bytes are deleted, whether a row names them)
+CREATE INDEX fit_activities_file ON fit_activities (file) WHERE file IS NOT NULL;
+CREATE INDEX fit_activities_streams ON fit_activities (streams) WHERE streams IS NOT NULL;
 
 -- Everywhere it came from. `said`: what that place last said of it. `file`: whether its recording is wanted, had, or given up on.
 -- These rows outlive the activity: when one has been removed for good they stay, with `said` and `mark` empty, so that no source brings it back.
@@ -27,6 +30,7 @@ CREATE TABLE fit_sources (account TEXT NOT NULL, source TEXT NOT NULL, ref TEXT 
   key TEXT, kind TEXT, size INTEGER NOT NULL DEFAULT 0, sha TEXT, at INTEGER NOT NULL, PRIMARY KEY (account, source, ref)) WITHOUT ROWID;
 CREATE INDEX fit_sources_item ON fit_sources (item);
 CREATE INDEX fit_sources_wanted ON fit_sources (account, source, due) WHERE file = 'wanted';
+CREATE INDEX fit_sources_key ON fit_sources (key) WHERE key IS NOT NULL;
 
 -- The best of each activity. kind 'power': at = seconds, value = watts. kind 'distance': at = metres, value = seconds.
 CREATE TABLE fit_bests (item TEXT NOT NULL REFERENCES items (id) ON DELETE CASCADE, kind TEXT NOT NULL, at INTEGER NOT NULL, value REAL NOT NULL, account TEXT NOT NULL, sport TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (item, kind, at)) WITHOUT ROWID;

@@ -2,6 +2,7 @@
 import type { Item } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
+import { unsaid } from '../fitness/alone.ts';
 import { brief, toItem, typesFor, visible, type Row } from '../store.ts';
 import { clip } from './say.ts';
 import { zoneOr } from './when.ts';
@@ -18,7 +19,7 @@ export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
     const { q, type, limit } = c.query, types = typesFor(c.actor).filter((t) => !type || t === type), words = wordsFor(q); if (!words.length || !types.length) return { results: [] };
     const spaces = JSON.stringify(await visible(c.env.DB, c.actor)), zone = zoneOr(c.actor.zone);
     // (a name counts for more than a mention, and of two that match as well, the one touched last comes first)
-    const look = async (match: string) => (await c.env.DB.prepare("SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3)) ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4").bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
+    const look = async (match: string) => (await c.env.DB.prepare(`SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3))${unsaid(c.actor, 'i.id')} ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4`).bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
     let rows = await look(words.join(' ')); if (!rows.length && words.length > 1) rows = await look(words.join(' OR '));
     return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
   },

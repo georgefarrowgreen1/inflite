@@ -8,15 +8,9 @@ import { dataOf, emptied, journalled, linksOf, toItem, type Row, type Write } fr
 import { quoted } from '../words.ts';
 import { activityViews, mine } from './activities.ts';
 import { betterOf, fromSession, toSessions, wins } from './arrive.ts';
-import { inTurn, letGo, openStreams, putStreams, reread } from './bytes.ts';
+import { inTurn, letGo, openStreams, putStreams, reread, unnamed } from './bytes.ts';
 import { reshown, sharesJoined } from './shares.ts';
 import { blankFit, known, numbersFor, saidOf, save, settle, steadily, usedOf, workedWith, wroteOf, type Change, type Fit, type Known, type Nums, type Saving, type Settled, type Src } from './work.ts';
-
-/** The service whose agreement lets nobody but whoever did it see what only it knows of. If that changes, it changes here. (Functions, all three: others ask while this file is still being read.) */
-function secret() { return 'strava'; }
-/** True of an item (`item`: how the query names its id) that may be seen by nobody but whose it is. */
-export function alone(item: string) { return `(EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = ${item} AND f.source = '${secret()}') AND NOT EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = ${item} AND f.source <> '${secret()}'))`; }
-export function aloneOf(sources: Pick<Src, 'source'>[]) { return sources.length > 0 && sources.every((s) => s.source === secret()); }
 
 const at = (s: Pick<Src, 'source' | 'ref'>) => `${s.source}\n${s.ref}`, FETCHED = new Set(['garmin', 'wahoo', 'strava']);
 const BUSY = () => new Refused('busy', 'That’s changing just now. Try again in a moment.', { retry: 5 }), NO_FILE = { file: null, name: null, kind: null, size: 0, sha: null, streams: null, streams_size: 0 };
@@ -46,12 +40,28 @@ export async function recast(c: Ctx, me: string, nums: Nums, k: Known): Promise<
   await put(c, me, r, { steps: [r.settled], sources: [...r.sources].map(([n, now]) => ({ now, was: k.sources.find((x) => at(x) === n)! })), named: r.named, freed: r.freed });
 }
 /** Saves it, and leaves nothing in the store that no row names, whichever way that goes. */
-async function put(c: Ctx, me: string, r: { named: string[] }, o: Saving): Promise<void> { try { await save(c, me, o); } catch (e) { await letGo(c.env, r.named); throw e; } if (o.freed?.length) await letGo(c.env, o.freed); }
+async function put(c: Ctx, me: string, r: { named: string[] }, o: Saving): Promise<void> { try { await save(c, me, o); } catch (e) { await unnamed(c.env, r.named, e); throw e; } if (o.freed?.length) await letGo(c.env, o.freed); }
 
 /** What a twin was, in `carried`: its row, what pointed at it, where it came from, and what they'd said of it there. */
 interface More { links: string[]; sources: [string, string][]; fit: Pick<Fit, 'effort' | 'gear' | 'wrote' | 'device' | 'was'>; /** what the one it was joined to said, when that was written in by hand and nothing else is left to say it */ into?: { row: Pick<Row, 'starts' | 'ends' | 'all_day' | 'data'>; fit: Pick<Fit, 'effort' | 'gear' | 'wrote' | 'device'> } }
 const theirs = (k: Known, what: 'title' | 'notes') => { const now = what === 'title' ? k.row.title : dataOf<'activity'>(k.row).notes; return now && now !== wroteOf(k.fit)[what] ? now : undefined; };
 const repointed = (r: Row, from: string, to: string, now: number): Row => ({ ...r, links: JSON.stringify([...new Set(linksOf(r).map((l) => l === from ? to : l))].filter((l) => l !== r.id)), version: r.version + 1, updated: now });
+
+/** What was joined to ?2 from a service, that service gone since or not (leave.ts), and not from another they'd written in. */
+const JOINED = "area = 'fitness' AND kind = 'twin' AND item = ?2 AND (json_array_length(more, '$.sources') > 0 OR raw = '{}')";
+/** `source` is to go, with all it gave. What someone wrote in by hand and was joined to a record there since, by them or by itself, is theirs again as it was: its times and its figures as they had them, and its name and notes as they are now. */
+export async function handedBack(c: Ctx, me: string, source: string): Promise<void> {
+  // (what they wrote before anything else said it isn't down as what a source put there, and every source gives a name)
+  const db = c.env.DB, { results } = await db.prepare(`SELECT DISTINCT s.item FROM fit_sources s JOIN fit_activities a ON a.item = s.item JOIN items i ON i.id = s.item WHERE s.account = ?1 AND s.source = ?2 AND i.gone IS NULL AND NOT EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = s.item AND o.source <> ?2)
+    AND (json_type(a.wrote, '$.title') IS NULL OR EXISTS (SELECT 1 FROM carried t WHERE t.account = ?1 AND t.area = 'fitness' AND t.kind = 'twin' AND t.item = s.item AND json_extract(t.more, '$.into') IS NOT NULL))`).bind(me, source).all<{ item: string }>(); if (!results.length) return; const nums = await numbersFor(c, me);
+  for (const { item: id } of results) await steadily(async () => {
+    const k = (await known(db, [id])).get(id); if (!k?.fit || !k.sources.length || k.sources.some((s) => s.source !== source)) return; const twin = await db.prepare(`SELECT more FROM carried WHERE account = ?1 AND ${JOINED} AND json_extract(more, '$.into') IS NOT NULL LIMIT 1`).bind(me, id).first<string>('more'), into = twin ? (JSON.parse(twin) as More).into : undefined, notes = theirs(k, 'notes');
+    const { notes: _, ...data } = JSON.parse(into?.row.data ?? k.row.data) as Record<string, unknown>, was: Row = { ...k.row, ...into?.row, data: JSON.stringify({ ...data, ...(notes ? { notes } : {}) }) }, f = { ...k.fit, device: null, ...into?.fit }, r = await without(c, me, nums, { id, was, fit: f }, []); Object.assign(r.settled, { was: k.row, before: k.fit });
+    const row = r.settled.row, keys = [k.fit.file, k.fit.streams, ...k.sources.map((s) => s.key)].flatMap((x) => x ?? []);
+    await put(c, me, r, { steps: [r.settled], freed: keys, entries: journalled(db, [{ ...line(c, me, `Kept ${quoted(toItem(row, c.actor))}, as you wrote it in`, 'you', c.actor.name), item: id }]), also: [db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND source = ?2 AND item = ?3').bind(me, source, id),
+      db.prepare(`DELETE FROM carried WHERE account = ?1 AND ${JOINED}`).bind(me, id)] }); await reshown(c, [id]);
+  }, BUSY);
+}
 
 export const sameViews: Pick<Handlers<'core', Env>, 'fitness.join' | 'fitness.part'> = {
   async 'fitness.join'(c) {

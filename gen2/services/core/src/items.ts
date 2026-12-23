@@ -1,6 +1,7 @@
 import { Refused, type Actor, type Item, type ItemData } from '@inflite/contract';
 import { cursorOf, ms, readCursor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { said, unsaid } from './fitness/alone.ts';
 import { history } from './journal.ts';
 import { brief, canEdit, change, dataOf, find, findAll, linksOf, make, namedIn, remove, toItem, typesFor, visible, whenOf, write, type Row } from './store.ts';
 import { dayAt, zoneOr } from './views/when.ts';
@@ -38,7 +39,7 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
   async 'items.list'(c) {
     const { type, space, link, from, to, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), types = typesFor(c.actor).filter((t) => !type || t === type), zone = zoneOr(c.actor.zone);
     const { results } = await db.prepare(`SELECT * FROM items i WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN (SELECT value FROM json_each(?2))
-      AND (?3 IS NULL OR id IN (SELECT item FROM links WHERE other = ?3 UNION SELECT other FROM links WHERE item = ?3))
+      AND (?3 IS NULL OR id IN (SELECT item FROM links WHERE other = ?3 UNION SELECT other FROM links WHERE item = ?3))${unsaid(c.actor, 'i.id')}
       AND (?4 IS NULL OR (starts IS NOT NULL AND coalesce(ends, starts) >= ?4) OR (all_day IS NOT NULL AND coalesce(all_day_until, all_day) >= ?5))
       AND (?6 IS NULL OR (starts IS NOT NULL AND starts < ?6) OR (all_day IS NOT NULL AND all_day < ?7))
       AND (?8 IS NULL OR updated < ?8 OR (updated = ?8 AND n < ?9)) ORDER BY updated DESC, n DESC LIMIT ?10`)
@@ -49,7 +50,7 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
   async 'items.get'(c) {
     const db = c.env.DB, row = await find(db, c.actor, c.params.id), spaces = await visible(db, c.actor), types = typesFor(c.actor);
     const { results } = await db.prepare('SELECT item AS id FROM links WHERE other = ?1 LIMIT 100').bind(row.id).all<{ id: string }>();
-    const near = [...(await findAll(db, [...linksOf(row), ...namedIn(row.type, dataOf(row)), ...results.map((r) => r.id)])).values()].filter((r) => r.deleted === null && r.id !== row.id && spaces.includes(r.space) && types.includes(r.type));
+    const near = [...(await findAll(db, await said(db, c.actor, [...linksOf(row), ...namedIn(row.type, dataOf(row)), ...results.map((r) => r.id)]))).values()].filter((r) => r.deleted === null && r.id !== row.id && spaces.includes(r.space) && types.includes(r.type));
     const [weather, past] = await Promise.all([weatherAt(c, row, near), history(db, c.actor, row.id, c.now)]);
     return { item: toItem(row, c.actor), linked: near.map((r) => brief(toItem(r, c.actor), c.actor.zone)), weather, history: past };
   },

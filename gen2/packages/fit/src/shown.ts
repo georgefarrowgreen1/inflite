@@ -1,6 +1,7 @@
 // What someone else sees of something you've done, once you've shared it: core makes it here, and so does the page that asks before it's shared,
 // so what's shown there is what they get. Never when it began or where, a heart rate, power, a load or a note.
 import type { Sport } from './load.ts';
+import { decode, type Line } from './route/line.ts';
 
 /** What's known of it. Anything more it has is left behind. */
 export interface ShownFrom { title: string; sport: Sport; day: string; minutes: number; /** metres */ distance?: number | null; climb?: number | null; indoor: boolean; /** where it went, as an encoded polyline to five places */ line?: string | null }
@@ -23,19 +24,14 @@ export function plainName(title: string, sport: Sport): string {
 }
 
 /* ---- its outline ---- */
-type Line = [lat: number, lon: number][];
 /** Nothing nearer than this to either end is ever drawn, in metres. */
 const NEAR = 500, POINTS = 48, DEGREE = 111_195;
-function read(s: string): Line {
-  const out: Line = []; let i = 0, lat = 0, lon = 0; const take = () => { let v = 0, by = 0, c: number; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0 && c < 64) || by > 25) return NaN; v |= (c & 31) << by; by += 5; } while (c >= 32); return v & 1 ? ~(v >> 1) : v >> 1; };
-  while (i < s.length) { lat += take(); lon += take(); if (!(Math.abs(lat) <= 9e6 && Math.abs(lon) <= 18e6)) return []; out.push([lat / 1e5, lon / 1e5]); } return out;
-}
 /** Two numbers from 0 to 1 that only the whole line gives, the part that's left out included. */
 function dice(s: string): [number, number] { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h ^= h >>> 13; return [(h & 65535) / 65536, (h >>> 16) / 65536]; }
 interface P { x: number; y: number; /** metres along */ d: number }
 /** The longest unbroken stretch that's well away from both ends: an eighth of the way in at least, more than an eighth of its whole width from each, and never within NEAR of either. */
 function middle(line: string): { all: P[]; back: (p: P) => Line[number] } | null {
-  const pts = read(line), first = pts[0]; if (pts.length < 2 || !first) return null; const k = Math.cos(pts.reduce((t, p) => t + p[0], 0) / pts.length * Math.PI / 180) || 1e-6;
+  const pts = decode(line), first = pts[0]; if (pts.length < 2 || !first) return null; const k = Math.cos(pts.reduce((t, p) => t + p[0], 0) / pts.length * Math.PI / 180) || 1e-6;
   const flat: P[] = []; let d = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of pts) { const x = ((p[1] - first[1] + 540) % 360 - 180) * DEGREE * k, y = (p[0] - first[0]) * DEGREE, was = flat.at(-1); if (was) d += Math.hypot(x - was.x, y - was.y); flat.push({ x, y, d }); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   // (ends always cut at one distance from a door would between them point at it, so how much more goes is different for each ride)

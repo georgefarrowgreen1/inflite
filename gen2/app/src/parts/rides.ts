@@ -31,7 +31,7 @@ interface Went { name: string; file: boolean; item: string | null; /** it didn't
 /** What a round of sending came to, leaving out what somebody here was told. */
 export interface Done { landed: Went[]; stopped: (Went & { why: string })[] }
 export interface QueueDeps {
-  open(): Promise<RideDb>; /** whether there's a store at all, without making one by looking */ any?(): Promise<boolean>; call: Call; me: ReadonlySignal<{ account: string } | null>; online: ReadonlySignal<boolean>; /** whether the device itself says there's a connection */ reachable(): boolean;
+  open(): Promise<RideDb>; /** whether there's a store at all, without making one by looking */ any?(): Promise<boolean>; call: Call; me: ReadonlySignal<{ account: string } | null>; /** whoever the browser is signed in as now, which another tab may have changed */ whose?(): Promise<string | undefined>; online: ReadonlySignal<boolean>; /** whether the device itself says there's a connection */ reachable(): boolean;
   /** one at a time over every tab */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; tabs: { post(n: Note): void; hear(f: (n: Note) => void): void };
   now(): number; /** gives what calls it off */ later(go: () => void, ms: number): () => void; done?(d: Done): void; saving?: Signal<Saving[]>;
 }
@@ -95,7 +95,7 @@ export function rideQueue(d: QueueDeps) {
     // (it would only be told so once it had all gone up. And whoever's here now is who it's sent for, however often it's asked)
     if (j.size > ROOM) throw new CallFailed('too_big'); const { signal } = stop;
     const own = j.by !== 'file', about = { name: fileOf(j), ...(own ? { id: j.item, indoor: j.indoor ? '1' : '0' } : {}), title: cut((own ? j.name : j.title) ?? '', 200) || undefined, by: j.by }, more: Record<string, unknown> = { sport: j.sport, gear: j.gear, session: j.session, route: j.route, course: j.course, ridden: j.ridden };
-    const go = (query: object) => d.call('fitness.add', { query: Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)) as Ask<'fitness.add'>['query'], body: j.file, signal }); let r;
+    const go = async (query: object) => { if (d.whose && await d.whose() !== j.account) throw new CallFailed('signed_out'); return d.call('fitness.add', { query: Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)) as Ask<'fitness.add'>['query'], body: j.file, signal }); }; let r;
     // (a bike or a session that's gone since doesn't keep a ride out: it goes without that, and with the rest where InFlite says which it was)
     for (;;) try { r = await go({ ...about, ...more }); break; } catch (e) { const { code, field } = failed(e), had = Object.keys(more).filter((k) => more[k] !== undefined); if (!['not_found', 'bad_request'].includes(code) || !had.length || field && !had.includes(field)) throw e; for (const k of field ? [field] : had) delete more[k]; }
     const { added = [], already = [], unread = [], kept } = r, some = added.length + already.length > 0;

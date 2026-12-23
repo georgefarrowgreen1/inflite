@@ -10,9 +10,10 @@ import { contentOf, dataOf, explain, findAll, journalled, linksOf, sorted, toIte
 import { count } from '../views/say.ts';
 import { dayAt, instantOn, zoneOr } from '../views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from '../words.ts';
-import { LIMITS, NOT_ONE, bodyOf, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, roomUsed, shaOf, type Held, type Kind } from './bytes.ts';
+import { LIMITS, NOT_ONE, bodyOf, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, roomUsed, shaOf, unnamed, type Held, type Kind } from './bytes.ts';
 import { fitnessHome } from './home.ts';
 import { ROOM } from './now.ts';
+import { recast } from './same.ts';
 import { reshown, shareNew } from './shares.ts';
 import { REACH, known, numbersFor, saidOf, save, settle, steadily, usedOf, wroteOf, type Change, type Fit, type Known, type Nums, type Own, type Rec, type Said, type Settled, type Src } from './work.ts';
 import { tellArrived } from './tell.ts';
@@ -31,6 +32,8 @@ export interface Arrival {
 }
 /** What became of one. new: made. joined: another record of one that was here. same: nothing to write. removed: they threw it away, so it stays thrown away. unread: `say` is why, for the person. */
 export interface Arrived { source: string; ref: string; id: string | null; how: 'new' | 'joined' | 'changed' | 'same' | 'removed' | 'unread'; name?: string; say?: string; kept?: { id: string; size: number; sha256: string } }
+/** `at`: where its bytes are, for one that's to be proved */
+type Taken = Arrived & { at?: string };
 interface Asked { gone?: { source: string; ref: string }[]; quiet?: true }
 const MANY = 10, MOST = 10_000, LOT = 100, busy = () => new Refused('busy', 'Something else is being added just now. Try again in a moment.', { retry: 5 }), FULL = `${MOST.toLocaleString('en-GB')} activities is the most there’s room for.`, NO_ROOM = `There’s no more room for recordings: ${ROOM / 1024 ** 3} GB is the most. Remove some you don’t need first.`;
 /** The services with a recording to fetch, and not only a list. */
@@ -185,7 +188,7 @@ function touched(k: Known): boolean {
 }
 
 /* ---- a recording ---- */
-const recOf = (w: Worked): Rec => JSON.parse(JSON.stringify({ title: w.name ?? undefined, start: w.start, secs: w.sums.secs ?? w.seconds, moving: w.sums.moving ?? w.seconds, sport: w.sport, guessed: w.guessed || undefined, indoor: w.indoor, metres: w.metres ?? undefined, climb: w.climb ?? undefined, power: w.sums.avgPwr, heart: w.sums.avgHr, device: w.device ?? undefined, has: hasOf(w) })) as Rec;
+const recOf = (w: Worked, of?: number): Rec => JSON.parse(JSON.stringify({ title: w.name ?? undefined, start: w.start, secs: w.sums.secs ?? w.seconds, moving: w.sums.moving ?? w.seconds, sport: w.sport, guessed: w.guessed || undefined, indoor: w.indoor, metres: w.metres ?? undefined, climb: w.climb ?? undefined, power: w.sums.avgPwr, heart: w.sums.avgHr, device: w.device ?? undefined, has: hasOf(w), of })) as Rec;
 const heard = (v?: (number | null)[]) => !!v?.some((x) => x !== null && x > 0), hasOf = (w: Worked): Rec['has'] => ({ n: w.streams.n, power: heard(w.streams.power), heart: heard(w.streams.heart), place: !!w.streams.lat?.some((x) => x !== null) });
 const asStreams = (h: Rec['has']) => ({ n: h.n, ...(h.power ? { power: [1] } : {}), ...(h.heart ? { heart: [1] } : {}), ...(h.place ? { lat: [1] } : {}) });
 /** `i` and when it began: a ride recorded here, which its device let go of on our word. Another recording from the same start has the first of its hash after that. */
@@ -203,44 +206,59 @@ async function* filesOf(r: NonNullable<Arrival['recording']>): AsyncGenerator<Un
 }
 /** A recording, and everything that's in it. Whoever calls has the turn (`inTurn`). */
 export async function recorded(c: Ctx, a: Arrival, o: Asked): Promise<{ came: Arrived[] }> {
-  const db = c.env.DB, me = c.actor.account, came: Arrived[] = [], r = a.recording!, own = a.own, nums = await numbersFor(c, me), asked = own ? await checked(c, own) : {}, unread = (name: string, say: string) => { came.push({ source: a.source, ref: a.ref, id: null, how: 'unread', name, say }); }; let given = r.bytes;
+  const db = c.env.DB, me = c.actor.account, came: Taken[] = [], r = a.recording!, own = a.own, nums = await numbersFor(c, me), asked = own ? await checked(c, own) : {}, unread = (name: string, say: string) => { came.push({ source: a.source, ref: a.ref, id: null, how: 'unread', name, say }); }; let given = r.bytes;
   if (!given.length) { unread(r.name ?? '', 'That file’s empty.'); return { came }; }
   // (a device is told what became of the very bytes it sent, packed or not)
   const packedUp = given[0] === 0x50 && given[1] === 0x4b || given[0] === 0x1f && given[1] === 0x8b, sent = packedUp && (own?.id || a.older) ? { sha: await shaOf(given), z: await packed(given) } : null; let n = 0;
+  // (a zip is opened a file at a time, so when it has several nobody knows how many activities there'll be)
+  const several = given[0] === 0x50 && !(given.at(-22) === 0x50 && given.at(-21) === 0x4b && given.at(-20) === 5 && given.at(-12) === 1 && given.at(-11) === 0) && (a.source !== 'inflite' || !!own?.id);
   // (only one from the older InFlite is kept whether it can be read or not. Any other is let go of as soon as it's been turned into words)
   if (!a.older) given = new Uint8Array();
   for await (const f of filesOf(r)) {
     if ('why' in f) { if (!await kept(c, nums, a, given, sent, o, came)) unread(f.name, f.say); continue; }
     const held = f as Held, kind: Kind | null = r.kind === 'streams' ? 'streams' : kindOf(held.bytes!), sha = sent?.sha ?? await shaOf(held.bytes!), ref = a.ref || `f${sha.slice(0, 24)}`;
-    if (a.source === 'inflite') { const was = await steadily(() => again(c, a, ref, sha, held.bytes!), busy); if (was) { came.push({ ...was, name: held.name }); continue; } }
+    if (a.source === 'inflite') { const was = await steadily(() => again(c, nums, a, ref, sha, () => sent?.z ?? packed(held.bytes!)), busy); if (was) { n += was.length; came.push(...was.map((x) => ({ ...x, name: held.name }))); continue; } }
     const z = sent?.z ?? await packed(held.bytes!); let all: Worked[];
     try { all = await read(c, nums, held, kind, own?.sport ?? null); } catch (e) { if (!await kept(c, nums, a, z, { sha, z }, o, came)) unread(held.name, (e as Error).message); continue; }
     for (const [i, w] of all.entries()) {
       const at = own?.id || a.ref ? (n ? `${ref}-${n + 1}` : ref) : i ? `${ref}-${i + 1}` : ref; n++; const file = await put(c, z), streams = await putStreams(c, w.streams), b: Bytes1 = { file, streams, sha, kind: kind!, name: held.name || null };
-      const one = await steadily(() => takeIn(c, nums, a, at, w, b, i ? {} : asked, o), busy).catch(async (e) => { await letGo(c.env, [file.key, streams.key]); throw e; }); came.push({ ...one, name: one.name ?? held.name });
+      const one = await steadily(() => takeIn(c, nums, a, at, w, b, i ? {} : asked, o, several ? undefined : all.length), busy).catch(async (e) => { await unnamed(c.env, [file.key, streams.key], e); throw e; }); came.push({ ...one, name: one.name ?? held.name });
     }
   }
   // (one that can't be read won't be any better the next time it's asked for)
   if (a.source !== 'inflite' && !a.older && came.length && came.every((x) => x.how === 'unread' && x.say !== FULL && x.say !== NO_ROOM)) await passOver(c, a.source, a.ref);
-  return { came };
+  // (read back once they're all in: one that can't be just now is still here, and only the proof of it is asked for again)
+  for (const x of came) { if (x.at) x.kept = { id: x.id!, ...await readBack(c.env, x.at) }; delete x.at; } return { came };
 }
-/** The very same bytes as before: nothing is written, and the answer is what it was. */
-async function again(c: Ctx, a: Arrival, ref: string, sha: string, b: Uint8Array): Promise<Arrived | null> {
+/** Every activity in the file that `s` came from. Null when one of them never got here, or when nobody knew how many there were: it's to be read again. */
+async function allOf(db: D1Database, s: Src, ref: string): Promise<Src[] | null> {
+  const rec = saidOf(s).rec; if (!rec || rec.of === 1) return [s]; if (!rec.of) return null;
+  const names = Array.from({ length: rec.of }, (_, i) => i ? `${ref}-${i + 1}` : ref).map((r) => [r, `${r}-${s.sha!.slice(0, 8)}`]), had = await sourcesOf(db, s.account, names.flat().map((r) => ({ source: s.source, ref: r }))), all = names.flatMap((n) => n.map((r) => had.get(key(s.source, r))).find((x) => x?.sha === s.sha && (x?.file === 'had' || x?.file === 'passed' && saidOf(x).rec)) ?? []);
+  return all.length === rec.of ? all : null;
+}
+/** The activity a service's recording became, if all of that recording is in. */
+export async function inAlready(c: Ctx, source: string, ref: string): Promise<string | null> { const s = (await sourcesOf(c.env.DB, c.actor.account, [{ source, ref }])).get(key(source, ref)); return s && (s.file === 'had' || s.file === 'passed' && saidOf(s).rec) && await allOf(c.env.DB, s, ref) ? s.item : null; }
+/** The very same bytes as before: nothing is written, and the answer is what it was. Null when they have to be read again. */
+async function again(c: Ctx, nums: Nums, a: Arrival, ref: string, sha: string, bytes: () => Uint8Array | Promise<Uint8Array>): Promise<Taken[] | null> {
   const db = c.env.DB, me = c.actor.account, refs = a.own?.id ? [ref, `${ref}-${sha.slice(0, 8)}`] : [ref], srcs = [...(await sourcesOf(db, me, refs.flatMap((r) => [{ source: 'inflite', ref: r }, { source: 'older', ref: r }]))).values()], s = srcs.find((x) => x.sha === sha); if (!s) return null;
-  const k = (await known(db, [s.item])).get(s.item); if (!k?.fit) return null; if (binned(k.row) && !a.own?.id) return null; const at = s.key ?? (usedOf(k.sources) && key(s.source, s.ref) === key(usedOf(k.sources)!.source, usedOf(k.sources)!.ref) ? k.fit.file : null), out: Arrived = { source: s.source, ref: s.ref, id: s.item, how: binned(k.row) ? 'removed' : 'same' };
-  if (!a.own?.id || !at) return out; let back = await readBack(c.env, at);
+  const all = await allOf(db, s, ref), here = await known(db, (all ?? [s]).map((x) => x.item)), k = here.get(s.item); if (!k?.fit || binned(k.row) && !a.own?.id) return null;
+  // (these weren't kept when there was something better, and now there's nothing)
+  if (s.file === 'passed' && !k.fit.file && !k.fit.streams) return null; const u = usedOf(k.sources), used = !!u && key(s.source, s.ref) === key(u.source, u.ref); let at = s.key ?? (used ? k.fit.file : null);
   // (what's in the store isn't what was put there, and here's the one who has it whole)
-  if (back.sha256 !== sha) {
-    const p = await put(c, await packed(b)), { row, fit, sources } = k, named = { named: [p.key], freed: [at] };
-    await save(c, me, s.key ? { steps: [], sources: [{ now: { ...s, key: p.key, size: p.size }, was: s }], ...named } : { steps: [{ was: row, row, before: fit, fit: { ...fit, file: p.key, size: p.size, updated: Math.max(+c.now, fit.updated + 1) }, bests: null, sources }], ...named }).catch(async (e) => { await letGo(c.env, [p.key]); throw e; });
-    await letGo(c.env, [at]); back = await readBack(c.env, p.key);
+  if (at && (a.own?.id ? (await readBack(c.env, at)).sha256 !== sha : !await c.env.FILES.head(at))) {
+    const p = await put(c, await bytes()), { row, fit, sources } = k, named = { named: [p.key], freed: [at] };
+    await save(c, me, s.key ? { steps: [], sources: [{ now: { ...s, key: p.key, size: p.size }, was: s }], ...named } : { steps: [{ was: row, row, before: fit, fit: { ...fit, file: p.key, size: p.size, updated: Math.max(+c.now, fit.updated + 1) }, bests: null, sources }], ...named }).catch(async (e) => { await unnamed(c.env, [p.key], e); throw e; });
+    await letGo(c.env, [at]); at = p.key;
   }
-  return { ...out, kept: { id: s.item, ...back } };
+  // (its samples are made from its file, so they can be again)
+  for (const x of all ?? [s]) { const f = here.get(x.item)?.fit; if (f?.file && f.sha === sha && f.streams && !await c.env.FILES.head(f.streams)) await recast(c, me, nums, (await known(db, [x.item])).get(x.item)!); }
+  if (!all || !a.own?.id && all.some((x) => { const r = here.get(x.item)?.row; return !r || binned(r); })) return null;
+  return all.map((x): Taken => { const r = here.get(x.item)?.row; return { source: x.source, ref: x.ref, id: x.item, how: !r || binned(r) ? 'removed' : 'same', ...(x.ref === s.ref && a.own?.id && at ? { at } : {}) }; });
 }
 /** One from the first generation that can't be read is kept all the same, as it was there. */
-async function kept(c: Ctx, nums: Nums, a: Arrival, given: Uint8Array, sent: { sha: string; z: Uint8Array } | null, o: Asked, came: Arrived[]): Promise<boolean> {
+async function kept(c: Ctx, nums: Nums, a: Arrival, given: Uint8Array, sent: { sha: string; z: Uint8Array } | null, o: Asked, came: Taken[]): Promise<boolean> {
   if (!a.older || came.length) return false; const z = sent ?? { sha: await shaOf(given), z: await packed(given) }, file = await put(c, z.z), name = a.recording!.name ?? null, b: Bytes1 = { file, streams: null, sha: z.sha, kind: a.recording!.kind === 'zip' ? 'fit' : a.recording!.kind, name };
-  came.push(await steadily(() => takeIn(c, nums, a, a.ref, null, b, {}, o), busy).catch(async (e) => { await letGo(c.env, [file.key]); throw e; })); return true;
+  came.push(await steadily(() => takeIn(c, nums, a, a.ref, null, b, {}, o), busy).catch(async (e) => { await unnamed(c.env, [file.key], e); throw e; })); return true;
 }
 /** No more is asked of that place for this one, and Strava is, if it was only waiting for it. */
 export async function passOver(c: Ctx, source: string, ref: string, file: 'passed' | 'none' = 'passed'): Promise<void> {
@@ -249,12 +267,12 @@ export async function passOver(c: Ctx, source: string, ref: string, file: 'passe
 }
 
 /** One activity from a recording: found, joined or made, the better of two used, and nothing lost that only we have. */
-async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | null, b: Bytes1, asked: { gear?: string; session?: string; route?: string }, o: Asked): Promise<Arrived> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, own = a.own, byHand = a.source === 'inflite', rec = w ? recOf(w) : undefined, all = [b.file.key, ...b.streams ? [b.streams.key] : []], first = [...(await sourcesOf(db, me, [{ source: a.source, ref }, ...byHand && own?.id ? [{ source: 'older', ref }] : []])).values()];
+async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | null, b: Bytes1, asked: { gear?: string; session?: string; route?: string }, o: Asked, of?: number): Promise<Taken> {
+  const db = c.env.DB, me = c.actor.account, now = +c.now, own = a.own, byHand = a.source === 'inflite', rec = w ? recOf(w, of) : undefined, all = [b.file.key, ...b.streams ? [b.streams.key] : []], first = [...(await sourcesOf(db, me, [{ source: a.source, ref }, ...byHand && own?.id ? [{ source: 'older', ref }] : []])).values()];
   let src = first.find((s) => s.source === a.source) ?? null; const other = own?.id ? first.find((s) => s.sha !== null && s.sha !== b.sha) ?? null : null; if (other) { ref = `${ref}-${b.sha.slice(0, 8)}`; src = (await sourcesOf(db, me, [{ source: a.source, ref }])).get(key(a.source, ref)) ?? null; }
-  const start = rec?.start ?? (a.listed?.starts ? ms(a.listed.starts) : undefined), { near, thrown } = await around(db, me, start === undefined ? [] : [start]), here = await known(db, [src?.item, other?.item, own?.id, a.older?.item, ...near.map((n) => n.id), ...thrown.map((t) => t.id)].filter((x): x is string => !!x)), out = (id: string | null, how: Arrived['how'], more: Partial<Arrived> = {}): Arrived => ({ source: a.source, ref, id, how, ...more });
-  // (the same bytes at the same moment, from two places at once)
-  if (src?.sha === b.sha && src.file === 'had') { const k = here.get(src.item); if (k?.fit && k.row.deleted === null) { await letGo(c.env, all); const at = src.key ?? k.fit.file; return out(src.item, 'same', own?.id && at ? { kept: { id: src.item, ...await readBack(c.env, at) } } : {}); } }
+  const start = rec?.start ?? (a.listed?.starts ? ms(a.listed.starts) : undefined), { near, thrown } = await around(db, me, start === undefined ? [] : [start]), here = await known(db, [src?.item, other?.item, own?.id, a.older?.item, ...near.map((n) => n.id), ...thrown.map((t) => t.id)].filter((x): x is string => !!x)), out = (id: string | null, how: Arrived['how'], more: Partial<Taken> = {}): Taken => ({ source: a.source, ref, id, how, ...more });
+  // (the same bytes at the same moment, from two places at once, or one of several in a file that's read again for the rest)
+  if (src?.sha === b.sha && (src.file === 'had' || src.file === 'passed' && saidOf(src).rec)) { const k = here.get(src.item); if (k?.fit && k.row.deleted === null && (k.fit.file || k.fit.streams)) { await letGo(c.env, all); const at = src.key ?? (src.file === 'had' ? k.fit.file : null); return out(src.item, 'same', own?.id && at ? { at } : {}); } }
   let k: Known | undefined, how: Arrived['how'] = 'joined', back = false; const inIt = (id: string | undefined) => id ? here.get(id) : undefined, mine = inIt(src?.item) ?? inIt(other?.item) ?? (a.older?.item ? inIt(a.older.item) : undefined);
   if (mine && !binned(mine.row)) { k = mine; how = mine.fit ? 'changed' : 'new'; if (mine.row.deleted !== null) back = true; }
   else if (!mine) { const same = start === undefined || a.older?.item ? null : sameAs({ ...outing({ start, secs: rec?.secs, sport: own?.sport ?? (rec?.guessed ? 'other' : rec?.sport) }, a.source) }, near.map((n) => rec?.guessed ? { ...n, sport: 'other' } : n)); k = same ? here.get(same.id) : undefined; }
@@ -283,7 +301,7 @@ async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | n
   const sess = o.quiet ? { writes: [], also: [] } : await toSessions(c, me, [settled], asked.session), entry = o.quiet ? undefined : entryFor(c, settled, who(a), back), also = [...sess.also];
   if (byHand && !o.quiet && !sources.some((s) => s.source === 'strava') && (JSON.parse(await db.prepare('SELECT data FROM fit_people WHERE account = ?1').bind(me).first<string>('data') ?? '{}') as Partial<FitSettings>).strava) also.push(db.prepare("INSERT OR IGNORE INTO fit_sends (account, item, dest, state, due, at) VALUES (?1, ?2, 'strava', 'waiting', ?3, ?3)").bind(me, id, now));
   await save(c, me, { steps: [{ ...settled, ...(entry ? { entry } : {}) }], sources: [...put.values()], writes: sess.writes, also, named: all.filter((x) => !freed.includes(x)), freed, near: fresher && start !== undefined && !a.older ? { starts: [start], seen: near.map((n) => n.id) } : undefined }); await finish(c, [id], [id], o, freed);
-  const at = win ? b.file.key : me1.key; return out(id, how, { name: settled.row.title, ...((own?.id || a.older) && at ? { kept: { id, ...await readBack(c.env, at) } } : {}) });
+  const at = win ? b.file.key : me1.key; return out(id, how, { name: settled.row.title, ...((own?.id || a.older) && at ? { at } : {}) });
 }
 
 /* ---- after anyone changes one ---- */
@@ -308,12 +326,13 @@ async function sessionMoved(c: Ctx, me: string, rows: Row[]): Promise<void> {
   await together(db, all);
 }
 
-/** The id a recorded ride goes by, from the moment it starts: `itm_ride-`, when it began in ms, and a hash of whose it is. */
+/** The id a recorded ride goes by, from the moment it starts: `itm_ride-`, when it began in ms, and the first twelve of a hash of whose it is. */
 export const RIDE_ID = /^itm_ride-(\d{12,14})-[\w]{1,40}$/;
 export const arriveViews: Pick<Handlers<'core', Env>, 'fitness.add'> = {
   async 'fitness.add'(c) {
     const { name, by, id, ...q } = c.query, start = id && RIDE_ID.exec(id)?.[1]; if (id && !start) throw new Refused('bad_request', 'That id should be itm_ride-, when it began, and whose it is.', { field: 'id' });
-    if (id && await c.env.DB.prepare('SELECT 1 FROM items WHERE id = ?1 AND owner <> ?2').bind(id, c.actor.account).first()) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
+    // (it was meant for whoever recorded it, and this isn't them: another tab signed someone else in while it was on its way. Their device keeps it until they're back)
+    if (id && !id.endsWith(`-${(await shaOf(new TextEncoder().encode(c.actor.account))).slice(0, 12)}`)) throw new Refused('signed_out'); if (id && await c.env.DB.prepare('SELECT 1 FROM items WHERE id = ?1 AND owner <> ?2').bind(id, c.actor.account).first()) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
     const all = await bodyOf(c.raw), { came } = await inTurn(async () => recorded(c, { source: 'inflite', ref: start ? `i${start}` : '', recording: { bytes: await all(), kind: 'zip', name }, own: { ...q, by, ...(id ? { id } : {}) } }, {}));
     const of = (...how: Arrived['how'][]) => [...new Set(came.flatMap((x) => x.id && how.includes(x.how) ? [x.id] : []))], added = of('new');
     return { added, already: of('joined', 'changed', 'same', 'removed').filter((x) => !added.includes(x)), unread: came.flatMap((x) => x.how === 'unread' ? [{ name: x.name || name, say: x.say ?? NOT_ONE }] : []), kept: came.find((x) => x.kept)?.kept ?? null };

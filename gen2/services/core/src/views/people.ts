@@ -5,6 +5,7 @@
 import { Refused, type Actor, type AnswerOf, type Brief, type ItemData, type ItemOf, type NewItem } from '@inflite/contract';
 import { gen1Json, hashText, iso, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
+import { unsaid } from '../fitness/alone.ts';
 import { brief, change, make, mayRead, toItem, typesFor, visible, type Row } from '../store.ts';
 import { cap, dayName, km } from './say.ts';
 import { around, sharedRow, shelved, tripDays } from './library.ts';
@@ -106,7 +107,7 @@ function itemOf(s: Someone, actor: Actor, now: number): ItemOf<'person'> {
 /** What's coming up that each person is part of, soonest first. */
 async function plansWith(db: D1Database, actor: Actor, now: number, ids: string[] | null): Promise<{ r: Row; at: string; day: string; time?: string; people: string[] }[]> {
   const zone = zoneOr(actor.zone), today = dayAt(zone, now), types = typesFor(actor).filter((t) => t === 'event' || t === 'trip' || t === 'activity'); if (!types.length) return [];
-  const { results } = await db.prepare(`SELECT i.*, (SELECT json_group_array(l.other) FROM links l WHERE l.item = i.id) AS tied FROM items i WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (i.repeats = 1 OR coalesce(i.ends, i.starts) >= ?3 OR coalesce(i.all_day_until, i.all_day) >= ?4 OR (i.starts IS NULL AND i.all_day IS NULL)) AND ${`EXISTS (SELECT 1 FROM links l WHERE l.item = i.id AND l.other ${ids ? 'IN (SELECT value FROM json_each(?5))' : "GLOB 'per_*'"})`} ORDER BY coalesce(i.starts, unixepoch(i.all_day) * 1000) LIMIT 300`)
+  const { results } = await db.prepare(`SELECT i.*, (SELECT json_group_array(l.other) FROM links l WHERE l.item = i.id) AS tied FROM items i WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2))${unsaid(actor, 'i.id')} AND (i.repeats = 1 OR coalesce(i.ends, i.starts) >= ?3 OR coalesce(i.all_day_until, i.all_day) >= ?4 OR (i.starts IS NULL AND i.all_day IS NULL)) AND ${`EXISTS (SELECT 1 FROM links l WHERE l.item = i.id AND l.other ${ids ? 'IN (SELECT value FROM json_each(?5))' : "GLOB 'per_*'"})`} ORDER BY coalesce(i.starts, unixepoch(i.all_day) * 1000) LIMIT 300`)
     .bind(JSON.stringify(await visible(db, actor)), JSON.stringify(types), now, today, ...(ids ? [JSON.stringify(ids)] : [])).all<Row & { tied: string }>();
   const w = windowOf(zone, today, addDays(today, 90));
   return results.flatMap(({ tied, ...r }) => {
@@ -134,7 +135,7 @@ export const peopleViews: Pick<Handlers<'core', Env>, 'people.list' | 'people.ge
     if (!s && c.params.id.startsWith('per_gen1-')) { await forgetFriends(c.env, c.actor); s = await find(); } if (!s) throw new Refused('not_found', 'That person isn’t here any more.');
     const spaces = await visible(db, c.actor), ids = [...new Set([...s.ids, ...s.rows.flatMap((r) => JSON.parse(r.links) as string[])])], person = itemOf(s, c.actor, now);
     const [plans, common, tied] = await Promise.all([plansWith(db, c.actor, now, s.ids), s.account ? db.prepare('SELECT space FROM members WHERE account = ?1').bind(s.account).all<{ space: string }>() : null,
-      db.prepare('SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3))) ORDER BY i.updated DESC LIMIT 100').bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);
+      db.prepare(`SELECT DISTINCT i.* FROM items i LEFT JOIN links l ON l.item = i.id WHERE i.deleted IS NULL AND i.space IN (SELECT value FROM json_each(?1)) AND i.type IN (SELECT value FROM json_each(?2)) AND (l.other IN (SELECT value FROM json_each(?3)) OR i.id IN (SELECT value FROM json_each(?3)))${unsaid(c.actor, 'i.id')} ORDER BY i.updated DESC LIMIT 100`).bind(JSON.stringify(spaces), JSON.stringify(typesFor(c.actor).filter((t) => t !== 'person')), JSON.stringify(ids)).all<Row>()]);
     const both = (common?.results ?? []).map((x) => x.space).filter((x) => spaces.includes(x)), theirs = both.length ? (await db.prepare("SELECT * FROM items WHERE deleted IS NULL AND space IN (SELECT value FROM json_each(?1)) AND type IN ('document', 'trip') AND type IN (SELECT value FROM json_each(?2)) ORDER BY updated DESC LIMIT 20").bind(JSON.stringify(both), JSON.stringify(typesFor(c.actor))).all<Row>()).results : [];
     const planned = new Set(plans.map((p) => p.r.id)), kept = [...new Map([...theirs, ...tied.results.filter((r) => r.type === 'document' || r.type === 'trip' || r.type === 'task')].filter((r) => !planned.has(r.id)).map((r) => [r.id, r])).values()].slice(0, 30), a = await around(db, c.actor, kept, now);
     const row = (r: Row) => brief(toItem(r, c.actor), zoneOr(c.actor.zone));

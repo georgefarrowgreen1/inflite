@@ -89,8 +89,10 @@ test('the day’s session is ticked by what was done, keeps what was asked, and 
 test('a zip of rides is each of them, the ones that can’t be read are named, and one twice is once', async () => {
   const s = await stage(), z = zip({ 'a.fit': asFit({ start: T0, watts: 200 }), 'b.gpx': asGpx({ start: T0 + DAY / 2 }), 'notes.txt': new TextEncoder().encode('hello'), 'again.fit': asFit({ start: T0, watts: 200 }) }), r = await s.send(ada, z, { name: 'rides.zip' }); assert.equal(r.added.length, 2); assert.deepEqual(r.unread.map((x) => x.name), ['notes.txt']); assert.match(r.unread[0]!.say, /FIT, GPX and TCX/); assert.equal((await s.alive()).length, 2); assert.equal(r.kept, null); assert.deepEqual((await s.send(ada, z, { name: 'rides.zip' })).added, []);
 });
-test('nobody else’s id can be sent to, and a made-up one is refused in words', async () => {
-  const s = await stage(), f = asFit({ start: T0, watts: 200 }), tom: Actor = { ...ada, account: 'acc_tom', name: 'Tom' }; await s.send(ada, f, { id: rideId(T0) }); await assert.rejects(s.send(tom, f, { id: rideId(T0) }), /bad_request: That id is taken/); await assert.rejects(s.send(ada, f, { id: 'itm_nonsense' }), /bad_request/); assert.equal((await s.send(tom, f, { id: rideId(T0, 'tomtomtomtom') })).added.length, 1);
+test('nobody else’s id can be sent to, or sent by anyone else, and a made-up one is refused in words', async () => {
+  const s = await stage(), f = asFit({ start: T0, watts: 200 }), tom: Actor = { ...ada, account: 'acc_tom', name: 'Tom' }; await s.send(ada, f, { id: rideId(T0) }); await assert.rejects(s.send(tom, f, { id: rideId(T0) }), /signed_out/); await assert.rejects(s.send(ada, f, { id: 'itm_nonsense' }), /bad_request/); assert.equal((await s.send(tom, f, { id: rideId(T0, 'acc_tom') })).added.length, 1);
+  // (one of Ada's that never got here, sent while Tom's the one signed in: nothing of it is his)
+  await assert.rejects(s.send(tom, asFit({ start: T0 - DAY }), { id: rideId(T0 - DAY) }), /signed_out/); assert.equal((await s.rows("SELECT 1 FROM fit_activities WHERE account = 'acc_tom'")).length, 1); assert.equal((await s.loose()).unnamed.length, 0);
 });
 /* ---- what else can come ---- */
 test('a file of three sports is three, each with its own, however often it’s sent and whichever service sends it', async () => {

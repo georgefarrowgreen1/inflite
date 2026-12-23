@@ -73,7 +73,7 @@ export const { me, online, waiting, problems, onLive, refresh } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
 export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
-export const { kept, signedIn, signedOut } = shop;
+export const { kept, signedIn, signedOut, whose } = shop;
 export const flush = shop.flush;
 /** How many things signing out would lose, whatever they're waiting for. */
 export const { unsent } = shop;

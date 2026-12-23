@@ -8,12 +8,12 @@ import type { Ctx, Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { clip } from '../views/say.ts';
 import { dayAt } from '../views/when.ts';
+import { STRAVA, alone } from './alone.ts';
 import { activityViews } from './activities.ts';
-import { alone } from './same.ts';
 
 type Core = Handlers<'core', Env>; type Outing = Awaited<ReturnType<Core['share.list']>>['outings'][number]; type Kudos = Outing['kudos'];
 type Mine = Pick<Core, 'share.set' | 'share.remove' | 'share.list' | 'share.kudos' | 'share.words' | 'share.say' | 'share.unsay' | 'share.board' | 'share.board.set'>;
-const GONE = 'That isn’t here any more.', STRAVA = 'Strava lets only you see this one. Add its file to share it.', DAY = 864e5, MOST = 500, /** how long after it was done something can still be a new one */ NEW = 30 * DAY;
+const GONE = 'That isn’t here any more.', DAY = 864e5, MOST = 500, /** how long after it was done something can still be a new one */ NEW = 30 * DAY;
 const IN = (n: number) => `IN (SELECT value FROM json_each(?${n}))`;
 /** Every share that may be seen at all, with whose it is. ?1: the spaces. ?2: whoever is kept apart from the one asking. */
 const SEEN = `fit_shares s JOIN items i ON i.id = s.item JOIN members m ON m.space = s.space AND m.account = s.account WHERE s.space ${IN(1)} AND s.account NOT ${IN(2)} AND i.deleted IS NULL AND NOT ${alone('s.item')}`;

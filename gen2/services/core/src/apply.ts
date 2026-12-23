@@ -7,6 +7,7 @@ import type { Ctx, Env } from './env.ts';
 import { arrive, type Listed } from './fitness/arrive.ts';
 import { FITNESS, olderSpoke } from './fitness/home.ts';
 import { serviceGone } from './fitness/leave.ts';
+import { handedBack } from './fitness/same.ts';
 import { partsHere, remember, type Came } from './homes.ts';
 import { said } from './journal.ts';
 import { brake, copyOf, held, inOneLine, late, letGoThere, noted, ours, rejoined, tied, type Arriving } from './late.ts';
@@ -209,7 +210,7 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
   async 'source.end'(c) {
     const { connector, keep } = c.body, db = c.env.DB, me = c.actor.account;
     // (once Fitness lives here a ride is InFlite's own, whoever told us of it: those only this service knew of go with the rest)
-    const rides = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS) ? await serviceGone(c.env, me, connector) : null;
+    const here = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS); if (here) await handedBack(c, me, connector); const rides = here ? await serviceGone(c.env, me, connector) : null;
     const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [...rides ? [...rides.also, ...going(db, rides.keys, +c.now)] : [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
     if (rides) await letGo(c.env, rides.keys, +c.now); for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) c.touch(me, 'fitness'); return { removed: keep ? 0 : r.count };
   },

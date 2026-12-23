@@ -3,7 +3,7 @@ import { background, handle, handleRaw } from '@inflite/server';
 import type { Call } from '@inflite/contract';
 import garmin from '../../../connectors/garmin.ts'; import strava from '../../../connectors/strava.ts';
 import { handlers as core } from '../../core/src/handlers.ts';
-import { asFit, stage, finished, HOUR, DAY, T0, iso } from '../../core/test/fit-rides.ts';
+import { asFit, stage, finished, HOUR, DAY, T0, iso, rideId } from '../../core/test/fit-rides.ts';
 import { ada } from '../../core/test/scene.ts';
 import { world, tokens } from './stand.ts';
 const later = (p: Promise<unknown>) => { p.catch((e) => console.log('later', e)); };
@@ -34,7 +34,7 @@ test('Garmin and Strava both have it: one ride, Garmin’s file read, Strava’s
   assert.deepEqual(Object.entries(at).map(([k, v]) => `${k} ${v.file}`).sort(), ['garmin 9001 had', 'strava 501 none', 'strava 502 had', 'strava 503 none']); assert.equal(at['garmin 9001'].item, at['strava 501'].item); assert.equal((await s.alive()).length, 3); assert.equal(rows.length, 4);
   assert.deepEqual(paths.filter((p) => /streams|download|uploads/.test(p)).sort(), ['GET /api/v3/activities/502/streams', 'GET /api/v3/activities/503/streams', 'GET /download-service/files/activity/9001']);
   { const o = await s.one(at['strava 502'].item); assert.equal(o.how, 'power'); assert.equal(o.recorded, true); assert.equal(o.alone, true); }
-  const own = await s.send(ada, asFit({ start: mine, watts: 150 }), { id: `itm_ride-${mine}-adaadaadaada`, title: 'Evening' });
+  const own = await s.send(ada, asFit({ start: mine, watts: 150 }), { id: rideId(mine), title: 'Evening' });
   const id = own.added[0]!; // (a sync has that connection when it's asked: core gives it out, it's given back, and it goes a moment later all the same)
   const runs = (w.object('acc_ada').me as any).runs as Set<object>, busy = { id: 'strava', full: true, stop: new AbortController(), done: Promise.resolve() }; runs.add(busy); assert.equal((await s.core.ok(ada, 'fitness.send', { params: { id }, body: { to: 'strava' } })).state, 'waiting'); await w.object('acc_ada').me.run('acc_ada', 'tell', [[{ t: 'changed', kind: 'fitness', space: 'acc_ada' }]]);
   (w.object('acc_ada').me as any).timer('rides', w.now()); await (w.object('acc_ada').me as any).plan(); await w.pass(5000); assert.equal(sent.length, 0); assert.equal((await s.one(id)).sent!.state, 'waiting'); runs.delete(busy); await w.pass(60e3); assert.deepEqual(sent.map((x) => [x.external_id, x.name, x.sport_type]), [[`inflite-${id}`, 'Evening', 'Ride']]); assert.equal((await s.one(id)).sent!.state, 'sent');

@@ -2,6 +2,7 @@
 import { activityFromFit, activityFromGpx, activityFromTcx, guessSport, metresBetween, perSecond, readFit, routeShape, stayingOf, summarise, type Activity, type RecordedLap, type Recording, type Samples, type Sum, type Thresholds } from './gen1.js';
 import { loadOf, type How, type Sport } from './load.ts';
 import type { Used } from './numbers.ts';
+import { encode } from './route/line.ts';
 import { soundFit, soundStreams, soundText } from './sound.ts';
 import { fromStreams, toStreams, type Streams } from './streams.ts';
 
@@ -111,9 +112,8 @@ function lineOf(s: Samples): string | null {
     kept.push(at.at(-1)!); return kept;
   };
   let near = 3, points = thin(near); while (points.length > 4000) points = thin(near *= 2);
-  let out = '', was: [number, number] = [0, 0], n = 0; const put = (v: number) => { let x = v < 0 ? ~(v << 1) : v << 1; for (; x >= 32; x >>>= 5) out += String.fromCharCode((x & 31 | 32) + 63); out += String.fromCharCode(x + 63); };
-  for (const p of points) { const now: [number, number] = [Math.round(p[0] * 1e5), Math.round(p[1] * 1e5)]; if (n && now[0] === was[0] && now[1] === was[1]) continue; put(now[0] - was[0]); put(now[1] - was[1]); was = now; n++; }
-  return n > 1 ? out : null;
+  // (two that are written the same are one)
+  const kept = points.filter((p, i) => !i || points[i - 1]!.some((v, k) => Math.round(v * 1e5) !== Math.round(p[k]! * 1e5))); return kept.length > 1 ? encode(kept) : null;
 }
 
 const SPORTS = 'ride|run|swim|walk|hike|row|cycle|workout|activity|strength|weight training|yoga|cycling|biking|running|swimming|walking|hiking|rowing', KINDS = '(?:e-?bike|mountain bike|gravel|road|virtual|indoor|outdoor|trail|track|treadmill|pool|lap|open water)';
