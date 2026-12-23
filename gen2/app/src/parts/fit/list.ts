@@ -30,7 +30,7 @@ export interface BringDeps {
 const NONE: Doing = { reading: null, adding: null, others: 0, stopped: null }, MOVED = 'This has been moved or changed since it was chosen. Choose it again.';
 const HERE = 'You have this already', PLAIN = 'You have this, but without its recording. Adding it puts that right.';
 const NAMES: Record<string, string> = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', row: 'Row', strength: 'Strength', other: 'Other' };
-const joined = (all: string[]) => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)!.toLowerCase()}`, cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
+const joined = (all: string[]) => { const low = all.map((s, i) => i ? s.toLowerCase() : s); return low.length < 2 ? low.join('') : `${low.slice(0, -1).join(', ')} and ${low.at(-1)!}`; }, cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
 const count = (rows: readonly Row[], want: (r: Row) => boolean) => rows.reduce((n, r) => n + Number(want(r)), 0), said = (all: [n: number, words: string][]) => all.filter(([n]) => n).map(([n, words]) => `${n} ${words}`).join(', ');
 /** Before they're added. */
 export const listSaid = (rows: readonly Row[]): string => { const n = (is: Row['is']) => count(rows, (r) => r.is === is && !r.here), routes = n('route'), workouts = n('workout'); return said([[count(rows, (r) => r.on && r.went === null), 'to add'], [count(rows, (r) => !!r.here && !r.on), 'already here'], [routes, routes === 1 ? 'route' : 'routes'], [workouts, workouts === 1 ? 'workout' : 'workouts'], [n('no'), 'couldn’t be read']]); };

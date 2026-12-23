@@ -25,11 +25,11 @@ struct RideActivity: Widget {
           }
         }
       } compactLeading: {
-        RideMarkImage(sport: ride.sport, paused: now.state != .on)
+        RideMarkImage(sport: ride.sport, state: now.state)
       } compactTrailing: {
         RideTime(now: now).frame(maxWidth: 56)
       } minimal: {
-        RideMarkImage(sport: ride.sport, paused: now.state != .on)
+        RideMarkImage(sport: ride.sport, state: now.state)
       }
       .widgetURL(Self.page)
       .keylineTint(Look.lime)
@@ -53,7 +53,7 @@ private struct RideOnLock: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Look.space2) {
       HStack(spacing: Look.space2) {
-        RideMarkImage(sport: ride.sport, paused: now.state != .on)
+        RideMarkImage(sport: ride.sport, state: now.state)
         Text(now.state == .paused ? ride.signs.paused : ride.signs.name)
           .font(Look.text(2).bold())
           .foregroundStyle(Look.ink)
@@ -164,9 +164,17 @@ private struct RideButtons: View {
 
 private struct RideMarkImage: View {
   let sport: String
-  let paused: Bool
+  let state: RideShown.State
+  private var name: String {
+    switch state {
+    case .paused: return "pause.fill"
+    case .finished: return "flag.checkered"
+    case .cut: return "exclamationmark.triangle.fill"
+    case .on: return sport == "run" ? "figure.run" : sport == "walk" ? "figure.walk" : "figure.outdoor.cycle"
+    }
+  }
   var body: some View {
-    Image(systemName: paused ? "pause.fill" : sport == "run" ? "figure.run" : sport == "walk" ? "figure.walk" : "figure.outdoor.cycle")
+    Image(systemName: name)
       .foregroundStyle(Look.link)
       .accessibilityHidden(true)
   }

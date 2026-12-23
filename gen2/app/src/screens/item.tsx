@@ -11,6 +11,7 @@ import { ChangeSheet, changesHere } from '../parts/change.tsx';
 import { mondayOf, strip } from '../parts/days.ts';
 import { addKindOf, onlyThis } from '../parts/draft.ts';
 import { actionsFor, dayOf, factsOf, footOf, leadOf, showsAs, votesOf, weatherSaid, webOf, type Fact } from '../parts/facts.ts';
+import { ShareSheet } from '../parts/fit/share.tsx';
 import { useOwnScreen } from '../parts/item.tsx';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
@@ -30,7 +31,7 @@ export default function OneItem({ params, query }: ScreenProps) {
   return <Whole item={item} linked={r.data?.linked ?? []} weather={r.data?.weather ?? null} history={r.data?.history ?? []} on={on} />;
 }
 type Asked = NonNullable<ReturnType<typeof useRoute<'items.get'>>['data']>;
-type Open = '' | 'change' | 'move' | 'link' | 'remove';
+type Open = '' | 'change' | 'move' | 'share' | 'link' | 'remove';
 /** The line of the day for it, as core tells it: whether it'll be dry, and what's offered. */
 function useLine(item: Item, on?: string): Moment | undefined {
   const { zone, now } = useNow(), day = dayOf(item, { zone, now }, on), from = day && mondayOf(day), { data } = useRoute('day.get', from ? { query: { from, to: addDays(from, 7) } } : null);
@@ -44,16 +45,18 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   // (what's been named already isn't named again)
   const said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x)));
   const remove = () => { did(`“${item.title}” is removed`, items.remove(item.id)); shut(); closePane(); };
-  const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message';
+  const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message',
+    // (what's been done stays theirs: its figures only go to a space made plain, by sharing it)
+    shares = moves && item.type === 'activity' && !item.data.planned && item.space === 'me';
   return <Detail title={item.title || 'Untitled'} lead={leadOf(item, a, { on, linked, told }) || undefined} from={footOf(item, spaces, who)}
-    actions={!fixed && <>{(kind || changesHere(item)) && <Button onClick={() => set('change')}>Change</Button>}{moves && <Button onClick={() => set('move')}>Who can see it</Button>}{item.type !== 'message' && <Button onClick={() => set('link')}>Link something</Button>}<Button kind="bad" onClick={() => again ? set('remove') : remove()}>Remove</Button></>}>
+    actions={!fixed && <>{(kind || changesHere(item)) && <Button onClick={() => set('change')}>Change</Button>}{moves && <Button onClick={() => set(shares ? 'share' : 'move')}>{shares ? 'Share' : 'Who can see it'}</Button>}{item.type !== 'message' && <Button onClick={() => set('link')}>Link something</Button>}<Button kind="bad" onClick={() => again ? set('remove') : remove()}>Remove</Button></>}>
     {!saidSo && <LookOnly item={item} />}<Because item={item} />{acts.length > 0 && <Line><Acts actions={acts} title={item.title} main /></Line>}
     {file && <TheFile item={item} />}{item.type === 'activity' && webOf(item.data.outside) && <Line><Out href={webOf(item.data.outside)!} glyph="link">Open it where it was recorded</Out></Line>}{item.type === 'event' && item.data.poll && <Votes item={item} may={!fixed} />}
     <Known facts={[...facts, ...(weather && !told ? [{ name: 'The weather then', text: weatherSaid(weather) }] : [])]} />
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
     {others.length > 0 && <Facts items={[['Linked', <Links items={others.map((x) => ({ label: x.title || 'Untitled', href: hrefOf(x) }))} />]]} />}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
-    {open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
+    {open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'share' && <ShareSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
 }
 
 /** Facts drawn: names and addresses are ways to somewhere. */
