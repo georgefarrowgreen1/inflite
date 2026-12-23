@@ -8,7 +8,7 @@ import { cap, lengthOf, listOf } from '../views/say.ts';
 import { addDays, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { outside } from './alone.ts';
 import { again, daysOf, formOf, planDue, type Asking } from './form.ts';
-import { settingsOf } from './now.ts';
+import { settingsOf } from './settings.ts';
 
 interface Kept { day: string; source: string; hrv: number | null; hrv_low: number | null; hrv_high: number | null; rest: number | null; minutes: number | null; score: number | null }
 const YOU = 'you', LATELY = 14, BACK = 37, ORDER = ['garmin', 'apple-health'], LONGEST = 1100, AHEAD = 'That day hasn’t come yet. Choose today, or one before it.';

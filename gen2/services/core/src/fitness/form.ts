@@ -1,11 +1,10 @@
 // What the rest go by: the numbers they've given, and fitness, fatigue and form, which are 1.0's sum over every day since the
 // first activity, from one question to the database. There's no table of it, so it can't fall behind what was done.
-import { Refused, type Form, type NumberEntry, type Sport } from '@inflite/contract';
+import type { Form, NumberEntry, Sport } from '@inflite/contract';
 import { loadSeries, wallOf, type Load } from '@inflite/fit';
-import { broke, type Ctx } from '../env.ts';
+import type { Ctx } from '../env.ts';
 import { addDays } from '../views/when.ts';
 import { unsaid } from './alone.ts';
-import { replan } from './plan.ts';
 
 /** What a question about someone's own training needs of a call. */
 export type Asking = Pick<Ctx, 'env' | 'actor' | 'now'>;
@@ -29,5 +28,5 @@ export async function numbersSaid(c: Asking): Promise<NumberEntry[]> { return (a
 
 /** Something it goes by has changed. For the same batch as whatever that was. */
 export const planDue = (db: D1Database, me: string, now: number) => db.prepare('UPDATE fit_people SET plan_due = ?2 WHERE account = ?1 AND plan_due IS NULL').bind(me, now);
-/** The plan made again after a change of theirs, and what that did to it. What they changed is kept whatever becomes of this: `plan_due` stands, and the night's plan does it. */
-export async function again(c: Ctx, today: string): Promise<string | null> { try { return (await replan(c, today)).changed; } catch (e) { if (!(e instanceof Refused)) broke('replan', e); return null; } }
+/** After a change of theirs. `plan_due` stands if it can't be done now, and the night's plan does it. */
+export { replanned as again } from './plan.ts';

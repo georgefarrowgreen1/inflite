@@ -6,8 +6,8 @@ import type { Env } from '../env.ts';
 import { addDays, dayAt, daysFrom, weekday, zoneOr } from '../views/when.ts';
 import { NAMED, SAID, bestName } from './activities.ts';
 import { unsaid } from './alone.ts';
-import { sessionsOf } from './asked.ts';
 import { daysOf, formOf, numbersSaid, seriesOf, type Asking, type DayDone } from './form.ts';
+import { sessionsOf } from './sessions.ts';
 
 type Progress = AnswerOf<'fitness.progress'>; type Say = Progress['says'][number];
 /** Three years, and a little over so that none is cut short. */
@@ -53,7 +53,7 @@ export const progressViews: Pick<Handlers<'core', Env>, 'fitness.progress'> = {
     if (from >= to) return { days: [], ahead: [], weeks: [], curve: [], before: [], model: null, efficiency: [], numbers: await numbersSaid(c), says: [] };
     const numbers: NumberEntry[] = await numbersSaid(c), long = daysFrom(from, to), [days, { results: all }, curve, before, sessions, news] = await Promise.all([
       daysOf(c, only ?? undefined), db.prepare(`SELECT a.item, a.day, a.seconds, a.metres, a.climb, a.load, a.sport, json_extract(a.sums, '$.zones') AS zones, json_extract(a.sums, '$.hrZones') AS hr, json_extract(a.sums, '$.np') AS np, json_extract(a.sums, '$.avgHr') AS beats, json_extract(a.sums, '$.iF') AS share, json_extract(a.sums, '$.drift') AS drift, json_extract(a.sums, '$.moving') AS moving FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day >= ?2 AND a.day < ?3 AND (?4 IS NULL OR a.sport = ?4) AND i.deleted IS NULL${unsaid(c.actor, 'a.item')} ORDER BY a.start`).bind(me, from, to, only).all<Done>(),
-      curveOf(c, best, by, from, to), curveOf(c, best, by, addDays(from, -long), from), live ? sessionsOf(c, today, addDays(today, AHEAD + 1), numbers) : [], live ? beaten(c, best, by, addDays(today, 1 - WEEKS4)) : []]);
+      curveOf(c, best, by, from, to), curveOf(c, best, by, addDays(from, -long), from), live ? sessionsOf(c, today, addDays(today, AHEAD + 1)) : [], live ? beaten(c, best, by, addDays(today, 1 - WEEKS4)) : []]);
     const last = to > today ? today : addDays(to, -1), series = seriesOf(days, today), first = days[0]?.day, start = first && first > from ? first : from, acts: Act[] = all.map((a) => ({ id: a.item, start: wallOf(a.day), sport: a.sport, sum: { moving: a.moving ?? a.seconds, ...(a.np ? { np: a.np } : {}), ...(a.beats ? { avgHr: a.beats } : {}), ...(a.share ? { iF: a.share } : {}), ...(a.drift === null ? {} : { drift: a.drift }), zones: a.zones ? JSON.parse(a.zones) as number[] : null, hrZones: a.hr ? JSON.parse(a.hr) as number[] : null } satisfies Partial<Sum> }));
     const engine = modelEfficiency(acts, wallOf(last), long), model = by === 'power' ? powerModel(Object.fromEntries(curve.map((p) => [p.at, p.value]))) : null;
     // what's still to be done, if it all is: today's too, unless it has been

@@ -1,6 +1,6 @@
 // Your numbers and what they touch, your nights and mornings, and how all of it stands today.
 import test from 'node:test'; import assert from 'node:assert/strict'; import type { Actor, Fitness } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
-import { bestTime } from '../src/fitness/asked.ts'; import { formOf, seriesOf } from '../src/fitness/form.ts'; import { readySaid, sourceOn } from '../src/fitness/nights.ts'; import { numberBack } from '../src/fitness/numbers.ts'; import { workOut } from '../src/fitness/work.ts';
+import { bestTime } from '../src/fitness/sessions.ts'; import { formOf, seriesOf } from '../src/fitness/form.ts'; import { readySaid, sourceOn } from '../src/fitness/nights.ts'; import { numberBack } from '../src/fitness/numbers.ts'; import { workOut } from '../src/fitness/work.ts';
 import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { ada, add, addAll, ctx, maya, meteo, online, tom } from './scene.ts'; import { HOUR, NOW, asFit, byHand, says, stage } from './fit-rides.ts';
 
 type S = Awaited<ReturnType<typeof stage>>; const Z = 'Europe/London', today = dayAt(Z, NOW), day = (n: number) => addDays(today, n), at = (n: number, hour = 8) => startOf(Z, day(n)) + hour * HOUR, live = background(ada, 'connector');
