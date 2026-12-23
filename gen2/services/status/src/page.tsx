@@ -80,7 +80,7 @@ export function front(s: Story, seen: Seen): string {
     <StandColumns><div><Group title="InFlite" parts={group('own')} days={days} now={now} first={first} /><Group title="What it relies on" detail="Not InFlite’s, but it needs them." parts={group('relies')} days={days} now={now} first={first} /></div>
       {days && <div><Before all={over} from={from} now={now} />{owner && s.incidents.some((x) => !x.real) && <div><Label>Taken out</Label><Rows>{s.incidents.filter((x) => !x.real).map((x) => <Past key={x.id} of={x} now={now} />)}</Rows></div>}</div>}</StandColumns></>);
 }
-const toldWho = (o: Owner) => { const n = o.subs.reduce((a, x) => a + x.n, 0), mine = o.own ? `${count(o.own, 'browser')} of yours ${o.own === 1 ? 'is' : 'are'} told first` : 'No browser of yours is told first'; return `${mine}, and your email. ${n ? `${count(n, 'other browser')} asked to be told.` : 'Nobody else has asked to be told.'}`; };
+const toldWho = (o: Owner) => { const n = o.subs.reduce((a, x) => a + x.n, 0), mine = o.own ? `${count(o.own, 'browser')} of yours ${o.own === 1 ? 'is' : 'are'} told first, and your email.` : 'Your email is told first. No browser of yours is yet.'; return `${mine} ${n ? `${count(n, 'other browser')} asked to be told.` : 'Nobody else has asked to be told.'}`; };
 
 /* ---- when there's nothing to show ---- */
 /** Nothing at that address, or nothing that can be read just now. */

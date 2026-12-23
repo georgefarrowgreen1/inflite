@@ -10,6 +10,7 @@ test('before it’s ever looked it says it can’t tell, and any site may read t
 });
 test('nothing that’s for the services, or that isn’t there, is answered at its address', async () => {
   for (const [at, method] of [['/internal/status/owners', 'PUT'], [routes['status.owners'].path, routes['status.owners'].method], ['/v2/me', 'GET'], ['/now.json', 'POST'], ['/owner/nothing', 'POST'], ['/nothing', 'GET']] as const) { const r = await ask(at, method); assert.equal(r.status, 404, at); assert.equal(r.headers.get('access-control-allow-origin'), null); }
+  assert.equal((await ask('/owner/incidents', 'POST')).status, 403, 'the owner’s own is there, and not for a page that isn’t this one');
   for (const [n, r] of Object.entries(statusRoutes)) assert.doesNotMatch(r.path, /^\/(internal|v2)\//, n);
 });
 test('there’s one list, of every part, once, and what the front door’s health says of each is there to be asked', () => {
