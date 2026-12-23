@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Hidden } from '../base.tsx';
-import { Glyph, type GlyphName } from '../glyphs.tsx';
+import { Glyph, type GlyphName } from '../glyphs.tsx'; import { opensAt } from './week-at.ts';
 import { useNarrow } from '../patterns.tsx';
 import { Month } from './day.tsx';
 
@@ -51,8 +51,8 @@ function Hours({ label, days, hours: [first, last], allDay, slots, now, onPick, 
   // (opened, or turned to, it's at the hours that matter, with nothing at the top of them cut to a sliver. What arrives afterwards doesn't move
   // whoever has scrolled: when it makes the day start earlier, the same hour stays at the top)
   useLayoutEffect(() => {
-    const el = box.current!, one = body.current!.offsetHeight / rows, was = seen.current, stay = was?.week === week && Math.abs(el.scrollTop - was.top) > 2; let at = (now ? now.row - 4 : (MORNING - first) * 4) - .7;
-    if (stay) el.scrollTop += (was.first - first) * 4 * one; else { for (let i = 0; i < 4; i++) { const cut = slots.find((s) => s.at < 3 && s.from < at && s.to > at && s.to - at < 2); if (cut) at = cut.to - 2; } el.scrollTop = Math.max(0, at) * one; }
+    const el = box.current!, one = body.current!.offsetHeight / rows, was = seen.current, stay = was?.week === week && Math.abs(el.scrollTop - was.top) > 2;
+    if (stay) el.scrollTop += (was.first - first) * 4 * one; else el.scrollTop = opensAt((now ? now.row - 4 : (MORNING - first) * 4) - .7, slots) * one;
     seen.current = { week, first, top: stay ? -9 : el.scrollTop };
   }, [week, first, !now, !waiting]);
   // (a second line has whatever its block has left under the title, which is only known once that's been laid out)
@@ -80,7 +80,7 @@ const Bar = ({ of: b }: { of: WeekBar }) => <a class="i-week-bar" href={b.href} 
  *  for its name and how many more there are is only the number, itself among them (`data-only`). */
 function Block({ of: s, day }: { of: Slot; day: GridDay }) {
   const [few = 0, many = 0] = s.more ?? [], tall = s.to - s.from, only = !!many && tall < 4, whole = (s.till ?? s.to) - s.from, rest = (n: number, room: 'one' | 'three', short: boolean) => n > 0 && <a class="i-week-rest" data-room={room} href={day.href} aria-label={`${day.said}, ${others(n)}`}>{short ? `+${n}` : <><i>+</i><span>and </span>{n}<span data-word> more</span></>}</a>;
-  return <div class="i-week-one" data-hue={s.hue} data-past={on(s.past)} data-on={on(s.on)} data-maybe={on(s.maybe)} data-low={on(tall < 3)} data-low-one={on(whole < (few ? 4 : 3))} data-low-three={on(!!many && tall < 5)} data-only={on(only)} data-of-three={on(s.of > 2)} data-behind={on(s.of > 1 && !few)} style={{ '--from': s.from, '--to': s.to, '--till': s.till ?? s.to, '--col': s.at, '--of': s.of, '--fit': fits(tall, (tall > 2 ? 1 : 0) + (many ? 1 : 0)), '--fit-one': fits(whole, (whole > 2 ? 1 : 0) + (few ? 1 : 0)) }}>
+  return <div class="i-week-one" data-hue={s.hue} data-past={on(s.past)} data-on={on(s.on)} data-maybe={on(s.maybe)} data-low={on(tall < 3)} data-low-one={on(whole < (few ? 4 : 3))} data-low-three={on(!!many && tall < 5)} data-only={on(only)} data-beside={on(s.of > 1)} data-of-three={on(s.of > 2)} data-behind={on(s.of > 1 && !few)} style={{ '--from': s.from, '--to': s.to, '--till': s.till ?? s.to, '--col': s.at, '--of': s.of, '--fit': fits(tall, (tall > 2 ? 1 : 0) + (many ? 1 : 0)), '--fit-one': fits(whole, (whole > 2 ? 1 : 0) + (few ? 1 : 0)) }}>
     <a href={s.href} aria-current={on(s.on)}><Hidden>{s.said}</Hidden><b aria-hidden="true">{s.glyph && <Glyph name={s.glyph} />}{s.title}</b><small aria-hidden="true">{s.time}{s.detail && <span>, {s.detail}</span>}</small></a>{rest(few, 'one', whole < 4)}{rest(only ? many + 1 : many, 'three', only)}</div>;
 }
 
