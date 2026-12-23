@@ -99,8 +99,8 @@ export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.chan
     const db = c.env.DB, { id, account } = c.params, now = +c.now; await shared(c, id, 'owner');
     if (account === c.actor.account) throw new Refused('cannot', 'You run this space. To step back, leave it and someone else will.');
     const had = await db.prepare('SELECT role FROM members WHERE space = ?1 AND account = ?2').bind(id, account).first<SpaceRole>('role');
-    // (nobody is put in a space by a stranger: they're in one of yours already, or they're invited and say yes)
-    const known = had ? null : await db.prepare('SELECT m.name FROM members m JOIN members me ON me.space = m.space AND me.account = ?2 WHERE m.account = ?1 LIMIT 1').bind(account, c.actor.account).first<string>('name');
+    // (nobody is put in a space by a stranger: they're in one of yours already, or they're invited and say yes. Nor across a block in Chat, whichever made it, and it says no more than that)
+    const known = had ? null : await db.prepare('SELECT m.name FROM members m JOIN members me ON me.space = m.space AND me.account = ?2 WHERE m.account = ?1 AND NOT EXISTS (SELECT 1 FROM ties t WHERE t.blocked = 1 AND (t.account, t.other) IN (VALUES (?1, ?2), (?2, ?1))) LIMIT 1').bind(account, c.actor.account).first<string>('name');
     if (!had && known === null) throw new Refused('cannot', 'Invite them first, so that they can say yes.');
     await together(db, [had ? db.prepare('UPDATE members SET role = ?3 WHERE space = ?1 AND account = ?2').bind(id, account, c.body.role) : db.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (space, account) DO UPDATE SET role = excluded.role').bind(id, account, known, c.body.role, now), db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(id), !had && journalled(db, [said(c, id, `Added ${known}`, 'you', c.actor.name)])[0]]);
     if (!had) c.tell({ account, title: 'You’re in a new space', body: `${c.actor.name} added you to “${(await one(c, id)).name}”`, url: `/settings/spaces`, tag: `space-${id}`, kind: 'space' });

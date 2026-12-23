@@ -2,7 +2,7 @@
 // first generation's screens, or the app itself.
 import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract';
 import { newId } from '@inflite/server';
-import { across } from './across.ts';
+import { across, acrossBytes } from './across.ts';
 import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, type OAuth } from './apps.ts';
 import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter } from './calls.ts';
 import { owner } from './checkup.ts';
@@ -10,6 +10,7 @@ import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
 import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
+import { health } from './health.ts';
 import { mcp } from './mcp.ts';
 import { openapi, served } from './openapi.ts';
 import { PASSKEY_HOST, page, passkeyHost } from './pages.ts';
@@ -60,7 +61,8 @@ async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given:
   const spec = specOf(n), live = SOCKETS.has(n), h = new Headers(); for (const k of live ? ['upgrade', 'sec-websocket-protocol', 'sec-websocket-key', 'sec-websocket-version'] : fromOutside(n) ? [...PASS, 'authorization', 'x-signature'] : PASS) { const v = r.headers.get(k); if (v !== null) h.set(k, v); }
   const input = checkIn(n, given); await limitRoute(w, n, a, input.params);
   if (n === 'file.part' && r.headers.get('content-length') === null) throw new Refused('bad_request', 'Say how long that part is.');
-  const res = await sendRaw(w, n, a, input, { method: r.method === 'HEAD' ? 'GET' : r.method, headers: h, body: spec.raw === 'in' ? streamUpTo(r, mostOf(n)) : null });
+  const go = (as: Actor | null) => sendRaw(w, n, as, input, { method: r.method === 'HEAD' ? 'GET' : r.method, headers: h, body: spec.raw === 'in' ? streamUpTo(r, mostOf(n)) : null });
+  const own = acrossBytes[n] as ((w: World, a: Actor | null, i: Input, go: (as: Actor | null) => Promise<Response>) => Promise<Response>) | undefined, res = own ? await own(w, a, input, go) : await go(a);
   if (res.status === 101) return res;
   const cookies = ours(res.headers.getSetCookie()), out = new Headers(res.headers); takeAfter(w, out); w.cookies.push(...cookies);
   for (const k of [...out.keys()]) if (!SHOW.includes(k)) out.delete(k);
@@ -92,7 +94,7 @@ async function current(w: World, r: Request, a: Actor | null, given: Input) {
 
 /* ---- everything ---- */
 const placeOf = (cf: { city?: string; country?: string } | undefined) => { if (!cf?.country) return undefined; let c = cf.country; try { c = new Intl.DisplayNames('en-GB', { type: 'region' }).of(c) ?? c; } catch { /* Tor and the like have codes that aren't countries */ } return (cf.city ? `${cf.city}, ${c}` : c).slice(0, 100); };
-const special: Special = { ...across, ...allow, ...owner };
+const special: Special = { ...across, ...allow, ...owner, ...health };
 export function world(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, own: string, o: OAuth | null, r?: Request): World {
   const cf = (r as { cf?: { city?: string; country?: string } } | undefined)?.cf;
   return { env, own, request: newId('req'), ip: r ? addressOf(r) : 'itself', agent: (r?.headers.get('user-agent') ?? '').slice(0, 300), place: placeOf(cf), oauth: o, special, cookies: [], status: 200, wait: (p) => ctx.waitUntil(p) };

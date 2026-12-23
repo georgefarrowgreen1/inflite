@@ -37,8 +37,10 @@ InFlite 2 reads the first generation’s data through one small file there, `fun
 ```sh
 npx wrangler queues create inflite2-jobs
 npx wrangler queues create inflite2-jobs-dead
-for d in identity core mail live; do npx wrangler d1 create inflite2-$d; done
+for d in identity core mail chat live; do npx wrangler d1 create inflite2-$d; done
 ```
+
+Where InFlite 2 was put live before 2.2, only `chat` is new: `npx wrangler d1 create inflite2-chat`, before 2.2 is sent.
 
 Then the secrets, each with `npx wrangler secret put NAME --env=""` in the service’s folder. A Worker can’t first be sent without the ones it needs, and the command offers to make the Worker: say yes.
 
@@ -91,9 +93,9 @@ Do it outside 03:00 to 04:00 UTC, when the nightly tidying runs. The counts are 
 or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either way it does the same things, and stops at the first that fails:
 
 1. Looks for anything missing, and notes which release is there and which version of each service is running. If it couldn’t go back by itself should this fail, it says so now, before anything’s changed.
-2. Builds all six without sending them.
-3. Gives each database its new migrations: identity, core, mail, live. A migration only ever adds, so the version that’s running keeps working.
-4. Sends the six in order: `routes`, `identity`, `core`, `mail`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release. Each is marked with the release’s number.
+2. Builds them all without sending any.
+3. Gives each database its new migrations: identity, core, mail, chat, live. A migration only ever adds, so the version that’s running keeps working.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release. Each is marked with the release’s number.
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 

@@ -14,6 +14,7 @@ export class Fake extends WorkerEntrypoint {
     if (c.route === 'live.end') return ok({ ok: true }); if (c.route === 'live.tell') { told.push(c.body); return ok({ ok: true }); }
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
     if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });
+    if (c.route === 'chat.ties') return ok({ ties: [{ account: 'acc_maya', other: 'acc_tom', name: 'Tom', friends: false, blocked: true, at: 7 }] }); if (/^people\\.(met|parted)$|^chat\\.ties\\.told$/.test(c.route)) { told.push([c.route, c.actor.account, c.body]); return ok({ ok: true }); }
     if (c.route === 'spaces.list') return ok({ spaces: [] }); if (c.route === 'identity.gone') return ok({ accounts: ['acc_gone'] });
     if (c.route.endsWith('.remove')) { told.push([c.route, c.actor.account]); return ok({ ok: true }); }
     return { ok: false, error: { code: 'not_found', message: 'Not here.' } }; }
@@ -29,7 +30,7 @@ before(async () => {
   const compatibilityDate = '2026-06-01';
   mf = new Miniflare(convertV4MiniflareOptions({ workers: [
     { name: 'web', modules: [{ type: 'ESModule', path: 'index.js', contents: out.outputFiles[0]!.text }], compatibilityDate, compatibilityFlags: ['global_fetch_strictly_public'], kvNamespaces: ['OAUTH_KV'], bindings: { STRICT: '1', ORIGIN: OWN, APPLE_APP: 'TEAM.example' },
-      serviceBindings: { IDENTITY: fake, CORE: fake, MAIL: fake, LIVE: fake, ROUTES: fake, ASSETS: (r: { url: string }) => new URL(r.url).pathname === '/index.html' ? new Said('<!DOCTYPE html><title>InFlite</title><p>Here</p>', { headers: { 'content-type': 'text/html' } }) : new Said('', { status: 404 }) } },
+      serviceBindings: { IDENTITY: fake, CORE: fake, MAIL: fake, CHAT: fake, LIVE: fake, ROUTES: fake, ASSETS: (r: { url: string }) => new URL(r.url).pathname === '/index.html' ? new Said('<!DOCTYPE html><title>InFlite</title><p>Here</p>', { headers: { 'content-type': 'text/html' } }) : new Said('', { status: 404 }) } },
     { name: 'fake', modules: [{ type: 'ESModule', path: 'fake.js', contents: FAKE }], compatibilityDate },
   ] }));
   await mf.ready;
@@ -53,8 +54,8 @@ test('at the address passkeys belong to, only the file for iPhones is ours', asy
 test('bytes go through as they come, and their note is taken off', async () => {
   const r = await go('/v2/files/up1/parts/1', { method: 'PUT', headers: { ...me, 'content-type': 'application/octet-stream' }, body: new Uint8Array(3 << 20) }); assert.deepEqual(await r.json(), { etag: String(3 << 20) }); assert.equal(r.headers.get('x-inflite-after'), null); assert.ok(await until(async () => JSON.stringify(await told()).includes('"part"')));
 });
-test('an export streams from four services into one file', async () => {
-  const x = await (await go('/v2/me/export', { headers: me })).json() as Record<string, { n: number[] }> & { mail: { n: number[] }[] }; for (const k of ['account', 'items', 'connections']) assert.equal(x[k]!.n.length, 150001, k); assert.equal(x.mail.length, 1); assert.equal(x.mail[0]!.n.length, 150001);
+test('an export streams from five services into one file', async () => {
+  const x = await (await go('/v2/me/export', { headers: me })).json() as Record<string, { n: number[] }> & { mail: { n: number[] }[]; chats: { n: number[] }[] }; for (const k of ['account', 'items', 'connections']) assert.equal(x[k]!.n.length, 150001, k); for (const k of ['mail', 'chats'] as const) { assert.equal(x[k].length, 1); assert.equal(x[k][0]!.n.length, 150001); }
 });
 test('the stream opens as a WebSocket, for this site alone', async () => {
   const r = await go('/v2/live', { headers: { ...me, upgrade: 'websocket' } }); assert.equal(r.status, 101); const ws = r.webSocket!; ws.accept(); const got = new Promise((y) => ws.addEventListener('message', (e) => y(e.data))); ws.send('hello'); assert.equal(await got, 'acc_maya hello'); ws.close();
@@ -70,8 +71,11 @@ test('an outside app gets in and uses a tool', async () => {
 test('every ten minutes, what identity has to say by now goes to their devices, and nobody’s removed', async () => {
   await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('"title":"In an hour"'))); assert.ok(!JSON.stringify(await told()).includes('acc_gone'));
 });
+test('and core hears then of any block it wasn’t there to hear of', async () => {
+  await (await mf.getWorker('web')).scheduled({ cron: '*/10 * * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('["chat.ties.told","acc_inflite",{"told":[{"account":"acc_maya","other":"acc_tom","at":7}]}]'))); assert.ok(JSON.stringify(await told()).includes('["people.parted","acc_maya",{"account":"acc_maya","other":"acc_tom","blocked":true,"at":7}]'));
+});
 test('once a day, whoever has gone is removed everywhere', async () => {
-  await (await mf.getWorker('web')).scheduled({ cron: '0 3 * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('["identity.remove","acc_gone"]'))); assert.ok(JSON.stringify(await told()).includes('["mail.remove","acc_gone"]'));
+  await (await mf.getWorker('web')).scheduled({ cron: '0 3 * * *' }); assert.ok(await until(async () => JSON.stringify(await told()).includes('["identity.remove","acc_gone"]'))); assert.ok(JSON.stringify(await told()).includes('["mail.remove","acc_gone"]')); assert.ok(JSON.stringify(await told()).includes('["chat.remove","acc_gone"]'));
 });
 test('the mail frame shows a message, runs nothing in it, fetches nothing, and reaches nothing', async () => {
   const at = (await mf.ready).origin, b = await launch(); try {

@@ -66,6 +66,7 @@ async function round(env: Env, by: string, from: Point, length: number, end: num
   if (best.off > .25) throw new Refused('cannot', 'There isn’t a good loop of that length from there. Try another length, or another place to start.', { field: 'loop' }); return best.way;
 }
 export const handlers: Handlers<'routes', Env> = {
+  'routes.health': notYet,
   'routes.find': notYet,
   async 'routes.plan'({ env, body: b }): Promise<Plan> {
     for (const [i, p] of b.points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });

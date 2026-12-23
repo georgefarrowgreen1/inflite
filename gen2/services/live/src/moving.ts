@@ -9,6 +9,7 @@
 import { MoveId, Refused, SignedOut, TryLater, type Actor, type Api, type AnswerOf, type Connector, type Touched } from '@inflite/contract';
 import { iso, notYet, type Handlers } from '@inflite/server';
 import type { Row } from './connections.ts';
+import { chat } from './moves/chat.ts';
 import { astra } from './moves/astra.ts';
 import { diary } from './moves/diary.ts';
 import { files } from './moves/files.ts';
@@ -51,12 +52,12 @@ export interface Hands {
 export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note'>> & { was?: Record<string, unknown>; needs?: Needs | null; again: number | null; /** the area's other parts, for one whose steps are all of it at once */ also?: Record<string, Omit<Went, 'again' | 'also'>> };
 /** One area's own steps. Each may be stopped anywhere, and may be done twice. A part that has moved goes on being asked until its step is `done`. */
 export interface Mover {
-  /** in the order they move */ parts: readonly { id: string; name: string }[]; /** its first part's steps are the whole area's */ whole?: true; /** as "Your … needs a look" has it: "diary" */ name?: string;
+  /** in the order they move */ parts: readonly { id: string; name: string }[]; /** its first part's steps are the whole area's */ whole?: true; /** as "Your … needs a look" has it: "diary" */ name?: string; /** looked at again each time they open InFlite, what's finished too (./moves/chat.ts) */ fresh?: true;
   go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>;
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
   /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs }>>;
 }
-export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, fitness, astra };
+export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, chat, fitness, astra };
 /** An area this version knows how to move. (One whose steps aren't built yet, or whose connectors can't do it, is as good as one it has never heard of.) */
 export const moverOf = (d: Pick<Deps, 'older'>, area: string): Mover | undefined => { const m = Object.hasOwn(movers, area) ? movers[area as MoveId] : undefined; return m && m.go !== notYet && (m !== diary || d.older) ? m : undefined; };
 
@@ -64,7 +65,8 @@ export const moverOf = (d: Pick<Deps, 'older'>, area: string): Mover | undefined
 export function allows(env: Pick<Env, 'MOVES'>, area: MoveId): 'owner' | 'ask' | 'all' | null {
   for (const one of (env.MOVES ?? '').split(',')) { const [a, who] = one.trim().split(':'); if (a === area) return who === 'owner' || who === 'ask' || who === 'all' ? who : null; } return null;
 }
-export const mayMove = (env: Pick<Env, 'MOVES'>, area: MoveId, actor: Pick<Actor, 'role'>) => { const who = allows(env, area); return who !== null && actor.role !== 'guest' && (who !== 'owner' || actor.role === 'owner'); };
+/** (a guest has chats and nothing else to move) */
+export const mayMove = (env: Pick<Env, 'MOVES'>, area: MoveId, actor: Pick<Actor, 'role'>) => { const who = allows(env, area); return who !== null && (who !== 'owner' || actor.role === 'owner') && (area === 'chat' || actor.role !== 'guest'); };
 
 /* ---- the rows ---- */
 const LOOK = 20e3, STEPS = 500, DAY = 864e5, SCREEN = '/settings/moved';
@@ -78,7 +80,7 @@ export const lay = (env: Env, r: Pick<MoveRow, 'account' | 'area' | 'part'>, was
 /** Writes down how a part is getting on, if it's still at what it was at: someone may have asked for something else meanwhile. */
 export async function put(env: Env, now: number, r: MoveRow, w: Partial<Went>): Promise<boolean> {
   const next = { ...r, ...Object.fromEntries((['state', 'step', 'there', 'here', 'late', 'held', 'left', 'note'] as const).flatMap((k) => w[k] === undefined ? [] : [[k, w[k]]])) } as MoveRow, had = wasOf(r), needs = w.needs === undefined ? had.needs : w.needs ?? undefined;
-  const asks = next.state === 'stuck' || needs === 'answer', done = next.state === 'moved' ? next.done ?? now : next.state === 'back' ? null : next.done;
+  const asks = next.state === 'stuck' || needs === 'answer', done = next.state === 'moved' ? next.done ?? now : next.state === 'back' || next.state === 'waiting' ? null : next.done;
   const said = { ...w.needs === undefined ? {} : { needs: w.needs }, ...asks ? had.since ? {} : { since: now } : { since: null, told: null } };
   const [, wrote] = await env.DB.batch([lay(env, r, w.was ?? {}), env.DB.prepare('UPDATE moves SET state = ?4, step = ?5, there = ?6, here = ?7, late = ?8, held = ?9, left = ?10, note = ?11, done = ?12, was = json_patch(was, ?13) WHERE account = ?1 AND area = ?2 AND part = ?3 AND state = ?14 AND step = ?15')
     .bind(r.account, r.area, r.part, next.state, next.step, next.there, next.here, next.late, next.held, next.left, next.note === null ? null : clipped(next.note), done, JSON.stringify(said), r.state, r.step)]);
@@ -110,7 +112,7 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
   const has = (s: Move['state']) => parts.some((p) => p.state === s), state = (['returning', 'moving', 'stuck', 'waiting', 'moved'] as const).find(has) ?? 'offered', ends = rows.flatMap((r) => r.state === 'moved' && r.done !== null ? [r.done] : []);
   return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
 }
-async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account)); }
+export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account)); }
 /** Areas in the order they're shown: those they may move, and those they have. */
 async function listed(env: Env, d: Deps, actor: Actor): Promise<Move[]> {
   const all = await rowsIn(env, actor.account), out: Move[] = [];
@@ -119,7 +121,7 @@ async function listed(env: Env, d: Deps, actor: Actor): Promise<Move[]> {
 }
 
 /* ---- in the account's object ---- */
-export interface Asked { quiet?: true; without?: boolean; step?: 'copy' | 'switch' | 'again' | 'spare' }
+export interface Asked { quiet?: true; without?: boolean; step?: 'copy' | 'switch' | 'again' | 'spare'; anyway?: true }
 const nextKey = (r: Pick<MoveRow, 'area' | 'part'>) => `next:${r.area}:${r.part}`, failKey = (r: Pick<MoveRow, 'area' | 'part'>) => `fails:${r.area}:${r.part}`;
 /** Something has been asked for, or has changed: every part of an area is looked at again now. */
 export function stir(h: Hands, area: string, parts: readonly { id: string }[]) { for (const p of parts) { h.remember(nextKey({ area, part: p.id }), null); h.remember(failKey({ area, part: p.id }), null); } h.ring(`move:${area}`, h.d.now()); }
@@ -127,6 +129,11 @@ export function stir(h: Hands, area: string, parts: readonly { id: string }[]) {
 /** Has parts that have moved, and got to one of `from`, go on from `step` again. (Not one that was disconnected: there's nothing of it.) */
 export async function afresh(h: Hands, area: string, parts: readonly string[], step: string, from: readonly string[]) {
   const { results } = await h.env.DB.prepare("UPDATE moves SET step = ?4 WHERE account = ?1 AND area = ?2 AND state = 'moved' AND json_extract(was, '$.closed') IS NULL AND part IN (SELECT value FROM json_each(?3)) AND step IN (SELECT value FROM json_each(?5)) RETURNING area, part").bind(h.account, area, JSON.stringify(parts), step, JSON.stringify(from)).all<Pick<MoveRow, 'area' | 'part'>>(); for (const x of results) h.remember(nextKey(x), null);
+}
+
+/** Looks again now at an area someone else has changed, or that's worth it whenever they're here: what had finished too. `stuck`: and what had stopped, since what it stopped at may be over. */
+export async function anew(h: Hands, area: string, stuck = false): Promise<void> {
+  const m = moverOf(h.d, area); if (!m) return; if (stuck) for (const r of await rowsIn(h.env, h.account, area)) if (r.state === 'stuck') await h.put(r, { state: 'waiting' }); await afresh(h, area, m.parts.map((p) => p.id), 'keep', ['done']); stir(h, area, m.parts);
 }
 
 async function begin(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run'>) {
@@ -176,7 +183,7 @@ export async function visit(h: Hands, actor: Actor): Promise<void> {
   for (const area of MoveId.options) {
     const m = moverOf(h.d, area), rows = all.filter((r) => r.area === area); if (!m) continue;
     const ran = rows.filter((r) => wasOf(r).run); for (const r of ran) await h.env.DB.batch([lay(h.env, r, { run: null }), h.env.DB.prepare("UPDATE moves SET step = 'after' WHERE account = ?1 AND area = ?2 AND part = ?3 AND state = 'moved'").bind(h.account, area, r.part)]);
-    if (ran.length || actor.gen1 && rows.some(signedOut)) stir(h, area, m.parts); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
+    if (ran.length || actor.gen1 && rows.some(signedOut)) stir(h, area, m.parts); else if (m.fresh && rows.some((r) => wanting(r) || r.state === 'moved')) await anew(h, area); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
     // (or what of it was only stopped when it might no longer move)
     const back = rows.filter((r) => r.state === 'back'); if (actor.gen1 && allows(h.env, area) === 'all' && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => wasOf(r).off))) await begin(h, area, m, { asked: {} });
   }

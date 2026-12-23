@@ -24,7 +24,7 @@ async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolea
 }
 
 /* ---- invitations ---- */
-interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; expires: number; used: number | null }
+interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; friend: number; expires: number; used: number | null }
 const NO_INVITE = 'That invitation has been used, taken back or run out. Ask for a new one.', OPEN = 'used IS NULL AND expires > ?2';
 async function openInvite(c: Any, code: string) {
   const i = await c.env.DB.prepare(`SELECT i.*, a.name AS from_name, a.gone AS from_gone FROM invites i LEFT JOIN accounts a ON a.id = i.by WHERE i.hash = ?1 AND i.${OPEN}`).bind(await hashText(code), c.now.getTime()).first<InviteRow & { from_name: string | null; from_gone: number | null }>();
@@ -39,9 +39,9 @@ export const invites = {
   async 'invite.make'(c: C<'invite.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('inv'), code = secret(24), expires = now + 14 * DAY;
     if (b.space === 'me') throw new Refused('bad_request', 'Your own space is only yours. Choose one you share.', { field: 'space' });
-    const r = await db.prepare(`INSERT INTO invites (id, hash, by, name, email, role, space, space_name, space_kind, space_role, created, expires)
-      SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12 WHERE (SELECT COUNT(*) FROM invites WHERE by = ?4 AND ${OPEN}) < 20`)
-      .bind(id, now, await hashText(code), c.actor.account, b.name ? plain(b.name) || null : null, b.email ?? null, b.role, b.space ?? null, b.space && b.spaceName ? plain(b.spaceName) : null, b.space ? b.spaceKind ?? null : null, b.space ? b.spaceRole : null, expires).run();
+    const r = await db.prepare(`INSERT INTO invites (id, hash, by, name, email, role, space, space_name, space_kind, space_role, created, expires, friend)
+      SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?2, ?12, ?13 WHERE (SELECT COUNT(*) FROM invites WHERE by = ?4 AND ${OPEN}) < 20`)
+      .bind(id, now, await hashText(code), c.actor.account, b.name ? plain(b.name) || null : null, b.email ?? null, b.role, b.space ?? null, b.space && b.spaceName ? plain(b.spaceName) : null, b.space ? b.spaceKind ?? null : null, b.space ? b.spaceRole : null, expires, Number(!!b.friend)).run();
     if (!r.meta.changes) throw new Refused('cannot', 'You have 20 invitations waiting. Take one back first.');
     c.touch(c.actor.account, 'account'); return { id, code, url: `${homeOf(c.env, c.origin)}/join#${code}`, expires: iso(expires) };
   },
@@ -91,7 +91,7 @@ export const join = {
     // (Chat between the generations needs an account there too. If it can't be made now it's made later, and joining doesn't wait on it)
     if (gen1) await checkGen1(c.env, a, { now: true, proved: true });
     if (i.by) { c.tell({ account: i.by, title: `${d.name} joined InFlite`, body: 'They used your invitation.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
-    return { me: await meOf(c.env, await accountOf(db, a), true), ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}) };
+    return { me: await meOf(c.env, await accountOf(db, a), true), ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}), ...(i.friend && i.by ? { pal: i.by } : {}) };
   },
 };
 export function zoned(z: string) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: z }).resolvedOptions().timeZone; } catch { throw new Refused('bad_request', 'That time zone isn’t one InFlite knows.', { field: 'zone' }); } }

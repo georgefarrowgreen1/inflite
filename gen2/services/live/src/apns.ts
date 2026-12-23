@@ -7,9 +7,7 @@ import { after, reach } from './safe.ts';
 import { broke, type Deps, type Env, type Note } from './types.ts';
 
 const enc = new TextEncoder(), HOSTS = ['api.push.apple.com', 'api.sandbox.push.apple.com'];
-/** At one of Apple's two hosts for apps, whether or not it's an address we'd send to. (Safari's own push is elsewhere.) */
-export const atApple = (endpoint: string) => { try { return HOSTS.includes(new URL(endpoint).hostname); } catch { return false; } };
-/** One iPhone's address there, exactly as the app makes it. */
+/** One iPhone's address there, exactly as the app makes it. (Safari's own push is elsewhere.) */
 export const isApple = (endpoint: string) => HOSTS.some((h) => endpoint.startsWith(`https://${h}/3/device/`) && /^[0-9a-f]{64,200}$/i.test(endpoint.slice(h.length + 18)));
 /** The team and the app, from APPLE_APP: TEAMID.bundle.id */
 const appOf = (env: Env) => { const m = /^([A-Za-z0-9]+)\.([A-Za-z0-9.-]+)$/.exec(env.APPLE_APP ?? ''); return m && { team: m[1]!, topic: m[2]! }; };

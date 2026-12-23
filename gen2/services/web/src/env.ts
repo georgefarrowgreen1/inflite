@@ -5,7 +5,9 @@ import type { OAuth } from './apps.ts';
 export interface Limiter { limit(o: { key: string }): Promise<{ success: boolean }> }
 export interface Files { fetch(r: Request): Promise<Response> }
 export interface Env extends Gen1Env {
-  IDENTITY: ServiceBinding; CORE: ServiceBinding; MAIL: ServiceBinding; LIVE: ServiceBinding; ROUTES: ServiceBinding;
+  IDENTITY: ServiceBinding; CORE: ServiceBinding; MAIL: ServiceBinding; LIVE: ServiceBinding; ROUTES: ServiceBinding; CHAT: ServiceBinding;
+  /** the status page's own Worker, by its `Inside`: only to be given the owner's public keys. None until it's been sent, which is by itself */
+  STATUS?: ServiceBinding;
   /** the built app, asked for only through here: `run_worker_first` */
   ASSETS: Files;
   /** outside apps' sign-ins (the OAuth library's own store) */
@@ -26,6 +28,8 @@ export interface Env extends Gen1Env {
 export interface Input { params: unknown; query: unknown; body: unknown }
 /** A route the front door does some or all of itself: the services' part is asked for with `send`. */
 export type Special = Partial<{ [N in RouteName]: (w: World, actor: Actor, input: { params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N> }) => Promise<unknown> }>;
+/** The same for a route that's answered in bytes. `go` asks its own service, as whoever it's given, with what the browser said of the copy it has. */
+export type SpecialBytes = Partial<{ [N in RouteName]: (w: World, actor: Actor, input: { params: ParamsOf<N>; query: QueryOf<N> }, go: (as: Actor) => Promise<Response>) => Promise<Response> }>;
 /** One request: who sent it from where, and what to put on its answer. */
 export interface World {
   env: Env; own: string; request: string; ip: string; agent: string; place?: string; key?: string;

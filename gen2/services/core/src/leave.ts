@@ -43,6 +43,8 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
+      // (whom they've blocked, and never who's blocked them)
+      friends: await all('SELECT other, friends, blocked, at FROM ties WHERE account = ?1 ORDER BY other'),
       ...await more(all),
     };
   },
@@ -58,6 +60,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const [, photo] = await together(db, [
       db.prepare("INSERT INTO stored (key, account, size, mime, made, gone) SELECT key, '', 0, '', ?2, ?2 FROM photos WHERE account = ?1 AND key IS NOT NULL ON CONFLICT (key) DO UPDATE SET gone = excluded.gone").bind(me, +c.now), db.prepare('DELETE FROM photos WHERE account = ?1 RETURNING key').bind(me),
       ...rides.also, ...roads.also, db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
+      db.prepare('DELETE FROM ties WHERE account = ?1 OR other = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
       db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),

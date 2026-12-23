@@ -71,10 +71,10 @@ jobs:
         working-directory: gen2
       - run: npm run docs -- --check
         working-directory: gen2
-      - name: Build all six, for staging and for live, without sending them
+      - name: Build every one, for staging and for live, without sending them
         working-directory: gen2
         run: |
-          for service in routes identity core mail live web; do
+          for service in routes identity core mail chat live web status; do
             for site in "" next; do
               echo "::group::$service ${site:-live}"
               (cd "services/$service" && npx wrangler deploy --dry-run --env "$site")
@@ -111,7 +111,7 @@ jobs:
       - *accounts
       - *node
       - *packages
-      - name: All six Workers and a real browser
+      - name: Every Worker and a real browser
         working-directory: gen2
         run: node --test --test-concurrency=1 --test-shard=${{ matrix.part }}/5 "tests/e2e/*.test.ts"
 

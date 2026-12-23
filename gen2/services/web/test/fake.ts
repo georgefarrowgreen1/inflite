@@ -1,4 +1,4 @@
-// For tests: the five services, the built app, the first generation and a key-value store, all pretend and all remembering
+// For tests: the services, the built app, the first generation and a key-value store, all pretend and all remembering
 // what they were asked. Input and answers for any route are made from the contract itself.
 import { registerHooks } from 'node:module';
 import { routes, type Actor, type Call, type Reply, type RouteName, type RouteSpec, type ServiceBinding } from '@inflite/contract';
@@ -14,11 +14,14 @@ export const OWN = 'https://2.inflite.ai';
 export const specOf = (n: RouteName) => routes[n] as unknown as RouteSpec;
 export const names = Object.keys(routes) as RouteName[];
 
-type Js = { type?: string; enum?: unknown[]; const?: unknown; anyOf?: Js[]; oneOf?: Js[]; allOf?: Js[]; properties?: Record<string, Js>; required?: string[]; items?: Js; prefixItems?: Js[]; minItems?: number; pattern?: string; format?: string; minLength?: number; maxLength?: number; minimum?: number; exclusiveMinimum?: number; default?: unknown };
+type Js = { type?: string; enum?: unknown[]; const?: unknown; anyOf?: Js[]; oneOf?: Js[]; allOf?: Js[]; properties?: Record<string, Js>; propertyNames?: Js; additionalProperties?: Js | boolean; required?: string[]; items?: Js; prefixItems?: Js[]; minItems?: number; pattern?: string; format?: string; minLength?: number; maxLength?: number; minimum?: number; exclusiveMinimum?: number; default?: unknown };
 const WORDS = ['me', 'itm_abc1', '2026-12-21', '2026-12-21T10:00:00Z', 'ada@me.example', 'https://hooks.example/x', 'ada', '12', '123456', 'GBP', 'abcdefghij', 'AAAA', 'A'.repeat(43), '08:30', '2026-12', ''];
+WORDS.push('cht_abc1', 'msg_abc1', 'mrk_abc1', 'cfl_abc1', 'ask_abc1', 'rpt_abc1', 'keys', 'A'.repeat(87)); // Chat's
 function sampleOf(s: Js): unknown {
   if (s.default !== undefined) return s.default; if (s.const !== undefined) return s.const; if (s.enum) return s.enum[0];
   const any = s.anyOf ?? s.oneOf; if (any) return sampleOf(any[0]!); if (s.allOf) return sampleOf(s.allOf[0]!);
+  // (something kept by whose it is, Chat's wraps: one of them)
+  if (s.type === 'object' && s.propertyNames && !s.properties && typeof s.additionalProperties === 'object' && s.additionalProperties.type === 'string') return { [String(sampleOf(s.propertyNames))]: sampleOf(s.additionalProperties) };
   if (s.type === 'object') return Object.fromEntries((s.required ?? []).map((k) => [k, sampleOf(s.properties![k]!)]));
   if (s.type === 'array') return s.prefixItems ? s.prefixItems.map(sampleOf) : Array.from({ length: s.minItems ?? 0 }, () => sampleOf(s.items!));
   if (s.type === 'integer' || s.type === 'number') return Math.max(s.minimum ?? 1, 1); if (s.type === 'boolean') return true; if (s.type === 'null') return null;
@@ -64,7 +67,7 @@ export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: str
     async fetch(r) { const c = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-call')!)) as Call, a = await replyTo(service, c, r); if (!a.ok) return Response.json({ error: { ...a.error, request: c.request } }, { status: 500 }); return a.body instanceof Response ? a.body : Response.json(a.body); },
   });
   const files: Record<string, [string, string]> = { '/index.html': [INDEX, 'text/html; charset=utf-8'], '/app-ABCDEFGH.js': ['1', 'text/javascript'], '/sw.js': ['2', 'text/javascript'], '/hive/local/engine.js': ['3', 'text/javascript'], '/chats/roof/core.js': ['5', 'text/javascript'], '/hive/local/download.js': ['4', 'text/javascript'] };
-  const env = { IDENTITY: bind('identity'), CORE: bind('core'), MAIL: bind('mail'), LIVE: bind('live'), ROUTES: bind('routes'), OAUTH_KV: kv(), ORIGIN: own, STRICT: '1', HUB_KEY: 'hub-key',
+  const env = { IDENTITY: bind('identity'), CORE: bind('core'), MAIL: bind('mail'), LIVE: bind('live'), ROUTES: bind('routes'), CHAT: bind('chat'), OAUTH_KV: kv(), ORIGIN: own, STRICT: '1', HUB_KEY: 'hub-key',
     ASSETS: { async fetch(r: Request) { const f = files[new URL(r.url).pathname]; return f ? new Response(f[0], { headers: { 'content-type': f[1] } }) : new Response('no', { status: 404 }); } },
     GEN1: { async fetch(r: Request | string, init?: RequestInit) { const q = new Request(r, init); gen1.push(q); const p = new URL(q.url).pathname; return /\.\w+$/.test(p) ? new Response('export {}', { headers: { 'content-type': 'text/javascript; charset=utf-8', 'set-cookie': 'x=1', etag: '"e"' } }) : Response.json({ from: 'gen1' }, { headers: { 'set-cookie': '__Secure-account=renewed; Domain=inflite.ai', 'access-control-allow-origin': '*', 'clear-site-data': '"storage"', 'content-security-policy': 'default-src *' } }); } },
     ...o.env } as Env;

@@ -1,6 +1,6 @@
 # Staging
 
-A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own six Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer.
+A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer.
 
 ## Make it, once
 
@@ -12,15 +12,15 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    (cd .. && npm ci && npm ci --prefix email) && npm ci
    ```
 
-2. Two queues and four databases:
+2. Two queues and five databases:
 
    ```sh
    npx wrangler queues create inflite2-next-jobs
    npx wrangler queues create inflite2-next-jobs-dead
-   for d in identity core mail live; do npx wrangler d1 create inflite2-next-$d; done
+   for d in identity core mail chat live; do npx wrangler d1 create inflite2-next-$d; done
    ```
 
-   They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves.
+   They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves. Where staging was made before 2.2, only `chat` is new: make that one before 2.2 is sent.
 
 3. Three secrets, each different. This makes them and stores them, with an empty Worker to keep each in, and shows none.
 
@@ -57,6 +57,8 @@ Release each change here first. Staging is strict: an answer the contract doesn�
 - Lock yourself out, and come back with the recovery key, then by asking someone you trust.
 - Seal a note, and open it on the other device. Change something with no connection, and see it arrive.
 - Connect a calendar. Share a space with a second person. Ask for something that makes a plan, and undo it.
+- Invite someone as a friend, and chat with them as soon as they’ve joined. See each other’s photos. Block them, see the photo go, and lift it.
+- Look someone up by the name they go by in Chat, and open a link that asks to chat. Then read what `inflite2-next-chat` and `inflite2-next-web` wrote in their logs, and see that neither the name, the link’s code nor an address is there.
 - Turn notifications on, and get one. Send a message to an InFlite address, and from one.
 - Undo the release (below), see that it all still works, and release again.
 
@@ -72,4 +74,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the six Workers, `web` first, then the stand-in, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the Workers, `web` first, then the stand-in, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

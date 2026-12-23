@@ -28,5 +28,6 @@ test('the stream says what changed, and catches up after a gap', async (t) => {
   t.mock.method(Math, 'random', () => 0); const made: { onopen?: () => void; onmessage?: (e: { data: string }) => void; onclose?: () => void; close(): void; send(): void; readyState: number }[] = [], heard: unknown[] = []; let caught = 0, wanted = true;
   const l = live({ open: () => { const w = { close() {}, send() {}, readyState: 1 }; made.push(w); return w as never; }, heard: (n) => { heard.push(n); }, catchUp: () => { caught++; }, wanted: () => wanted });
   l.start(); l.start(); assert.equal(made.length, 1); made[0]!.onopen!(); assert.equal(caught, 1); made[0]!.onmessage!({ data: 'pong' }); made[0]!.onmessage!({ data: '{"t":"changed","kind":"items","space":"me"}' }); assert.equal(heard.length, 1);
+  const typing = { t: 'typing', chat: 'cht_1', who: 'acc_tom', on: true }; made[0]!.onmessage!({ data: JSON.stringify(typing) }); assert.deepEqual([heard[1], caught], [typing, 1], 'someone typing is handed on, and nothing’s looked for');
   made[0]!.onclose!(); await until(() => made.length === 2); made[1]!.onopen!(); assert.equal(caught, 2, 'anything may have been missed'); l.stop(); wanted = false; l.start(); await rest(); assert.equal(made.length, 2);
 });

@@ -163,6 +163,9 @@
            "edit",
            "view"
           ]
+         },
+         "friend": {
+          "type": "boolean"
          }
         }
        }
@@ -37948,14 +37951,13 @@
      {
       "session": []
      }
-    ],
-    "x-guests": false
+    ]
    }
   },
   "/v2/moves/{id}": {
    "post": {
     "operationId": "moves.start",
-    "summary": "Move it here",
+    "summary": "Move it here. For a guest, only their chats: a chat has two ends, so everyone’s move",
     "tags": [
      "moves"
     ],
@@ -38006,6 +38008,10 @@
            "again",
            "spare"
           ]
+         },
+         "anyway": {
+          "type": "boolean",
+          "const": true
          }
         }
        }
@@ -38167,8 +38173,7 @@
      }
     ],
     "description": "Needs a passkey confirmed in the last ten minutes.",
-    "x-limit": 10,
-    "x-guests": false
+    "x-limit": 10
    },
    "delete": {
     "operationId": "moves.back",
@@ -39177,6 +39182,3385 @@
      {
       "session": []
      }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/me": {
+   "put": {
+    "operationId": "chat.start",
+    "summary": "Begin: which InFlite chats live in now, and what you’ve chosen",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "home": {
+           "type": "string",
+           "enum": [
+            "gen1",
+            "here"
+           ]
+          },
+          "me": {
+           "$ref": "#/components/schemas/ChatMe"
+          }
+         },
+         "required": [
+          "home",
+          "me"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "patch": {
+    "operationId": "chat.set",
+    "summary": "Change the name you go by, or what others see of you",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "handle": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{3,20}$"
+         },
+         "receipts": {
+          "type": "boolean"
+         },
+         "about": {
+          "type": "boolean"
+         },
+         "typing": {
+          "type": "boolean"
+         },
+         "notices": {
+          "type": "object",
+          "properties": {
+           "marks": {
+            "type": "boolean"
+           },
+           "asks": {
+            "type": "boolean"
+           },
+           "names": {
+            "type": "boolean"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChatMe"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/sync": {
+   "get": {
+    "operationId": "chat.sync",
+    "summary": "What’s changed since. With no `since`, every chat and the newest of what was said",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "since",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "home": {
+           "type": "string",
+           "enum": [
+            "gen1",
+            "here"
+           ]
+          },
+          "seq": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "more": {
+           "type": "boolean"
+          },
+          "again": {
+           "type": "boolean",
+           "const": true
+          },
+          "me": {
+           "$ref": "#/components/schemas/ChatMe"
+          },
+          "chats": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ChatRow"
+           }
+          },
+          "people": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ChatPerson"
+           }
+          },
+          "said": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Said"
+           }
+          },
+          "marks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MarkRow"
+           }
+          },
+          "asks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/ChatAsk"
+           }
+          },
+          "later": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/LaterRow"
+           }
+          },
+          "kept": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string",
+              "pattern": "^(keys|(list|draft):cht_[A-Za-z0-9_-]{1,80})$"
+             },
+             "box": {
+              "type": "string"
+             },
+             "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "name",
+             "box",
+             "version"
+            ]
+           }
+          },
+          "out": {
+           "type": "object",
+           "properties": {
+            "chats": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+             }
+            },
+            "said": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+             }
+            },
+            "asks": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "pattern": "^ask_[A-Za-z0-9_-]{1,80}$"
+             }
+            },
+            "later": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+             }
+            }
+           },
+           "required": [
+            "chats",
+            "said",
+            "asks",
+            "later"
+           ]
+          }
+         },
+         "required": [
+          "home",
+          "seq",
+          "more",
+          "chats",
+          "people",
+          "said",
+          "marks",
+          "asks",
+          "later",
+          "kept",
+          "out"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/{id}/said": {
+   "get": {
+    "operationId": "chat.older",
+    "summary": "What was said before, or since",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date-time",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "said": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Said"
+           }
+          },
+          "marks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MarkRow"
+           }
+          },
+          "more": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "said",
+          "marks",
+          "more"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/{id}/said/{msg}": {
+   "put": {
+    "operationId": "chat.say",
+    "summary": "Say something. The device makes its id, so it may be sent again",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{87}$"
+         },
+         "list": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "wraps": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "additionalProperties": {
+           "type": "string",
+           "maxLength": 120,
+           "pattern": "^[A-Za-z0-9_-]+$"
+          }
+         },
+         "body": {
+          "type": "string",
+          "maxLength": 64000,
+          "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "files": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "named": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "answers": {
+          "type": "string",
+          "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+         }
+        },
+        "required": [
+         "key",
+         "wraps",
+         "body"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "said": {
+           "$ref": "#/components/schemas/Said"
+          }
+         },
+         "required": [
+          "said"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   },
+   "patch": {
+    "operationId": "chat.edit",
+    "summary": "Change what you said, for a day",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{87}$"
+         },
+         "list": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "wraps": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "additionalProperties": {
+           "type": "string",
+           "maxLength": 120,
+           "pattern": "^[A-Za-z0-9_-]+$"
+          }
+         },
+         "body": {
+          "type": "string",
+          "maxLength": 64000,
+          "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "settle": {
+          "type": "boolean",
+          "const": true
+         }
+        },
+        "required": [
+         "n",
+         "key",
+         "wraps",
+         "body"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "said": {
+           "$ref": "#/components/schemas/Said"
+          }
+         },
+         "required": [
+          "said"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   },
+   "delete": {
+    "operationId": "chat.back",
+    "summary": "Take back what you said, for a day",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/{id}/said/{msg}/hide": {
+   "post": {
+    "operationId": "chat.hide",
+    "summary": "Delete it for yourself only",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/{id}/said/{msg}/mark": {
+   "put": {
+    "operationId": "chat.mark",
+    "summary": "Put a mark on something, or an answer to it, or take yours off",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "none": {
+            "type": "boolean",
+            "const": true
+           }
+          },
+          "required": [
+           "none"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "id": {
+            "type": "string",
+            "pattern": "^mrk_[A-Za-z0-9_-]{1,80}$"
+           },
+           "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{87}$"
+           },
+           "list": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+           },
+           "wraps": {
+            "type": "object",
+            "propertyNames": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "additionalProperties": {
+             "type": "string",
+             "maxLength": 120,
+             "pattern": "^[A-Za-z0-9_-]+$"
+            }
+           },
+           "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "^[A-Za-z0-9_-]+$"
+           },
+           "answer": {
+            "type": "boolean",
+            "const": true
+           }
+          },
+          "required": [
+           "id",
+           "key",
+           "wraps",
+           "body"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/chats/{id}/read": {
+   "put": {
+    "operationId": "chat.read",
+    "summary": "You’ve read up to here, or it’s reached you",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "upto": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "got": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/chats/{id}/here": {
+   "post": {
+    "operationId": "chat.here",
+    "summary": "You’re looking at it, or typing",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "open": {
+          "type": "boolean"
+         },
+         "typing": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "open"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/chats/{id}/mine": {
+   "patch": {
+    "operationId": "chat.mine",
+    "summary": "Pin it, quieten it, or mark it unread",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "pinned": {
+          "type": "boolean"
+         },
+         "quiet": {
+          "anyOf": [
+           {
+            "anyOf": [
+             {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             {
+              "type": "string",
+              "const": "always"
+             }
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "only": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "named",
+             "none"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "again": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/chats/{id}/fade": {
+   "put": {
+    "operationId": "chat.fade",
+    "summary": "Whether what’s said from now on fades",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "days": {
+          "anyOf": [
+           {
+            "type": "number",
+            "enum": [
+             1,
+             7,
+             30
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "required": [
+         "days"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         },
+         "required": [
+          "chat"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/{id}/files/{file}": {
+   "put": {
+    "operationId": "chat.file.put",
+    "summary": "Send a file up, sealed, to go with what you say next",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "once",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "const": "1"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+          },
+          "size": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "id",
+          "size"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   },
+   "get": {
+    "operationId": "chat.file.get",
+    "summary": "A file, sealed",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/{id}/files/{file}/open": {
+   "post": {
+    "operationId": "chat.file.once",
+    "summary": "One to be seen once: this is the once",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/{id}/later/{msg}": {
+   "put": {
+    "operationId": "chat.later.put",
+    "summary": "Say something later",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "due": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{87}$"
+         },
+         "list": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "wraps": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "additionalProperties": {
+           "type": "string",
+           "maxLength": 120,
+           "pattern": "^[A-Za-z0-9_-]+$"
+          }
+         },
+         "body": {
+          "type": "string",
+          "maxLength": 64000,
+          "pattern": "^[A-Za-z0-9_-]+$"
+         },
+         "files": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "named": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "due",
+         "key",
+         "wraps",
+         "body"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "later": {
+           "$ref": "#/components/schemas/LaterRow"
+          }
+         },
+         "required": [
+          "later"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   },
+   "delete": {
+    "operationId": "chat.later.drop",
+    "summary": "Don’t say it after all",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "msg",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/room": {
+   "get": {
+    "operationId": "chat.room",
+    "summary": "How much of your room your chats fill, in bytes",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "words": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "files": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "most": {
+           "type": "object",
+           "properties": {
+            "words": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "files": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "words",
+            "files"
+           ]
+          }
+         },
+         "required": [
+          "words",
+          "files",
+          "most"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/find": {
+   "post": {
+    "operationId": "chat.find",
+    "summary": "Someone by the exact name they go by",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         }
+        },
+        "required": [
+         "handle"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "account": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "name": {
+             "type": "string"
+            },
+            "handle": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "account",
+            "name",
+            "handle"
+           ]
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/chats/asks": {
+   "post": {
+    "operationId": "chat.ask",
+    "summary": "Ask someone to chat, or answer the link they sent you",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "account": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         },
+         "code": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 80
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "state": {
+           "type": "string",
+           "enum": [
+            "asked",
+            "friends"
+           ]
+          },
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         },
+         "required": [
+          "state"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/chats/asks/{id}": {
+   "post": {
+    "operationId": "chat.answer",
+    "summary": "Say yes or no to someone who asked",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^ask_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "yes": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "yes"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "chat.unask",
+    "summary": "Take back asking",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^ask_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/link": {
+   "post": {
+    "operationId": "chat.link",
+    "summary": "A link for one person to chat with you",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          },
+          "until": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+         },
+         "required": [
+          "url",
+          "until"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/chats/link/read": {
+   "post": {
+    "operationId": "chat.link.read",
+    "summary": "Who a link is from",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 80
+         }
+        },
+        "required": [
+         "code"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "account": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "name": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "account",
+          "name"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats": {
+   "post": {
+    "operationId": "chat.group",
+    "summary": "Make a group",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "people": {
+          "minItems": 1,
+          "maxItems": 49,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          }
+         },
+         "join": {
+          "$ref": "#/components/schemas/ChatJoinSent"
+         }
+        },
+        "required": [
+         "id",
+         "name",
+         "people",
+         "join"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         },
+         "required": [
+          "chat"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/chats/{id}": {
+   "patch": {
+    "operationId": "chat.change",
+    "summary": "Name a group",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         },
+         "required": [
+          "chat"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   },
+   "delete": {
+    "operationId": "chat.end",
+    "summary": "Stop chatting with someone. You both keep what was said",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/{id}/people/{account}": {
+   "put": {
+    "operationId": "chat.add",
+    "summary": "Add someone you chat with to a group",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "account",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "join": {
+          "$ref": "#/components/schemas/ChatJoinSent"
+         }
+        },
+        "required": [
+         "join"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "chat": {
+           "$ref": "#/components/schemas/ChatRow"
+          }
+         },
+         "required": [
+          "chat"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/{id}/people/{account}/out": {
+   "post": {
+    "operationId": "chat.out",
+    "summary": "Leave a group, or take someone out of one you run",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "account",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "default": {},
+        "type": "object",
+        "properties": {
+         "join": {
+          "$ref": "#/components/schemas/ChatJoinSent"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/{id}/picture": {
+   "put": {
+    "operationId": "chat.picture",
+    "summary": "A group’s picture, a JPEG",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/octet-stream": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "picture": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "picture"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/chats/pictures/{id}/{hash}": {
+   "get": {
+    "operationId": "chat.picture.get",
+    "summary": "A group’s picture",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "name": "hash",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9_-]{8,64}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/blocks": {
+   "get": {
+    "operationId": "chat.blocks",
+    "summary": "Whom you’ve blocked",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "blocked": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "name": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "account",
+             "name"
+            ]
+           }
+          }
+         },
+         "required": [
+          "blocked"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/blocks/{account}": {
+   "put": {
+    "operationId": "chat.block",
+    "summary": "Block someone. They aren’t told",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "account",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   },
+   "delete": {
+    "operationId": "chat.unblock",
+    "summary": "Stop blocking someone",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "account",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/chats/reports": {
+   "post": {
+    "operationId": "chat.report",
+    "summary": "Tell whoever runs InFlite about someone. Only the messages you choose can be read",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "about": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "why": {
+          "type": "string",
+          "enum": [
+           "spam",
+           "threats",
+           "pretending",
+           "sexual",
+           "other"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "maxLength": 1000
+         },
+         "said": {
+          "default": [],
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "msg": {
+             "type": "string",
+             "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+            },
+            "k": {
+             "type": "string",
+             "maxLength": 64,
+             "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "at": {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "by": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "t": {
+             "type": "string",
+             "maxLength": 2000
+            }
+           },
+           "required": [
+            "msg",
+            "at",
+            "by",
+            "t"
+           ]
+          }
+         }
+        },
+        "required": [
+         "about",
+         "why"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 5
+   },
+   "get": {
+    "operationId": "chat.reports",
+    "summary": "What people have reported",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "reports": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "by": {
+              "type": "object",
+              "properties": {
+               "account": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "account",
+               "name"
+              ]
+             },
+             "about": {
+              "type": "object",
+              "properties": {
+               "account": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "account",
+               "name"
+              ]
+             },
+             "why": {
+              "type": "string",
+              "enum": [
+               "spam",
+               "threats",
+               "pretending",
+               "sexual",
+               "other"
+              ]
+             },
+             "note": {
+              "type": "string"
+             },
+             "said": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "msg": {
+                 "type": "string",
+                 "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+                },
+                "by": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "at": {
+                 "type": "string",
+                 "format": "date-time",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "t": {
+                 "type": "string"
+                },
+                "checked": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "msg",
+                "by",
+                "at",
+                "t",
+                "checked"
+               ]
+              }
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "done": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "id",
+             "by",
+             "about",
+             "why",
+             "said",
+             "at"
+            ]
+           }
+          }
+         },
+         "required": [
+          "reports"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/reports/{id}": {
+   "post": {
+    "operationId": "chat.report.done",
+    "summary": "Dealt with",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^rpt_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/chats/kept/{name}": {
+   "put": {
+    "operationId": "chat.keep",
+    "summary": "Keep something sealed to yourself: the keys you trust, a group’s list, a draft",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^(keys|(list|draft):cht_[A-Za-z0-9_-]{1,80})$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "box": {
+          "type": "string",
+          "maxLength": 174763,
+          "pattern": "^[A-Za-z0-9_-]*$"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "box",
+         "version"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "version"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 120
+   }
+  },
+  "/v2/chats/bring/held": {
+   "put": {
+    "operationId": "chat.held",
+    "summary": "What this device still had of the older Chat, sealed as it was. Up to a megabyte at a time",
+    "tags": [
+     "chats"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "said": {
+          "default": [],
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "was": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "from": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "to": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "group": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "key": {
+               "type": "string",
+               "maxLength": 2000
+              },
+              "type": {
+               "type": "string",
+               "maxLength": 40
+              },
+              "sentAt": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "id",
+              "from",
+              "type",
+              "sentAt"
+             ]
+            },
+            "body": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 100000
+            },
+            "box": {
+             "type": "string",
+             "maxLength": 2000
+            }
+           },
+           "required": [
+            "was",
+            "body"
+           ]
+          }
+         },
+         "marks": {
+          "default": [],
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "was": {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "from": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "to": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "group": {
+               "type": "string",
+               "maxLength": 80
+              },
+              "key": {
+               "type": "string",
+               "maxLength": 2000
+              },
+              "type": {
+               "type": "string",
+               "maxLength": 40
+              },
+              "sentAt": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              }
+             },
+             "required": [
+              "id",
+              "from",
+              "type",
+              "sentAt"
+             ]
+            },
+            "body": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 100000
+            },
+            "box": {
+             "type": "string",
+             "maxLength": 2000
+            },
+            "msg": {
+             "type": "string",
+             "maxLength": 80
+            }
+           },
+           "required": [
+            "was",
+            "body",
+            "msg"
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "kept": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "had": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "turned": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "why": {
+              "type": "string",
+              "enum": [
+               "between",
+               "big",
+               "future",
+               "other"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "why"
+            ]
+           }
+          }
+         },
+         "required": [
+          "kept",
+          "had",
+          "turned"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/health": {
+   "get": {
+    "operationId": "health",
+    "summary": "Whether each part of InFlite is working. No numbers, no reasons, and nothing of anyone’s",
+    "tags": [
+     "health"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "version": {
+           "type": "string"
+          },
+          "parts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "enum": [
+               "signin",
+               "day",
+               "mail",
+               "chat",
+               "live",
+               "routes",
+               "jobs"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "ok",
+               "slow",
+               "down"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "state"
+            ]
+           }
+          }
+         },
+         "required": [
+          "at",
+          "version",
+          "parts"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
     ],
     "x-limit": 30
    }
@@ -46049,6 +49433,686 @@
      "state",
      "read",
      "changed"
+    ]
+   },
+   "ChatMe": {
+    "type": "object",
+    "properties": {
+     "account": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+     },
+     "name": {
+      "type": "string"
+     },
+     "handle": {
+      "type": "string"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{87}$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "receipts": {
+      "type": "boolean"
+     },
+     "about": {
+      "type": "boolean"
+     },
+     "typing": {
+      "type": "boolean"
+     },
+     "notices": {
+      "type": "object",
+      "properties": {
+       "marks": {
+        "type": "boolean"
+       },
+       "asks": {
+        "type": "boolean"
+       },
+       "names": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "marks",
+       "asks",
+       "names"
+      ]
+     }
+    },
+    "required": [
+     "account",
+     "name",
+     "key",
+     "receipts",
+     "about",
+     "typing",
+     "notices"
+    ]
+   },
+   "ChatRow": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "pair",
+       "group"
+      ]
+     },
+     "name": {
+      "type": "string"
+     },
+     "picture": {
+      "type": "string"
+     },
+     "runs": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+     },
+     "list": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "people": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "account": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+        },
+        "joined": {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "read": {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "got": {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+       },
+       "required": [
+        "account",
+        "joined"
+       ]
+      }
+     },
+     "fade": {
+      "type": "number",
+      "enum": [
+       1,
+       7,
+       30
+      ]
+     },
+     "ended": {
+      "type": "boolean"
+     },
+     "left": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "was": {
+      "type": "string"
+     },
+     "mine": {
+      "type": "object",
+      "properties": {
+       "read": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       },
+       "unread": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "again": {
+        "type": "boolean"
+       },
+       "pinned": {
+        "type": "boolean"
+       },
+       "quiet": {
+        "anyOf": [
+         {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         {
+          "type": "string",
+          "const": "always"
+         }
+        ]
+       },
+       "only": {
+        "type": "string",
+        "enum": [
+         "named",
+         "none"
+        ]
+       }
+      },
+      "required": [
+       "read",
+       "unread",
+       "again",
+       "pinned"
+      ]
+     },
+     "last": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "list",
+     "people",
+     "ended",
+     "mine"
+    ]
+   },
+   "ChatPerson": {
+    "type": "object",
+    "properties": {
+     "account": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+     },
+     "name": {
+      "type": "string"
+     },
+     "handle": {
+      "type": "string"
+     },
+     "key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{87}$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "seen": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "came": {
+      "type": "boolean"
+     },
+     "gen1": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "account",
+     "name",
+     "key",
+     "came"
+    ]
+   },
+   "Said": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+     },
+     "chat": {
+      "type": "string",
+      "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+     },
+     "by": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "form": {
+      "type": "number",
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{87}$"
+     },
+     "n": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "body": {
+      "type": "string"
+     },
+     "wrap": {
+      "type": "string"
+     },
+     "edited": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "back": {
+      "type": "boolean",
+      "const": true
+     },
+     "fade": {
+      "type": "number",
+      "enum": [
+       1,
+       7,
+       30
+      ]
+     },
+     "readOn": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "named": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     "was": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "from": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "to": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "group": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "key": {
+        "type": "string",
+        "maxLength": 2000
+       },
+       "type": {
+        "type": "string",
+        "maxLength": 40
+       },
+       "sentAt": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "required": [
+       "id",
+       "from",
+       "type",
+       "sentAt"
+      ]
+     },
+     "note": {
+      "type": "object",
+      "properties": {
+       "is": {
+        "type": "string",
+        "enum": [
+         "joined",
+         "left",
+         "out",
+         "key",
+         "named",
+         "fades"
+        ]
+       },
+       "who": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+        }
+       },
+       "name": {
+        "type": "string"
+       },
+       "days": {
+        "anyOf": [
+         {
+          "type": "number",
+          "enum": [
+           1,
+           7,
+           30
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "n": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "required": [
+       "is"
+      ]
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+        },
+        "size": {
+         "type": "integer",
+         "minimum": -9007199254740991,
+         "maximum": 9007199254740991
+        },
+        "once": {
+         "type": "boolean"
+        },
+        "opened": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         }
+        },
+        "gone": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "size",
+        "once",
+        "opened",
+        "gone"
+       ]
+      }
+     }
+    },
+    "required": [
+     "id",
+     "chat",
+     "by",
+     "at",
+     "form",
+     "n",
+     "files"
+    ]
+   },
+   "MarkRow": {
+    "type": "object",
+    "properties": {
+     "msg": {
+      "type": "string",
+      "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+     },
+     "chat": {
+      "type": "string",
+      "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+     },
+     "by": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+     },
+     "id": {
+      "type": "string",
+      "pattern": "^mrk_[A-Za-z0-9_-]{1,80}$"
+     },
+     "form": {
+      "type": "number",
+      "enum": [
+       1,
+       2
+      ]
+     },
+     "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{87}$"
+     },
+     "body": {
+      "type": "string"
+     },
+     "wrap": {
+      "type": "string"
+     },
+     "was": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "from": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "to": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "group": {
+        "type": "string",
+        "maxLength": 80
+       },
+       "key": {
+        "type": "string",
+        "maxLength": 2000
+       },
+       "type": {
+        "type": "string",
+        "maxLength": 40
+       },
+       "sentAt": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       }
+      },
+      "required": [
+       "id",
+       "from",
+       "type",
+       "sentAt"
+      ]
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     }
+    },
+    "required": [
+     "msg",
+     "chat",
+     "by",
+     "id",
+     "form",
+     "body",
+     "at"
+    ]
+   },
+   "ChatAsk": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^ask_[A-Za-z0-9_-]{1,80}$"
+     },
+     "who": {
+      "$ref": "#/components/schemas/ChatPerson"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "dir": {
+      "type": "string",
+      "enum": [
+       "in",
+       "out"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "who",
+     "at",
+     "dir"
+    ]
+   },
+   "LaterRow": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+     },
+     "chat": {
+      "type": "string",
+      "pattern": "^cht_[A-Za-z0-9_-]{1,80}$"
+     },
+     "due": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{87}$"
+     },
+     "body": {
+      "type": "string"
+     },
+     "wrap": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^cfl_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     "stuck": {
+      "type": "string",
+      "enum": [
+       "keys",
+       "people",
+       "ended",
+       "back",
+       "missed"
+      ]
+     },
+     "version": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     }
+    },
+    "required": [
+     "id",
+     "chat",
+     "due",
+     "key",
+     "body",
+     "wrap",
+     "files",
+     "version"
+    ]
+   },
+   "ChatJoinSent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^msg_[A-Za-z0-9_-]{1,80}$"
+     },
+     "n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+     },
+     "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{87}$"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 64000,
+      "pattern": "^[A-Za-z0-9_-]+$"
+     },
+     "wraps": {
+      "type": "object",
+      "propertyNames": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^[A-Za-z0-9_-]+$"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "n",
+     "key",
+     "body",
+     "wraps"
     ]
    },
    "ErrorBody": {
