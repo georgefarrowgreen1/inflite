@@ -5,23 +5,22 @@ import type { AnswerOf } from '@inflite/contract';
 import { call, did, failed, items, me, online, refresh } from '../../data.ts';
 import { AddSheet } from '../../parts/add.tsx'; import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { useNames, withName } from '../../parts/names.ts'; import { useSettled } from '../../parts/pick.tsx'; import { removedSaid } from '../../parts/removed.ts'; import { NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, MoveSheet, useSpaces, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
 import { count, dayAt, dayShort, daysName, dateName, money, repeatName, cap } from '../../parts/words.ts';
-import { AccountForm } from './accounts.tsx'; import { AmountOnDay, FormFrame, currencies, useForm } from './form.tsx'; import { bought, formOf, textOf, type Form } from './forms.ts'; import { offSaid, splitName } from './before.ts'; import { Past, PastSheet } from './past.tsx'; import { owedAfter, sharesOf } from './shares.ts'; import { SplitSheet } from './split.tsx';
-import { ageSaid, costOf, gainSaid, passedSaid, signed, unitsSaid, type Cash, type Holding } from './sums.ts';
+import { AccountForm, savingFacts } from './accounts.tsx'; import { AmountOnDay, FormFrame, currencies, useForm } from './form.tsx'; import { bought, formOf, textOf, type Form } from './forms.ts'; import { offSaid, splitName } from './before.ts'; import { Past, PastSheet } from './past.tsx'; import { owedAfter, sharesOf } from './shares.ts'; import { SplitSheet } from './split.tsx';
+import { ageSaid, costOf, passedSaid, signed, unitsSaid, type Cash } from './sums.ts';
 
-export type Open = { is: 'item'; id: string; /** straight to its earlier payments */ past?: boolean } | { is: 'add'; form: Form | 'bill' | 'subscription' } | { is: 'held'; key: string } | { is: 'between'; who: string; currency: string } | { is: 'statement' };
+export type Open = { is: 'item'; id: string; /** straight to its earlier payments */ past?: boolean } | { is: 'add'; form: Form | 'bill' | 'subscription' } | { is: 'follow' } | { /** how many, and what's known of them: one that's followed is then theirs */ is: 'own'; id: string } | { is: 'hand' } | { is: 'between'; who: string; currency: string } | { is: 'statement' };
 
 /* ---- one bill, subscription, payment or account, whole ---- */
-export function LineSheet({ item, holding, paid, past, onClose }: { item: Cash; holding?: Holding; past?: boolean; /** says someone paid it; none when it can't be, or already is */ paid?: (who: string) => void; onClose: () => void }) {
+export function LineSheet({ item, paid, past, onClose }: { item: Cash; past?: boolean; /** says someone paid it; none when it can't be, or already is */ paid?: (who: string) => void; onClose: () => void }) {
   const { zone, now, today } = useNow(), fixed = useWhyNot(item), names = useNames(), mine = me.value?.account ?? '', [doing, set] = useState<'' | 'change' | 'split' | 'share' | 'remove' | 'past'>(past ? 'past' : ''), d = item.data, form = formOf(item), people = names.members(item.space), cost = costOf(item), split = d.split ?? [], off = split.length ? offSaid(d) : '';
-  if (doing === 'change') return form ? <FormSheet form={form} item={item} live={holding?.live} onClose={onClose} /> : <AddSheet kind="bill" item={item} onClose={onClose} />;
+  if (doing === 'change') return form ? <FormSheet form={form} item={item} onClose={onClose} /> : <AddSheet kind="bill" item={item} onClose={onClose} />;
   if (doing === 'split') return <SplitSheet item={item} people={people} onClose={onClose} />; if (doing === 'share') return <MoveSheet item={item} onClose={onClose} />; if (doing === 'past') return <PastSheet item={item} onClose={onClose} />;
-  const remove = () => { try { did(removedSaid(`“${item.title}”`), items.remove(item.id)); } catch (e) { say(failed(e).message); } onClose(); }, bill = d.kind === 'bill' || d.kind === 'subscription', gain = holding && gainSaid(holding);
+  const remove = () => { try { did(removedSaid(`“${item.title}”`), items.remove(item.id)); } catch (e) { say(failed(e).message); } onClose(); }, bill = d.kind === 'bill' || d.kind === 'subscription';
   const facts: [string, string][] = [
-    [d.kind === 'account' ? 'Balance' : d.kind === 'holding' ? 'Worth' : 'Amount', d.kind === 'holding' ? holding?.value === null ? 'No price just now' : money(holding?.value ?? d.amount, d.currency) : d.kind === 'account' ? signed(d.amount, d.currency) : `${money(d.amount, d.currency)}${bill && d.amount > 0 || d.kind === 'income' ? ' in' : ''}`],
-    ...(d.kind === 'holding' ? [['How many', unitsSaid(d.units ?? 0)], ['Cost', d.cost === undefined ? 'Not written down' : `${money(d.cost, d.currency)}${gain ? `. ${gain}` : ''}`], [holding?.live ? 'Price' : 'Value', holding?.live ? ageSaid(holding.at, now, zone, 'Priced') : ageSaid(holding?.at ?? null, now, zone, 'Written down')]] as [string, string][] : []),
+    [d.kind === 'account' ? 'Balance' : 'Amount', d.kind === 'account' ? signed(d.amount, d.currency) : `${money(d.amount, d.currency)}${bill && d.amount > 0 || d.kind === 'income' ? ' in' : ''}`],
     ...(d.kind === 'account' ? [['Balance from', ageSaid(item.allDay ? `${item.allDay}T12:00:00.000Z` : item.updated, now, zone, '')]] as [string, string][] : []),
     ...(d.paid ? [['Paid', cap(dayShort(dayAt(zone, d.paid), today))]] as [string, string][] : d.due ? [[d.kind === 'subscription' ? 'Next taken' : 'Due', cap(dayShort(d.due, today))]] as [string, string][] : []), ...(d.repeat && d.due ? [['Comes round', repeatName(d.repeat, d.due, today)]] as [string, string][] : []), ...(cost && d.repeat!.every !== 'year' ? [['Over a year', `${cost.about ? 'About ' : ''}${money(cost.year, d.currency)}`]] as [string, string][] : []), ...(d.kind === 'subscription' ? [['Paid how', 'Taken by itself']] as [string, string][] : []),
-    ...(form === 'payment' && item.allDay ? [['When', cap(dayShort(item.allDay, today))]] as [string, string][] : []), ...(d.account ? [['Account', d.account]] as [string, string][] : []), ...(d.symbol ? [['Symbol', d.symbol]] as [string, string][] : []), ...(d.category ? [['Kind', d.category]] as [string, string][] : []), ...(d.payee && d.payee !== item.title ? [['To', d.payee]] as [string, string][] : [])];
+    ...(form === 'payment' && item.allDay ? [['When', cap(dayShort(item.allDay, today))]] as [string, string][] : []), ...(d.account ? [['Account', d.account]] as [string, string][] : []), ...(d.category ? [['Kind', d.category]] as [string, string][] : []), ...(d.payee && d.payee !== item.title ? [['To', d.payee]] as [string, string][] : []), ...savingFacts(item, today)];
   return <Sheet title={item.title} onClose={onClose} footer={fixed ? undefined : doing === 'remove' ? <><Button onClick={() => set('')}>Keep it</Button><Button kind="bad" onClick={remove}>Remove it</Button></> : <><Button glyph="bin" onClick={() => set('remove')}>Remove</Button><Button glyph="edit" onClick={() => set('change')}>Change</Button></>}>
     <Stack>{doing === 'remove' ? <Text>{`“${item.title}” will be taken out of Money${item.space === 'me' ? '' : ' for everyone who shares it'}. You can undo it afterwards.`}</Text> : <>
       <Facts items={facts} /><Because item={item} />
@@ -35,22 +34,17 @@ export function LineSheet({ item, holding, paid, past, onClose }: { item: Cash; 
 /** A bill of your own can be split once it's in a space someone else is in. */
 function SharedWith({ onShare }: { onShare: () => void }) { const { spaces, may } = useSpaces(); return spaces.some((s) => s.kind !== 'private' && s.members.length > 1 && may(s.id)) ? <Button glyph="people" wide onClick={onShare}>Share it, to split it</Button> : null; }
 
-/* ---- a holding with no item behind it ---- */
-export const HeldSheet = ({ of, onClose }: { of: Holding; onClose: () => void }) => { const { now, zone } = useNow(); return <Sheet title={of.name} onClose={onClose}><Stack><Facts items={[['Worth', of.value === null ? 'No price just now' : money(of.value, of.currency)], ['How many', unitsSaid(of.units)], ['Price', ageSaid(of.at, now, zone, 'Priced')], ['Symbol', of.symbol]]} />
-  <Text size={2} tone="mut">This comes from the InFlite you had before. Once Money is connected there, you can change it here too.</Text><Button href="/settings/connections">Connections</Button></Stack></Sheet>; };
-
 /* ---- writing one down ---- */
-export function FormSheet({ form, item, live, onClose }: { form: Form; item?: Cash; live?: boolean; onClose: () => void }) { return form === 'account' ? <AccountForm item={item} onClose={onClose} /> : <OtherForm form={form} item={item} live={live} onClose={onClose} />; }
-function OtherForm({ form, item, live, onClose }: { form: 'payment' | 'holding'; item?: Cash; live?: boolean; onClose: () => void }) {
-  const f = useForm({ form, item, live, onClose }), { d, set, wrong } = f, counted = bought(item);
+export function FormSheet({ form, item, onClose }: { form: Form; item?: Cash; onClose: () => void }) { return form === 'account' ? <AccountForm item={item} onClose={onClose} /> : <OtherForm form={form} item={item} onClose={onClose} />; }
+function OtherForm({ form, item, onClose }: { form: 'payment' | 'holding'; item?: Cash; onClose: () => void }) {
+  const f = useForm({ form, item, onClose }), { d, set, wrong } = f, counted = bought(item);
   return <FormFrame of={f}>
     {form === 'payment' && <Choice label="Which way it went" value={d.other ? 'in' : 'out'} onChange={(v) => set({ other: v === 'in' })} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} />}
-    {!live && <Field label={form === 'payment' ? d.other ? 'Who it was from' : 'Who it was to' : 'Name'} value={d.name} onInput={(v) => set({ name: v })} error={wrong.name} maxLength={200} autoFocus={!item} />}
-    {live && <Text>{`${d.name} is valued by its price, so only ${counted ? 'what they cost is' : 'how many you have and what they cost are'} yours to change here.`}</Text>}
+    <Field label={form === 'payment' ? d.other ? 'Who it was from' : 'Who it was to' : 'Name'} value={d.name} onInput={(v) => set({ name: v })} error={wrong.name} maxLength={200} autoFocus={!item} />
     {form === 'holding' && <>{counted ? <Facts items={[['How many', `${unitsSaid(item!.data.units ?? 0)}, worked out from what you’ve bought and sold`]]} /> : <Field label="How many units" value={d.units} onInput={(v) => set({ units: v })} inputMode="decimal" error={wrong.units} />}<Field label="What all of them cost" value={d.cost} onInput={(v) => set({ cost: v })} inputMode="decimal" error={wrong.cost} /></>}
-    {!live && <AmountOnDay of={f} amount={form === 'payment' ? 'Amount' : 'What it’s worth now'} day={form === 'payment' ? 'When' : 'What day that was'} hint={form === 'holding' ? 'InFlite shows how old this is, and doesn’t guess what it’s worth since.' : undefined} />}
-    {form === 'holding' && !live && <Field label="Symbol" value={d.symbol} onInput={(v) => set({ symbol: v })} maxLength={20} hint="If it’s traded and you know it. With one, it can get a price of its own." />}
-    {!live && <Field label="Account" value={d.account} onInput={(v) => set({ account: v })} maxLength={100} placeholder={form === 'payment' ? 'Current account' : 'ISA'} />}</FormFrame>;
+    <AmountOnDay of={f} amount={form === 'payment' ? 'Amount' : 'What it’s worth now'} day={form === 'payment' ? 'When' : 'What day that was'} hint={form === 'holding' ? 'InFlite shows how old this is, and doesn’t guess what it’s worth since.' : undefined} />
+    {form === 'holding' && <Field label="Symbol" value={d.symbol} onInput={(v) => set({ symbol: v })} maxLength={20} hint="If it’s traded and you know it. With one, it can get a price of its own." />}
+    <Field label="Account" value={d.account} onInput={(v) => set({ account: v })} maxLength={100} placeholder={form === 'payment' ? 'Current account' : 'ISA'} /></FormFrame>;
 }
 
 /* ---- a statement ---- */
