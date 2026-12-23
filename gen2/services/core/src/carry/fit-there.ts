@@ -20,7 +20,7 @@ export interface OldState {
   swaps?: Record<string, string | null>; feel?: Record<string, { sleep?: number; legs?: number; mood?: number }>; workouts?: OldWorkout[];
   prefs?: { units?: 'metric' | 'imperial'; examples?: boolean; ask?: boolean; nights?: 'apple' | 'garmin'; maps?: string; goal?: { kind: 'ftp' | 'wkg'; value: number; by?: number } };
 }
-export interface Me { signedIn: boolean; id: string; ver: number; data: OldState | null; acts: Act[]; more?: boolean; ids?: string[]; at: number; garmin?: { well?: OldNight[] } | null; health?: { well?: OldNight[] } | null; offers?: OldOffer[]; offersToday?: boolean; times?: OldTime[] }
+export interface Me { signedIn: boolean; id: string; ver: number; data: OldState | null; acts: Act[]; more?: boolean; ids?: string[]; at: number; garmin?: { on?: boolean; well?: OldNight[] } | null; health?: { on?: boolean; well?: OldNight[] } | null; strava?: { on?: boolean } | null; offers?: OldOffer[]; offersToday?: boolean; times?: OldTime[] }
 export interface OldReview { workoutId: string | null; effort: number | null; notes: string }
 export interface Asked1 { id: string; day: string; workout: OldWorkout; feedback: { completion: 'completed' | 'reduced' | 'skipped'; reason?: string; effort?: number; activityId?: string } | null; created?: number }
 

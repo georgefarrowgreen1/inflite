@@ -27,6 +27,8 @@ export interface Actor {
   leaving?: true;
   /** the first-generation account they had has gone: what it gave stays, and nothing more will come */
   gen1gone?: true;
+  /** that account was only made for them, by joining here: they may never have used it. Left out by an identity that's from before this was said, when it isn't known */
+  gen1made?: true;
   /** the first-generation account behind this one, while both run: its id, and a session of its own there that only services hold */
   gen1?: { id: string; cookie: string; bearer?: string };
 }
