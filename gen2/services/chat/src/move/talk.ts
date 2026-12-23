@@ -46,13 +46,20 @@ const insertFiles = (db: D1Database, chat: string, all: FileRowOf[]): Statement[
 const NOTES: Record<string, ChatNote['is']> = { create: 'joined', add: 'joined', leave: 'left', rename: 'named', vanish: 'fades' };
 const least = (all: number[]) => all.reduce((a, b) => Math.min(a, b), Infinity), most = (all: number[]) => all.reduce((a, b) => Math.max(a, b), 0);
 
+/** What was said here, and put back in the older Chat while everyone was there (app/src/chat/back.ts), has the same id, so it's here already, and its files are. There, one message takes one file: `part`
+ *  is one of the others, which went by itself under the file's id. */
+async function wentBack(db: D1Database, all: OldSaid[]): Promise<Map<string, 'whole' | 'part'>> {
+  const ids = JSON.stringify(all.map((m) => m.id)), [s, f] = await db.batch([db.prepare("SELECT substr(id, 5) AS id FROM said WHERE form <> 1 AND id IN (SELECT 'msg_' || value FROM json_each(?1))").bind(ids), db.prepare("SELECT substr(id, 5) AS id FROM files WHERE form <> 1 AND msg IS NOT NULL AND id IN (SELECT 'cfl_' || value FROM json_each(?1))").bind(ids)]);
+  return new Map([...(f!.results as { id: string }[]).map((r) => [r.id, 'part'] as const), ...(s!.results as { id: string }[]).map((r) => [r.id, 'whole'] as const)]);
+}
+
 /** Brings what's missing, and counts what there is on each side. Null: its time's up before it's all here, and the next run goes on. */
 export async function bringTalk(w: Work, chat: OldChat, key: string): Promise<Tally | null> {
   const { env, me, gen1, facts: f } = w, db = env.DB, group = chat.kind === 'group', t = await talk(env, w.actor, gen1, chat), prev = !!w.place.chats[key], first = f.been ? f.first : null;
   const tally = (more: Partial<Tally> = {}): Tally => ({ mark: chat.mark, run: w.place.run, there: { messages: 0, marks: 0, files: 0, unread: 0 }, here: { messages: 0, marks: 0, files: 0, unread: 0 }, apart: {}, missing: 0, ...more });
   const nobody = (id: string) => ({ id, name: null, handle: null, key: null });
   const all2 = [...(group ? chat.people : [nobody(chat.id)]), ...t.events.flatMap((e) => [e.by, ...(e.who ? [e.who] : [])]), nobody(gen1), ...t.said.map((m) => nobody(m.from)), ...t.marks.map((k) => nobody(k.from))]; let who = new Map<string, string>(), other: string | null = null; const of = (x: string) => who.get(x)!;
-  const from0 = w.now(), said = t.said.filter((m) => !m.lost && !past(m, group, from0)), byId = new Map(said.map((m) => [m.id, m])), hashes = new Map(await Promise.all(said.map(async (m) => [m.id, m.body === null ? '' : await hashText(m.body)] as const)));
+  const from0 = w.now(), ours = await wentBack(db, t.said), said = t.said.filter((m) => !m.lost && !past(m, group, from0) && ours.get(m.id) !== 'part').map((m) => ours.has(m.id) ? { ...m, file: 'none' as const } : m), byId = new Map(said.map((m) => [m.id, m])), hashes = new Map(await Promise.all(said.map(async (m) => [m.id, m.body === null ? '' : await hashText(m.body)] as const)));
   const marks = t.marks.filter((k) => byId.has(k.msg)), ids = JSON.stringify(said.map((m) => idOf.said(m.id))), files = JSON.stringify(said.filter((m) => m.file !== 'none').map((m) => idOf.file(m.id)));
   const events = await Promise.all(t.events.filter((e) => Object.hasOwn(NOTES, e.kind) && e.at > from0 - KEEPS && !(first !== null && e.at > first)).map(async (e) => ({ e, id: await madeOf('msg', chat.id, e.at, e.kind, e.by.id, e.who?.id ?? e.name ?? '') })));
   const eventIds = JSON.stringify(events.map((e) => e.id)), from = least([...said.map((m) => m.sent), ...events.map((x) => x.e.at)]), to = most([...said.map((m) => m.landed), ...events.map((x) => x.e.at)]) + MIN;
