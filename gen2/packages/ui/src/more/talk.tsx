@@ -1,7 +1,7 @@
 // A conversation: what's said, by whom, with pictures, recordings and what can be done with each. It's laid out in a ChatPane, with a Say to answer in.
 import { createContext, type ComponentChildren, type TargetedKeyboardEvent, type TargetedMouseEvent, type TargetedPointerEvent } from 'preact';
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Button, Check, Field } from '../base.tsx';
+import { Button, Check, Field, Tile } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Sheet, useNarrow, type MenuItem } from '../patterns.tsx';
 import { PRESSED } from './talk-thread.tsx';
@@ -156,7 +156,7 @@ export function TalkPhotos({ items, onOpen }: { items: TalkPhoto[]; onOpen: (id:
       {x.src === null && !last && <span class="i-talk-none"><Glyph name="image" />{n < 3 && <small>{x.said ?? 'It can’t be opened here'}</small>}</span>}{x.film && x.src !== null && !last && <span class="i-talk-film"><Glyph name="play" />{!!x.secs && clock(x.secs)}</span>}{last && <b>+{rest}</b>}</button>; })}</div>;
 }
 /** Something shared: an event, times to choose from, a note, a place. It's a message and not a Card, so it may hold Rows. */
-export const TalkCard = ({ glyph, title, detail, href, actions, children }: Kids & { glyph: GlyphName; title: string; detail?: ComponentChildren; /** where it opens */ href?: string; actions?: ComponentChildren }) => <div class="i-talk-card"><div class="i-talk-card-h"><span class="i-tile" aria-hidden="true"><Glyph name={glyph} /></span><div>{href ? <a href={href}>{title}</a> : <b>{title}</b>}{detail && <p>{detail}</p>}</div></div>{children}{actions && <div class="i-talk-acts">{actions}</div>}</div>;
+export const TalkCard = ({ glyph, title, detail, href, actions, children }: Kids & { glyph: GlyphName; title: string; detail?: ComponentChildren; /** where it opens */ href?: string; actions?: ComponentChildren }) => <div class="i-talk-card"><div class="i-talk-card-h"><Tile glyph={glyph} /><div>{href ? <a href={href}>{title}</a> : <b>{title}</b>}{detail && <p>{detail}</p>}</div></div>{children}{actions && <div class="i-talk-acts">{actions}</div>}</div>;
 
 /** Something going with what's being written. */
 export interface StripItem { id: string; /** "Photo", or a file's own name */ name: string; /** its picture. Without one it's a file, by its name */ src?: string; glyph?: GlyphName; /** a short word on it: "Once", "1:14" */ note?: string }

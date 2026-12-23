@@ -1,7 +1,7 @@
 // The parts in ../src/more/talk.tsx, in every state. The ones called screen draw the whole of it, as a chat is.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Button, ChatHead, ChatPane, DayMark, EmojiPick, Empty, Frame, Glyph, JumpDown, Label, Linkify, NewLine, Person, RoundButton, Row, Rows, SendSplit, Stack, Strip, TalkCard, TalkGroup, TalkMsg, TalkPhotos, TalkThread, TalkTyping, Text, Title, VoicePlay, VoiceRecord, onlyEmoji, playVoice, type StripItem, type TalkDo, type TalkHold, type TalkMark, type TalkMsgProps, type TalkPhoto } from '../src/index.ts';
+import { Avatar, Button, ChatHead, ChatPane, DayMark, EmojiPick, Empty, Frame, Glyph, JumpDown, Label, Linkify, NewLine, Person, RoundButton, Row, Rows, Say, SendSplit, Stack, Strip, TalkCard, TalkGroup, TalkMsg, TalkPhotos, TalkThread, TalkTyping, Text, Title, VoicePlay, VoiceRecord, onlyEmoji, playVoice, type StripItem, type TalkDo, type TalkHold, type TalkMark, type TalkMsgProps, type TalkPhoto } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const SIX = [['❤️', 'Love'], ['👍', 'Yes'], ['😂', 'Funny'], ['😮', 'Surprised'], ['😢', 'Sad'], ['🙏', 'Thanks']] as const;
@@ -21,8 +21,7 @@ function Msg({ id, mine, marks: had = [], ...more }: Omit<TalkMsgProps, 'marks'>
 }
 const text = (t: string) => <Linkify text={t} />, maya = <Avatar id="maya" name="Maya Okafor" size="small" />, tom = <Avatar id="tom" name="Tom Reyes" size="small" />;
 const dinner = <TalkCard glyph="day" title="Dinner at Maya’s" detail="Saturday 26 December, 19:00" href="#dinner" actions={<><Button>I’m going</Button><Button>I can’t</Button></>}><Text size={2}>You and Maya are going.</Text></TalkCard>;
-/** The box, as Say is once it has a place for this at its end. */
-const Box = ({ label = 'Message Maya', children }: { label?: string; children?: ComponentChildren }) => <form class="i-say" onSubmit={(e) => e.preventDefault()}><RoundButton glyph="plus" label="Add something" kind="plain" onClick={() => did('add')} /><textarea rows={1} aria-label={label} placeholder={label} />{children ?? <SendSplit onSend={() => did('send')} onLater={() => did('later')} />}</form>;
+const Box = ({ label = 'Message Maya', children }: { label?: string; children?: ComponentChildren }) => { const [v, set] = useState(''); return <Say label={label} placeholder={label} value={v} onInput={set} onSend={() => did('send')} start={<RoundButton glyph="plus" label="Add something" kind="plain" onClick={() => did('add')} />} sendEnd={children ?? <SendSplit onSend={() => did('send')} onLater={() => did('later')} />} />; };
 const People = () => <><Title title="People" detail="Two are waiting for you" /><Rows><Person id="maya" name="Maya Okafor" detail="Tom’s bringing the good bread" end="09:20" onOpen={() => {}} /><Person group id="club" name="Ride club" detail="Sunday at 8, then" unread={4} onOpen={() => {}} /><Person id="tom" name="Tom Reyes" detail="On my way" end="Mon" onOpen={() => {}} /></Rows></>;
 const Whole = ({ children }: { children: ComponentChildren }) => <Frame place="people" pane={children} paneOpen onClosePane={() => did('back')} paneTitle="Chat"><People /></Frame>;
 const head = (detail: string) => <ChatHead id="maya" name="Maya Okafor" href="#maya" detail={detail} end={<RoundButton glyph="more" label="More for this chat" kind="plain" onClick={() => {}} />} />;

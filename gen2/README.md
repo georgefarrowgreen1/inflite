@@ -22,7 +22,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | | |
 | --- | --- |
 | `packages/contract` | The API, in one table: every route, who may call it, what goes in and comes out. Everything else is made from it. |
-| `packages/server` | What every service is made of: checks, errors, doing a write once, ids, sealing, the way to the first generation. |
+| `packages/server` | What every service is made of: checks, errors, doing a write once, ids, sealing, the way to the first generation; and, for the few that need them, checking a passkey and sending a browser a notification. |
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
