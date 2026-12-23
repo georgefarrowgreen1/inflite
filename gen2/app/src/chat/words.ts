@@ -38,7 +38,7 @@ export interface Shown {
 export const AT_ONCE = 25, LINES = 50, NEW_MOST = 300, /** words are let go of after this long out of sight */ FORGET = 10 * 60e3;
 /** What stands for what somebody answered, once that's gone; and a chat's last line when all that was said has. */
 export const GONE = 'A message that isn’t here any more', EMPTY = `Nothing in the last ${chatDays} days`;
-const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3, /** how many chats are had ready */ READY = 6;
+const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3, /** how many chats are had ready: more than a list shows at once, and as many as come with their messages at first */ READY = 20;
 const ms = (s: string | undefined) => s ? Date.parse(s) : 0, first = (name: string) => name.trim().split(/\s+/)[0] || name, byAt = (a: Said, b: Said) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 const listed = (all: string[]) => all.length < 2 ? all[0] ?? '' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 
@@ -80,8 +80,8 @@ export function shown(d: ShownDeps): Shown {
     })();
   }
   const until = (all: Want[]) => new Promise<void>((ok) => { if (over) return ok(); const keys = new Set(all.filter((w) => opened.get(w.key)?.sig !== w.sig).map((w) => w.key)); if (!keys.size) return ok(); waiters.push({ keys, ok }); want(all, true); });
-  /** Everything that's shown now, or would be. */
-  const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
+  /** Everything that's shown now, or would be: the chat that's open before those that are only had ready, however old what's in it is. */
+  const need = () => { if (asleep) return; const now = new Set<string>(); for (const w of windows.values()) if (w.used) for (const s of w.said.peek()) now.add(s.id); want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])].map((w) => now.has(w.key) ? { ...w, at: `~${w.at}` } : w)); };
   /** Everything that's still in a chat is here. */ const wholly = (chat: string) => isWhole(backs.value.get(chat), clock.value);
   /** What somebody's answered goes from their answer too, once it's gone: only that there was something is left. (Not while it may not have come yet, or was before this person was in the group.) */
   async function quoting(o: Opened, chat: string): Promise<Opened> {
@@ -344,7 +344,7 @@ export function shown(d: ShownDeps): Shown {
     chats, friends, asks, unread, mine, outgoing, words, ready() { wants = true; ready(); },
     talk(id, at) {
       const w = windowOf(id, at), key = `${id} ${at ?? ''}`;
-      return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; early.delete(w); if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };
+      return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; early.delete(w); if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); /* (it may have been had ready while there was no connection) */ if (w.back.peek().error) void older(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };
     },
     async line(id) { const f = await whole(id); if (!f) { const its = () => out.peek().filter((x) => x.id === id), o = its().find((x) => x.do === 'say'); if (!o) return null; await until(its().filter((x) => 'box' in x && x.box).map(forOut)); return lineOfOut(o, its()); } const on = await db.marksOn([id]), of = out.peek().filter((o) => o.id === id && 'box' in o && o.box); await until([...(isWords(f.s) ? [forSaid(f.s)] : []), ...on.map(forMark), ...of.map(forOut)]); return lineOf(f.s, on, f.c, out.peek().filter((o) => o.chat === f.c.id)); },
     async readBy(id) {
