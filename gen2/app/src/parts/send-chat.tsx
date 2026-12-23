@@ -1,0 +1,27 @@
+// "Send in a chat", from the menu of anything in InFlite. Fetched when it's pressed: which chats is the same choice as forwarding (../screens/chat/pick.tsx).
+import { useState } from 'preact/hooks';
+import { Empty, Glyph, Row, Rows, Sheet, Text, say } from '@inflite/ui';
+import type { Item } from '@inflite/contract';
+import { CallFailed } from '../data.ts';
+import { chats, say as send } from '../chat/index.ts';
+import { ChatPick } from '../screens/chat/pick.tsx';
+import { bytesOf } from './kept-files.ts';
+import { useNow } from './now.ts';
+import { asPhoto, shutOut, tooMuch, waysFor, type Way } from './send-chat.ts';
+import { useSpaces } from './where.tsx';
+import { count } from './words.ts';
+
+export function SendChat({ item, on, onClose }: { item: Item; on?: string; onClose: () => void }) {
+  const { spaces } = useSpaces(), { zone, now } = useNow(), ways = waysFor(item, spaces, { zone, now }, on), [way, choose] = useState<Way | null>(ways.length === 1 ? ways[0]! : null), space = spaces.find((s) => s.id === item.space)?.name ?? 'its space', name = item.title || 'Untitled', no = way && tooMuch(item, way);
+  if (!ways.length || no) return <Sheet title="Send in a chat" onClose={onClose}><Empty title="This can’t go in a chat">{no ?? 'Put it in a space you share instead.'}</Empty></Sheet>;
+  if (!way) return <Sheet title={`Send “${name}” in a chat`} onClose={onClose}><Rows>{ways.map((w) => w.is === 'link' ? <Row key="link" wrap lead={<Glyph name="link" />} title="Send a link to it" detail={`For people who are in ${space} too. They open the one that’s there.`} onOpen={() => choose(w)} />
+    : <Row key="copy" wrap lead={<Glyph name={w.is === 'file' ? 'file' : 'note'} />} title="Send a copy" detail={w.is === 'file' && item.type === 'document' && asPhoto(item.data.mime) ? 'A smaller picture, without where it was taken.' : 'What’s done to it afterwards doesn’t come back.'} onOpen={() => choose(w)} />)}</Rows></Sheet>;
+  return <ChatPick title={`Send “${name}”`} onClose={onClose} onSend={async (to, words) => {
+    if (way.is === 'link') { const bad = shutOut((chats.peek() ?? []).filter((c) => to.includes(c.id)), item.space, spaces); if (bad) throw new CallFailed('cannot', bad); }
+    const file = way.is === 'file' && item.type === 'document' ? await bytesOf(item) : null;
+    // (one after another: if this device can't keep one of them, those before it have gone, and it says which hasn't)
+    const all = chats.peek() ?? []; for (const [n, chat] of to.entries()) try { await send(chat, { t: words, ...(way.card ? { card: way.card } : {}), ...(file ? { files: [{ id: `put_${n}`, file, kind: asPhoto(file.type) ? 'photo' as const : 'file' as const, name: file.name }] } : {}) }); }
+    catch (e) { if (!n || !(e instanceof CallFailed)) throw e; throw new CallFailed(e.code, `It went to ${count(n, 'chat')}, and not to ${all.find((c) => c.id === chat)?.name ?? 'the next'}. ${e.message}`); }
+    say(to.length === 1 ? `Sent to ${all.find((c) => c.id === to[0])?.name ?? 'them'}` : `Sent to ${count(to.length, 'chat')}`);
+  }} />;
+}

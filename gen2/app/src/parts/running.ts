@@ -14,7 +14,7 @@ export interface Clock { now: number; zone: string }
 /** What each part is called to whoever uses it, and what they're without while it's down. */
 const PARTS: Record<string, { name: string; glyph: GlyphName; many?: true; without: string }> = {
   web: { name: 'The app', glyph: 'bird', without: 'InFlite may not open.' }, identity: { name: 'Accounts', glyph: 'people', many: true, without: 'Nobody can sign in.' }, core: { name: 'Day and Library', glyph: 'library', many: true, without: 'Days, notes and files can’t be opened.' },
-  mail: { name: 'Mail', glyph: 'mail', without: 'Mail can’t be read or sent.' }, live: { name: 'Notifications and connections', glyph: 'bell', many: true, without: 'Nothing’s being sent to devices, or read from what’s connected.' }, routes: { name: 'The route planner', glyph: 'route', without: 'Rides can’t be planned.' },
+  mail: { name: 'Mail', glyph: 'mail', without: 'Mail can’t be read or sent.' }, live: { name: 'Notifications and connections', glyph: 'bell', many: true, without: 'Nothing’s being sent to devices, or read from what’s connected.' }, routes: { name: 'The route planner', glyph: 'route', without: 'Rides can’t be planned.' }, chat: { name: 'Chats', glyph: 'chat', many: true, without: 'Messages can’t be sent, or new ones read.' },
 };
 const partOf = (service: string) => Object.hasOwn(PARTS, service) ? PARTS[service]! : { name: cap(service), glyph: 'status' as const, many: undefined, without: 'What it does will have to wait.' };
 /* (the front door's own words for one that doesn't answer, one that can't say, and one with a job that isn't right: services/web/src/checkup.ts) */
@@ -108,6 +108,14 @@ const KINDS: Record<string, string> = { problem: 'A problem', crash: 'A screen t
 export const fromPeople = (r: AnswerOf<'report.list'>['reports'][number]): Report => ({
   id: r.id, kind: r.about ? `About ${r.about.name}` : KINDS[r.kind] ?? 'A report', words: r.words, by: r.by, about: r.about, at: r.at, done: r.state === 'closed', code: r.code, answer: r.answer, broke: r.detail,
   facts: ([['Page', r.page], ['Version', r.version], ['On', r.device]] as const).flatMap(([k, v]) => v ? [[k, v] as const] : []),
+});
+/** Why someone was reported from a chat. */
+const WHY: Record<ChatReport['why'], string> = { spam: 'Spam', threats: 'Threats', pretending: 'Pretending to be someone', sexual: 'Something sexual', other: 'Something else' };
+type ChatReport = AnswerOf<'chat.reports'>['reports'][number];
+/** One from Chat (`chat.reports`), with only the messages they ticked. Whoever else was in the group isn't named: the report isn't about them. */
+export const fromChats = (r: ChatReport): Report => ({
+  id: r.id, kind: `About ${r.about.name.replace(/^S(?=omeone who’s left$)/, 's')}`, words: r.note ?? `${WHY[r.why]}.`, by: r.by, about: r.about, at: r.at, done: !!r.done, facts: [['Why', WHY[r.why]]],
+  said: r.said.map((m) => ({ who: m.by === r.about.account ? r.about.name : m.by === r.by.account ? r.by.name : 'Someone else there', words: m.t, at: m.at, checked: m.checked })),
 });
 /** The start of what someone wrote, for the list: it may be two thousand letters. */
 export const briefly = (words: string, most = 120) => { const s = words.replace(/\s+/g, ' ').trim(); if (s.length <= most) return s; const cut = s.slice(0, most), at = cut.lastIndexOf(' '); return `${(at > most / 2 ? cut.slice(0, at) : Array.from(cut).slice(0, -1).join('')).replace(/[\s,.;:]+$/, '')}…`; };

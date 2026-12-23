@@ -1,6 +1,7 @@
 // You, how it looks, and what tells you things.
 import { useState } from 'preact/hooks';
 import { Button, Choice, Facts, Field, Label, Line, Rows, Select, Stack, Text, say } from '@inflite/ui';
+import { home } from '../../chat/home.ts';
 import { me } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { Email } from '../../parts/email.tsx';
@@ -17,7 +18,7 @@ const zoneName = (z: string) => z.replaceAll('_', ' ').split('/').reverse().join
 export function You() {
   const who = me.value, { now, zone, today } = useNow(), [name, set] = useState(who?.name ?? ''), doing = useDoing(), bad = doing.error; if (!who) return null;
   const save = async (body: Parameters<typeof changeYou>[0], said: string, what: string) => { if ((await doing.run(() => changeYou(body), what)).ok) say(said); }, renamed = !!name.trim() && name.trim() !== who.name, all = zones();
-  return <Stack><YourPhoto /><Stack gap={2}><Field label="Your name" data-kept={!renamed || undefined} value={name} onInput={set} autoComplete="name" maxLength={80} hint="What people you share with see." error={bad?.field === 'name' ? bad.message : undefined} onEnter={() => { if (renamed) void save({ name: name.trim() }, 'Your name is changed', 'name'); }} />{renamed && <Line><Button disabled={!!doing.busy} onClick={() => { void save({ name: name.trim() }, 'Your name is changed', 'name'); }}>Save your name</Button></Line>}</Stack><Email />
+  return <Stack><Stack gap={2}><YourPhoto />{home.value === 'here' && <Text size={2} tone="mut">People you chat with see your photo, and so does anyone you ask to chat, so they know who’s asking.</Text>}</Stack><Stack gap={2}><Field label="Your name" data-kept={!renamed || undefined} value={name} onInput={set} autoComplete="name" maxLength={80} hint="What people you share with see." error={bad?.field === 'name' ? bad.message : undefined} onEnter={() => { if (renamed) void save({ name: name.trim() }, 'Your name is changed', 'name'); }} />{renamed && <Line><Button disabled={!!doing.busy} onClick={() => { void save({ name: name.trim() }, 'Your name is changed', 'name'); }}>Save your name</Button></Line>}</Stack><Email />
     <div><Label end={who.home && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void save({ home: null }, 'Home is forgotten', 'home'); }}>Forget it</Button>}>Home</Label><Stack gap={2}><Text tone="mut" size={2}>{who.home ? `${who.home.label}. The weather in your day is for here, and it’s where you set off from. Only you can see it.` : 'Say where home is, for the weather in your day and when to set off. Only you can see it.'}</Text><PlacePick label={who.home ? 'Somewhere else' : 'Find it'} onPick={(p) => { void save({ home: { label: p.label, lat: p.lat, lon: p.lon } }, `Home is ${p.label}`, 'home'); }} /></Stack></div>
     <Select label="Time zone" value={who.zone} hint={`It’s ${timeAt(zone, now)} there now.`} onChange={(z) => { void save({ zone: z }, 'Your time zone is changed', 'zone'); }} options={(all.includes(who.zone) ? all : [who.zone, ...all]).map((z) => ({ value: z, label: zoneName(z) }))} />
     <Trouble of={bad} but={['name']} /><NeedsConnection>Changing these needs a connection.</NeedsConnection>
