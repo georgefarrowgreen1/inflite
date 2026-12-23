@@ -102,6 +102,8 @@ async function landed(c: Ctx, id: string, key: string): Promise<{ item: Done['it
   if (!r || r.deleted !== null || (r.who ? r.who : r.owner) !== c.actor.account) return null; const row = await find(db, c.actor, r.id).catch(() => null);
   return row && { item: toItem(row, c.actor), journal: await cameBy(db, row.id, key) };
 }
+/** Whether it did become a file, whatever's been done with that since: removed, replaced, or moved where they can't see it. Said, or whoever's sending it couldn't tell that from one that was refused and forgotten, and is still only on their device. */
+const became = async (db: D1Database, id: string) => !!await db.prepare("SELECT 1 AS x FROM items WHERE id = ?1 UNION ALL SELECT 1 FROM items WHERE type = 'document' AND json_extract(data, '$.file') = ?2 UNION ALL SELECT 1 FROM versions WHERE key = ?2 LIMIT 1").bind(itemId(id), keyOf(id)).first();
 /** The bytes under a key, or the piece of them that was asked for. */
 export async function handed(c: { env: Env; headers: Record<string, string> }, key: string, name: string, mime: string): Promise<Response> {
   const gone = () => new Refused('not_found', GONE), head = await c.env.FILES.head(key); if (!head) throw gone(); const h = headersFor(name, mime, head.httpEtag), ask = c.headers;
@@ -137,7 +139,8 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
   async 'file.finish'(c) {
     const db = c.env.DB, id = itemId(c.params.id), u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; }), forget = () => db.prepare('DELETE FROM uploads WHERE id = ?1').bind(c.params.id).run();
     // (finished already, and the answer was lost on its way back: it's the same file)
-    const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(); return had; } if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.');
+    const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(); return had; }
+    if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.', await became(db, c.params.id) ? { field: 'landed' } : {});
     const over = u.replaces && await theirs(c, u.replaces).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; });
     if (!over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
     await goOn(c.env, u, +c.now);

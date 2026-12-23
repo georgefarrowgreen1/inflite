@@ -20,9 +20,9 @@ export async function healthy(env: Env, now: number): Promise<Health> {
   const late = Number(going!.results[0]?.late), day = days!.results[0]?.day as string | null, size = Number(days!.meta.size_after);
   say('Sending mail', late === 1 ? 'A message should have gone by now, and hasn’t.' : late > 1 && `${late} messages should have gone by now, and haven’t.`);
   // (it's the day's first minutes' work, so where it stopped is where the timer did)
-  if (day) say('Daily look through mail', day < today && now - Date.parse(today) > HOUR && 'It hasn’t run today.', `${day}T00:00:00.000Z`);
+  if (day) say('Daily look through mail', day < today && now - Date.parse(today) > HOUR && 'The daily look through mail hasn’t run today.', `${day}T00:00:00.000Z`);
   if (!incoming) say('Keeping mail', 'Where messages are kept isn’t answering.'); else if (incoming.some((at) => at < now - HOUR)) say('Reading in new mail', 'New mail has waited over an hour to be read in.');
-  if (size > HALF) say('Room for mail', 'Its database is over half full.');
+  if (size > HALF) say('Room for mail', 'The database for mail is over half full.');
   return { ok: jobs.every((j) => j.ok), jobs, numbers: [
     { label: 'Messages on their way out', n: Number(going!.results[0]?.n) }, { label: 'Messages that couldn’t be sent since yesterday', n: Number(failed!.results[0]?.n) },
     ...(incoming ? [{ label: 'New messages waiting to be read in', n: incoming.length }] : []), ...(size ? [{ label: 'Size of its database, in MB', n: Math.round(size / 1e6) }] : []),

@@ -1,4 +1,5 @@
 // The words screens show for dates, lengths of time, distances and money. Plain text, always: nothing here is markup.
+import type { UnitsKept } from '@inflite/contract';
 import { addDays, daysFrom, weekday } from './when.ts';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -19,7 +20,13 @@ export function lengthOf(minutes: number) {
   const m = Math.round(minutes), h = Math.floor(m / 60), over = m % 60;
   return m === 60 ? '1 hour' : m < 120 && over ? `${m} min` : !over ? count(h, 'hour') : `${h} h ${over} min`;
 }
-export const km = (metres: number) => `${metres < 9950 ? (metres / 1000).toFixed(1).replace(/\.0$/, '') : Math.round(metres / 1000).toLocaleString('en-GB')} km`;
+type Far = Pick<UnitsKept, 'distance'> | null;
+/** "48 km", "9.5 km", or "30 miles" for someone who reads those. (The app says it the same way: app/src/parts/words.ts) */
+export function distanceOf(metres: number, o?: Far) {
+  const mi = o?.distance === 'mi', n = metres / (mi ? 1609.344 : 1000), s = n < 9.95 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString('en-GB'); return `${s} ${mi ? s === '1' ? 'mile' : 'miles' : 'km'}`;
+}
+/** "610 m", or "2,001 ft" with miles. */
+export const heightOf = (metres: number, o?: Far) => o?.distance === 'mi' ? `${Math.round(metres / .3048).toLocaleString('en-GB')} ft` : `${Math.round(metres).toLocaleString('en-GB')} m`;
 export const deg = (c: number) => { const n = Math.round(c); return `${n < 0 ? '−' : ''}${Math.abs(n)}°`; };
 /** "£42.10", "£12", always without a sign: the words around it say which way it went. */
 export function money(minor: number, currency: string) {

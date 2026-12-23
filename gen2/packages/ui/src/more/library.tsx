@@ -173,9 +173,9 @@ export const TicksRead = ({ label, all }: { label: string; all: TickLine[] }) =>
 
 /* ---- the Library ---- */
 /** One thing that's kept: a tile with what it is, or its own small picture; and while several are being chosen, whether it is. */
-export function Shelf({ name, detail, end, href, on, glyph, src, pick, sealed }: { name: string; sealed?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph: GlyphName; src?: string; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
-  if (!pick) return <Thing glyph={glyph} src={src} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
-  return <Row lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
+export function Shelf({ name, detail, end, href, on, glyph, src, pick, sealed, wrap }: { name: string; sealed?: boolean; /** all of its detail, however many lines */ wrap?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph: GlyphName; src?: string; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
+  if (!pick) return <Thing wrap={wrap} glyph={glyph} src={src} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
+  return <Row wrap={wrap} lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
 }
 /** The main button of a file: it's opened, or kept where `save` names it, away from this page. */
 export const FileLink = ({ href, save, glyph, children }: Kids & { href: string; save?: string; glyph?: GlyphName }) => <a class="i-btn" data-kind="go" href={href} {...(save === undefined ? { target: '_blank', rel: 'noopener noreferrer' } : { download: save })}>{glyph && <Glyph name={glyph} />}{children}</a>;

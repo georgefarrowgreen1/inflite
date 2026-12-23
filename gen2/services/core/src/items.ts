@@ -51,7 +51,7 @@ export const items: Pick<Core, 'items.list' | 'items.get' | 'items.make' | 'item
     const { results } = await db.prepare('SELECT item AS id FROM links WHERE other = ?1 LIMIT 100').bind(row.id).all<{ id: string }>();
     const near = [...(await findAll(db, [...linksOf(row), ...namedIn(row.type, dataOf(row)), ...results.map((r) => r.id)])).values()].filter((r) => r.deleted === null && r.id !== row.id && spaces.includes(r.space) && types.includes(r.type));
     const [weather, past] = await Promise.all([weatherAt(c, row, near), history(db, c.actor, row.id, c.now)]);
-    return { item: toItem(row, c.actor), linked: near.map((r) => brief(toItem(r, c.actor), c.actor.zone)), weather, history: past };
+    return { item: toItem(row, c.actor), linked: near.map((r) => brief(toItem(r, c.actor), c.actor.zone, c.actor.units)), weather, history: past };
   },
   async 'items.make'(c) { const { item, journal } = await make(c, c.body); c.status(201); return { item, journal }; },
   async 'items.change'(c) { const { item, journal } = await change(c, c.params.id, c.body); return { item, journal }; },

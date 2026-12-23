@@ -1277,7 +1277,7 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
     // (and the same, in words, for a screen reader: rainmap.js rainSaid)
     if (past.length) Promise.all([squareAt(spot.lat, spot.lon, (x, y) => tileCodes(`${host}${past[past.length - 1].path}/${SRC}/${NATIVE - 1}/${x}/${y}/2/1_1.png`)),
       squareAt(spot.lat, spot.lon, (x, y) => tileCodes(`${host}/v2/coverage/0/${SRC}/${NATIVE - 1}/${x}/${y}/0/0_0.png`))])
-      .then(([sq, cover]) => { if (said && my === loads) said.textContent = rainSaid(sq, cover, spot.lat, drift); }, () => {});
+      .then(([sq, cover]) => { if (said && my === loads) said.textContent = rainSaid(sq, cover, spot.lat, drift, miles()); }, () => {});
     const ahead = drift || held ? Array.from({ length: 12 }, (_, k) => last + (k + 1) * 600e3) : model ? model.times : [];
     if (my !== loads) return;
     g = rg;

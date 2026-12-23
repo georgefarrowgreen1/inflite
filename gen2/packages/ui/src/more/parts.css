@@ -45,5 +45,7 @@
   .i-checks ul:has(.i-check) .i-checks-end:not(:has(button, input, a)) { padding-inline-start: calc(24px + var(--s3)); }
 }
 .i-checks > .i-acts { margin-block: var(--s1) var(--s2); }
+/* (the buttons have a space of their own above them; a line that’s ticked is kept as tall as a finger needs) */
+.i-checks > ul:has(+ .i-acts) > li:last-child:not([data-on]) > .i-checks-in:not(:has(> .i-check)) { padding-block-end: 0; }
 .i-checks > .i-acts > .i-btn[data-kind="plain"]:first-child { margin-inline-start: calc(-1 * var(--s2)); }
 @media (forced-colors: active) { .i-checks li[data-on]::before { outline: 2px solid Highlight; } .i-progress progress { appearance: auto; } }

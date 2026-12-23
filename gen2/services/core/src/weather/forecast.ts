@@ -1,12 +1,13 @@
 // The forecast for a place, and what's beside it: how far the models agree, the air and the sea. Open-Meteo's, asked by the
 // server and kept for half an hour for each place (to a few kilometres), so that a day, an item, a rule and the weather
 // screen all tell one story.
-import { Refused, type AnswerOf } from '@inflite/contract';
+import { Refused, type AnswerOf, type UnitsKept } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
 import { BESIDE, take, turnedAway, type Purse } from './budget.ts';
 import { FALLS, QUARTER, sayRain, what } from './say.ts';
+import { pressed } from './units.ts';
 
 type Fcast = AnswerOf<'weather.get'>;
 export type Hour = Fcast['hours'][number]; export type Sky = Hour['sky'];
@@ -125,9 +126,9 @@ export function atNow(f: Forecast, now: number): Forecast {
 export const hourAt = (f: Forecast, when: number): Hour | null => f.hours.find((h) => { const t = Date.parse(h.at); return t <= when && when < t + HOUR; }) ?? null;
 
 /** Why, from what the forecast itself has: the pressure, the wind and how unsettled the air is. */
-export function why(f: Forecast): string | undefined {
+export function why(f: Forecast, o?: UnitsKept): string | undefined {
   const { pressure, wind, later, cape } = f.signs, from = (d: number) => ['northerly', 'north-easterly', 'easterly', 'south-easterly', 'southerly', 'south-westerly', 'westerly', 'north-westerly'][Math.round(d / 45) % 8]!, out: string[] = [];
-  if (pressure !== null) out.push(pressure <= -4 ? `Pressure is falling (${Math.abs(pressure)} hPa over the next twelve hours), which brings unsettled weather in.` : pressure >= 4 ? `Pressure is rising (${pressure} hPa over the next twelve hours), which settles things down.` : 'Pressure is steady, so expect little change.');
+  if (pressure !== null) out.push(pressure <= -4 ? `Pressure is falling (${pressed(-pressure, o)} over the next twelve hours), which brings unsettled weather in.` : pressure >= 4 ? `Pressure is rising (${pressed(pressure, o)} over the next twelve hours), which settles things down.` : 'Pressure is steady, so expect little change.');
   if (wind !== null && later !== null) { const turn = Math.abs((later - wind + 540) % 360 - 180); out.push(turn >= 60 ? `The wind turns from ${from(wind)} to ${from(later)}.` : `The wind stays ${from(wind)}.`); }
   if (cape >= 800) out.push('The air is unstable enough for thunder.');
   return out.length ? out.join(' ') : undefined;

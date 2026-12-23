@@ -1,7 +1,7 @@
 // The first generation's Fitness and Astra, as they are, in a page of their own inside this one (tools/gen1-frame/host.js
 // says why, and how the two talk). Nothing of theirs is fetched until one of these is opened.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Banner, Button, Empty, Menu, PageFrame, Stack, Title, Waiting } from '@inflite/ui';
+import { Banner, Button, Empty, Menu, PageFrame, Stack, Title, Waiting, type MenuItem } from '@inflite/ui';
 import { me, online, refresh } from '../../data.ts'; import { back, go, useTitle } from '../../router.ts';
 import { Me } from '../../parts/me.tsx'; import { fromHash, toHash } from './week.ts';
 
@@ -13,7 +13,7 @@ const WHY: Record<Off, (what: string) => [string, string]> = {
   down: (what) => [`${what} can’t be reached`, 'The InFlite you had before isn’t answering. Your week, routes and progress are still here. Try again in a minute.'],
   broke: (what) => [`${what} didn’t open`, 'Part of it couldn’t be loaded. Try again, and if it keeps happening, your week, routes and progress are still here.'],
 };
-export function First({ rest, sections }: { rest: string; sections: { label: string; href: string; on?: boolean }[] }) {
+export function First({ rest, sections }: { rest: string; sections: MenuItem[] }) {
   const astra = rest === 'astra', name = astra ? 'Astra' : 'All of Fitness', [state, set] = useState<'wait' | 'on' | Off>('wait'), [head, setHead] = useState({ title: name, line: '', acts: [] as string[] }), [turn, setTurn] = useState(0), first = useRef(toHash(rest)).current, at = useRef(first), post = useRef<(m: object) => void>(() => {}), linked = me.value?.has.gen1;
   useTitle(astra ? 'Astra' : head.title); const why: Off | null = state !== 'on' && !online.value ? 'down' : linked === false ? 'unlinked' : state === 'wait' || state === 'on' ? null : state;
   // (the address follows it, without this screen being drawn again; and it follows the address when that's what changed)
