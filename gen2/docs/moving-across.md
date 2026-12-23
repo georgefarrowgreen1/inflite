@@ -35,7 +35,7 @@ To practise all of it on staging, with invented people: `node tools/practice.mjs
 
 Astra moves by itself, after Fitness, since a ride is saved in Fitness. Until then Astra in InFlite 2 is the older one’s pages.
 
-1. **Read.** The garage, a private road and best times are read from the older InFlite as the person, by the sign-in they already have there. It answers only the person it’s asked about. It can stop anywhere and carry on, and nothing shows until all of it is here.
+1. **Read.** The garage, a private road and best times are read from the older InFlite as the person, by the sign-in they already have there. It answers only the person it’s asked about. It can stop anywhere and carry on, and nothing shows until all of it is here. It takes a minute or two, as the older InFlite lets each person ask only so much a minute, and there are more courses than that.
 2. **Counted.** Each is compared with the one there: the garage and the road by their contents, the times one by one. The page says how many there are on each side, and gives the reason for any difference: a time that’s faster here, or one that was taken away here.
 3. **Switched.** All of it at one moment, in the same write as the last count. A time that anyone could see there is only the person’s own here, until they share it.
 4. **Each device brings its own part**, when Astra is next opened on it: the career, the kit and settings, and a ride that’s paused. They were never on a server, so no server can count them, and Astra’s own page says what it found.

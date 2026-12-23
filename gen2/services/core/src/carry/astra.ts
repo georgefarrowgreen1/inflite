@@ -3,6 +3,7 @@
 // with the switch: until then nothing of it shows, and stopping anywhere loses nothing. `crossings.kept` says how far it's got:
 //   id        whose account there it began with. Nothing of another's is ever put beside it
 //   so        { asked, me }: the courses asked for since this look began, and who they are on a board there
+//   pace      how many questions its boards have been asked lately. It outlasts going back and coming again, as their count of them does
 //   garage    step.ts's: how the garages stand, from the switch on          road   the same for the road: { revision, version }
 // Going back takes nothing away here, so coming again finds it. What's been changed here since stands, and what hasn't is brought up to date.
 import { maxRoadBytes, valid } from '@inflite/astra/rules/road.js';
@@ -20,12 +21,12 @@ import { alone, askable, begun, crossed, crossingOf, later, refused, type Crossi
 import type { Carried, Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>; type Parts = Answer['parts'];
-interface Kept { id?: string; so?: { asked?: string[]; me?: string | null } | null; garage?: Stands; road?: Stands }
+interface Kept { id?: string; so?: { asked?: string[]; me?: string | null } | null; pace?: { n: number; last: number }; garage?: Stands; road?: Stands }
 interface Stands { revision: number; version: number; looked?: number }
 interface Listed { id: string; seconds: number; made: number; scope: 'friends' | 'public'; mine: number | boolean }
 const AREA = 'astra', COURSES = Object.keys(astraCourses), HOUR = 3600, DAY = 86400e3;
 /** Questions in one go, how long a go may take, and how many times what can't be read is asked for before it's theirs to say. */
-const ASKS = 24, LONG = 20e3, TRIES = 3, LISTED = 50, ROAD = 2 * 1024 * 1024, NAMES = { garage: 'Garage', road: 'Your road', times: 'Best times' } as const;
+const ASKS = 24, LONG = 20e3, /** (it lets each person ask its boards forty things a minute, and there are more courses than that) */ MINUTE = 61e3, LATELY = 36, TRIES = 3, LISTED = 50, ROAD = 2 * 1024 * 1024, NAMES = { garage: 'Garage', road: 'Your road', times: 'Best times' } as const;
 const text = (s: string) => new TextEncoder().encode(s), hash = (v: unknown) => shaOf(text(JSON.stringify(sorted(v)))), num = (n: number) => n.toLocaleString('en-GB');
 const keptOf = (x: Crossing) => JSON.parse(x.kept) as Kept;
 
@@ -89,19 +90,19 @@ async function time(c: C, course: string, was: Carried | undefined, me: () => Pr
   } catch (e) { if (!(e instanceof Unread)) throw e; await unread(c, ref, 'time', was, counts); return true; }
 }
 
-/** Asks for what's left to ask for, two at once, until it's had enough for one go. True: that was all of it. */
-async function times(c: C, x: Crossing, rows: Map<string, Carried>): Promise<boolean> {
-  const db = c.env.DB, me = c.actor.account, so = keptOf(x).so ?? {}, asked = new Set(so.asked ?? []), from = Date.now(); let who = so.me, asks = 0; const asking = () => { asks++; };
-  const note = async () => { await db.prepare("UPDATE crossings SET kept = json_set(kept, '$.so', json(?2)) WHERE account = ?1 AND area = 'astra' AND state <> 'back'").bind(me, JSON.stringify({ asked: [...asked], ...who === undefined ? {} : { me: who } })).run(); };
+/** Asks for what's left to ask for, two at once, until it's had enough for one go, or asked as much as it may for now. The seconds until there's more to ask; null, that was all of it. */
+async function times(c: C, x: Crossing, rows: Map<string, Carried>): Promise<number | null> {
+  const db = c.env.DB, me = c.actor.account, kept = keptOf(x), so = kept.so ?? {}, asked = new Set(so.asked ?? []), from = Date.now(), at = () => +c.now + Date.now() - from, pace = kept.pace && kept.pace.last + MINUTE > +c.now ? { ...kept.pace } : { n: 0, last: +c.now }; let who = so.me, asks = 0; const asking = () => { asks++; pace.n++; pace.last = at(); };
+  const note = async () => { await db.prepare("UPDATE crossings SET kept = json_set(kept, '$.so', json(?2), '$.pace', json(?3)) WHERE account = ?1 AND area = 'astra' AND state <> 'back'").bind(me, JSON.stringify({ asked: [...asked], ...who === undefined ? {} : { me: who } }), JSON.stringify(pace)).run(); };
   // (asked once, though two courses may want it at the same moment)
   let being: Promise<string | null> | null = null; const mine = async () => who !== undefined ? who : who = await (being ??= (asking(), ask<{ me?: { id?: string } | null }>(c, 'social', { op: 'read', owner: c.actor.gen1!.id }).then((r) => r?.me?.id ?? null)));
   // (what couldn't be read is asked for again, once a go, when all the rest has been)
   const first = COURSES.filter((k) => !asked.has(k)), again = !first.length, todo = again ? [...rows.values()].filter((r) => r.kind === 'time' && r.state === 'stuck').map((r) => r.ref.slice(5)) : first;
-  while (todo.length && asks < ASKS && Date.now() - from < LONG) {
+  while (todo.length && asks < ASKS && pace.n < LATELY && Date.now() - from < LONG) {
     const two = todo.splice(0, 2), did = await Promise.all(two.map((k) => time(c, k, rows.get(`time:${k}`), mine, again, asking)));
     for (const k of two) asked.add(k); if (did.includes(false)) { for (const k of COURSES) asked.add(k); todo.length = 0; await db.prepare("DELETE FROM carried WHERE account = ?1 AND area = 'astra' AND kind = 'time'").bind(me).run(); } await note();
   }
-  return COURSES.every((k) => asked.has(k));
+  return COURSES.every((k) => asked.has(k)) ? null : pace.n < LATELY ? 0 : Math.max(1, Math.ceil((pace.last + MINUTE - at()) / 1000));
 }
 
 /* ---- the switch ---- */
@@ -167,11 +168,11 @@ async function across(c: C): Promise<Answer> {
   // (once it's here, only what Astra for Mac or the old page has put there since is looked for, and once a day's enough)
   if (on && !k.so && x.looked + DAY > now) return answer(x, new Map(), HOUR);
   try {
-    let rows = await rowsOf(c); const done = COURSES.every((q) => k.so?.asked?.includes(q)), all = await times(c, x, rows);
+    let rows = await rowsOf(c); const done = COURSES.every((q) => k.so?.asked?.includes(q)), wait = await times(c, x, rows), all = wait === null;
     if (!on || all) { if (!on) await garage(c, rows.get('garage'), done); await road(c, rows.get('road'), done); }
     const is = await crossingOf(db, me, AREA); if (!is) throw new Refused('not_found'); x = is; rows = await rowsOf(c);
     if (x.tries) { await crossed(db, me, AREA, { tries: 0, error: null }).run(); x = { ...x, tries: 0, error: null }; }
-    if (!all) return answer(x, rows, 0);
+    if (!all) return answer(x, rows, wait);
     const bad = [...rows.values()].filter((r) => r.state === 'stuck'), tries = Math.min(...bad.map((r) => r.tries)); if (bad.length && !on) return answer(x, rows, tries < TRIES ? later(tries + 1, 30, HOUR) : null);
     if (c.body.to === 'copy' && !on) { if (x.state !== 'checked') await crossed(db, me, AREA, { state: 'checked' }).run(); return answer({ ...x, state: 'checked' }, rows, null); }
     return await put(c, x, rows, !on) ?? answer(x, rows, 1);

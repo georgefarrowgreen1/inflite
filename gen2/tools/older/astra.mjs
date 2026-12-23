@@ -6,7 +6,7 @@ import { astraCourses } from '@inflite/astra/rules/courses.js';
 import { valid } from '@inflite/astra/rules/road.js';
 import { json } from './index.mjs';
 
-const HOUR = 36e5, DAY = 24 * HOUR, FIT = '/api/fitness/', LISTED = 50;
+const HOUR = 36e5, DAY = 24 * HOUR, /** what each person may ask of a board in a minute */ PACE = 40, FIT = '/api/fitness/', LISTED = 50;
 export const ways = { someone: 'answers as somebody else', torn: 'gives a time with the end of it missing', crowded: 'has fifty faster on every board', roadless: 'has nowhere to keep a road' };
 const no = (status, error, more = {}) => json({ error, ...more }, status), GONE = 'Your account changed. Refresh Fitness before continuing.';
 
@@ -33,6 +33,7 @@ export async function answers(request, s) {
     const b = await request.json().catch(() => null), fits = isRoad ? b?.road === null || valid(b?.road) : validSetup(b?.setup); if (!Number.isSafeInteger(b?.revision) || !fits) return no(400, isRoad ? 'Choose a valid projected Astra road.' : 'Check your Astra setup and try again.');
     if (b.revision !== now.revision) return no(409, 'Your setup changed on another device.', now); const next = { revision: now.revision + 1, [what]: b[what] }; s.put(key, next); return json(next);
   }
+  const lately = (s.get(`asked/${who}`) ?? []).filter((t) => t > s.now() - 6e4); if (lately.length >= PACE) return no(429, 'Too many tries. Try again in a minute.'); s.put(`asked/${who}`, [...lately, s.now()]);
   const b = await request.json().catch(() => ({})), { course } = b, mine = s.get(`joined/${who}`); if (!mine) return no(403, 'Join Fitness + in Groups to use live events.'); if (!Object.hasOwn(astraCourses, course ?? '')) return no(400, 'Choose a course.');
   const all = s.list(`time/${course}/`).map(([k, t]) => ({ who: k.split('/')[2], ...t })), seen = [...all.filter((t) => t.who === who || t.scope === 'public' || s.get(`joined/${t.who}`)), ...(s.wrong('crowded') ? Array.from({ length: LISTED }, (_, i) => ({ who: `x${i}`, seconds: 60 + i, made: s.now() - DAY, scope: 'public', trace: [] })) : [])].sort((a, z) => a.seconds - z.seconds || a.made - z.made);
   switch (b.op) {
