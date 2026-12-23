@@ -11,8 +11,6 @@ import { counted, filled, fits, hadChat, hashSaid, heard, here, homeOf, inChat, 
 import { settle, tellSaid, toTell } from './tell.ts';
 
 type Statement = D1PreparedStatement;
-/** Settling some times has longer: it's when they all suit that's being waited for. */
-const SETTLE = 60 * DAY;
 
 /* ---- sealed for the right people: what anything said, changed, marked or left to go later shares ---- */
 interface Sealed { list?: number; wraps: Record<string, string> }
@@ -73,7 +71,7 @@ async function edit(c: C<'chat.edit'>): Promise<{ said: Said }> {
     const s = await own(db, me, chat, msg); if (s.back !== null) throw new Refused('cannot', 'You’ve taken that back, so it can’t be changed.');
     if (s.n === b.n && s.body === b.body && s.key === b.key) return shown(db, me, msg);
     if (b.n !== s.n + 1) throw new Refused('changed_elsewhere', undefined, { current: s.n });
-    if (s.at < now - (b.settle ? SETTLE : DAY)) throw new Refused('cannot', b.settle ? 'It’s been more than sixty days, so it can’t be changed now.' : 'It’s been more than a day, so it can’t be changed now.');
+    if (!b.settle && s.at < now - DAY) throw new Refused('cannot', 'It’s been more than a day, so it can’t be changed now.');
     await inChat(db, me, chat); const more = size - s.size;
     // (it goes to whoever has it. Someone who's left since, or who's blocked, or been blocked, can't be given the new words, so they don't keep the old ones as if they stood)
     const { results } = await db.prepare(`SELECT w.account, ${noBlock('w.account', '?2')} AS ok FROM wraps w WHERE w.msg = ?1`).bind(msg, me).all<{ account: string; ok: number }>(), without = results.filter((w) => !w.ok || !Object.hasOwn(b.wraps, w.account)).map((w) => w.account);

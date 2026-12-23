@@ -45,6 +45,10 @@ test('a place removed here isn’t brought back, and is said', async () => {
   const w = await across(); await w.go(); await w.drop((await w.items()).find((i) => i.title === 'Taveuni')!); let a = await w.go(); assert.deepEqual([a.state, sides(a)], ['on', [[5, 5]]]); assert.ok(a.left.includes('1 you’ve removed here is left out.'), a.left.join(' ')); assert.ok(!(await w.titles()).includes('Taveuni'));
   await w.run('back'); a = await w.go(); assert.deepEqual([a.state, sides(a), (await w.items()).length], ['on', [[5, 5]], 4], 'and going back and coming again doesn’t either');
 });
+test('a place taken off here is one they’ve removed, though it’s kept: it doesn’t count, and nothing looks unfinished', async () => {
+  const w = await across(); await w.go(); const i = (await w.items()).find((x) => x.title === 'Taveuni')!, saved = async (saved: boolean) => { const { version } = (await w.items()).find((x) => x.id === i.id)!; await w.core.ok(w.me, 'items.change', { params: { id: i.id }, body: { version, data: { saved } } }); };
+  await saved(false); let a = await w.go(); assert.deepEqual([a.state, a.next, sides(a)], ['on', null, [[5, 5]]]); assert.ok(a.left.includes('1 you’ve removed here is left out.'), a.left.join(' ')); await w.run('back'); a = await w.go(); assert.deepEqual([a.state, sides(a), (await w.items()).length], ['on', [[5, 5]], 5]); await saved(true); a = await w.go(); assert.deepEqual([sides(a), a.left.some((l) => /removed/.test(l))], [[[6, 6]], false]);
+});
 test('stopped half way, it carries on: at every write, and at every answer', async () => {
   const want = async (w: World, why: string) => { const a = await w.go(); assert.deepEqual([a.state, sides(a), await w.titles(), await w.said()], ['on', [[6, 6]], FIVE, ['Brought 5 places from the older InFlite']], why); };
   for (let stop = 1; stop < 14; stop++) for (const kept of [false, true]) {
@@ -52,6 +56,16 @@ test('stopped half way, it carries on: at every write, and at every answer', asy
     try { await w.go(); } catch (e) { assert.match((e as Error).message, /broken/); } w.db.batch = batch; await want(w, `${kept ? 'just after' : 'at'} batch ${stop}`);
   }
   for (const as of ['503', '429', '401', '409', 'half', 'lost', 'list']) for (const after of [0, 1, 2]) { const w = await across(); await w.old.order({ area: 'weather', do: 'stop', as, after }); await assert.rejects(w.go(), Error, as); assert.deepEqual(await w.items(), []); await w.old.order({ area: 'weather', do: 'back' }); await want(w, `${as} after ${after}`); }
+});
+test('one that looked before another had brought them, and writes after, leaves them here', async () => {
+  const w = await across(), batch = w.db.batch.bind(w.db); let first = true; w.db.batch = (async (all: D1PreparedStatement[]) => { if (first) { first = false; await w.go(); } return batch(all); }) as typeof w.db.batch;
+  const a = await w.run(); assert.deepEqual([...new Set((await w.rows('SELECT state FROM carried')).map((r) => r.state))], ['here']); assert.deepEqual([sides(a), await w.titles(), await w.said()], [[[6, 6]], FIVE, ['Brought 5 places from the older InFlite']]);
+});
+test('one that looked once a place had gone from there, and writes after another has brought it, leaves it as brought', async () => {
+  const w = await across(); await w.go('copy'); const box = w.old.state('weather'), before = structuredClone(w.kept()); w.edit((d) => { d.places = d.places.filter((p) => (p as { name: string }).name !== 'Whitby'); }); const after = structuredClone(w.kept());
+  // (the other read it there before it went, and brings it between this one's look and its writing)
+  const batch = w.db.batch.bind(w.db); let first = true; w.db.batch = (async (all: D1PreparedStatement[]) => { if (first) { first = false; box.put('maya/kept', before); await w.run(); box.put('maya/kept', after); } return batch(all); }) as typeof w.db.batch;
+  const a = await w.go(); assert.deepEqual([a.state, sides(a), await w.titles(), (await w.rows("SELECT ref FROM carried WHERE state = 'here'")).length], ['on', [[5, 6]], FIVE, 6]);
 });
 test('two of them at once bring one of each', async () => {
   const w = await across(); await w.go('copy'); const done = await Promise.allSettled([w.run(), w.run('copy'), w.run(), w.run('copy')]); assert.equal(await w.state(), 'on'); assert.ok(done.some((d) => d.status === 'fulfilled' && d.value.state === 'on')); for (const d of done) if (d.status === 'rejected') assert.match(String(d.reason), /busy/); await w.go(); assert.deepEqual(await w.titles(), FIVE); assert.equal((await w.said()).length, 1);
@@ -104,7 +118,7 @@ test('not switched until its own count is right, and then only what’s missing 
   assert.equal((await w.go()).state, 'on'); assert.deepEqual(await w.titles(), FIVE); assert.ok(had.every((id) => id) && (await w.items()).filter((i) => had.includes(i.id)).length === 4, 'the rest are the same ones');
 });
 test('one saved there afterwards comes within its next look; one removed there stays here', async () => {
-  const w = await across(); await w.go(); await w.old.order({ area: 'weather', do: 'late' }); w.edit((d) => { d.places.splice(1, 1); }); const a = await w.go(); assert.deepEqual([a.state, sides(a)], ['on', [[6, 6]]]); assert.deepEqual(await w.titles(), [...FIVE, 'Keswick'].sort()); assert.deepEqual((await w.said()).sort(), ['Brought 5 places from the older InFlite', 'Brought “Keswick” from the older InFlite']);
+  const w = await across(); await w.go(); await w.old.order({ area: 'weather', do: 'late' }); w.edit((d) => { d.places.splice(1, 1); }); const a = await w.go(); assert.deepEqual([a.state, sides(a)], ['on', [[6, 7]]], 'seven are here'); assert.deepEqual(await w.titles(), [...FIVE, 'Keswick'].sort()); assert.deepEqual((await w.said()).sort(), ['Brought 5 places from the older InFlite', 'Brought “Keswick” from the older InFlite']);
   w.me.home = { label: 'New house', lat: 53, lon: -1 }; w.edit((d) => { d.settings = { ...d.settings, temp: 'c' }; }); const b = await w.go(); assert.equal(b.account, undefined, 'and home, units and outings are theirs from now on'); assert.deepEqual((await w.chosen())!.outings, ['run', 'walk', 'ride', 'swim']);
 });
 test('once it’s here nothing more is read there to show them, and until then it is', async () => {

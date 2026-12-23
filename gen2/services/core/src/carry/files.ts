@@ -12,19 +12,18 @@ import type { Env } from '../env.ts';
 import { said } from '../journal.ts';
 import { DEEP } from '../folders.ts';
 import { readInside } from '../inside.ts';
+import { sentHere, shaOf } from '../left.ts';
 import { VERSIONS, letGo } from '../stored.ts';
 import { Stale, commit, contentOf, dataOf, findAll, journalled, settled, write, type Row, type Write } from '../store.ts';
 import { fileName } from '../views/files.ts';
 import { clip, count, listOf } from '../views/say.ts';
-import { Off, SHORT, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, refused, type Crossing } from './ledger.ts';
+import { Off, SHORT, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, refused, type Crossing } from './ledger.ts';
 import type { Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>;
-const AREA = 'files', FROM = 'from the older InFlite', MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const AREA = 'files', FROM = 'from the older InFlite', OLDER = 'The older InFlite', DAY = 864e5;
 /** One go: this long, this many bytes, or this many times the older one's asked, as one request may only call other Workers so often. One commit: this many items. */
 const LONG = 20e3, MUCH = 40e6, ASKS = 24, LOT = 200;
-/** How long after each failure a file is tried again: five tries, over a day. */
-const WAITS = [0, 5 * MIN, HOUR, 5 * HOUR, 18 * HOUR], TRIES = WAITS.length;
 
 /** What 1.0 says of something: a file or a folder, or an earlier version, whose `modifiedAt` is when other bytes took over from it. */
 interface Said { name?: string; parentId?: string | null; mime: string; size: number; createdAt: number; modifiedAt: number; favourite?: boolean }
@@ -74,7 +73,9 @@ const quote = (t: Thing) => `“${clip(fileName(t.raw.name ?? ''), 120)}”`;
 function called(g: Go, t: Thing) { const of = t.part ? g.all.get(at(t.ref)) : t; return `${t.part ? 'An earlier version of ' : ''}${of ? quote(of) : 'a file'}`; }
 const LINES = 30;
 function answer(g: Go, next: number | null, more: string[] = []): Answer {
-  const all = counts(g), on = g.x.state === 'on', done = (t: Thing) => t.state === 'here' || t.here !== null || !on && t.state === 'copied', n = (kind: Thing['kind']) => { const some = all.filter((t) => t.kind === kind); return { there: some.length, here: some.filter(done).length }; };
+  const all = counts(g), on = g.x.state === 'on', done = (t: Thing) => t.state === 'here' || t.here !== null || !on && t.state === 'copied';
+  // (once it's here, what has been removed there since is still here, and counts as that)
+  const only = on ? [...g.all.values()].filter((t) => t.more.gone && t.state === 'here' && !removed(g, t)) : [], n = (kind: Thing['kind']) => { const some = all.filter((t) => t.kind === kind); return { there: some.length, here: some.filter(done).length + only.filter((t) => t.kind === kind).length }; };
   const behind = [...g.all.values()].filter((t) => !t.more.gone && (t.state === 'stuck' || t.state === 'left')), off = mains(g).filter((t) => !t.more.gone && removed(g, t)).length;
   const lines = [...more, ...behind.filter((t) => !t.part || g.all.get(at(t.ref))?.state !== 'left').map((t) => `${called(g, t)} ${t.error ?? SHORT}.`)];
   return { state: g.x.state, parts: [{ id: 'files', name: 'Files', ...n('file') }, { id: 'folders', name: 'Folders', ...n('folder') }, { id: 'versions', name: 'Earlier versions', ...n('version') }], stuck: behind.filter((t) => t.state === 'stuck').length,
@@ -229,10 +230,21 @@ const been = (t: Thing, here: number, fresh = false) => { Object.assign(t, { sta
 /** Everything that's copied and isn't here yet, folders first. Whatever has an id here already is looked at, not written over: somebody may have done something to it. */
 async function place(g: Go): Promise<void> {
   const ready = mains(g).filter((t) => t.state === 'copied' && !t.more.gone), order = (t: Thing) => t.kind === 'folder' ? depth(g, t) : DEEP + 1, first = ready.filter((t) => t.here === null).sort((a, b) => order(a) - order(b));
-  for (let i = 0; i < first.length; i += LOT) await lot(g, first.slice(i, i + LOT));
+  await met(g, first.filter((t) => t.kind === 'file' && t.item === itemOf(t.ref) && !partsOf(g, t.ref).length)); for (let i = 0; i < first.length; i += LOT) await lot(g, first.slice(i, i + LOT));
   for (const t of ready.filter((x) => x.here !== null).sort((a, b) => order(a) - order(b))) await newer(g, t);
   // (versions that came by themselves, for a file that's here)
   for (const t of mains(g)) { const parts = t.kind === 'file' && t.state === 'here' ? partsOf(g, t.ref).filter((p) => p.state === 'copied' && !p.more.gone) : []; if (parts.length) await attached(g, t, parts, t.item); }
+}
+/** One that a device of theirs has sent here already, by itself, is that one: it's theirs as it is, so nothing from there is written over it. Each is only one of them. */
+async function met(g: Go, some: Thing[]): Promise<void> {
+  const sent = some.length ? await sentHere(g.db, g.me) : [];
+  for (const t of sent.length ? some : []) for (const s of sent) if (s.size === t.size && s.name === fileName(t.raw.name ?? '') && [t.raw.parentId && g.all.get(at(t.raw.parentId))?.item || null, placeOf(g, t) ?? null].includes(s.folder) && await inside(g, s.key) === t.sha) { t.item = s.item; sent.splice(sent.indexOf(s), 1); break; }
+}
+const inside = (g: Go, key: string) => shaOf(g.c.env, key).catch(() => { throw new Refused('busy'); });
+/** Which of what's kept of a file is the very same as what's new there: it was sent here from a device as well, or they've put it in themselves. */
+async function kept(g: Go, t: Thing, r: Row): Promise<string | null> {
+  const { results } = await g.db.prepare('SELECT key, sha FROM stored WHERE gone IS NULL AND size = ?1 AND key <> ?2 AND (key = ?3 OR key IN (SELECT key FROM versions WHERE item = ?4))').bind(t.size, t.key, fileIn(r), r.id).all<{ key: string; sha: string | null }>();
+  for (const s of results) if ((s.sha ?? await inside(g, s.key)) === t.sha) return s.key; return null;
 }
 async function lot(g: Go, some: Thing[]): Promise<void> {
   for (let turn = 0; ; turn++) {
@@ -256,6 +268,8 @@ async function lot(g: Go, some: Thing[]): Promise<void> {
     if (g.x.state === 'checked') g.x.switched = g.now; for (const t of now) hold(g, t); for (const w of writes) g.items.set(w.now.id, w.now); for (const [space, seq] of seqs) g.c.touch(space, 'items', seq); await letGo(g.c.env, drop, g.now); return;
   }
 }
+/** Whose doing it is that something comes: theirs while they're moving, and the older one's for what comes by itself after that. */
+const doing = (g: Go) => g.x.state === 'on' ? { by: 'connector', who: OLDER } as const : { by: 'you', who: g.c.actor.name } as const;
 /** Something that's here already, and has changed there. If nobody has touched it here it's as it is there; if they have, theirs stays, and other bytes go beside it. */
 async function newer(g: Go, t: Thing): Promise<void> {
   const was = t.more.was, parts = partsOf(g, t.ref).filter((p) => p.state === 'copied' && !p.more.gone), swap = t.kind === 'file' && t.key !== was?.key, star = !!t.raw.favourite, stars = () => star === !!was?.raw.favourite ? [] : star ? [pin(g, t.item, g.now)] : [g.db.prepare('DELETE FROM pins WHERE account = ?1 AND item = ?2').bind(g.me, t.item)];
@@ -267,6 +281,7 @@ async function newer(g: Go, t: Thing): Promise<void> {
     const named = !was || titled({ ...t, raw: was.raw }) !== like.title, is = (folder: string | undefined) => contentOf(settled(want(folder))) === contentOf(r), ours = r.space === g.me && r.version === t.here! + 1 && ((swap || named) && is(d.folder) || (swap || named || t.raw.parentId !== was.raw.parentId) && is(to.folder));
     if (r.version !== t.here && !ours) {
       if (!swap) { been(t, t.here!); await keep(g, t); return; }
+      const same = await kept(g, t, r); if (same) { const own = t.key!; been(t, t.here!); t.key = same; await keep(g, t); await letGo(g.c.env, [own], g.now); if (parts.length) await attached(g, t, parts, t.item); return; }
       const item = `${itemOf(t.ref)}_${t.there}`, next: Thing = { ...t, item, more: { ...t.more } }, at0 = d.folder ? (await findAll(g.db, [d.folder])).get(d.folder) : undefined, row = rowOf(g, next, live(at0) && at0.space === g.me ? d.folder : undefined); been(next, 1, true);
       // (the one put aside there may be the very one that's here, or an earlier version of it)
       const own = parts.filter((p) => p.key === was?.key), rest = parts.filter((p) => p.key !== was?.key); for (const p of own) been(p, 1); for (const p of rest) { been(p, 1, true); p.item = item; }
@@ -276,7 +291,7 @@ async function newer(g: Go, t: Thing): Promise<void> {
     let done: Row | null = r;
     if (r.version === t.here) for (const folder of new Set([to.folder, d.folder])) {
       const now = settled(want(folder)); if (contentOf(now) === contentOf(r)) break; const verb = swap ? 'Brought a newer' : 'Brought a change to';
-      try { done = (await write(g.c, r, now, { by: 'connector', say: `${verb} “${clip(now.title, 80)}” ${FROM}` })).row; break; } catch (e) {
+      try { done = (await write(g.c, r, now, { ...doing(g), say: `${verb} “${clip(now.title, 80)}” ${FROM}` })).row; break; } catch (e) {
         // (it can't go in that folder, because of what they've done with either here: it stays where it is)
         if (!(e instanceof Refused)) throw e; if (e.code === 'changed_elsewhere') { done = null; break; } if (e.extra.field !== 'data.folder' || folder === d.folder) throw e;
       }
@@ -315,10 +330,10 @@ async function proved(g: Go): Promise<string[]> {
 }
 /** It's here: said once, for all that came. */
 async function finished(g: Go): Promise<void> {
-  const came = [...g.all.values()].filter((t) => t.more.fresh), n = sum(came), all = counts(g), side = sum(all), first = g.x.state !== 'on'; for (const t of came) delete t.more.fresh;
+  const came = [...g.all.values()].filter((t) => t.more.fresh), n = sum(came), all = counts(g), side = sum(all), first = g.x.state !== 'on', { by, who } = doing(g); for (const t of came) delete t.more.fresh;
   const what = [n.files && count(n.files, 'file'), n.folders && count(n.folders, 'folder')].filter((s) => typeof s === 'string'); if (!first && !came.length) return;
   const o = { state: 'on' as const, ...first ? { switched: g.now } : {}, counted: JSON.stringify({ there: side, here: side }), error: null, tries: 0 }; Object.assign(g.x, o);
-  await commit(g.db, [], [...rows(g, came), crossed(g.db, g.me, AREA, o), ...what.length ? journalled(g.db, [said(g.c, g.me, `Brought ${listOf(what)} ${FROM}`, 'you', g.c.actor.name)]) : []]); g.c.touch(g.me);
+  await commit(g.db, [], [...rows(g, came), crossed(g.db, g.me, AREA, o), ...what.length ? journalled(g.db, [said(g.c, g.me, `Brought ${listOf(what)} ${FROM}`, by, who)]) : []]); g.c.touch(g.me);
   const text = came.flatMap((t) => t.kind === 'file' ? g.items.get(t.item) ?? [] : []).filter(live).slice(0, 40); g.c.later((async () => { for (const r of text) await readInside(g.c.env, r); })());
 }
 

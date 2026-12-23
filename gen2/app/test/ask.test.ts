@@ -16,6 +16,11 @@ async function comes(q: string, r: Records = records()): Promise<string> {
   if (i.kind === 'find') return `find “${i.q}”${i.question ? '?' : ''}: ${words(await find(i.q, r))}`; const { kind, ...x } = i; return [kind, ...Object.values(x)].join(' ').trim();
 }
 
+test('a day in an answer keeps its capital, whenever it was', async () => {
+  const [post] = await records().mail({ person: 'tom@reyes.example' }), on = (at: string): Records => ({ ...records(), mail: async () => [{ ...post!, at }] });
+  assert.equal(await comes('emails from Tom', on('2026-12-12T09:00:00Z')), 'The latest from Tom Reyes is “Dinner”, 12 December.'); assert.equal(await comes('emails from Tom', on('2026-12-20T09:00:00Z')), 'The latest from Tom Reyes is “Dinner”, yesterday.');
+  assert.equal(await comes('when is the boiler warranty'), 'Boiler warranty: expires on 14 March.');
+});
 const SAID: [string, string][] = [
   ['Plan Saturday around a long ride and dinner at seven', 'move-session 09:00: Long ride, 3 hours, moved from Sunday 27 December. Dry until 14:00. / +task Tomorrow: Remind you to book a table for two. / draft Draft: to Tom: “Dinner at seven on Saturday?”'],
   ['Remind me to call Nan tomorrow at 3pm', '+task Tomorrow: Remind you to call Nan at 15:00.'],

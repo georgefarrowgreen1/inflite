@@ -228,7 +228,8 @@ export const across: Special = {
     const r = await send(w, 'email.undo', null, { body: i.body, key: w.key }), { signedOut } = r as { signedOut?: string };
     if (signedOut) await Promise.all([endStreams(w, itself(signedOut)), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, signedOut))]); return r;
   },
-  'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }); await endStreams(w, a, { access: [a.access] }); return r; },
+  // (they're signed out by now, and aren't kept waiting for long to hear it: the rest goes on)
+  'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }), rest = endStreams(w, a, { access: [a.access] }); w.wait(rest); await Promise.race([rest, new Promise((ok) => setTimeout(ok, 1000))]); return r; },
   'signout.others': async (w, a) => { const r = await send(w, 'signout.others', a, { key: w.key }); await endStreams(w, a, { keep: a.access }); return r; },
   'access.list': async (w, a) => {
     const [r, more] = await Promise.all([send(w, 'access.list', a), outside(w, a).catch(() => null)]);

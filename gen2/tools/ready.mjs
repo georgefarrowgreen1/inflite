@@ -62,6 +62,9 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
   else if (!/^[A-Z0-9]{10}\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(app)) say('release', 'APPLE_APP isn’t a team id, a dot and a bundle id.', 'A team id is ten capitals and digits.');
   else say('done', 'The iPhone app is named.');
 
+  // (moving mail reads the first generation's own, which the live site isn't joined to before then)
+  if (site.first && /(^|,)\s*mail:/.test(S.live.vars.MOVES ?? '') && !['d1_databases', 'r2_buckets'].every((k) => S.mail[k]?.some((x) => x.binding === { d1_databases: 'OLD_DB', r2_buckets: 'OLD_MAIL' }[k]))) say('release', 'Mail is in MOVES, and the older Mail isn’t joined to it.', 'Name OLD_DB and OLD_MAIL in services/mail/wrangler.jsonc, as docs/going-live.md says.');
+
   /* ---- Cloudflare ---- */
   if (!await signedIn(site, run, say)) { say('unsure', 'Queues, databases, secrets and mail rules, until you’re signed in.'); } else {
     const jobs = [...new Set(S.live.queues.consumers.flatMap((c) => [c.queue, c.dead_letter_queue]))].filter(Boolean);

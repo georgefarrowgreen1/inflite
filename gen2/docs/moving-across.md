@@ -48,14 +48,14 @@ Somebody who has disconnected one of the first generation’s apps here doesn’
 
 A conversation has two ends, so Chat moves for everyone at once. Until it does, Chat in InFlite 2 is the older one’s.
 
-1. **Copied.** Each person’s chats are brought here as them, by the sign-in they already have there, a little at a time. It can stop anywhere and carry on, and doing it twice changes nothing. Messages stay locked as they were: only people’s own devices open them. A photo to be seen once is never asked for, since asking opens it, and nobody’s marked as having seen anything. What each has chosen to show there (when they’ve read something, when they were last there, that they’re typing) is what’s shown here until everyone moves. For someone who comes later, whatever they’d turned off there starts off here.
+1. **Copied.** Each person’s chats are brought here as them, by the sign-in they already have there, a little at a time. It can stop anywhere and carry on, and doing it twice changes nothing. Messages stay locked as they were: only people’s own devices open them. Each keeps its own time, so it goes 30 days after it was sent, here as there, and one that’s past that is never brought or counted. A photo to be seen once is never asked for, since asking opens it, and nobody’s marked as having seen anything. What each has chosen to show there (when they’ve read something, when they were last there, that they’re typing) is what’s shown here until everyone moves. For someone who comes later, whatever they’d turned off there starts off here.
 2. **Counted.** Friends, groups, messages, marks, files and what’s unread are counted on both sides. Each person’s says *all here* only when every number agrees, or there’s a name for why it doesn’t: still on its way, a photo that had gone, one to be seen once, faded or deleted here, more than the older Chat gives at once (its newest 300 in a chat), or from someone who isn’t in the group here. If something here and there has the same number and different words, it stops, and both are kept. `node services/chat/tools/move.mjs --next` or `--live` prints the numbers, and no names.
 3. **Switched.** The owner moves everyone, in Settings. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come waits for them.
 4. **In step for 35 days.** What’s said in the older Chat afterwards still comes, every ten minutes, and tells whoever it’s for once. What’s said here doesn’t go back to it. Blocking someone or ending a chat here does the same there, and what’s been read there is read here. What someone’s deleted here isn’t brought back.
 
-*To go back*, the owner says so in the same place, or, if the app itself is the trouble, `node services/chat/tools/move.mjs back --live`. The older Chat has everything up to the switch, untouched. What was said since stays here to be read, and each person’s own device puts it back there. Go back before putting an older version of InFlite 2 out.
+*To go back*, the owner says so in the same place, or, if the app itself is the trouble, `node services/chat/tools/move.mjs back --live`. The older Chat has everything up to the switch, untouched. What was said since can be read here until it’s 30 days old, and each person’s own device puts it back there. Go back before putting an older version of InFlite 2 out.
 
-What a device still has that the older Chat has let go of is brought by that device. It’s there for that person alone, until the other person’s device brings the very same.
+What a device still has from the last 30 days that the older Chat has let go of is brought by that device. It’s there for that person alone, until the other person’s device brings the very same.
 
 To practise all of it on staging, with invented people: `node tools/practice.mjs chat --env next`.
 
@@ -133,11 +133,13 @@ A browser keeps these for one address only, and another address can’t see them
 | Changes to notes, events, people and reminders | Sent. One that was changed here as well is shown both ways, and the person chooses |
 | Files waiting to go up | They go into Library |
 | Something half written, or captured | A note that says where it’s from, or a reminder |
-| Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old |
+| Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old. Each goes once, whichever InFlite sends it: see below |
 | Chat’s and Fitness’s own unsent things | Chat and Fitness bring them |
 | Weather’s places, for someone who never signed in there | Offered |
 | Hive’s conversations | Put aside |
 | Somebody else’s things, on a shared device | Left locked, and said, until that person signs in there |
+
+**A message somebody pressed Send on in the older Mail with no connection** is a draft here, and still waits there too, in case the address is given back. Sent from here, it’s marked on that device, so the older Mail drops it before it sends anything. Sent by the older Mail, its draft here says so. Two cases can’t be reached, so think of them before giving the address back: a message sent from here on one device while it waited on another that hasn’t opened InFlite since, and a page of the older InFlite that’s been left open the whole time. Open InFlite on each device first, and close any old page.
 
 **At the apps’ own addresses**, `chat.inflite.ai` and the rest, InFlite 2 can’t bring them, as they belong to that address. So a small page there looks on the device. With nothing waiting it goes straight on to the right place in InFlite 2. With something waiting, it says what, and opens the older app so that it can be sent.
 

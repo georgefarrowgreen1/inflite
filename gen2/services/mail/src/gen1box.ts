@@ -153,6 +153,8 @@ export async function movable(env: Env, a: Actor, id: string) {
   const d = await full(env, a, id); if (d.folder !== 'drafts') throw new Refused('already_done', 'That’s already been sent.');
   if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in the older InFlite.');
 }
+/** Which messages its pages had waiting on a device have gone since, by the pages' own names for them. */
+export const went = async (env: Env, a: Actor, keys: string[]): Promise<string[]> => { const { sent = [] } = await json<{ sent?: string[] }>(env, a, `/api/sends?keys=${keys.join(',')}`); return keys.filter((k) => sent.includes(k)); };
 export interface Quote { header: string; html: string; text: string; forward: boolean }
 export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; /** when to say nobody has answered, which it keeps itself */ chase: number | null; files: { row: FileRow; bytes: Uint8Array }[] }
 export type Sent = { ok: true } | { ok: false; say: string };

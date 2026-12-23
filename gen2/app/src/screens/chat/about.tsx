@@ -1,5 +1,6 @@
 // What's said about a chat, at its address with /about after it: its photos, files and links, how loud it is, whether it fades, who's in it, and the
 // ways out of it. Back from here is the chat (`inside` in ../../router.ts).
+import { chatDays } from '@inflite/client';
 import type { ComponentChildren, ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, Choice, Detail, Empty, Field, FileButton, Grid, Label, Line, Linkify, RoundButton, Row, Rows, Select, Sheet, Stack, TalkPhotos, Text, Thing, Waiting, say, type MenuItem } from '@inflite/ui';
@@ -41,7 +42,7 @@ function Whole({ chat, who, said }: { chat: Chat; who: WhoIsHere; said: string }
     main={them && <Button glyph={LOOKS.check} onClick={() => set('check')}>Check it’s them</Button>}>
     {them?.keyChanged ? <Banner tone="bad">{`${first}’s key has changed. Check it’s them before you go on.`}</Banner> : them?.checked && <Text size={2} tone="mut">{`You’ve checked that it’s ${first}.`}</Text>}
     {them && on && !them.came && <Text size={2}>{`${first} hasn’t opened the new InFlite yet. What you send will be there when they do.`}</Text>}
-    {stopped ? <><Banner action={<Button disabled={!!does.busy || !online.value} onClick={() => { void does.run(() => unblock(them!.account, chat.name)); }}>Unblock</Button>}>{`You’ve blocked ${first}. They aren’t told.`}</Banner><Trouble of={does.error} /></> : chat.over === 'left' ? <Banner>You aren’t in this group any more. What you had is still here to read.</Banner> : chat.over && <Banner action={them && <Button disabled={!online.value} onClick={() => { void askThem(them.account, first); }}>Ask to chat again</Button>}>This chat has ended. What was said is still here to read.</Banner>}
+    {stopped ? <><Banner action={<Button disabled={!!does.busy || !online.value} onClick={() => { void does.run(() => unblock(them!.account, chat.name)); }}>Unblock</Button>}>{`You’ve blocked ${first}. They aren’t told.`}</Banner><Trouble of={does.error} /></> : chat.over === 'left' ? <Banner>{`You aren’t in this group any more. You can read what you had until it’s ${chatDays} days old.`}</Banner> : chat.over && <Banner action={them && <Button disabled={!online.value} onClick={() => { void askThem(them.account, first); }}>Ask to chat again</Button>}>{`This chat has ended. You can read what was said until it’s ${chatDays} days old.`}</Banner>}
     {group && on && who.state !== 'right' && <NotMatching chat={chat} who={who} onReport={(a) => set({ report: a })} />}
     {group && on && <div><Label end={<Button onClick={() => set('add')}>Add people</Button>}>Who’s here</Label><Stack gap={2}><People chat={chat} who={who} most={all ? undefined : SOME} onPick={(member) => set({ member })} />{!all && others > SOME && <Button wide onClick={() => more(true)}>{`Show all ${others + 1}`}</Button>}</Stack></div>}
     <Had chat={chat} on={on} href={href} said={said} />
@@ -89,11 +90,11 @@ function Quieter({ chat }: { chat: Chat }) {
   return <div><Label>Quieten</Label><Stack gap={2}><Select<Quiet> label="Quieten" hideLabel value={is} onChange={(v) => { if (v !== is && v !== 'until') put.put(v); }} hint={is === 'no' ? undefined : is === 'named' ? 'You’re told when someone mentions you or answers you.' : 'Messages still come. You aren’t told about them.'}
     options={[{ value: 'no', label: 'No' }, ...(is === 'until' ? [{ value: 'until' as const, label: `Until ${day === c.today ? '' : `${dayShort(day, c.today)} at `}${timeAt(c.zone, until)}` }] : []), ...all.map((q) => ({ value: q.is, label: q.label }))]} /><Trouble of={put.error} /></Stack></div>;
 }
-type Days = '0' | '1' | '7' | '30';
+type Days = '0' | '1' | '7';
 function Fades({ chat }: { chat: Chat }) {
-  const put = useLatest((v: Days) => fade(chat.id, (Number(v) || null) as 1 | 7 | 30 | null)), is = put.shown ?? String(chat.fade ?? 0) as Days;
-  return <div><Label>Messages that fade</Label><Stack gap={2}><Choice<Days> label="Messages that fade" value={is} onChange={(v) => { if (v !== is) put.put(v); }} options={[{ value: '0', label: 'Never' }, { value: '1', label: 'A day' }, { value: '7', label: 'A week' }, { value: '30', label: '30 days' }]} />
-    <Text size={2} tone="mut">{is === '0' ? 'What’s said here stays. Everyone in it will see you changed this.' : `What’s said from now on goes ${is === '1' ? 'a day' : is === '7' ? 'a week' : '30 days'} after it’s read. Everyone in it will see you changed this.`}</Text><NeedsConnection>Changing this needs a connection.</NeedsConnection><Trouble of={put.error} /></Stack></div>;
+  const put = useLatest((v: Days) => fade(chat.id, (Number(v) || null) as 1 | 7 | null)), is = put.shown ?? String(chat.fade ?? 0) as Days;
+  return <div><Label>Messages that fade</Label><Stack gap={2}><Text size={2} tone="mut">{`Messages here go ${chatDays} days after they’re sent, for everyone. They can go sooner, once they’ve been read.`}</Text><Choice<Days> label="Messages that fade" value={is} onChange={(v) => { if (v !== is) put.put(v); }} options={[{ value: '0', label: 'Never' }, { value: '1', label: 'A day' }, { value: '7', label: 'A week' }]} />
+    <Text size={2} tone="mut">{is === '0' ? 'Everyone in it will see if you change this.' : `What’s said from now on goes ${is === '1' ? 'a day' : 'a week'} after it’s read. Everyone in it will see you changed this.`}</Text><NeedsConnection>Changing this needs a connection.</NeedsConnection><Trouble of={put.error} /></Stack></div>;
 }
 
 /* ---- what a group's called, and its picture ---- */

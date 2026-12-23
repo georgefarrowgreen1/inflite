@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "2.1.2",
+  "version": "2.3.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
@@ -38437,6 +38437,9 @@
             "evening"
            ]
           },
+          "older": {
+           "type": "boolean"
+          },
           "isa": {
            "default": null,
            "anyOf": [
@@ -41851,6 +41854,103 @@
       "session": []
      }
     ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/left": {
+   "get": {
+    "operationId": "mail.left",
+    "summary": "What became of messages that waited to be sent in the older InFlite’s Mail: here, where each is a draft, and there",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "ids",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 4100,
+       "pattern": "^(?:[\\w-]{1,80}(?:,[\\w-]{1,80}){0,49})?$"
+      }
+     },
+     {
+      "name": "keys",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 4100,
+       "pattern": "^(?:[\\w-]{1,80}(?:,[\\w-]{1,80}){0,49})?$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "here": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "draft",
+               "going",
+               "sent"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "state"
+            ]
+           }
+          },
+          "there": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "here",
+          "there"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 60,
     "x-guests": false
    }
   },
@@ -47693,7 +47793,7 @@
   "/v2/chats/{id}/fade": {
    "put": {
     "operationId": "chat.fade",
-    "summary": "Whether what’s said from now on fades",
+    "summary": "Whether what’s said from now on goes sooner than the 30 days that everything’s kept",
     "tags": [
      "chats"
     ],
@@ -49686,6 +49786,11 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "landed": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
               }
              },
              "required": [
@@ -49746,6 +49851,11 @@
                "maxLength": 40
               },
               "sentAt": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "landed": {
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
@@ -57833,6 +57943,11 @@
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991
+       },
+       "landed": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
        }
       },
       "required": [
@@ -58003,6 +58118,11 @@
         "maxLength": 40
        },
        "sentAt": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "landed": {
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991

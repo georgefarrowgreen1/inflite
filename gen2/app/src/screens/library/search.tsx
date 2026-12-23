@@ -1,10 +1,10 @@
 // Search: what InFlite can read is found by InFlite as it's typed; what it can't, sealed notes and chats, is looked through
 // here and never sent. With no connection it's whatever this device has.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
-import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting } from '@inflite/ui';
+import { effect, signal } from '@preact/signals';
+import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting, say } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { items, kept, load, me, online, useRoute } from '../../data.ts';
+import { items, kept, load, me, online, state, useRoute } from '../../data.ts';
 import { faceOf } from '../../parts/faces.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
@@ -24,6 +24,12 @@ import { useTitle, type ScreenProps } from '../../router.ts';
 
 /** What was last looked for, so that coming back to it from what was found finds it again. It's never in the address. */
 const last = signal(''), NAME = 'searches';
+/** What's been looked for lately, as every search here has it: null until it's been read. */
+const lately = signal<string[] | null>(null);
+// (nor is it for whoever signs in here next)
+effect(() => { if (state.value === 'out') { last.value = ''; lately.value = null; } });
+const latelyKept = async (): Promise<string[]> => { if (!lately.peek()) { const x = await kept.get<string[]>(NAME).catch(() => undefined); lately.value ??= x ?? []; } return lately.peek()!; };
+const putLately = (to: string[]) => { lately.value = to; void kept.set(NAME, to.length ? to : undefined); };
 /** The line of it that matches, when it isn't its name that does. */
 const lineIn = (i: Item | undefined, q: string) => i ? snippetOf(saidBy(i).split('\n').slice(1).join('\n'), q) : '';
 type Chats = typeof import('../../chat.ts');
@@ -39,8 +45,9 @@ export default function Search({ query, pane }: ScreenProps) {
 
   const all: (Brief & { snippet?: string } | Item)[] = away ? mine : on ? found.data?.results ?? [] : [], groups = grouped(all), snippets = new Map(all.map((x) => [x.id, lineIn('data' in x ? x : own.get(x.id), s) || ('snippet' in x ? x.snippet : undefined)]));
   const sealed = on ? [...words].filter(([, w]) => test([w.title, plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'))) : [], threads = on && !away && mails ? mail.data?.threads ?? [] : [], hits = on ? said : [], total = all.length + sealed.length + threads.length + hits.length, busy = on && (s !== q.trim() || (!away && (found.waiting || found.stale)));
-  const [recent, setRecent] = useState<string[]>([]), asked = useRef(false); useEffect(() => { void kept.get<string[]>(NAME).then((x) => setRecent(x ?? []), () => {}); }, []);
-  const remember = () => { const next = recentWith(recent, q); if (next === recent) return; setRecent(next); void kept.set(NAME, next); }, forget = () => { setRecent([]); void kept.set(NAME, undefined); };
+  const recent = lately.value ?? [], asked = useRef(false); useEffect(() => { void latelyKept(); }, []);
+  // (each goes by what's there at that moment: they may have been forgotten, or put back, since this was drawn)
+  const remember = () => { void latelyKept().then((had) => { const next = recentWith(had, q); if (next !== had) putLately(next); }); }, forget = () => { void latelyKept().then((was) => { putLately([]); say('Forgotten', () => { const since = lately.peek() ?? []; putLately([...since, ...was.filter((w) => !since.includes(w))].slice(0, 8)); }); }); };
   // (it's worth keeping once something's opened from it, or it's been looked at for a while)
   useEffect(() => { asked.current = false; if (!on || !total) return; const t = setTimeout(remember, 4000); return () => clearTimeout(t); }, [s, on, !!total]);
   return <Arrows onEscape={() => set('')}><Stack>{!pane && <Title title="Search" detail="Everything you keep" end=<Me /> />}

@@ -144,6 +144,11 @@ test('a first-generation app connects by itself for someone who has one, stays o
   assert.ok(!(await w.t.ok(w.tom, 'connections.list')).connections.some((c) => c.id === 'gen1-notes')); assert.equal(code(await w.t.call(w.tom, 'connections.start', { params: { id: 'gen1-notes' }, body: {} })), 'cannot');
   w.does.pull = async () => { throw new SignedOut(); }; await w.pass(HOUR); assert.equal((await w.state('gen1-notes', ada)).state, 'failing', 'there’s nothing to sign in to, so it keeps trying'); w.does.pull = async () => ({ items: [], cursor: '1' }); await w.pass(7 * HOUR); assert.equal((await w.state('gen1-notes', ada)).state, 'on');
 });
+test('asked for again while it’s being read, it’s read once more; but never sooner than its source said it may be', async () => {
+  const w = await world(); let n = 0, then: (() => void) | null = null; const again = () => w.t.ok(w.ada, 'connections.set', { params: { id: 'cloud' }, body: { sync: true } }); await w.cloud(); await w.pass(1000);
+  w.does.pull = async () => { if (!n++) { await again(); then?.(); } return { items: [], cursor: null }; }; await again(); await w.pass(MIN); assert.equal(n, 2, 'once more, and no more than that');
+  n = 0; then = () => { throw new TryLater(900); }; await again(); await w.pass(14 * MIN); assert.equal(n, 1); await w.pass(2 * MIN); assert.equal(n, 2);
+});
 test('looking brings what’s behind up to date, and leaves alone what’s fresh or failing', async () => { const w = await world(); let n = 0; w.does.pull = async () => { n++; return { items: [], cursor: null }; }; await w.cloud(); await w.pass(1000); const look = async () => { await w.t.ok({ ...w.ada, via: 'system' }, 'live.sync'); await w.pass(500); }; await look(); assert.equal(n, 1); await w.pass(6 * MIN); await look(); assert.equal(n, 2); w.does.pull = async () => { n++; throw new TryLater(3600); }; await w.pass(30 * MIN); const m = n; await look(); await look(); assert.equal(n, m); });
 
 test('a service with a key sends here: the right key, the right place, and only while it’s on', async () => {

@@ -12,6 +12,7 @@ import { importViews } from './import.ts';
 import { paidTo } from './income.ts';
 import { isaOf } from './isa.ts';
 import { planOf } from './plan.ts';
+import { holds, olders } from './watch.ts';
 import { addDays, dayAt, monthOf, nextDay, shortOf, zoneOr } from './when.ts';
 import { asSaid, minorOf, moved, pence, sold, symbolOf, thingOf, valued, type Known, type Line, type Thing } from './worth.ts';
 export { alike, freshOf, settles } from './import.ts';
@@ -91,11 +92,11 @@ export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
   async 'money.get'(c) {
     const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), month = monthOf(today), year = monthOf(addDays(month.from, -335)).from, spaces = JSON.stringify(await visible(db, c.actor));
     const ask = async (where: string, ...v: (string | number)[]) => (await db.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND ${where}`).bind(spaces, ...v).all<Row>()).results.map((r) => ({ r, i: toItem(r, c.actor) as Cash }));
-    const [bills, paid, sums, rest, plan, months, may, there] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
+    const [bills, paid, sums, rest, plan, months, may, there, here] = await Promise.all([ask("json_extract(data, '$.kind') IN ('bill', 'subscription')"), ask("json_extract(data, '$.kind') IN ('payment', 'income') ORDER BY coalesce(all_day, date(coalesce(starts, created) / 1000, 'unixepoch')) DESC, created DESC, id LIMIT 60"),
       db.prepare("SELECT json_extract(data, '$.currency') AS currency, count(*) AS n, sum(CASE WHEN json_extract(data, '$.amount') > 0 THEN json_extract(data, '$.amount') ELSE 0 END) AS got, sum(CASE WHEN json_extract(data, '$.amount') < 0 THEN -json_extract(data, '$.amount') ELSE 0 END) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1 ORDER BY n DESC").bind(spaces, month.from, month.to).all<{ currency: string; n: number; got: number; went: number }>(),
       ask("json_extract(data, '$.kind') IN ('holding', 'account', 'watch', 'isa') ORDER BY title, id"), planOf(db, c.actor.account),
       db.prepare("SELECT substr(all_day, 1, 7) AS month, json_extract(data, '$.currency') AS currency, sum(max(json_extract(data, '$.amount'), 0)) AS got, sum(max(-json_extract(data, '$.amount'), 0)) AS went FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('payment', 'income') AND all_day >= ?2 AND all_day < ?3 GROUP BY 1, 2 ORDER BY 1, 2").bind(spaces, year, month.to).all<{ month: string; currency: string; got: number; went: number }>(),
-      db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>(), markets(c.env, c.actor)]);
+      db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(c.actor.account).all<{ space: string }>(), markets(c.env, c.actor), partsHere(db, c.actor.account)]);
     const next = (r: Row, d: ItemData['money']) => d.due ? current(d.due, d.repeat, d.paid ? dayAt(zone, Date.parse(d.paid)) : undefined, shortOf(r)) : d.paid ? null : '9999';
     const edit = new Set([c.actor.account, ...may.results.map((x) => x.space)]), pay: Money['pay'] = {};
     for (const { r, i } of bills) { const on = i.data.kind === 'bill' && payable(r, i) && edit.has(r.space) ? next(r, i.data) : null; if (on) pay[i.id] = payAction(i, on === '9999' ? today : on, +c.now, shortOf(r), { who: c.actor.account, on: today }); }
@@ -106,7 +107,7 @@ export const moneyWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
       accounts: rest.filter((x) => x.i.data.kind === 'account').map(({ i }) => ({ name: i.data.account && i.data.account !== i.title ? `${i.title}, ${i.data.account}` : i.title, balance: i.data.amount, currency: i.data.currency, asOf: asOf(i, zone) })),
       ...told, month: { in: main?.got ?? 0, out: main?.went ?? 0, currency: main?.currency ?? 'GBP' },
       kept, owing: bills.filter((x) => x.i.data.owed?.length).map((x) => x.i), pay, months: months.results.map((m) => ({ month: m.month, currency: m.currency, in: m.got, out: m.went })),
-      plan, isa: isaOf(kept, c.actor.account, dayAt('Europe/London', +c.now)),
+      plan, ...(kept.filter(holds).some(olders(c.actor.account, here)) ? { older: true } : {}), isa: isaOf(kept, c.actor.account, dayAt('Europe/London', +c.now)),
     };
   },
 });

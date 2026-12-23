@@ -41,6 +41,10 @@ test('a large mailbox, or years of chats, comes in parts, and all of them are in
   const x = await (await go(s, 'me.export')).json() as { mail: unknown; chats: unknown }; assert.deepEqual(x.chats, [{ said: [1], next: 'cht_a-9' }, { said: [2], next: null }]); assert.deepEqual(x.mail, [{ messages: ['one', '"next":"msg_x"}'], next: 'msg_2' }, { messages: ['three'], next: null }]); assert.deepEqual(at, [null, 'msg_2']);
   down = true; await assert.rejects(go(s, 'me.export').then((r) => r.text()), 'the file breaks off, so a browser says it failed');
 }));
+test('signed out is answered though the notifications’ service isn’t answering, and that’s still told', async () => {
+  const s = stage(); let done = () => {}; s.answers['live.end'] = () => new Promise((y) => { done = () => y({ ok: true }); }); const r = await Promise.race([go(s, 'signout'), new Promise<null>((ok) => { setTimeout(() => ok(null), 3000); })]); const names = s.names(); done(); await s.settle();
+  assert.equal(r?.status, 200); assert.deepEqual(names, ['signout', 'live.end']); assert.deepEqual(s.asked[1]!.call.body, { access: ['ses_1'] });
+});
 test('half an export is no export', () => quiet(async () => { const s = stage(); s.answers['mail.export'] = () => new Response('no', { status: 500 }); const r = await go(s, 'me.export'); assert.equal(await codeOf(r), 'source_down'); assert.match(await r.text(), /your mail/); }));
 test('someone who joins is put in the space they were invited to, by whoever runs it, and isn’t told how', async () => {
   const s = stage(), joined = answerOf('join.finish') as { me: { account: string; name: string } }; s.answers['join.finish'] = () => ({ ...joined, enter: { space: 'spc_home', role: 'view', by: 'acc_maya' } }); s.answers['spaces.list'] = () => ({ spaces: [space({})] }); s.answers['actor.of'] = (c) => ({ actor: maya(c.actor!.account) });

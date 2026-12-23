@@ -22,6 +22,11 @@ test('an address is the same with dots, dashes, capitals or something after a pl
   const near = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name: 'tom-reed' } }); assert.ok(!near.ok && near.error.code === 'cannot');
   for (const name of ['admin', 'status', 'post-master', 'support1', 'inflite.team']) { const r = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name } }); assert.ok(!r.ok, name); }
 });
+test('a forged copy that came first doesn’t stand for the real one, and more of either are kept once', async () => {
+  const w = await start(), MAYA = 'maya@lane.example', put = (auth: string) => w.deliver(eml({ 'Message-ID': '<offer@lane.example>', From: `Maya Lane <${MAYA}>`, Subject: 'The offer', 'Authentication-Results': auth }), 'ada@inflite.ai', MAYA), no = 'mx.cloudflare.net; dkim=fail header.d=lane.example; dmarc=fail header.from=lane.example policy.dmarc=reject; spf=fail', kept = async () => (await w.env.DB.prepare("SELECT t.box, m.doubt, m.proved FROM messages m JOIN threads t ON t.account = m.account AND t.id = m.thread ORDER BY m.doubt DESC").all<{ box: string; doubt: number; proved: number }>()).results;
+  await put(no); const [f] = await kept(); assert.equal(f!.doubt, 1); assert.equal((await inbox(w)).threads.length, 0); await put(proved('lane.example')); const all = [{ box: 'spam', doubt: 1, proved: 0 }, { box: 'inbox', doubt: 0, proved: 1 }]; assert.deepEqual(await kept(), all); assert.deepEqual((await inbox(w)).threads.map((t) => t.subject), ['The offer']);
+  for (const a of [proved('lane.example'), no]) { await put(a); assert.deepEqual(await kept(), all, a); }
+});
 test('the same message twice is kept once, and one that only borrows its id is kept as its own', async () => {
   const w = await start(), one = eml({ 'Message-ID': '<same@lane.example>', Subject: 'Once' }); await w.deliver(one, 'ada@inflite.ai'); await w.deliver(one, 'ada@inflite.ai'); assert.equal((await inbox(w)).threads.length, 1);
   await Promise.all([1, 2, 3].map(() => w.deliver(eml({ 'Message-ID': '<race@lane.example>', Subject: 'At once' }), 'ada@inflite.ai'))); assert.equal((await inbox(w)).threads.length, 2);

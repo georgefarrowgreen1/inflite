@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, DropArea, Editor, Field, FileButton, Line, Menu, Progress, Row, Rows, Select, Sheet, Signed, Stack, Switch, Text, Tokens, WriteFoot, type MenuItem, type TokenOption, type Writer } from '@inflite/ui';
 import { answer, call, failed, items, newId, online } from '../../data.ts';
+import { sentThere } from '../../left/state.ts';
 import { useInHand } from '../../parts/in-hand.ts';
 import { bytesOf, type FileItem } from '../../parts/kept-files.ts';
 import { useLinkSheet } from '../../parts/link-to.tsx';
@@ -103,6 +104,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   const state = note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined;
   const body = <DropArea onFiles={files} says="Drop to add them"><Stack gap={3}>
     {!!owned.data && !addresses.length && (choose ? <Banner action={<Button href="/mail">Choose one</Button>}>You need an address of your own to send this.</Banner> : <Banner action={<Button href="/settings/connections">Connections</Button>}>Connect a mailbox to send this.</Banner>)}
+    {sentThere.value[d.id] && !error && <Banner>{sentThere.value[d.id] === 'sent' ? 'The older InFlite has sent this. It’s in Sent.' : 'The older InFlite may have sent this. Look in Sent before you send it.'}</Banner>}
     {error && <Banner tone="bad">{error}</Banner>}
     {from.length > 1 && <Select label="From" value={mine!.address} options={from} onChange={(v) => set({ from: v })} />}
     {field('to')}{copies && <>{field('cc')}{field('bcc')}</>}
