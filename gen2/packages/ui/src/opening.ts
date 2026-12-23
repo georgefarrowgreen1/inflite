@@ -15,7 +15,8 @@ function show(title: string, text: string): void {
   document.documentElement.appendChild(veil); veil.role = 'status'; veil.innerHTML = `<b>${title}</b><br>${text}`;
   veil.style.cssText = `position:fixed;inset:0;z-index:99;padding:40vh 24px;text-align:center;font:1rem/2 system-ui;background:Canvas;color:CanvasText;color-scheme:${document.documentElement.dataset.theme ?? ''}`;
 }
-const there = (u: string) => fetch(u).then((r) => r.ok, () => false);
+// (read to its end, or it might keep one of the six connections there are)
+const there = (u: string) => fetch(u).then((r) => r.text().then(() => r.ok)).catch(() => false);
 async function mend(): Promise<void> {
   if (busy) return; busy = true; show('Opening InFlite', 'It’ll open by itself in a moment.');
   // (longer each time the page has been opened again, so that all of them together outlast that minute)
@@ -28,7 +29,7 @@ async function mend(): Promise<void> {
   }
   // (with nothing answering, the page would only be changed for the browser's own that says so)
   if (await there('/') && openAgain!()) return location.reload();
-  show('InFlite couldn’t be opened', 'Check your connection, then try again.<br><button>Try again</button>');
+  show('InFlite couldn’t be opened', 'Try again in a moment.<br><button>Try again</button>');
   // (someone's pressed for it, so it may begin again)
   const b = veil.lastChild as HTMLElement; b.style.font = 'inherit'; b.onclick = () => { location.reload(); delete sessionStorage[KEY]; };
 }

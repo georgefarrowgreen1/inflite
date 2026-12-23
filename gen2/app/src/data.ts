@@ -49,7 +49,7 @@ import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type
 import { say, typedHere } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
 import { load, loadWith, look } from './load.ts';
 import type { Far, To } from './parts/files-going.ts';
-export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
+export { addressOf, CallFailed, failed, messages, newId, patched, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
 /* ---- one store, with this browser's own database, locks and tabs ---- */
 const queues = new Map<string, Promise<unknown>>();

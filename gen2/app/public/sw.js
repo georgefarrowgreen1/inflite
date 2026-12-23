@@ -17,7 +17,8 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
     await Promise.all(FILES.map(async (f) => {
       // (a file whose name has its content in it hasn't changed since the last version kept it)
       const had = /-[A-Z2-7]{8}\.\w+$/.test(f) && await caches.match(f); if (had) return cache.put(f, had);
-      await waits(async () => { const r = await fetch(f, { cache: 'no-cache', credentials: 'same-origin' }); if (r.status !== 200 || r.redirected || f === '/' && !ours(await r.clone().text())) throw new Error('not all there'); await cache.put(f, r); });
+      // (an answer that's of no use is let go of: a browser has six connections to a place, and one that's never read may keep its own)
+      await waits(async () => { const r = await fetch(f, { cache: 'no-cache', credentials: 'same-origin' }); if (r.status !== 200 || r.redirected || f === '/' && !ours(await r.clone().text())) { void r.body?.cancel(); throw new Error('not all there'); } await cache.put(f, r); });
     }));
   } catch (x) {
     // (the version before stays as it is. Part of this one, left here, would be taken for the one before the next, which is the one that's kept)

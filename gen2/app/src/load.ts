@@ -29,14 +29,14 @@ export interface Load {
   /** Once a file can be asked for: there's a connection, or they're kept here. */
   able(): Promise<void>;
 }
-/** `here`: all of a part's files can be had. `gone`: InFlite answers, and one of them isn't there. `lost`: nothing answers, or it can't be told. */
-export type Found = 'here' | 'gone' | 'lost';
+/** Whether all of a part's files can be had; false when InFlite answers that one of them isn't there. Undefined: nothing answers, or it can't be told. */
+export type Found = boolean | undefined;
 /** Asks for a part's file and all it can't run without. (Its address is read from the import itself, as tools/build.mjs writes it: only some browsers name it when it fails) */
 export async function look(from: From<unknown>, base = import.meta.url, get: (u: string) => Promise<Response> = fetch): Promise<Found> {
-  const seen = new Set<string>(); let is: Found = 'here';
-  const visit = async (at: string, by: string): Promise<void> => { const u = new URL(at, by).href; if (seen.has(u)) return; seen.add(u); const r = await get(u); if (!r.ok) is = 'gone'; else await Promise.all([...(await r.text()).matchAll(/(?:from|import) ?"(\.\/[^"]+)"/g)].map((m) => visit(m[1]!, u))); };
+  const seen = new Set<string>(); let is = true;
+  const visit = async (at: string, by: string): Promise<void> => { const u = new URL(at, by).href; if (seen.has(u)) return; seen.add(u); const r = await get(u), text = await r.text(); if (!r.ok) is = false; else await Promise.all([...text.matchAll(/(?:from|import) ?"(\.\/[^"]+)"/g)].map((m) => visit(m[1]!, u))); };
   // (one whose address is only put together as it's asked for has none here to read, and this throws)
-  try { await visit(/import\("([^"]+)"/.exec(String(from))![1]!, base); return is; } catch { return 'lost'; }
+  try { await visit(/import\("([^"]+)"/.exec(String(from))![1]!, base); return is; } catch { return undefined; }
 }
 const TRIES = 9, SLOW = 1500, AGAIN = 'Open again', NOT_HERE = 'Part of InFlite didn’t arrive. Try again, or close InFlite and open it again.';
 
@@ -49,7 +49,7 @@ export function loader(d: LoadDeps): Loader {
     let was: unknown, here = false; for (let i = 1; ; i++) try { return await from(); } catch (e) {
       if (!d.online.peek()) throw new CallFailed('offline'); const no = new CallFailed('broken', NOT_HERE);
       // (the same fault twice is from the part itself, which did come)
-      if (i > 1) { const is = e === was ? 'lost' : await d.look(from); if (is === 'lost') throw no; if (is === 'here' ? here : i > TRIES || await d.newer()) { stale.add(no); throw no; } here = is === 'here'; }
+      if (i > 1) { const is = e === was ? undefined : await d.look(from); if (is === undefined) throw no; if (is ? here : i > TRIES || await d.newer()) { stale.add(no); throw no; } here = is; }
       was = e; if (!here) await d.pause(i > 1 ? 1000 : 400);
     }
   };

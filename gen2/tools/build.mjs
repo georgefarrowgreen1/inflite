@@ -11,9 +11,9 @@ export const root = resolve(import.meta.dirname, '..'), PUBLIC = join(root, 'ser
 export const MOST = 60_000;
 const LEAVE = ['index.html', 'manifest.webmanifest', 'sw.js', 'theme.js'];
 
-/** Replaces facts.ts, which reads the whole contract, with what it comes to. */
+/** Replaces facts.ts and scopes.ts, which read the whole contract, with what they come to. */
 export const facts = { name: 'facts', setup(b) {
-  b.onLoad({ filter: /packages[\\/]client[\\/]src[\\/]facts\.ts$/ }, async ({ path }) => { const f = await import(pathToFileURL(path)); return { loader: 'js', contents: Object.entries(f).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`).join('\n') }; });
+  b.onLoad({ filter: /packages[\\/]client[\\/]src[\\/](?:facts|scopes)\.ts$/ }, async ({ path }) => { const f = await import(pathToFileURL(path)); return { loader: 'js', contents: Object.entries(f).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`).join('\n') }; });
 } };
 /** Everything an output loads before it can run: itself, and what it imports without being asked to later. */
 export function firstOf(outputs, entry) { const seen = new Set(), visit = (f) => { if (seen.has(f) || !outputs[f]) return; seen.add(f); for (const i of outputs[f].imports) if (i.kind === 'import-statement' && !i.external) visit(i.path); }; visit(entry); return [...seen]; }
