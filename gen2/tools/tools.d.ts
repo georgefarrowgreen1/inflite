@@ -6,7 +6,7 @@ declare module '*/browser.mjs' { export function launch(options?: import('playwr
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
 declare module '*/styles.mjs' { export function sheets(): string[]; export function styles(): { contents: string; resolveDir: string; loader: 'css' } }
 declare module '*/source.mjs' { export function jsonc(text: string): unknown; export function files(folders: string[], wanted: RegExp, base?: string): Record<string, string>; export function uncommented(text: string): string }
-declare module '*/build-status.mjs' { export function build(to?: string, say?: (line: string) => void): string }
+declare module '*/build-status.mjs' { export const MOST: number; export function build(to?: string, say?: (line: string) => void): string }
 declare module '*/ios-look.mjs' { export function swift(css: string): string; export function launch(css: string): string; export function looks(css: string): Record<string, string> }
 declare module '*/invite.mjs' { export function invitation(role?: 'member' | 'guest', email?: string | null, now?: number): Promise<{ code: string; row: { id: string; hash: string; role: string; email: string | null; created: number; expires: number } }> }
 declare module '*/turns.mjs' { export function turn(o?: { dir?: string; most?: number; every?: number; stale?: number; waiting?: () => void }): Promise<() => void> }

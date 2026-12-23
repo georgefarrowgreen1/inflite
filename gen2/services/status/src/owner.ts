@@ -1,9 +1,11 @@
 // The owner's side: signing in with their own passkey when nothing else answers, and saying what's happening. InFlite's front door
 // tells this page beforehand which passkeys are theirs, so nothing of InFlite's is asked while they use it.
-import { Refused, statusOf, statusRoutes, StatusPart, type StatusRoute, type StatusRoutes } from '@inflite/contract';
+import { Refused, statusRoutes, type StatusPart, type StatusRoute, type StatusRoutes } from '@inflite/contract';
 import { hashText, newId, secret, unb64u, type Handlers } from '@inflite/server';
 import { checkUsed, idOf, toProve, type Algorithm, type Credential } from '@inflite/server/webauthn.ts';
+import { addressOf, given, refused, under } from './ask.ts';
 import { broke, DAY, HOUR, MIN, type Env } from './env.ts';
+import { inOrder } from './incidents.ts';
 import { partOf } from './list.ts';
 import { add, begin, incidentOf, must, seen, sure, type Update } from './save.ts';
 import { first, unfirst } from './subs.ts';
@@ -36,11 +38,6 @@ function ownPage(r: Request, env: Pick<Env, 'ORIGINS'>): void {
   const from = r.headers.get('origin'); if (from !== new URL(r.url).origin || !originsOf(env).includes(from)) throw new Refused('not_allowed', 'That didn’t come from this page.');
 }
 const originsOf = (env: Pick<Env, 'ORIGINS'>) => env.ORIGINS.split(',').map((x) => x.trim()).filter(Boolean);
-/** The address someone asks from, for counting. One IPv6 home is a /64. */
-function from(r: Request): string {
-  const ip = r.headers.get('cf-connecting-ip') ?? 'local'; if (!ip.includes(':')) return ip;
-  const [a = '', b] = ip.split('::'), head = a.split(':').filter(Boolean), tail = b?.split(':').filter(Boolean) ?? []; return [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail].slice(0, 4).join(':');
-}
 /** What the browser says it was asked. It's only believed once the passkey has signed it (`checkUsed`). */
 function challengeOf(c: Credential): string { try { const x = (JSON.parse(new TextDecoder().decode(unb64u((c.response as { clientDataJSON: string }).clientDataJSON))) as { challenge?: unknown }).challenge; return typeof x === 'string' ? x : ''; } catch { return ''; } }
 
@@ -48,8 +45,8 @@ function challengeOf(c: Credential): string { try { const x = (JSON.parse(new Te
 /** The same thing said again this soon is one press that was sent twice, on a bad connection. */
 const TWICE = 10 * MIN, TRIES = 3;
 const GONE = () => new Refused('not_found', 'That isn’t here any more.'), CHANGED = () => new Refused('changed_elsewhere', 'This has just changed. Look at it again.');
-/** In the order they're listed, and each once. */
-const inOrder = (parts: readonly StatusPart[]) => StatusPart.options.filter((p) => parts.includes(p));
+/** In the order they're shown, and each once. (With one left out, what's of that alone would be of all of InFlite) */
+function named(parts: readonly StatusPart[]): StatusPart[] { const all = inOrder(parts); if (parts.some((p) => !all.includes(p))) throw new Refused('bad_request', 'That isn’t looked at.', { field: 'parts' }); return all; }
 /** (the owner's own browsers and everyone's, but no email: they've just written it) What was still to go about the same thing is left out, as this says more, but not what the clock says of several at once. */
 const telling = (db: D1Database, about: string, now: number, n: Omit<Note, 'at' | 'tag'> & { at?: string }) => [
   db.prepare("DELETE FROM tell WHERE way IN ('own', 'subs') AND substr(id, 1, ?2) = ?1 AND note ->> 'of' IS NULL").bind(about, about.length), ...say(db, `${about}:${now}`, { at: `/i/${about}`, tag: about, ...n }, now, ['own', 'subs']),
@@ -82,7 +79,7 @@ const did: { [N in OwnerRoute]: (c: Asked<N>) => Promise<StatusRoutes[N]['output
   async 'owner.out'({ r, db, cookie }) { const had = seatOf(r); cookie('', 0); if (had) await db.prepare('DELETE FROM seats WHERE hash = ?1').bind(await hashText(had)).run(); return ok; },
 
   async 'owner.open'({ db, now, body: b }) {
-    const id = newId('inc'), parts = inOrder(b.parts), kept = JSON.stringify(parts), twin = "SELECT i.id FROM incidents i JOIN updates u ON u.incident = i.id AND u.at = i.started WHERE i.kind = 'hand' AND i.ended IS NULL AND i.title = ?1 AND i.parts = ?2 AND u.words = ?3 AND i.started > ?4", v = [b.title, kept, b.words, now - TWICE];
+    const id = newId('inc'), parts = named(b.parts), kept = JSON.stringify(parts), twin = "SELECT i.id FROM incidents i JOIN updates u ON u.incident = i.id AND u.at = i.started WHERE i.kind = 'hand' AND i.ended IS NULL AND i.title = ?1 AND i.parts = ?2 AND u.words = ?3 AND i.started > ?4", v = [b.title, kept, b.words, now - TWICE];
     if (await sure(db, [must(db, `SELECT 1 WHERE NOT EXISTS (${twin})`, ...v), ...begin(db, { id, kind: 'hand', title: b.title, parts, started: now }, { at: now, kind: 'looking', words: b.words, own: true }), ...telling(db, id, now, { title: b.title, body: b.words, parts })])) return { id };
     const had = await db.prepare(twin).bind(...v).first<{ id: string }>(); if (!had) throw CHANGED(); return had;
   },
@@ -111,7 +108,7 @@ const did: { [N in OwnerRoute]: (c: Asked<N>) => Promise<StatusRoutes[N]['output
     throw CHANGED();
   },
   async 'owner.plan'({ db, now, body: b }) {
-    const starts = Date.parse(b.from), ends = Date.parse(b.to), parts = inOrder(b.parts), id = newId('wrk'), no = (field: string, words: string) => new Refused('bad_request', words, { field });
+    const starts = Date.parse(b.from), ends = Date.parse(b.to), parts = named(b.parts), id = newId('wrk'), no = (field: string, words: string) => new Refused('bad_request', words, { field });
     if (ends <= starts) throw no('to', 'It has to end after it starts.'); if (ends <= now) throw no('from', 'That time has gone. Choose one that’s still to come.');
     // (nothing that breaks during it is told to anyone or counted, so a slip of the finger mustn't hide a month)
     if (ends - starts > DAY) throw no('to', 'That’s longer than a day. Plan one day at a time.');
@@ -136,29 +133,15 @@ const ways = (Object.keys(statusRoutes) as StatusRoute[]).filter((n): n is Owner
 function find(r: Request): { name: OwnerRoute; id: string } | null {
   const parts = new URL(r.url).pathname.split('/'); for (const w of ways) { const at = w.parts.indexOf('{id}'); if (statusRoutes[w.name].method === r.method && w.parts.length === parts.length && w.parts.every((p, i) => i === at ? /^\w{1,80}$/.test(parts[i]!) : p === parts[i])) return { name: w.name, id: at < 0 ? '' : parts[at]! }; } return null;
 }
-const MOST = 64 * 1024;
-async function bodyOf(r: Request): Promise<unknown> {
-  if (!/^application\/json\s*(;|$)/i.test(r.headers.get('content-type') ?? '')) throw new Refused('bad_request', 'Send that as JSON.');
-  let n = 0, text = ''; const dec = new TextDecoder(); for await (const x of (r.body ?? []) as AsyncIterable<Uint8Array>) { n += x.length; if (n > MOST) throw new Refused('too_big'); text += dec.decode(x, { stream: true }); }
-  try { return JSON.parse(text + dec.decode()); } catch { throw new Refused('bad_request', 'That isn’t JSON.'); }
-}
-/** RATE counts to 60 a minute, so what may be asked `most` times counts for that many of them each time. A passkey can't be guessed, so when it can't count, everyone may. */
-async function under(env: Env, key: string, most: number) {
-  const { RATE } = env; if (RATE && (await Promise.all(Array.from({ length: Math.ceil(60 / most) }, () => RATE.limit({ key }))).catch(() => [])).some((x) => !x.success)) throw new Refused('slow_down', undefined, { retry: 60 });
-}
-/** What was refused, as this page's script is told it. Anything else that broke is for the log. */
-function refusal(e: unknown): Response {
-  if (!(e instanceof Refused)) { broke('owner', e); e = new Refused('busy', 'This page can’t do that just now. Try again in a minute.', { retry: 60 }); } const { code, message, extra: { field, retry } } = e as Refused;
-  return Response.json({ error: { code, message, ...(field === undefined ? {} : { field }), ...(retry === undefined ? {} : { retry }) } }, { status: statusOf(code), headers: retry === undefined ? {} : { 'retry-after': String(retry) } });
-}
+/** (a passkey's answer, or two thousand characters of what's happening) */
+const MOST = 64 * 1024, BUSY = () => new Refused('busy', 'This page can’t do that just now. Try again in a minute.', { retry: 60 });
 /** Every address of the owner's, answered whole but for the headers every answer here has. Null: it isn't one of them. */
 export async function owner(r: Request, env: Env, _ctx?: Pick<ExecutionContext, 'waitUntil'>, now = Date.now()): Promise<Response | null> {
-  const f = find(r); if (!f) return null; const spec = statusRoutes[f.name] as { access: string; limit?: number; body?: { safeParse(x: unknown): { success: true; data: unknown } | { success: false; error: { issues: { path: PropertyKey[] }[] } } } }, lines: string[] = [];
+  const f = find(r); if (!f) return null; const spec = statusRoutes[f.name] as { access: string; limit?: number; body?: Parameters<typeof given>[1] }, lines: string[] = [];
   try {
-    ownPage(r, env); await under(env, `${f.name}:${from(r)}`, spec.limit ?? 60);
+    ownPage(r, env); await under(env, `${f.name}:${addressOf(r)}`, spec.limit ?? 60);
     if (spec.access === 'owner' && !await sits(r, env, now)) throw new Refused('signed_out', 'Sign in with your passkey first.');
-    let body: unknown; if (spec.body) { const x = spec.body.safeParse(await bodyOf(r)); if (!x.success) throw new Refused('bad_request', undefined, { field: String(x.error.issues[0]?.path[0] ?? '') }); body = x.data; }
-    const cookie = (value: string, lasts: number) => { lines.push(`${SEAT}=${value}; Path=/; Max-Age=${lasts / 1000}; HttpOnly; Secure; SameSite=Strict`); }, out = Response.json(await (did[f.name] as (c: unknown) => Promise<unknown>)({ r, env, db: env.DB, now, id: f.id, body, cookie }));
+    const body = spec.body && await given(r, spec.body, MOST), cookie = (value: string, lasts: number) => { lines.push(`${SEAT}=${value}; Path=/; Max-Age=${lasts / 1000}; HttpOnly; Secure; SameSite=Strict`); }, out = Response.json(await (did[f.name] as (c: unknown) => Promise<unknown>)({ r, env, db: env.DB, now, id: f.id, body, cookie }));
     for (const l of lines) out.headers.append('set-cookie', l); return out;
-  } catch (e) { return refusal(e); }
+  } catch (e) { return refused('owner', e, BUSY()); }
 }

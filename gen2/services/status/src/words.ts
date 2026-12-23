@@ -3,13 +3,15 @@ import { DAY, MIN } from './env.ts';
 import { dayFrom, dayOf } from './days.ts';
 
 const CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), on = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o });
-const DATE = on({ day: 'numeric', month: 'long' }), WEEKDAY = on({ weekday: 'long' }), MONTH = on({ month: 'long' }), at = (day: string) => Date.parse(day);
+const DATE = on({ day: 'numeric', month: 'long' }), WEEKDAY = on({ weekday: 'long' }), SHORT = on({ weekday: 'short' }), MONTH = on({ month: 'long' }), at = (day: string) => Date.parse(day);
 /** 14:05 */
 export const timeAt = (t: number) => CLOCK.format(t);
 /** "4 November", and its year once it isn't this one's and could be mistaken */
 export const dateName = (day: string, today: string) => `${DATE.format(at(day))}${day.slice(0, 4) !== today.slice(0, 4) && Math.abs(at(today) - at(day)) > 300 * DAY ? ` ${day.slice(0, 4)}` : ''}`;
 /** "Sunday 14 March" */
 export const wholeDay = (day: string, today: string) => `${WEEKDAY.format(at(day))} ${dateName(day, today)}`;
+/** "Sun 14 March", where there's little room */
+export const shortDay = (day: string, today: string) => `${SHORT.format(at(day))} ${dateName(day, today)}`;
 /** November, of a day or of 2027-11 */
 export const monthName = (month: string) => MONTH.format(at(`${month.slice(0, 7)}-01`));
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

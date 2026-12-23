@@ -1,5 +1,6 @@
 // What's looked at, what each is called, and how it's asked: the one list, and nothing else says it.
 import type { AnswerOf, StatusPart } from '@inflite/contract';
+import { listed } from './words.ts';
 
 type HealthId = AnswerOf<'health'>['parts'][number]['id'];
 /** One of what InFlite relies on, asked as anyone could. `open`: any answer under 500 is up, since 401 is the usual one without a key. Otherwise it has to be a real answer. */
@@ -27,3 +28,9 @@ export const list: readonly Part[] = [
 /** What there's something to ask of. */
 export const shown = list.filter((p) => p.how.by !== 'asking' || p.how.all.length > 0);
 export const partOf = (id: StatusPart): Part => list.find((p) => p.id === id)!;
+/** What each is called among others or in the middle of a sentence, where its own name isn't one thing's or begins with a capital that's only the start of a line. */
+const AMONG: Partial<Record<StatusPart, string>> = { 'open': 'opening InFlite', 'signin': 'signing in', 'day': 'your day', 'live': 'notifications', 'routes': 'planning routes', 'jobs': 'overnight work', 'x-weather': 'weather forecasts', 'x-prices': 'share prices', 'x-push': 'phone notifications' };
+/** "your day, Chat and Mail" */
+export const among = (parts: readonly StatusPart[]) => listed(parts.map((p) => AMONG[p] ?? partOf(p).name));
+/** What planned work says it's of, on the page and before it's planned. */
+export const touches = (parts: readonly StatusPart[]) => parts.length ? `It touches ${among(parts)}.` : 'It touches all of InFlite.';

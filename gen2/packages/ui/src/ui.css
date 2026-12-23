@@ -314,6 +314,9 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-sheet .i-toast .i-btn:not([data-kind]) { background: color-mix(in srgb, var(--ground) 18%, transparent); }
 .i-sheet > footer { display: flex; gap: var(--s2); padding: var(--s3) var(--s5) calc(var(--s4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .i-sheet > footer > * { flex: 1; }
+/* (what went wrong, and who'll hear, over the button that's pressed: under a long sheet's last line they're out of sight) */
+.i-sheet > footer { flex-wrap: wrap; } .i-sheet > footer > :is(.i-banner, .i-text) { flex: 1 0 100%; }
+.i-sheet .i-lb { padding-inline: 0; }
 @keyframes i-up { from { translate: 0 40px; opacity: 0; } }
 @media (min-width: 700px) { .i-sheet { border-radius: var(--r-sheet); margin: auto; } }
 .i-pop { position: absolute; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--lift); padding: 6px; min-width: 200px; display: grid; }

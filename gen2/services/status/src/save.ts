@@ -61,8 +61,9 @@ export async function sure(db: D1Database, all: Maybe[]): Promise<boolean> { try
 /** An incident begun, with the first thing said of it. Whoever writes one adds what's to be told to the same batch: see `say` in ./tell.ts. */
 export const begin = (db: D1Database, x: Omit<Incident, 'ended' | 'real' | 'updates'>, first: Update): Statement[] => [db.prepare('INSERT INTO incidents (id, kind, title, parts, started) VALUES (?1, ?2, ?3, ?4, ?5)').bind(x.id, x.kind, x.title, JSON.stringify(x.parts), x.started), add(db, x.id, first)];
 export const add = (db: D1Database, incident: string, u: Update): Statement => db.prepare('INSERT INTO updates (incident, at, kind, words, own) VALUES (?1, ?2, ?3, ?4, ?5)').bind(incident, u.at, u.kind, u.words, Number(u.own));
-/** How long each is kept: every look for two days, a day's figures and what happened for longer than the page shows. */
-const LOOKS = 2 * DAY, KEPT = 120, OVER = 30 * DAY;
+/** How long each is kept: every look for two days, and a day's figures and what happened (`KEPT`, in days) for longer than the page shows. */
+const LOOKS = 2 * DAY, OVER = 30 * DAY;
+export const KEPT = 120;
 /** The bad looks in a row that led up to now, oldest first: not those before the last time it was all over, or during planned work. */
 async function ledUp(db: D1Database, part: StatusPart, bad: number, now: number): Promise<{ at: number; counted: number }[]> {
   if (bad < 2) return []; const { results } = await db.prepare("SELECT at, counted FROM checks WHERE part = ?1 AND state = 2 AND at < ?2 AND at > coalesce((SELECT max(i.ended) FROM incidents i WHERE i.ended < ?2 AND EXISTS (SELECT 1 FROM json_each(i.parts) WHERE value = ?1)), 0) ORDER BY at DESC LIMIT ?3").bind(part, now, bad - 1).all<{ at: number; counted: number }>(); return results.reverse();

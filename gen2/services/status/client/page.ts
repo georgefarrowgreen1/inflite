@@ -38,18 +38,22 @@ function refresh(): Promise<void> {
       if (a.length === b.length && a.every((x, i) => x.tagName === b[i]!.tagName && x.className === b[i]!.className)) a.forEach((x, i) => { const same = had.get(x) === html[i]; if (!same) swap(x, b[i]!); next.set(same ? x : b[i]!, html[i]!); });
       else { swap(main(), to); swap(document.querySelector(FOOT)!, got.querySelector(FOOT)!); b.forEach((x, i) => next.set(x, html[i]!)); }
       had = next; const banner = document.querySelector(BANNER), mine = got.querySelector(BANNER); if (banner && !mine) banner.remove(); else if (mine && !banner) document.querySelector('.i-stand')!.insertAdjacentElement('afterbegin', mine);
-      document.title = got.title; root.dataset.at = got.documentElement.dataset.at; old(kept); count(); charts(); const now = title(document); if (now && now !== was) by('said')!.textContent = `${now}.`;
+      document.title = got.title; root.dataset.at = got.documentElement.dataset.at; old(kept); count(); const now = title(document); if (now && now !== was) by('said')!.textContent = `${now}.`;
     } catch { old(true); } finally { going = null; }
   })();
 }
 /* ---- what needs more than this ---- */
-function charts() { const all = document.querySelectorAll<HTMLElement>('[data-times]'); if (all.length) void import('./times.tsx').then((m) => { for (const x of all) m.draw(x); }).catch(() => { /* it's a picture, with its figures under it, as it came */ }); }
+/** The chart came drawn, and nearly everyone only looks at it. What moves it along is as much again as all of this, so it comes when somebody points at it, touches it or steps into it. */
+for (const n of ['pointerover', 'focusin'] as const) document.addEventListener(n, (e) => {
+  const x = (e.target as Element).closest?.<HTMLElement>('[data-times]:not([data-moves])'); if (!x) return; x.dataset.moves = '';
+  import('./times.tsx').then((m) => m.draw(x, 'clientX' in e && (e.target as Element).closest('.i-chart-plot') ? e.clientX : undefined), () => { delete x.dataset.moves; /* it's a picture, with its figures under it, as it came */ });
+});
 document.addEventListener('click', (e) => {
   const b = (e.target as Element).closest?.<HTMLButtonElement>('button[id^="do-"]'); if (!b || b.disabled) return; const id = b.id;
   import('./sheets.tsx').then((m) => m.open(id, refresh), () => { const o = by('old')!; o.hidden = false; by('old-said')!.textContent = 'That couldn’t be opened. Check your connection, then load this page again.'; });
 });
 
-root.dataset.script = ''; count(); charts(); if (root.hasAttribute('data-kept')) old(true);
+root.dataset.script = ''; count(); if (root.hasAttribute('data-kept')) old(true);
 setInterval(() => { count(); if (document.visibilityState === 'visible' && Date.now() - last >= MINUTE - 5e3) void refresh(); }, 15e3);
 document.addEventListener('visibilitychange', () => { count(); if (document.visibilityState === 'visible' && Date.now() - last > MINUTE / 2) void refresh(); });
 // (a connection is often said to be back a moment before anything can be asked over it)

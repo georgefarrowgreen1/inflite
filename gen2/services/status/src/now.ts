@@ -3,10 +3,10 @@
 import type { StatusNow, StatusPart } from '@inflite/contract';
 import { broke, MIN, type Env } from './env.ts';
 import { daysOf, lastDays, spanOf, type Day } from './days.ts';
-import { shown, type Part } from './list.ts';
+import { among, shown, type Part } from './list.ts';
 import { look } from './look.ts';
 import { covered, incidentsSince, seen, works, type Incident, type Look, type Work } from './save.ts';
-import { listed, numbered, whenAt } from './words.ts';
+import { numbered, whenAt } from './words.ts';
 
 /** With no look for this long, nothing it says can still be relied on. */
 const STALE = 15 * MIN;
@@ -54,12 +54,12 @@ export function verdict(s: Story): Verdict {
   const down = by('own', 'down'), slow = by('own', 'slow'), lost = by('own', 'unknown');
   if (down.length) return answer(s.days || !down.some((p) => p.id === 'open' || p.id === 'signin') ? 'some' : 'down', about(down, (n) => `${n} didn’t work just now`, 'didn’t work just now'), s.days ? 'We’re looking again, to be sure.' : undefined);
   if (slow.length) return answer('some', about(slow, (n, many) => `${n} ${many ? 'are' : 'is'} slow`, 'are slow'));
-  if (lost.length) return lost.length === s.parts.filter((p) => p.group === 'own').length ? answer('unknown', 'We can’t tell just now') : answer('unknown', `We can’t tell about ${lost.length < 4 ? listed(lost.map((p) => p.name)) : `${numbered(lost.length).toLowerCase()} things`} just now`, 'Everything else of InFlite’s is working.');
+  if (lost.length) return lost.length === s.parts.filter((p) => p.group === 'own').length ? answer('unknown', 'We can’t tell just now') : answer('unknown', `We can’t tell about ${lost.length < 4 ? among(lost.map((p) => p.id)) : `${numbered(lost.length).toLowerCase()} things`} just now`, 'Everything else of InFlite’s is working.');
   const works = 'InFlite is working. ', out = by('relies', 'down'), late = by('relies', 'slow'), dark = by('relies', 'unknown');
   if (theirs.length) return answer('some', works + (theirs.length === 1 ? theirs[0]!.title : `${numbered(theirs.length)} things it relies on aren’t answering`));
   if (out.length) return answer('some', works + about(out, (n) => `${n} didn’t answer just now`, 'it relies on didn’t answer just now'), s.days ? 'We’re looking again, to be sure.' : undefined);
   if (late.length) return answer('some', works + about(late, (n, many) => `${n} ${many ? 'are' : 'is'} slow`, 'it relies on are slow'));
-  if (dark.length) return answer('some', works + `We can’t tell about ${dark.length < 4 ? listed(dark.map((p) => p.name)) : `${numbered(dark.length).toLowerCase()} things it relies on`}`);
+  if (dark.length) return answer('some', works + `We can’t tell about ${dark.length < 4 ? among(dark.map((p) => p.id)) : `${numbered(dark.length).toLowerCase()} things it relies on`}`);
   return answer('fine', 'Everything’s working');
 }
 /** /now.json */

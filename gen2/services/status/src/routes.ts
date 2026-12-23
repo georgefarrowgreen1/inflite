@@ -1,21 +1,23 @@
 // What's at the status page's address: its own table and its pages, and nothing that's for the services. A page is drawn and sent whole, and
 // a change is checked here before anything else is: that it's from a page of this address's, how often, and that it's what the table says.
-import { Refused, statusOf, statusRoutes, StatusPart } from '@inflite/contract';
-import { newId } from '@inflite/server';
-import { broke, type Env } from './env.ts';
+import { Refused, statusRoutes, StatusPart } from '@inflite/contract';
+import { addressOf, given, refused, under } from './ask.ts';
+import { broke, DAY, type Env } from './env.ts';
 import { lastDays, spanOf } from './days.ts';
-import { feed, SINCE } from './feed.ts';
+import { feed } from './feed.ts';
 import { shown } from './list.ts';
 import { nowOf, soon, story } from './now.ts';
 import { owner as theirs, signedIn } from './owner.ts';
 import type { Made, Owner, Seen } from './page.tsx';
-import { incidentOf, incidentsSince, looksAt, partsIn, versionsIn, works } from './save.ts';
+import { incidentOf, incidentsSince, KEPT, looksAt, partsIn, versionsIn, works } from './save.ts';
 import { keyOf, stop, take } from './subs.ts';
 
 /* ---- what's sent ---- */
 const TIGHT = "default-src 'none'; frame-ancestors 'none'", SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cache-control': 'no-store', 'content-security-policy': TIGHT };
 /** (the parts say how large something's drawn on the thing itself, so that much of a style may be there; a stylesheet or a script only from here) */
 const PAGE = { 'content-type': 'text/html; charset=utf-8', 'permissions-policy': 'publickey-credentials-get=(self), camera=(), microphone=(), geolocation=()', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
+/** Anything made elsewhere, with what every answer from here has. */
+const safe = (r: Response) => { const out = new Response(r.body, r); for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v); return out; };
 const json = (x: unknown, status = 200, more: HeadersInit = {}) => new Response(JSON.stringify(x), { status, headers: { ...SAFE, 'content-type': 'application/json; charset=utf-8', ...more } });
 const ANYONE = { 'access-control-allow-origin': '*' };
 
@@ -24,7 +26,7 @@ const ANYONE = { 'access-control-allow-origin': '*' };
 const FILE = /^\/[\w-]+\.(js|css|png|svg|webmanifest|txt)$/;
 async function file(r: Request, env: Env, at: string): Promise<Response> {
   const got = await env.ASSETS.fetch(new Request(new URL(at, r.url), { method: r.method, headers: r.headers })); if (got.status !== 200 && got.status !== 304) return none();
-  const out = new Response(got.body, got); for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v);
+  const out = safe(got);
   out.headers.set('cache-control', /-[A-Z2-7]{8}\.\w+$/.test(at) ? 'public, max-age=31536000, immutable' : at === '/sw.js' ? 'no-cache' : 'public, max-age=3600');
   // (the worker is under its own: it asks for pages, and for the picture beside a notification)
   if (at.endsWith('.js')) out.headers.set('content-security-policy', "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'"); return out;
@@ -36,41 +38,24 @@ async function made(env: Env): Promise<Made> {
   try { const r = await env.ASSETS.fetch(new Request('https://assets/made.json')); if (!r.ok) throw new Error(`made.json: ${r.status}`); is = await r.json() as Made; names.set(env.ASSETS, is); return is; } catch (e) { broke('files', e); return {}; }
 }
 
-/* ---- how often, and from where ---- */
-/** Where a request is from, for limits. One IPv6 home is a /64. (As the front door has it: services/web/src/guard.ts) */
-export function addressOf(r: Request): string {
-  const ip = r.headers.get('cf-connecting-ip') ?? 'local'; if (!ip.includes(':')) return ip;
-  const [a = '', b] = ip.split('::'), head = a.split(':').filter(Boolean), tail = b?.split(':').filter(Boolean) ?? []; return [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail].slice(0, 4).join(':');
-}
-/** RATE counts to 60 a minute, so what may be asked `most` times counts for that many of them each time. It isn't there to be relied on: when it can't count, everyone may. */
-async function under(env: Env, key: string, most: number): Promise<void> {
-  const each = Math.ceil(60 / most), all = env.RATE ? await Promise.all(Array.from({ length: each }, () => env.RATE!.limit({ key }))).catch(() => []) : []; if (all.some((x) => !x.success)) throw new Refused('slow_down', undefined, { retry: 60 });
-}
-const LONGEST = 20_000;
-async function bodyOf(r: Request): Promise<unknown> {
-  if (!/^application\/json\b/i.test(r.headers.get('content-type') ?? '')) throw new Refused('bad_request'); if (Number(r.headers.get('content-length') ?? 0) > LONGEST) throw new Refused('too_big');
-  const all: Uint8Array[] = []; let n = 0; if (r.body) for await (const x of r.body as unknown as AsyncIterable<Uint8Array>) { n += x.length; if (n > LONGEST) throw new Refused('too_big'); all.push(x); }
-  const whole = new Uint8Array(n); let at = 0; for (const x of all) { whole.set(x, at); at += x.length; } try { return JSON.parse(new TextDecoder().decode(whole)); } catch { throw new Refused('bad_request'); }
-}
 /** (a page that can't tell whether it's the owner's is anyone's) */
 const seated = async (r: Request, env: Env) => !!r.headers.get('cookie')?.includes('__Host-status=') && await soon(signedIn(r, env)).catch((e: unknown) => { broke('seat', e); return false; });
 const none = () => new Response('There’s nothing at that address.\n', { status: 404, headers: { ...SAFE, 'content-type': 'text/plain; charset=utf-8' } });
 
 /* ---- being told, and stopping ---- */
-const refused = (where: string, e: unknown) => { const f = e instanceof Refused ? e : (broke(where, e), new Refused('broken')); return json({ error: { code: f.code, message: f.message, ...f.extra, request: newId('req') } }, statusOf(f.code)); };
-type Shape<T> = { safeParse(x: unknown): { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[] }[] } } };
-async function given<T>(r: Request, s: Shape<T>): Promise<T> { const got = s.safeParse(await bodyOf(r)); if (!got.success) throw new Refused('bad_request', undefined, { field: got.error.issues[0]?.path.join('.') }); return got.data; }
+/** (a browser's keys, and what it's to be told of) */
+const MOST = 20_000, no = (where: string, e: unknown) => safe(refused(where, e));
 async function sub(r: Request, env: Env, now: number): Promise<Response> {
   const name = r.method === 'PUT' ? 'sub' : 'unsub';
   try {
     if (!env.ORIGINS.split(',').some((o) => o.trim() === r.headers.get('origin'))) throw new Refused('not_allowed'); await under(env, `${name}:${addressOf(r)}`, statusRoutes[name].limit);
-    if (name === 'unsub') await stop(env, (await given(r, statusRoutes.unsub.body)).endpoint); else { const { parts, works, ...browser } = await given(r, statusRoutes.sub.body); await take(env, browser, { parts, works }, r.headers.get('cf-connecting-ip') ?? 'local', now); }
+    if (name === 'unsub') await stop(env, (await given(r, statusRoutes.unsub.body, MOST)).endpoint); else { const { parts, works, ...browser } = await given(r, statusRoutes.sub.body, MOST); await take(env, browser, { parts, works }, addressOf(r), now); }
     return json({ ok: true });
-  } catch (e) { return refused(name, e); }
+  } catch (e) { return no(name, e); }
 }
 /** Theirs, with what every answer from here has. */
 async function owners(r: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
-  try { const got = await theirs(r, env, ctx); if (!got) return none(); const out = new Response(got.body, got); for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v); return out; } catch (e) { return refused('owner', e); }
+  try { const got = await theirs(r, env, ctx); if (!got) return none(); return safe(got); } catch (e) { return no('owner', e); }
 }
 
 /* ---- the pages ---- */
@@ -102,9 +87,9 @@ export async function answer(r: Request, env: Env, ctx: Pick<ExecutionContext, '
   try { await under(env, `all:${addressOf(r)}`, 60); } catch { return new Response('That’s a lot of looks from here. Wait a minute, then try again.\n', { status: 429, headers: { ...SAFE, 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60' } }); }
   try {
     if (is === 'now') return bare(json(nowOf(env, await story(env, now, hold)), 200, ANYONE)); if (is === 'key') return bare(json({ key: await keyOf(env) }));
-    if (is === 'feed') { const [all, planned] = await Promise.all([incidentsSince(env.DB, now - SINCE), works(env.DB, now)]); return bare(new Response(feed(env, all, planned, now), { headers: { ...SAFE, 'content-type': 'application/atom+xml; charset=utf-8', 'cache-control': 'public, max-age=60' } })); }
+    if (is === 'feed') { const [all, planned] = await Promise.all([incidentsSince(env.DB, now - KEPT * DAY), works(env.DB, now)]); return bare(new Response(feed(env, all, planned, now), { headers: { ...SAFE, 'content-type': 'application/atom+xml; charset=utf-8', 'cache-control': 'public, max-age=60' } })); }
     // (once it has two addresses, a page is only ever read at the one that's its own. What a program asks for is answered at either)
     if (u.origin !== env.OWN && env.ORIGINS.split(',').some((o) => o.trim() === u.origin)) return new Response(null, { status: 302, headers: { ...SAFE, location: env.OWN + u.pathname } });
     const { status, body } = await page(r, env, at, now, hold); return bare(new Response(body, { status, headers: { ...SAFE, ...PAGE } }));
-  } catch (e) { broke(is ?? 'page', e); return bare(is ? refused(is, new Refused('broken')) : new Response('This page can’t be shown just now. Try again in a minute.\n', { status: 500, headers: { ...SAFE, 'content-type': 'text/plain; charset=utf-8' } })); }
+  } catch (e) { broke(is ?? 'page', e); return bare(is ? no(is, new Refused('broken')) : new Response('This page can’t be shown just now. Try again in a minute.\n', { status: 500, headers: { ...SAFE, 'content-type': 'text/plain; charset=utf-8' } })); }
 }

@@ -2,10 +2,10 @@
 // say what it means for whoever's reading, and never why, or who it's happened to.
 import type { StatusPart } from '@inflite/contract';
 import { MIN } from './env.ts';
-import { partOf, shown } from './list.ts';
+import { among, partOf, shown } from './list.ts';
 import { covered, type Incident, type Look, type Seen, type Work } from './save.ts';
 import type { Note } from './tell.ts';
-import { lasted, listed } from './words.ts';
+import { lasted } from './words.ts';
 
 /** What fails within this long of something that's just begun is the same thing. */
 const TOGETHER = 15 * MIN;
@@ -27,12 +27,12 @@ export function reckon(was: readonly Seen[], looks: readonly Look[], open: reado
 /** In the order they're shown, each once. */
 export const inOrder = (parts: Iterable<StatusPart>): StatusPart[] => { const all = new Set(parts); return shown.flatMap((p) => all.has(p.id) ? [p.id] : []); };
 const OWN = shown.flatMap((p) => p.group === 'own' ? [p.id] : []), outside = (p: StatusPart) => p.startsWith('x-');
-/** list: what it's called among others, where its own name isn't one thing's; no, yes: how it's said when it's alone; many: whether it's more than one. */
-const SAID: Partial<Record<StatusPart, { many?: true; list?: string; no?: string; yes?: string }>> = {
-  'open': { no: 'InFlite won’t open', yes: 'InFlite is opening again' }, 'signin': { list: 'signing in' }, 'day': { many: true, list: 'your day' }, 'live': { many: true, list: 'notifications' }, 'routes': { list: 'planning routes' }, 'jobs': { list: 'overnight work', no: 'Overnight work isn’t being done', yes: 'Overnight work is being done again' },
-  'x-weather': { many: true, list: 'weather forecasts', no: 'Weather forecasts aren’t coming in', yes: 'Weather forecasts are coming in again' }, 'x-prices': { many: true, list: 'share prices', no: 'Share prices aren’t coming in', yes: 'Share prices are coming in again' }, 'x-push': { many: true, list: 'phone notifications', no: 'Phone notifications aren’t getting through', yes: 'Phone notifications are getting through again' },
+/** no, yes: how it's said when it's alone; many: whether it's more than one. */
+const SAID: Partial<Record<StatusPart, { many?: true; no?: string; yes?: string }>> = {
+  'open': { no: 'InFlite won’t open', yes: 'InFlite is opening again' }, 'day': { many: true }, 'live': { many: true }, 'jobs': { no: 'Overnight work isn’t being done', yes: 'Overnight work is being done again' },
+  'x-weather': { many: true, no: 'Weather forecasts aren’t coming in', yes: 'Weather forecasts are coming in again' }, 'x-prices': { many: true, no: 'Share prices aren’t coming in', yes: 'Share prices are coming in again' }, 'x-push': { many: true, no: 'Phone notifications aren’t getting through', yes: 'Phone notifications are getting through again' },
 };
-const names = (parts: StatusPart[]) => { const all = parts.length > 1 ? listed(parts.map((p) => SAID[p]?.list ?? partOf(p).name)) : partOf(parts[0]!).name; return all[0]!.toUpperCase() + all.slice(1); }, many = (parts: StatusPart[]) => parts.length > 1 || !!SAID[parts[0]!]?.many;
+const names = (parts: StatusPart[]) => { const all = parts.length > 1 ? among(parts) : partOf(parts[0]!).name; return all[0]!.toUpperCase() + all.slice(1); }, many = (parts: StatusPart[]) => parts.length > 1 || !!SAID[parts[0]!]?.many;
 /** InFlite's own, all of them or too many to name. */
 const whole = (parts: StatusPart[]) => OWN.every((p) => parts.includes(p)), several = (parts: StatusPart[]) => parts.length > 3;
 /** "Chat isn’t working", "Chat and Mail aren’t working", "Strava isn’t answering". (Once it won’t open, that’s what there is to say) */
