@@ -2,7 +2,8 @@
 // round it, and nothing happens until it's answered.
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Facts, Label, Numbers, Rows, Stack, Text, Waiting } from '@inflite/ui';
-import { call, confirmThen, failed, me, scopeWords, useRoute, type CallFailed } from '../data.ts';
+import { call, confirmThen, failed, me, useRoute, type CallFailed } from '../data.ts';
+import { scopeWords } from '@inflite/client/scopes.ts';
 import type { ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { Page } from '../parts/page.tsx';

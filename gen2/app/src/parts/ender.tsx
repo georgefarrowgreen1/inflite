@@ -1,7 +1,8 @@
 // Ending one thing that can get in: what it is, what it may do, and what ending it means, before it's done.
 import { useState } from 'preact/hooks';
 import { Button, Facts, Sheet, Text, say } from '@inflite/ui';
-import { call, confirmThen, load, me, refresh, scopeWords } from '../data.ts';
+import { call, confirmThen, load, me, refresh } from '../data.ts';
+import { scopeWords } from '@inflite/client/scopes.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { ENDS, kindOfWay, lostBy, type Way } from './getting-in.ts';
 import { useNow } from './now.ts';
