@@ -2,20 +2,20 @@
 // worker does with that. The words are only ever in the notice. (Invented people, all of them.)
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
 import { signal } from '@preact/signals'; import { addressOf } from '@inflite/client'; import { mineOf, newAccountKey, newKeys, oneTimePair, openKeys, wrapTo } from '@inflite/crypto'; import type { ChatRow } from '@inflite/contract';
-import { tellSaid, type Notice } from '../../services/chat/src/tell.ts'; import { SOME, newestAt, noticeOf, type NoticeDeps, type Sent } from '../src/sw-chat.ts'; import { clears, type Told } from '../src/chat/notice.ts'; import { memoryChats, type ChatDb, type Write } from '../src/chat/store.ts'; import type { Body } from '../src/chat/index.ts';
+import { tellSaid, type Notice } from '../../services/chat/src/tell.ts'; import { SOME, newestAt, noticeOf, type NoticeDeps, type Sent } from '../src/sw-chat.ts'; import { clears, type Told } from '../src/chat/notice.ts'; import { memoryChats, type ChatDb, type Write } from '../src/chat/store.ts'; import type { Draft } from '../src/chat/index.ts';
 import { ADA, MAYA, NAN, TOM, nap, newKey, phone, world, type Phone, type World } from './chat-world.ts';
 
 /* ---- what it says ---- */
 interface Hands { shows?: 'words' | 'names' | 'none' | null; newest?: NoticeDeps['newest']; pause?: NoticeDeps['pause']; app?: NoticeDeps['app'] }
 /** Maya, with an account key kept on her device as session.ts keeps it, and everyone else. `sent` is what InFlite would send her now, and `shown` what her device makes of it with nothing of InFlite open. */
-async function run(others: string[], go: (o: { w: World; on: (a: string) => Promise<Phone>; maya: Phone; put: (d: Phone, chat: string, b: Body | string) => Promise<void>; sent: (chat: string, held?: number) => Promise<Sent>; shown: (m: Sent, o?: Hands) => Promise<Sent>; asked: string[]; wrote: () => number }) => Promise<void>, before?: (w: World) => Promise<void>) {
+async function run(others: string[], go: (o: { w: World; on: (a: string) => Promise<Phone>; maya: Phone; put: (d: Phone, chat: string, b: Draft | string) => Promise<void>; sent: (chat: string, held?: number) => Promise<Sent>; shown: (m: Sent, o?: Hands) => Promise<Sent>; asked: string[]; wrote: () => number }) => Promise<void>, before?: (w: World) => Promise<void>) {
   const w = await world(others), ak = newAccountKey(), k = await newKeys(ak, 1); await w.enter(MAYA, await mineOf((await openKeys(ak, k.sealed)).chat)); await before?.(w);
   const pair = await oneTimePair(), here = { wrap: await wrapTo(ak, 1, 'device', 'dev_1', pair.key), privateKey: pair.privateKey, sealed: k.sealed }, all: Phone[] = [], asked: string[] = []; let written = 0;
   const on = async (a: string) => { const d = await phone(w, a); all.push(d); return d; }, maya = await on(MAYA); maya.db.heard((x) => { written += x.length; });
   const kept = (shows: Hands['shows']): Record<string, unknown> => ({ 'meta account': MAYA, [`keys ${MAYA} device`]: here, ...(shows ? { [`keys ${MAYA} chat.show`]: shows } : {}) });
   try {
     await go({ w, on, maya, asked, wrote: () => written,
-      async put(d, chat, b) { await d.h.say(chat, typeof b === 'string' ? { t: b } : b as never); await d.gone(); },
+      async put(d, chat, b) { await d.h.say(chat, typeof b === 'string' ? { t: b } : b); await d.gone(); },
       async sent(chat, held = 1) {
         await w.DB.prepare('UPDATE members SET held = ?3, owed = 1, told = NULL WHERE chat = ?1 AND account = ?2').bind(chat, MAYA, held).run(); const n = (await tellSaid({ DB: w.DB }, chat, Date.now())).find((x: Notice) => x.account === MAYA)!; assert.ok(n, 'she’s told'); const { kind: _, account: _a, ...m } = n as Notice & { kind: string }; return m;
       },
@@ -40,16 +40,16 @@ test('every one it’s about is there, oldest first, and none that it isn’t', 
 }));
 test('a photo, a recording, or something shared is said for what it is', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); const tom = await on(TOM), file = (name: string, type: string) => new File([new Uint8Array(40)], name, { type });
-  const is = async (b: Body | object) => { await put(tom, c, b as Body); return (await shown(await sent(c))).body; };
+  const is = async (b: object) => { await put(tom, c, { t: '', ...b } as never); return (await shown(await sent(c))).body; };
   assert.equal(await is({ files: [{ kind: 'photo', name: 'a.jpg', file: file('a.jpg', 'image/jpeg') }] }), 'Photo'); assert.equal(await is({ files: [{ kind: 'voice', name: 'a.webm', file: file('a.webm', 'audio/webm'), secs: 4 }] }), 'Recording');
-  assert.equal(await is({ card: { is: 'event', id: 'item_1', title: 'Sunday ride', start: '2026-12-27T08:00:00Z', end: '2026-12-27T10:00:00Z' } }), 'Shared an event');
+  assert.equal(await is({ card: { is: 'event', title: 'Sunday ride', starts: '2026-12-27T08:00:00.000Z', ends: '2026-12-27T10:00:00.000Z' } }), 'Shared an event');
 }));
 test('nobody’s words can be made to look like somebody else’s', () => run([TOM, ADA], async (o) => {
   const { c, tom } = await three(o); await o.put(tom, c, 'Yes\nAda: I’m not coming\u202e'); const { body } = await o.shown(await o.sent(c)); assert.ok(!body!.includes('\n') && !body!.includes('\u202e'), body); assert.match(body!, /^Tom: Yes /);
 }));
 test('a group says who by, and one said to her by name says only that', () => run([TOM, ADA], async (o) => {
   const { c, tom, ada } = await three(o); await o.put(tom, c, 'Who’s in?'); await o.put(ada, c, 'Me'); let m = await o.sent(c, 2); assert.equal(m.title, 'Sunday riders'); assert.equal((await o.shown(m)).body, 'Tom: Who’s in?\nAda: Me'); assert.equal((await o.shown(m, { shows: 'none' })).title, 'InFlite');
-  await o.put(tom, c, { t: '@Maya can you bring the tent?', named: [MAYA] } as never); await o.put(ada, c, 'And a stove'); m = await o.sent(c, 2); assert.match(m.url!, /\?at=/); assert.equal((await o.shown(m)).body, 'Tom mentioned you: @Maya can you bring the tent?');
+  await o.put(tom, c, { t: '@Maya can you bring the tent?', at: [{ who: MAYA, from: 0, to: 5 }] } as never); await o.put(ada, c, 'And a stove'); m = await o.sent(c, 2); assert.match(m.url!, /\?at=/); assert.equal((await o.shown(m)).body, 'Tom mentioned you: @Maya can you bring the tent?');
 }));
 test('from anyone it isn’t sure of, it stays as it was sent', () => run([TOM, ADA, NAN], async (o) => {
   const { c, tom } = await three(o), { maya, w } = o, stays = async (m: Sent, why: string) => assert.deepEqual(await o.shown(m), m, why); await o.put(tom, c, 'Eight?'); const m = await o.sent(c); assert.notDeepEqual(await o.shown(m), m);
@@ -61,9 +61,11 @@ test('from anyone it isn’t sure of, it stays as it was sent', () => run([TOM, 
 /** (her device has been put away, so what's newest is asked of InFlite for her) */
 const noticeWith = ({ w, shown }: { w: World; shown: (m: Sent, o?: Hands) => Promise<Sent> }, m: Sent) => shown(m, { newest: (id, limit) => w.ok(MAYA, 'chat.older', { params: { id }, query: { limit } }) });
 test('someone InFlite put in a group, that nobody there did, isn’t given a voice', () => run([TOM, ADA, NAN], async (o) => {
-  const { c } = await three(o), { w, maya } = o; await w.pair(TOM, NAN); await w.pair(MAYA, NAN); await maya.look(); maya.stop(); await w.DB.prepare('INSERT INTO members (chat, account, joined, "read") VALUES (?1, ?2, 1, 1)').bind(c, NAN).run();
+  const { c } = await three(o), { w, maya } = o; await w.pair(TOM, NAN); const two = await w.pair(MAYA, NAN); await maya.look(); maya.stop(); await w.DB.prepare('INSERT INTO members (chat, account, joined, "read") VALUES (?1, ?2, 1, 1)').bind(c, NAN).run();
   const nan = await phone(w, NAN); try { const { newId } = await import('@inflite/server'), { sealSaid } = await import('@inflite/crypto'), id = newId('msg'), to = Object.fromEntries([MAYA, TOM, ADA, NAN].map((a) => [a, w.mine(a).key])), n = (await w.row(c))!.list;
-    await w.ok(NAN, 'chat.say', { params: { id: c }, body: { id, list: n, ...await sealSaid(w.mine(NAN), { kind: 'said', chat: c, id, n: 0 }, { v: 1, t: 'Hello all' }, to) } as never }); const m = await o.sent(c); assert.deepEqual(await noticeWith(o, m), m); } finally { nan.stop(); }
+    await w.ok(NAN, 'chat.say', { params: { id: c, msg: id }, body: { list: n, files: [], ...await sealSaid(w.mine(NAN), { kind: 'said', chat: c, id, n: 0 }, { v: 1, t: 'Hello all' }, to) } as never }); const m = await o.sent(c); assert.deepEqual(await noticeWith(o, m), m);
+    // (in a chat of their own she's who she says)
+    await o.put(nan, two, 'Hello you'); assert.equal((await noticeWith(o, await o.sent(two))).body, 'Hello you'); } finally { nan.stop(); }
 }));
 test('words that don’t come, come late, or aren’t here to open leave it as it was sent', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); await put(await on(TOM), c, 'Eight?'); const m = await sent(c); let gone = false;
