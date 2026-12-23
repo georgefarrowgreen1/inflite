@@ -28,6 +28,7 @@ export function ChatPick({ title, onSend, onClose }: { title: string; onSend(cha
       {open.length > FEW && <Field label="Find a chat" type="search" value={q} onInput={find} placeholder="A name or a group" />}
       {few.length > 0 ? <div><Label>{asked ? 'Found' : open.length > 1 ? 'Newest first' : 'Your chat'}</Label><Rows>{few.map((c) => <TickRow key={c.id} label={c.name} detail={detailOf(c)} on={on.includes(c.id)} onChange={(yes) => put(c.id, yes)} />)}</Rows></div> : <Text size={2} tone="mut" live>None of your chats has that name.</Text>}
       {!asked && !all && found.length > few.length && <Button onClick={() => showAll(true)}>Show the rest</Button>}
+      {(asked || all) && found.length > few.length && <Text size={2} tone="mut">There are more than these. Find one by its name.</Text>}
       <Text size={2} tone="mut" live>{full ? `Up to ${MOST} at once. Take one out to choose another, or send it again after.` : on.length > 1 ? `${on.length} chosen, and each gets its own.` : ''}</Text>
       <Field label="Add a line" value={words} onInput={write} rows={2} maxLength={8000} hint="If you’d like to. It goes with it." /></>}
   </Stack></Sheet>;

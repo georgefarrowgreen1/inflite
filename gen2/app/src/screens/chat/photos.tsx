@@ -11,7 +11,7 @@ import { count, dayName, dayAt, sizeName, timeAt } from '../../parts/words.ts';
 
 /** As InFlite takes them: so many in a message, and each no larger than this. */
 const MOST = { files: 10, bytes: 25 * 1024 * 1024 }, /** a film this small is had without being asked for, to show how it begins */ SMALL = 4e6;
-const AWAY = 'This photo hasn’t been opened here. It’ll come when you’re back online.', GONE = 'InFlite hasn’t got this any more.', UNREAD = 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', ONCE = 'It goes when they close it. Nothing can stop someone taking a picture of their screen.';
+const away = (kind: Had['kind']) => `This ${kind === 'video' ? 'film' : 'photo'} hasn’t been opened here. It’ll come when you’re back online.`, GONE = 'InFlite hasn’t got this any more.', UNREAD = 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', UNREAD_ONCE = 'That picture can’t be opened here, so it can’t go to be seen once. Sent as a file, it’s theirs to keep.', ONCE = 'It goes when they close it. Nothing can stop someone taking a picture of their screen.';
 const nameOf = (kind: Had['kind']) => ({ photo: 'Photo', video: 'Video', voice: 'Recording', file: 'File' })[kind];
 
 /** Whether it's near enough to what's being looked at to be worth opening. It's let go of a while after it's gone by. */
@@ -30,10 +30,10 @@ const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).c
 /** Everything in it but recordings: photos and films together, what's to be seen once, and files. `onOpen` hears which. */
 export function Files({ of, onOpen }: { of: Line; onOpen(file: string): void }) {
   const [ref, near] = useNear(), [srcs, on] = useSrcs(), pics = of.files.filter((f) => !f.once && (f.kind === 'photo' || f.kind === 'video')), once = of.files.filter((f) => f.once), rest = of.files.filter((f) => !f.once && f.kind === 'file');
-  // (a film's only had when it's opened, unless it's small: until then its small picture stands for it, and it isn't said to be on its way)
-  const asked = (f: Had) => f.kind === 'photo' || f.size <= SMALL && !sparing(), src = (f: Had): Src => asked(f) ? srcs[f.id] : ''; if (!pics.length && !once.length && !rest.length) return null;
+  // (a film's only had when it's opened, unless it's small: until then its small picture stands for it, and it isn't said to be on its way. One InFlite hasn't got is asked for all the same: this device may have it, and if it hasn't that's said)
+  const asked = (f: Had) => f.kind === 'photo' || !!f.gone || f.size <= SMALL && !sparing(), src = (f: Had): Src => asked(f) ? srcs[f.id] : ''; if (!pics.length && !once.length && !rest.length) return null;
   return <div ref={ref}><Stack gap={2}>{near && pics.slice(0, 4).filter(asked).map((f) => <Look key={f.id} line={of.id} file={f.id} on={on} />)}
-    <TalkPhotos items={pics.map((f) => ({ id: f.id, src: src(f), alt: f.alt, w: f.w, h: f.h, tiny: f.tiny, film: f.kind === 'video', secs: f.secs, said: f.gone ? GONE : online.value ? undefined : AWAY }))} onOpen={onOpen} />
+    <TalkPhotos items={pics.map((f) => ({ id: f.id, src: src(f), alt: f.alt, w: f.w, h: f.h, tiny: f.tiny, film: f.kind === 'video', secs: f.secs, said: f.gone ? GONE : online.value ? undefined : away(f.kind) }))} onOpen={onOpen} />
     {once.map((f) => <ToSeeOnce key={f.id} of={of} file={f} onOpen={() => onOpen(f.id)} />)}{rest.map((f) => <AFile key={f.id} line={of.id} file={f} />)}</Stack></div>;
 }
 function ToSeeOnce({ of, file: f, onOpen }: { of: Line; file: Had; onOpen: () => void }) {
@@ -44,8 +44,9 @@ function ToSeeOnce({ of, file: f, onOpen }: { of: Line; file: Had; onOpen: () =>
 }
 /** (it's only had when it's asked for: it may be large, and nothing of it is shown) */
 function AFile({ line, file: f }: { line: string; file: Had }) {
+  // (it can still be pressed while it works, and does nothing: one that can't be would let go of the cursor)
   const [busy, set] = useState(false), name = f.name ?? 'File', here = useRef(true); useEffect(() => () => { here.current = false; }, []);
-  return <TalkCard glyph="file" title={name} detail={f.gone ? GONE : [sortOf(f.mime, name), f.size ? sizeName(f.size) : ''].filter(Boolean).join(', ')} actions={<Button label={`Save ${name}`} disabled={busy} onClick={() => { set(true); void save(line, f.id).then(() => { if (here.current) set(false); }); }}>{busy ? 'Getting it' : 'Save'}</Button>} />;
+  return <TalkCard glyph="file" title={name} detail={f.gone ? GONE : [sortOf(f.mime, name), f.size ? sizeName(f.size) : ''].filter(Boolean).join(', ')} actions={<Button label={`Save ${name}`} onClick={() => { if (busy) return; set(true); void save(line, f.id).then(() => { if (here.current) set(false); }); }}>{busy ? 'Getting it' : 'Save'}</Button>} />;
 }
 /** Puts a file from a message with the person's own, as a browser does. It says for itself what went wrong. */
 export async function save(line: string, file: string): Promise<void> {
@@ -56,13 +57,13 @@ export async function save(line: string, file: string): Promise<void> {
 /* ---- large ---- */
 /** One of them over everything, with the rest of the chat's either side, oldest first. */
 export function Large({ chat, line, file, onForward, onClose }: { chat: string; line: string; file: string; onForward(line: string): void; onClose(): void }) {
-  const [all, set] = useState<{ line: string; at?: number; file: Pick<Had, 'id' | 'kind' | 'alt' | 'w' | 'h'> }[]>([{ line, file: { id: file, kind: 'photo' } }]), [at, go] = useState(file), [srcs, on] = useSrcs(), [again, more] = useState<Record<string, number>>({}), { zone, today } = useNow();
-  // (what's still on its way isn't among them yet, and is seen by itself)
-  useEffect(() => { let here = true; void allOf(chat, 'photos').then(async (found) => { const of = found.flatMap((x) => x.file ? [{ line: x.line, at: x.at, file: x.file }] : []); if (!here) return; if (of.some((x) => x.file.id === file)) return set(inOrder(of));
+  const [all, set] = useState<{ line: string; at?: number; file: Pick<Had, 'id' | 'kind' | 'alt' | 'w' | 'h'> }[]>([{ line, file: { id: file, kind: 'photo' } }]), [at, go] = useState(file), [srcs, on] = useSrcs(), [again, more] = useState<Record<string, number>>({}), [known, know] = useState(false), { zone, today } = useNow();
+  // (what's still on its way isn't among them yet, and is seen by itself. Nothing's drawn until it's known what it is: a film drawn as a picture is one that can't be opened, from then on)
+  useEffect(() => { let here = true; void allOf(chat, 'photos').then(async (found) => { const of = found.flatMap((x) => x.file ? [{ line: x.line, at: x.at, file: x.file }] : []); if (!here) return; if (of.some((x) => x.file.id === file)) { set(inOrder(of)); return know(true); }
     // (nor is it known then what it is until it's looked at)
-    const kind = (await fileOf(line, file)).type.startsWith('video/') ? 'video' : 'photo'; if (here) set([{ line, file: { id: file, kind } }]); }).catch(() => {}); return () => { here = false; }; }, [chat, file]);
+    const kind = (await fileOf(line, file)).type.startsWith('video/') ? 'video' : 'photo'; if (here) { set([{ line, file: { id: file, kind } }]); know(true); } }).catch(() => { if (here) know(true); }); return () => { here = false; }; }, [chat, file]);
   const n = Math.max(0, all.findIndex((x) => x.file.id === at)), one = all[n]!, row = chats.value?.find((c) => c.id === chat), src = srcs[at];
-  const items = all.map((x): ViewItem => ({ id: x.file.id, src: srcs[x.file.id] ?? undefined, kind: x.file.kind === 'video' ? 'film' : 'picture', name: x.file.alt || nameOf(x.file.kind), detail: x.at === undefined ? undefined : `${dayName(dayAt(zone, x.at), today)}, ${timeAt(zone, x.at)}`, state: srcs[x.file.id] !== null ? 'coming' : online.value ? 'lost' : 'away', ...(x.file.w && x.file.h ? { shape: x.file.w / x.file.h } : {}) }));
+  const items = all.map((x): ViewItem => ({ id: x.file.id, src: known ? srcs[x.file.id] ?? undefined : undefined, kind: x.file.kind === 'video' ? 'film' : 'picture', name: x.file.alt || nameOf(x.file.kind), detail: x.at === undefined ? undefined : `${dayName(dayAt(zone, x.at), today)}, ${timeAt(zone, x.at)}`, state: srcs[x.file.id] !== null ? 'coming' : online.value ? 'lost' : 'away', ...(x.file.w && x.file.h ? { shape: x.file.w / x.file.h } : {}) }));
   // (what fades can't go on to anybody else, nor can anything from a chat that's over)
   const actions: MenuItem[] = [{ label: 'Save', glyph: 'fell', onPick: () => { void save(one.line, at); } }, ...(row && !row.fade && !row.over ? [{ label: 'Forward', glyph: 'forward' as const, onPick: () => onForward(one.line) }] : [])];
   return <>{[n, n + 1, n - 1].flatMap((i) => all[i] && (i === n || all[i].file.kind === 'photo') ? [<Look key={`${all[i].file.id} ${again[all[i].file.id] ?? 0}`} line={all[i].line} file={all[i].file.id} on={on} />] : [])}
@@ -85,20 +86,21 @@ export function Once({ of, file, onClose }: { of: Line; file: string; onClose():
 
 /* ---- about to go ---- */
 const PICTURE = /\.(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i, FILM = /\.(mp4|m4v|mov|webm)$/i;
-/** What was chosen, taken, dropped or pasted, ready for the strip, and words for whatever can't go. `had`: how many are in it already. `as` 'file': just as they are, pictures too. */
-export function putsOf(files: File[], { had = 0, as, once }: { had?: number; as?: 'file'; once?: boolean } = {}): { puts: Put[]; said: string } {
+/** What was chosen, taken, dropped or pasted, ready for the strip, and words for whatever can't go. `had`: how many are in it already. `as` 'file': just as they are, pictures too. `once`: one photo, and nothing beside it that would be kept. */
+export function putsOf(given: File[], { had = 0, as, once }: { had?: number; as?: 'file'; once?: boolean } = {}): { puts: Put[]; said: string } {
   const kindOf = (f: File): Put['kind'] => as ?? (/^image\/(?!svg)/.test(f.type) || !f.type && PICTURE.test(f.name) ? 'photo' : f.type.startsWith('video/') || !f.type && FILM.test(f.name) ? 'video' : 'file');
+  const files = once ? given.filter((f) => kindOf(f) === 'photo').slice(0, 1) : given;
   // (a photo's made smaller as it goes, so how large it is now is no matter; one that moves goes as it is)
-  const large = files.filter((f) => f.size > MOST.bytes && (kindOf(f) !== 'photo' || f.type === 'image/gif')), empty = files.filter((f) => !f.size), ok = files.filter((f) => !large.includes(f) && !empty.includes(f)), room = Math.max(0, MOST.files - had), it = large[0], said: string[] = [];
+  const large = files.filter((f) => f.size > MOST.bytes && (kindOf(f) !== 'photo' || f.type === 'image/gif')), empty = files.filter((f) => !f.size), ok = files.filter((f) => !large.includes(f) && !empty.includes(f)), room = Math.max(0, MOST.files - had), it = large[0], said: string[] = once && files.length < given.length ? [files.length ? 'One photo at a time can be seen once, so only the first is here.' : 'Only a photo can be seen once.'] : [];
   if (it) said.push(large.length > 1 ? `${count(large.length, 'file')} are over 25 MB, which is as much as a chat takes. Put them in your Library, and share them in a space you’re both in.` : `${files.length > 1 ? `“${it.name}” is` : 'That’s'} ${sizeName(it.size)}, and a chat takes up to 25 MB. Put it in your Library, and share it in a space you’re both in.`);
   if (empty.length) said.push(empty.length > 1 ? `${count(empty.length, 'file')} have nothing in them.` : `“${empty[0]!.name}” has nothing in it.`);
   if (ok.length > room) said.push(`Up to ${MOST.files} can go in one message, so ${room ? `the last ${ok.length - room === 1 ? 'one was' : `${ok.length - room} were`} left out` : 'there’s no room for more'}.`);
-  return { puts: ok.slice(0, room).map((file, i): Put => { const kind = kindOf(file); return { id: anId(), file, kind, ...(file.name ? { name: file.name } : {}), ...(once && kind === 'photo' && !i ? { once } : {}) }; }), said: said.join(' ') };
+  return { puts: ok.slice(0, room).map((file): Put => { const kind = kindOf(file); return { id: anId(), file, kind, ...(file.name ? { name: file.name } : {}), ...(once ? { once } : {}) }; }), said: said.join(' ') };
 }
 const anId = () => `put_${crypto.randomUUID()}`;
 /** What stands for one in the strip: a small square of it. `bad`: this browser can't read it. */
 interface Small { src?: string; secs?: number; bad?: true }
-const ACROSS = 192, smalls = new WeakMap<Blob, Small>(), drawn = signal(0);
+const ACROSS = 192, smalls = new WeakMap<Blob, Small>(), drawn = signal(0); let making: Promise<unknown> = Promise.resolve();
 async function square(of: CanvasImageSource, w: number, h: number): Promise<string> {
   const side = Math.min(w, h), c = new OffscreenCanvas(ACROSS, ACROSS), to = c.getContext('2d')!; to.fillStyle = 'white'; to.fillRect(0, 0, ACROSS, ACROSS); to.drawImage(of, (w - side) / 2, (h - side) / 2, side, side, 0, 0, ACROSS, ACROSS);
   const b = await c.convertToBlob({ type: 'image/jpeg', quality: .8 }); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = no; r.readAsDataURL(b); });
@@ -113,7 +115,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 /** What's going with the message, over the box: put in order, told what they're of, or taken out. */
 export function Going({ all, onChange }: { all: Put[]; onChange(all: Put[]): void }) {
   const [open, show] = useState<string | null>(null), to = useRef(''), now = useRef(all); now.current = all; void drawn.value;
-  useEffect(() => { for (const p of all) if (!smalls.has(p.file)) { smalls.set(p.file, {}); void smallOf(p).then((s) => { smalls.set(p.file, s); drawn.value++; }); } }, [all]);
+  // (one at a time: ten large photos open at once are more than a phone has room for)
+  useEffect(() => { for (const p of all) if (!smalls.has(p.file)) { smalls.set(p.file, {}); making = making.then(() => smallOf(p)).then((s) => { smalls.set(p.file, s); drawn.value++; }); } }, [all]);
   // (one that's changed is another one: its files are made ready by name as they're chosen, and what was sealed before it was to be seen once must never go. The cursor stays on it)
   const change = (id: string, p: Partial<Put>) => { const next = anId(); to.current = next; onChange(now.current.map((x) => x.id === id ? { ...x, ...p, id: next } : x)); };
   useEffect(() => { if (!to.current || open) return; const el = document.querySelector<HTMLElement>(`[data-id="${to.current}"] button`); if (!el) return; to.current = ''; if (!document.activeElement || document.activeElement === document.body) el.focus(); });
@@ -123,7 +126,7 @@ export function Going({ all, onChange }: { all: Put[]; onChange(all: Put[]): voi
   const bad = all.filter((p) => p.kind === 'photo' && smalls.get(p.file)?.bad), one = open && all.find((p) => p.id === open);
   // (there's always the strip, empty or not: it says what's been taken out)
   return <Stack gap={2}><Strip items={items} menu={menu} onRemove={(id) => onChange(now.current.filter((x) => x.id !== id))} onMove={(id, at) => { const rest = now.current.filter((x) => x.id !== id); onChange([...rest.slice(0, at), now.current.find((x) => x.id === id)!, ...rest.slice(at)]); }} />
-    {bad[0] && <Banner tone="bad" action={<Button onClick={() => change(bad[0]!.id, { kind: 'file', once: undefined, alt: undefined })}>Send it as a file</Button>}>{UNREAD}</Banner>}{all.some((p) => p.once) && <Text size={2} tone="mut" live>{ONCE}</Text>}
+    {bad[0] && <Banner tone="bad" action={<Button onClick={() => change(bad[0]!.id, { kind: 'file', once: undefined, alt: undefined })}>Send it as a file</Button>}>{bad[0].once ? UNREAD_ONCE : UNREAD}</Banner>}{all.some((p) => p.once) && <Text size={2} tone="mut" live>{ONCE}</Text>}
     {one && <Describe of={one} src={smalls.get(one.file)?.src} onClose={(alt) => { show(null); if (alt !== (one.alt ?? '')) change(one.id, { alt: alt || undefined }); }} />}</Stack>;
 }
 /** (however it's shut, what's written is kept) */

@@ -11,10 +11,11 @@ import { act } from '../../parts/acts.tsx';
 import { useLatest } from '../../parts/doing.tsx';
 import { begins, blank, bodyOf, check, endDay, type Draft } from '../../parts/draft.ts';
 import { mapOf, votesOf } from '../../parts/facts.ts';
+import { useInHand } from '../../parts/in-hand.ts';
 import { detailOf, glyphOf, hrefOf, type Moment } from '../../parts/kinds.ts';
 import { nowHere, useNow } from '../../parts/now.ts';
 import { PlacePick, TickRow } from '../../parts/pick.tsx';
-import { near as samePlace, spotHref } from '../../parts/sky.ts';
+import { spotHref } from '../../parts/sky.ts';
 import { useSpaces, useWhyNot } from '../../parts/where.tsx';
 import { DAY, HOUR, MIN, addDays, calledIn, cap, count, dayAt, dayName, instantOn, isDay, listOf, timeAt, whenName } from '../../parts/words.ts';
 import { useNear } from './photos.tsx';
@@ -54,6 +55,8 @@ function useMine(of: Line): { mine: Mark; put(to: Partial<Mark>): Promise<void> 
   return { mine, async put(to) { const { r, say: s, picks } = { ...now.current, ...to }, m: Mark = { ...(r ? { r } : {}), ...(s ? { say: s } : {}), ...(picks?.length ? { picks } : {}) }; now.current = m; await mark(of.id, Object.keys(m).length ? m : null); } };
 }
 const tell = (e: unknown) => say(failed(e).message);
+/** What was pressed goes once it's done, so the cursor goes to the message it's in. */
+const stay = (el: Element) => { const to = el === document.activeElement ? el.closest<HTMLElement>('[role=article]') : null; return () => { const on = document.activeElement; if (!on || on === el || on === document.body) to?.focus({ preventScroll: true }); }; };
 
 /* ---- with their own things ---- */
 /** What they have of it already, in their own day or one they share. */
@@ -92,19 +95,19 @@ function Times({ of, chat, card }: { of: Line; chat: Chat; card: Of<'times'> }) 
   const who = (id: string) => namesOf(of.marks.filter((m) => m.mark.picks?.includes(id)), chat), voted = of.marks.some((m) => m.mark.picks?.length), mayChoose = of.mine && of.can.mark && now - of.at < SETTLES;
   // (the words go with it as they are, or they'd be taken off)
   const settle = (to?: string) => { const { settled: _, ...rest } = card; return edit(of.id, { t: of.body?.t ?? '', at: of.body?.at, card: { ...rest, ...(to ? { settled: to } : {}) } }); };
-  const choose = async (id: string, when: string) => { if (busy) return; set(id); try { await settle(id); say(`“${card.title}” is ${inside(when)}`, of.can.edit ? () => { void settle().catch(tell); } : undefined); } catch (e) { tell(e); } finally { set(''); } };
-  const keep = async () => { if (busy || !at) return; set('keep'); try { if (await hadOf(at)) say(`“${card.title}” is in your day already`); else did(`“${card.title}” is in your day`, toMyDay(at, { place: card.place })); } catch (e) { tell(e); } finally { set(''); } };
-  if (at) { const all = who(at.id), been = over(at, zone, now); return <TalkCard glyph="day" title={card.title} detail={[whenName(at, zone, today), card.place].filter(Boolean).join('. ')} actions={!been && !look.has && <Button label={`Put it in my day: ${card.title}`} disabled={busy === 'keep'} onClick={() => { void keep(); }}>Put it in my day</Button>}><div ref={ref}>
+  const choose = async (id: string, when: string, el: Element) => { if (busy) return; const on = stay(el); set(id); try { await settle(id); on(); say(`“${card.title}” is ${inside(when)}`, of.can.edit ? () => { void settle().catch(tell); } : undefined); } catch (e) { tell(e); } finally { set(''); } };
+  const keep = async (el: Element) => { if (busy || !at) return; const on = stay(el); set('keep'); try { if (await hadOf(at)) say(`“${card.title}” is in your day already`); else did(`“${card.title}” is in your day`, toMyDay(at, { place: card.place })); on(); } catch (e) { tell(e); } finally { set(''); } };
+  if (at) { const all = who(at.id), been = over(at, zone, now); return <TalkCard glyph="day" title={card.title} detail={[whenName(at, zone, today), card.place].filter(Boolean).join('. ')} actions={!been && !look.has && <Button label={`Put it in my day: ${card.title}`} onClick={(e) => { void keep(e.currentTarget); }}>Put it in my day</Button>}><div ref={ref}>
     <Text size={2} live>{said(been ? 'That’s been and gone' : 'This is the time that was chosen', all.length > 0 && can(all), look.has && 'It’s in your day', look.say)}</Text></div></TalkCard>; }
   return <TalkCard glyph="clock" title={card.title} detail={[card.place, of.can.mark ? 'Tick each time you can make' : undefined].filter(Boolean).join('. ')}><div ref={ref}><Rows>{card.options.map((o) => <ATime key={o.id} of={o} title={card.title} near={near} who={who(o.id)} on={on.includes(o.id)}
-    onChange={of.can.mark ? (yes) => { picks.put(card.options.flatMap((x) => (x.id === o.id ? yes : on.includes(x.id)) ? [x.id] : [])); } : undefined} choose={mayChoose && who(o.id).length > 0 ? (when) => { void choose(o.id, when); } : undefined} busy={!!busy} />)}</Rows></div>
+    onChange={of.can.mark ? (yes) => { picks.put(card.options.flatMap((x) => (x.id === o.id ? yes : on.includes(x.id)) ? [x.id] : [])); } : undefined} choose={mayChoose && who(o.id).length > 0 ? (when, el) => { void choose(o.id, when, el); } : undefined} />)}</Rows></div>
     {picks.error ? <Text size={2} tone="bad" live>{picks.error.message}</Text> : !voted && <Text size={2} tone="mut">Nobody’s said yet.</Text>}</TalkCard>;
 }
 /** (each looks at its own day, so that times months apart aren't months to ask for) */
-function ATime({ of: o, title, near, who, on, onChange, choose, busy }: { of: Of<'times'>['options'][number]; title: string; near: boolean; who: string[]; on: boolean; onChange?: (on: boolean) => void; choose?: (when: string) => void; busy: boolean }) {
+function ATime({ of: o, title, near, who, on, onChange, choose }: { of: Of<'times'>['options'][number]; title: string; near: boolean; who: string[]; on: boolean; onChange?: (on: boolean) => void; choose?: (when: string, el: Element) => void }) {
   const { zone, now, today } = useNow(), look = useLooks({ ...o, title }, near), when = whenName(o, zone, today), gone = Date.parse(o.starts) <= now, detail = gone ? 'That time has gone' : said(who.length > 0 && can(who), look.say);
   if (gone || !onChange) return <Row wrap title={when} detail={detail || undefined} />;
-  return <><TickRow label={when} detail={detail || undefined} on={on} onChange={onChange} />{choose && <Across><Button label={`Choose this one: ${when}`} disabled={busy} onClick={() => choose(when)}>Choose this one</Button></Across>}</>;
+  return <><TickRow label={when} detail={detail || undefined} on={on} onChange={onChange} />{choose && <Across><Button label={`Choose this one: ${when}`} onClick={(e) => choose(when, e.currentTarget)}>Choose this one</Button></Across>}</>;
 }
 /** In a sentence: "today, 09:00", "Saturday 26 December, 09:00" */
 const inside = (when: string) => when.replace(/^(Today|Tomorrow|Yesterday)/, (x) => x.toLowerCase());
@@ -112,7 +115,7 @@ const inside = (when: string) => when.replace(/^(Today|Tomorrow|Yesterday)/, (x)
 /* ---- a note or a list ---- */
 function ANote({ card }: { card: Of<'note'> }) {
   const [open, set] = useState(false), [busy, hold] = useState(false), all = card.list ?? [], left = all.filter((l) => !l.done), shown = (left.length ? left : all).slice(0, 4), rest = all.length - shown.length;
-  const copy = async () => { if (busy) return; hold(true); try { did(`A copy of “${card.title}” is in your Library`, await copyOf(card)); set(false); } catch (e) { tell(e); } finally { hold(false); } }, keep = (go?: 'go') => <Button kind={go} label={`Keep a copy of ${card.title}`} disabled={busy} onClick={() => { void copy(); }}>{busy ? 'Keeping it' : 'Keep a copy'}</Button>;
+  const copy = async () => { if (busy) return; hold(true); try { did(`A copy of “${card.title}” is in your Library`, await copyOf(card)); set(false); } catch (e) { tell(e); } finally { hold(false); } }, keep = (go?: 'go') => <Button kind={go} label={`Keep a copy of ${card.title}`} onClick={() => { void copy(); }}>{busy ? 'Keeping it' : 'Keep a copy'}</Button>;
   const first = (card.text ?? '').trim(), text = first.length > 220 || first.split('\n').length > 5 ? `${first.split('\n').slice(0, 5).join('\n').slice(0, 200).trimEnd()}…` : first;
   return <TalkCard glyph={all.length ? 'list' : 'note'} title={card.title} detail={all.length ? `${count(all.length, 'thing')}${all.length > left.length ? `, ${all.length - left.length} done` : ''}` : undefined} actions={<><Button label={`Open ${card.title}`} onClick={() => set(true)}>Open</Button>{keep()}</>}>
     {text && <Written quiet>{text}</Written>}{shown.length > 0 && <Rows>{shown.map((l, i) => <Row key={i} wrap title={l.t} end={l.done ? 'Done' : undefined} />)}</Rows>}{rest > 0 && <Text size={2} tone="mut">{`And ${rest} more.`}</Text>}
@@ -128,9 +131,16 @@ async function copyOf(card: Of<'note'>): Promise<Change> {
 
 /* ---- a place ---- */
 function APlace({ card }: { card: Of<'place'> }) {
-  const at = card.lat !== undefined && card.lon !== undefined ? { lat: card.lat, lon: card.lon } : null;
-  const keep = async () => { if (!at) return; try { if ((await items.all((i) => i.type === 'place' && samePlace(i.data, at) && i.title.trim() === card.name.trim()))[0]) say(`${card.name} is one of your places already`); else did(`${card.name} is one of your places`, items.make({ type: 'place', title: card.name, data: { ...at, ...(card.address ? { address: card.address } : {}), saved: true } })); } catch (e) { tell(e); } };
-  return <TalkCard glyph="pin" title={card.name} detail={card.address} actions={<><Out href={mapOf(at ?? [card.name, card.address].filter(Boolean).join(', '))} label={`Map of ${card.name}`}>Map</Out>{at && <><Button label={`Save it: ${card.name}`} onClick={() => { void keep(); }}>Save it</Button><Button href={spotHref({ ...at, label: card.name })} label={`Weather there: ${card.name}`}>Weather there</Button></>}</>} />;
+  const at = card.lat !== undefined && card.lon !== undefined ? { lat: card.lat, lon: card.lon } : null, busy = useRef(false);
+  const keep = async () => {
+    if (!at || busy.current) return; busy.current = true;
+    try {
+      const had = (await items.all((i) => i.type === 'place' && i.title.trim() === card.name.trim() && Math.abs(i.data.lat - at.lat) < .001 && Math.abs(i.data.lon - at.lon) < .001))[0], done = `${card.name} is one of your places`;
+      if (had?.type === 'place' && had.data.saved) say(`${done} already`); else did(done, had ? items.change(had.id, { data: { saved: true } }) : items.make({ type: 'place', title: card.name, data: { ...at, ...(card.address ? { address: card.address } : {}), saved: true } }));
+    } catch (e) { tell(e); } finally { busy.current = false; }
+  };
+  // (Weather asks InFlite for it by its address, so it isn't told what the chat calls it)
+  return <TalkCard glyph="pin" title={card.name} detail={card.address} actions={<><Out href={mapOf(at ?? [card.name, card.address].filter(Boolean).join(', '))} label={`Map of ${card.name}`}>Map</Out>{at && <><Button label={`Save it: ${card.name}`} onClick={() => { void keep(); }}>Save it</Button><Button href={spotHref({ ...at, label: 'A place in a chat' })} label={`Weather there: ${card.name}`}>Weather there</Button></>}</>} />;
 }
 
 /* ---- something in a space ---- */
@@ -157,7 +167,7 @@ type Bad = Partial<Record<'title' | 'day' | 'from' | 'to' | 'times' | 'notes' | 
 /** The sheet that makes one. Nothing's in their own day or Library because of it: it's only in the chat. */
 export function MakeCard({ is, onDone, onClose }: { is: 'event' | 'times' | 'note' | 'place'; onDone(card: Card): void; onClose(): void }) {
   const a = useRef(nowHere()).current, [was] = useState<Making>(() => { const d = blank('event', a, is === 'times' ? { vote: true, times: ['t1', 't2'].map((id, i) => ({ id, day: addDays(a.today, 1), from: i ? '' : '09:00' })) } : {}); return { draft: d, long: '60', list: false }; }), [m, setM] = useState(was), d = m.draft, set = (p: Partial<Draft>) => setM((x) => ({ ...x, draft: { ...x.draft, ...p } }));
-  const [tried, tryIt] = useState(false), [leaving, leave] = useState(false), wrong = tried ? wrongOf(is, m) : {}, dirty = JSON.stringify(m) !== JSON.stringify(was), { today } = useNow();
+  const [tried, tryIt] = useState(false), [leaving, leave] = useState(false), wrong = tried ? wrongOf(is, m) : {}, dirty = JSON.stringify(m) !== JSON.stringify(was), { today } = useNow(); useInHand(dirty);
   const close = () => { if (dirty && !leaving) leave(true); else onClose(); };
   const send = () => { if (Object.keys(wrongOf(is, m)).length) { tryIt(true); leave(false); requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('dialog[open] [aria-invalid="true"]')?.focus())); return; } onDone(cardOf(is, m)); onClose(); };
   const title = (label: string, first = true) => <Field label={label} value={d.title} onInput={(v) => set({ title: v })} error={wrong.title} maxLength={MOST.title} autoFocus={first} onEnter={send} />, where = <Field label="Where, if you know" value={d.place} onInput={(v) => set({ place: v })} maxLength={MOST.place} />;
@@ -172,7 +182,7 @@ export function MakeCard({ is, onDone, onClose }: { is: 'event' | 'times' | 'not
 const linesOf = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean);
 /** What's to be put right, by the field it's in. */
 function wrongOf(is: Of<'event' | 'times' | 'note' | 'place'>['is'], { draft: d, list }: Making): Bad {
-  if (is === 'event' || is === 'times') { const w = check(d); return { ...(w.title ? { title: is === 'times' ? 'Say what it’s for.' : w.title } : {}), ...(w.day ? { day: w.day } : {}), ...(w.from ? { from: w.from } : {}), ...(w.times ? { times: w.times } : {}) }; }
+  if (is === 'event' || is === 'times') { const w = check(d); return { ...(w.title ? { title: is === 'times' ? 'Say what it’s for.' : w.title } : {}), ...(w.day ? { day: w.day } : {}), ...(w.from ? { from: w.from } : {}), ...(w.times ? { times: w.times } : is === 'times' && d.times.some((t) => Date.parse(instantOn(d.zone, t.day, t.from)) <= Date.now()) ? { times: 'One of those times has gone by.' } : {}) }; }
   if (is === 'place') return d.title.trim() ? {} : { title: 'Give it a name.' }; const lines = linesOf(d.lines), over = d.notes.trim().length - MOST.note;
   return { ...(d.title.trim() ? {} : { title: 'Give it a name.' }), ...(!list ? !d.notes.trim() ? { notes: 'Write something in it.' } : over > 0 ? { notes: `That’s ${count(over, 'letter')} too long for a chat. Put it in your Library, and share it in a space.` } : {} : !lines.length ? { lines: 'Put something on it.' } : lines.length > MOST.lines ? { lines: `A list here can have ${MOST.lines} things on it, and that’s ${lines.length}.` } : lines.some((l) => l.length > MOST.line) ? { lines: `One of those is over ${MOST.line} letters. Make it shorter, or a note.` } : {}) };
 }
