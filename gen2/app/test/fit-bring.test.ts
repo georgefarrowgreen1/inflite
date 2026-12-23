@@ -90,6 +90,10 @@ test('the same one twice, and one they have only the figures of', async () => {
   assert.deepEqual(s.rows().map(words), [['a.fit', true, null, null], ['a.gpx', false, 'twice', 'The same as a.fit, above'], ['copy.fit', false, 'twice', 'It’s in this list already'], ['3.fit', true, null, 'You have this, but without its recording. Adding it puts that right.'], ['4.fit', false, 'inflite', 'You have this already']]);
   s.change(s.rows()[4]!.id, { on: true }); assert.equal(listSaid(s.rows()), '3 to add, 2 already here', 'they may still say otherwise');
 });
+test('a list that’s cleared lets go of what it was asking, so the next one isn’t kept waiting', { timeout: 5000 }, async () => {
+  const asked: (AbortSignal | undefined)[] = [], s = adding({ known: async () => done(3), recorded: (_from, _to, signal?: AbortSignal) => asked.push(signal) > 1 ? Promise.resolve([]) : new Promise((_, no) => { signal?.addEventListener('abort', () => { no(new Error('let go')); }); }) }), one = () => [file('a.fit', fit(ridden(START + 3 * DAY, { minutes: 10 })))];
+  const first = s.bring(one()); await until(() => asked.length === 1, 'asking'); s.clear(); await s.bring(one()); await first; assert.deepEqual([s.rows().map((r) => r.here), asked.length, s.doing.value.reading], [['inflite'], 2, null]);
+});
 
 test('closing the sheet doesn’t stop it, and how it ended is said once', async () => {
   let more = () => {}; const kept: string[] = [], s = adding({ send: (f) => { s.sent.push(f); return new Promise<void>((ok) => { more = () => { kept.push(f.name); ok(); }; }); } }), close = s.watch(), three = [0, 1, 2].map((i) => file(`${i}.fit`, fit(ridden(START + i * DAY, { minutes: 10 }))));
