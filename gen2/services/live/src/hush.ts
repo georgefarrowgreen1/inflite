@@ -16,12 +16,12 @@ const NOTIFY = '/api/account/today/notify';
 /** What it answers, as far as it's read here. `on`: how many devices of that app's are told. */
 interface Told {
   weather?: { on?: number; places?: unknown[]; brief?: Spot | null; briefAt?: string; email?: { brief?: boolean } }; fitness?: { on?: number; morning?: boolean; at?: number | null }; today?: { on?: boolean; at?: number; devices?: number };
-  markets?: { off?: boolean; wrap?: boolean }; mail?: { inflite?: boolean } | null; chat?: { kinds?: Record<string, boolean>; emails?: Record<string, boolean> };
+  markets?: { on?: number; off?: boolean; wrap?: boolean }; mail?: { inflite?: boolean } | null; chat?: { kinds?: Record<string, boolean>; emails?: Record<string, boolean> };
 }
 interface Spot { name: string; lat: number; lon: number }
 /** What each area had on, as `was.older` keeps it. */
 export interface Morning { weather: { brief: Spot | null; briefAt: string; email: boolean } | null; fitness: boolean; today: { on: boolean; at: number } }
-interface Olders { morning: Morning; money: { alerts: boolean; wrap: boolean }; mail: { inflite: boolean } | null; chat: { kinds: Record<string, boolean>; emails: Record<string, boolean> }; fitness: { morning: boolean } }
+interface Olders { morning: Morning; money: { alerts: boolean; wrap: boolean; /** how many devices it told */ on?: number }; mail: { inflite: boolean } | null; chat: { kinds: Record<string, boolean>; emails: Record<string, boolean> }; fitness: { morning: boolean } }
 type Area = keyof Olders;
 /** An answer that can't be gone by. */
 class Unsure extends Error {}
@@ -40,7 +40,7 @@ export async function morningThere(env: Env, actor: Actor): Promise<Told> {
 }
 const as: { [A in Area]: (env: Env, actor: Actor) => Promise<Olders[A]> } = {
   async morning(env, actor) { const { weather: w, fitness: f, today: t } = await morningThere(env, actor); return { weather: w!.brief || w!.email?.brief ? { brief: w!.brief ? { name: w!.brief.name, lat: w!.brief.lat, lon: w!.brief.lon } : null, briefAt: w!.briefAt ?? '07:00', email: !!w!.email?.brief } : null, fitness: !!f!.morning, today: { on: !!t!.on, at: t!.at ?? 420 } }; },
-  async money(env, actor) { const { markets: m } = await ask(env, actor); if (typeof m?.wrap !== 'boolean') throw new Unsure('markets'); return { alerts: !m.off, wrap: m.wrap }; },
+  async money(env, actor) { const { markets: m } = await ask(env, actor); if (typeof m?.wrap !== 'boolean') throw new Unsure('markets'); return { alerts: !m.off, wrap: m.wrap, on: m.on ?? 0 }; },
   // (it's only ever its owner's: for anyone else there's nothing there. For them, null is that it couldn't tell)
   async mail(env, actor) { const { mail: m } = await ask(env, actor); if (!m) { if (actor.role === 'owner') throw new Unsure('mail'); return null; } return { inflite: m.inflite === true }; },
   async chat(env, actor) { const { chat: c } = await ask(env, actor); if (!c?.kinds || !c.emails || !Object.keys(c.kinds).length) throw new Unsure('chat'); return { kinds: c.kinds, emails: c.emails }; },
@@ -54,7 +54,7 @@ const ways: { [A in Area]: { quiet(o: Olders[A]): object[]; off(o: Olders[A]): b
   // (Fitness's first and by itself: its usual answer can't be told from a real one, but if it can't be read it can't be
   // changed, and then nothing has been)
   morning: { quiet: (o) => [{ fitness: { morning: false } }, { ...(o.weather ? { weather: { brief: null, email: { brief: false } } } : {}), today: { on: false } }], off: (o) => !o.weather && !o.fitness && !o.today.on, wake: (o, also) => ({ ...(o.weather ? { weather: { brief: o.weather.brief, briefAt: o.weather.briefAt, email: { brief: o.weather.email } } } : {}), ...(also ? {} : { fitness: { morning: o.fitness } }), today: o.today }) },
-  money: { quiet: () => [{ markets: { alerts: false, wrap: false } }], off: (o) => !o.alerts && !o.wrap, wake: (o) => ({ markets: o }) },
+  money: { quiet: () => [{ markets: { alerts: false, wrap: false } }], off: (o) => !o.alerts && !o.wrap, wake: ({ alerts, wrap }) => ({ markets: { alerts, wrap } }) },
   mail: { quiet: (o) => o ? [{ mail: { inflite: false } }] : [], off: (o) => !o?.inflite, wake: (o) => o && { mail: o } },
   chat: { quiet: (o) => [{ chat: { ...Object.fromEntries(Object.keys(o.kinds).map((k) => [k, false])), email: false } }], off: (o) => none(o.kinds) && none(o.emails), wake: (o) => ({ chat: { ...o.kinds, emails: o.emails } }) },
   fitness: { quiet: () => [{ fitness: { morning: false } }], off: (o) => !o.morning, wake: (o, also) => also ? null : { fitness: o } },
@@ -75,7 +75,9 @@ async function quiet<A extends Area>(env: Env, actor: Actor, area: A, row: MoveR
   // (Fitness's reminder may be off only because the other of the two turned it off: what they had is what that found)
   if (other && area === 'fitness') (was as Olders['fitness']).morning ||= !!(wasOf(other).older as Morning | undefined)?.fitness;
   if (other && area === 'morning') (was as Morning).fitness ||= !!(wasOf(other).older as Olders['fitness'] | undefined)?.morning;
-  await keepOlder(env, row, was);
+  const older = await keepOlder(env, row, was);
+  // (its evening summary goes on, from here: before it stops there)
+  if (area === 'money' && wasOf(row).evening !== true && (older as Olders['money']).wrap && (older as Olders['money']).on && !await evening(env, actor, row, true)) return false;
   // (asked for even if it says it's off, when it was begun before: it may be what's usual that it says)
   if (bodies.length && (had !== undefined || !way.off(before))) {
     let sent: boolean | undefined = true; for (const b of bodies) if (sent) sent = await send(env, actor, b);
@@ -86,6 +88,11 @@ async function quiet<A extends Area>(env: Env, actor: Actor, area: A, row: MoveR
     }
   }
   await lay(env, row, { hushed: true }).run(); return true;
+}
+/** Has the evening's summary of their investments come from here, or no longer. Remembered first ('asked'), and only if it's this that turned it on: what they chose themselves stays. */
+async function evening(env: Env, actor: Actor, row: MoveRow, on: boolean): Promise<boolean> {
+  const plan = (body: { evening?: boolean }) => asking(env.CORE, actor, 'money.plan', { body }).then((r) => r.body, later); if (on) { const now = await plan({}); if (!now) return false; if (now.evening && !wasOf(row).evening) return true; await lay(env, row, { evening: 'asked' }).run(); }
+  if (!await plan({ evening: on })) return false; await lay(env, row, { evening: on || null }).run(); return true;
 }
 /** Turns off what's said there about an area. False: it couldn't be done yet, or nothing here would tell them instead, so ask again. (An area's row in `moves` has to be there first) */
 export async function quietOlder(env: Env, _d: Deps, actor: Actor, area: Loud): Promise<boolean> {
@@ -100,8 +107,9 @@ export async function wakeOlder(env: Env, _d: Deps, actor: Actor, area: Loud): P
   if (older && !actor.gen1gone) {
     if (!actor.gen1) return false; const also = !!await beside(env, actor.account, area), body = (ways[area].wake as (o: unknown, also: boolean) => object | null)(older, also);
     // (what's left for the other of the two isn't looked at)
-    if (body) { const sent = await send(env, actor, body), now = await as[area](env, actor).catch(later), of = (o: object) => area === 'morning' && also ? { ...o, fitness: null } : o; if (!sent || !now || !equal(of(now), of(older))) return false; }
+    if (body) { const sent = await send(env, actor, body), now = await as[area](env, actor).catch(later), of = (o: object) => area === 'morning' && also ? { ...o, fitness: null } : area === 'money' ? { ...o, on: null } : o; if (!sent || !now || !equal(of(now), of(older))) return false; }
   }
+  if (wasOf(row).evening && !await evening(env, actor, row, false)) return false;
   await lay(env, row, { older: null, hushed: null }).run(); return true;
 }
 

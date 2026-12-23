@@ -12,6 +12,7 @@ import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
+import { MARKETS } from './moves/money.ts';
 import { bring, giveBack } from './moves/morning.ts';
 import { bringChoices, release, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
@@ -147,7 +148,7 @@ export class Account {
     try { return await go(this.hands(stop.signal)); } catch (e) { if (!stop.signal.aborted && !(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof SignedOut)) broke('rouse', e); return false; } finally { this.runs.delete(r); done(); }
   }
   /** How a part of their life that came through this connection is getting on, if it's one that moves. */
-  private async part(id: string) { return isPart(id) ? moving.rowIn(this.env, this.account, 'diary', id) : null; }
+  private async part(id: string) { const area = isPart(id) ? 'diary' : id === MARKETS ? 'money' : null; return area && moving.rowIn(this.env, this.account, area, id); }
   /** What the first generation's connectors pass over, and what they know InFlite made quiet: not the connection's own, which connecting it again replaces. */
   private async older(id: string): Promise<Record<string, string>> { const r = await this.part(id), w = r ? moving.wasOf(r) : {}; return Object.fromEntries(['own', 'without', 'silenced'].flatMap((k) => w[k] ? [[k, JSON.stringify(w[k])]] : [])); }
   /** Refuses what a person asks of a connection whose things live here now, or are on their way. */
